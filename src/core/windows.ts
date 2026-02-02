@@ -15,12 +15,14 @@ export interface WindowConfig {
 export const TIME_WINDOWS: WindowConfig[] = [
   { label: '1m', size: 60_000 },
   { label: '2m', size: 120_000 },
+  { label: '3m', size: 180_000 },
   { label: '5m', size: 300_000 },
   { label: '10m', size: 600_000 },
   { label: '15m', size: 900_000 },
   { label: '30m', size: 1_800_000 },
   { label: '1h', size: 3_600_000 },
   { label: '2h', size: 7_200_000 },
+  { label: '4h', size: 14_400_000 },
   { label: '6h', size: 21_600_000 },
   { label: '12h', size: 43_200_000 },
   { label: '1d', size: 86_400_000 },
@@ -57,11 +59,32 @@ export function findOptimalWindow(
   dataRange: number,
   targetPoints: number
 ): WindowConfig {
-  // TODO: Implement - see ~/c/awair/www/src/hooks/useDataAggregation.ts
   if (windows.length === 0) {
     throw new Error('No windows provided')
   }
-  return windows[0]
+
+  if (dataRange <= 0 || targetPoints <= 0) {
+    return windows[0]
+  }
+
+  const logTarget = Math.log(targetPoints)
+
+  let bestWindow = windows[0]
+  let bestLogDistance = Infinity
+
+  for (const w of windows) {
+    const estimatedPoints = dataRange / w.size
+    if (estimatedPoints <= 0) continue
+
+    const logDistance = Math.abs(Math.log(estimatedPoints) - logTarget)
+
+    if (logDistance < bestLogDistance) {
+      bestLogDistance = logDistance
+      bestWindow = w
+    }
+  }
+
+  return bestWindow
 }
 
 /**
