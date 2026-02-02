@@ -1,0 +1,9 @@
+/**
+ * Core algorithms for data aggregation.
+ * Framework-agnostic - no React/Plotly dependencies.
+ */
+
+export * from './aggregate'
+export * from './rolling'
+export * from './windows'
+export * from './gaps'

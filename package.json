@@ -1,0 +1,61 @@
+{
+  "name": "@rdub/agg-plot",
+  "version": "0.0.1",
+  "description": "Aggregated timeseries plotting for large datasets with react-plotly.js",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./core": {
+      "import": "./dist/core/index.js",
+      "types": "./dist/core/index.d.ts"
+    },
+    "./react": {
+      "import": "./dist/react/index.js",
+      "types": "./dist/react/index.d.ts"
+    },
+    "./plotly": {
+      "import": "./dist/plotly/index.js",
+      "types": "./dist/plotly/index.d.ts"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "clean": "rm -rf dist",
+    "test": "vitest",
+    "prepublishOnly": "pnpm run clean && pnpm run build"
+  },
+  "peerDependencies": {
+    "react": ">=17",
+    "plotly.js": ">=2",
+    "react-plotly.js": ">=2"
+  },
+  "devDependencies": {
+    "@types/react": "^18",
+    "react": "^18",
+    "plotly.js": "^2",
+    "react-plotly.js": "^2",
+    "typescript": "^5",
+    "vitest": "^2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/runsascoded/agg-plot"
+  },
+  "author": "Ryan Williams",
+  "license": "MIT",
+  "keywords": [
+    "plotly",
+    "timeseries",
+    "aggregation",
+    "visualization",
+    "react"
+  ]
+}
