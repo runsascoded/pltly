@@ -1,0 +1,48 @@
+name: CI
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Run tests
+        run: pnpm test run
+
+  build-dist:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    uses: runsascoded/npm-dist/.github/workflows/build-dist.yml@v1
+
+  release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: runsascoded/pnpm-release/.github/workflows/release.yml@v1
+    secrets:
+      npm_token: ${{ secrets.NPM_TOKEN }}
