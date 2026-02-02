@@ -32,7 +32,9 @@ export {
 
 export {
   rolling,
+  rollingRaw,
   type RollingOptions,
+  type RollingRawOptions,
   type SmoothedPoint,
   type SmoothedMetric,
 } from './core/rolling'
@@ -50,12 +52,56 @@ export {
   splitAtGaps,
 } from './core/gaps'
 
+export {
+  flattenPoint,
+  flattenAll,
+  flattenDatePoint,
+  flattenDateAll,
+  unflattenPoint,
+  unflattenAll,
+  type FlatAggregatedPoint,
+  type FlatDateAggregatedPoint,
+} from './core/flatten'
+
+export {
+  aggregateDate,
+  aggregateLinear,
+  rollingDate,
+  rollingLinear,
+  getDefaultWindows,
+  type XAxisMode,
+  type DateAggregateOptions,
+  type DateAggregatedPoint,
+  type DateRollingOptions,
+  type DateSmoothedPoint,
+  type LinearAggregateOptions,
+  type LinearAggregatedPoint,
+  type LinearRollingOptions,
+  type LinearSmoothedPoint,
+} from './core/modes'
+
 // React hooks and components
 export {
   useAggregation,
+  useDateAggregation,
+  useLinearAggregation,
   type UseAggregationOptions,
   type UseAggregationResult,
+  type UseDateAggregationOptions,
+  type UseDateAggregationResult,
+  type UseLinearAggregationOptions,
+  type UseLinearAggregationResult,
+  type DateAggregatedPoint as ReactDateAggregatedPoint,
+  type DateSmoothedPoint as ReactDateSmoothedPoint,
 } from './react/useAggregation'
+
+export {
+  useMultiSeriesAggregation,
+  type SeriesData,
+  type UseMultiSeriesAggregationOptions,
+  type SeriesAggregatedData,
+  type UseMultiSeriesAggregationResult,
+} from './react/useMultiSeriesAggregation'
 
 export {
   AggregationControl,
