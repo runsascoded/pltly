@@ -3,4 +3,5 @@
  */
 
 export * from './useAggregation'
+export * from './useMultiSeriesAggregation'
 export * from './AggregationControl'
