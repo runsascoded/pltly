@@ -1,6 +1,6 @@
 {
   "name": "@rdub/agg-plot",
-  "version": "0.0.1-dist.8684a9c",
+  "version": "0.0.1-dist.4794640",
   "description": "Aggregated timeseries plotting for large datasets with react-plotly.js",
   "type": "module",
   "main": "./index.js",

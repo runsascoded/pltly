@@ -75,8 +75,10 @@ export function useMultiSeriesAggregation(options) {
             // Smoothing: apply to raw data BEFORE aggregation
             let smoothed = null;
             if (smoothingWindowSize > 0) {
+                // Sort data by x-value (required for rolling's two-pointer algorithm)
+                const sortedData = [...s.data].sort((a, b) => getX(a) - getX(b));
                 // Smooth the full dataset (for accurate edge values), then filter to range
-                const smoothedData = rollingRaw(s.data, {
+                const smoothedData = rollingRaw(sortedData, {
                     getX,
                     metrics,
                     getValue,
@@ -107,6 +109,32 @@ export function useMultiSeriesAggregation(options) {
                     windowSize: window.size,
                     gapThreshold,
                 });
+                // Replace computed stddevs with averaged pre-computed rolling stddevs
+                // The aggregate function computes stddev from smoothed means, but we want
+                // the average of the rolling stddevs that were computed on raw data
+                for (const aggPoint of smoothedAggregated) {
+                    if (aggPoint.isGap)
+                        continue;
+                    // Find smoothed points in this window
+                    const windowStart = aggPoint.x;
+                    const windowEnd = aggPoint.xEnd;
+                    const pointsInWindow = smoothedInRange.filter(d => {
+                        const x = d.__x;
+                        return x >= windowStart && x < windowEnd;
+                    });
+                    if (pointsInWindow.length > 0) {
+                        for (const m of metrics) {
+                            // Average the pre-computed rolling stddevs
+                            const stddevs = pointsInWindow
+                                .map(d => d[`${m}_stddev`])
+                                .filter(v => v !== undefined && !isNaN(v));
+                            if (stddevs.length > 0) {
+                                const avgStddev = stddevs.reduce((a, b) => a + b, 0) / stddevs.length;
+                                aggPoint.metrics[m].stddev = avgStddev;
+                            }
+                        }
+                    }
+                }
                 // Detect gaps in raw aggregated data and null out smoothed points in gaps
                 const realPoints = aggregated.filter(d => !d.isGap);
                 const gapThresholdValue = window.size * gapThreshold;
