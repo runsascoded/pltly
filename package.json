@@ -1,6 +1,6 @@
 {
   "name": "pltly",
-  "version": "0.1.0-dist.f6e90f0",
+  "version": "0.1.0-dist.19845cc",
   "description": "react-plotly.js wrapper — mobile scroll fix, responsive sizing, dark/light themes, legend interactions",
   "type": "module",
   "main": "./index.js",
