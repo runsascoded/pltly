@@ -123,6 +123,23 @@ export {
   type CreateLayoutOptions,
 } from './plotly/layout'
 
+export {
+  lerp,
+  narrowYearTicks,
+  responsiveMargins,
+} from './plotly/responsive'
+
+// React: container/breakpoint hooks
+export {
+  useContainerWidth,
+} from './react/useContainerWidth'
+
+export {
+  useBreakpoints,
+  type BreakpointConfig,
+  type Breakpoints,
+} from './react/useBreakpoints'
+
 // Mobile utilities
 export {
   mobileSafeConfig,

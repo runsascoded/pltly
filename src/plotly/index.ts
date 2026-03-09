@@ -4,3 +4,4 @@
 
 export * from './traces'
 export * from './layout'
+export * from './responsive'
