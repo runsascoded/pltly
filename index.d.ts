@@ -33,13 +33,17 @@ export { AggregationControl, type AggregationControlProps, } from './react/Aggre
 export { buildTraces, type TraceConfig, type BuildTracesOptions, type PlotlyTrace, } from './plotly/traces';
 export { getResponsiveTicks, createLayout, type ResponsiveTicksOptions, type CreateLayoutOptions, } from './plotly/layout';
 export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive';
-export { fadeColor, } from './plotly/fade';
+export { fadeColor, type FadeOptions, } from './plotly/fade';
 export { themedLayout, DARK_THEME, LIGHT_THEME, type PlotTheme, } from './plotly/theme';
+export { repelLabels, repelToAnnotations, } from './plotly/repel';
+export { type RepelPoint, type RepelOptions, type RepelOffset, type RepelPlacement, type RepelLayout, } from './plotly/repel-types';
 export { useContainerWidth, } from './react/useContainerWidth';
 export { useBreakpoints, type BreakpointConfig, type Breakpoints, } from './react/useBreakpoints';
 export { useLegendHover, } from './react/useLegendHover';
 export { useSoloTrace, type LegendClickEvent, } from './react/useSoloTrace';
-export { useTheme, } from './react/useTheme';
+export { useTheme, type UseThemeOptions, } from './react/useTheme';
+export { usePlotlyHoverDismiss, } from './react/usePlotlyHoverDismiss';
+export { useRepelLabels, } from './react/useRepelLabels';
 export { Plot, type PlotProps, } from './react/Plot';
 export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch';
 //# sourceMappingURL=index.d.ts.map

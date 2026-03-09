@@ -1,1 +1,1 @@
-{"version":3,"file":"fade.d.ts","sourceRoot":"","sources":["../../src/plotly/fade.ts"],"names":[],"mappings":"AAAA;;;GAGG;AAuCH,qFAAqF;AACrF,wBAAgB,SAAS,CAAC,GAAG,EAAE,MAAM,GAAG,MAAM,CAG7C"}
+{"version":3,"file":"fade.d.ts","sourceRoot":"","sources":["../../src/plotly/fade.ts"],"names":[],"mappings":"AAAA;;;GAGG;AAuCH,MAAM,WAAW,WAAW;IAC1B,kFAAkF;IAClF,OAAO,CAAC,EAAE,MAAM,CAAA;CACjB;AAED,qFAAqF;AACrF,wBAAgB,SAAS,CAAC,GAAG,EAAE,MAAM,EAAE,IAAI,CAAC,EAAE,WAAW,GAAG,MAAM,CAOjE"}

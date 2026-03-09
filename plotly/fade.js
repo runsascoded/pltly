@@ -44,7 +44,11 @@ function hslToHex(h, s, l) {
     return `#${f(0)}${f(8)}${f(4)}`;
 }
 /** Desaturate + fade color for inactive traces: saturation → 30%, lightness → 50% */
-export function fadeColor(hex) {
+export function fadeColor(hex, opts) {
+    if (opts?.opacity !== undefined) {
+        const [r, g, b] = hexToRgb(hex);
+        return `rgba(${r}, ${g}, ${b}, ${opts.opacity})`;
+    }
     const [h, _s, _l] = rgbToHsl(...hexToRgb(hex));
     return hslToHex(h, 30, 50);
 }

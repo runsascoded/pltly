@@ -38,6 +38,7 @@ export { getResponsiveTicks, createLayout, } from './plotly/layout';
 export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive';
 export { fadeColor, } from './plotly/fade';
 export { themedLayout, DARK_THEME, LIGHT_THEME, } from './plotly/theme';
+export { repelLabels, repelToAnnotations, } from './plotly/repel';
 // React: container/breakpoint hooks
 export { useContainerWidth, } from './react/useContainerWidth';
 export { useBreakpoints, } from './react/useBreakpoints';
@@ -45,6 +46,8 @@ export { useBreakpoints, } from './react/useBreakpoints';
 export { useLegendHover, } from './react/useLegendHover';
 export { useSoloTrace, } from './react/useSoloTrace';
 export { useTheme, } from './react/useTheme';
+export { usePlotlyHoverDismiss, } from './react/usePlotlyHoverDismiss';
+export { useRepelLabels, } from './react/useRepelLabels';
 export { Plot, } from './react/Plot';
 // Mobile utilities
 export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch';

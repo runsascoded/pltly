@@ -9,5 +9,7 @@ export * from './useBreakpoints';
 export * from './useLegendHover';
 export * from './useSoloTrace';
 export * from './useTheme';
+export * from './usePlotlyHoverDismiss';
+export * from './useRepelLabels';
 export * from './Plot';
 //# sourceMappingURL=index.d.ts.map
