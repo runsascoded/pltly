@@ -141,6 +141,19 @@ export {
   type PlotTheme,
 } from './plotly/theme'
 
+export {
+  repelLabels,
+  repelToAnnotations,
+} from './plotly/repel'
+
+export {
+  type RepelPoint,
+  type RepelOptions,
+  type RepelOffset,
+  type RepelPlacement,
+  type RepelLayout,
+} from './plotly/repel-types'
+
 // React: container/breakpoint hooks
 export {
   useContainerWidth,
@@ -170,6 +183,10 @@ export {
 export {
   usePlotlyHoverDismiss,
 } from './react/usePlotlyHoverDismiss'
+
+export {
+  useRepelLabels,
+} from './react/useRepelLabels'
 
 export {
   Plot,
