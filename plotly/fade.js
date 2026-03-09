@@ -52,4 +52,10 @@ export function fadeColor(hex, opts) {
     const [h, _s, _l] = rgbToHsl(...hexToRgb(hex));
     return hslToHex(h, 30, 50);
 }
+/** Blend a hex color toward white. `factor` controls how far: 0 = original, 1 = white. Default 0.4. */
+export function lightenColor(hex, factor = 0.4) {
+    const [r, g, b] = hexToRgb(hex);
+    const clamp = (n) => Math.max(0, Math.min(255, Math.round(n)));
+    return `#${clamp(r + (255 - r) * factor).toString(16).padStart(2, '0')}${clamp(g + (255 - g) * factor).toString(16).padStart(2, '0')}${clamp(b + (255 - b) * factor).toString(16).padStart(2, '0')}`;
+}
 //# sourceMappingURL=fade.js.map

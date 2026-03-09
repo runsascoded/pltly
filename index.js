@@ -36,9 +36,12 @@ export { AggregationControl, } from './react/AggregationControl';
 export { buildTraces, } from './plotly/traces';
 export { getResponsiveTicks, createLayout, } from './plotly/layout';
 export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive';
-export { fadeColor, } from './plotly/fade';
+export { fadeColor, lightenColor, } from './plotly/fade';
 export { themedLayout, DARK_THEME, LIGHT_THEME, } from './plotly/theme';
 export { repelLabels, repelToAnnotations, } from './plotly/repel';
+export { getSeriesLineProps, } from './plotly/series-style';
+export { generateDateTicks, } from './plotly/date-ticks';
+export { getColorAt, getColors, lerpColor, INFERNO, VIRIDIS, PLASMA, GRAYSCALE, BLUE_ORANGE, } from './plotly/colorscale';
 // React: container/breakpoint hooks
 export { useContainerWidth, } from './react/useContainerWidth';
 export { useBreakpoints, } from './react/useBreakpoints';

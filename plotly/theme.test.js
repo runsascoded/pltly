@@ -11,17 +11,17 @@ describe('PlotTheme', () => {
     });
 });
 describe('themedLayout', () => {
-    it('applies dark theme to layout', () => {
+    it('uses transparent backgrounds by default', () => {
         const layout = themedLayout(DARK_THEME);
-        expect(layout.paper_bgcolor).toBe('#1a1a2e');
-        expect(layout.plot_bgcolor).toBe('#1a1a2e');
+        expect(layout.paper_bgcolor).toBe('transparent');
+        expect(layout.plot_bgcolor).toBe('transparent');
         expect(layout.font).toEqual({ color: '#e4e4e4' });
         expect(layout.xaxis).toEqual({ gridcolor: '#3a3a5a', linecolor: '#3a3a5a' });
         expect(layout.yaxis).toEqual({ gridcolor: '#3a3a5a', linecolor: '#3a3a5a' });
     });
-    it('applies light theme to layout', () => {
+    it('applies font color from theme', () => {
         const layout = themedLayout(LIGHT_THEME);
-        expect(layout.paper_bgcolor).toBe('#ffffff');
+        expect(layout.paper_bgcolor).toBe('transparent');
         expect(layout.font).toEqual({ color: '#212529' });
     });
 });

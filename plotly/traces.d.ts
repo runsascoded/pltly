@@ -17,6 +17,10 @@ export interface TraceConfig {
     showStddev?: boolean;
     /** Stddev band opacity (default: 0.3) */
     stddevOpacity?: number;
+    /** Y-axis assignment (default: 'y') */
+    yaxis?: 'y' | 'y2';
+    /** Bold header line in unified hover tooltip before this metric's traces */
+    hoverHeader?: string;
 }
 export interface BuildTracesOptions {
     /** Aggregated data */
@@ -39,8 +43,9 @@ export type PlotlyTrace = Partial<PlotData>;
  * Build Plotly traces for aggregated data.
  *
  * For each metric, returns traces in order:
- * 1. Stddev lower bound (hidden, for fill reference)
- * 2. Stddev upper bound (with fill to lower)
+ * 0. Header trace (invisible, for unified hover section label — if hoverHeader set)
+ * 1. Stddev lower bound (hidden, for fill reference) — gap-split into segments
+ * 2. Stddev upper bound (with fill to lower) — gap-split into segments
  * 3. Raw/aggregated line (thin when smoothing, normal otherwise)
  * 4. Smoothed line (thick, only when smoothing enabled)
  */

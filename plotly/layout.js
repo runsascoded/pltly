@@ -55,7 +55,7 @@ export function getResponsiveTicks(options) {
  * Create layout with sensible defaults for aggregated data.
  */
 export function createLayout(options = {}) {
-    const { title, xAxisType = 'linear', xAxisTitle = xAxisType === 'date' ? 'Time' : 'Step', yAxisTitle, yAxisType = 'linear', showLegend = true, theme = 'light', margin = {}, } = options;
+    const { title, xAxisType = 'linear', xAxisTitle = xAxisType === 'date' ? 'Time' : 'Step', yAxisTitle, yAxisType = 'linear', yAxis2Title, yAxis2Type = 'linear', yAxis2Side = 'right', showLegend = true, theme = 'light', margin = {}, } = options;
     const isDark = theme === 'dark';
     const bgColor = isDark ? '#1a1a2e' : '#ffffff';
     const gridColor = isDark ? '#3a3a5a' : '#e9ecef';
@@ -94,6 +94,17 @@ export function createLayout(options = {}) {
             linecolor: gridColor,
             fixedrange: true,
         },
+        ...(yAxis2Title ? {
+            yaxis2: {
+                type: yAxis2Type,
+                title: { text: yAxis2Title },
+                overlaying: 'y',
+                side: yAxis2Side,
+                gridcolor: gridColor,
+                linecolor: gridColor,
+                fixedrange: true,
+            },
+        } : {}),
     };
 }
 //# sourceMappingURL=layout.js.map

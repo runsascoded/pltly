@@ -1,3 +1,4 @@
+import React from 'react';
 import type { CSSProperties } from 'react';
 import type { Layout, Config, PlotData } from 'plotly.js';
 export interface PlotProps {
@@ -13,8 +14,12 @@ export interface PlotProps {
     disableLegendHover?: boolean;
     /** Disable click-to-solo (default: false) */
     disableSoloTrace?: boolean;
+    /** Disable hover dismiss on outside click (default: false) */
+    disableHoverDismiss?: boolean;
     /** Trace names for legend interaction (auto-detected from data if omitted) */
     traceNames?: string[];
+    /** Loading fallback for lazy-loaded react-plotly.js */
+    fallback?: React.ReactNode;
     onInitialized?: () => void;
     onUpdate?: () => void;
     onLegendClick?: (data: unknown) => boolean;
@@ -23,12 +28,15 @@ export interface PlotProps {
 /**
  * Drop-in replacement for react-plotly.js `<Plot>` that wires together:
  * - Mobile scroll fix (`dragmode: false` + `fixedrange`)
- * - Dark/light theme detection
+ * - Touch/selection prevention CSS
+ * - Dark/light theme detection (transparent bg by default)
  * - Legend hover highlight (with `fadeColor`)
  * - Click-to-solo traces
+ * - Hover dismiss on outside click
  * - Container width detection
+ * - Lazy-loaded react-plotly.js (code-split)
  *
- * All features can be individually disabled. All react-plotly.js props pass through.
+ * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, traceNames: userTraceNames, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, }: PlotProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=Plot.d.ts.map

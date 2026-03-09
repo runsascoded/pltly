@@ -27,6 +27,12 @@ export interface CreateLayoutOptions {
     xAxisTitle?: string;
     yAxisTitle?: string;
     yAxisType?: 'linear' | 'log';
+    /** Secondary Y-axis title (enables yaxis2 when set) */
+    yAxis2Title?: string;
+    /** Secondary Y-axis scale (default: 'linear') */
+    yAxis2Type?: 'linear' | 'log';
+    /** Secondary Y-axis side (default: 'right') */
+    yAxis2Side?: 'left' | 'right';
     showLegend?: boolean;
     theme?: 'light' | 'dark';
     margin?: {

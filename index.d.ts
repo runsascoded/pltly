@@ -33,10 +33,13 @@ export { AggregationControl, type AggregationControlProps, } from './react/Aggre
 export { buildTraces, type TraceConfig, type BuildTracesOptions, type PlotlyTrace, } from './plotly/traces';
 export { getResponsiveTicks, createLayout, type ResponsiveTicksOptions, type CreateLayoutOptions, } from './plotly/layout';
 export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive';
-export { fadeColor, type FadeOptions, } from './plotly/fade';
+export { fadeColor, lightenColor, type FadeOptions, } from './plotly/fade';
 export { themedLayout, DARK_THEME, LIGHT_THEME, type PlotTheme, } from './plotly/theme';
 export { repelLabels, repelToAnnotations, } from './plotly/repel';
 export { type RepelPoint, type RepelObstacle, type RepelOptions, type RepelOffset, type RepelPlacement, type RepelLayout, } from './plotly/repel-types';
+export { getSeriesLineProps, type SeriesStrategy, type HslConfig, type SeriesStyleConfig, type LineProps, } from './plotly/series-style';
+export { generateDateTicks, type GenerateDateTicksOptions, type DateTicksResult, } from './plotly/date-ticks';
+export { getColorAt, getColors, lerpColor, INFERNO, VIRIDIS, PLASMA, GRAYSCALE, BLUE_ORANGE, type ColorStop, type ColorScale, } from './plotly/colorscale';
 export { useContainerWidth, } from './react/useContainerWidth';
 export { useBreakpoints, type BreakpointConfig, type Breakpoints, } from './react/useBreakpoints';
 export { useLegendHover, } from './react/useLegendHover';

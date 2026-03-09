@@ -8,4 +8,7 @@ export * from './fade';
 export * from './theme';
 export * from './repel-types';
 export * from './repel';
+export * from './series-style';
+export * from './date-ticks';
+export * from './colorscale';
 //# sourceMappingURL=index.d.ts.map
