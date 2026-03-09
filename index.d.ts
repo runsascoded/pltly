@@ -36,7 +36,7 @@ export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive';
 export { fadeColor, type FadeOptions, } from './plotly/fade';
 export { themedLayout, DARK_THEME, LIGHT_THEME, type PlotTheme, } from './plotly/theme';
 export { repelLabels, repelToAnnotations, } from './plotly/repel';
-export { type RepelPoint, type RepelOptions, type RepelOffset, type RepelPlacement, type RepelLayout, } from './plotly/repel-types';
+export { type RepelPoint, type RepelObstacle, type RepelOptions, type RepelOffset, type RepelPlacement, type RepelLayout, } from './plotly/repel-types';
 export { useContainerWidth, } from './react/useContainerWidth';
 export { useBreakpoints, type BreakpointConfig, type Breakpoints, } from './react/useBreakpoints';
 export { useLegendHover, } from './react/useLegendHover';

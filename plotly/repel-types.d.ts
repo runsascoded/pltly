@@ -5,6 +5,12 @@ export interface RepelPoint {
     text: string;
     group?: string;
 }
+/** A circle obstacle in data coordinates */
+export interface RepelObstacle {
+    x: number;
+    y: number;
+    size: number;
+}
 export interface RepelOptions {
     plotWidth: number;
     plotHeight: number;
@@ -26,6 +32,8 @@ export interface RepelOptions {
         width?: number;
         dash?: string;
     };
+    /** Additional circles (e.g. large bubbles with inside text) to avoid when placing labels */
+    obstacles?: RepelObstacle[];
 }
 /** Polar offset: angle (degrees, 0=right, 90=up) and distance from marker edge */
 export interface RepelOffset {
