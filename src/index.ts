@@ -129,6 +129,10 @@ export {
   responsiveMargins,
 } from './plotly/responsive'
 
+export {
+  fadeColor,
+} from './plotly/fade'
+
 // React: container/breakpoint hooks
 export {
   useContainerWidth,
@@ -139,6 +143,16 @@ export {
   type BreakpointConfig,
   type Breakpoints,
 } from './react/useBreakpoints'
+
+// React: interaction hooks
+export {
+  useLegendHover,
+} from './react/useLegendHover'
+
+export {
+  useSoloTrace,
+  type LegendClickEvent,
+} from './react/useSoloTrace'
 
 // Mobile utilities
 export {

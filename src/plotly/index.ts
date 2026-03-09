@@ -5,3 +5,4 @@
 export * from './traces'
 export * from './layout'
 export * from './responsive'
+export * from './fade'
