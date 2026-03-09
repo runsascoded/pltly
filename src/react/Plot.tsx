@@ -6,6 +6,7 @@ import { useTheme } from './useTheme'
 import { useLegendHover } from './useLegendHover'
 import { useSoloTrace } from './useSoloTrace'
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss'
+import type { UseTraceHighlightReturn } from './useTraceHighlight'
 import { themedLayout } from '../plotly/theme'
 import { fadeColor } from '../plotly/fade'
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch'
@@ -35,6 +36,9 @@ export interface PlotProps {
   disableSoloTrace?: boolean
   /** Disable hover dismiss on outside click (default: false) */
   disableHoverDismiss?: boolean
+  /** External trace highlight state (for custom legends). When provided, disables
+      internal legend hover/solo and uses this instead. */
+  highlight?: UseTraceHighlightReturn
   /** Trace names for legend interaction (auto-detected from data if omitted) */
   traceNames?: string[]
   /** Loading fallback for lazy-loaded react-plotly.js */
@@ -68,6 +72,7 @@ export function Plot({
   disableLegendHover = false,
   disableSoloTrace = false,
   disableHoverDismiss = false,
+  highlight,
   traceNames: userTraceNames,
   fallback,
   onInitialized: userOnInit,
@@ -101,6 +106,7 @@ export function Plot({
   }, [disableMobileFix, userConfig])
 
   const styledData = useMemo(() => {
+    if (highlight) return highlight.fadeTraces(data)
     if (disableLegendHover && disableSoloTrace) return data
     if (!activeTrace) return data
     return data.map(trace => {
@@ -111,24 +117,25 @@ export function Plot({
       if (!color || !color.startsWith('#')) return { ...trace, opacity: 0.3 }
       return { ...trace, line: { ...trace.line, color: fadeColor(color) } }
     })
-  }, [data, activeTrace, disableLegendHover, disableSoloTrace])
+  }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace])
 
+  const useInternalLegend = !highlight
   const handleInit = () => {
-    if (!disableLegendHover) legendHandlers.onInitialized()
+    if (useInternalLegend && !disableLegendHover) legendHandlers.onInitialized()
     if (!disableHoverDismiss) hoverDismiss()
     userOnInit?.()
   }
   const handleUpdate = () => {
-    if (!disableLegendHover) legendHandlers.onUpdate()
+    if (useInternalLegend && !disableLegendHover) legendHandlers.onUpdate()
     if (!disableHoverDismiss) hoverDismiss()
     userOnUpdate?.()
   }
   const handleLegendClick = (event: unknown) => {
-    if (!disableSoloTrace) return onLegendClick(event as Parameters<typeof onLegendClick>[0])
+    if (useInternalLegend && !disableSoloTrace) return onLegendClick(event as Parameters<typeof onLegendClick>[0])
     return userOnLegendClick?.(event) ?? true
   }
   const handleLegendDoubleClick = () => {
-    if (!disableSoloTrace) return onLegendDoubleClick()
+    if (useInternalLegend && !disableSoloTrace) return onLegendDoubleClick()
     return userOnLegendDoubleClick?.() ?? true
   }
 
