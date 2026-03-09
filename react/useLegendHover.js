@@ -1,0 +1,55 @@
+import { useState, useCallback, useRef, useEffect } from 'react';
+/**
+ * Attach mouseover/mouseout to Plotly's `.legend .traces` DOM elements.
+ * Extracts trace name from `.legendtext`. 100ms debounced mouseout.
+ */
+export function useLegendHover(plotRef, traceNames) {
+    const [hoverTrace, setHoverTrace] = useState(null);
+    const debounceRef = useRef(null);
+    const listenersRef = useRef([]);
+    const cleanup = useCallback(() => {
+        for (const { el, over, out } of listenersRef.current) {
+            el.removeEventListener('mouseover', over);
+            el.removeEventListener('mouseout', out);
+        }
+        listenersRef.current = [];
+    }, []);
+    const attach = useCallback(() => {
+        cleanup();
+        const el = plotRef.current;
+        if (!el)
+            return;
+        const legendTraces = el.querySelectorAll('.legend .traces');
+        legendTraces.forEach(traceEl => {
+            const textEl = traceEl.querySelector('.legendtext');
+            if (!textEl)
+                return;
+            const name = textEl.textContent?.trim() ?? '';
+            if (!traceNames.includes(name))
+                return;
+            const over = () => {
+                if (debounceRef.current)
+                    clearTimeout(debounceRef.current);
+                setHoverTrace(name);
+            };
+            const out = () => {
+                debounceRef.current = setTimeout(() => setHoverTrace(null), 100);
+            };
+            traceEl.addEventListener('mouseover', over);
+            traceEl.addEventListener('mouseout', out);
+            listenersRef.current.push({ el: traceEl, over, out });
+        });
+    }, [plotRef, traceNames, cleanup]);
+    useEffect(() => {
+        return () => {
+            cleanup();
+            if (debounceRef.current)
+                clearTimeout(debounceRef.current);
+        };
+    }, [cleanup]);
+    return {
+        hoverTrace,
+        handlers: { onInitialized: attach, onUpdate: attach },
+    };
+}
+//# sourceMappingURL=useLegendHover.js.map

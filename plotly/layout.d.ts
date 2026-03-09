@@ -3,6 +3,7 @@
  *
  * Reference: ~/c/awair/www/src/components/AwairChart.tsx
  */
+import type { Layout } from 'plotly.js';
 export interface ResponsiveTicksOptions {
     /** Container width */
     width: number;
@@ -38,5 +39,5 @@ export interface CreateLayoutOptions {
 /**
  * Create layout with sensible defaults for aggregated data.
  */
-export declare function createLayout(options?: CreateLayoutOptions): Record<string, unknown>;
+export declare function createLayout(options?: CreateLayoutOptions): Partial<Layout>;
 //# sourceMappingURL=layout.d.ts.map

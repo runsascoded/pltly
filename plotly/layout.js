@@ -61,7 +61,7 @@ export function createLayout(options = {}) {
     const gridColor = isDark ? '#3a3a5a' : '#e9ecef';
     const fontColor = isDark ? '#e4e4e4' : '#212529';
     return {
-        title,
+        title: title ? { text: title } : undefined,
         paper_bgcolor: bgColor,
         plot_bgcolor: bgColor,
         font: { color: fontColor },

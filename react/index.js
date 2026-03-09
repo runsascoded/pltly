@@ -4,4 +4,10 @@
 export * from './useAggregation';
 export * from './useMultiSeriesAggregation';
 export * from './AggregationControl';
+export * from './useContainerWidth';
+export * from './useBreakpoints';
+export * from './useLegendHover';
+export * from './useSoloTrace';
+export * from './useTheme';
+export * from './Plot';
 //# sourceMappingURL=index.js.map

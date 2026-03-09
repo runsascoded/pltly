@@ -1,9 +1,9 @@
 /**
- * @rdub/agg-plot - Aggregated timeseries plotting for large datasets
+ * pltly - react-plotly.js wrapper with mobile fixes, responsive sizing, and sensible defaults
  *
  * @example
  * ```typescript
- * import { useAggregation, buildTraces, generateStepWindows } from '@rdub/agg-plot'
+ * import { useAggregation, buildTraces, generateStepWindows } from 'pltly'
  *
  * const { aggregated, smoothed, window } = useAggregation({
  *   data: myData,
@@ -35,4 +35,17 @@ export { AggregationControl, } from './react/AggregationControl';
 // Plotly utilities
 export { buildTraces, } from './plotly/traces';
 export { getResponsiveTicks, createLayout, } from './plotly/layout';
+export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive';
+export { fadeColor, } from './plotly/fade';
+export { themedLayout, DARK_THEME, LIGHT_THEME, } from './plotly/theme';
+// React: container/breakpoint hooks
+export { useContainerWidth, } from './react/useContainerWidth';
+export { useBreakpoints, } from './react/useBreakpoints';
+// React: interaction hooks
+export { useLegendHover, } from './react/useLegendHover';
+export { useSoloTrace, } from './react/useSoloTrace';
+export { useTheme, } from './react/useTheme';
+export { Plot, } from './react/Plot';
+// Mobile utilities
+export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch';
 //# sourceMappingURL=index.js.map

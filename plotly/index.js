@@ -3,4 +3,7 @@
  */
 export * from './traces';
 export * from './layout';
+export * from './responsive';
+export * from './fade';
+export * from './theme';
 //# sourceMappingURL=index.js.map

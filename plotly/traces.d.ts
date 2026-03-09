@@ -3,6 +3,7 @@
  *
  * Reference: ~/c/awair/www/src/components/AwairChart.tsx (lines 617-974)
  */
+import type { PlotData } from 'plotly.js';
 import { AggregatedPoint } from '../core/aggregate';
 import { SmoothedPoint } from '../core/rolling';
 export interface TraceConfig {
@@ -33,23 +34,7 @@ export interface BuildTracesOptions {
     /** Smoothed line width (default: 3) */
     smoothedLineWidth?: number;
 }
-export interface PlotlyTrace {
-    x: (number | string | null)[];
-    y: (number | null)[];
-    type: 'scatter';
-    mode: 'lines';
-    name: string;
-    line?: {
-        color: string;
-        width: number;
-        dash?: string;
-    };
-    fill?: 'tonexty';
-    fillcolor?: string;
-    showlegend?: boolean;
-    hovertemplate?: string;
-    legendgroup?: string;
-}
+export type PlotlyTrace = Partial<PlotData>;
 /**
  * Build Plotly traces for aggregated data.
  *

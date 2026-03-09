@@ -1,7 +1,7 @@
 {
-  "name": "@rdub/agg-plot",
-  "version": "0.0.1-dist.4794640",
-  "description": "Aggregated timeseries plotting for large datasets with react-plotly.js",
+  "name": "pltly",
+  "version": "0.1.0-dist.87488e6",
+  "description": "react-plotly.js wrapper — mobile scroll fix, responsive sizing, dark/light themes, legend interactions",
   "type": "module",
   "main": "./index.js",
   "types": "./index.d.ts",
@@ -21,6 +21,10 @@
     "./plotly": {
       "import": "./plotly/index.js",
       "types": "./plotly/index.d.ts"
+    },
+    "./mobile": {
+      "import": "./mobile/index.js",
+      "types": "./mobile/index.d.ts"
     }
   },
   "peerDependencies": {
@@ -30,15 +34,19 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://gitlab.com/runsascoded/js/agg-plot"
+    "url": "https://gitlab.com/runsascoded/js/pltly"
   },
   "author": "Ryan Williams",
   "license": "MIT",
   "keywords": [
     "plotly",
+    "react-plotly",
+    "mobile",
+    "responsive",
     "timeseries",
     "aggregation",
     "visualization",
-    "react"
+    "react",
+    "dark-mode"
   ]
 }
