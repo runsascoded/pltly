@@ -48,16 +48,26 @@ function rectOverlapArea(a: Rect, b: Rect): number {
   return ox * oy
 }
 
-function rectCircleOverlap(r: Rect, c: Circle): number {
+/** Returns overlap score: >0 for actual overlap, plus a proximity penalty
+ *  when the label is within `buffer` px of the circle edge. */
+function rectCircleOverlap(r: Rect, c: Circle, buffer = 4): number {
   const closestX = Math.max(r.x, Math.min(c.cx, r.x + r.w))
   const closestY = Math.max(r.y, Math.min(c.cy, r.y + r.h))
   const dx = closestX - c.cx
   const dy = closestY - c.cy
-  if (dx * dx + dy * dy < c.r * c.r) {
-    // Approximate overlap area
-    const dist = Math.sqrt(dx * dx + dy * dy)
+  const distSq = dx * dx + dy * dy
+  const dist = Math.sqrt(distSq)
+  const bufferedR = c.r + buffer
+  if (dist < c.r) {
+    // Actual overlap
     const penetration = c.r - dist
     return penetration * Math.min(r.w, r.h) * 0.5
+  }
+  if (dist < bufferedR) {
+    // Proximity penalty (smooth falloff)
+    const gap = dist - c.r
+    const proximity = 1 - gap / buffer // 1 at edge, 0 at buffer distance
+    return proximity * proximity * Math.min(r.w, r.h) * 0.2
   }
   return 0
 }
@@ -107,10 +117,16 @@ export function repelLabels(
     }
   })
 
-  // Circles for all markers (for overlap checks)
+  // Circles for all markers (for overlap checks), including external obstacles
   const markerCircles: Circle[] = pxPoints.map(p => ({
     cx: p.px, cy: p.py, r: p.markerR,
   }))
+  if (options.obstacles) {
+    for (const obs of options.obstacles) {
+      const { px, py } = conv.dataToPx(obs.x, obs.y)
+      markerCircles.push({ cx: px, cy: py, r: obs.size / 2 })
+    }
+  }
 
   // Place pinned labels first
   const placedRects: Rect[] = []
@@ -162,9 +178,9 @@ export function repelLabels(
       for (const pr of placedRects) {
         score += rectOverlapArea(rect, pr) * 10
       }
-      // Overlap with all marker circles
+      // Overlap with all marker circles (including obstacles)
       for (const mc of markerCircles) {
-        score += rectCircleOverlap(rect, mc) * 5
+        score += rectCircleOverlap(rect, mc) * 8
       }
       // Boundary penalty
       if (rect.x < plotArea.x) score += (plotArea.x - rect.x) * rect.h * 3
@@ -205,6 +221,19 @@ export function repelLabels(
             const dist = Math.sqrt(dx * dx + dy * dy) || 1
             fx += (dx / dist) * overlap * 0.3
             fy += (dy / dist) * overlap * 0.3
+          }
+        }
+
+        // Repel from marker circles (including obstacles)
+        for (const mc of markerCircles) {
+          const overlap = rectCircleOverlap(rect, mc)
+          if (overlap > 0) {
+            hasOverlap = true
+            const dx = cx - mc.cx
+            const dy = cy - mc.cy
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1
+            fx += (dx / dist) * overlap * 0.5
+            fy += (dy / dist) * overlap * 0.5
           }
         }
 

@@ -148,6 +148,7 @@ export {
 
 export {
   type RepelPoint,
+  type RepelObstacle,
   type RepelOptions,
   type RepelOffset,
   type RepelPlacement,
