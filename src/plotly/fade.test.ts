@@ -25,4 +25,23 @@ describe('fadeColor', () => {
   it('returns consistent results for same input', () => {
     expect(fadeColor('#3498db')).toBe(fadeColor('#3498db'))
   })
+
+  describe('opacity mode', () => {
+    it('returns rgba for red with opacity', () => {
+      expect(fadeColor('#ff0000', { opacity: 0.35 })).toBe('rgba(255, 0, 0, 0.35)')
+    })
+    it('returns rgba for blue with opacity', () => {
+      expect(fadeColor('#0000ff', { opacity: 0.7 })).toBe('rgba(0, 0, 255, 0.7)')
+    })
+    it('returns rgba for arbitrary hex with opacity 1', () => {
+      expect(fadeColor('#3498db', { opacity: 1 })).toBe('rgba(52, 152, 219, 1)')
+    })
+    it('returns rgba with opacity 0', () => {
+      expect(fadeColor('#ffffff', { opacity: 0 })).toBe('rgba(255, 255, 255, 0)')
+    })
+    it('still uses HSL desaturation when no opacity given', () => {
+      expect(fadeColor('#ff0000')).toBe('#a65959')
+      expect(fadeColor('#ff0000', {})).toBe('#a65959')
+    })
+  })
 })

@@ -131,6 +131,7 @@ export {
 
 export {
   fadeColor,
+  type FadeOptions,
 } from './plotly/fade'
 
 export {
@@ -163,7 +164,12 @@ export {
 
 export {
   useTheme,
+  type UseThemeOptions,
 } from './react/useTheme'
+
+export {
+  usePlotlyHoverDismiss,
+} from './react/usePlotlyHoverDismiss'
 
 export {
   Plot,

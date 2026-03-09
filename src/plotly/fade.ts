@@ -40,8 +40,17 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${f(0)}${f(8)}${f(4)}`
 }
 
+export interface FadeOptions {
+  /** When provided, return rgba(r, g, b, opacity) instead of HSL-desaturated hex */
+  opacity?: number
+}
+
 /** Desaturate + fade color for inactive traces: saturation → 30%, lightness → 50% */
-export function fadeColor(hex: string): string {
+export function fadeColor(hex: string, opts?: FadeOptions): string {
+  if (opts?.opacity !== undefined) {
+    const [r, g, b] = hexToRgb(hex)
+    return `rgba(${r}, ${g}, ${b}, ${opts.opacity})`
+  }
   const [h, _s, _l] = rgbToHsl(...hexToRgb(hex))
   return hslToHex(h, 30, 50)
 }
