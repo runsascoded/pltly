@@ -165,6 +165,11 @@ export {
   useTheme,
 } from './react/useTheme'
 
+export {
+  Plot,
+  type PlotProps,
+} from './react/Plot'
+
 // Mobile utilities
 export {
   mobileSafeConfig,

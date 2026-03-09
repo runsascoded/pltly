@@ -1,11 +1,10 @@
 import { useRef, useState, useEffect } from 'react'
-import type { RefObject } from 'react'
 
 export function useContainerWidth(): {
-  ref: RefObject<HTMLDivElement | null>
+  ref: React.RefObject<HTMLDivElement>
   width: number
 } {
-  const ref = useRef<HTMLDivElement | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
 
   useEffect(() => {

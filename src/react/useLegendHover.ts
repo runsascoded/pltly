@@ -1,12 +1,11 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
-import type { RefObject } from 'react'
 
 /**
  * Attach mouseover/mouseout to Plotly's `.legend .traces` DOM elements.
  * Extracts trace name from `.legendtext`. 100ms debounced mouseout.
  */
 export function useLegendHover(
-  plotRef: RefObject<HTMLDivElement | null>,
+  plotRef: React.RefObject<HTMLDivElement>,
   traceNames: string[],
 ): {
   hoverTrace: string | null
