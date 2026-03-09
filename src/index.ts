@@ -1,9 +1,9 @@
 /**
- * @rdub/agg-plot - Aggregated timeseries plotting for large datasets
+ * pltly - react-plotly.js wrapper with mobile fixes, responsive sizing, and sensible defaults
  *
  * @example
  * ```typescript
- * import { useAggregation, buildTraces, generateStepWindows } from '@rdub/agg-plot'
+ * import { useAggregation, buildTraces, generateStepWindows } from 'pltly'
  *
  * const { aggregated, smoothed, window } = useAggregation({
  *   data: myData,
@@ -122,3 +122,12 @@ export {
   type ResponsiveTicksOptions,
   type CreateLayoutOptions,
 } from './plotly/layout'
+
+// Mobile utilities
+export {
+  mobileSafeConfig,
+  mobileSafeLayout,
+  isTouchDevice,
+  autoMobileLayout,
+  autoMobileConfig,
+} from './mobile/touch'

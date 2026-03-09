@@ -1,7 +1,7 @@
 {
-  "name": "@rdub/agg-plot",
-  "version": "0.0.1",
-  "description": "Aggregated timeseries plotting for large datasets with react-plotly.js",
+  "name": "pltly",
+  "version": "0.1.0",
+  "description": "react-plotly.js wrapper — mobile scroll fix, responsive sizing, dark/light themes, legend interactions",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -21,6 +21,10 @@
     "./plotly": {
       "import": "./dist/plotly/index.js",
       "types": "./dist/plotly/index.d.ts"
+    },
+    "./mobile": {
+      "import": "./dist/mobile/index.js",
+      "types": "./dist/mobile/index.d.ts"
     }
   },
   "files": [
@@ -28,34 +32,39 @@
   ],
   "scripts": {
     "build": "tsc",
-    "clean": "rm -rf dist",
+    "clean": "rm -rf node_modules/.vite dist",
     "test": "vitest",
     "prepublishOnly": "pnpm run clean && pnpm run build"
   },
   "peerDependencies": {
-    "react": ">=17",
     "plotly.js": ">=2",
+    "react": ">=17",
     "react-plotly.js": ">=2"
   },
   "devDependencies": {
+    "@types/plotly.js": "^3.0.10",
     "@types/react": "^18",
-    "react": "^18",
     "plotly.js": "^2",
+    "react": "^18",
     "react-plotly.js": "^2",
     "typescript": "^5",
     "vitest": "^2"
   },
   "repository": {
     "type": "git",
-    "url": "https://gitlab.com/runsascoded/js/agg-plot"
+    "url": "https://gitlab.com/runsascoded/js/pltly"
   },
   "author": "Ryan Williams",
   "license": "MIT",
   "keywords": [
     "plotly",
+    "react-plotly",
+    "mobile",
+    "responsive",
     "timeseries",
     "aggregation",
     "visualization",
-    "react"
+    "react",
+    "dark-mode"
   ]
 }

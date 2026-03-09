@@ -1,73 +1,45 @@
-# @rdub/agg-plot
+# pltly
 
-Library for aggregated timeseries plotting with react-plotly.js.
-
-## Context
-
-This library extracts reusable plotting utilities from [awair/www](~/c/awair/www), which visualizes air quality sensor data. The goal is to make these patterns available for other projects like [apvd](~/c/rac/apvd/server).
+react-plotly.js wrapper — mobile scroll fix, responsive sizing, dark/light themes, legend interactions. Also includes aggregation/smoothing algorithms extracted from [awair/www](~/c/awair/www).
 
 ## Spec
 
-See [SPEC.md](./SPEC.md) for the full API design and implementation plan.
-
-## Reference Implementation
-
-The source code to extract from is at `~/c/awair/www/src/`:
-
-| File | What to Extract |
-|------|-----------------|
-| `hooks/useDataAggregation.ts` | `aggregateData()`, window selection logic |
-| `hooks/useMultiDeviceAggregation.ts` | `applyRollingAverage()` |
-| `components/AwairChart.tsx` | Plotly trace building patterns |
-| `components/AggregationControl.tsx` | Window selector UI component |
-
-Key algorithms to understand:
-- **Window aggregation**: Lines 150-250 in `useDataAggregation.ts`
-- **Rolling average**: Lines 30-100 in `useMultiDeviceAggregation.ts` (two-pointer O(n))
-- **Gap detection**: Lines 180-220 in `useDataAggregation.ts`
-- **Trace building**: Lines 617-974 in `AwairChart.tsx`
-
-## Target Use Cases
-
-### 1. APVD Error Plot (`~/c/rac/apvd/server`)
-- X-axis: step index (integer)
-- Y-axis: error value (log scale)
-- Windows: 1, 2, 5, 10, 20, 50, 100, ... steps
-- Needs: aggregation, smoothing, stddev bands
-
-### 2. Awair Timeseries (`~/c/awair/www`)
-- X-axis: timestamp (date)
-- Y-axis: sensor values (temp, co2, humidity, etc.)
-- Windows: 1m, 2m, 5m, 10m, 15m, 30m, 1h, 2h, 6h, 12h, 1d, 2d
-- Needs: everything in the spec
-
-## Implementation Notes
-
-- Use TypeScript strict mode
-- Core algorithms should be framework-agnostic (no React/Plotly imports)
-- React hooks in separate subpackage
-- Plotly utilities in separate subpackage
-- Unit test the core algorithms thoroughly
+See [specs/evolve-to-pltly.md](./specs/evolve-to-pltly.md) for the evolution plan from `@rdub/agg-plot`.
 
 ## Project Structure
 
 ```
 src/
-├── core/
-│   ├── aggregate.ts     # Window aggregation
-│   ├── rolling.ts       # Rolling average (O(n) two-pointer)
-│   ├── windows.ts       # Window selection, validation
-│   ├── gaps.ts          # Gap detection, segment splitting
+├── core/            # Framework-agnostic aggregation algorithms
+│   ├── aggregate.ts   # Window aggregation (mean/stddev/min/max)
+│   ├── rolling.ts     # Rolling average (O(n) two-pointer)
+│   ├── windows.ts     # Window selection, validation
+│   ├── gaps.ts        # Gap detection, segment splitting
+│   ├── modes.ts       # Date vs linear mode wrappers
+│   ├── flatten.ts     # Nested ↔ flat format conversion
 │   └── index.ts
-├── react/
+├── react/           # React hooks and components
 │   ├── useAggregation.ts
+│   ├── useMultiSeriesAggregation.ts
 │   ├── AggregationControl.tsx
 │   └── index.ts
-├── plotly/
-│   ├── traces.ts        # Build Plotly traces
-│   ├── layout.ts        # Layout helpers
+├── plotly/          # Plotly layout/trace helpers
+│   ├── traces.ts      # Build Plotly traces (line + stddev bands)
+│   ├── layout.ts      # Layout helpers, responsive ticks
 │   └── index.ts
-└── index.ts             # Main exports
+├── mobile/          # Mobile-specific fixes
+│   ├── touch.ts       # dragmode:false + fixedrange for touch scroll
+│   └── index.ts
+└── index.ts         # Main exports
+```
+
+## Subpackage Imports
+
+```ts
+import { aggregate } from 'pltly/core'
+import { useAggregation } from 'pltly/react'
+import { buildTraces } from 'pltly/plotly'
+import { autoMobileLayout } from 'pltly/mobile'
 ```
 
 ## Commands
