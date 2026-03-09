@@ -133,6 +133,13 @@ export {
   fadeColor,
 } from './plotly/fade'
 
+export {
+  themedLayout,
+  DARK_THEME,
+  LIGHT_THEME,
+  type PlotTheme,
+} from './plotly/theme'
+
 // React: container/breakpoint hooks
 export {
   useContainerWidth,
@@ -153,6 +160,10 @@ export {
   useSoloTrace,
   type LegendClickEvent,
 } from './react/useSoloTrace'
+
+export {
+  useTheme,
+} from './react/useTheme'
 
 // Mobile utilities
 export {
