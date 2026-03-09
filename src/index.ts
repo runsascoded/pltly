@@ -155,6 +155,20 @@ export {
   type RepelLayout,
 } from './plotly/repel-types'
 
+export {
+  getSeriesLineProps,
+  type SeriesStrategy,
+  type HslConfig,
+  type SeriesStyleConfig,
+  type LineProps,
+} from './plotly/series-style'
+
+export {
+  generateDateTicks,
+  type GenerateDateTicksOptions,
+  type DateTicksResult,
+} from './plotly/date-ticks'
+
 // React: container/breakpoint hooks
 export {
   useContainerWidth,

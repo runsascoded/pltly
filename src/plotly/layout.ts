@@ -71,6 +71,12 @@ export interface CreateLayoutOptions {
   xAxisTitle?: string
   yAxisTitle?: string
   yAxisType?: 'linear' | 'log'
+  /** Secondary Y-axis title (enables yaxis2 when set) */
+  yAxis2Title?: string
+  /** Secondary Y-axis scale (default: 'linear') */
+  yAxis2Type?: 'linear' | 'log'
+  /** Secondary Y-axis side (default: 'right') */
+  yAxis2Side?: 'left' | 'right'
   showLegend?: boolean
   theme?: 'light' | 'dark'
   margin?: { t?: number; r?: number; b?: number; l?: number }
@@ -86,6 +92,9 @@ export function createLayout(options: CreateLayoutOptions = {}): Partial<Layout>
     xAxisTitle = xAxisType === 'date' ? 'Time' : 'Step',
     yAxisTitle,
     yAxisType = 'linear',
+    yAxis2Title,
+    yAxis2Type = 'linear',
+    yAxis2Side = 'right',
     showLegend = true,
     theme = 'light',
     margin = {},
@@ -130,5 +139,16 @@ export function createLayout(options: CreateLayoutOptions = {}): Partial<Layout>
       linecolor: gridColor,
       fixedrange: true,
     },
+    ...(yAxis2Title ? {
+      yaxis2: {
+        type: yAxis2Type,
+        title: { text: yAxis2Title },
+        overlaying: 'y' as const,
+        side: yAxis2Side,
+        gridcolor: gridColor,
+        linecolor: gridColor,
+        fixedrange: true,
+      },
+    } : {}),
   }
 }
