@@ -4,7 +4,7 @@ react-plotly.js wrapper — mobile scroll fix, responsive sizing, dark/light the
 
 ## Spec
 
-See [specs/evolve-to-pltly.md](./specs/evolve-to-pltly.md) for the evolution plan from `@rdub/agg-plot`.
+See [specs/done/evolve-to-pltly.md](./specs/done/evolve-to-pltly.md) for the evolution plan from `@rdub/agg-plot`.
 
 ## Project Structure
 
