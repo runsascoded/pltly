@@ -1,6 +1,7 @@
 import React from 'react';
 import type { CSSProperties } from 'react';
 import type { Layout, Config, PlotData } from 'plotly.js';
+import type { UseTraceHighlightReturn } from './useTraceHighlight';
 export interface PlotProps {
     data: Array<Partial<PlotData>>;
     layout?: Partial<Layout>;
@@ -16,6 +17,9 @@ export interface PlotProps {
     disableSoloTrace?: boolean;
     /** Disable hover dismiss on outside click (default: false) */
     disableHoverDismiss?: boolean;
+    /** External trace highlight state (for custom legends). When provided, disables
+        internal legend hover/solo and uses this instead. */
+    highlight?: UseTraceHighlightReturn;
     /** Trace names for legend interaction (auto-detected from data if omitted) */
     traceNames?: string[];
     /** Loading fallback for lazy-loaded react-plotly.js */
@@ -38,5 +42,5 @@ export interface PlotProps {
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, }: PlotProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=Plot.d.ts.map

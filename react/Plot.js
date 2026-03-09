@@ -29,7 +29,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, }) {
     const { ref, width } = useContainerWidth();
     const { theme } = useTheme();
     const hoverDismiss = usePlotlyHoverDismiss(ref);
@@ -51,6 +51,8 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, disa
         return { ...base, ...userConfig };
     }, [disableMobileFix, userConfig]);
     const styledData = useMemo(() => {
+        if (highlight)
+            return highlight.fadeTraces(data);
         if (disableLegendHover && disableSoloTrace)
             return data;
         if (!activeTrace)
@@ -65,28 +67,29 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, disa
                 return { ...trace, opacity: 0.3 };
             return { ...trace, line: { ...trace.line, color: fadeColor(color) } };
         });
-    }, [data, activeTrace, disableLegendHover, disableSoloTrace]);
+    }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace]);
+    const useInternalLegend = !highlight;
     const handleInit = () => {
-        if (!disableLegendHover)
+        if (useInternalLegend && !disableLegendHover)
             legendHandlers.onInitialized();
         if (!disableHoverDismiss)
             hoverDismiss();
         userOnInit?.();
     };
     const handleUpdate = () => {
-        if (!disableLegendHover)
+        if (useInternalLegend && !disableLegendHover)
             legendHandlers.onUpdate();
         if (!disableHoverDismiss)
             hoverDismiss();
         userOnUpdate?.();
     };
     const handleLegendClick = (event) => {
-        if (!disableSoloTrace)
+        if (useInternalLegend && !disableSoloTrace)
             return onLegendClick(event);
         return userOnLegendClick?.(event) ?? true;
     };
     const handleLegendDoubleClick = () => {
-        if (!disableSoloTrace)
+        if (useInternalLegend && !disableSoloTrace)
             return onLegendDoubleClick();
         return userOnLegendDoubleClick?.() ?? true;
     };
