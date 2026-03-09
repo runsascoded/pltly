@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fadeColor } from './fade'
+import { fadeColor, lightenColor } from './fade'
 
 describe('fadeColor', () => {
   it('desaturates a vivid red', () => {
@@ -43,5 +43,28 @@ describe('fadeColor', () => {
       expect(fadeColor('#ff0000')).toBe('#a65959')
       expect(fadeColor('#ff0000', {})).toBe('#a65959')
     })
+  })
+})
+
+describe('lightenColor', () => {
+  it('lightens black toward white at default factor', () => {
+    expect(lightenColor('#000000')).toBe('#666666')
+  })
+  it('white stays white', () => {
+    expect(lightenColor('#ffffff')).toBe('#ffffff')
+  })
+  it('factor 0 returns original', () => {
+    expect(lightenColor('#b84090', 0)).toBe('#b84090')
+  })
+  it('factor 1 returns white', () => {
+    expect(lightenColor('#b84090', 1)).toBe('#ffffff')
+  })
+  it('lightens a color partially', () => {
+    // #b84090 with factor 0.6: each channel blended 60% toward 255
+    const result = lightenColor('#b84090', 0.6)
+    // r: 184 + (255-184)*0.6 = 184 + 42.6 = 227
+    // g: 64 + (255-64)*0.6 = 64 + 114.6 = 179
+    // b: 144 + (255-144)*0.6 = 144 + 66.6 = 211
+    expect(result).toBe('#e3b3d3')
   })
 })

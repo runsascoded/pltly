@@ -131,6 +131,7 @@ export {
 
 export {
   fadeColor,
+  lightenColor,
   type FadeOptions,
 } from './plotly/fade'
 
@@ -168,6 +169,19 @@ export {
   type GenerateDateTicksOptions,
   type DateTicksResult,
 } from './plotly/date-ticks'
+
+export {
+  getColorAt,
+  getColors,
+  lerpColor,
+  INFERNO,
+  VIRIDIS,
+  PLASMA,
+  GRAYSCALE,
+  BLUE_ORANGE,
+  type ColorStop,
+  type ColorScale,
+} from './plotly/colorscale'
 
 // React: container/breakpoint hooks
 export {

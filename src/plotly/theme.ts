@@ -24,11 +24,12 @@ export const LIGHT_THEME: PlotTheme = {
   annBg: 'rgba(255, 255, 255, 0.8)',
 }
 
-/** Returns Plotly layout properties for the given theme */
+/** Returns Plotly layout properties for the given theme.
+ *  Uses transparent backgrounds by default — the host app's background shows through. */
 export function themedLayout(theme: PlotTheme): Partial<Layout> {
   return {
-    paper_bgcolor: theme.bg,
-    plot_bgcolor: theme.bg,
+    paper_bgcolor: 'transparent',
+    plot_bgcolor: 'transparent',
     font: { color: theme.font },
     xaxis: {
       gridcolor: theme.grid,
