@@ -1,7 +1,7 @@
 {
   "name": "pltly",
-  "version": "0.1.0-dist.18dbac3",
-  "description": "react-plotly.js wrapper — mobile scroll fix, responsive sizing, dark/light themes, legend interactions",
+  "version": "0.1.0-dist.b7c598f",
+  "description": "Plotly.js toolkit — mobile support, themes, legend interactions, label placement, aggregation",
   "type": "module",
   "main": "./index.js",
   "types": "./index.d.ts",
@@ -40,7 +40,6 @@
   "license": "MIT",
   "keywords": [
     "plotly",
-    "react-plotly",
     "mobile",
     "responsive",
     "timeseries",

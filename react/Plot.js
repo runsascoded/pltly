@@ -1,14 +1,14 @@
 import { jsx as _jsx } from "react/jsx-runtime";
-import { useMemo, lazy, Suspense } from 'react';
+import { useMemo, useEffect, useRef, useCallback } from 'react';
 import { useContainerWidth } from './useContainerWidth';
 import { useTheme } from './useTheme';
 import { useLegendHover } from './useLegendHover';
 import { useSoloTrace } from './useSoloTrace';
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss';
+import { usePlotlyBrush } from './usePlotlyBrush';
 import { themedLayout } from '../plotly/theme';
 import { fadeColor } from '../plotly/fade';
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch';
-const PlotComponent = lazy(() => import('react-plotly.js'));
 /** CSS that prevents unwanted mobile touch behaviors on the plot container */
 const TOUCH_SAFE_STYLE = {
     WebkitTouchCallout: 'none',
@@ -17,7 +17,7 @@ const TOUCH_SAFE_STYLE = {
     WebkitTapHighlightColor: 'transparent',
 };
 /**
- * Drop-in replacement for react-plotly.js `<Plot>` that wires together:
+ * Plotly `<Plot>` component that wires together:
  * - Mobile scroll fix (`dragmode: false` + `fixedrange`)
  * - Touch/selection prevention CSS
  * - Dark/light theme detection (transparent bg by default)
@@ -25,14 +25,18 @@ const TOUCH_SAFE_STYLE = {
  * - Click-to-solo traces
  * - Hover dismiss on outside click
  * - Container width detection
- * - Lazy-loaded react-plotly.js (code-split)
+ * - Calls `Plotly.react()` directly (no react-plotly.js dependency)
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, brush: brushOpt, onBrushChange, }) {
     const { ref, width } = useContainerWidth();
+    const plotDivRef = useRef(null);
+    const initializedRef = useRef(false);
     const { theme } = useTheme();
     const hoverDismiss = usePlotlyHoverDismiss(ref);
+    const brushOptions = brushOpt === true ? {} : brushOpt || undefined;
+    const { selection: brushSelection, setup: brushSetup } = usePlotlyBrush(ref, brushOptions);
     const names = useMemo(() => userTraceNames ?? data.map(d => d.name).filter((n) => !!n), [userTraceNames, data]);
     const { hoverTrace, handlers: legendHandlers } = useLegendHover(ref, names);
     const { activeTrace, onLegendClick, onLegendDoubleClick } = useSoloTrace(names, hoverTrace);
@@ -68,36 +72,99 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, disa
             return { ...trace, line: { ...trace.line, color: fadeColor(color) } };
         });
     }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace]);
+    // Forward brush selection changes to callback
+    useEffect(() => {
+        if (brushOpt && onBrushChange)
+            onBrushChange(brushSelection);
+    }, [brushOpt, onBrushChange, brushSelection]);
     const useInternalLegend = !highlight;
-    const handleInit = () => {
-        if (useInternalLegend && !disableLegendHover)
-            legendHandlers.onInitialized();
+    const afterRender = useCallback((isInit) => {
+        if (useInternalLegend && !disableLegendHover) {
+            if (isInit)
+                legendHandlers.onInitialized();
+            else
+                legendHandlers.onUpdate();
+        }
         if (!disableHoverDismiss)
             hoverDismiss();
-        userOnInit?.();
-    };
-    const handleUpdate = () => {
-        if (useInternalLegend && !disableLegendHover)
-            legendHandlers.onUpdate();
-        if (!disableHoverDismiss)
-            hoverDismiss();
-        userOnUpdate?.();
-    };
-    const handleLegendClick = (event) => {
-        if (useInternalLegend && !disableSoloTrace)
-            return onLegendClick(event);
-        return userOnLegendClick?.(event) ?? true;
-    };
-    const handleLegendDoubleClick = () => {
-        if (useInternalLegend && !disableSoloTrace)
-            return onLegendDoubleClick();
-        return userOnLegendDoubleClick?.() ?? true;
-    };
+        if (brushOpt)
+            brushSetup();
+        if (isInit)
+            userOnInit?.();
+        else
+            userOnUpdate?.();
+    }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, legendHandlers, hoverDismiss, brushSetup, userOnInit, userOnUpdate]);
+    // Plotly legend click/doubleclick event wiring
+    const bindLegendEvents = useCallback((plotDiv) => {
+        const el = plotDiv;
+        el.on?.('plotly_legendclick', (event) => {
+            if (useInternalLegend && !disableSoloTrace) {
+                return onLegendClick(event);
+            }
+            return userOnLegendClick?.(event) ?? true;
+        });
+        el.on?.('plotly_legenddoubleclick', () => {
+            if (useInternalLegend && !disableSoloTrace) {
+                return onLegendDoubleClick();
+            }
+            return userOnLegendDoubleClick?.() ?? true;
+        });
+    }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick]);
+    // Call Plotly.react() when data/layout/config change
+    useEffect(() => {
+        const plotDiv = plotDivRef.current;
+        if (!plotDiv || width <= 0)
+            return;
+        const Plotly = window.Plotly;
+        if (!Plotly) {
+            // Plotly not loaded yet — try dynamic import
+            import('plotly.js').then(mod => {
+                const P = mod.default ?? mod;
+                if (!plotDivRef.current)
+                    return;
+                P.react(plotDivRef.current, styledData, mergedLayout, mergedConfig).then(() => {
+                    if (!initializedRef.current) {
+                        initializedRef.current = true;
+                        bindLegendEvents(plotDivRef.current);
+                        afterRender(true);
+                    }
+                    else {
+                        afterRender(false);
+                    }
+                });
+            });
+            return;
+        }
+        Plotly.react(plotDiv, styledData, mergedLayout, mergedConfig).then(() => {
+            if (!initializedRef.current) {
+                initializedRef.current = true;
+                bindLegendEvents(plotDiv);
+                afterRender(true);
+            }
+            else {
+                afterRender(false);
+            }
+        });
+    }, [styledData, mergedLayout, mergedConfig, width, afterRender, bindLegendEvents]);
+    // Cleanup on unmount
+    useEffect(() => {
+        return () => {
+            const plotDiv = plotDivRef.current;
+            if (!plotDiv)
+                return;
+            const Plotly = window.Plotly;
+            if (Plotly) {
+                Plotly.purge(plotDiv);
+            }
+        };
+    }, []);
     const containerStyle = {
         width: '100%',
         ...(disableMobileFix ? {} : TOUCH_SAFE_STYLE),
         ...style,
     };
-    return (_jsx("div", { ref: ref, style: containerStyle, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), children: width > 0 && (_jsx(Suspense, { fallback: fallback ?? _jsx("div", { style: { width: '100%', height: '100%' } }), children: _jsx(PlotComponent, { data: styledData, layout: mergedLayout, config: mergedConfig, style: { width: '100%', height: '100%' }, useResizeHandler: true, onInitialized: handleInit, onUpdate: handleUpdate, onLegendClick: handleLegendClick, onLegendDoubleClick: handleLegendDoubleClick }) })) }));
+    return (_jsx("div", { ref: ref, style: containerStyle, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), children: width > 0
+            ? _jsx("div", { ref: plotDivRef, style: { width: '100%', height: '100%' } })
+            : (fallback ?? _jsx("div", { style: { width: '100%', height: '100%' } })) }));
 }
 //# sourceMappingURL=Plot.js.map

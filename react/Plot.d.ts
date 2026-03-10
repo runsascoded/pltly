@@ -1,6 +1,7 @@
 import React from 'react';
 import type { CSSProperties } from 'react';
 import type { Layout, Config, PlotData } from 'plotly.js';
+import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush';
 import type { UseTraceHighlightReturn } from './useTraceHighlight';
 export interface PlotProps {
     data: Array<Partial<PlotData>>;
@@ -22,15 +23,19 @@ export interface PlotProps {
     highlight?: UseTraceHighlightReturn;
     /** Trace names for legend interaction (auto-detected from data if omitted) */
     traceNames?: string[];
-    /** Loading fallback for lazy-loaded react-plotly.js */
+    /** Loading fallback shown before first render */
     fallback?: React.ReactNode;
     onInitialized?: () => void;
     onUpdate?: () => void;
     onLegendClick?: (data: unknown) => boolean;
     onLegendDoubleClick?: () => boolean;
+    /** Enable brush selection. Pass options object or `true` for defaults. */
+    brush?: boolean | UsePlotlyBrushOptions;
+    /** Called when brush selection changes */
+    onBrushChange?: (selection: BrushSelection | null) => void;
 }
 /**
- * Drop-in replacement for react-plotly.js `<Plot>` that wires together:
+ * Plotly `<Plot>` component that wires together:
  * - Mobile scroll fix (`dragmode: false` + `fixedrange`)
  * - Touch/selection prevention CSS
  * - Dark/light theme detection (transparent bg by default)
@@ -38,9 +43,9 @@ export interface PlotProps {
  * - Click-to-solo traces
  * - Hover dismiss on outside click
  * - Container width detection
- * - Lazy-loaded react-plotly.js (code-split)
+ * - Calls `Plotly.react()` directly (no react-plotly.js dependency)
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, brush: brushOpt, onBrushChange, }: PlotProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=Plot.d.ts.map
