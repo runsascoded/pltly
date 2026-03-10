@@ -1,5 +1,5 @@
 /**
- * pltly - react-plotly.js wrapper with mobile fixes, responsive sizing, and sensible defaults
+ * pltly - Plotly.js toolkit with mobile support, themes, legend interactions, label placement, and aggregation
  *
  * @example
  * ```typescript

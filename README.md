@@ -16,7 +16,7 @@
 ## Install
 
 ```bash
-pnpm add pltly plotly.js react-plotly.js
+pnpm add pltly plotly.js
 ```
 
 For smaller bundle size, use [`plotly.js-basic-dist`] instead of `plotly.js` — it includes scatter/line/bar/pie (≈1MB vs ≈3.5MB minified).
@@ -142,7 +142,6 @@ MIT
 
 [npm]: https://www.npmjs.com/package/pltly
 [plotly]: https://plotly.com/javascript/
-[react-plotly.js]: https://github.com/plotly/react-plotly.js
 [#2844]: https://github.com/plotly/plotly.js/issues/2844
 [#3252]: https://github.com/plotly/plotly.js/issues/3252
 [Quick Start]: #quick-start

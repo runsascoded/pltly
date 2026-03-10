@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, lazy, Suspense } from 'react'
+import React, { useMemo, useEffect, useRef, useCallback } from 'react'
 import type { CSSProperties } from 'react'
 import type { Layout, Config, PlotData } from 'plotly.js'
 import { useContainerWidth } from './useContainerWidth'
@@ -12,8 +12,6 @@ import type { UseTraceHighlightReturn } from './useTraceHighlight'
 import { themedLayout } from '../plotly/theme'
 import { fadeColor } from '../plotly/fade'
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch'
-
-const PlotComponent = lazy(() => import('react-plotly.js'))
 
 /** CSS that prevents unwanted mobile touch behaviors on the plot container */
 const TOUCH_SAFE_STYLE: CSSProperties = {
@@ -43,7 +41,7 @@ export interface PlotProps {
   highlight?: UseTraceHighlightReturn
   /** Trace names for legend interaction (auto-detected from data if omitted) */
   traceNames?: string[]
-  /** Loading fallback for lazy-loaded react-plotly.js */
+  /** Loading fallback shown before first render */
   fallback?: React.ReactNode
   onInitialized?: () => void
   onUpdate?: () => void
@@ -56,7 +54,7 @@ export interface PlotProps {
 }
 
 /**
- * Drop-in replacement for react-plotly.js `<Plot>` that wires together:
+ * Plotly `<Plot>` component that wires together:
  * - Mobile scroll fix (`dragmode: false` + `fixedrange`)
  * - Touch/selection prevention CSS
  * - Dark/light theme detection (transparent bg by default)
@@ -64,7 +62,7 @@ export interface PlotProps {
  * - Click-to-solo traces
  * - Hover dismiss on outside click
  * - Container width detection
- * - Lazy-loaded react-plotly.js (code-split)
+ * - Calls `Plotly.react()` directly (no react-plotly.js dependency)
  *
  * All features can be individually disabled.
  */
@@ -89,6 +87,8 @@ export function Plot({
   onBrushChange,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
+  const plotDivRef = useRef<HTMLDivElement>(null)
+  const initializedRef = useRef(false)
   const { theme } = useTheme()
   const hoverDismiss = usePlotlyHoverDismiss(ref)
   const brushOptions = brushOpt === true ? {} : brushOpt || undefined
@@ -135,26 +135,80 @@ export function Plot({
   }, [brushOpt, onBrushChange, brushSelection])
 
   const useInternalLegend = !highlight
-  const handleInit = () => {
-    if (useInternalLegend && !disableLegendHover) legendHandlers.onInitialized()
+  const afterRender = useCallback((isInit: boolean) => {
+    if (useInternalLegend && !disableLegendHover) {
+      if (isInit) legendHandlers.onInitialized()
+      else legendHandlers.onUpdate()
+    }
     if (!disableHoverDismiss) hoverDismiss()
     if (brushOpt) brushSetup()
-    userOnInit?.()
-  }
-  const handleUpdate = () => {
-    if (useInternalLegend && !disableLegendHover) legendHandlers.onUpdate()
-    if (!disableHoverDismiss) hoverDismiss()
-    if (brushOpt) brushSetup()
-    userOnUpdate?.()
-  }
-  const handleLegendClick = (event: unknown) => {
-    if (useInternalLegend && !disableSoloTrace) return onLegendClick(event as Parameters<typeof onLegendClick>[0])
-    return userOnLegendClick?.(event) ?? true
-  }
-  const handleLegendDoubleClick = () => {
-    if (useInternalLegend && !disableSoloTrace) return onLegendDoubleClick()
-    return userOnLegendDoubleClick?.() ?? true
-  }
+    if (isInit) userOnInit?.()
+    else userOnUpdate?.()
+  }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, legendHandlers, hoverDismiss, brushSetup, userOnInit, userOnUpdate])
+
+  // Plotly legend click/doubleclick event wiring
+  const bindLegendEvents = useCallback((plotDiv: HTMLDivElement) => {
+    const el = plotDiv as any
+    el.on?.('plotly_legendclick', (event: any) => {
+      if (useInternalLegend && !disableSoloTrace) {
+        return onLegendClick(event)
+      }
+      return userOnLegendClick?.(event) ?? true
+    })
+    el.on?.('plotly_legenddoubleclick', () => {
+      if (useInternalLegend && !disableSoloTrace) {
+        return onLegendDoubleClick()
+      }
+      return userOnLegendDoubleClick?.() ?? true
+    })
+  }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick])
+
+  // Call Plotly.react() when data/layout/config change
+  useEffect(() => {
+    const plotDiv = plotDivRef.current
+    if (!plotDiv || width <= 0) return
+
+    const Plotly = (window as any).Plotly
+    if (!Plotly) {
+      // Plotly not loaded yet — try dynamic import
+      import('plotly.js').then(mod => {
+        const P = mod.default ?? mod
+        if (!plotDivRef.current) return
+        P.react(plotDivRef.current, styledData, mergedLayout, mergedConfig).then(() => {
+          if (!initializedRef.current) {
+            initializedRef.current = true
+            bindLegendEvents(plotDivRef.current!)
+            afterRender(true)
+          } else {
+            afterRender(false)
+          }
+        })
+      })
+      return
+    }
+
+    Plotly.react(plotDiv, styledData, mergedLayout, mergedConfig).then(() => {
+      if (!initializedRef.current) {
+        initializedRef.current = true
+        bindLegendEvents(plotDiv)
+        afterRender(true)
+      } else {
+        afterRender(false)
+      }
+    })
+  }, [styledData, mergedLayout, mergedConfig, width, afterRender, bindLegendEvents])
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      const plotDiv = plotDivRef.current
+      if (!plotDiv) return
+      const Plotly = (window as any).Plotly
+      if (Plotly) {
+        Plotly.purge(plotDiv)
+      }
+    }
+  }, [])
 
   const containerStyle: CSSProperties = {
     width: '100%',
@@ -164,21 +218,10 @@ export function Plot({
 
   return (
     <div ref={ref} style={containerStyle} onContextMenu={disableMobileFix ? undefined : e => e.preventDefault()}>
-      {width > 0 && (
-        <Suspense fallback={fallback ?? <div style={{ width: '100%', height: '100%' }} />}>
-          <PlotComponent
-            data={styledData}
-            layout={mergedLayout}
-            config={mergedConfig}
-            style={{ width: '100%', height: '100%' }}
-            useResizeHandler
-            onInitialized={handleInit}
-            onUpdate={handleUpdate}
-            onLegendClick={handleLegendClick}
-            onLegendDoubleClick={handleLegendDoubleClick}
-          />
-        </Suspense>
-      )}
+      {width > 0
+        ? <div ref={plotDivRef} style={{ width: '100%', height: '100%' }} />
+        : (fallback ?? <div style={{ width: '100%', height: '100%' }} />)
+      }
     </div>
   )
 }
