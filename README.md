@@ -1,16 +1,17 @@
 # pltly
 
-react-plotly.js wrapper — mobile scroll fix, responsive sizing, dark/light themes, legend interactions.
+[![npm](https://img.shields.io/npm/v/pltly)][npm]
 
-## Why
+[Plotly.js][plotly] toolkit — mobile support, themes, legend interactions, label placement, aggregation.
 
-[react-plotly.js] has poor mobile UX out of the box:
-- **Touch scroll captured as zoom/pan**: Plotly's `touchstart` handler calls `preventDefault()`, blocking native page scroll ([#2844], [#3252])
-- **No responsive sizing**: Bubbles, fonts, margins, ticks don't adapt to viewport width
-- **Legend unusable on small screens**: No hover-highlight, no solo/unsolo
-- **No theme support**: No built-in dark/light mode awareness
+## Features
 
-`pltly` fixes all of these, and also includes aggregation/smoothing algorithms for large timeseries datasets.
+- **Mobile-friendly**: touch scroll works naturally, with opt-in zoom/pan ([#2844], [#3252])
+- **Responsive**: margins, ticks, and fonts adapt to container width
+- **Themed**: auto-detects dark/light mode via `data-theme` or `prefers-color-scheme`
+- **Interactive legends**: hover to highlight a trace, click to solo/unsolo
+- **Label placement**: automatic repel solver for non-overlapping annotations
+- **Aggregation**: window aggregation, rolling averages, and stddev bands for large timeseries
 
 ## Install
 
@@ -79,12 +80,18 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 |--------|-------------|
 | `themedLayout(theme)` | Plotly layout props for a `PlotTheme` |
 | `DARK_THEME` / `LIGHT_THEME` | Built-in theme presets |
-| `fadeColor(hex)` | Desaturate a hex color for inactive traces (HSL: saturation → 30%, lightness → 50%) |
+| `fadeColor(hex)` | Desaturate a hex color for inactive traces (HSL) |
+| `lightenColor(hex, amount)` | Blend a hex color toward white |
 | `lerp(width, minW, maxW, minV, maxV)` | Clamped linear interpolation |
 | `narrowYearTicks(years)` | Abbreviated year ticks for narrow screens (`2024` → `'24`) |
 | `responsiveMargins(width, defaults, narrow?, threshold?)` | Width-adaptive margins |
-| `buildTraces(options)` | Build scatter traces with stddev bands and smoothing |
-| `createLayout(options)` | Layout with responsive ticks, theme, margins |
+| `buildTraces(options)` | Build scatter traces with stddev bands, gap splitting, dual Y-axis |
+| `createLayout(options)` | Layout with responsive ticks, theme, margins, dual Y-axis |
+| `getSeriesLineProps(series, options)` | Per-series line styling (`hsl-nudge`, `dash`, `none` strategies) |
+| `generateDateTicks(options)` | Two-line `"Hour\nM/D"` formatted date ticks |
+| `repelLabels(points, options)` | Label placement solver (greedy candidates + force refinement) |
+| `repelToAnnotations(points, layout, options)` | Convert a saved `RepelLayout` to Plotly annotations |
+| `getColorAt(scale, t)` / `getColors(scale, n)` | Sample from built-in colorscales (inferno, viridis, plasma, etc.) |
 
 ### `pltly/react`
 
@@ -96,6 +103,10 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 | `useBreakpoints(width, config?)` | `{ narrow, wide }` — with hysteresis |
 | `useLegendHover(plotRef, traceNames)` | `{ hoverTrace, handlers }` — DOM legend listeners |
 | `useSoloTrace(traceNames, hoverTrace?)` | `{ soloTrace, activeTrace, onLegendClick, onLegendDoubleClick }` |
+| `useTraceHighlight(traceNames)` | Decoupled highlight/solo for custom legends (`setHoverTrace`, `toggleSolo`, `fadeTraces`) |
+| `usePlotlyBrush(ref, opts?)` | Plotly selection brushing (`{ selection, clearSelection, setup }`) |
+| `usePlotlyHoverDismiss(ref)` | Dismiss Plotly tooltips on outside click |
+| `useRepelLabels(points, opts)` | Memoized React hook wrapping `repelLabels()` |
 | `useAggregation(options)` | Auto window selection + aggregation + optional smoothing |
 | `useMultiSeriesAggregation(options)` | Multi-series with shared window |
 | `AggregationControl` | UI component for window/density/smoothing selection |
@@ -129,6 +140,8 @@ Since `pltly` uses `plotly.js` as a peer dependency, you choose which bundle to 
 
 MIT
 
+[npm]: https://www.npmjs.com/package/pltly
+[plotly]: https://plotly.com/javascript/
 [react-plotly.js]: https://github.com/plotly/react-plotly.js
 [#2844]: https://github.com/plotly/plotly.js/issues/2844
 [#3252]: https://github.com/plotly/plotly.js/issues/3252

@@ -1,6 +1,6 @@
 # pltly
 
-react-plotly.js wrapper — mobile scroll fix, responsive sizing, dark/light themes, legend interactions. Also includes aggregation/smoothing algorithms extracted from [awair/www](~/c/awair/www).
+Plotly.js toolkit — mobile support, themes, legend interactions, label placement, aggregation.
 
 ## Spec
 
@@ -10,27 +10,45 @@ See [specs/done/evolve-to-pltly.md](./specs/done/evolve-to-pltly.md) for the evo
 
 ```
 src/
-├── core/            # Framework-agnostic aggregation algorithms
-│   ├── aggregate.ts   # Window aggregation (mean/stddev/min/max)
-│   ├── rolling.ts     # Rolling average (O(n) two-pointer)
-│   ├── windows.ts     # Window selection, validation
-│   ├── gaps.ts        # Gap detection, segment splitting
-│   ├── modes.ts       # Date vs linear mode wrappers
-│   ├── flatten.ts     # Nested ↔ flat format conversion
+├── core/              # Framework-agnostic aggregation algorithms
+│   ├── aggregate.ts     # Window aggregation (mean/stddev/min/max)
+│   ├── rolling.ts       # Rolling average (O(n) two-pointer)
+│   ├── windows.ts       # Window selection, validation
+│   ├── gaps.ts          # Gap detection, segment splitting
+│   ├── modes.ts         # Date vs linear mode wrappers
+│   ├── flatten.ts       # Nested ↔ flat format conversion
 │   └── index.ts
-├── react/           # React hooks and components
+├── react/             # React hooks and components
+│   ├── Plot.tsx         # Composed <Plot> with all features wired together
 │   ├── useAggregation.ts
 │   ├── useMultiSeriesAggregation.ts
 │   ├── AggregationControl.tsx
+│   ├── useContainerWidth.ts
+│   ├── useBreakpoints.ts
+│   ├── useTheme.ts
+│   ├── useLegendHover.ts
+│   ├── useSoloTrace.ts
+│   ├── useTraceHighlight.ts  # Decoupled highlight/solo for custom legends
+│   ├── usePlotlyBrush.ts     # Selection brushing via Plotly events
+│   ├── usePlotlyHoverDismiss.ts
+│   ├── useRepelLabels.ts
 │   └── index.ts
-├── plotly/          # Plotly layout/trace helpers
-│   ├── traces.ts      # Build Plotly traces (line + stddev bands)
-│   ├── layout.ts      # Layout helpers, responsive ticks
+├── plotly/            # Plotly layout/trace helpers
+│   ├── traces.ts        # Build Plotly traces (line + stddev bands)
+│   ├── layout.ts        # Layout helpers, responsive ticks, dual Y-axis
+│   ├── responsive.ts    # lerp, narrowYearTicks, responsiveMargins
+│   ├── fade.ts          # fadeColor, lightenColor
+│   ├── theme.ts         # DARK_THEME, LIGHT_THEME, themedLayout
+│   ├── repel.ts         # Label repulsion solver
+│   ├── repel-types.ts   # RepelPoint, RepelObstacle, RepelLineObstacle, etc.
+│   ├── series-style.ts  # Per-series line styling (hsl-nudge, dash)
+│   ├── date-ticks.ts    # Two-line date tick formatting
+│   ├── colorscale.ts    # Built-in colorscales + sampling utilities
 │   └── index.ts
-├── mobile/          # Mobile-specific fixes
-│   ├── touch.ts       # dragmode:false + fixedrange for touch scroll
+├── mobile/            # Mobile-specific fixes
+│   ├── touch.ts         # dragmode:false + fixedrange for touch scroll
 │   └── index.ts
-└── index.ts         # Main exports
+└── index.ts           # Main exports
 ```
 
 ## Subpackage Imports
