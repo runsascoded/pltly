@@ -5,6 +5,8 @@ import type {
   RepelOffset,
   RepelPlacement,
   RepelLayout,
+  RepelLineObstacle,
+  RepelRectObstacle,
 } from './repel-types'
 
 interface Rect {
@@ -72,8 +74,105 @@ function rectCircleOverlap(r: Rect, c: Circle, buffer = 4): number {
   return 0
 }
 
+interface LineSeg {
+  x0: number; y0: number; x1: number; y1: number
+}
+
+/** Minimum distance from a point to a line segment */
+function pointToSegmentDist(px: number, py: number, seg: LineSeg): number {
+  const dx = seg.x1 - seg.x0
+  const dy = seg.y1 - seg.y0
+  const lenSq = dx * dx + dy * dy
+  if (lenSq === 0) return Math.sqrt((px - seg.x0) ** 2 + (py - seg.y0) ** 2)
+  const t = Math.max(0, Math.min(1, ((px - seg.x0) * dx + (py - seg.y0) * dy) / lenSq))
+  const projX = seg.x0 + t * dx
+  const projY = seg.y0 + t * dy
+  return Math.sqrt((px - projX) ** 2 + (py - projY) ** 2)
+}
+
+/** Minimum distance from a rect to a line segment */
+function rectToSegmentDist(r: Rect, seg: LineSeg): number {
+  // Check all 4 corners against the segment
+  let minDist = Infinity
+  const corners = [
+    [r.x, r.y], [r.x + r.w, r.y],
+    [r.x, r.y + r.h], [r.x + r.w, r.y + r.h],
+  ]
+  for (const [cx, cy] of corners) {
+    minDist = Math.min(minDist, pointToSegmentDist(cx, cy, seg))
+  }
+  // Also check segment endpoints against the rect (closest point on rect boundary)
+  for (const [sx, sy] of [[seg.x0, seg.y0], [seg.x1, seg.y1]]) {
+    const closestX = Math.max(r.x, Math.min(sx, r.x + r.w))
+    const closestY = Math.max(r.y, Math.min(sy, r.y + r.h))
+    minDist = Math.min(minDist, Math.sqrt((sx - closestX) ** 2 + (sy - closestY) ** 2))
+  }
+  // Check if segment intersects the rect (distance = 0)
+  // Test segment against each rect edge
+  const edges: [number, number, number, number][] = [
+    [r.x, r.y, r.x + r.w, r.y],
+    [r.x + r.w, r.y, r.x + r.w, r.y + r.h],
+    [r.x + r.w, r.y + r.h, r.x, r.y + r.h],
+    [r.x, r.y + r.h, r.x, r.y],
+  ]
+  for (const [ex0, ey0, ex1, ey1] of edges) {
+    if (segmentsIntersect(seg.x0, seg.y0, seg.x1, seg.y1, ex0, ey0, ex1, ey1)) return 0
+  }
+  return minDist
+}
+
+function segmentsIntersect(
+  ax0: number, ay0: number, ax1: number, ay1: number,
+  bx0: number, by0: number, bx1: number, by1: number,
+): boolean {
+  const d1 = cross(bx0, by0, bx1, by1, ax0, ay0)
+  const d2 = cross(bx0, by0, bx1, by1, ax1, ay1)
+  const d3 = cross(ax0, ay0, ax1, ay1, bx0, by0)
+  const d4 = cross(ax0, ay0, ax1, ay1, bx1, by1)
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+      ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true
+  return false
+}
+
+function cross(
+  ax: number, ay: number, bx: number, by: number, cx: number, cy: number,
+): number {
+  return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+}
+
+/** Overlap score for a rect near a line segment, with buffer zone */
+function rectLineOverlap(r: Rect, seg: LineSeg, buffer: number): number {
+  const dist = rectToSegmentDist(r, seg)
+  if (dist === 0) {
+    // Actual intersection — strong penalty
+    return Math.min(r.w, r.h) * 0.5
+  }
+  if (dist < buffer) {
+    const proximity = 1 - dist / buffer
+    return proximity * proximity * Math.min(r.w, r.h) * 0.2
+  }
+  return 0
+}
+
+/** Overlap score for two rects with a buffer zone */
+function rectRectBufferedOverlap(a: Rect, b: Rect, buffer: number): number {
+  const overlap = rectOverlapArea(a, b)
+  if (overlap > 0) return overlap
+  // Check proximity within buffer
+  const gapX = Math.max(0, Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w))
+  const gapY = Math.max(0, Math.max(a.y, b.y) - Math.min(a.y + a.h, b.y + b.h))
+  const gap = Math.sqrt(gapX * gapX + gapY * gapY)
+  if (gap < buffer) {
+    const proximity = 1 - gap / buffer
+    return proximity * proximity * Math.min(a.w, a.h) * 0.2
+  }
+  return 0
+}
+
 const DEG = Math.PI / 180
-const NUM_CANDIDATES = 16
+const DEFAULT_NUM_CANDIDATES = 16
+const DEFAULT_DISTANCE_FACTORS = [1, 1.8, 2.8]
+const DEFAULT_DISTANCE_PENALTY = 15
 
 function estimateTextSize(text: string, fontSize: number): { w: number; h: number } {
   return {
@@ -93,6 +192,9 @@ export function repelLabels(
   const fontSize = options.fontSize ?? 11
   const standoff = options.standoff ?? 4
   const maxIter = options.maxIter ?? 200
+  const numCandidates = options.numCandidates ?? DEFAULT_NUM_CANDIDATES
+  const distanceFactors = options.distanceFactors ?? DEFAULT_DISTANCE_FACTORS
+  const distancePenalty = options.distancePenalty ?? DEFAULT_DISTANCE_PENALTY
   const conv = makeConverter(options)
 
   const plotArea: Rect = {
@@ -125,6 +227,29 @@ export function repelLabels(
     for (const obs of options.obstacles) {
       const { px, py } = conv.dataToPx(obs.x, obs.y)
       markerCircles.push({ cx: px, cy: py, r: obs.size / 2 })
+    }
+  }
+
+  // Line segment obstacles in pixel space
+  const lineSegs: Array<{ seg: LineSeg; buffer: number }> = []
+  if (options.lineObstacles) {
+    for (const lo of options.lineObstacles) {
+      const p0 = conv.dataToPx(lo.x0, lo.y0)
+      const p1 = conv.dataToPx(lo.x1, lo.y1)
+      lineSegs.push({ seg: { x0: p0.px, y0: p0.py, x1: p1.px, y1: p1.py }, buffer: lo.buffer ?? 4 })
+    }
+  }
+
+  // Rectangle obstacles in pixel space
+  const rectObs: Array<{ rect: Rect; buffer: number }> = []
+  if (options.rectObstacles) {
+    for (const ro of options.rectObstacles) {
+      const topLeft = conv.dataToPx(ro.x, ro.y + ro.height)
+      const bottomRight = conv.dataToPx(ro.x + ro.width, ro.y)
+      rectObs.push({
+        rect: { x: topLeft.px, y: topLeft.py, w: bottomRight.px - topLeft.px, h: bottomRight.py - topLeft.py },
+        buffer: ro.buffer ?? 4,
+      })
     }
   }
 
@@ -164,42 +289,57 @@ export function repelLabels(
     let bestCx = pp.px
     let bestCy = pp.py - pp.markerR - standoff - pp.textH / 2
 
-    for (let i = 0; i < NUM_CANDIDATES; i++) {
-      const angle = (i * 360) / NUM_CANDIDATES
+    for (let i = 0; i < numCandidates; i++) {
+      const angle = (i * 360) / numCandidates
       const rad = angle * DEG
-      const dist = pp.markerR + standoff + pp.textH / 2
-      const cx = pp.px + Math.cos(rad) * dist
-      const cy = pp.py - Math.sin(rad) * dist
+      const baseDist = pp.markerR + standoff + pp.textH / 2
 
-      const rect = labelRect(cx, cy, pp.textW, pp.textH)
-      let score = 0
+      for (const factor of distanceFactors) {
+        const dist = baseDist * factor
+        const cx = pp.px + Math.cos(rad) * dist
+        const cy = pp.py - Math.sin(rad) * dist
 
-      // Overlap with already-placed labels
-      for (const pr of placedRects) {
-        score += rectOverlapArea(rect, pr) * 10
-      }
-      // Overlap with all marker circles (including obstacles)
-      for (const mc of markerCircles) {
-        score += rectCircleOverlap(rect, mc) * 8
-      }
-      // Boundary penalty
-      if (rect.x < plotArea.x) score += (plotArea.x - rect.x) * rect.h * 3
-      if (rect.y < plotArea.y) score += (plotArea.y - rect.y) * rect.w * 3
-      if (rect.x + rect.w > plotArea.x + plotArea.w)
-        score += (rect.x + rect.w - plotArea.x - plotArea.w) * rect.h * 3
-      if (rect.y + rect.h > plotArea.y + plotArea.h)
-        score += (rect.y + rect.h - plotArea.y - plotArea.h) * rect.w * 3
+        const rect = labelRect(cx, cy, pp.textW, pp.textH)
+        let score = 0
 
-      // Preference for top-center and right positions
-      const prefAngle = angle % 360
-      if (prefAngle >= 45 && prefAngle <= 135) score -= 2 // top
-      if (prefAngle >= 315 || prefAngle <= 45) score -= 1 // right
+        // Overlap with already-placed labels
+        for (const pr of placedRects) {
+          score += rectOverlapArea(rect, pr) * 10
+        }
+        // Overlap with all marker circles (including obstacles)
+        for (const mc of markerCircles) {
+          score += rectCircleOverlap(rect, mc) * 8
+        }
+        // Overlap with line segment obstacles
+        for (const ls of lineSegs) {
+          score += rectLineOverlap(rect, ls.seg, ls.buffer) * 8
+        }
+        // Overlap with rectangle obstacles
+        for (const ro of rectObs) {
+          score += rectRectBufferedOverlap(rect, ro.rect, ro.buffer) * 10
+        }
+        // Boundary penalty
+        if (rect.x < plotArea.x) score += (plotArea.x - rect.x) * rect.h * 3
+        if (rect.y < plotArea.y) score += (plotArea.y - rect.y) * rect.w * 3
+        if (rect.x + rect.w > plotArea.x + plotArea.w)
+          score += (rect.x + rect.w - plotArea.x - plotArea.w) * rect.h * 3
+        if (rect.y + rect.h > plotArea.y + plotArea.h)
+          score += (rect.y + rect.h - plotArea.y - plotArea.h) * rect.w * 3
 
-      if (score < bestScore) {
-        bestScore = score
-        bestAngle = angle
-        bestCx = cx
-        bestCy = cy
+        // Preference for top-center and right positions
+        const prefAngle = angle % 360
+        if (prefAngle >= 45 && prefAngle <= 135) score -= 2 // top
+        if (prefAngle >= 315 || prefAngle <= 45) score -= 1 // right
+
+        // Prefer closer placements (penalize outer distance rings)
+        score += (factor - 1) * distancePenalty
+
+        if (score < bestScore) {
+          bestScore = score
+          bestAngle = angle
+          bestCx = cx
+          bestCy = cy
+        }
       }
     }
 
@@ -237,6 +377,35 @@ export function repelLabels(
           }
         }
 
+        // Repel from line segment obstacles
+        for (const ls of lineSegs) {
+          const overlap = rectLineOverlap(rect, ls.seg, ls.buffer)
+          if (overlap > 0) {
+            hasOverlap = true
+            // Push away from line midpoint
+            const midX = (ls.seg.x0 + ls.seg.x1) / 2
+            const midY = (ls.seg.y0 + ls.seg.y1) / 2
+            const dx = cx - midX
+            const dy = cy - midY
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1
+            fx += (dx / dist) * overlap * 0.5
+            fy += (dy / dist) * overlap * 0.5
+          }
+        }
+
+        // Repel from rectangle obstacles
+        for (const ro of rectObs) {
+          const overlap = rectRectBufferedOverlap(rect, ro.rect, ro.buffer)
+          if (overlap > 0) {
+            hasOverlap = true
+            const dx = cx - (ro.rect.x + ro.rect.w / 2)
+            const dy = cy - (ro.rect.y + ro.rect.h / 2)
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1
+            fx += (dx / dist) * overlap * 0.3
+            fy += (dy / dist) * overlap * 0.3
+          }
+        }
+
         // Boundary forces
         if (rect.x < plotArea.x) fx += (plotArea.x - rect.x) * 0.5
         if (rect.y < plotArea.y) fy += (plotArea.y - rect.y) * 0.5
@@ -245,11 +414,22 @@ export function repelLabels(
         if (rect.y + rect.h > plotArea.y + plotArea.h)
           fy -= (rect.y + rect.h - plotArea.y - plotArea.h) * 0.5
 
-        // Spring pull back toward best candidate
+        // Gentle anchor toward marker (linear, only when far from base distance)
+        const anchorDx = pp.px - cx
+        const anchorDy = pp.py - cy
+        const anchorDist = Math.sqrt(anchorDx * anchorDx + anchorDy * anchorDy)
+        const baseDist = pp.markerR + standoff + pp.textH / 2
+        if (anchorDist > baseDist * 1.5) {
+          fx += anchorDx * 0.02
+          fy += anchorDy * 0.02
+        }
+
+        // Spring pull back toward best candidate (weaker when overlapping)
+        const springK = hasOverlap ? 0.005 : 0.02
         const springDx = bestCx - cx
         const springDy = bestCy - cy
-        fx += springDx * 0.02
-        fy += springDy * 0.02
+        fx += springDx * springK
+        fy += springDy * springK
 
         if (!hasOverlap && Math.abs(fx) < 0.1 && Math.abs(fy) < 0.1) break
         cx += fx

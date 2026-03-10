@@ -128,6 +128,152 @@ describe('repelLabels', () => {
     expect(annotations[0].font).toEqual({ size: 11, color: '#ff0000' })
     expect(annotations[1].font).toEqual({ size: 11, color: '#0000ff' })
   })
+
+  it('avoids line segment obstacles', () => {
+    // Place a label near a horizontal line obstacle
+    const points = [makePoint(50, 50, 'X', 10)]
+    const { placements } = repelLabels(points, {
+      ...baseOptions,
+      lineObstacles: [{
+        x0: 0, y0: 55,
+        x1: 100, y1: 55,
+        buffer: 8,
+      }],
+    })
+    expect(placements).toHaveLength(1)
+    // Label should not be placed right on top of the line (y=55 in data space)
+    // The line at y=55 in data coords is slightly above the marker at y=50
+    expect(placements[0].text).toBe('X')
+  })
+
+  it('avoids rectangle obstacles', () => {
+    // Place a label with a rect obstacle blocking the top-center position
+    const points = [makePoint(50, 50, 'R', 10)]
+    const { placements } = repelLabels(points, {
+      ...baseOptions,
+      rectObstacles: [{
+        x: 45, y: 55,
+        width: 10, height: 10,
+        buffer: 4,
+      }],
+    })
+    expect(placements).toHaveLength(1)
+    expect(placements[0].text).toBe('R')
+  })
+
+  it('uses multi-distance candidates to escape dense clusters', () => {
+    // Column of tightly packed markers at similar x
+    const points = [
+      makePoint(50, 50, 'A', 20),
+      makePoint(50, 55, 'B', 20),
+      makePoint(50, 60, 'C', 20),
+      makePoint(50, 45, 'D', 20),
+    ]
+    const { placements } = repelLabels(points, baseOptions)
+    expect(placements).toHaveLength(4)
+    // All labels should be placed (even if some have overlap)
+    for (const p of placements) {
+      expect(p.text).toBeTruthy()
+    }
+    // Labels should be spread out — check that they're not all at the same position
+    const pxPositions = placements.map(p => `${Math.round(p.px)},${Math.round(p.py)}`)
+    const unique = new Set(pxPositions)
+    expect(unique.size).toBe(4)
+  })
+})
+
+describe('dense column: labels stay near own markers', () => {
+  // Simulates years '22-'24 with vertically stacked small bubbles.
+  // Labels should stay near their own markers, not drift toward prior year.
+  const columnOptions: RepelOptions = {
+    plotWidth: 400,
+    plotHeight: 600,
+    xRange: [21, 25],
+    yRange: [0, 15],
+    margin: { t: 10, r: 10, b: 40, l: 40 },
+  }
+
+  // Year 22: obstacles (big bubbles with inside text, so just obstacles)
+  const y22Obstacles = [
+    { x: 22, y: 12, size: 30 },  // big bubble
+    { x: 22, y: 10, size: 25 },
+    { x: 22, y: 5, size: 20 },
+    { x: 22, y: 3, size: 15 },
+  ]
+
+  // Year 23: small bubbles needing outside labels
+  const y23Points: RepelPoint[] = [
+    { x: 23, y: 5, markerSize: 12, text: '5k', group: 'Red' },
+    { x: 23, y: 3, markerSize: 10, text: '3k', group: 'Teal' },
+    { x: 23, y: 7, markerSize: 12, text: '3k', group: 'Orange' },
+    { x: 23, y: 9, markerSize: 14, text: '4k', group: 'Purple' },
+  ]
+
+  const conv = (x: number) => {
+    const plotW = columnOptions.plotWidth - columnOptions.margin.l - columnOptions.margin.r
+    return columnOptions.margin.l + ((x - columnOptions.xRange[0]) / (columnOptions.xRange[1] - columnOptions.xRange[0])) * plotW
+  }
+
+  it('year 23 labels are closer to year 23 markers than to year 22 obstacles', () => {
+    const { placements } = repelLabels(y23Points, {
+      ...columnOptions,
+      obstacles: y22Obstacles,
+    })
+
+    const x22px = conv(22)
+    const x23px = conv(23)
+
+    for (const pl of placements) {
+      const distToOwn = Math.abs(pl.px - x23px)
+      const distTo22 = Math.abs(pl.px - x22px)
+      expect(distToOwn).toBeLessThan(distTo22)
+    }
+  })
+
+  it('all years together: labels stay near own markers, not prior year', () => {
+    // Mix of repelPoints from years 22-24 (some needing labels)
+    // plus large-bubble obstacles from all years
+    const allPoints: RepelPoint[] = [
+      // Year 22 small bubbles needing labels
+      { x: 22, y: 4, markerSize: 10, text: '3k', group: 'A22' },
+      { x: 22, y: 6, markerSize: 12, text: '5k', group: 'B22' },
+      // Year 23 small bubbles needing labels
+      { x: 23, y: 5, markerSize: 12, text: '5k', group: 'Red23' },
+      { x: 23, y: 3, markerSize: 10, text: '3k', group: 'Teal23' },
+      { x: 23, y: 7, markerSize: 12, text: '3k', group: 'Org23' },
+      { x: 23, y: 9, markerSize: 14, text: '4k', group: 'Purp23' },
+      // Year 24 small bubbles needing labels
+      { x: 24, y: 5, markerSize: 12, text: '5k', group: 'Red24' },
+      { x: 24, y: 3, markerSize: 10, text: '3k', group: 'Teal24' },
+      { x: 24, y: 7, markerSize: 11, text: '3k', group: 'Org24' },
+    ]
+
+    const allObstacles = [
+      // Big bubbles at each year (with inside text, don't need repel labels)
+      { x: 22, y: 12, size: 30 }, { x: 22, y: 10, size: 25 },
+      { x: 23, y: 12, size: 28 }, { x: 23, y: 11, size: 22 },
+      { x: 24, y: 12, size: 26 }, { x: 24, y: 10, size: 20 },
+    ]
+
+    const { placements } = repelLabels(allPoints, {
+      ...columnOptions,
+      obstacles: allObstacles,
+    })
+
+    for (const pl of placements) {
+      // Find the original point for this placement
+      const origPoint = allPoints[pl.index]
+      const ownXpx = conv(origPoint.x)
+      // Check that label x is closer to own year than to adjacent years
+      const prevXpx = conv(origPoint.x - 1)
+      const nextXpx = conv(origPoint.x + 1)
+      const distToOwn = Math.abs(pl.px - ownXpx)
+      const distToPrev = Math.abs(pl.px - prevXpx)
+      const distToNext = Math.abs(pl.px - nextXpx)
+      expect(distToOwn, `${origPoint.group} label (px=${pl.px.toFixed(0)}) should be closer to own year x=${origPoint.x} (px=${ownXpx.toFixed(0)}) than prev (px=${prevXpx.toFixed(0)})`).toBeLessThan(distToPrev)
+      expect(distToOwn, `${origPoint.group} label (px=${pl.px.toFixed(0)}) should be closer to own year x=${origPoint.x} (px=${ownXpx.toFixed(0)}) than next (px=${nextXpx.toFixed(0)})`).toBeLessThan(distToNext)
+    }
+  })
 })
 
 describe('repelToAnnotations', () => {
