@@ -1,4 +1,4 @@
-import React, { useMemo, lazy, Suspense } from 'react'
+import React, { useMemo, useEffect, lazy, Suspense } from 'react'
 import type { CSSProperties } from 'react'
 import type { Layout, Config, PlotData } from 'plotly.js'
 import { useContainerWidth } from './useContainerWidth'
@@ -6,6 +6,8 @@ import { useTheme } from './useTheme'
 import { useLegendHover } from './useLegendHover'
 import { useSoloTrace } from './useSoloTrace'
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss'
+import { usePlotlyBrush } from './usePlotlyBrush'
+import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush'
 import type { UseTraceHighlightReturn } from './useTraceHighlight'
 import { themedLayout } from '../plotly/theme'
 import { fadeColor } from '../plotly/fade'
@@ -47,6 +49,10 @@ export interface PlotProps {
   onUpdate?: () => void
   onLegendClick?: (data: unknown) => boolean
   onLegendDoubleClick?: () => boolean
+  /** Enable brush selection. Pass options object or `true` for defaults. */
+  brush?: boolean | UsePlotlyBrushOptions
+  /** Called when brush selection changes */
+  onBrushChange?: (selection: BrushSelection | null) => void
 }
 
 /**
@@ -79,10 +85,14 @@ export function Plot({
   onUpdate: userOnUpdate,
   onLegendClick: userOnLegendClick,
   onLegendDoubleClick: userOnLegendDoubleClick,
+  brush: brushOpt,
+  onBrushChange,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const { theme } = useTheme()
   const hoverDismiss = usePlotlyHoverDismiss(ref)
+  const brushOptions = brushOpt === true ? {} : brushOpt || undefined
+  const { selection: brushSelection, setup: brushSetup } = usePlotlyBrush(ref, brushOptions)
 
   const names = useMemo(
     () => userTraceNames ?? data.map(d => d.name).filter((n): n is string => !!n),
@@ -119,15 +129,22 @@ export function Plot({
     })
   }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace])
 
+  // Forward brush selection changes to callback
+  useEffect(() => {
+    if (brushOpt && onBrushChange) onBrushChange(brushSelection)
+  }, [brushOpt, onBrushChange, brushSelection])
+
   const useInternalLegend = !highlight
   const handleInit = () => {
     if (useInternalLegend && !disableLegendHover) legendHandlers.onInitialized()
     if (!disableHoverDismiss) hoverDismiss()
+    if (brushOpt) brushSetup()
     userOnInit?.()
   }
   const handleUpdate = () => {
     if (useInternalLegend && !disableLegendHover) legendHandlers.onUpdate()
     if (!disableHoverDismiss) hoverDismiss()
+    if (brushOpt) brushSetup()
     userOnUpdate?.()
   }
   const handleLegendClick = (event: unknown) => {
