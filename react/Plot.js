@@ -29,7 +29,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, brush: brushOpt, onBrushChange, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -94,8 +94,8 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, disa
         else
             userOnUpdate?.();
     }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, legendHandlers, hoverDismiss, brushSetup, userOnInit, userOnUpdate]);
-    // Plotly legend click/doubleclick event wiring
-    const bindLegendEvents = useCallback((plotDiv) => {
+    // Plotly event wiring (called once on first render)
+    const bindEvents = useCallback((plotDiv) => {
         const el = plotDiv;
         el.on?.('plotly_legendclick', (event) => {
             if (useInternalLegend && !disableSoloTrace) {
@@ -109,7 +109,13 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, disa
             }
             return userOnLegendDoubleClick?.() ?? true;
         });
-    }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick]);
+        if (onRelayout)
+            el.on?.('plotly_relayout', onRelayout);
+        if (onDoubleClick)
+            el.on?.('plotly_doubleclick', onDoubleClick);
+        if (onAfterPlot)
+            el.on?.('plotly_afterplot', onAfterPlot);
+    }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot]);
     // Call Plotly.react() when data/layout/config change
     useEffect(() => {
         const plotDiv = plotDivRef.current;
@@ -125,7 +131,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, disa
                 P.react(plotDivRef.current, styledData, mergedLayout, mergedConfig).then(() => {
                     if (!initializedRef.current) {
                         initializedRef.current = true;
-                        bindLegendEvents(plotDivRef.current);
+                        bindEvents(plotDivRef.current);
                         afterRender(true);
                     }
                     else {
@@ -138,14 +144,14 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, disa
         Plotly.react(plotDiv, styledData, mergedLayout, mergedConfig).then(() => {
             if (!initializedRef.current) {
                 initializedRef.current = true;
-                bindLegendEvents(plotDiv);
+                bindEvents(plotDiv);
                 afterRender(true);
             }
             else {
                 afterRender(false);
             }
         });
-    }, [styledData, mergedLayout, mergedConfig, width, afterRender, bindLegendEvents]);
+    }, [styledData, mergedLayout, mergedConfig, width, afterRender, bindEvents]);
     // Cleanup on unmount
     useEffect(() => {
         return () => {

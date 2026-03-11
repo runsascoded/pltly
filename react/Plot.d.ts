@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CSSProperties } from 'react';
-import type { Layout, Config, PlotData } from 'plotly.js';
+import type { Layout, Config, PlotData, PlotRelayoutEvent } from 'plotly.js';
 import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush';
 import type { UseTraceHighlightReturn } from './useTraceHighlight';
 export interface PlotProps {
@@ -29,6 +29,12 @@ export interface PlotProps {
     onUpdate?: () => void;
     onLegendClick?: (data: unknown) => boolean;
     onLegendDoubleClick?: () => boolean;
+    /** Called on pan/zoom (Plotly `plotly_relayout` event) */
+    onRelayout?: (event: PlotRelayoutEvent) => void;
+    /** Called on double-click (Plotly `plotly_doubleclick` event) */
+    onDoubleClick?: () => void;
+    /** Called after every Plotly render completes (Plotly `plotly_afterplot` event) */
+    onAfterPlot?: () => void;
     /** Enable brush selection. Pass options object or `true` for defaults. */
     brush?: boolean | UsePlotlyBrushOptions;
     /** Called when brush selection changes */
@@ -47,5 +53,5 @@ export interface PlotProps {
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, brush: brushOpt, onBrushChange, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, }: PlotProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=Plot.d.ts.map

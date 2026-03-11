@@ -14,4 +14,5 @@ export * from './usePlotlyHoverDismiss';
 export * from './usePlotlyBrush';
 export * from './useRepelLabels';
 export * from './Plot';
+export type { PlotRelayoutEvent } from 'plotly.js';
 //# sourceMappingURL=index.d.ts.map
