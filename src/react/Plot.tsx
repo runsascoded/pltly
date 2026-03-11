@@ -1,6 +1,6 @@
 import React, { useMemo, useEffect, useRef, useCallback } from 'react'
 import type { CSSProperties } from 'react'
-import type { Layout, Config, PlotData } from 'plotly.js'
+import type { Layout, Config, PlotData, PlotRelayoutEvent } from 'plotly.js'
 import { useContainerWidth } from './useContainerWidth'
 import { useTheme } from './useTheme'
 import { useLegendHover } from './useLegendHover'
@@ -47,6 +47,12 @@ export interface PlotProps {
   onUpdate?: () => void
   onLegendClick?: (data: unknown) => boolean
   onLegendDoubleClick?: () => boolean
+  /** Called on pan/zoom (Plotly `plotly_relayout` event) */
+  onRelayout?: (event: PlotRelayoutEvent) => void
+  /** Called on double-click (Plotly `plotly_doubleclick` event) */
+  onDoubleClick?: () => void
+  /** Called after every Plotly render completes (Plotly `plotly_afterplot` event) */
+  onAfterPlot?: () => void
   /** Enable brush selection. Pass options object or `true` for defaults. */
   brush?: boolean | UsePlotlyBrushOptions
   /** Called when brush selection changes */
@@ -83,6 +89,9 @@ export function Plot({
   onUpdate: userOnUpdate,
   onLegendClick: userOnLegendClick,
   onLegendDoubleClick: userOnLegendDoubleClick,
+  onRelayout,
+  onDoubleClick,
+  onAfterPlot,
   brush: brushOpt,
   onBrushChange,
 }: PlotProps) {
@@ -146,8 +155,8 @@ export function Plot({
     else userOnUpdate?.()
   }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, legendHandlers, hoverDismiss, brushSetup, userOnInit, userOnUpdate])
 
-  // Plotly legend click/doubleclick event wiring
-  const bindLegendEvents = useCallback((plotDiv: HTMLDivElement) => {
+  // Plotly event wiring (called once on first render)
+  const bindEvents = useCallback((plotDiv: HTMLDivElement) => {
     const el = plotDiv as any
     el.on?.('plotly_legendclick', (event: any) => {
       if (useInternalLegend && !disableSoloTrace) {
@@ -161,7 +170,10 @@ export function Plot({
       }
       return userOnLegendDoubleClick?.() ?? true
     })
-  }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick])
+    if (onRelayout) el.on?.('plotly_relayout', onRelayout)
+    if (onDoubleClick) el.on?.('plotly_doubleclick', onDoubleClick)
+    if (onAfterPlot) el.on?.('plotly_afterplot', onAfterPlot)
+  }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot])
 
   // Call Plotly.react() when data/layout/config change
   useEffect(() => {
@@ -177,7 +189,7 @@ export function Plot({
         P.react(plotDivRef.current, styledData, mergedLayout, mergedConfig).then(() => {
           if (!initializedRef.current) {
             initializedRef.current = true
-            bindLegendEvents(plotDivRef.current!)
+            bindEvents(plotDivRef.current!)
             afterRender(true)
           } else {
             afterRender(false)
@@ -190,13 +202,13 @@ export function Plot({
     Plotly.react(plotDiv, styledData, mergedLayout, mergedConfig).then(() => {
       if (!initializedRef.current) {
         initializedRef.current = true
-        bindLegendEvents(plotDiv)
+        bindEvents(plotDiv)
         afterRender(true)
       } else {
         afterRender(false)
       }
     })
-  }, [styledData, mergedLayout, mergedConfig, width, afterRender, bindLegendEvents])
+  }, [styledData, mergedLayout, mergedConfig, width, afterRender, bindEvents])
 
   // Cleanup on unmount
   useEffect(() => {
