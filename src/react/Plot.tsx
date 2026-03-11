@@ -26,6 +26,9 @@ export interface PlotProps {
   layout?: Partial<Layout>
   config?: Partial<Config>
   style?: CSSProperties
+  /** Pre-loaded Plotly instance, or async loader function.
+   *  Default: () => import('plotly.js-dist-min') */
+  plotly?: typeof import('plotly.js') | (() => Promise<typeof import('plotly.js')>)
   /** Disable automatic mobile touch fixes (default: false) */
   disableMobileFix?: boolean
   /** Disable automatic theme detection (default: false) */
@@ -77,6 +80,7 @@ export function Plot({
   layout: userLayout,
   config: userConfig,
   style,
+  plotly: plotlyProp,
   disableMobileFix = false,
   disableTheme = false,
   disableLegendHover = false,
@@ -176,52 +180,43 @@ export function Plot({
     if (onAfterPlot) el.on?.('plotly_afterplot', onAfterPlot)
   }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot])
 
+  const loadPlotly = useMemo(() => {
+    if (typeof plotlyProp === 'function') return plotlyProp
+    if (plotlyProp) return () => Promise.resolve(plotlyProp)
+    return () => {
+      const win = (window as any).Plotly
+      if (win) return Promise.resolve(win as typeof import('plotly.js'))
+      return import('plotly.js-dist-min').then(m => m.default ?? m)
+    }
+  }, [plotlyProp])
+
   // Call Plotly.react() when data/layout/config change
   useEffect(() => {
     const plotDiv = plotDivRef.current
     if (!plotDiv || width <= 0) return
 
-    const Plotly = (window as any).Plotly
-    if (!Plotly) {
-      // Plotly not loaded yet — try dynamic import
-      import('plotly.js').then(mod => {
-        const P = mod.default ?? mod
-        if (!plotDivRef.current) return
-        P.react(plotDivRef.current, styledData, mergedLayout, mergedConfig).then(() => {
-          if (!initializedRef.current) {
-            initializedRef.current = true
-            bindEvents(plotDivRef.current!)
-            afterRender(true)
-          } else {
-            afterRender(false)
-          }
-        })
+    loadPlotly().then(P => {
+      if (!plotDivRef.current) return
+      P.react(plotDivRef.current, styledData, mergedLayout, mergedConfig).then(() => {
+        if (!initializedRef.current) {
+          initializedRef.current = true
+          bindEvents(plotDivRef.current!)
+          afterRender(true)
+        } else {
+          afterRender(false)
+        }
       })
-      return
-    }
-
-    Plotly.react(plotDiv, styledData, mergedLayout, mergedConfig).then(() => {
-      if (!initializedRef.current) {
-        initializedRef.current = true
-        bindEvents(plotDiv)
-        afterRender(true)
-      } else {
-        afterRender(false)
-      }
     })
-  }, [styledData, mergedLayout, mergedConfig, width, afterRender, bindEvents])
+  }, [styledData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly])
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
       const plotDiv = plotDivRef.current
       if (!plotDiv) return
-      const Plotly = (window as any).Plotly
-      if (Plotly) {
-        Plotly.purge(plotDiv)
-      }
+      loadPlotly().then(P => P.purge(plotDiv))
     }
-  }, [])
+  }, [loadPlotly])
 
   const containerStyle: CSSProperties = {
     width: '100%',
