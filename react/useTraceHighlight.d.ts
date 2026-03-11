@@ -1,4 +1,4 @@
-import type { PlotData } from 'plotly.js';
+import type { Data } from 'plotly.js';
 export interface UseTraceHighlightReturn {
     /** Currently highlighted trace (hover takes priority over solo) */
     activeTrace: string | null;
@@ -11,7 +11,7 @@ export interface UseTraceHighlightReturn {
     /** Reset solo state */
     resetSolo: () => void;
     /** Apply fade to non-active traces. Pass your Plotly `data` array, get back styled copy. */
-    fadeTraces: (data: Array<Partial<PlotData>>) => Array<Partial<PlotData>>;
+    fadeTraces: (data: Data[]) => Data[];
 }
 /**
  * Decoupled trace highlight/solo hook. Owns the state machine + fading logic,

@@ -29,7 +29,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -64,12 +64,13 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, disa
         return data.map(trace => {
             if (trace.name === activeTrace)
                 return trace;
-            const color = typeof trace.line === 'object' && trace.line && 'color' in trace.line
-                ? trace.line.color
+            const line = 'line' in trace ? trace.line : undefined;
+            const color = typeof line === 'object' && line && 'color' in line
+                ? line.color
                 : undefined;
             if (!color || !color.startsWith('#'))
                 return { ...trace, opacity: 0.3 };
-            return { ...trace, line: { ...trace.line, color: fadeColor(color) } };
+            return { ...trace, line: { ...line, color: fadeColor(color) } };
         });
     }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace]);
     // Forward brush selection changes to callback
@@ -116,54 +117,47 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, disa
         if (onAfterPlot)
             el.on?.('plotly_afterplot', onAfterPlot);
     }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot]);
+    const loadPlotly = useMemo(() => {
+        if (typeof plotlyProp === 'function')
+            return plotlyProp;
+        if (plotlyProp)
+            return () => Promise.resolve(plotlyProp);
+        return () => {
+            const win = window.Plotly;
+            if (win)
+                return Promise.resolve(win);
+            return import('plotly.js-dist-min').then(m => m.default ?? m);
+        };
+    }, [plotlyProp]);
     // Call Plotly.react() when data/layout/config change
     useEffect(() => {
         const plotDiv = plotDivRef.current;
         if (!plotDiv || width <= 0)
             return;
-        const Plotly = window.Plotly;
-        if (!Plotly) {
-            // Plotly not loaded yet — try dynamic import
-            import('plotly.js').then(mod => {
-                const P = mod.default ?? mod;
-                if (!plotDivRef.current)
-                    return;
-                P.react(plotDivRef.current, styledData, mergedLayout, mergedConfig).then(() => {
-                    if (!initializedRef.current) {
-                        initializedRef.current = true;
-                        bindEvents(plotDivRef.current);
-                        afterRender(true);
-                    }
-                    else {
-                        afterRender(false);
-                    }
-                });
+        loadPlotly().then(P => {
+            if (!plotDivRef.current)
+                return;
+            P.react(plotDivRef.current, styledData, mergedLayout, mergedConfig).then(() => {
+                if (!initializedRef.current) {
+                    initializedRef.current = true;
+                    bindEvents(plotDivRef.current);
+                    afterRender(true);
+                }
+                else {
+                    afterRender(false);
+                }
             });
-            return;
-        }
-        Plotly.react(plotDiv, styledData, mergedLayout, mergedConfig).then(() => {
-            if (!initializedRef.current) {
-                initializedRef.current = true;
-                bindEvents(plotDiv);
-                afterRender(true);
-            }
-            else {
-                afterRender(false);
-            }
         });
-    }, [styledData, mergedLayout, mergedConfig, width, afterRender, bindEvents]);
+    }, [styledData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly]);
     // Cleanup on unmount
     useEffect(() => {
         return () => {
             const plotDiv = plotDivRef.current;
             if (!plotDiv)
                 return;
-            const Plotly = window.Plotly;
-            if (Plotly) {
-                Plotly.purge(plotDiv);
-            }
+            loadPlotly().then(P => P.purge(plotDiv));
         };
-    }, []);
+    }, [loadPlotly]);
     const containerStyle = {
         width: '100%',
         ...(disableMobileFix ? {} : TOUCH_SAFE_STYLE),

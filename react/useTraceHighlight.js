@@ -57,12 +57,13 @@ export function useTraceHighlight(traceNames) {
         return data.map(trace => {
             if (trace.name === activeTrace)
                 return trace;
-            const color = typeof trace.line === 'object' && trace.line && 'color' in trace.line
-                ? trace.line.color
+            const line = 'line' in trace ? trace.line : undefined;
+            const color = typeof line === 'object' && line && 'color' in line
+                ? line.color
                 : undefined;
             if (!color || !color.startsWith('#'))
                 return { ...trace, opacity: 0.3 };
-            return { ...trace, line: { ...trace.line, color: fadeColor(color) } };
+            return { ...trace, line: { ...line, color: fadeColor(color) } };
         });
     }, [activeTrace]);
     return useMemo(() => ({

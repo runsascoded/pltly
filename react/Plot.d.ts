@@ -1,13 +1,16 @@
 import React from 'react';
 import type { CSSProperties } from 'react';
-import type { Layout, Config, PlotData, PlotRelayoutEvent } from 'plotly.js';
+import type { Data, Layout, Config, PlotRelayoutEvent } from 'plotly.js';
 import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush';
 import type { UseTraceHighlightReturn } from './useTraceHighlight';
 export interface PlotProps {
-    data: Array<Partial<PlotData>>;
+    data: Data[];
     layout?: Partial<Layout>;
     config?: Partial<Config>;
     style?: CSSProperties;
+    /** Pre-loaded Plotly instance, or async loader function.
+     *  Default: () => import('plotly.js-dist-min') */
+    plotly?: typeof import('plotly.js') | (() => Promise<typeof import('plotly.js')>);
     /** Disable automatic mobile touch fixes (default: false) */
     disableMobileFix?: boolean;
     /** Disable automatic theme detection (default: false) */
@@ -53,5 +56,5 @@ export interface PlotProps {
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, }: PlotProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=Plot.d.ts.map
