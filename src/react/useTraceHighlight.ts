@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
-import type { PlotData } from 'plotly.js'
+import type { Data } from 'plotly.js'
 import { fadeColor } from '../plotly/fade'
 
 export interface UseTraceHighlightReturn {
@@ -14,7 +14,7 @@ export interface UseTraceHighlightReturn {
   /** Reset solo state */
   resetSolo: () => void
   /** Apply fade to non-active traces. Pass your Plotly `data` array, get back styled copy. */
-  fadeTraces: (data: Array<Partial<PlotData>>) => Array<Partial<PlotData>>
+  fadeTraces: (data: Data[]) => Data[]
 }
 
 /**
@@ -71,15 +71,16 @@ export function useTraceHighlight(traceNames: string[]): UseTraceHighlightReturn
   const effectiveHover = (hoverTrace && hoverTrace === unsoloedTrace) ? null : (hoverTrace ?? null)
   const activeTrace = effectiveHover ?? soloTrace ?? null
 
-  const fadeTraces = useCallback((data: Array<Partial<PlotData>>): Array<Partial<PlotData>> => {
+  const fadeTraces = useCallback((data: Data[]): Data[] => {
     if (!activeTrace) return data
     return data.map(trace => {
       if (trace.name === activeTrace) return trace
-      const color = typeof trace.line === 'object' && trace.line && 'color' in trace.line
-        ? trace.line.color as string | undefined
+      const line = 'line' in trace ? trace.line : undefined
+      const color = typeof line === 'object' && line && 'color' in line
+        ? (line as { color?: string }).color
         : undefined
-      if (!color || !color.startsWith('#')) return { ...trace, opacity: 0.3 }
-      return { ...trace, line: { ...trace.line, color: fadeColor(color) } }
+      if (!color || !color.startsWith('#')) return { ...trace, opacity: 0.3 } as Data
+      return { ...trace, line: { ...line, color: fadeColor(color) } } as Data
     })
   }, [activeTrace])
 

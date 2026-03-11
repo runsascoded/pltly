@@ -1,6 +1,6 @@
 import React, { useMemo, useEffect, useRef, useCallback } from 'react'
 import type { CSSProperties } from 'react'
-import type { Layout, Config, PlotData, PlotRelayoutEvent } from 'plotly.js'
+import type { Data, Layout, Config, PlotRelayoutEvent } from 'plotly.js'
 import { useContainerWidth } from './useContainerWidth'
 import { useTheme } from './useTheme'
 import { useLegendHover } from './useLegendHover'
@@ -22,7 +22,7 @@ const TOUCH_SAFE_STYLE: CSSProperties = {
 }
 
 export interface PlotProps {
-  data: Array<Partial<PlotData>>
+  data: Data[]
   layout?: Partial<Layout>
   config?: Partial<Config>
   style?: CSSProperties
@@ -130,11 +130,12 @@ export function Plot({
     if (!activeTrace) return data
     return data.map(trace => {
       if (trace.name === activeTrace) return trace
-      const color = typeof trace.line === 'object' && trace.line && 'color' in trace.line
-        ? trace.line.color as string | undefined
+      const line = 'line' in trace ? trace.line : undefined
+      const color = typeof line === 'object' && line && 'color' in line
+        ? (line as { color?: string }).color
         : undefined
-      if (!color || !color.startsWith('#')) return { ...trace, opacity: 0.3 }
-      return { ...trace, line: { ...trace.line, color: fadeColor(color) } }
+      if (!color || !color.startsWith('#')) return { ...trace, opacity: 0.3 } as Data
+      return { ...trace, line: { ...line, color: fadeColor(color) } } as Data
     })
   }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace])
 
