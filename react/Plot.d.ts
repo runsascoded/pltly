@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import type { Data, Layout, Config, PlotRelayoutEvent } from 'plotly.js';
 import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush';
 import type { UseTraceHighlightReturn } from './useTraceHighlight';
+import type { UseCustomHoverReturn } from './useCustomHover';
 export interface PlotProps {
     data: Data[];
     layout?: Partial<Layout>;
@@ -46,6 +47,9 @@ export interface PlotProps {
      *  Use 'hide' for stacked bar charts where fading doesn't remove the trace from the stack.
      *  Default: 'fade' */
     soloMode?: 'fade' | 'hide';
+    /** Replace Plotly's native hover with custom React hover. When provided,
+     *  suppresses native tooltips and wires plotly_hover/unhover to the hook's handlers. */
+    customHover?: UseCustomHoverReturn;
 }
 /**
  * Plotly `<Plot>` component that wires together:
@@ -60,5 +64,5 @@ export interface PlotProps {
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, }: PlotProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=Plot.d.ts.map

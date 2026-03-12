@@ -11,4 +11,5 @@ export * from './repel';
 export * from './series-style';
 export * from './date-ticks';
 export * from './colorscale';
+export * from './dual-axis';
 //# sourceMappingURL=index.d.ts.map

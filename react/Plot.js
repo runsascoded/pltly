@@ -29,7 +29,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -46,8 +46,11 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             Object.assign(base, themedLayout(theme));
         if (!disableMobileFix)
             Object.assign(base, autoMobileLayout());
-        return { ...base, ...userLayout };
-    }, [disableTheme, disableMobileFix, theme, userLayout]);
+        const merged = { ...base, ...userLayout };
+        if (customHover)
+            merged.hovermode = 'x';
+        return merged;
+    }, [disableTheme, disableMobileFix, theme, userLayout, customHover]);
     const mergedConfig = useMemo(() => {
         const base = { responsive: true, displayModeBar: false };
         if (!disableMobileFix)
@@ -65,7 +68,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             if (trace.name === activeTrace)
                 return trace;
             if (soloMode === 'hide')
-                return { ...trace, visible: false };
+                return { ...trace, visible: 'legendonly' };
             const line = 'line' in trace ? trace.line : undefined;
             const color = typeof line === 'object' && line && 'color' in line
                 ? line.color
@@ -75,6 +78,17 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             return { ...trace, line: { ...line, color: fadeColor(color) } };
         });
     }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace, soloMode]);
+    // Suppress native hover when customHover is active
+    const finalData = useMemo(() => {
+        if (!customHover)
+            return styledData;
+        return styledData.map(trace => {
+            const t = trace;
+            const patched = { ...t, hoverinfo: 'none' };
+            delete patched.hovertemplate;
+            return patched;
+        });
+    }, [styledData, customHover]);
     // Forward brush selection changes to callback
     useEffect(() => {
         if (brushOpt && onBrushChange)
@@ -117,7 +131,11 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             el.on?.('plotly_relayout', onRelayout);
         if (onDoubleClick)
             el.on?.('plotly_doubleclick', onDoubleClick);
-    }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick]);
+        if (customHover) {
+            el.on?.('plotly_hover', customHover.handleHover);
+            el.on?.('plotly_unhover', customHover.handleUnhover);
+        }
+    }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, customHover]);
     const loadPlotly = useMemo(() => {
         if (typeof plotlyProp === 'function')
             return plotlyProp;
@@ -138,7 +156,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         loadPlotly().then(P => {
             if (!plotDivRef.current)
                 return;
-            P.react(plotDivRef.current, styledData, mergedLayout, mergedConfig).then(() => {
+            P.react(plotDivRef.current, finalData, mergedLayout, mergedConfig).then(() => {
                 if (!initializedRef.current) {
                     initializedRef.current = true;
                     bindEvents(plotDivRef.current);
@@ -149,7 +167,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 }
             });
         });
-    }, [styledData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly]);
+    }, [finalData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly]);
     // Cleanup on unmount
     useEffect(() => {
         return () => {
