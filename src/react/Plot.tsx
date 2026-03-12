@@ -130,6 +130,12 @@ export function Plot({
     if (!disableTheme) Object.assign(base, themedLayout(theme))
     if (!disableMobileFix) Object.assign(base, autoMobileLayout())
     const merged = { ...base, ...userLayout }
+    // Deep-merge axis objects so user xaxis/yaxis don't clobber themed gridcolor etc.
+    for (const key of ['xaxis', 'yaxis', 'xaxis2', 'yaxis2'] as const) {
+      if (base[key] && userLayout?.[key]) {
+        ;(merged as any)[key] = { ...base[key], ...userLayout[key] }
+      }
+    }
     if (customHover) merged.hovermode = 'x'
     return merged
   }, [disableTheme, disableMobileFix, theme, userLayout, customHover])
