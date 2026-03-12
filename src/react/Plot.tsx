@@ -9,6 +9,7 @@ import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss'
 import { usePlotlyBrush } from './usePlotlyBrush'
 import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush'
 import type { UseTraceHighlightReturn } from './useTraceHighlight'
+import type { UseCustomHoverReturn } from './useCustomHover'
 import { themedLayout } from '../plotly/theme'
 import { fadeColor } from '../plotly/fade'
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch'
@@ -64,6 +65,9 @@ export interface PlotProps {
    *  Use 'hide' for stacked bar charts where fading doesn't remove the trace from the stack.
    *  Default: 'fade' */
   soloMode?: 'fade' | 'hide'
+  /** Replace Plotly's native hover with custom React hover. When provided,
+   *  suppresses native tooltips and wires plotly_hover/unhover to the hook's handlers. */
+  customHover?: UseCustomHoverReturn
 }
 
 /**
@@ -103,6 +107,7 @@ export function Plot({
   brush: brushOpt,
   onBrushChange,
   soloMode = 'fade',
+  customHover,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
@@ -124,8 +129,10 @@ export function Plot({
     const base: Partial<Layout> = {}
     if (!disableTheme) Object.assign(base, themedLayout(theme))
     if (!disableMobileFix) Object.assign(base, autoMobileLayout())
-    return { ...base, ...userLayout }
-  }, [disableTheme, disableMobileFix, theme, userLayout])
+    const merged = { ...base, ...userLayout }
+    if (customHover) merged.hovermode = 'x'
+    return merged
+  }, [disableTheme, disableMobileFix, theme, userLayout, customHover])
 
   const mergedConfig = useMemo<Partial<Config>>(() => {
     const base: Partial<Config> = { responsive: true, displayModeBar: false }
@@ -148,6 +155,17 @@ export function Plot({
       return { ...trace, line: { ...line, color: fadeColor(color) } } as Data
     })
   }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace, soloMode])
+
+  // Suppress native hover when customHover is active
+  const finalData = useMemo(() => {
+    if (!customHover) return styledData
+    return styledData.map(trace => {
+      const t = trace as any
+      const patched: any = { ...t, hoverinfo: 'none' }
+      delete patched.hovertemplate
+      return patched as Data
+    })
+  }, [styledData, customHover])
 
   // Forward brush selection changes to callback
   useEffect(() => {
@@ -184,7 +202,11 @@ export function Plot({
     })
     if (onRelayout) el.on?.('plotly_relayout', onRelayout)
     if (onDoubleClick) el.on?.('plotly_doubleclick', onDoubleClick)
-  }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick])
+    if (customHover) {
+      el.on?.('plotly_hover', customHover.handleHover)
+      el.on?.('plotly_unhover', customHover.handleUnhover)
+    }
+  }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, customHover])
 
   const loadPlotly = useMemo(() => {
     if (typeof plotlyProp === 'function') return plotlyProp
@@ -203,7 +225,7 @@ export function Plot({
 
     loadPlotly().then(P => {
       if (!plotDivRef.current) return
-      P.react(plotDivRef.current, styledData, mergedLayout, mergedConfig).then(() => {
+      P.react(plotDivRef.current, finalData, mergedLayout, mergedConfig).then(() => {
         if (!initializedRef.current) {
           initializedRef.current = true
           bindEvents(plotDivRef.current!)
@@ -213,7 +235,7 @@ export function Plot({
         }
       })
     })
-  }, [styledData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly])
+  }, [finalData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly])
 
   // Cleanup on unmount
   useEffect(() => {
