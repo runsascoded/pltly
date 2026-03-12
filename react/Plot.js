@@ -29,7 +29,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -64,6 +64,8 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         return data.map(trace => {
             if (trace.name === activeTrace)
                 return trace;
+            if (soloMode === 'hide')
+                return { ...trace, visible: false };
             const line = 'line' in trace ? trace.line : undefined;
             const color = typeof line === 'object' && line && 'color' in line
                 ? line.color
@@ -72,7 +74,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 return { ...trace, opacity: 0.3 };
             return { ...trace, line: { ...line, color: fadeColor(color) } };
         });
-    }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace]);
+    }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace, soloMode]);
     // Forward brush selection changes to callback
     useEffect(() => {
         if (brushOpt && onBrushChange)

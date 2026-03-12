@@ -42,6 +42,10 @@ export interface PlotProps {
     brush?: boolean | UsePlotlyBrushOptions;
     /** Called when brush selection changes */
     onBrushChange?: (selection: BrushSelection | null) => void;
+    /** How to handle non-solo traces: 'fade' (opacity/color) or 'hide' (visible: false).
+     *  Use 'hide' for stacked bar charts where fading doesn't remove the trace from the stack.
+     *  Default: 'fade' */
+    soloMode?: 'fade' | 'hide';
 }
 /**
  * Plotly `<Plot>` component that wires together:
@@ -56,5 +60,5 @@ export interface PlotProps {
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, }: PlotProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=Plot.d.ts.map
