@@ -141,10 +141,16 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
       // Plotly provides bbox info on the event
       const bbox = (event.event?.target as Element)?.closest('.plotly')?.getBoundingClientRect()
       if (bbox && firstPt.xaxis && firstPt.yaxis) {
-        const px = firstPt.xaxis.l2p(firstPt.x) + (firstPt.xaxis._offset ?? 0)
-        const py = firstPt.yaxis.l2p(firstPt.y) + (firstPt.yaxis._offset ?? 0)
-        position = { x: px, y: py }
-      } else if (event.event) {
+        // d2l converts data values (e.g. date strings) to linear coords that l2p expects
+        const xLinear = firstPt.xaxis.d2l ? firstPt.xaxis.d2l(firstPt.x) : firstPt.x
+        const yLinear = firstPt.yaxis.d2l ? firstPt.yaxis.d2l(firstPt.y) : firstPt.y
+        const px = firstPt.xaxis.l2p(xLinear) + (firstPt.xaxis._offset ?? 0)
+        const py = firstPt.yaxis.l2p(yLinear) + (firstPt.yaxis._offset ?? 0)
+        if (isFinite(px) && isFinite(py)) {
+          position = { x: px, y: py }
+        }
+      }
+      if (!position && event.event) {
         // Fallback: use mouse position relative to plot container
         const target = (event.event.target as Element)?.closest('.plotly')
         if (target) {
