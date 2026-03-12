@@ -214,6 +214,20 @@ export {
 } from './react/usePlotlyHoverDismiss'
 
 export {
+  useCustomHover,
+  type HoverPoint,
+  type HoverGroup,
+  type CustomHoverState,
+  type UseCustomHoverOptions,
+  type UseCustomHoverReturn,
+} from './react/useCustomHover'
+
+export {
+  HoverBox,
+  type HoverBoxProps,
+} from './react/HoverBox'
+
+export {
   useRepelLabels,
 } from './react/useRepelLabels'
 
