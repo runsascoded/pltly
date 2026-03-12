@@ -46,6 +46,8 @@ export { useLegendHover, } from './react/useLegendHover';
 export { useSoloTrace, type LegendClickEvent, } from './react/useSoloTrace';
 export { useTheme, type UseThemeOptions, } from './react/useTheme';
 export { usePlotlyHoverDismiss, } from './react/usePlotlyHoverDismiss';
+export { useCustomHover, type HoverPoint, type HoverGroup, type CustomHoverState, type UseCustomHoverOptions, type UseCustomHoverReturn, } from './react/useCustomHover';
+export { HoverBox, type HoverBoxProps, } from './react/HoverBox';
 export { useRepelLabels, } from './react/useRepelLabels';
 export { Plot, type PlotProps, } from './react/Plot';
 export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch';

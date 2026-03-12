@@ -47,6 +47,13 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         if (!disableMobileFix)
             Object.assign(base, autoMobileLayout());
         const merged = { ...base, ...userLayout };
+        // Deep-merge axis objects so user xaxis/yaxis don't clobber themed gridcolor etc.
+        for (const key of ['xaxis', 'yaxis', 'xaxis2', 'yaxis2']) {
+            if (base[key] && userLayout?.[key]) {
+                ;
+                merged[key] = { ...base[key], ...userLayout[key] };
+            }
+        }
         if (customHover)
             merged.hovermode = 'x';
         return merged;

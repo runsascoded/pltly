@@ -50,6 +50,8 @@ export { useLegendHover, } from './react/useLegendHover';
 export { useSoloTrace, } from './react/useSoloTrace';
 export { useTheme, } from './react/useTheme';
 export { usePlotlyHoverDismiss, } from './react/usePlotlyHoverDismiss';
+export { useCustomHover, } from './react/useCustomHover';
+export { HoverBox, } from './react/HoverBox';
 export { useRepelLabels, } from './react/useRepelLabels';
 export { Plot, } from './react/Plot';
 // Mobile utilities
