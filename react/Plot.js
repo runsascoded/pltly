@@ -90,11 +90,12 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             hoverDismiss();
         if (brushOpt)
             brushSetup();
+        onAfterPlot?.();
         if (isInit)
             userOnInit?.();
         else
             userOnUpdate?.();
-    }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, legendHandlers, hoverDismiss, brushSetup, userOnInit, userOnUpdate]);
+    }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, legendHandlers, hoverDismiss, brushSetup, onAfterPlot, userOnInit, userOnUpdate]);
     // Plotly event wiring (called once on first render)
     const bindEvents = useCallback((plotDiv) => {
         const el = plotDiv;
@@ -114,9 +115,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             el.on?.('plotly_relayout', onRelayout);
         if (onDoubleClick)
             el.on?.('plotly_doubleclick', onDoubleClick);
-        if (onAfterPlot)
-            el.on?.('plotly_afterplot', onAfterPlot);
-    }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot]);
+    }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick]);
     const loadPlotly = useMemo(() => {
         if (typeof plotlyProp === 'function')
             return plotlyProp;
