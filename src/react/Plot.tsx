@@ -60,6 +60,10 @@ export interface PlotProps {
   brush?: boolean | UsePlotlyBrushOptions
   /** Called when brush selection changes */
   onBrushChange?: (selection: BrushSelection | null) => void
+  /** How to handle non-solo traces: 'fade' (opacity/color) or 'hide' (visible: false).
+   *  Use 'hide' for stacked bar charts where fading doesn't remove the trace from the stack.
+   *  Default: 'fade' */
+  soloMode?: 'fade' | 'hide'
 }
 
 /**
@@ -98,6 +102,7 @@ export function Plot({
   onAfterPlot,
   brush: brushOpt,
   onBrushChange,
+  soloMode = 'fade',
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
@@ -134,6 +139,7 @@ export function Plot({
     if (!activeTrace) return data
     return data.map(trace => {
       if (trace.name === activeTrace) return trace
+      if (soloMode === 'hide') return { ...trace, visible: false } as Data
       const line = 'line' in trace ? trace.line : undefined
       const color = typeof line === 'object' && line && 'color' in line
         ? (line as { color?: string }).color
@@ -141,7 +147,7 @@ export function Plot({
       if (!color || !color.startsWith('#')) return { ...trace, opacity: 0.3 } as Data
       return { ...trace, line: { ...line, color: fadeColor(color) } } as Data
     })
-  }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace])
+  }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace, soloMode])
 
   // Forward brush selection changes to callback
   useEffect(() => {
