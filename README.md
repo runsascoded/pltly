@@ -16,10 +16,10 @@
 ## Install
 
 ```bash
-pnpm add pltly plotly.js
+pnpm add pltly plotly.js-dist-min
 ```
 
-For smaller bundle size, use [`plotly.js-basic-dist`] instead of `plotly.js` — it includes scatter/line/bar/pie (≈1MB vs ≈3.5MB minified).
+Or use a smaller bundle like [`plotly.js-basic-dist`] (scatter/line/bar/pie only, ≈1MB vs ≈3.5MB minified). You can also pass a custom Plotly build via the `plotly` prop.
 
 ## Quick Start
 
@@ -51,6 +51,59 @@ All features can be individually disabled:
   disableLegendHover
   disableSoloTrace
 />
+```
+
+### Custom Plotly builds
+
+Pass a pre-loaded Plotly instance or async loader to skip the default `import('plotly.js-dist-min')`:
+
+```tsx
+import Plotly from 'plotly.js/dist/plotly-basic.min.js'
+<Plot data={data} layout={layout} plotly={Plotly} />
+
+// Or as an async loader
+<Plot data={data} layout={layout} plotly={() => import('plotly.js/dist/plotly-basic.min.js')} />
+```
+
+### Solo mode for stacked charts
+
+For stacked bar charts, fading non-solo traces still takes up stack space. Use `soloMode="hide"` to fully remove them:
+
+```tsx
+<Plot data={stackedBars} layout={layout} soloMode="hide" />
+```
+
+### Event callbacks
+
+```tsx
+<Plot
+  data={data}
+  layout={layout}
+  onRelayout={(e) => console.log('zoom/pan', e)}
+  onDoubleClick={() => console.log('reset')}
+  onAfterPlot={() => console.log('rendered')}
+/>
+```
+
+### Brush selection
+
+```tsx
+<Plot
+  data={data}
+  layout={layout}
+  brush
+  onBrushChange={(sel) => console.log('selection', sel)}
+/>
+```
+
+### Custom legends
+
+Use `useTraceHighlight` for external legend UIs (disables the built-in legend interaction):
+
+```tsx
+const highlight = useTraceHighlight(traceNames)
+<Plot data={data} layout={layout} highlight={highlight} />
+// Wire highlight.setHoverTrace / highlight.toggleSolo to your custom legend
 ```
 
 ## Subpackages
@@ -134,7 +187,7 @@ Framework-agnostic aggregation algorithms:
 | [`plotly.js-basic-dist`] | ~1MB | ~300KB | scatter, bar, pie |
 | [`plotly.js-dist-min`] | ~3.5MB | ~1MB | All (pre-minified) |
 
-Since `pltly` uses `plotly.js` as a peer dependency, you choose which bundle to install. For most use cases (scatter/line charts), `plotly.js-basic-dist` is sufficient.
+Since `pltly` uses `plotly.js` as a peer dependency, you choose which bundle to install. The default dynamic import loads `plotly.js-dist-min`; pass the `plotly` prop to use a different build. For most use cases (scatter/line charts), `plotly.js-basic-dist` is sufficient.
 
 ## License
 
