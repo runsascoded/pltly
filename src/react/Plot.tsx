@@ -146,7 +146,7 @@ export function Plot({
     if (!activeTrace) return data
     return data.map(trace => {
       if (trace.name === activeTrace) return trace
-      if (soloMode === 'hide') return { ...trace, visible: false } as Data
+      if (soloMode === 'hide') return { ...trace, visible: 'legendonly' } as Data
       const line = 'line' in trace ? trace.line : undefined
       const color = typeof line === 'object' && line && 'color' in line
         ? (line as { color?: string }).color
