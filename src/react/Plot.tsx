@@ -178,6 +178,18 @@ export function Plot({
     if (brushOpt && onBrushChange) onBrushChange(brushSelection)
   }, [brushOpt, onBrushChange, brushSelection])
 
+  // Raise the active trace's SVG group above others (SVG paints last-on-top)
+  const effectiveActiveTrace = highlight ? highlight.activeTrace : activeTrace
+  const raiseActiveTrace = useCallback(() => {
+    const plotDiv = plotDivRef.current
+    if (!plotDiv || !effectiveActiveTrace) return
+    const idx = finalData.findIndex(t => t.name === effectiveActiveTrace)
+    if (idx < 0) return
+    const traceGroups = plotDiv.querySelectorAll('.plot .trace')
+    const el = traceGroups[idx]
+    if (el?.parentNode) el.parentNode.appendChild(el)
+  }, [effectiveActiveTrace, finalData])
+
   const useInternalLegend = !highlight
   const afterRender = useCallback((isInit: boolean) => {
     if (useInternalLegend && !disableLegendHover) {
@@ -186,10 +198,11 @@ export function Plot({
     }
     if (!disableHoverDismiss) hoverDismiss()
     if (brushOpt) brushSetup()
+    raiseActiveTrace()
     onAfterPlot?.()
     if (isInit) userOnInit?.()
     else userOnUpdate?.()
-  }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, legendHandlers, hoverDismiss, brushSetup, onAfterPlot, userOnInit, userOnUpdate])
+  }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, legendHandlers, hoverDismiss, brushSetup, raiseActiveTrace, onAfterPlot, userOnInit, userOnUpdate])
 
   // Plotly event wiring (called after each Plotly.react when initializedRef was reset)
   const bindEvents = useCallback((plotDiv: HTMLDivElement) => {
