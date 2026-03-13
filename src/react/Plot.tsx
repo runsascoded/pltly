@@ -8,6 +8,7 @@ import { useSoloTrace } from './useSoloTrace'
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss'
 import { usePlotlyBrush } from './usePlotlyBrush'
 import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush'
+import { useLegendDragReorder } from './useLegendDragReorder'
 import type { UseTraceHighlightReturn } from './useTraceHighlight'
 import type { UseCustomHoverReturn } from './useCustomHover'
 import { themedLayout } from '../plotly/theme'
@@ -68,6 +69,8 @@ export interface PlotProps {
   /** Replace Plotly's native hover with custom React hover. When provided,
    *  suppresses native tooltips and wires plotly_hover/unhover to the hook's handlers. */
   customHover?: UseCustomHoverReturn
+  /** Enable drag-to-reorder legend items. Callback receives new trace name order. */
+  onTraceReorder?: (newOrder: string[]) => void
 }
 
 /**
@@ -108,6 +111,7 @@ export function Plot({
   onBrushChange,
   soloMode = 'fade',
   customHover,
+  onTraceReorder,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
@@ -122,6 +126,7 @@ export function Plot({
     [userTraceNames, data],
   )
 
+  const { handlers: dragReorderHandlers, isDragging } = useLegendDragReorder(ref, names, onTraceReorder)
   const { hoverTrace, handlers: legendHandlers } = useLegendHover(ref, names)
   const { activeTrace, onLegendClick, onLegendDoubleClick } = useSoloTrace(names, hoverTrace)
 
@@ -198,11 +203,12 @@ export function Plot({
     }
     if (!disableHoverDismiss) hoverDismiss()
     if (brushOpt) brushSetup()
+    if (onTraceReorder) dragReorderHandlers.onUpdate()
     raiseActiveTrace()
     onAfterPlot?.()
     if (isInit) userOnInit?.()
     else userOnUpdate?.()
-  }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, legendHandlers, hoverDismiss, brushSetup, raiseActiveTrace, onAfterPlot, userOnInit, userOnUpdate])
+  }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, onAfterPlot, userOnInit, userOnUpdate])
 
   // Plotly event wiring (called after each Plotly.react when initializedRef was reset)
   const bindEvents = useCallback((plotDiv: HTMLDivElement) => {
@@ -212,12 +218,14 @@ export function Plot({
       el.removeAllListeners?.(evt)
     }
     el.on?.('plotly_legendclick', (event: any) => {
+      if (isDragging()) return false
       if (useInternalLegend && !disableSoloTrace) {
         return onLegendClick(event)
       }
       return userOnLegendClick?.(event) ?? true
     })
     el.on?.('plotly_legenddoubleclick', () => {
+      if (isDragging()) return false
       if (useInternalLegend && !disableSoloTrace) {
         return onLegendDoubleClick()
       }
@@ -230,7 +238,7 @@ export function Plot({
       el.on?.('plotly_unhover', customHover.handleUnhover)
       el.on?.('plotly_click', customHover.handleClick)
     }
-  }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, customHover])
+  }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, customHover, isDragging])
 
   const loadPlotly = useMemo(() => {
     if (typeof plotlyProp === 'function') return plotlyProp

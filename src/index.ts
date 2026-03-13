@@ -232,6 +232,10 @@ export {
 } from './react/useRepelLabels'
 
 export {
+  useLegendDragReorder,
+} from './react/useLegendDragReorder'
+
+export {
   Plot,
   type PlotProps,
 } from './react/Plot'
