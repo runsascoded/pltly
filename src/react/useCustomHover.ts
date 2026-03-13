@@ -47,6 +47,13 @@ export interface UseCustomHoverOptions {
   pickRepresentative?: (points: HoverPoint[]) => HoverPoint
   /** Debounce ms for unhover. Default: 50 */
   unhoverDelay?: number
+  /** Touch interaction mode. Default: 'tap-toggle'.
+   *  - 'tap-toggle': tap shows tooltip, tap same x dismisses, tap different x moves
+   *  - false: no touch handling (hover-only, desktop behavior) */
+  touch?: 'tap-toggle' | false
+  /** Normalize x values for toggle comparison (e.g. Math.round for jittered data).
+   *  When set, tapping two points that round to the same value will toggle off. */
+  normalizeX?: (x: string | number) => string | number
 }
 
 export interface UseCustomHoverReturn extends CustomHoverState {
@@ -54,6 +61,14 @@ export interface UseCustomHoverReturn extends CustomHoverState {
   handleHover: (event: any) => void
   /** Call from plotly_unhover event handler */
   handleUnhover: () => void
+  /** Call from plotly_click. On touch, drives tooltip state (tap-to-toggle).
+   *  On desktop, this is a no-op. */
+  handleClick: (event: any) => void
+  /** Dismiss the tooltip unconditionally */
+  dismiss: () => void
+  /** Touch-aware mouseleave handler: no-op on touch devices (avoids
+   *  clearing tap-toggled tooltips from synthetic mouseleave events) */
+  handleMouseLeave: () => void
 }
 
 const defaultGroupKey = (trace: Data, _traceIndex: number): string => {
@@ -65,8 +80,16 @@ const defaultPickRepresentative = (points: HoverPoint[]): HoverPoint => {
   return points.find(p => p.y != null) ?? points[0]
 }
 
+const EMPTY_STATE: CustomHoverState = {
+  groups: [],
+  x: null,
+  position: null,
+  isActive: false,
+}
+
 /**
  * Custom hover hook that groups and deduplicates Plotly hover events.
+ * On touch devices, switches to tap-to-toggle mode automatically.
  *
  * Returns hover state + event handlers. Wire the handlers to Plotly events
  * either manually or via `<Plot customHover={...}>`.
@@ -77,34 +100,52 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
     groupKey = defaultGroupKey,
     pickRepresentative = defaultPickRepresentative,
     unhoverDelay = 50,
+    touch = 'tap-toggle',
+    normalizeX,
   } = options
 
-  const [state, setState] = useState<CustomHoverState>({
-    groups: [],
-    x: null,
-    position: null,
-    isActive: false,
-  })
+  const [state, setState] = useState<CustomHoverState>(EMPTY_STATE)
+  const stateRef = useRef(state)
+  stateRef.current = state
 
   const unhoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isTouchRef = useRef(false)
 
-  // Clear timer on unmount
+
+  // Detect touch device on first touch
+  useEffect(() => {
+    if (touch === false) return
+    const onTouch = () => { isTouchRef.current = true }
+    window.addEventListener('touchstart', onTouch, { passive: true, once: true })
+    return () => window.removeEventListener('touchstart', onTouch)
+  }, [touch])
+
+  // Dismiss tooltip immediately on touch outside the plot
+  useEffect(() => {
+    if (touch === false) return
+    const onTouchStart = (e: TouchEvent) => {
+      if (!isTouchRef.current) return
+      if (!stateRef.current.isActive) return
+      // Touches on the plot are handled by plotly_click → handleClick
+      if ((e.target as Element)?.closest('.js-plotly-plot')) return
+      setState(EMPTY_STATE)
+    }
+    document.addEventListener('touchstart', onTouchStart, { passive: true })
+    return () => document.removeEventListener('touchstart', onTouchStart)
+  }, [touch])
+
+  // Clear timers on unmount
   useEffect(() => {
     return () => {
       if (unhoverTimer.current) clearTimeout(unhoverTimer.current)
     }
   }, [])
 
-  const handleHover = useCallback((event: any) => {
-    if (unhoverTimer.current) {
-      clearTimeout(unhoverTimer.current)
-      unhoverTimer.current = null
-    }
-
+  /** Build groups + position from a Plotly event's points array */
+  const processEvent = useCallback((event: any): CustomHoverState | null => {
     const points: any[] = event.points ?? []
-    if (points.length === 0) return
+    if (points.length === 0) return null
 
-    // Build HoverPoint for each event point
     const hoverPoints: HoverPoint[] = points.map((p: any) => ({
       traceIndex: p.curveNumber ?? 0,
       pointIndex: p.pointIndex ?? p.pointNumber ?? 0,
@@ -115,7 +156,6 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
       trace: data[p.curveNumber ?? 0],
     }))
 
-    // Group by key
     const groupMap = new Map<string, HoverPoint[]>()
     for (const hp of hoverPoints) {
       const key = groupKey(hp.trace, hp.traceIndex)
@@ -124,7 +164,6 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
       else groupMap.set(key, [hp])
     }
 
-    // Build groups, preserving trace order
     const groups: HoverGroup[] = []
     for (const [key, pts] of groupMap) {
       groups.push({
@@ -134,14 +173,11 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
       })
     }
 
-    // Pixel position from first point's bounding box
     const firstPt = points[0]
     let position: { x: number; y: number } | null = null
     if (firstPt) {
-      // Plotly provides bbox info on the event
       const bbox = (event.event?.target as Element)?.closest('.plotly')?.getBoundingClientRect()
       if (bbox && firstPt.xaxis && firstPt.yaxis) {
-        // d2l converts data values (e.g. date strings) to linear coords that l2p expects
         const xLinear = firstPt.xaxis.d2l ? firstPt.xaxis.d2l(firstPt.x) : firstPt.x
         const yLinear = firstPt.yaxis.d2l ? firstPt.yaxis.d2l(firstPt.y) : firstPt.y
         const px = firstPt.xaxis.l2p(xLinear) + (firstPt.xaxis._offset ?? 0)
@@ -151,7 +187,6 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
         }
       }
       if (!position && event.event) {
-        // Fallback: use mouse position relative to plot container
         const target = (event.event.target as Element)?.closest('.plotly')
         if (target) {
           const rect = target.getBoundingClientRect()
@@ -163,24 +198,78 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
       }
     }
 
-    setState({
+    return {
       groups,
       x: hoverPoints[0]?.x ?? null,
       position,
       isActive: true,
-    })
+    }
   }, [data, groupKey, pickRepresentative])
 
+  const handleHover = useCallback((event: any) => {
+    // On touch, ignore hover events — tap-to-toggle drives state
+    if (touch !== false && isTouchRef.current) return
+
+    if (unhoverTimer.current) {
+      clearTimeout(unhoverTimer.current)
+      unhoverTimer.current = null
+    }
+
+    const newState = processEvent(event)
+    if (newState) setState(newState)
+  }, [touch, processEvent])
+
   const handleUnhover = useCallback(() => {
+    // On touch, ignore unhover events
+    if (touch !== false && isTouchRef.current) return
+
     if (unhoverTimer.current) clearTimeout(unhoverTimer.current)
     unhoverTimer.current = setTimeout(() => {
-      setState({ groups: [], x: null, position: null, isActive: false })
+      setState(EMPTY_STATE)
     }, unhoverDelay)
-  }, [unhoverDelay])
+  }, [touch, unhoverDelay])
+
+  const handleClick = useCallback((event: any) => {
+    // Only active on touch devices (when touch mode is enabled)
+    if (touch === false || !isTouchRef.current) return
+
+    const points: any[] = event.points ?? []
+    if (points.length === 0) return
+
+    const rawX = points[0].x
+    const clickedX = normalizeX ? normalizeX(rawX) : rawX
+
+    // Toggle: if already showing this x, dismiss
+    const currentX = normalizeX && stateRef.current.x != null ? normalizeX(stateRef.current.x) : stateRef.current.x
+    if (stateRef.current.isActive && currentX === clickedX) {
+      setState(EMPTY_STATE)
+      return
+    }
+
+    // Show tooltip at clicked x
+    const newState = processEvent(event)
+    if (newState) setState(newState)
+  }, [touch, processEvent])
+
+  const dismiss = useCallback(() => {
+    if (unhoverTimer.current) clearTimeout(unhoverTimer.current)
+    setState(EMPTY_STATE)
+  }, [])
+
+  // Touch-aware mouseleave handler: ignores synthetic mouseleave events
+  // that browsers fire after touch interactions. Use this for onMouseLeave
+  // instead of dismiss() to avoid clearing tap-toggled tooltips.
+  const handleMouseLeave = useCallback(() => {
+    if (touch !== false && isTouchRef.current) return
+    dismiss()
+  }, [touch, dismiss])
 
   return {
     ...state,
     handleHover,
     handleUnhover,
+    handleClick,
+    dismiss,
+    handleMouseLeave,
   }
 }

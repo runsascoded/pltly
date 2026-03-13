@@ -11,7 +11,7 @@ import type { Config, Layout } from 'plotly.js'
 
 /** Plotly config overrides that allow native touch scrolling */
 export function mobileSafeConfig(): Partial<Config> {
-  return { scrollZoom: false, displayModeBar: false }
+  return { scrollZoom: false, displayModeBar: false, doubleClick: false, doubleClickDelay: 0 }
 }
 
 /** Plotly layout overrides that allow native touch scrolling */

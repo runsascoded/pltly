@@ -211,6 +211,7 @@ export function Plot({
     if (customHover) {
       el.on?.('plotly_hover', customHover.handleHover)
       el.on?.('plotly_unhover', customHover.handleUnhover)
+      el.on?.('plotly_click', customHover.handleClick)
     }
   }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, customHover])
 
@@ -241,6 +242,11 @@ export function Plot({
         }
       })
     })
+
+    // Reset initialized flag on cleanup so bindEvents runs again after
+    // StrictMode remount or dep change (Plotly.purge in the unmount effect
+    // removes all event bindings, so they must be re-bound).
+    return () => { initializedRef.current = false }
   }, [finalData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly])
 
   // Cleanup on unmount
@@ -252,14 +258,30 @@ export function Plot({
     }
   }, [loadPlotly])
 
+  // Outside-touch dismiss for customHover
+  useEffect(() => {
+    if (!customHover) return
+    const container = ref.current
+    if (!container) return
+    const onTouchOutside = (e: TouchEvent) => {
+      if (!container.contains(e.target as Node)) {
+        customHover.dismiss()
+      }
+    }
+    document.addEventListener('touchstart', onTouchOutside, { passive: true })
+    return () => document.removeEventListener('touchstart', onTouchOutside)
+  }, [customHover, ref])
+
   const containerStyle: CSSProperties = {
     width: '100%',
     ...(disableMobileFix ? {} : TOUCH_SAFE_STYLE),
     ...style,
   }
 
+  const onMouseLeave = customHover?.handleMouseLeave
+
   return (
-    <div ref={ref} style={containerStyle} onContextMenu={disableMobileFix ? undefined : e => e.preventDefault()}>
+    <div ref={ref} style={containerStyle} onContextMenu={disableMobileFix ? undefined : e => e.preventDefault()} onMouseLeave={onMouseLeave}>
       {width > 0
         ? <div ref={plotDivRef} style={{ width: '100%', height: '100%' }} />
         : (fallback ?? <div style={{ width: '100%', height: '100%' }} />)
