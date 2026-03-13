@@ -191,9 +191,13 @@ export function Plot({
     else userOnUpdate?.()
   }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, legendHandlers, hoverDismiss, brushSetup, onAfterPlot, userOnInit, userOnUpdate])
 
-  // Plotly event wiring (called once on first render)
+  // Plotly event wiring (called after each Plotly.react when initializedRef was reset)
   const bindEvents = useCallback((plotDiv: HTMLDivElement) => {
     const el = plotDiv as any
+    // Remove previous listeners to avoid accumulation across re-binds
+    for (const evt of ['plotly_legendclick', 'plotly_legenddoubleclick', 'plotly_relayout', 'plotly_doubleclick', 'plotly_hover', 'plotly_unhover', 'plotly_click']) {
+      el.removeAllListeners?.(evt)
+    }
     el.on?.('plotly_legendclick', (event: any) => {
       if (useInternalLegend && !disableSoloTrace) {
         return onLegendClick(event)
