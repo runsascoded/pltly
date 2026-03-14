@@ -10,10 +10,12 @@ export interface AggregateOptions<T> {
     metrics: string[];
     /** Function to get metric value */
     getValue: (d: T, metric: string) => number | null;
-    /** Window size in x-units */
+    /** Window size in x-units (linear) or log-space units (log) */
     windowSize: number;
     /** Threshold for gap detection (multiple of windowSize, default: 3) */
     gapThreshold?: number;
+    /** X-axis scale for window boundaries. Default: 'linear' */
+    xScale?: 'linear' | 'log';
 }
 export interface MetricStats {
     mean: number;

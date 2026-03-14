@@ -16,6 +16,20 @@ export declare const TIME_WINDOWS: WindowConfig[];
  */
 export declare function generateStepWindows(maxSteps: number): WindowConfig[];
 /**
+ * Generate log-scale windows. Each window spans equal distance in log-space,
+ * producing geometric boundaries in data space.
+ *
+ * The returned `size` is in log-space units (pass to `aggregate`/`rolling` with `xScale: 'log'`).
+ */
+export declare function generateLogWindows(options: {
+    /** Maximum x value in data */
+    max: number;
+    /** Minimum x value in data (default: 1, to avoid log(0)) */
+    min?: number;
+    /** Number of windows to generate at each ratio level. Default: generate standard series */
+    ratios?: number[];
+}): WindowConfig[];
+/**
  * Find optimal window size for target point count.
  * Uses log-space distance to minimize perceptual error.
  */

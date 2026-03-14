@@ -10,9 +10,10 @@
  * Uses Welford's online algorithm for numerically stable variance computation.
  */
 export function rolling(data, options) {
-    const { getX, metrics, getValue, windowSize } = options;
+    const { getX, metrics, getValue, windowSize, xScale = 'linear' } = options;
     if (data.length === 0)
         return [];
+    const isLog = xScale === 'log';
     const halfWindow = windowSize / 2;
     const result = [];
     const states = {};
@@ -21,8 +22,17 @@ export function rolling(data, options) {
     }
     for (let i = 0; i < data.length; i++) {
         const currentX = getX(data[i]);
-        const windowStart = currentX - halfWindow;
-        const windowEnd = currentX + halfWindow;
+        let windowStart, windowEnd;
+        if (isLog && currentX > 0) {
+            // In log scale, window is multiplicative: [x / sqrt(ratio), x * sqrt(ratio)]
+            const factor = Math.exp(halfWindow);
+            windowStart = currentX / factor;
+            windowEnd = currentX * factor;
+        }
+        else {
+            windowStart = currentX - halfWindow;
+            windowEnd = currentX + halfWindow;
+        }
         const smoothed = {};
         for (const metric of metrics) {
             const state = states[metric];

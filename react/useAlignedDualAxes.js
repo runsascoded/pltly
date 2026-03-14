@@ -6,7 +6,7 @@ import { alignDualAxes } from '../plotly/dual-axis';
  * (empty arrays, equal min/max, etc.) — caller should use Plotly defaults.
  */
 export function useAlignedDualAxes(options) {
-    const { values1, values2, minTicks, maxTicks, includeZero } = options;
+    const { values1, values2, density, height, minTicks, maxTicks, includeZero } = options;
     return useMemo(() => {
         if (values1.length === 0 || values2.length === 0)
             return null;
@@ -23,11 +23,13 @@ export function useAlignedDualAxes(options) {
         const opts = {
             range1: [min1, max1],
             range2: [min2, max2],
+            density,
+            height,
             minTicks,
             maxTicks,
             includeZero,
         };
         return alignDualAxes(opts);
-    }, [values1, values2, minTicks, maxTicks, includeZero]);
+    }, [values1, values2, density, height, minTicks, maxTicks, includeZero]);
 }
 //# sourceMappingURL=useAlignedDualAxes.js.map

@@ -45,15 +45,31 @@ export interface UseCustomHoverOptions {
     pickRepresentative?: (points: HoverPoint[]) => HoverPoint;
     /** Debounce ms for unhover. Default: 50 */
     unhoverDelay?: number;
+    /** Touch interaction mode. Default: 'tap-toggle'.
+     *  - 'tap-toggle': tap shows tooltip, tap same x dismisses, tap different x moves
+     *  - false: no touch handling (hover-only, desktop behavior) */
+    touch?: 'tap-toggle' | false;
+    /** Normalize x values for toggle comparison (e.g. Math.round for jittered data).
+     *  When set, tapping two points that round to the same value will toggle off. */
+    normalizeX?: (x: string | number) => string | number;
 }
 export interface UseCustomHoverReturn extends CustomHoverState {
     /** Call from plotly_hover event handler */
     handleHover: (event: any) => void;
     /** Call from plotly_unhover event handler */
     handleUnhover: () => void;
+    /** Call from plotly_click. On touch, drives tooltip state (tap-to-toggle).
+     *  On desktop, this is a no-op. */
+    handleClick: (event: any) => void;
+    /** Dismiss the tooltip unconditionally */
+    dismiss: () => void;
+    /** Touch-aware mouseleave handler: no-op on touch devices (avoids
+     *  clearing tap-toggled tooltips from synthetic mouseleave events) */
+    handleMouseLeave: () => void;
 }
 /**
  * Custom hover hook that groups and deduplicates Plotly hover events.
+ * On touch devices, switches to tap-to-toggle mode automatically.
  *
  * Returns hover state + event handlers. Wire the handlers to Plotly events
  * either manually or via `<Plot customHover={...}>`.

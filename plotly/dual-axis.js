@@ -80,9 +80,28 @@ function bestCandidateForN(min, max, span, n, includeZero) {
  * Returns `null` if no good alignment is found (caller should fall back to
  * Plotly defaults).
  */
+/** Resolve tick count range from density config, deprecated params, or defaults */
+function resolveTickRange(options) {
+    const { density, height, minTicks, maxTicks } = options;
+    if (density) {
+        if ('pxPerTick' in density) {
+            if (!height || height <= 0) {
+                console.warn('[pltly] alignDualAxes: pxPerTick density requires height, falling back to nticks 4–8');
+                return { minN: 4, maxN: 8 };
+            }
+            const minN = Math.max(2, Math.floor(height / density.pxPerTick.max));
+            const maxN = Math.max(minN, Math.ceil(height / density.pxPerTick.min));
+            return { minN, maxN };
+        }
+        return { minN: density.nticks.min, maxN: density.nticks.max };
+    }
+    // BC: deprecated minTicks/maxTicks
+    return { minN: minTicks ?? 4, maxN: maxTicks ?? 8 };
+}
 export function alignDualAxes(options) {
     try {
-        const { range1, range2, minTicks = 4, maxTicks = 8, includeZero = true, } = options;
+        const { range1, range2, includeZero = true, } = options;
+        const { minN: minTicks, maxN: maxTicks } = resolveTickRange(options);
         const [min1, max1] = range1;
         const [min2, max2] = range2;
         const span1 = max1 - min1;

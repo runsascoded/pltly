@@ -16,5 +16,7 @@ export * from './useCustomHover';
 export * from './HoverBox';
 export * from './useAlignedDualAxes';
 export * from './useRepelLabels';
+export * from './useLegendDragReorder';
+export * from './legendStyles';
 export * from './Plot';
 //# sourceMappingURL=index.js.map

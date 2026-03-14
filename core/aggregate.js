@@ -8,42 +8,46 @@
  * Inserts gap markers where data is missing.
  */
 export function aggregate(data, options) {
-    const { getX, metrics, getValue, windowSize, gapThreshold = 3 } = options;
+    const { getX, metrics, getValue, windowSize, gapThreshold = 3, xScale = 'linear' } = options;
     if (data.length === 0)
         return [];
+    const isLog = xScale === 'log';
     // Group data into windows
     const windows = new Map();
     for (const d of data) {
         const x = getX(d);
-        const windowStart = Math.floor(x / windowSize) * windowSize;
+        if (isLog && x <= 0)
+            continue; // skip non-positive values in log mode
+        const mapped = isLog ? Math.log(x) : x;
+        const windowStart = Math.floor(mapped / windowSize) * windowSize;
         if (!windows.has(windowStart)) {
             windows.set(windowStart, []);
         }
         windows.get(windowStart).push(d);
     }
-    // Sort window keys
+    // Sort window keys (in log-space or linear-space)
     const sortedKeys = Array.from(windows.keys()).sort((a, b) => a - b);
     // Compute aggregations for each window
     const result = [];
     const gapThresholdValue = windowSize * gapThreshold;
     for (let i = 0; i < sortedKeys.length; i++) {
-        const windowStart = sortedKeys[i];
+        const windowKey = sortedKeys[i];
         // Insert gap marker if there's a large gap from the previous window
         if (i > 0) {
             const prevEnd = sortedKeys[i - 1] + windowSize;
-            const gap = windowStart - prevEnd;
+            const gap = windowKey - prevEnd;
             if (gap > gapThresholdValue) {
-                // Insert gap marker at midpoint
-                const gapMidpoint = (prevEnd + windowStart) / 2;
+                const gapMidpoint = (prevEnd + windowKey) / 2;
+                const gapX = isLog ? Math.exp(gapMidpoint) : gapMidpoint;
                 result.push({
-                    x: gapMidpoint,
-                    xEnd: gapMidpoint,
+                    x: gapX,
+                    xEnd: gapX,
                     metrics: Object.fromEntries(metrics.map(m => [m, { mean: NaN, stddev: NaN, min: NaN, max: NaN, count: 0 }])),
                     isGap: true,
                 });
             }
         }
-        const points = windows.get(windowStart);
+        const points = windows.get(windowKey);
         const metricsResult = {};
         for (const metric of metrics) {
             const values = [];
@@ -68,9 +72,12 @@ export function aggregate(data, options) {
                 metricsResult[metric] = { mean, stddev, min, max, count };
             }
         }
+        // Convert window boundaries back to data space
+        const xStart = isLog ? Math.exp(windowKey) : windowKey;
+        const xEnd = isLog ? Math.exp(windowKey + windowSize) : windowKey + windowSize;
         result.push({
-            x: windowStart,
-            xEnd: windowStart + windowSize,
+            x: xStart,
+            xEnd,
             metrics: metricsResult,
         });
     }

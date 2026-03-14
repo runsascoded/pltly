@@ -118,5 +118,74 @@ describe('aggregate', () => {
         expect(result[0].metrics.temp.mean).toBe(21);
         expect(result[0].metrics.humid.mean).toBeCloseTo(52.333, 2);
     });
+    describe('log scale', () => {
+        it('groups by geometric windows in log space', () => {
+            // Data at x=1, 2, 4, 8, 16 with windowSize=ln(2) ≈ 0.693
+            // log-space buckets: floor(ln(x)/ln(2))*ln(2)
+            // ln(1)=0 → bucket 0, ln(2)≈0.69 → bucket 0.69, ln(4)≈1.39 → bucket 1.39,
+            // ln(8)≈2.08 → bucket 2.08, ln(16)≈2.77 → bucket 2.77
+            // So 5 windows, one point each
+            const data = [
+                { x: 1, value: 10 },
+                { x: 2, value: 20 },
+                { x: 4, value: 30 },
+                { x: 8, value: 40 },
+                { x: 16, value: 50 },
+            ];
+            const result = aggregate(data, {
+                getX,
+                metrics: ['value'],
+                getValue,
+                windowSize: Math.LN2,
+                xScale: 'log',
+            });
+            expect(result.length).toBe(5);
+            // Each window has one point
+            for (let i = 0; i < 5; i++) {
+                expect(result[i].metrics.value.count).toBe(1);
+            }
+            // Window boundaries are geometric
+            expect(result[0].x).toBeCloseTo(1, 5);
+            expect(result[0].xEnd).toBeCloseTo(2, 5);
+            expect(result[1].x).toBeCloseTo(2, 5);
+            expect(result[1].xEnd).toBeCloseTo(4, 5);
+        });
+        it('groups nearby log-space points into same window', () => {
+            // Points at x=1, 1.2, 1.4 should be in the same log window with size=ln(2)
+            const data = [
+                { x: 1, value: 10 },
+                { x: 1.2, value: 20 },
+                { x: 1.4, value: 30 },
+            ];
+            const result = aggregate(data, {
+                getX,
+                metrics: ['value'],
+                getValue,
+                windowSize: Math.LN2,
+                xScale: 'log',
+            });
+            expect(result.length).toBe(1);
+            expect(result[0].metrics.value.mean).toBe(20);
+            expect(result[0].metrics.value.count).toBe(3);
+        });
+        it('skips non-positive values', () => {
+            const data = [
+                { x: -1, value: 5 },
+                { x: 0, value: 10 },
+                { x: 1, value: 20 },
+                { x: 2, value: 30 },
+            ];
+            const result = aggregate(data, {
+                getX,
+                metrics: ['value'],
+                getValue,
+                windowSize: Math.LN2,
+                xScale: 'log',
+            });
+            // Only x=1 and x=2 should be included
+            const totalCount = result.reduce((s, r) => s + r.metrics.value.count, 0);
+            expect(totalCount).toBe(2);
+        });
+    });
 });
 //# sourceMappingURL=aggregate.test.js.map

@@ -6,6 +6,7 @@ import { useLegendHover } from './useLegendHover';
 import { useSoloTrace } from './useSoloTrace';
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss';
 import { usePlotlyBrush } from './usePlotlyBrush';
+import { useLegendDragReorder } from './useLegendDragReorder';
 import { themedLayout } from '../plotly/theme';
 import { fadeColor } from '../plotly/fade';
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch';
@@ -29,7 +30,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -38,6 +39,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     const brushOptions = brushOpt === true ? {} : brushOpt || undefined;
     const { selection: brushSelection, setup: brushSetup } = usePlotlyBrush(ref, brushOptions);
     const names = useMemo(() => userTraceNames ?? data.map(d => d.name).filter((n) => !!n), [userTraceNames, data]);
+    const { handlers: dragReorderHandlers, isDragging } = useLegendDragReorder(ref, names, onTraceReorder);
     const { hoverTrace, handlers: legendHandlers } = useLegendHover(ref, names);
     const { activeTrace, onLegendClick, onLegendDoubleClick } = useSoloTrace(names, hoverTrace);
     const mergedLayout = useMemo(() => {
@@ -101,6 +103,20 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         if (brushOpt && onBrushChange)
             onBrushChange(brushSelection);
     }, [brushOpt, onBrushChange, brushSelection]);
+    // Raise the active trace's SVG group above others (SVG paints last-on-top)
+    const effectiveActiveTrace = highlight ? highlight.activeTrace : activeTrace;
+    const raiseActiveTrace = useCallback(() => {
+        const plotDiv = plotDivRef.current;
+        if (!plotDiv || !effectiveActiveTrace)
+            return;
+        const idx = finalData.findIndex(t => t.name === effectiveActiveTrace);
+        if (idx < 0)
+            return;
+        const traceGroups = plotDiv.querySelectorAll('.plot .trace');
+        const el = traceGroups[idx];
+        if (el?.parentNode)
+            el.parentNode.appendChild(el);
+    }, [effectiveActiveTrace, finalData]);
     const useInternalLegend = !highlight;
     const afterRender = useCallback((isInit) => {
         if (useInternalLegend && !disableLegendHover) {
@@ -113,22 +129,33 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             hoverDismiss();
         if (brushOpt)
             brushSetup();
+        if (onTraceReorder)
+            dragReorderHandlers.onUpdate();
+        raiseActiveTrace();
         onAfterPlot?.();
         if (isInit)
             userOnInit?.();
         else
             userOnUpdate?.();
-    }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, legendHandlers, hoverDismiss, brushSetup, onAfterPlot, userOnInit, userOnUpdate]);
-    // Plotly event wiring (called once on first render)
+    }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, onAfterPlot, userOnInit, userOnUpdate]);
+    // Plotly event wiring (called after each Plotly.react when initializedRef was reset)
     const bindEvents = useCallback((plotDiv) => {
         const el = plotDiv;
+        // Remove previous listeners to avoid accumulation across re-binds
+        for (const evt of ['plotly_legendclick', 'plotly_legenddoubleclick', 'plotly_relayout', 'plotly_doubleclick', 'plotly_hover', 'plotly_unhover', 'plotly_click']) {
+            el.removeAllListeners?.(evt);
+        }
         el.on?.('plotly_legendclick', (event) => {
+            if (isDragging())
+                return false;
             if (useInternalLegend && !disableSoloTrace) {
                 return onLegendClick(event);
             }
             return userOnLegendClick?.(event) ?? true;
         });
         el.on?.('plotly_legenddoubleclick', () => {
+            if (isDragging())
+                return false;
             if (useInternalLegend && !disableSoloTrace) {
                 return onLegendDoubleClick();
             }
@@ -141,8 +168,9 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         if (customHover) {
             el.on?.('plotly_hover', customHover.handleHover);
             el.on?.('plotly_unhover', customHover.handleUnhover);
+            el.on?.('plotly_click', customHover.handleClick);
         }
-    }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, customHover]);
+    }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, customHover, isDragging]);
     const loadPlotly = useMemo(() => {
         if (typeof plotlyProp === 'function')
             return plotlyProp;
@@ -174,6 +202,10 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 }
             });
         });
+        // Reset initialized flag on cleanup so bindEvents runs again after
+        // StrictMode remount or dep change (Plotly.purge in the unmount effect
+        // removes all event bindings, so they must be re-bound).
+        return () => { initializedRef.current = false; };
     }, [finalData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly]);
     // Cleanup on unmount
     useEffect(() => {
@@ -184,12 +216,28 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             loadPlotly().then(P => P.purge(plotDiv));
         };
     }, [loadPlotly]);
+    // Outside-touch dismiss for customHover
+    useEffect(() => {
+        if (!customHover)
+            return;
+        const container = ref.current;
+        if (!container)
+            return;
+        const onTouchOutside = (e) => {
+            if (!container.contains(e.target)) {
+                customHover.dismiss();
+            }
+        };
+        document.addEventListener('touchstart', onTouchOutside, { passive: true });
+        return () => document.removeEventListener('touchstart', onTouchOutside);
+    }, [customHover, ref]);
     const containerStyle = {
         width: '100%',
         ...(disableMobileFix ? {} : TOUCH_SAFE_STYLE),
         ...style,
     };
-    return (_jsx("div", { ref: ref, style: containerStyle, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), children: width > 0
+    const onMouseLeave = customHover?.handleMouseLeave;
+    return (_jsx("div", { ref: ref, style: containerStyle, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), onMouseLeave: onMouseLeave, children: width > 0
             ? _jsx("div", { ref: plotDivRef, style: { width: '100%', height: '100%' } })
             : (fallback ?? _jsx("div", { style: { width: '100%', height: '100%' } })) }));
 }

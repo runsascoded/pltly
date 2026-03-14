@@ -7,8 +7,10 @@ export interface RollingOptions<T> {
     getX: (d: T) => number;
     metrics: string[];
     getValue: (d: T, metric: string) => number | null;
-    /** Window size in x-units (centered: ±windowSize/2) */
+    /** Window size in x-units (centered: ±windowSize/2) or log-space units */
     windowSize: number;
+    /** X-axis scale for window boundaries. Default: 'linear' */
+    xScale?: 'linear' | 'log';
 }
 export interface RollingRawOptions<T, O> extends RollingOptions<T> {
     /** Function to create output with smoothed values */
