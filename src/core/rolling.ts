@@ -8,8 +8,10 @@ export interface RollingOptions<T> {
   getX: (d: T) => number
   metrics: string[]
   getValue: (d: T, metric: string) => number | null
-  /** Window size in x-units (centered: ±windowSize/2) */
+  /** Window size in x-units (centered: ±windowSize/2) or log-space units */
   windowSize: number
+  /** X-axis scale for window boundaries. Default: 'linear' */
+  xScale?: 'linear' | 'log'
 }
 
 export interface RollingRawOptions<T, O> extends RollingOptions<T> {
@@ -40,10 +42,11 @@ export function rolling<T>(
   data: T[],
   options: RollingOptions<T>
 ): SmoothedPoint<T>[] {
-  const { getX, metrics, getValue, windowSize } = options
+  const { getX, metrics, getValue, windowSize, xScale = 'linear' } = options
 
   if (data.length === 0) return []
 
+  const isLog = xScale === 'log'
   const halfWindow = windowSize / 2
   const result: SmoothedPoint<T>[] = []
 
@@ -66,8 +69,16 @@ export function rolling<T>(
 
   for (let i = 0; i < data.length; i++) {
     const currentX = getX(data[i])
-    const windowStart = currentX - halfWindow
-    const windowEnd = currentX + halfWindow
+    let windowStart: number, windowEnd: number
+    if (isLog && currentX > 0) {
+      // In log scale, window is multiplicative: [x / sqrt(ratio), x * sqrt(ratio)]
+      const factor = Math.exp(halfWindow)
+      windowStart = currentX / factor
+      windowEnd = currentX * factor
+    } else {
+      windowStart = currentX - halfWindow
+      windowEnd = currentX + halfWindow
+    }
 
     const smoothed: Record<string, SmoothedMetric> = {}
 

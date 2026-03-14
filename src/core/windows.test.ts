@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   TIME_WINDOWS,
   generateStepWindows,
+  generateLogWindows,
   findOptimalWindow,
   getValidWindows,
 } from './windows'
@@ -113,5 +114,40 @@ describe('getValidWindows', () => {
     const windows = [{ label: 'huge', size: 1_000_000 }]
     const valid = getValidWindows(windows, 100, 100)
     expect(valid).toEqual([])
+  })
+})
+
+describe('generateLogWindows', () => {
+  it('generates windows for a typical range', () => {
+    const windows = generateLogWindows({ max: 1000, min: 1 })
+    expect(windows.length).toBeGreaterThan(0)
+    // All sizes should be positive log-space values
+    for (const w of windows) {
+      expect(w.size).toBeGreaterThan(0)
+    }
+  })
+
+  it('window sizes are in log-space units', () => {
+    const windows = generateLogWindows({ max: 1000000, min: 1 })
+    // Each size should produce a reasonable number of windows over the range
+    for (const w of windows) {
+      const logRange = Math.log(1000000)
+      const nWindows = Math.round(logRange / w.size)
+      expect(nWindows).toBeGreaterThanOrEqual(2)
+      expect(nWindows).toBeLessThanOrEqual(1000)
+    }
+  })
+
+  it('returns empty for invalid ranges', () => {
+    expect(generateLogWindows({ max: 0, min: 1 })).toEqual([])
+    expect(generateLogWindows({ max: 1, min: 1 })).toEqual([])
+    expect(generateLogWindows({ max: 100, min: -1 })).toEqual([])
+  })
+
+  it('labels indicate data-space ratios', () => {
+    const windows = generateLogWindows({ max: 1000, min: 1 })
+    for (const w of windows) {
+      expect(w.label).toMatch(/^\d+(\.\d+)?×$/)
+    }
   })
 })
