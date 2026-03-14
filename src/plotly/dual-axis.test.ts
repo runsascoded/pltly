@@ -206,4 +206,64 @@ describe('alignDualAxes', () => {
       expect(r1!.tickCount).toBe(r2!.tickCount)
     })
   })
+
+  describe('TickDensity API', () => {
+    it('nticks density matches deprecated minTicks/maxTicks', () => {
+      const oldApi = alignDualAxes({
+        range1: [0, 100],
+        range2: [0, 3],
+        minTicks: 5,
+        maxTicks: 10,
+      })
+      const newApi = alignDualAxes({
+        range1: [0, 100],
+        range2: [0, 3],
+        density: { nticks: { min: 5, max: 10 } },
+      })
+      expect(oldApi).toEqual(newApi)
+    })
+
+    it('pxPerTick density computes tick range from height', () => {
+      // height=400, pxPerTick 50–100 → minN=4, maxN=8
+      const result = alignDualAxes({
+        range1: [0, 100],
+        range2: [0, 3],
+        density: { pxPerTick: { min: 50, max: 100 } },
+        height: 400,
+      })
+      const defaultResult = alignDualAxes({
+        range1: [0, 100],
+        range2: [0, 3],
+      })
+      // Same as default 4–8 range
+      expect(result).toEqual(defaultResult)
+    })
+
+    it('pxPerTick without height falls back to default', () => {
+      const result = alignDualAxes({
+        range1: [0, 100],
+        range2: [0, 3],
+        density: { pxPerTick: { min: 50, max: 100 } },
+      })
+      const defaultResult = alignDualAxes({
+        range1: [0, 100],
+        range2: [0, 3],
+      })
+      expect(result).toEqual(defaultResult)
+    })
+
+    it('pxPerTick with large height produces more ticks', () => {
+      // height=800, pxPerTick 50–100 → minN=8, maxN=16
+      const result = alignDualAxes({
+        range1: [0, 100],
+        range2: [0, 3],
+        density: { pxPerTick: { min: 50, max: 100 } },
+        height: 800,
+      })
+      expect(result).not.toBeNull()
+      expect(result!.tickCount).toBeGreaterThanOrEqual(8)
+      expect(result!.tickCount).toBeLessThanOrEqual(16)
+      verifyTickCount(result!)
+    })
+  })
 })

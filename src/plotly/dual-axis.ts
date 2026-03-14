@@ -17,14 +17,23 @@ function ceilNice(x: number): number {
   return 10 * base
 }
 
+/** Tick density specification: either pixel-based or explicit count */
+export type TickDensity =
+  | { pxPerTick: { min: number; max: number } }
+  | { nticks: { min: number; max: number } }
+
 export interface AlignDualAxesOptions {
   /** Data range for left (y) axis: [min, max] */
   range1: [number, number]
   /** Data range for right (y2) axis: [min, max] */
   range2: [number, number]
-  /** Min number of gridlines. Default: 4 */
+  /** Tick density: pixel-based or explicit count range. Default: nticks 4–8 */
+  density?: TickDensity
+  /** Plot area height in px (required when using pxPerTick density) */
+  height?: number
+  /** @deprecated Use `density: { nticks: { min, max } }` instead */
   minTicks?: number
-  /** Max number of gridlines. Default: 8 */
+  /** @deprecated Use `density: { nticks: { min, max } }` instead */
   maxTicks?: number
   /** If true, force each axis to include 0 in its range. Default: true */
   includeZero?: boolean
@@ -116,15 +125,35 @@ function bestCandidateForN(
  * Returns `null` if no good alignment is found (caller should fall back to
  * Plotly defaults).
  */
+/** Resolve tick count range from density config, deprecated params, or defaults */
+function resolveTickRange(options: AlignDualAxesOptions): { minN: number; maxN: number } {
+  const { density, height, minTicks, maxTicks } = options
+
+  if (density) {
+    if ('pxPerTick' in density) {
+      if (!height || height <= 0) {
+        console.warn('[pltly] alignDualAxes: pxPerTick density requires height, falling back to nticks 4–8')
+        return { minN: 4, maxN: 8 }
+      }
+      const minN = Math.max(2, Math.floor(height / density.pxPerTick.max))
+      const maxN = Math.max(minN, Math.ceil(height / density.pxPerTick.min))
+      return { minN, maxN }
+    }
+    return { minN: density.nticks.min, maxN: density.nticks.max }
+  }
+
+  // BC: deprecated minTicks/maxTicks
+  return { minN: minTicks ?? 4, maxN: maxTicks ?? 8 }
+}
+
 export function alignDualAxes(options: AlignDualAxesOptions): DualAxisAlignment | null {
   try {
     const {
       range1,
       range2,
-      minTicks = 4,
-      maxTicks = 8,
       includeZero = true,
     } = options
+    const { minN: minTicks, maxN: maxTicks } = resolveTickRange(options)
 
     const [min1, max1] = range1
     const [min2, max2] = range2
