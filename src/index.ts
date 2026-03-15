@@ -236,6 +236,11 @@ export {
 } from './react/useLegendDragReorder'
 
 export {
+  PlotlyProvider,
+  type PlotlyProviderProps,
+} from './react/PlotlyProvider'
+
+export {
   Plot,
   type PlotProps,
 } from './react/Plot'

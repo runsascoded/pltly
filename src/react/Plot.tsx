@@ -14,6 +14,7 @@ import type { UseCustomHoverReturn } from './useCustomHover'
 import { themedLayout } from '../plotly/theme'
 import { fadeColor } from '../plotly/fade'
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch'
+import { usePlotlyLoader } from './PlotlyProvider'
 
 /** CSS that prevents unwanted mobile touch behaviors on the plot container */
 const TOUCH_SAFE_STYLE: CSSProperties = {
@@ -29,7 +30,7 @@ export interface PlotProps {
   config?: Partial<Config>
   style?: CSSProperties
   /** Pre-loaded Plotly instance, or async loader function.
-   *  Default: () => import('plotly.js-dist-min') */
+   *  Precedence: this prop > PlotlyProvider > window.Plotly > import('plotly.js-dist-min') */
   plotly?: typeof import('plotly.js') | (() => Promise<typeof import('plotly.js')>)
   /** Disable automatic mobile touch fixes (default: false) */
   disableMobileFix?: boolean
@@ -240,15 +241,18 @@ export function Plot({
     }
   }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, customHover, isDragging])
 
+  const providerLoader = usePlotlyLoader()
+
   const loadPlotly = useMemo(() => {
     if (typeof plotlyProp === 'function') return plotlyProp
     if (plotlyProp) return () => Promise.resolve(plotlyProp)
+    if (providerLoader) return providerLoader
     return () => {
       const win = (window as any).Plotly
       if (win) return Promise.resolve(win as typeof import('plotly.js'))
-      return import('plotly.js-dist-min').then(m => m.default ?? m)
+      return import('plotly.js-dist-min').then(m => (m as any).default ?? m)
     }
-  }, [plotlyProp])
+  }, [plotlyProp, providerLoader])
 
   // Call Plotly.react() when data/layout/config change
   useEffect(() => {
