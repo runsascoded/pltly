@@ -3,7 +3,7 @@ import type { Data } from 'plotly.js'
 import { fadeColor } from '../plotly/fade'
 
 export interface UseTraceHighlightReturn {
-  /** Currently highlighted trace (hover takes priority over solo) */
+  /** Currently highlighted trace (pin > hover > solo) */
   activeTrace: string | null
   /** Currently soloed trace (null = all visible) */
   soloTrace: string | null
@@ -15,6 +15,14 @@ export interface UseTraceHighlightReturn {
   resetSolo: () => void
   /** Apply fade to non-active traces. Pass your Plotly `data` array, get back styled copy. */
   fadeTraces: (data: Data[]) => Data[]
+  /** Currently pinned trace (null = no pin) */
+  pinnedTrace: string | null
+  /** Whether any trace is pinned */
+  isPinned: boolean
+  /** Toggle pin on a trace. Click pinned → unpin. Click other → switch pin. */
+  togglePin: (name: string) => void
+  /** Clear pin (for "click empty space to unpin") */
+  clearPin: () => void
 }
 
 /**
@@ -28,25 +36,12 @@ export function useTraceHighlight(traceNames: string[]): UseTraceHighlightReturn
   const [hoverTrace, setHoverTraceRaw] = useState<string | null>(null)
   const [soloTrace, setSoloTrace] = useState<string | null>(null)
   const [unsoloedTrace, setUnsoloedTrace] = useState<string | null>(null)
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [pinnedTrace, setPinnedTrace] = useState<string | null>(null)
   const soloTraceRef = useRef(soloTrace)
   soloTraceRef.current = soloTrace
 
-  // 100ms debounced clear on mouseout, matching useLegendHover behavior
   const setHoverTrace = useCallback((name: string | null) => {
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    if (name === null) {
-      debounceRef.current = setTimeout(() => setHoverTraceRaw(null), 100)
-    } else {
-      setHoverTraceRaw(name)
-    }
-  }, [])
-
-  // Clear debounce timer on unmount
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current)
-    }
+    setHoverTraceRaw(name)
   }, [])
 
   // Clear unsolo suppression when hover moves to a different trace
@@ -68,13 +63,27 @@ export function useTraceHighlight(traceNames: string[]): UseTraceHighlightReturn
     setSoloTrace(null)
   }, [])
 
+  const togglePin = useCallback((name: string) => {
+    if (!traceNames.includes(name)) return
+    setPinnedTrace(prev => prev === name ? null : name)
+  }, [traceNames])
+
+  const clearPin = useCallback(() => {
+    setPinnedTrace(null)
+  }, [])
+
   const effectiveHover = (hoverTrace && hoverTrace === unsoloedTrace) ? null : (hoverTrace ?? null)
-  const activeTrace = effectiveHover ?? soloTrace ?? null
+  // Pin takes priority: when pinned, hover doesn't change the active trace
+  const activeTrace = pinnedTrace ?? effectiveHover ?? soloTrace ?? null
 
   const fadeTraces = useCallback((data: Data[]): Data[] => {
     if (!activeTrace) return data
     return data.map(trace => {
       if (trace.name === activeTrace) return trace
+      // When pinned and hovering a different trace, show it at 0.7 opacity
+      if (pinnedTrace && trace.name === effectiveHover) {
+        return { ...trace, opacity: 0.7 } as Data
+      }
       const line = 'line' in trace ? trace.line : undefined
       const color = typeof line === 'object' && line && 'color' in line
         ? (line as { color?: string }).color
@@ -82,7 +91,7 @@ export function useTraceHighlight(traceNames: string[]): UseTraceHighlightReturn
       if (!color || !color.startsWith('#')) return { ...trace, opacity: 0.3 } as Data
       return { ...trace, line: { ...line, color: fadeColor(color) } } as Data
     })
-  }, [activeTrace])
+  }, [activeTrace, pinnedTrace, effectiveHover])
 
   return useMemo(() => ({
     activeTrace,
@@ -91,5 +100,9 @@ export function useTraceHighlight(traceNames: string[]): UseTraceHighlightReturn
     toggleSolo,
     resetSolo,
     fadeTraces,
-  }), [activeTrace, soloTrace, setHoverTrace, toggleSolo, resetSolo, fadeTraces])
+    pinnedTrace,
+    isPinned: pinnedTrace !== null,
+    togglePin,
+    clearPin,
+  }), [activeTrace, soloTrace, setHoverTrace, toggleSolo, resetSolo, fadeTraces, pinnedTrace, togglePin, clearPin])
 }
