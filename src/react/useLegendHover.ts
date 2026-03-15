@@ -36,11 +36,11 @@ export function useLegendHover(
       if (!traceNames.includes(name)) return
 
       const over: EventListener = () => {
-        if (debounceRef.current) clearTimeout(debounceRef.current)
+        if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null }
         setHoverTrace(name)
       }
       const out: EventListener = () => {
-        debounceRef.current = setTimeout(() => setHoverTrace(null), 100)
+        debounceRef.current = setTimeout(() => { debounceRef.current = null; setHoverTrace(null) }, 0)
       }
       traceEl.addEventListener('mouseover', over)
       traceEl.addEventListener('mouseout', out)
