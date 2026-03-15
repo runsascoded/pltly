@@ -205,6 +205,16 @@ export {
 } from './react/useSoloTrace'
 
 export {
+  useTraceLegend,
+} from './react/useTraceLegend'
+
+export {
+  usePinnedLegend,
+  type PinnedLegendOpts,
+  type PinnedLegendReturn,
+} from './react/usePinnedLegend'
+
+export {
   useTheme,
   type UseThemeOptions,
 } from './react/useTheme'
