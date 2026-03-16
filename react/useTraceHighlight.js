@@ -1,22 +1,31 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { fadeColor } from '../plotly/fade';
-/**
- * Decoupled trace highlight/solo hook. Owns the state machine + fading logic,
- * with imperative setters the app calls from its own legend UI.
- *
- * For apps using Plotly's built-in legend, use `<Plot>` directly (which wires
- * `useLegendHover` + `useSoloTrace` internally). This hook is for custom legends.
- */
-export function useTraceHighlight(traceNames) {
+export function useTraceHighlight(traceNames, opts) {
+    const debounceMs = opts?.debounceMs ?? 0;
     const [hoverTrace, setHoverTraceRaw] = useState(null);
     const [soloTrace, setSoloTrace] = useState(null);
     const [unsoloedTrace, setUnsoloedTrace] = useState(null);
     const [pinnedTrace, setPinnedTrace] = useState(null);
     const soloTraceRef = useRef(soloTrace);
     soloTraceRef.current = soloTrace;
-    const setHoverTrace = useCallback((name) => {
-        setHoverTraceRaw(name);
+    const debounceRef = useRef(null);
+    // Cleanup debounce timer on unmount
+    useEffect(() => {
+        return () => { if (debounceRef.current)
+            clearTimeout(debounceRef.current); };
     }, []);
+    const setHoverTrace = useCallback((name) => {
+        if (debounceRef.current) {
+            clearTimeout(debounceRef.current);
+            debounceRef.current = null;
+        }
+        if (name === null && debounceMs > 0) {
+            debounceRef.current = setTimeout(() => { debounceRef.current = null; setHoverTraceRaw(null); }, debounceMs);
+        }
+        else {
+            setHoverTraceRaw(name);
+        }
+    }, [debounceMs]);
     // Clear unsolo suppression when hover moves to a different trace
     useEffect(() => {
         if (unsoloedTrace && hoverTrace !== unsoloedTrace) {

@@ -28,5 +28,10 @@ export interface UseTraceHighlightReturn {
  * For apps using Plotly's built-in legend, use `<Plot>` directly (which wires
  * `useLegendHover` + `useSoloTrace` internally). This hook is for custom legends.
  */
-export declare function useTraceHighlight(traceNames: string[]): UseTraceHighlightReturn;
+export interface UseTraceHighlightOptions {
+    /** Debounce delay (ms) for mouseout (null → clear). Default: 0 (immediate).
+     *  Useful for custom legends with gaps between items (e.g. y-aligned logos). */
+    debounceMs?: number;
+}
+export declare function useTraceHighlight(traceNames: string[], opts?: UseTraceHighlightOptions): UseTraceHighlightReturn;
 //# sourceMappingURL=useTraceHighlight.d.ts.map
