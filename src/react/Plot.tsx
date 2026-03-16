@@ -208,7 +208,8 @@ export function Plot({
 
   const useInternalLegend = !highlight
   const afterRender = useCallback((isInit: boolean) => {
-    if (useInternalLegend && !disableLegendHover) {
+    // Always attach legend handlers if hover callbacks are provided (even when fade is disabled)
+    if (useInternalLegend && (!disableLegendHover || onActiveTraceChange || onHoverTraceChange)) {
       if (isInit) legendHandlers.onInitialized()
       else legendHandlers.onUpdate()
     }
@@ -219,7 +220,7 @@ export function Plot({
     onAfterPlot?.()
     if (isInit) userOnInit?.()
     else userOnUpdate?.()
-  }, [useInternalLegend, disableLegendHover, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, onAfterPlot, userOnInit, userOnUpdate])
+  }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, onAfterPlot, userOnInit, userOnUpdate])
 
   // Plotly event wiring (called after each Plotly.react when initializedRef was reset)
   const bindEvents = useCallback((plotDiv: HTMLDivElement) => {
@@ -230,14 +231,15 @@ export function Plot({
     }
     el.on?.('plotly_legendclick', (event: any) => {
       if (isDragging()) return false
-      if (useInternalLegend && !disableSoloTrace) {
+      // Always intercept clicks when callbacks are provided (prevents Plotly's native toggle)
+      if (useInternalLegend && (!disableSoloTrace || onActiveTraceChange)) {
         return onLegendClick(event)
       }
       return userOnLegendClick?.(event) ?? true
     })
     el.on?.('plotly_legenddoubleclick', () => {
       if (isDragging()) return false
-      if (useInternalLegend && !disableSoloTrace) {
+      if (useInternalLegend && (!disableSoloTrace || onActiveTraceChange)) {
         return onLegendDoubleClick()
       }
       return userOnLegendDoubleClick?.() ?? true
@@ -249,7 +251,7 @@ export function Plot({
       el.on?.('plotly_unhover', customHover.handleUnhover)
       el.on?.('plotly_click', customHover.handleClick)
     }
-  }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, customHover, isDragging])
+  }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, customHover, isDragging])
 
   const providerLoader = usePlotlyLoader()
 
