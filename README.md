@@ -9,9 +9,11 @@
 - **Mobile-friendly**: touch scroll works naturally, with opt-in zoom/pan ([#2844], [#3252])
 - **Responsive**: margins, ticks, and fonts adapt to container width
 - **Themed**: auto-detects dark/light mode via `data-theme` or `prefers-color-scheme`
-- **Interactive legends**: hover to highlight a trace, click to solo/unsolo
+- **Interactive legends**: hover to highlight, click to solo/pin, drag to reorder
+- **Custom hover**: touch-aware React tooltips replacing Plotly's native hover
 - **Label placement**: automatic repel solver for non-overlapping annotations
-- **Aggregation**: window aggregation, rolling averages, and stddev bands for large timeseries
+- **Dual Y-axis alignment**: nice-number gridline alignment across two axes
+- **Aggregation**: window aggregation, rolling averages, and stddev bands (linear and log scale)
 
 ## Install
 
@@ -65,6 +67,18 @@ import Plotly from 'plotly.js/dist/plotly-basic.min.js'
 <Plot data={data} layout={layout} plotly={() => import('plotly.js/dist/plotly-basic.min.js')} />
 ```
 
+Or use `PlotlyProvider` to set the bundle once for all `<Plot>` descendants:
+
+```tsx
+import { PlotlyProvider } from 'pltly/react'
+
+<PlotlyProvider loader={() => import('plotly.js/dist/plotly-basic.min.js')}>
+  <App />
+</PlotlyProvider>
+```
+
+Loader precedence: `plotly` prop > `PlotlyProvider` > `window.Plotly` > `import('plotly.js-dist-min')`.
+
 ### Solo mode for stacked charts
 
 For stacked bar charts, fading non-solo traces still takes up stack space. Use `soloMode="hide"` to fully remove them:
@@ -96,14 +110,67 @@ For stacked bar charts, fading non-solo traces still takes up stack space. Use `
 />
 ```
 
+### Custom hover tooltips
+
+Replace Plotly's native tooltips with a React component:
+
+```tsx
+const hover = useCustomHover({ traceNames })
+
+<Plot data={data} layout={layout} customHover={hover} />
+{hover.state && <HoverBox state={hover.state} />}
+```
+
+Touch-aware: on touch devices, tapping toggles the tooltip instead of hover.
+
 ### Custom legends
 
 Use `useTraceHighlight` for external legend UIs (disables the built-in legend interaction):
 
 ```tsx
-const highlight = useTraceHighlight(traceNames)
+const highlight = useTraceHighlight(traceNames, { debounceMs: 50 })
 <Plot data={data} layout={layout} highlight={highlight} />
-// Wire highlight.setHoverTrace / highlight.toggleSolo to your custom legend
+// Wire highlight.setHoverTrace / highlight.togglePin to your custom legend
+```
+
+For Plotly's built-in legend with pin-to-select behavior:
+
+```tsx
+const legend = usePinnedLegend({
+  allItems: itemKeys,
+  selectedItems,
+  setSelectedItems,
+  nameMap: { stationA: 'Station A', stationB: 'Station B' },
+})
+
+<div ref={legend.containerRef} onClick={legend.onContainerClick}>
+  <Plot
+    data={data}
+    onLegendClick={legend.onLegendClick}
+    onLegendDoubleClick={legend.onLegendDoubleClick}
+    onAfterPlot={legend.onAfterPlot}
+  />
+</div>
+```
+
+### Dual Y-axis alignment
+
+Align gridlines across two Y-axes with nice-number tick intervals:
+
+```tsx
+const alignment = useAlignedDualAxes({
+  values1: leftValues,
+  values2: rightValues,
+  density: { pxPerTick: { min: 50, max: 100 } },
+  height: plotHeight,
+})
+// Spread alignment.yaxis / alignment.yaxis2 into layout
+```
+
+### Drag-to-reorder legend items
+
+```tsx
+<Plot data={data} layout={layout} onTraceReorder={(newOrder) => setOrder(newOrder)} />
 ```
 
 ## Subpackages
@@ -145,6 +212,7 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 | `repelLabels(points, options)` | Label placement solver (greedy candidates + force refinement) |
 | `repelToAnnotations(points, layout, options)` | Convert a saved `RepelLayout` to Plotly annotations |
 | `getColorAt(scale, t)` / `getColors(scale, n)` | Sample from built-in colorscales (inferno, viridis, plasma, etc.) |
+| `alignDualAxes(options)` | Compute aligned `dtick` + `range` for two Y-axes (nice-number 1-2-2.5-5 family) |
 
 ### `pltly/react`
 
@@ -156,10 +224,18 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 | `useBreakpoints(width, config?)` | `{ narrow, wide }` — with hysteresis |
 | `useLegendHover(plotRef, traceNames)` | `{ hoverTrace, handlers }` — DOM legend listeners |
 | `useSoloTrace(traceNames, hoverTrace?)` | `{ soloTrace, activeTrace, onLegendClick, onLegendDoubleClick }` |
-| `useTraceHighlight(traceNames)` | Decoupled highlight/solo for custom legends (`setHoverTrace`, `toggleSolo`, `fadeTraces`) |
+| `useTraceHighlight(names, opts?)` | Decoupled highlight/pin/solo for custom legends (`setHoverTrace`, `togglePin`, `fadeTraces`, opt-in `debounceMs`) |
+| `useTraceLegend(items, selected, set, nameMap?)` | Selection-based legend interaction with nameMap, fading, DOM styling |
+| `usePinnedLegend(opts)` | High-level hover-to-highlight + click-to-pin for Plotly's built-in legend |
+| `useCustomHover(opts)` | Custom React hover tooltips (touch-aware, date-axis-aware positioning) |
+| `HoverBox` | Positioned hover container with viewport-aware flipping |
+| `useAlignedDualAxes(opts)` | Aligned dual Y-axis tick/range computation |
+| `useLegendDragReorder(ref, names, onReorder)` | Drag-to-reorder legend items via pointer events |
 | `usePlotlyBrush(ref, opts?)` | Plotly selection brushing (`{ selection, clearSelection, setup }`) |
 | `usePlotlyHoverDismiss(ref)` | Dismiss Plotly tooltips on outside click |
 | `useRepelLabels(points, opts)` | Memoized React hook wrapping `repelLabels()` |
+| `PlotlyProvider` | Context provider for configuring Plotly bundle across all `<Plot>` descendants |
+| `legendContainerStyle` / `legendItemStyle` | Flush hover target styles for custom legend containers (no dead zones) |
 | `useAggregation(options)` | Auto window selection + aggregation + optional smoothing |
 | `useMultiSeriesAggregation(options)` | Multi-series with shared window |
 | `AggregationControl` | UI component for window/density/smoothing selection |
@@ -170,9 +246,10 @@ Framework-agnostic aggregation algorithms:
 
 | Export | Description |
 |--------|-------------|
-| `aggregate(data, options)` | Window aggregation with mean/stddev/min/max per metric |
-| `rolling(data, options)` | O(n) centered rolling average (two-pointer) |
+| `aggregate(data, options)` | Window aggregation with mean/stddev/min/max per metric (`xScale: 'log'` for geometric windows) |
+| `rolling(data, options)` | O(n) centered rolling average (two-pointer, log-scale aware) |
 | `generateStepWindows(maxSteps)` | Generate 1-2-5 pattern window configs |
+| `generateLogWindows({ max, min? })` | Generate log-space window configs (geometric boundaries) |
 | `findOptimalWindow(windows, range, targetPoints)` | Log-space distance minimization |
 | `detectGaps(data, getX, threshold)` | Find gap indices in sorted data |
 | `splitAtGaps(data, gapIndices)` | Split array at gap positions |
