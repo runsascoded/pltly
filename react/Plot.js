@@ -31,7 +31,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -43,6 +43,9 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     const { handlers: dragReorderHandlers, isDragging } = useLegendDragReorder(ref, names, onTraceReorder);
     const { hoverTrace, handlers: legendHandlers } = useLegendHover(ref, names);
     const { activeTrace, onLegendClick, onLegendDoubleClick } = useSoloTrace(names, hoverTrace);
+    // Expose highlight state to consumers
+    useEffect(() => { onActiveTraceChange?.(activeTrace); }, [activeTrace, onActiveTraceChange]);
+    useEffect(() => { onHoverTraceChange?.(hoverTrace); }, [hoverTrace, onHoverTraceChange]);
     const mergedLayout = useMemo(() => {
         const base = {};
         if (!disableTheme)

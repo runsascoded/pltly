@@ -52,6 +52,10 @@ export interface PlotProps {
     customHover?: UseCustomHoverReturn;
     /** Enable drag-to-reorder legend items. Callback receives new trace name order. */
     onTraceReorder?: (newOrder: string[]) => void;
+    /** Called when the active (highlighted) trace changes. null = no trace active. */
+    onActiveTraceChange?: (name: string | null) => void;
+    /** Called when the hovered legend trace changes (transient). null = not hovering. */
+    onHoverTraceChange?: (name: string | null) => void;
 }
 /**
  * Plotly `<Plot>` component that wires together:
@@ -66,5 +70,5 @@ export interface PlotProps {
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, }: PlotProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=Plot.d.ts.map

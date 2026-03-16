@@ -43,13 +43,20 @@ function hslToHex(h, s, l) {
     };
     return `#${f(0)}${f(8)}${f(4)}`;
 }
-/** Desaturate + fade color for inactive traces: saturation → 30%, lightness → 50% */
+/** Desaturate + fade color for inactive traces.
+ *  Dark/saturated colors: HSL desaturation (s→30, l→50).
+ *  Light colors (L > 70): opacity fade to avoid HSL producing wrong tints. */
 export function fadeColor(hex, opts) {
     if (opts?.opacity !== undefined) {
         const [r, g, b] = hexToRgb(hex);
         return `rgba(${r}, ${g}, ${b}, ${opts.opacity})`;
     }
-    const [h, _s, _l] = rgbToHsl(...hexToRgb(hex));
+    const [h, s, l] = rgbToHsl(...hexToRgb(hex));
+    // Light colors: opacity fade (HSL desaturation produces pink/blue tints for near-white)
+    if (l > 70) {
+        const [r, g, b] = hexToRgb(hex);
+        return `rgba(${r}, ${g}, ${b}, 0.3)`;
+    }
     return hslToHex(h, 30, 50);
 }
 /** Blend a hex color toward white. `factor` controls how far: 0 = original, 1 = white. Default 0.4. */
