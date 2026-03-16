@@ -14,7 +14,7 @@ import type { UseCustomHoverReturn } from './useCustomHover'
 import { themedLayout } from '../plotly/theme'
 import { fadeColor } from '../plotly/fade'
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch'
-import { usePlotlyLoader } from './PlotlyProvider'
+import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider'
 
 /** CSS that prevents unwanted mobile touch behaviors on the plot container */
 const TOUCH_SAFE_STYLE: CSSProperties = {
@@ -76,6 +76,9 @@ export interface PlotProps {
   onActiveTraceChange?: (name: string | null) => void
   /** Called when the hovered legend trace changes (transient). null = not hovering. */
   onHoverTraceChange?: (name: string | null) => void
+  /** Defer margin calculation to rAF after initial render (fork-only, faster first paint).
+   *  Overrides PlotlyProvider default. Upstream plotly.js ignores this. */
+  deferAutoMargin?: boolean
 }
 
 /**
@@ -119,6 +122,7 @@ export function Plot({
   onTraceReorder,
   onActiveTraceChange,
   onHoverTraceChange,
+  deferAutoMargin,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
@@ -156,11 +160,17 @@ export function Plot({
     return merged
   }, [disableTheme, disableMobileFix, theme, userLayout, customHover])
 
+  const providerConfig = usePlotlyConfig()
+
   const mergedConfig = useMemo<Partial<Config>>(() => {
     const base: Partial<Config> = { responsive: true, displayModeBar: false }
     if (!disableMobileFix) Object.assign(base, autoMobileConfig())
-    return { ...base, ...userConfig }
-  }, [disableMobileFix, userConfig])
+    const merged: any = { ...base, ...userConfig }
+    // deferAutoMargin: prop overrides provider, provider overrides default (off)
+    const dam = deferAutoMargin ?? providerConfig.deferAutoMargin
+    if (dam !== undefined) merged.deferAutoMargin = dam
+    return merged as Partial<Config>
+  }, [disableMobileFix, userConfig, deferAutoMargin, providerConfig.deferAutoMargin])
 
   const styledData = useMemo(() => {
     if (highlight) return highlight.fadeTraces(data)
