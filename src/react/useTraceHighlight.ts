@@ -32,17 +32,38 @@ export interface UseTraceHighlightReturn {
  * For apps using Plotly's built-in legend, use `<Plot>` directly (which wires
  * `useLegendHover` + `useSoloTrace` internally). This hook is for custom legends.
  */
-export function useTraceHighlight(traceNames: string[]): UseTraceHighlightReturn {
+export interface UseTraceHighlightOptions {
+  /** Debounce delay (ms) for mouseout (null → clear). Default: 0 (immediate).
+   *  Useful for custom legends with gaps between items (e.g. y-aligned logos). */
+  debounceMs?: number
+}
+
+export function useTraceHighlight(
+  traceNames: string[],
+  opts?: UseTraceHighlightOptions,
+): UseTraceHighlightReturn {
+  const debounceMs = opts?.debounceMs ?? 0
   const [hoverTrace, setHoverTraceRaw] = useState<string | null>(null)
   const [soloTrace, setSoloTrace] = useState<string | null>(null)
   const [unsoloedTrace, setUnsoloedTrace] = useState<string | null>(null)
   const [pinnedTrace, setPinnedTrace] = useState<string | null>(null)
   const soloTraceRef = useRef(soloTrace)
   soloTraceRef.current = soloTrace
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Cleanup debounce timer on unmount
+  useEffect(() => {
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current) }
+  }, [])
 
   const setHoverTrace = useCallback((name: string | null) => {
-    setHoverTraceRaw(name)
-  }, [])
+    if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null }
+    if (name === null && debounceMs > 0) {
+      debounceRef.current = setTimeout(() => { debounceRef.current = null; setHoverTraceRaw(null) }, debounceMs)
+    } else {
+      setHoverTraceRaw(name)
+    }
+  }, [debounceMs])
 
   // Clear unsolo suppression when hover moves to a different trace
   useEffect(() => {
