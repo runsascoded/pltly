@@ -10,7 +10,7 @@ export interface PlotProps {
     config?: Partial<Config>;
     style?: CSSProperties;
     /** Pre-loaded Plotly instance, or async loader function.
-     *  Default: () => import('plotly.js-dist-min') */
+     *  Precedence: this prop > PlotlyProvider > window.Plotly > import('plotly.js-dist-min') */
     plotly?: typeof import('plotly.js') | (() => Promise<typeof import('plotly.js')>);
     /** Disable automatic mobile touch fixes (default: false) */
     disableMobileFix?: boolean;

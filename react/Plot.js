@@ -10,6 +10,7 @@ import { useLegendDragReorder } from './useLegendDragReorder';
 import { themedLayout } from '../plotly/theme';
 import { fadeColor } from '../plotly/fade';
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch';
+import { usePlotlyLoader } from './PlotlyProvider';
 /** CSS that prevents unwanted mobile touch behaviors on the plot container */
 const TOUCH_SAFE_STYLE = {
     WebkitTouchCallout: 'none',
@@ -171,18 +172,21 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             el.on?.('plotly_click', customHover.handleClick);
         }
     }, [useInternalLegend, disableSoloTrace, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, customHover, isDragging]);
+    const providerLoader = usePlotlyLoader();
     const loadPlotly = useMemo(() => {
         if (typeof plotlyProp === 'function')
             return plotlyProp;
         if (plotlyProp)
             return () => Promise.resolve(plotlyProp);
+        if (providerLoader)
+            return providerLoader;
         return () => {
             const win = window.Plotly;
             if (win)
                 return Promise.resolve(win);
             return import('plotly.js-dist-min').then(m => m.default ?? m);
         };
-    }, [plotlyProp]);
+    }, [plotlyProp, providerLoader]);
     // Call Plotly.react() when data/layout/config change
     useEffect(() => {
         const plotDiv = plotDivRef.current;

@@ -44,12 +44,15 @@ export { useContainerWidth, } from './react/useContainerWidth';
 export { useBreakpoints, type BreakpointConfig, type Breakpoints, } from './react/useBreakpoints';
 export { useLegendHover, } from './react/useLegendHover';
 export { useSoloTrace, type LegendClickEvent, } from './react/useSoloTrace';
+export { useTraceLegend, } from './react/useTraceLegend';
+export { usePinnedLegend, type PinnedLegendOpts, type PinnedLegendReturn, } from './react/usePinnedLegend';
 export { useTheme, type UseThemeOptions, } from './react/useTheme';
 export { usePlotlyHoverDismiss, } from './react/usePlotlyHoverDismiss';
 export { useCustomHover, type HoverPoint, type HoverGroup, type CustomHoverState, type UseCustomHoverOptions, type UseCustomHoverReturn, } from './react/useCustomHover';
 export { HoverBox, type HoverBoxProps, } from './react/HoverBox';
 export { useRepelLabels, } from './react/useRepelLabels';
 export { useLegendDragReorder, } from './react/useLegendDragReorder';
+export { PlotlyProvider, type PlotlyProviderProps, } from './react/PlotlyProvider';
 export { Plot, type PlotProps, } from './react/Plot';
 export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch';
 //# sourceMappingURL=index.d.ts.map

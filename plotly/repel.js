@@ -135,9 +135,11 @@ const DEFAULT_NUM_CANDIDATES = 16;
 const DEFAULT_DISTANCE_FACTORS = [1, 1.8, 2.8];
 const DEFAULT_DISTANCE_PENALTY = 15;
 function estimateTextSize(text, fontSize) {
+    const lines = text.split(/\n|<br\s*\/?>/);
+    const maxLineLen = Math.max(...lines.map(l => l.replace(/<[^>]*>/g, '').length));
     return {
-        w: text.length * fontSize * 0.6,
-        h: fontSize * 1.2,
+        w: maxLineLen * fontSize * 0.6,
+        h: lines.length * fontSize * 1.4,
     };
 }
 export function repelLabels(points, options) {
@@ -253,6 +255,13 @@ export function repelLabels(points, options) {
                 // Overlap with line segment obstacles
                 for (const ls of lineSegs) {
                     score += rectLineOverlap(rect, ls.seg, ls.buffer) * 8;
+                }
+                // Penalty for connector crossing line obstacles
+                if (options.connectors) {
+                    for (const ls of lineSegs) {
+                        if (segmentsIntersect(pp.px, pp.py, cx, cy, ls.seg.x0, ls.seg.y0, ls.seg.x1, ls.seg.y1))
+                            score += 50;
+                    }
                 }
                 // Overlap with rectangle obstacles
                 for (const ro of rectObs) {
@@ -449,32 +458,53 @@ function buildAnnotations(points, placements, options) {
         else if (options.textColor && p.group && options.textColor[p.group]) {
             fontColor = options.textColor[p.group];
         }
-        const ann = {
-            x: pl.x,
-            y: pl.y,
-            text: p.text,
-            xref: 'x',
-            yref: 'y',
-            showarrow: false,
-            font: {
-                size: fontSize,
-                ...(fontColor ? { color: fontColor } : {}),
-            },
-        };
+        let ann;
         if (connectors) {
-            ann.showarrow = true;
-            ann.arrowhead = 0;
-            ann.arrowsize = 1;
-            ann.ax = p.x;
-            ann.ay = p.y;
-            ann.axref = 'x';
-            ann.ayref = 'y';
+            // With arrow: x/y = arrowhead (data point), ax/ay = text position
+            ann = {
+                x: p.x,
+                y: p.y,
+                ax: pl.x,
+                ay: pl.y,
+                xref: 'x',
+                yref: 'y',
+                axref: 'x',
+                ayref: 'y',
+                text: p.text,
+                showarrow: true,
+                arrowhead: 0,
+                arrowsize: 1,
+                standoff: 4,
+                xanchor: 'center',
+                yanchor: 'middle',
+                font: {
+                    size: fontSize,
+                    ...(fontColor ? { color: fontColor } : {}),
+                },
+            };
             if (typeof connectors === 'object') {
                 if (connectors.color)
                     ann.arrowcolor = connectors.color;
                 if (connectors.width)
                     ann.arrowwidth = connectors.width;
             }
+        }
+        else {
+            // No arrow: x/y = text position
+            ann = {
+                x: pl.x,
+                y: pl.y,
+                text: p.text,
+                xref: 'x',
+                yref: 'y',
+                showarrow: false,
+                xanchor: 'center',
+                yanchor: 'middle',
+                font: {
+                    size: fontSize,
+                    ...(fontColor ? { color: fontColor } : {}),
+                },
+            };
         }
         return ann;
     });

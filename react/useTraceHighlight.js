@@ -11,26 +11,11 @@ export function useTraceHighlight(traceNames) {
     const [hoverTrace, setHoverTraceRaw] = useState(null);
     const [soloTrace, setSoloTrace] = useState(null);
     const [unsoloedTrace, setUnsoloedTrace] = useState(null);
-    const debounceRef = useRef(null);
+    const [pinnedTrace, setPinnedTrace] = useState(null);
     const soloTraceRef = useRef(soloTrace);
     soloTraceRef.current = soloTrace;
-    // 100ms debounced clear on mouseout, matching useLegendHover behavior
     const setHoverTrace = useCallback((name) => {
-        if (debounceRef.current)
-            clearTimeout(debounceRef.current);
-        if (name === null) {
-            debounceRef.current = setTimeout(() => setHoverTraceRaw(null), 100);
-        }
-        else {
-            setHoverTraceRaw(name);
-        }
-    }, []);
-    // Clear debounce timer on unmount
-    useEffect(() => {
-        return () => {
-            if (debounceRef.current)
-                clearTimeout(debounceRef.current);
-        };
+        setHoverTraceRaw(name);
     }, []);
     // Clear unsolo suppression when hover moves to a different trace
     useEffect(() => {
@@ -49,14 +34,27 @@ export function useTraceHighlight(traceNames) {
         setUnsoloedTrace(soloTraceRef.current);
         setSoloTrace(null);
     }, []);
+    const togglePin = useCallback((name) => {
+        if (!traceNames.includes(name))
+            return;
+        setPinnedTrace(prev => prev === name ? null : name);
+    }, [traceNames]);
+    const clearPin = useCallback(() => {
+        setPinnedTrace(null);
+    }, []);
     const effectiveHover = (hoverTrace && hoverTrace === unsoloedTrace) ? null : (hoverTrace ?? null);
-    const activeTrace = effectiveHover ?? soloTrace ?? null;
+    // Pin takes priority: when pinned, hover doesn't change the active trace
+    const activeTrace = pinnedTrace ?? effectiveHover ?? soloTrace ?? null;
     const fadeTraces = useCallback((data) => {
         if (!activeTrace)
             return data;
         return data.map(trace => {
             if (trace.name === activeTrace)
                 return trace;
+            // When pinned and hovering a different trace, show it at 0.7 opacity
+            if (pinnedTrace && trace.name === effectiveHover) {
+                return { ...trace, opacity: 0.7 };
+            }
             const line = 'line' in trace ? trace.line : undefined;
             const color = typeof line === 'object' && line && 'color' in line
                 ? line.color
@@ -65,7 +63,7 @@ export function useTraceHighlight(traceNames) {
                 return { ...trace, opacity: 0.3 };
             return { ...trace, line: { ...line, color: fadeColor(color) } };
         });
-    }, [activeTrace]);
+    }, [activeTrace, pinnedTrace, effectiveHover]);
     return useMemo(() => ({
         activeTrace,
         soloTrace,
@@ -73,6 +71,10 @@ export function useTraceHighlight(traceNames) {
         toggleSolo,
         resetSolo,
         fadeTraces,
-    }), [activeTrace, soloTrace, setHoverTrace, toggleSolo, resetSolo, fadeTraces]);
+        pinnedTrace,
+        isPinned: pinnedTrace !== null,
+        togglePin,
+        clearPin,
+    }), [activeTrace, soloTrace, setHoverTrace, toggleSolo, resetSolo, fadeTraces, pinnedTrace, togglePin, clearPin]);
 }
 //# sourceMappingURL=useTraceHighlight.js.map

@@ -28,12 +28,14 @@ export function useLegendHover(plotRef, traceNames) {
             if (!traceNames.includes(name))
                 return;
             const over = () => {
-                if (debounceRef.current)
+                if (debounceRef.current) {
                     clearTimeout(debounceRef.current);
+                    debounceRef.current = null;
+                }
                 setHoverTrace(name);
             };
             const out = () => {
-                debounceRef.current = setTimeout(() => setHoverTrace(null), 100);
+                debounceRef.current = setTimeout(() => { debounceRef.current = null; setHoverTrace(null); }, 0);
             };
             traceEl.addEventListener('mouseover', over);
             traceEl.addEventListener('mouseout', out);

@@ -17,6 +17,9 @@ export * from './HoverBox';
 export * from './useAlignedDualAxes';
 export * from './useRepelLabels';
 export * from './useLegendDragReorder';
+export * from './useTraceLegend';
+export * from './usePinnedLegend';
 export * from './legendStyles';
+export * from './PlotlyProvider';
 export * from './Plot';
 //# sourceMappingURL=index.js.map

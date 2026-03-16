@@ -1,6 +1,6 @@
 import type { Data } from 'plotly.js';
 export interface UseTraceHighlightReturn {
-    /** Currently highlighted trace (hover takes priority over solo) */
+    /** Currently highlighted trace (pin > hover > solo) */
     activeTrace: string | null;
     /** Currently soloed trace (null = all visible) */
     soloTrace: string | null;
@@ -12,6 +12,14 @@ export interface UseTraceHighlightReturn {
     resetSolo: () => void;
     /** Apply fade to non-active traces. Pass your Plotly `data` array, get back styled copy. */
     fadeTraces: (data: Data[]) => Data[];
+    /** Currently pinned trace (null = no pin) */
+    pinnedTrace: string | null;
+    /** Whether any trace is pinned */
+    isPinned: boolean;
+    /** Toggle pin on a trace. Click pinned → unpin. Click other → switch pin. */
+    togglePin: (name: string) => void;
+    /** Clear pin (for "click empty space to unpin") */
+    clearPin: () => void;
 }
 /**
  * Decoupled trace highlight/solo hook. Owns the state machine + fading logic,

@@ -48,12 +48,15 @@ export { useBreakpoints, } from './react/useBreakpoints';
 // React: interaction hooks
 export { useLegendHover, } from './react/useLegendHover';
 export { useSoloTrace, } from './react/useSoloTrace';
+export { useTraceLegend, } from './react/useTraceLegend';
+export { usePinnedLegend, } from './react/usePinnedLegend';
 export { useTheme, } from './react/useTheme';
 export { usePlotlyHoverDismiss, } from './react/usePlotlyHoverDismiss';
 export { useCustomHover, } from './react/useCustomHover';
 export { HoverBox, } from './react/HoverBox';
 export { useRepelLabels, } from './react/useRepelLabels';
 export { useLegendDragReorder, } from './react/useLegendDragReorder';
+export { PlotlyProvider, } from './react/PlotlyProvider';
 export { Plot, } from './react/Plot';
 // Mobile utilities
 export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch';
