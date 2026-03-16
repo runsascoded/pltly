@@ -72,6 +72,10 @@ export interface PlotProps {
   customHover?: UseCustomHoverReturn
   /** Enable drag-to-reorder legend items. Callback receives new trace name order. */
   onTraceReorder?: (newOrder: string[]) => void
+  /** Called when the active (highlighted) trace changes. null = no trace active. */
+  onActiveTraceChange?: (name: string | null) => void
+  /** Called when the hovered legend trace changes (transient). null = not hovering. */
+  onHoverTraceChange?: (name: string | null) => void
 }
 
 /**
@@ -113,6 +117,8 @@ export function Plot({
   soloMode = 'fade',
   customHover,
   onTraceReorder,
+  onActiveTraceChange,
+  onHoverTraceChange,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
@@ -130,6 +136,10 @@ export function Plot({
   const { handlers: dragReorderHandlers, isDragging } = useLegendDragReorder(ref, names, onTraceReorder)
   const { hoverTrace, handlers: legendHandlers } = useLegendHover(ref, names)
   const { activeTrace, onLegendClick, onLegendDoubleClick } = useSoloTrace(names, hoverTrace)
+
+  // Expose highlight state to consumers
+  useEffect(() => { onActiveTraceChange?.(activeTrace) }, [activeTrace, onActiveTraceChange])
+  useEffect(() => { onHoverTraceChange?.(hoverTrace) }, [hoverTrace, onHoverTraceChange])
 
   const mergedLayout = useMemo<Partial<Layout>>(() => {
     const base: Partial<Layout> = {}
