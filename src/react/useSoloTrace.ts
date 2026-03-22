@@ -6,10 +6,14 @@ export interface LegendClickEvent {
 }
 
 /**
- * Click to solo a trace (hide all others), click again or double-click to reset.
- * Integrates with `useLegendHover` — `activeTrace = hoverTrace ?? soloTrace`.
+ * Click to pin a trace (solo it), click again or double-click to unpin.
  *
- * When un-soloing (clicking the active solo trace), hover is temporarily suppressed
+ * Pin takes priority over hover for plot rendering:
+ * - `activeTrace = soloTrace ?? hoverTrace` (pin wins)
+ * - When pinned, hovering other LIs shows a bold preview (click-to-switch signal)
+ *   but does NOT change the plot.
+ *
+ * When un-pinning (clicking the active solo trace), hover is temporarily suppressed
  * so the visual change is immediate even though the cursor is still on the legend item.
  */
 export function useSoloTrace(
@@ -18,6 +22,8 @@ export function useSoloTrace(
 ): {
   soloTrace: string | null
   activeTrace: string | null
+  /** When pinned, the hovered (non-pinned) trace for bold-preview styling. null otherwise. */
+  previewTrace: string | null
   onLegendClick: (data: LegendClickEvent) => boolean
   onLegendDoubleClick: () => boolean
   resetSolo: () => void
@@ -56,9 +62,19 @@ export function useSoloTrace(
 
   const effectiveHover = (hoverTrace && hoverTrace === unsoloedTrace) ? null : (hoverTrace ?? null)
 
+  // Pin takes priority: when pinned, plot stays on soloTrace regardless of hover
+  const activeTrace = soloTrace ?? effectiveHover ?? null
+
+  // Preview: when pinned, show which trace hover is on (for bold LI styling)
+  // Only set when hovering a *different* trace than the pinned one
+  const previewTrace = soloTrace && effectiveHover && effectiveHover !== soloTrace
+    ? effectiveHover
+    : null
+
   return {
     soloTrace,
-    activeTrace: effectiveHover ?? soloTrace ?? null,
+    activeTrace,
+    previewTrace,
     onLegendClick,
     onLegendDoubleClick,
     resetSolo,
