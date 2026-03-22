@@ -53,6 +53,10 @@ export interface PlotProps {
   onUpdate?: () => void
   onLegendClick?: (data: unknown) => boolean
   onLegendDoubleClick?: () => boolean
+  /** Called on Plotly `plotly_hover` event (raw trace hover, not legend hover) */
+  onHover?: (event: any) => void
+  /** Called on Plotly `plotly_unhover` event */
+  onUnhover?: (event: any) => void
   /** Called on pan/zoom (Plotly `plotly_relayout` event) */
   onRelayout?: (event: PlotRelayoutEvent) => void
   /** Called on double-click (Plotly `plotly_doubleclick` event) */
@@ -76,6 +80,9 @@ export interface PlotProps {
   onActiveTraceChange?: (name: string | null) => void
   /** Called when the hovered legend trace changes (transient). null = not hovering. */
   onHoverTraceChange?: (name: string | null) => void
+  /** Called when solo/pin is reset (background click, double-click). For consumers
+   *  with external solo state (custom legends). */
+  onResetSolo?: () => void
   /** Defer margin calculation to rAF after initial render (fork-only, faster first paint).
    *  Overrides PlotlyProvider default. Upstream plotly.js ignores this. */
   deferAutoMargin?: boolean
@@ -112,6 +119,8 @@ export function Plot({
   onUpdate: userOnUpdate,
   onLegendClick: userOnLegendClick,
   onLegendDoubleClick: userOnLegendDoubleClick,
+  onHover: userOnHover,
+  onUnhover: userOnUnhover,
   onRelayout,
   onDoubleClick,
   onAfterPlot,
@@ -122,6 +131,7 @@ export function Plot({
   onTraceReorder,
   onActiveTraceChange,
   onHoverTraceChange,
+  onResetSolo: userOnResetSolo,
   deferAutoMargin,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
@@ -139,11 +149,25 @@ export function Plot({
 
   const { handlers: dragReorderHandlers, isDragging } = useLegendDragReorder(ref, names, onTraceReorder)
   const { hoverTrace, handlers: legendHandlers } = useLegendHover(ref, names)
-  const { activeTrace, onLegendClick, onLegendDoubleClick } = useSoloTrace(names, hoverTrace)
+  const { activeTrace, soloTrace, previewTrace, onLegendClick, onLegendDoubleClick, resetSolo } = useSoloTrace(names, hoverTrace)
 
   // Expose highlight state to consumers
   useEffect(() => { onActiveTraceChange?.(activeTrace) }, [activeTrace, onActiveTraceChange])
   useEffect(() => { onHoverTraceChange?.(hoverTrace) }, [hoverTrace, onHoverTraceChange])
+
+  // Bold legend text for active + preview traces.
+  // Must run both on state change AND after Plotly re-renders (which recreates DOM).
+  const applyLegendBold = useCallback(() => {
+    const plotDiv = ref.current
+    if (!plotDiv) return
+    const legendTexts = plotDiv.querySelectorAll('.legend .traces .legendtext')
+    legendTexts.forEach(el => {
+      const name = el.textContent?.trim() ?? ''
+      const bold = name === activeTrace || name === previewTrace
+      ;(el as SVGElement).style.fontWeight = bold ? 'bold' : ''
+    })
+  }, [activeTrace, previewTrace, ref])
+  useEffect(applyLegendBold, [applyLegendBold])
 
   const mergedLayout = useMemo<Partial<Layout>>(() => {
     const base: Partial<Layout> = {}
@@ -227,10 +251,11 @@ export function Plot({
     if (brushOpt) brushSetup()
     if (onTraceReorder) dragReorderHandlers.onUpdate()
     raiseActiveTrace()
+    applyLegendBold()
     onAfterPlot?.()
     if (isInit) userOnInit?.()
     else userOnUpdate?.()
-  }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, onAfterPlot, userOnInit, userOnUpdate])
+  }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, onAfterPlot, userOnInit, userOnUpdate])
 
   // Plotly event wiring (called after each Plotly.react when initializedRef was reset)
   const bindEvents = useCallback((plotDiv: HTMLDivElement) => {
@@ -249,6 +274,7 @@ export function Plot({
     })
     el.on?.('plotly_legenddoubleclick', () => {
       if (isDragging()) return false
+      userOnResetSolo?.()
       if (useInternalLegend && (!disableSoloTrace || onActiveTraceChange)) {
         return onLegendDoubleClick()
       }
@@ -260,8 +286,29 @@ export function Plot({
       el.on?.('plotly_hover', customHover.handleHover)
       el.on?.('plotly_unhover', customHover.handleUnhover)
       el.on?.('plotly_click', customHover.handleClick)
+    } else {
+      if (userOnHover) el.on?.('plotly_hover', userOnHover)
+      if (userOnUnhover) el.on?.('plotly_unhover', userOnUnhover)
     }
-  }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, onRelayout, onDoubleClick, customHover, isDragging])
+  }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging])
+
+  // Click on plot background / empty legend space → unpin.
+  // Attached to the outer container ref (always mounted), not plotDivRef (only after Plotly loads).
+  useEffect(() => {
+    const container = ref.current
+    if (!container) return
+    const handler = (e: MouseEvent) => {
+      const target = e.target as Element
+      // Don't unpin if clicking on a legend item (handled by plotly_legendclick)
+      if (target.closest('.legend .traces')) return
+      // Don't unpin if clicking on a trace data point
+      if (target.closest('.trace')) return
+      if (!disableSoloTrace) resetSolo()
+      userOnResetSolo?.()
+    }
+    container.addEventListener('click', handler)
+    return () => container.removeEventListener('click', handler)
+  }, [ref, disableSoloTrace, resetSolo, userOnResetSolo])
 
   const providerLoader = usePlotlyLoader()
 
