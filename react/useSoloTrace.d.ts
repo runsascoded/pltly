@@ -5,15 +5,21 @@ export interface LegendClickEvent {
     curveNumber: number;
 }
 /**
- * Click to solo a trace (hide all others), click again or double-click to reset.
- * Integrates with `useLegendHover` — `activeTrace = hoverTrace ?? soloTrace`.
+ * Click to pin a trace (solo it), click again or double-click to unpin.
  *
- * When un-soloing (clicking the active solo trace), hover is temporarily suppressed
+ * Pin takes priority over hover for plot rendering:
+ * - `activeTrace = soloTrace ?? hoverTrace` (pin wins)
+ * - When pinned, hovering other LIs shows a bold preview (click-to-switch signal)
+ *   but does NOT change the plot.
+ *
+ * When un-pinning (clicking the active solo trace), hover is temporarily suppressed
  * so the visual change is immediate even though the cursor is still on the legend item.
  */
 export declare function useSoloTrace(traceNames: string[], hoverTrace?: string | null): {
     soloTrace: string | null;
     activeTrace: string | null;
+    /** When pinned, the hovered (non-pinned) trace for bold-preview styling. null otherwise. */
+    previewTrace: string | null;
     onLegendClick: (data: LegendClickEvent) => boolean;
     onLegendDoubleClick: () => boolean;
     resetSolo: () => void;

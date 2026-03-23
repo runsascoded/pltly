@@ -33,6 +33,10 @@ export interface PlotProps {
     onUpdate?: () => void;
     onLegendClick?: (data: unknown) => boolean;
     onLegendDoubleClick?: () => boolean;
+    /** Called on Plotly `plotly_hover` event (raw trace hover, not legend hover) */
+    onHover?: (event: any) => void;
+    /** Called on Plotly `plotly_unhover` event */
+    onUnhover?: (event: any) => void;
     /** Called on pan/zoom (Plotly `plotly_relayout` event) */
     onRelayout?: (event: PlotRelayoutEvent) => void;
     /** Called on double-click (Plotly `plotly_doubleclick` event) */
@@ -56,6 +60,12 @@ export interface PlotProps {
     onActiveTraceChange?: (name: string | null) => void;
     /** Called when the hovered legend trace changes (transient). null = not hovering. */
     onHoverTraceChange?: (name: string | null) => void;
+    /** Called when solo/pin is reset (background click, double-click). For consumers
+     *  with external solo state (custom legends). */
+    onResetSolo?: () => void;
+    /** Defer margin calculation to rAF after initial render (fork-only, faster first paint).
+     *  Overrides PlotlyProvider default. Upstream plotly.js ignores this. */
+    deferAutoMargin?: boolean;
 }
 /**
  * Plotly `<Plot>` component that wires together:
@@ -70,5 +80,5 @@ export interface PlotProps {
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, }: PlotProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=Plot.d.ts.map
