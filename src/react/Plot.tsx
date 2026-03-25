@@ -30,7 +30,7 @@ export interface PlotProps {
   config?: Partial<Config>
   style?: CSSProperties
   /** Pre-loaded Plotly instance, or async loader function.
-   *  Precedence: this prop > PlotlyProvider > window.Plotly > import('plotly.js-dist-min') */
+   *  Precedence: this prop > PlotlyProvider > window.Plotly > import('plotly.js') */
   plotly?: typeof import('plotly.js') | (() => Promise<typeof import('plotly.js')>)
   /** Disable automatic mobile touch fixes (default: false) */
   disableMobileFix?: boolean
@@ -86,6 +86,9 @@ export interface PlotProps {
   /** Defer margin calculation to rAF after initial render (fork-only, faster first paint).
    *  Overrides PlotlyProvider default. Upstream plotly.js ignores this. */
   deferAutoMargin?: boolean
+  /** Opacity for faded (non-active) traces. 0–1. When set, overrides fadeColor's
+   *  default HSL desaturation with a flat opacity. */
+  fadeOpacity?: number
 }
 
 /**
@@ -133,6 +136,7 @@ export function Plot({
   onHoverTraceChange,
   onResetSolo: userOnResetSolo,
   deferAutoMargin,
+  fadeOpacity,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
@@ -203,6 +207,7 @@ export function Plot({
     return data.map(trace => {
       if (trace.name === activeTrace) return trace
       if (soloMode === 'hide') return { ...trace, visible: 'legendonly' } as Data
+      if (fadeOpacity !== undefined) return { ...trace, opacity: fadeOpacity } as Data
       const line = 'line' in trace ? trace.line : undefined
       const color = typeof line === 'object' && line && 'color' in line
         ? (line as { color?: string }).color
@@ -210,7 +215,7 @@ export function Plot({
       if (!color || !color.startsWith('#')) return { ...trace, opacity: 0.3 } as Data
       return { ...trace, line: { ...line, color: fadeColor(color) } } as Data
     })
-  }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace, soloMode])
+  }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace, soloMode, fadeOpacity])
 
   // Suppress native hover when customHover is active
   const finalData = useMemo(() => {
@@ -319,7 +324,7 @@ export function Plot({
     return () => {
       const win = (window as any).Plotly
       if (win) return Promise.resolve(win as typeof import('plotly.js'))
-      return import('plotly.js-dist-min').then(m => (m as any).default ?? m)
+      return import('plotly.js').then(m => (m as any).default ?? m)
     }
   }, [plotlyProp, providerLoader])
 

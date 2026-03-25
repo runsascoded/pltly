@@ -18,10 +18,10 @@
 ## Install
 
 ```bash
-pnpm add pltly plotly.js-dist-min
+pnpm add pltly plotly.js
 ```
 
-Or use a smaller bundle like [`plotly.js-basic-dist`] (scatter/line/bar/pie only, ≈1MB vs ≈3.5MB minified). You can also pass a custom Plotly build via the `plotly` prop.
+Or use a smaller bundle like [`plotly.js-basic-dist`] (scatter/line/bar/pie only, ≈1MB vs ≈3.5MB minified). You can also pass a custom Plotly build via the `plotly` prop or `PlotlyProvider`.
 
 ## Quick Start
 
@@ -77,7 +77,7 @@ import { PlotlyProvider } from 'pltly/react'
 </PlotlyProvider>
 ```
 
-Loader precedence: `plotly` prop > `PlotlyProvider` > `window.Plotly` > `import('plotly.js-dist-min')`.
+Loader precedence: `plotly` prop > `PlotlyProvider` > `window.Plotly` > `import('plotly.js')`.
 
 ### Solo mode for stacked charts
 
@@ -262,9 +262,9 @@ Framework-agnostic aggregation algorithms:
 |--------|----------|---------|-------------|
 | `plotly.js` | ~3.5MB | ~1MB | All |
 | [`plotly.js-basic-dist`] | ~1MB | ~300KB | scatter, bar, pie |
-| [`plotly.js-dist-min`] | ~3.5MB | ~1MB | All (pre-minified) |
+| `plotly.js` | ~3.5MB | ~1MB | All (default) |
 
-Since `pltly` uses `plotly.js` as a peer dependency, you choose which bundle to install. The default dynamic import loads `plotly.js-dist-min`; pass the `plotly` prop to use a different build. For most use cases (scatter/line charts), `plotly.js-basic-dist` is sufficient.
+Since `pltly` uses `plotly.js` as a peer dependency, you choose which bundle to install. The default dynamic import loads `plotly.js`; pass the `plotly` prop or `PlotlyProvider` to use a different build. For most use cases (scatter/line charts), `plotly.js-basic-dist` is sufficient.
 
 ## License
 
@@ -276,4 +276,3 @@ MIT
 [#3252]: https://github.com/plotly/plotly.js/issues/3252
 [Quick Start]: #quick-start
 [`plotly.js-basic-dist`]: https://www.npmjs.com/package/plotly.js-basic-dist
-[`plotly.js-dist-min`]: https://www.npmjs.com/package/plotly.js-dist-min
