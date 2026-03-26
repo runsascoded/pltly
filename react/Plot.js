@@ -31,7 +31,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -102,6 +102,8 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 return trace;
             if (soloMode === 'hide')
                 return { ...trace, visible: 'legendonly' };
+            if (fadeOpacity !== undefined)
+                return { ...trace, opacity: fadeOpacity };
             const line = 'line' in trace ? trace.line : undefined;
             const color = typeof line === 'object' && line && 'color' in line
                 ? line.color
@@ -110,7 +112,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 return { ...trace, opacity: 0.3 };
             return { ...trace, line: { ...line, color: fadeColor(color) } };
         });
-    }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace, soloMode]);
+    }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace, soloMode, fadeOpacity]);
     // Suppress native hover when customHover is active
     const finalData = useMemo(() => {
         if (!customHover)
@@ -238,7 +240,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             const win = window.Plotly;
             if (win)
                 return Promise.resolve(win);
-            return import('plotly.js-dist-min').then(m => m.default ?? m);
+            return import('plotly.js').then(m => m.default ?? m);
         };
     }, [plotlyProp, providerLoader]);
     // Call Plotly.react() when data/layout/config change

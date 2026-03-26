@@ -10,7 +10,7 @@ export interface PlotProps {
     config?: Partial<Config>;
     style?: CSSProperties;
     /** Pre-loaded Plotly instance, or async loader function.
-     *  Precedence: this prop > PlotlyProvider > window.Plotly > import('plotly.js-dist-min') */
+     *  Precedence: this prop > PlotlyProvider > window.Plotly > import('plotly.js') */
     plotly?: typeof import('plotly.js') | (() => Promise<typeof import('plotly.js')>);
     /** Disable automatic mobile touch fixes (default: false) */
     disableMobileFix?: boolean;
@@ -66,6 +66,9 @@ export interface PlotProps {
     /** Defer margin calculation to rAF after initial render (fork-only, faster first paint).
      *  Overrides PlotlyProvider default. Upstream plotly.js ignores this. */
     deferAutoMargin?: boolean;
+    /** Opacity for faded (non-active) traces. 0–1. When set, overrides fadeColor's
+     *  default HSL desaturation with a flat opacity. */
+    fadeOpacity?: number;
 }
 /**
  * Plotly `<Plot>` component that wires together:
@@ -80,5 +83,5 @@ export interface PlotProps {
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, }: PlotProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=Plot.d.ts.map
