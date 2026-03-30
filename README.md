@@ -57,7 +57,7 @@ All features can be individually disabled:
 
 ### Custom Plotly builds
 
-Pass a pre-loaded Plotly instance or async loader to skip the default `import('plotly.js-dist-min')`:
+Pass a pre-loaded Plotly instance or async loader to skip the default `import('plotly.js')`:
 
 ```tsx
 import Plotly from 'plotly.js/dist/plotly-basic.min.js'
@@ -96,6 +96,10 @@ For stacked bar charts, fading non-solo traces still takes up stack space. Use `
   onRelayout={(e) => console.log('zoom/pan', e)}
   onDoubleClick={() => console.log('reset')}
   onAfterPlot={() => console.log('rendered')}
+  onHover={(e) => console.log('trace hover', e)}
+  onActiveTraceChange={(name) => console.log('active', name)}
+  onHoverTraceChange={(name) => console.log('legend hover', name)}
+  fadeOpacity={0.4}  // configurable fade level (default: auto)
 />
 ```
 
@@ -130,7 +134,11 @@ Use `useTraceHighlight` for external legend UIs (disables the built-in legend in
 ```tsx
 const highlight = useTraceHighlight(traceNames, { debounceMs: 50 })
 <Plot data={data} layout={layout} highlight={highlight} />
-// Wire highlight.setHoverTrace / highlight.togglePin to your custom legend
+
+// Touch-aware handlers for each legend item (pointer events):
+{traceNames.map(name => (
+  <div key={name} {...highlight.handlers(name)}>{name}</div>
+))}
 ```
 
 For Plotly's built-in legend with pin-to-select behavior:
@@ -224,7 +232,7 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 | `useBreakpoints(width, config?)` | `{ narrow, wide }` — with hysteresis |
 | `useLegendHover(plotRef, traceNames)` | `{ hoverTrace, handlers }` — DOM legend listeners |
 | `useSoloTrace(traceNames, hoverTrace?)` | `{ soloTrace, activeTrace, onLegendClick, onLegendDoubleClick }` |
-| `useTraceHighlight(names, opts?)` | Decoupled highlight/pin/solo for custom legends (`setHoverTrace`, `togglePin`, `fadeTraces`, opt-in `debounceMs`) |
+| `useTraceHighlight(names, opts?)` | Decoupled highlight/pin/solo for custom legends (`handlers(label)` for pointer events, `fadeTraces`, opt-in `debounceMs`) |
 | `useTraceLegend(items, selected, set, nameMap?)` | Selection-based legend interaction with nameMap, fading, DOM styling |
 | `usePinnedLegend(opts)` | High-level hover-to-highlight + click-to-pin for Plotly's built-in legend |
 | `useCustomHover(opts)` | Custom React hover tooltips (touch-aware, date-axis-aware positioning) |
@@ -260,9 +268,8 @@ Framework-agnostic aggregation algorithms:
 
 | Bundle | Minified | Gzipped | Trace types |
 |--------|----------|---------|-------------|
-| `plotly.js` | ~3.5MB | ~1MB | All |
-| [`plotly.js-basic-dist`] | ~1MB | ~300KB | scatter, bar, pie |
 | `plotly.js` | ~3.5MB | ~1MB | All (default) |
+| [`plotly.js-basic-dist`] | ~1MB | ~300KB | scatter, bar, pie |
 
 Since `pltly` uses `plotly.js` as a peer dependency, you choose which bundle to install. The default dynamic import loads `plotly.js`; pass the `plotly` prop or `PlotlyProvider` to use a different build. For most use cases (scatter/line charts), `plotly.js-basic-dist` is sufficient.
 
