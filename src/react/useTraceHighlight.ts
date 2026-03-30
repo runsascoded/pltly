@@ -2,6 +2,12 @@ import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import type { Data } from 'plotly.js'
 import { fadeColor } from '../plotly/fade'
 
+export interface TraceHighlightHandlers {
+  onMouseEnter: () => void
+  onMouseLeave: () => void
+  onClick: () => void
+}
+
 export interface UseTraceHighlightReturn {
   /** Currently highlighted trace (pin > hover > solo) */
   activeTrace: string | null
@@ -23,6 +29,9 @@ export interface UseTraceHighlightReturn {
   togglePin: (name: string) => void
   /** Clear pin (for "click empty space to unpin") */
   clearPin: () => void
+  /** Touch-aware event handlers for a custom legend item.
+   *  Desktop: hover sets highlight, click pins. Touch: click pins/unpins directly. */
+  handlers: (label: string) => TraceHighlightHandlers
 }
 
 /**
@@ -114,6 +123,30 @@ export function useTraceHighlight(
     })
   }, [activeTrace, pinnedTrace, effectiveHover])
 
+  const hasHover = useMemo(
+    () => typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)').matches,
+    [],
+  )
+
+  const handlers = useCallback((label: string): TraceHighlightHandlers => ({
+    onMouseEnter: hasHover ? () => setHoverTrace(label) : () => {},
+    onMouseLeave: hasHover ? () => setHoverTrace(null) : () => {},
+    onClick: () => {
+      if (!hasHover) {
+        // Touch: clear hover on unpin to prevent stale highlight
+        setPinnedTrace(prev => {
+          if (prev === label) {
+            setHoverTraceRaw(null)
+            return null
+          }
+          return label
+        })
+      } else {
+        setPinnedTrace(prev => prev === label ? null : label)
+      }
+    },
+  }), [hasHover, setHoverTrace])
+
   return useMemo(() => ({
     activeTrace,
     soloTrace,
@@ -125,5 +158,6 @@ export function useTraceHighlight(
     isPinned: pinnedTrace !== null,
     togglePin,
     clearPin,
-  }), [activeTrace, soloTrace, setHoverTrace, toggleSolo, resetSolo, fadeTraces, pinnedTrace, togglePin, clearPin])
+    handlers,
+  }), [activeTrace, soloTrace, setHoverTrace, toggleSolo, resetSolo, fadeTraces, pinnedTrace, togglePin, clearPin, handlers])
 }
