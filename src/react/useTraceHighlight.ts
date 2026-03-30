@@ -1,10 +1,10 @@
-import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import type { Data } from 'plotly.js'
 import { fadeColor } from '../plotly/fade'
 
 export interface TraceHighlightHandlers {
-  onMouseEnter: () => void
-  onMouseLeave: () => void
+  onPointerEnter: (e: React.PointerEvent) => void
+  onPointerLeave: (e: React.PointerEvent) => void
   onClick: () => void
 }
 
@@ -123,29 +123,18 @@ export function useTraceHighlight(
     })
   }, [activeTrace, pinnedTrace, effectiveHover])
 
-  const hasHover = useMemo(
-    () => typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)').matches,
-    [],
-  )
-
   const handlers = useCallback((label: string): TraceHighlightHandlers => ({
-    onMouseEnter: hasHover ? () => setHoverTrace(label) : () => {},
-    onMouseLeave: hasHover ? () => setHoverTrace(null) : () => {},
-    onClick: () => {
-      if (!hasHover) {
-        // Touch: clear hover on unpin to prevent stale highlight
-        setPinnedTrace(prev => {
-          if (prev === label) {
-            setHoverTraceRaw(null)
-            return null
-          }
-          return label
-        })
-      } else {
-        setPinnedTrace(prev => prev === label ? null : label)
-      }
+    onPointerEnter: (e: React.PointerEvent) => {
+      if (e.pointerType !== 'touch') setHoverTrace(label)
     },
-  }), [hasHover, setHoverTrace])
+    onPointerLeave: (e: React.PointerEvent) => {
+      if (e.pointerType !== 'touch') setHoverTrace(null)
+    },
+    onClick: () => {
+      if (pinnedTrace === label) setHoverTraceRaw(null)
+      setPinnedTrace(prev => prev === label ? null : label)
+    },
+  }), [setHoverTrace, pinnedTrace])
 
   return useMemo(() => ({
     activeTrace,
