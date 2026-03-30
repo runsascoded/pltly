@@ -1,4 +1,10 @@
+import React from 'react';
 import type { Data } from 'plotly.js';
+export interface TraceHighlightHandlers {
+    onPointerEnter: (e: React.PointerEvent) => void;
+    onPointerLeave: (e: React.PointerEvent) => void;
+    onClick: () => void;
+}
 export interface UseTraceHighlightReturn {
     /** Currently highlighted trace (pin > hover > solo) */
     activeTrace: string | null;
@@ -20,6 +26,9 @@ export interface UseTraceHighlightReturn {
     togglePin: (name: string) => void;
     /** Clear pin (for "click empty space to unpin") */
     clearPin: () => void;
+    /** Touch-aware event handlers for a custom legend item.
+     *  Desktop: hover sets highlight, click pins. Touch: click pins/unpins directly. */
+    handlers: (label: string) => TraceHighlightHandlers;
 }
 /**
  * Decoupled trace highlight/solo hook. Owns the state machine + fading logic,

@@ -73,6 +73,21 @@ export function useTraceHighlight(traceNames, opts) {
             return { ...trace, line: { ...line, color: fadeColor(color) } };
         });
     }, [activeTrace, pinnedTrace, effectiveHover]);
+    const handlers = useCallback((label) => ({
+        onPointerEnter: (e) => {
+            if (e.pointerType !== 'touch')
+                setHoverTrace(label);
+        },
+        onPointerLeave: (e) => {
+            if (e.pointerType !== 'touch')
+                setHoverTrace(null);
+        },
+        onClick: () => {
+            if (pinnedTrace === label)
+                setHoverTraceRaw(null);
+            setPinnedTrace(prev => prev === label ? null : label);
+        },
+    }), [setHoverTrace, pinnedTrace]);
     return useMemo(() => ({
         activeTrace,
         soloTrace,
@@ -84,6 +99,7 @@ export function useTraceHighlight(traceNames, opts) {
         isPinned: pinnedTrace !== null,
         togglePin,
         clearPin,
-    }), [activeTrace, soloTrace, setHoverTrace, toggleSolo, resetSolo, fadeTraces, pinnedTrace, togglePin, clearPin]);
+        handlers,
+    }), [activeTrace, soloTrace, setHoverTrace, toggleSolo, resetSolo, fadeTraces, pinnedTrace, togglePin, clearPin, handlers]);
 }
 //# sourceMappingURL=useTraceHighlight.js.map
