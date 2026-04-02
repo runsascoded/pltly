@@ -321,17 +321,17 @@ export function Plot({
     if (typeof plotlyProp === 'function') return plotlyProp
     if (plotlyProp) return () => Promise.resolve(plotlyProp)
     if (providerLoader) return providerLoader
-    return () => {
-      const win = (window as any).Plotly
-      if (win) return Promise.resolve(win as typeof import('plotly.js'))
-      return import('plotly.js').then(m => (m as any).default ?? m)
-    }
+    // Check for globally loaded Plotly (e.g. CDN script tag)
+    const win = (window as any).Plotly
+    if (win) return () => Promise.resolve(win as typeof import('plotly.js'))
+    // No Plotly source configured — provide or use PlotlyProvider
+    return null
   }, [plotlyProp, providerLoader])
 
   // Call Plotly.react() when data/layout/config change
   useEffect(() => {
     const plotDiv = plotDivRef.current
-    if (!plotDiv || width <= 0) return
+    if (!plotDiv || width <= 0 || !loadPlotly) return
 
     loadPlotly().then(P => {
       if (!plotDivRef.current) return
@@ -356,7 +356,7 @@ export function Plot({
   useEffect(() => {
     return () => {
       const plotDiv = plotDivRef.current
-      if (!plotDiv) return
+      if (!plotDiv || !loadPlotly) return
       loadPlotly().then(P => P.purge(plotDiv))
     }
   }, [loadPlotly])
