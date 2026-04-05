@@ -205,7 +205,13 @@ export function Plot({
     if (disableLegendHover && disableSoloTrace) return data
     if (!activeTrace) return data
     return data.map(trace => {
-      if (trace.name === activeTrace) return trace
+      if (trace.name === activeTrace) {
+        const line = 'line' in trace ? trace.line : undefined
+        if (typeof line === 'object' && line) {
+          return { ...trace, line: { ...line, width: Math.max(((line as any).width ?? 2) * 2.5, 5) } } as Data
+        }
+        return trace
+      }
       if (soloMode === 'hide') return { ...trace, visible: 'legendonly' } as Data
       if (fadeOpacity !== undefined) return { ...trace, opacity: fadeOpacity } as Data
       const line = 'line' in trace ? trace.line : undefined
