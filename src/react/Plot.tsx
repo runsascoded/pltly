@@ -89,6 +89,13 @@ export interface PlotProps {
   /** Opacity for faded (non-active) traces. 0–1. When set, overrides fadeColor's
    *  default HSL desaturation with a flat opacity. */
   fadeOpacity?: number
+  /** Font-weight for active legend items. Default: 600 (semi-bold).
+   *  Overrides PlotlyProvider default. Set 'normal' to disable bolding. */
+  boldWeight?: number | 'bold' | 'normal'
+  /** Fade the non-associated Y-axis when a trace is highlighted on a dual-axis plot.
+   *  When enabled, hovering/pinning a y2 trace fades y1 axis labels+gridlines, and vice versa.
+   *  Default: false */
+  fadeInactiveAxis?: boolean
 }
 
 /**
@@ -137,6 +144,8 @@ export function Plot({
   onResetSolo: userOnResetSolo,
   deferAutoMargin,
   fadeOpacity,
+  boldWeight: boldWeightProp,
+  fadeInactiveAxis = false,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
@@ -159,19 +168,56 @@ export function Plot({
   useEffect(() => { onActiveTraceChange?.(activeTrace) }, [activeTrace, onActiveTraceChange])
   useEffect(() => { onHoverTraceChange?.(hoverTrace) }, [hoverTrace, onHoverTraceChange])
 
+  const providerConfig = usePlotlyConfig()
+  const boldWeight = boldWeightProp ?? providerConfig.boldWeight ?? 600
+
   // Bold legend text for active + preview traces.
   // Must run both on state change AND after Plotly re-renders (which recreates DOM).
   const applyLegendBold = useCallback(() => {
     const plotDiv = ref.current
     if (!plotDiv) return
     const legendTexts = plotDiv.querySelectorAll('.legend .traces .legendtext')
+    const weight = boldWeight === 'normal' ? '' : String(boldWeight)
     legendTexts.forEach(el => {
       const name = el.textContent?.trim() ?? ''
-      const bold = name === activeTrace || name === previewTrace
-      ;(el as SVGElement).style.fontWeight = bold ? 'bold' : ''
+      const active = name === activeTrace || name === previewTrace
+      ;(el as SVGElement).style.fontWeight = active ? weight : ''
     })
-  }, [activeTrace, previewTrace, ref])
+  }, [activeTrace, previewTrace, ref, boldWeight])
   useEffect(applyLegendBold, [applyLegendBold])
+
+  // On dual-axis plots, fade the Y-axis not associated with the active trace.
+  // Derives axis from trace.yaxis ('y2' → yaxis2, default → yaxis).
+  const applyAxisFade = useCallback(() => {
+    const plotDiv = ref.current
+    if (!plotDiv || !fadeInactiveAxis) return
+    // Determine which axis the active trace belongs to
+    const effectiveActive = highlight ? highlight.activeTrace : activeTrace
+    let activeAxis: string | null = null
+    if (effectiveActive) {
+      const trace = data.find(t => t.name === effectiveActive)
+      if (trace) {
+        const ya = (trace as any).yaxis as string | undefined
+        activeAxis = ya ?? 'y'
+      }
+    }
+    // Map: 'y' → ['ytick', 'ygrid'], 'y2' → ['y2tick', 'y2grid']
+    const axisPairs = [
+      { key: 'y', tickClass: 'ytick', gridClass: 'ygrid' },
+      { key: 'y2', tickClass: 'y2tick', gridClass: 'y2grid' },
+    ]
+    for (const { key, tickClass, gridClass } of axisPairs) {
+      const shouldFade = activeAxis !== null && activeAxis !== key
+      const opacity = shouldFade ? '0.2' : ''
+      plotDiv.querySelectorAll(`.${tickClass}`).forEach(el => {
+        ;(el as SVGElement).style.opacity = opacity
+      })
+      plotDiv.querySelectorAll(`.${gridClass}`).forEach(el => {
+        ;(el as SVGElement).style.opacity = opacity
+      })
+    }
+  }, [ref, fadeInactiveAxis, activeTrace, highlight, data])
+  useEffect(applyAxisFade, [applyAxisFade])
 
   const mergedLayout = useMemo<Partial<Layout>>(() => {
     const base: Partial<Layout> = {}
@@ -187,8 +233,6 @@ export function Plot({
     if (customHover) merged.hovermode = 'x'
     return merged
   }, [disableTheme, disableMobileFix, theme, userLayout, customHover])
-
-  const providerConfig = usePlotlyConfig()
 
   const mergedConfig = useMemo<Partial<Config>>(() => {
     const base: Partial<Config> = { responsive: true, displayModeBar: false }
@@ -263,16 +307,17 @@ export function Plot({
     if (onTraceReorder) dragReorderHandlers.onUpdate()
     raiseActiveTrace()
     applyLegendBold()
+    applyAxisFade()
     onAfterPlot?.()
     if (isInit) userOnInit?.()
     else userOnUpdate?.()
-  }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, onAfterPlot, userOnInit, userOnUpdate])
+  }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, applyAxisFade, onAfterPlot, userOnInit, userOnUpdate])
 
   // Plotly event wiring (called after each Plotly.react when initializedRef was reset)
   const bindEvents = useCallback((plotDiv: HTMLDivElement) => {
     const el = plotDiv as any
     // Remove previous listeners to avoid accumulation across re-binds
-    for (const evt of ['plotly_legendclick', 'plotly_legenddoubleclick', 'plotly_relayout', 'plotly_doubleclick', 'plotly_hover', 'plotly_unhover', 'plotly_click']) {
+    for (const evt of ['plotly_legendclick', 'plotly_legenddoubleclick', 'plotly_relayout', 'plotly_doubleclick', 'plotly_hover', 'plotly_unhover', 'plotly_click', 'plotly_afterplot']) {
       el.removeAllListeners?.(evt)
     }
     el.on?.('plotly_legendclick', (event: any) => {
@@ -301,7 +346,10 @@ export function Plot({
       if (userOnHover) el.on?.('plotly_hover', userOnHover)
       if (userOnUnhover) el.on?.('plotly_unhover', userOnUnhover)
     }
-  }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging])
+    // Re-apply legend bold after every Plotly render (handles deferred redraws
+    // that recreate legend SVG after applyLegendBold already ran)
+    el.on?.('plotly_afterplot', applyLegendBold)
+  }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold])
 
   // Click on plot background / empty legend space → unpin.
   // Attached to the outer container ref (always mounted), not plotDivRef (only after Plotly loads).

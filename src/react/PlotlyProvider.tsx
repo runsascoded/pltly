@@ -6,6 +6,8 @@ interface PlotlyContextValue {
   loader: PlotlyLoader
   /** App-wide default for deferAutoMargin (fork-only config, ignored by upstream) */
   deferAutoMargin?: boolean
+  /** Font-weight for active legend items. Default: 600 (semi-bold) */
+  boldWeight?: number | 'bold' | 'normal'
 }
 
 const PlotlyContext = createContext<PlotlyContextValue | null>(null)
@@ -16,6 +18,8 @@ export interface PlotlyProviderProps {
   /** Defer margin calculation to a rAF after initial render (fork-only, 15-29% faster first paint).
    *  Upstream plotly.js silently ignores this. Default: false */
   deferAutoMargin?: boolean
+  /** Font-weight for active legend items. Default: 600 (semi-bold) */
+  boldWeight?: number | 'bold' | 'normal'
   children: React.ReactNode
 }
 
@@ -31,8 +35,8 @@ export interface PlotlyProviderProps {
  * </PlotlyProvider>
  * ```
  */
-export function PlotlyProvider({ loader, deferAutoMargin, children }: PlotlyProviderProps) {
-  const value = useMemo(() => ({ loader, deferAutoMargin }), [loader, deferAutoMargin])
+export function PlotlyProvider({ loader, deferAutoMargin, boldWeight, children }: PlotlyProviderProps) {
+  const value = useMemo(() => ({ loader, deferAutoMargin, boldWeight }), [loader, deferAutoMargin, boldWeight])
   return <PlotlyContext.Provider value={value}>{children}</PlotlyContext.Provider>
 }
 
@@ -42,7 +46,7 @@ export function usePlotlyLoader(): PlotlyLoader | null {
 }
 
 /** @internal Used by `<Plot>` to read provider config defaults */
-export function usePlotlyConfig(): { deferAutoMargin?: boolean } {
+export function usePlotlyConfig(): { deferAutoMargin?: boolean; boldWeight?: number | 'bold' | 'normal' } {
   const ctx = useContext(PlotlyContext)
-  return useMemo(() => ({ deferAutoMargin: ctx?.deferAutoMargin }), [ctx?.deferAutoMargin])
+  return useMemo(() => ({ deferAutoMargin: ctx?.deferAutoMargin, boldWeight: ctx?.boldWeight }), [ctx?.deferAutoMargin, ctx?.boldWeight])
 }
