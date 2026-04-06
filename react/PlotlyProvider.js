@@ -13,8 +13,8 @@ const PlotlyContext = createContext(null);
  * </PlotlyProvider>
  * ```
  */
-export function PlotlyProvider({ loader, deferAutoMargin, children }) {
-    const value = useMemo(() => ({ loader, deferAutoMargin }), [loader, deferAutoMargin]);
+export function PlotlyProvider({ loader, deferAutoMargin, boldWeight, legendLetterSpacing, children }) {
+    const value = useMemo(() => ({ loader, deferAutoMargin, boldWeight, legendLetterSpacing }), [loader, deferAutoMargin, boldWeight, legendLetterSpacing]);
     return _jsx(PlotlyContext.Provider, { value: value, children: children });
 }
 /** @internal Used by `<Plot>` to read the provider loader */
@@ -24,6 +24,10 @@ export function usePlotlyLoader() {
 /** @internal Used by `<Plot>` to read provider config defaults */
 export function usePlotlyConfig() {
     const ctx = useContext(PlotlyContext);
-    return useMemo(() => ({ deferAutoMargin: ctx?.deferAutoMargin }), [ctx?.deferAutoMargin]);
+    return useMemo(() => ({
+        deferAutoMargin: ctx?.deferAutoMargin,
+        boldWeight: ctx?.boldWeight,
+        legendLetterSpacing: ctx?.legendLetterSpacing,
+    }), [ctx?.deferAutoMargin, ctx?.boldWeight, ctx?.legendLetterSpacing]);
 }
 //# sourceMappingURL=PlotlyProvider.js.map

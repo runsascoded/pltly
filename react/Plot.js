@@ -31,7 +31,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -46,20 +46,83 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     // Expose highlight state to consumers
     useEffect(() => { onActiveTraceChange?.(activeTrace); }, [activeTrace, onActiveTraceChange]);
     useEffect(() => { onHoverTraceChange?.(hoverTrace); }, [hoverTrace, onHoverTraceChange]);
-    // Bold legend text for active + preview traces.
+    const providerConfig = usePlotlyConfig();
+    const boldWeight = boldWeightProp ?? providerConfig.boldWeight ?? 600;
+    // Compute letter-spacing for non-bold legend items to reserve width for bold text.
+    // Derives from boldWeight when 'auto': heavier weight → more spacing needed.
+    const legendLetterSpacingRaw = legendLetterSpacingProp ?? providerConfig.legendLetterSpacing ?? 'auto';
+    const letterSpacingPx = useMemo(() => {
+        if (legendLetterSpacingRaw === 0)
+            return 0;
+        if (typeof legendLetterSpacingRaw === 'number')
+            return legendLetterSpacingRaw;
+        // 'auto': derive from boldWeight
+        if (boldWeight === 'normal')
+            return 0;
+        const w = boldWeight === 'bold' ? 700 : Number(boldWeight);
+        if (w >= 700)
+            return 0.8;
+        if (w >= 600)
+            return 0.6;
+        return 0.3;
+    }, [legendLetterSpacingRaw, boldWeight]);
+    // Bold legend text for active + preview traces, with letter-spacing to reserve width.
     // Must run both on state change AND after Plotly re-renders (which recreates DOM).
     const applyLegendBold = useCallback(() => {
         const plotDiv = ref.current;
         if (!plotDiv)
             return;
         const legendTexts = plotDiv.querySelectorAll('.legend .traces .legendtext');
+        const weight = boldWeight === 'normal' ? '' : String(boldWeight);
         legendTexts.forEach(el => {
+            const svgEl = el;
             const name = el.textContent?.trim() ?? '';
-            const bold = name === activeTrace || name === previewTrace;
-            el.style.fontWeight = bold ? 'bold' : '';
+            const active = name === activeTrace || name === previewTrace;
+            svgEl.style.fontWeight = active ? weight : '';
+            // Always apply letter-spacing to non-bold items so bold expansion is pre-reserved.
+            // Active (bold) items get no letter-spacing since their natural width is wider.
+            if (letterSpacingPx > 0) {
+                svgEl.style.letterSpacing = active ? '' : `${letterSpacingPx}px`;
+            }
+            else {
+                svgEl.style.letterSpacing = '';
+            }
         });
-    }, [activeTrace, previewTrace, ref]);
+    }, [activeTrace, previewTrace, ref, boldWeight, letterSpacingPx]);
     useEffect(applyLegendBold, [applyLegendBold]);
+    // On dual-axis plots, fade the Y-axis not associated with the active trace.
+    // Derives axis from trace.yaxis ('y2' → yaxis2, default → yaxis).
+    const applyAxisFade = useCallback(() => {
+        const plotDiv = ref.current;
+        if (!plotDiv || !fadeInactiveAxis)
+            return;
+        // Determine which axis the active trace belongs to
+        const effectiveActive = highlight ? highlight.activeTrace : activeTrace;
+        let activeAxis = null;
+        if (effectiveActive) {
+            const trace = data.find(t => t.name === effectiveActive);
+            if (trace) {
+                const ya = trace.yaxis;
+                activeAxis = ya ?? 'y';
+            }
+        }
+        // Map: 'y' → ['ytick', 'ygrid', 'g-ytitle'], 'y2' → ['y2tick', 'y2grid', 'g-y2title']
+        const axisPairs = [
+            { key: 'y', classes: ['ytick', 'ygrid', 'g-ytitle'] },
+            { key: 'y2', classes: ['y2tick', 'y2grid', 'g-y2title'] },
+        ];
+        for (const { key, classes } of axisPairs) {
+            const shouldFade = activeAxis !== null && activeAxis !== key;
+            const opacity = shouldFade ? '0.2' : '';
+            for (const cls of classes) {
+                plotDiv.querySelectorAll(`.${cls}`).forEach(el => {
+                    ;
+                    el.style.opacity = opacity;
+                });
+            }
+        }
+    }, [ref, fadeInactiveAxis, activeTrace, highlight, data]);
+    useEffect(applyAxisFade, [applyAxisFade]);
     const mergedLayout = useMemo(() => {
         const base = {};
         if (!disableTheme)
@@ -78,7 +141,6 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             merged.hovermode = 'x';
         return merged;
     }, [disableTheme, disableMobileFix, theme, userLayout, customHover]);
-    const providerConfig = usePlotlyConfig();
     const mergedConfig = useMemo(() => {
         const base = { responsive: true, displayModeBar: false };
         if (!disableMobileFix)
@@ -98,8 +160,13 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         if (!activeTrace)
             return data;
         return data.map(trace => {
-            if (trace.name === activeTrace)
+            if (trace.name === activeTrace) {
+                const line = 'line' in trace ? trace.line : undefined;
+                if (typeof line === 'object' && line) {
+                    return { ...trace, line: { ...line, width: Math.min((line.width ?? 2) + 2, 8) } };
+                }
                 return trace;
+            }
             if (soloMode === 'hide')
                 return { ...trace, visible: 'legendonly' };
             if (fadeOpacity !== undefined)
@@ -160,17 +227,18 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             dragReorderHandlers.onUpdate();
         raiseActiveTrace();
         applyLegendBold();
+        applyAxisFade();
         onAfterPlot?.();
         if (isInit)
             userOnInit?.();
         else
             userOnUpdate?.();
-    }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, onAfterPlot, userOnInit, userOnUpdate]);
+    }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, applyAxisFade, onAfterPlot, userOnInit, userOnUpdate]);
     // Plotly event wiring (called after each Plotly.react when initializedRef was reset)
     const bindEvents = useCallback((plotDiv) => {
         const el = plotDiv;
         // Remove previous listeners to avoid accumulation across re-binds
-        for (const evt of ['plotly_legendclick', 'plotly_legenddoubleclick', 'plotly_relayout', 'plotly_doubleclick', 'plotly_hover', 'plotly_unhover', 'plotly_click']) {
+        for (const evt of ['plotly_legendclick', 'plotly_legenddoubleclick', 'plotly_relayout', 'plotly_doubleclick', 'plotly_hover', 'plotly_unhover', 'plotly_click', 'plotly_afterplot']) {
             el.removeAllListeners?.(evt);
         }
         el.on?.('plotly_legendclick', (event) => {
@@ -206,7 +274,10 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             if (userOnUnhover)
                 el.on?.('plotly_unhover', userOnUnhover);
         }
-    }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging]);
+        // Re-apply legend bold after every Plotly render (handles deferred redraws
+        // that recreate legend SVG after applyLegendBold already ran)
+        el.on?.('plotly_afterplot', applyLegendBold);
+    }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold]);
     // Click on plot background / empty legend space → unpin.
     // Attached to the outer container ref (always mounted), not plotDivRef (only after Plotly loads).
     useEffect(() => {

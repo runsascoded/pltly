@@ -69,6 +69,17 @@ export interface PlotProps {
     /** Opacity for faded (non-active) traces. 0–1. When set, overrides fadeColor's
      *  default HSL desaturation with a flat opacity. */
     fadeOpacity?: number;
+    /** Font-weight for active legend items. Default: 600 (semi-bold).
+     *  Overrides PlotlyProvider default. Set 'normal' to disable bolding. */
+    boldWeight?: number | 'bold' | 'normal';
+    /** Letter-spacing (px) applied to non-bold legend items to pre-reserve width,
+     *  preventing layout shift when bold is applied. 'auto' derives from boldWeight.
+     *  Set 0 to disable. Default: 'auto'. Overrides PlotlyProvider default. */
+    legendLetterSpacing?: number | 'auto';
+    /** Fade the non-associated Y-axis when a trace is highlighted on a dual-axis plot.
+     *  When enabled, hovering/pinning a y2 trace fades y1 axis labels+gridlines, and vice versa.
+     *  Default: false */
+    fadeInactiveAxis?: boolean;
 }
 /**
  * Plotly `<Plot>` component that wires together:
@@ -83,5 +94,5 @@ export interface PlotProps {
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis, }: PlotProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=Plot.d.ts.map
