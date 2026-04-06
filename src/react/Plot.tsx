@@ -185,9 +185,9 @@ export function Plot({
     // 'auto': derive from boldWeight
     if (boldWeight === 'normal') return 0
     const w = boldWeight === 'bold' ? 700 : Number(boldWeight)
-    if (w >= 700) return 0.5
-    if (w >= 600) return 0.35
-    return 0.2
+    if (w >= 700) return 0.8
+    if (w >= 600) return 0.6
+    return 0.3
   }, [legendLetterSpacingRaw, boldWeight])
 
   // Bold legend text for active + preview traces, with letter-spacing to reserve width.
@@ -197,15 +197,14 @@ export function Plot({
     if (!plotDiv) return
     const legendTexts = plotDiv.querySelectorAll('.legend .traces .legendtext')
     const weight = boldWeight === 'normal' ? '' : String(boldWeight)
-    const hasActive = !!(activeTrace || previewTrace)
     legendTexts.forEach(el => {
       const svgEl = el as SVGElement
       const name = el.textContent?.trim() ?? ''
       const active = name === activeTrace || name === previewTrace
       svgEl.style.fontWeight = active ? weight : ''
-      // Apply letter-spacing to non-bold items only when something is active,
-      // so normal state has default spacing
-      if (hasActive && letterSpacingPx > 0) {
+      // Always apply letter-spacing to non-bold items so bold expansion is pre-reserved.
+      // Active (bold) items get no letter-spacing since their natural width is wider.
+      if (letterSpacingPx > 0) {
         svgEl.style.letterSpacing = active ? '' : `${letterSpacingPx}px`
       } else {
         svgEl.style.letterSpacing = ''
@@ -229,20 +228,19 @@ export function Plot({
         activeAxis = ya ?? 'y'
       }
     }
-    // Map: 'y' → ['ytick', 'ygrid'], 'y2' → ['y2tick', 'y2grid']
+    // Map: 'y' → ['ytick', 'ygrid', 'g-ytitle'], 'y2' → ['y2tick', 'y2grid', 'g-y2title']
     const axisPairs = [
-      { key: 'y', tickClass: 'ytick', gridClass: 'ygrid' },
-      { key: 'y2', tickClass: 'y2tick', gridClass: 'y2grid' },
+      { key: 'y', classes: ['ytick', 'ygrid', 'g-ytitle'] },
+      { key: 'y2', classes: ['y2tick', 'y2grid', 'g-y2title'] },
     ]
-    for (const { key, tickClass, gridClass } of axisPairs) {
+    for (const { key, classes } of axisPairs) {
       const shouldFade = activeAxis !== null && activeAxis !== key
       const opacity = shouldFade ? '0.2' : ''
-      plotDiv.querySelectorAll(`.${tickClass}`).forEach(el => {
-        ;(el as SVGElement).style.opacity = opacity
-      })
-      plotDiv.querySelectorAll(`.${gridClass}`).forEach(el => {
-        ;(el as SVGElement).style.opacity = opacity
-      })
+      for (const cls of classes) {
+        plotDiv.querySelectorAll(`.${cls}`).forEach(el => {
+          ;(el as SVGElement).style.opacity = opacity
+        })
+      }
     }
   }, [ref, fadeInactiveAxis, activeTrace, highlight, data])
   useEffect(applyAxisFade, [applyAxisFade])
@@ -280,7 +278,7 @@ export function Plot({
       if (trace.name === activeTrace) {
         const line = 'line' in trace ? trace.line : undefined
         if (typeof line === 'object' && line) {
-          return { ...trace, line: { ...line, width: Math.max(((line as any).width ?? 2) * 2.5, 5) } } as Data
+          return { ...trace, line: { ...line, width: Math.min(((line as any).width ?? 2) + 2, 8) } } as Data
         }
         return trace
       }
