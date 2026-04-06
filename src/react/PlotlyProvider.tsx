@@ -8,6 +8,8 @@ interface PlotlyContextValue {
   deferAutoMargin?: boolean
   /** Font-weight for active legend items. Default: 600 (semi-bold) */
   boldWeight?: number | 'bold' | 'normal'
+  /** Letter-spacing (px) for non-bold legend items to reserve width. 'auto' derives from boldWeight. Default: 'auto' */
+  legendLetterSpacing?: number | 'auto'
 }
 
 const PlotlyContext = createContext<PlotlyContextValue | null>(null)
@@ -20,6 +22,8 @@ export interface PlotlyProviderProps {
   deferAutoMargin?: boolean
   /** Font-weight for active legend items. Default: 600 (semi-bold) */
   boldWeight?: number | 'bold' | 'normal'
+  /** Letter-spacing (px) for non-bold legend items to reserve width. 'auto' derives from boldWeight. Default: 'auto' */
+  legendLetterSpacing?: number | 'auto'
   children: React.ReactNode
 }
 
@@ -35,8 +39,8 @@ export interface PlotlyProviderProps {
  * </PlotlyProvider>
  * ```
  */
-export function PlotlyProvider({ loader, deferAutoMargin, boldWeight, children }: PlotlyProviderProps) {
-  const value = useMemo(() => ({ loader, deferAutoMargin, boldWeight }), [loader, deferAutoMargin, boldWeight])
+export function PlotlyProvider({ loader, deferAutoMargin, boldWeight, legendLetterSpacing, children }: PlotlyProviderProps) {
+  const value = useMemo(() => ({ loader, deferAutoMargin, boldWeight, legendLetterSpacing }), [loader, deferAutoMargin, boldWeight, legendLetterSpacing])
   return <PlotlyContext.Provider value={value}>{children}</PlotlyContext.Provider>
 }
 
@@ -46,7 +50,11 @@ export function usePlotlyLoader(): PlotlyLoader | null {
 }
 
 /** @internal Used by `<Plot>` to read provider config defaults */
-export function usePlotlyConfig(): { deferAutoMargin?: boolean; boldWeight?: number | 'bold' | 'normal' } {
+export function usePlotlyConfig(): { deferAutoMargin?: boolean; boldWeight?: number | 'bold' | 'normal'; legendLetterSpacing?: number | 'auto' } {
   const ctx = useContext(PlotlyContext)
-  return useMemo(() => ({ deferAutoMargin: ctx?.deferAutoMargin, boldWeight: ctx?.boldWeight }), [ctx?.deferAutoMargin, ctx?.boldWeight])
+  return useMemo(() => ({
+    deferAutoMargin: ctx?.deferAutoMargin,
+    boldWeight: ctx?.boldWeight,
+    legendLetterSpacing: ctx?.legendLetterSpacing,
+  }), [ctx?.deferAutoMargin, ctx?.boldWeight, ctx?.legendLetterSpacing])
 }

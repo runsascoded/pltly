@@ -92,6 +92,10 @@ export interface PlotProps {
   /** Font-weight for active legend items. Default: 600 (semi-bold).
    *  Overrides PlotlyProvider default. Set 'normal' to disable bolding. */
   boldWeight?: number | 'bold' | 'normal'
+  /** Letter-spacing (px) applied to non-bold legend items to pre-reserve width,
+   *  preventing layout shift when bold is applied. 'auto' derives from boldWeight.
+   *  Set 0 to disable. Default: 'auto'. Overrides PlotlyProvider default. */
+  legendLetterSpacing?: number | 'auto'
   /** Fade the non-associated Y-axis when a trace is highlighted on a dual-axis plot.
    *  When enabled, hovering/pinning a y2 trace fades y1 axis labels+gridlines, and vice versa.
    *  Default: false */
@@ -145,6 +149,7 @@ export function Plot({
   deferAutoMargin,
   fadeOpacity,
   boldWeight: boldWeightProp,
+  legendLetterSpacing: legendLetterSpacingProp,
   fadeInactiveAxis = false,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
@@ -171,19 +176,42 @@ export function Plot({
   const providerConfig = usePlotlyConfig()
   const boldWeight = boldWeightProp ?? providerConfig.boldWeight ?? 600
 
-  // Bold legend text for active + preview traces.
+  // Compute letter-spacing for non-bold legend items to reserve width for bold text.
+  // Derives from boldWeight when 'auto': heavier weight → more spacing needed.
+  const legendLetterSpacingRaw = legendLetterSpacingProp ?? providerConfig.legendLetterSpacing ?? 'auto'
+  const letterSpacingPx = useMemo(() => {
+    if (legendLetterSpacingRaw === 0) return 0
+    if (typeof legendLetterSpacingRaw === 'number') return legendLetterSpacingRaw
+    // 'auto': derive from boldWeight
+    if (boldWeight === 'normal') return 0
+    const w = boldWeight === 'bold' ? 700 : Number(boldWeight)
+    if (w >= 700) return 0.5
+    if (w >= 600) return 0.35
+    return 0.2
+  }, [legendLetterSpacingRaw, boldWeight])
+
+  // Bold legend text for active + preview traces, with letter-spacing to reserve width.
   // Must run both on state change AND after Plotly re-renders (which recreates DOM).
   const applyLegendBold = useCallback(() => {
     const plotDiv = ref.current
     if (!plotDiv) return
     const legendTexts = plotDiv.querySelectorAll('.legend .traces .legendtext')
     const weight = boldWeight === 'normal' ? '' : String(boldWeight)
+    const hasActive = !!(activeTrace || previewTrace)
     legendTexts.forEach(el => {
+      const svgEl = el as SVGElement
       const name = el.textContent?.trim() ?? ''
       const active = name === activeTrace || name === previewTrace
-      ;(el as SVGElement).style.fontWeight = active ? weight : ''
+      svgEl.style.fontWeight = active ? weight : ''
+      // Apply letter-spacing to non-bold items only when something is active,
+      // so normal state has default spacing
+      if (hasActive && letterSpacingPx > 0) {
+        svgEl.style.letterSpacing = active ? '' : `${letterSpacingPx}px`
+      } else {
+        svgEl.style.letterSpacing = ''
+      }
     })
-  }, [activeTrace, previewTrace, ref, boldWeight])
+  }, [activeTrace, previewTrace, ref, boldWeight, letterSpacingPx])
   useEffect(applyLegendBold, [applyLegendBold])
 
   // On dual-axis plots, fade the Y-axis not associated with the active trace.
