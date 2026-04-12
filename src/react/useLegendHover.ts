@@ -55,6 +55,12 @@ export function useLegendHover(
     }
   }, [cleanup])
 
+  // Clear stale state when the referenced name disappears from traceNames
+  // (e.g. plot structure changed so the hovered trace no longer exists)
+  useEffect(() => {
+    if (hoverTrace && !traceNames.includes(hoverTrace)) setHoverTrace(null)
+  }, [hoverTrace, traceNames])
+
   return {
     hoverTrace,
     handlers: { onInitialized: attach, onUpdate: attach },

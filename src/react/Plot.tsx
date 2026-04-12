@@ -100,10 +100,6 @@ export interface PlotProps {
    *  When enabled, hovering/pinning a y2 trace fades y1 axis labels+gridlines, and vice versa.
    *  Default: false */
   fadeInactiveAxis?: boolean
-  /** When this value changes between renders, purge the plot fully (clears ghost traces,
-   *  stale shapes, legendgroups) and start fresh instead of diffing. Use for drastic
-   *  structural changes like view-mode toggles. Also resets internal solo/highlight state. */
-  resetKey?: unknown
 }
 
 /**
@@ -155,7 +151,6 @@ export function Plot({
   boldWeight: boldWeightProp,
   legendLetterSpacing: legendLetterSpacingProp,
   fadeInactiveAxis = false,
-  resetKey,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
@@ -413,29 +408,13 @@ export function Plot({
     return null
   }, [plotlyProp, providerLoader])
 
-  // Track resetKey; when it changes, purge before the next react() call
-  const prevResetKeyRef = useRef(resetKey)
-  const resetKeyChanged = !Object.is(prevResetKeyRef.current, resetKey)
-
-  // Reset solo/pin state on resetKey change (prevents stale highlighting after mode switch)
-  useEffect(() => {
-    if (resetKeyChanged) resetSolo()
-  }, [resetKeyChanged, resetSolo])
-
   // Call Plotly.react() when data/layout/config change
   useEffect(() => {
     const plotDiv = plotDivRef.current
     if (!plotDiv || width <= 0 || !loadPlotly) return
 
-    const shouldPurge = resetKeyChanged
-    prevResetKeyRef.current = resetKey
-
     loadPlotly().then(P => {
       if (!plotDivRef.current) return
-      if (shouldPurge) {
-        P.purge(plotDivRef.current)
-        initializedRef.current = false
-      }
       P.react(plotDivRef.current, finalData, mergedLayout, mergedConfig).then(() => {
         if (!initializedRef.current) {
           initializedRef.current = true
@@ -451,7 +430,7 @@ export function Plot({
     // StrictMode remount or dep change (Plotly.purge in the unmount effect
     // removes all event bindings, so they must be re-bound).
     return () => { initializedRef.current = false }
-  }, [finalData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly, resetKey, resetKeyChanged])
+  }, [finalData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly])
 
   // Cleanup on unmount
   useEffect(() => {
