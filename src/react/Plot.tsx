@@ -273,7 +273,19 @@ export function Plot({
   const styledData = useMemo(() => {
     if (highlight) return highlight.fadeTraces(data)
     if (disableLegendHover && disableSoloTrace) return data
-    if (!activeTrace) return data
+    if (!activeTrace) {
+      // Plotly.react doesn't revert attrs that become undefined in new data,
+      // so opacity/line.width set during fade/highlight stays stuck on reset.
+      // Force-emit user values (or defaults) to clear any stale _fullData state.
+      return data.map(trace => {
+        const out: any = { ...trace, opacity: (trace as any).opacity ?? 1 }
+        const line = 'line' in trace ? trace.line : undefined
+        if (typeof line === 'object' && line) {
+          out.line = { ...line, width: (line as any).width ?? 2 }
+        }
+        return out as Data
+      })
+    }
     return data.map(trace => {
       if (trace.name === activeTrace) {
         const line = 'line' in trace ? trace.line : undefined

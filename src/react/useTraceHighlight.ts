@@ -116,7 +116,15 @@ export function useTraceHighlight(
   const activeTrace = pinnedTrace ?? effectiveHover ?? soloTrace ?? null
 
   const fadeTraces = useCallback((data: Data[]): Data[] => {
-    if (!activeTrace) return data
+    if (!activeTrace) {
+      // Plotly.react doesn't revert attrs that become undefined in new data,
+      // so opacity set during fade stays stuck on reset. Force-emit user value
+      // (or 1) to clear any stale _fullData.opacity.
+      return data.map(trace => ({
+        ...trace,
+        opacity: (trace as any).opacity ?? 1,
+      } as Data))
+    }
     return data.map(trace => {
       if (trace.name === activeTrace) return trace
       // When pinned and hovering a different trace, show it at 0.7 opacity
