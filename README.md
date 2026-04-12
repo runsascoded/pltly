@@ -181,6 +181,18 @@ const alignment = useAlignedDualAxes({
 <Plot data={data} layout={layout} onTraceReorder={(newOrder) => setOrder(newOrder)} />
 ```
 
+### Resetting on structural changes
+
+`<Plot>` uses `Plotly.react()` for efficient diff-based updates. When the plot structure changes drastically (different trace counts, legendgroups, or layout shapes — e.g. a view-mode toggle), the diff can leave behind ghost traces, stale shapes, or stuck hover/solo state.
+
+Pass a `resetKey` that changes when structure does, and `<Plot>` will `Plotly.purge()` before the next render and reset internal solo/highlight state:
+
+```tsx
+<Plot data={data} layout={layout} resetKey={viewMode} />
+```
+
+Symptoms of missing `resetKey`: ghost lines from the previous mode, legend items that don't match the new data, highlight state pointing at a trace that no longer exists.
+
 ## Subpackages
 
 Use individual pieces for more control:
