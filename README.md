@@ -67,17 +67,23 @@ import Plotly from 'plotly.js/dist/plotly-basic.min.js'
 <Plot data={data} layout={layout} plotly={() => import('plotly.js/dist/plotly-basic.min.js')} />
 ```
 
-Or use `PlotlyProvider` to set the bundle once for all `<Plot>` descendants:
+Or use `PlotlyProvider` to set the bundle and config defaults for all `<Plot>` descendants:
 
 ```tsx
 import { PlotlyProvider } from 'pltly/react'
 
-<PlotlyProvider loader={() => import('plotly.js/dist/plotly-basic.min.js')}>
+<PlotlyProvider
+  loader={() => import('plotly.js/dist/plotly-basic.min.js')}
+  boldWeight={600}
+  legendLetterSpacing="auto"
+  deferAutoMargin  // fork-only; ignored by upstream plotly.js
+>
   <App />
 </PlotlyProvider>
 ```
 
 Loader precedence: `plotly` prop > `PlotlyProvider` > `window.Plotly` > `import('plotly.js')`.
+Per-plot props override provider defaults.
 
 ### Solo mode for stacked charts
 
@@ -181,6 +187,31 @@ const alignment = useAlignedDualAxes({
 <Plot data={data} layout={layout} onTraceReorder={(newOrder) => setOrder(newOrder)} />
 ```
 
+### Legend highlight styling
+
+The active (hovered/pinned) legend item is bolded and its line is widened for emphasis. Two props tune the bolding to avoid layout shift:
+
+```tsx
+<Plot
+  data={data}
+  layout={layout}
+  boldWeight={600}             // font-weight for active item (default: 600)
+  legendLetterSpacing="auto"   // pre-reserve width on inactive items (default: 'auto')
+/>
+```
+
+`'auto'` derives letter-spacing from `boldWeight`: heavier weights get more spacing (0.8px for 700+, 0.6px for 600+, 0.3px lighter). Set a number to override, or `0` to disable. Both props are also accepted by `PlotlyProvider` as app-wide defaults.
+
+### Dual-axis fade on highlight
+
+On dual-axis plots, fade the axis not associated with the highlighted trace (tick labels, gridlines, and axis title drop to 0.2 opacity):
+
+```tsx
+<Plot data={data} layout={layout} fadeInactiveAxis />
+```
+
+The axis is derived from each trace's `yaxis` field (`'y'` vs `'y2'`).
+
 ## Subpackages
 
 Use individual pieces for more control:
@@ -242,7 +273,7 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 | `usePlotlyBrush(ref, opts?)` | Plotly selection brushing (`{ selection, clearSelection, setup }`) |
 | `usePlotlyHoverDismiss(ref)` | Dismiss Plotly tooltips on outside click |
 | `useRepelLabels(points, opts)` | Memoized React hook wrapping `repelLabels()` |
-| `PlotlyProvider` | Context provider for configuring Plotly bundle across all `<Plot>` descendants |
+| `PlotlyProvider` | Context provider for Plotly bundle + config defaults (`boldWeight`, `legendLetterSpacing`, `deferAutoMargin`) |
 | `legendContainerStyle` / `legendItemStyle` | Flush hover target styles for custom legend containers (no dead zones) |
 | `useAggregation(options)` | Auto window selection + aggregation + optional smoothing |
 | `useMultiSeriesAggregation(options)` | Multi-series with shared window |
