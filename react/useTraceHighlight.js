@@ -32,6 +32,18 @@ export function useTraceHighlight(traceNames, opts) {
             setUnsoloedTrace(null);
         }
     }, [hoverTrace, unsoloedTrace]);
+    // Clear stale state when referenced names disappear from traceNames
+    // (e.g. plot structure changed so the hovered/pinned/soloed trace no longer exists)
+    useEffect(() => {
+        if (hoverTrace && !traceNames.includes(hoverTrace))
+            setHoverTraceRaw(null);
+        if (soloTrace && !traceNames.includes(soloTrace))
+            setSoloTrace(null);
+        if (pinnedTrace && !traceNames.includes(pinnedTrace))
+            setPinnedTrace(null);
+        if (unsoloedTrace && !traceNames.includes(unsoloedTrace))
+            setUnsoloedTrace(null);
+    }, [traceNames, hoverTrace, soloTrace, pinnedTrace, unsoloedTrace]);
     const toggleSolo = useCallback((name) => {
         if (!traceNames.includes(name))
             return;

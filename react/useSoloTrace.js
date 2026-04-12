@@ -22,6 +22,14 @@ export function useSoloTrace(traceNames, hoverTrace) {
             setUnsoloedTrace(null);
         }
     }, [hoverTrace, unsoloedTrace]);
+    // Clear stale state when the referenced name disappears from traceNames
+    // (e.g. plot structure changed so the pinned/suppressed trace no longer exists)
+    useEffect(() => {
+        if (soloTrace && !traceNames.includes(soloTrace))
+            setSoloTrace(null);
+        if (unsoloedTrace && !traceNames.includes(unsoloedTrace))
+            setUnsoloedTrace(null);
+    }, [traceNames, soloTrace, unsoloedTrace]);
     const onLegendClick = useCallback((event) => {
         const clickedName = event.data[event.curveNumber]?.name;
         if (!clickedName || !traceNames.includes(clickedName))
