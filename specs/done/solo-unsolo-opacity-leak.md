@@ -59,6 +59,19 @@ tracking which traces were modified, which is more complex than
 just always setting `1`. Start with the simple version and only
 add the preservation logic if a consumer complains.
 
+## Implementation notes
+
+The fix also covers `line.width`: the active trace gets widened (by
+`<Plot>`'s highlight styling), and that suffers the same leak on
+reset — the widened width stays stuck. Reset emits `line.width =
+(user value) ?? 2` alongside `opacity = (user value) ?? 1`.
+
+User values are preserved via `?? fallback` — consumers that passed
+their own `opacity` or `line.width` get them back untouched on reset.
+
+`useTraceHighlight.fadeTraces` only needs the opacity reset (it
+doesn't widen line.width; only `<Plot>`'s internal highlight path does).
+
 ## Validation
 
 Consumer (`nj-crashes` `CrashPlot`) currently uses built-in Plotly
