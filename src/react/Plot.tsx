@@ -42,6 +42,10 @@ export interface PlotProps {
   disableSoloTrace?: boolean
   /** Disable hover dismiss on outside click (default: false) */
   disableHoverDismiss?: boolean
+  /** Disable solo/pin dismiss on outside click (default: false). When false,
+   *  any document-level click outside the plot's legend items / data points
+   *  resets the soloed trace, matching the hover-dismiss behavior. */
+  disableSoloDismiss?: boolean
   /** External trace highlight state (for custom legends). When provided, disables
       internal legend hover/solo and uses this instead. */
   highlight?: UseTraceHighlightReturn
@@ -126,6 +130,7 @@ export function Plot({
   disableLegendHover = false,
   disableSoloTrace = false,
   disableHoverDismiss = false,
+  disableSoloDismiss = false,
   highlight,
   traceNames: userTraceNames,
   fallback,
@@ -389,23 +394,29 @@ export function Plot({
     el.on?.('plotly_afterplot', applyLegendBold)
   }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold])
 
-  // Click on plot background / empty legend space → unpin.
-  // Attached to the outer container ref (always mounted), not plotDivRef (only after Plotly loads).
+  // Outside-click dismiss: any document click (or touch) outside legend items /
+  // trace data points resets solo state. Mirrors `usePlotlyHoverDismiss` so solo
+  // and hover dismiss have consistent semantics. Includes clicks on the plot's
+  // own background as well as the surrounding page.
   useEffect(() => {
-    const container = ref.current
-    if (!container) return
-    const handler = (e: MouseEvent) => {
-      const target = e.target as Element
+    if (disableSoloTrace || disableSoloDismiss) return
+    const handler = (e: Event) => {
+      const target = e.target as Element | null
+      if (!target) return
       // Don't unpin if clicking on a legend item (handled by plotly_legendclick)
       if (target.closest('.legend .traces')) return
       // Don't unpin if clicking on a trace data point
       if (target.closest('.trace')) return
-      if (!disableSoloTrace) resetSolo()
+      resetSolo()
       userOnResetSolo?.()
     }
-    container.addEventListener('click', handler)
-    return () => container.removeEventListener('click', handler)
-  }, [ref, disableSoloTrace, resetSolo, userOnResetSolo])
+    document.addEventListener('mouseup', handler)
+    document.addEventListener('touchend', handler)
+    return () => {
+      document.removeEventListener('mouseup', handler)
+      document.removeEventListener('touchend', handler)
+    }
+  }, [disableSoloTrace, disableSoloDismiss, resetSolo, userOnResetSolo])
 
   const providerLoader = usePlotlyLoader()
 
