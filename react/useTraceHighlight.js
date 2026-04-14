@@ -67,8 +67,15 @@ export function useTraceHighlight(traceNames, opts) {
     // Pin takes priority: when pinned, hover doesn't change the active trace
     const activeTrace = pinnedTrace ?? effectiveHover ?? soloTrace ?? null;
     const fadeTraces = useCallback((data) => {
-        if (!activeTrace)
-            return data;
+        if (!activeTrace) {
+            // Plotly.react doesn't revert attrs that become undefined in new data,
+            // so opacity set during fade stays stuck on reset. Force-emit user value
+            // (or 1) to clear any stale _fullData.opacity.
+            return data.map(trace => ({
+                ...trace,
+                opacity: trace.opacity ?? 1,
+            }));
+        }
         return data.map(trace => {
             if (trace.name === activeTrace)
                 return trace;

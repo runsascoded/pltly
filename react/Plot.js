@@ -31,7 +31,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -157,8 +157,19 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             return highlight.fadeTraces(data);
         if (disableLegendHover && disableSoloTrace)
             return data;
-        if (!activeTrace)
-            return data;
+        if (!activeTrace) {
+            // Plotly.react doesn't revert attrs that become undefined in new data,
+            // so opacity/line.width set during fade/highlight stays stuck on reset.
+            // Force-emit user values (or defaults) to clear any stale _fullData state.
+            return data.map(trace => {
+                const out = { ...trace, opacity: trace.opacity ?? 1 };
+                const line = 'line' in trace ? trace.line : undefined;
+                if (typeof line === 'object' && line) {
+                    out.line = { ...line, width: line.width ?? 2 };
+                }
+                return out;
+            });
+        }
         return data.map(trace => {
             if (trace.name === activeTrace) {
                 const line = 'line' in trace ? trace.line : undefined;
@@ -278,27 +289,33 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         // that recreate legend SVG after applyLegendBold already ran)
         el.on?.('plotly_afterplot', applyLegendBold);
     }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold]);
-    // Click on plot background / empty legend space → unpin.
-    // Attached to the outer container ref (always mounted), not plotDivRef (only after Plotly loads).
+    // Outside-click dismiss: any document click (or touch) outside legend items /
+    // trace data points resets solo state. Mirrors `usePlotlyHoverDismiss` so solo
+    // and hover dismiss have consistent semantics. Includes clicks on the plot's
+    // own background as well as the surrounding page.
     useEffect(() => {
-        const container = ref.current;
-        if (!container)
+        if (disableSoloTrace || disableSoloDismiss)
             return;
         const handler = (e) => {
             const target = e.target;
+            if (!target)
+                return;
             // Don't unpin if clicking on a legend item (handled by plotly_legendclick)
             if (target.closest('.legend .traces'))
                 return;
             // Don't unpin if clicking on a trace data point
             if (target.closest('.trace'))
                 return;
-            if (!disableSoloTrace)
-                resetSolo();
+            resetSolo();
             userOnResetSolo?.();
         };
-        container.addEventListener('click', handler);
-        return () => container.removeEventListener('click', handler);
-    }, [ref, disableSoloTrace, resetSolo, userOnResetSolo]);
+        document.addEventListener('mouseup', handler);
+        document.addEventListener('touchend', handler);
+        return () => {
+            document.removeEventListener('mouseup', handler);
+            document.removeEventListener('touchend', handler);
+        };
+    }, [disableSoloTrace, disableSoloDismiss, resetSolo, userOnResetSolo]);
     const providerLoader = usePlotlyLoader();
     const loadPlotly = useMemo(() => {
         if (typeof plotlyProp === 'function')
