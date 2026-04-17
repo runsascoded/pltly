@@ -104,6 +104,12 @@ export interface PlotProps {
    *  When enabled, hovering/pinning a y2 trace fades y1 axis labels+gridlines, and vice versa.
    *  Default: false */
   fadeInactiveAxis?: boolean
+  /** Content rendered below the plot. Typically a `<LegendRow>` for custom legends
+   *  with icons, buttons, or other toolbar content. */
+  legendRow?: React.ReactNode
+  /** Called when a Plotly annotation with `captureevents: true` is clicked.
+   *  Receives the annotation index and the annotation object. */
+  onClickAnnotation?: (event: { index: number; annotation: any; fullAnnotation: any }) => void
 }
 
 /**
@@ -156,6 +162,8 @@ export function Plot({
   boldWeight: boldWeightProp,
   legendLetterSpacing: legendLetterSpacingProp,
   fadeInactiveAxis = false,
+  legendRow,
+  onClickAnnotation,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
@@ -360,7 +368,7 @@ export function Plot({
   const bindEvents = useCallback((plotDiv: HTMLDivElement) => {
     const el = plotDiv as any
     // Remove previous listeners to avoid accumulation across re-binds
-    for (const evt of ['plotly_legendclick', 'plotly_legenddoubleclick', 'plotly_relayout', 'plotly_doubleclick', 'plotly_hover', 'plotly_unhover', 'plotly_click', 'plotly_afterplot']) {
+    for (const evt of ['plotly_legendclick', 'plotly_legenddoubleclick', 'plotly_relayout', 'plotly_doubleclick', 'plotly_hover', 'plotly_unhover', 'plotly_click', 'plotly_clickannotation', 'plotly_afterplot']) {
       el.removeAllListeners?.(evt)
     }
     el.on?.('plotly_legendclick', (event: any) => {
@@ -389,10 +397,11 @@ export function Plot({
       if (userOnHover) el.on?.('plotly_hover', userOnHover)
       if (userOnUnhover) el.on?.('plotly_unhover', userOnUnhover)
     }
+    if (onClickAnnotation) el.on?.('plotly_clickannotation', onClickAnnotation)
     // Re-apply legend bold after every Plotly render (handles deferred redraws
     // that recreate legend SVG after applyLegendBold already ran)
     el.on?.('plotly_afterplot', applyLegendBold)
-  }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold])
+  }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, onClickAnnotation, customHover, isDragging, applyLegendBold])
 
   // Outside-click dismiss: any document click (or touch) outside legend items /
   // trace data points resets solo state. Mirrors `usePlotlyHoverDismiss` so solo
@@ -492,6 +501,7 @@ export function Plot({
         ? <div ref={plotDivRef} style={{ width: '100%', height: '100%' }} />
         : (fallback ?? <div style={{ width: '100%', height: '100%' }} />)
       }
+      {legendRow}
     </div>
   )
 }

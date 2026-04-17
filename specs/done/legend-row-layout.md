@@ -118,3 +118,35 @@ pltly's scope.
 2. Migrate `nj-crashes` plots one at a time (start with HomicidesComparison
    since it's freshest)
 3. Deprecate per-plot `plotToolbarCompact` / `iconLegend` CSS classes
+
+## Implementation notes
+
+### What was built
+
+- **`<LegendItem>`** (`src/react/LegendItem.tsx`): swatch + label with
+  `type` ('box' | 'line' | 'icon'), `active`/`faded`/`pinned` state props,
+  pointer event handlers, and CSS transition on opacity.
+- **`<LegendRow>`** (`src/react/LegendRow.tsx`): 3-slot layout (left /
+  center / right). Wide mode uses `position: absolute` for side slots with
+  flex-centered middle. Narrow mode stacks to two rows: centered legend on
+  top, left+right content below. Responsive layout driven by `width` prop
+  (JS-based, no container queries — better library compat).
+- **`legendRow` prop** on `<Plot>`: renders content below the plot div
+  inside the container, so it inherits the container's width and touch
+  prevention styles.
+- **`onClickAnnotation` prop** on `<Plot>`: wires `plotly_clickannotation`
+  event from Plotly, enabling clickable in-plot annotations (e.g. icons
+  with `captureevents: true`).
+- Both new components exported from `pltly/react`.
+
+### Design decisions
+
+- **JS-driven responsive** (`width` prop) rather than CSS container queries:
+  container queries still have edge cases in older WebViews and SSR. The
+  consumer already has `useContainerWidth` available.
+- **No CSS file** — follows existing pattern of inline CSSProperties. The
+  existing `legendStyles.ts` exports remain available for consumers who
+  want class-name-based styling.
+- **`<LegendItem>` kept minimal**: no built-in `useTraceHighlight` wiring.
+  Consumers compose with `highlight.handlers(label)` or their own state.
+  This keeps the component usable outside pltly's highlight system.
