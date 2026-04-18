@@ -110,6 +110,10 @@ export interface PlotProps {
   /** Called when a Plotly annotation with `captureevents: true` is clicked.
    *  Receives the annotation index and the annotation object. */
   onClickAnnotation?: (event: { index: number; annotation: any; fullAnnotation: any }) => void
+  /** Called when a Plotly annotation with `captureevents: true` is hovered. */
+  onHoverAnnotation?: (event: { index: number; annotation: any; fullAnnotation: any }) => void
+  /** Called when a Plotly annotation with `captureevents: true` is unhovered. */
+  onUnhoverAnnotation?: (event: { index: number; annotation: any; fullAnnotation: any }) => void
 }
 
 /**
@@ -164,6 +168,8 @@ export function Plot({
   fadeInactiveAxis = false,
   legendRow,
   onClickAnnotation,
+  onHoverAnnotation,
+  onUnhoverAnnotation,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
@@ -410,10 +416,12 @@ export function Plot({
       if (userOnUnhover) bind('plotly_unhover', userOnUnhover)
     }
     if (onClickAnnotation) bind('plotly_clickannotation', onClickAnnotation)
+    if (onHoverAnnotation) bind('plotly_hoverannotation', onHoverAnnotation)
+    if (onUnhoverAnnotation) bind('plotly_unhoverannotation', onUnhoverAnnotation)
     // Re-apply legend bold after every Plotly render (handles deferred redraws
     // that recreate legend SVG after applyLegendBold already ran)
     bind('plotly_afterplot', applyLegendBold)
-  }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, onClickAnnotation, customHover, isDragging, applyLegendBold])
+  }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, customHover, isDragging, applyLegendBold])
 
   // Outside-click dismiss: any document click (or touch) outside legend items /
   // trace data points resets solo state. Mirrors `usePlotlyHoverDismiss` so solo
@@ -428,6 +436,8 @@ export function Plot({
       if (target.closest('.legend .traces')) return
       // Don't unpin if clicking on a trace data point
       if (target.closest('.trace')) return
+      // Don't unpin if clicking on an annotation (handled by plotly_clickannotation)
+      if (target.closest('.annotation')) return
       resetSolo()
       userOnResetSolo?.()
     }
