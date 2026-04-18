@@ -364,14 +364,26 @@ export function Plot({
     else userOnUpdate?.()
   }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, applyAxisFade, onAfterPlot, userOnInit, userOnUpdate])
 
+  // Track pltly's own handlers so we can remove only those on re-bind,
+  // without wiping Plotly's internal handlers (which live on a separate
+  // emitter) or any user-added handlers outside pltly.
+  const pltlyHandlersRef = useRef<Map<string, Function>>(new Map())
+
   // Plotly event wiring (called after each Plotly.react when initializedRef was reset)
   const bindEvents = useCallback((plotDiv: HTMLDivElement) => {
     const el = plotDiv as any
-    // Remove previous listeners to avoid accumulation across re-binds
-    for (const evt of ['plotly_legendclick', 'plotly_legenddoubleclick', 'plotly_relayout', 'plotly_doubleclick', 'plotly_hover', 'plotly_unhover', 'plotly_click', 'plotly_clickannotation', 'plotly_afterplot']) {
-      el.removeAllListeners?.(evt)
+    // Remove only pltly's previously-bound handlers (not all listeners)
+    for (const [evt, fn] of pltlyHandlersRef.current) {
+      el.removeListener?.(evt, fn)
     }
-    el.on?.('plotly_legendclick', (event: any) => {
+    pltlyHandlersRef.current.clear()
+
+    const bind = (evt: string, fn: Function) => {
+      el.on?.(evt, fn)
+      pltlyHandlersRef.current.set(evt, fn)
+    }
+
+    bind('plotly_legendclick', (event: any) => {
       if (isDragging()) return false
       // Always intercept clicks when callbacks are provided (prevents Plotly's native toggle)
       if (useInternalLegend && (!disableSoloTrace || onActiveTraceChange)) {
@@ -379,7 +391,7 @@ export function Plot({
       }
       return userOnLegendClick?.(event) ?? true
     })
-    el.on?.('plotly_legenddoubleclick', () => {
+    bind('plotly_legenddoubleclick', () => {
       if (isDragging()) return false
       userOnResetSolo?.()
       if (useInternalLegend && (!disableSoloTrace || onActiveTraceChange)) {
@@ -387,20 +399,20 @@ export function Plot({
       }
       return userOnLegendDoubleClick?.() ?? true
     })
-    if (onRelayout) el.on?.('plotly_relayout', onRelayout)
-    if (onDoubleClick) el.on?.('plotly_doubleclick', onDoubleClick)
+    if (onRelayout) bind('plotly_relayout', onRelayout)
+    if (onDoubleClick) bind('plotly_doubleclick', onDoubleClick)
     if (customHover) {
-      el.on?.('plotly_hover', customHover.handleHover)
-      el.on?.('plotly_unhover', customHover.handleUnhover)
-      el.on?.('plotly_click', customHover.handleClick)
+      bind('plotly_hover', customHover.handleHover)
+      bind('plotly_unhover', customHover.handleUnhover)
+      bind('plotly_click', customHover.handleClick)
     } else {
-      if (userOnHover) el.on?.('plotly_hover', userOnHover)
-      if (userOnUnhover) el.on?.('plotly_unhover', userOnUnhover)
+      if (userOnHover) bind('plotly_hover', userOnHover)
+      if (userOnUnhover) bind('plotly_unhover', userOnUnhover)
     }
-    if (onClickAnnotation) el.on?.('plotly_clickannotation', onClickAnnotation)
+    if (onClickAnnotation) bind('plotly_clickannotation', onClickAnnotation)
     // Re-apply legend bold after every Plotly render (handles deferred redraws
     // that recreate legend SVG after applyLegendBold already ran)
-    el.on?.('plotly_afterplot', applyLegendBold)
+    bind('plotly_afterplot', applyLegendBold)
   }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, onClickAnnotation, customHover, isDragging, applyLegendBold])
 
   // Outside-click dismiss: any document click (or touch) outside legend items /
