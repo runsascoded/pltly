@@ -1,4 +1,4 @@
-import { jsx as _jsx } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useMemo, useEffect, useRef, useCallback } from 'react';
 import { useContainerWidth } from './useContainerWidth';
 import { useTheme } from './useTheme';
@@ -31,7 +31,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, onClickAnnotation, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -245,14 +245,23 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         else
             userOnUpdate?.();
     }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, applyAxisFade, onAfterPlot, userOnInit, userOnUpdate]);
+    // Track pltly's own handlers so we can remove only those on re-bind,
+    // without wiping Plotly's internal handlers (which live on a separate
+    // emitter) or any user-added handlers outside pltly.
+    const pltlyHandlersRef = useRef(new Map());
     // Plotly event wiring (called after each Plotly.react when initializedRef was reset)
     const bindEvents = useCallback((plotDiv) => {
         const el = plotDiv;
-        // Remove previous listeners to avoid accumulation across re-binds
-        for (const evt of ['plotly_legendclick', 'plotly_legenddoubleclick', 'plotly_relayout', 'plotly_doubleclick', 'plotly_hover', 'plotly_unhover', 'plotly_click', 'plotly_afterplot']) {
-            el.removeAllListeners?.(evt);
+        // Remove only pltly's previously-bound handlers (not all listeners)
+        for (const [evt, fn] of pltlyHandlersRef.current) {
+            el.removeListener?.(evt, fn);
         }
-        el.on?.('plotly_legendclick', (event) => {
+        pltlyHandlersRef.current.clear();
+        const bind = (evt, fn) => {
+            el.on?.(evt, fn);
+            pltlyHandlersRef.current.set(evt, fn);
+        };
+        bind('plotly_legendclick', (event) => {
             if (isDragging())
                 return false;
             // Always intercept clicks when callbacks are provided (prevents Plotly's native toggle)
@@ -261,7 +270,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             }
             return userOnLegendClick?.(event) ?? true;
         });
-        el.on?.('plotly_legenddoubleclick', () => {
+        bind('plotly_legenddoubleclick', () => {
             if (isDragging())
                 return false;
             userOnResetSolo?.();
@@ -271,24 +280,26 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             return userOnLegendDoubleClick?.() ?? true;
         });
         if (onRelayout)
-            el.on?.('plotly_relayout', onRelayout);
+            bind('plotly_relayout', onRelayout);
         if (onDoubleClick)
-            el.on?.('plotly_doubleclick', onDoubleClick);
+            bind('plotly_doubleclick', onDoubleClick);
         if (customHover) {
-            el.on?.('plotly_hover', customHover.handleHover);
-            el.on?.('plotly_unhover', customHover.handleUnhover);
-            el.on?.('plotly_click', customHover.handleClick);
+            bind('plotly_hover', customHover.handleHover);
+            bind('plotly_unhover', customHover.handleUnhover);
+            bind('plotly_click', customHover.handleClick);
         }
         else {
             if (userOnHover)
-                el.on?.('plotly_hover', userOnHover);
+                bind('plotly_hover', userOnHover);
             if (userOnUnhover)
-                el.on?.('plotly_unhover', userOnUnhover);
+                bind('plotly_unhover', userOnUnhover);
         }
+        if (onClickAnnotation)
+            bind('plotly_clickannotation', onClickAnnotation);
         // Re-apply legend bold after every Plotly render (handles deferred redraws
         // that recreate legend SVG after applyLegendBold already ran)
-        el.on?.('plotly_afterplot', applyLegendBold);
-    }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold]);
+        bind('plotly_afterplot', applyLegendBold);
+    }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, onClickAnnotation, customHover, isDragging, applyLegendBold]);
     // Outside-click dismiss: any document click (or touch) outside legend items /
     // trace data points resets solo state. Mirrors `usePlotlyHoverDismiss` so solo
     // and hover dismiss have consistent semantics. Includes clicks on the plot's
@@ -385,8 +396,8 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         ...style,
     };
     const onMouseLeave = customHover?.handleMouseLeave;
-    return (_jsx("div", { ref: ref, style: containerStyle, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), onMouseLeave: onMouseLeave, children: width > 0
-            ? _jsx("div", { ref: plotDivRef, style: { width: '100%', height: '100%' } })
-            : (fallback ?? _jsx("div", { style: { width: '100%', height: '100%' } })) }));
+    return (_jsxs("div", { ref: ref, style: containerStyle, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), onMouseLeave: onMouseLeave, children: [width > 0
+                ? _jsx("div", { ref: plotDivRef, style: { width: '100%', height: '100%' } })
+                : (fallback ?? _jsx("div", { style: { width: '100%', height: '100%' } })), legendRow] }));
 }
 //# sourceMappingURL=Plot.js.map
