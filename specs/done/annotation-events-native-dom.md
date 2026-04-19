@@ -66,3 +66,22 @@ switches from Plotly event emitter to native DOM.
 - Works on both desktop (mousedown) and mobile (touchstart)
 - Annotation index is determined by matching the clicked element
   against the layout's annotations array
+
+## Implementation notes
+
+- New hook: `useAnnotationEvents` (`src/react/useAnnotationEvents.ts`)
+  - `setup()` called from `afterRender` after each Plotly.react
+  - Finds `g.annotation[data-index]` and `g[class^="annotation-"][data-index]`
+    elements (covers both paper-ref and subplot annotations)
+  - Only attaches to annotations with `captureevents: true` (checked via
+    `plotDiv._fullLayout.annotations[i]`)
+  - Overrides `pointer-events: all` on the `.annotation-text-g` inner group
+  - Click: `mousedown` + `touchstart` (fires before Plotly's dragcover)
+  - Hover: `mouseenter` / `mouseleave`
+  - Callbacks stored in refs to avoid re-binding on every render
+  - Previous handlers cleaned up before re-binding
+- `Plot.tsx` changes:
+  - Removed Plotly event emitter bindings for annotation events
+  - `annotationClickRef` flag set from the native click wrapper to
+    suppress the outside-click dismiss handler
+  - `annotationCleanup()` called on unmount
