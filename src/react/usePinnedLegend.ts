@@ -155,20 +155,32 @@ export function usePinnedLegend({
   }, [nameMap])
 
   const effectiveLegend = useMemo(() => {
-    const stripHover = pinnedRef.current
-      || (suppressRef.current && suppressRef.current === legend.hoveredItem)
-    if (stripHover && legend.hoveredItem) {
+    // When pinned, always return pinned state regardless of hover.
+    // Previously this required `legend.hoveredItem` to be non-null, so
+    // mouseout caused activeItem to drop to null (losing pinned state).
+    if (pinnedRef.current) {
+      const pinnedName = nameMap?.[pinnedRef.current] ?? pinnedRef.current
       const noHoverFaded = (traceName: string) => {
         if (legend.isAllSelected) return false
         const item = reverseNameMap ? reverseNameMap[traceName] : traceName
         return item ? !selectedItems.includes(item) : !selectedItems.includes(traceName)
       }
-      const pinnedName = pinnedRef.current
-        ? (nameMap?.[pinnedRef.current] ?? pinnedRef.current)
-        : null
       return {
         ...legend,
         activeItem: pinnedName,
+        isFaded: noHoverFaded,
+      }
+    }
+    // Suppress hover on just-unpinned trace (prevents flash before mouseout)
+    if (suppressRef.current && suppressRef.current === legend.hoveredItem) {
+      const noHoverFaded = (traceName: string) => {
+        if (legend.isAllSelected) return false
+        const item = reverseNameMap ? reverseNameMap[traceName] : traceName
+        return item ? !selectedItems.includes(item) : !selectedItems.includes(traceName)
+      }
+      return {
+        ...legend,
+        activeItem: null,
         isFaded: noHoverFaded,
       }
     }
