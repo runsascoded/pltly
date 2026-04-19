@@ -83,4 +83,3 @@ export function aggregate(data, options) {
     }
     return result;
 }
-//# sourceMappingURL=aggregate.js.map

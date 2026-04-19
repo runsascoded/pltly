@@ -7,4 +7,3 @@ export declare function repelLabels(points: RepelPoint[], options: RepelOptions)
 };
 /** Convert a RepelLayout + points directly to annotations (no solver) */
 export declare function repelToAnnotations(points: RepelPoint[], layout: RepelLayout, options: Pick<RepelOptions, 'plotWidth' | 'plotHeight' | 'xRange' | 'yRange' | 'margin' | 'textColor' | 'connectors'>): Partial<Annotations>[];
-//# sourceMappingURL=repel.d.ts.map

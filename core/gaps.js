@@ -37,4 +37,3 @@ export function splitAtGaps(data, gapIndices) {
     }
     return segments;
 }
-//# sourceMappingURL=gaps.js.map

@@ -32,4 +32,3 @@ export function useAlignedDualAxes(options) {
         return alignDualAxes(opts);
     }, [values1, values2, density, height, minTicks, maxTicks, includeZero]);
 }
-//# sourceMappingURL=useAlignedDualAxes.js.map

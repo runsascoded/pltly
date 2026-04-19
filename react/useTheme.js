@@ -66,4 +66,3 @@ function detectDark() {
     }
     return false;
 }
-//# sourceMappingURL=useTheme.js.map

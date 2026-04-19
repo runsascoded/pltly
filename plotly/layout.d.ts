@@ -46,4 +46,3 @@ export interface CreateLayoutOptions {
  * Create layout with sensible defaults for aggregated data.
  */
 export declare function createLayout(options?: CreateLayoutOptions): Partial<Layout>;
-//# sourceMappingURL=layout.d.ts.map

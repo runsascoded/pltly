@@ -419,4 +419,3 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 ? _jsx("div", { ref: plotDivRef, style: { width: '100%', height: '100%' } })
                 : (fallback ?? _jsx("div", { style: { width: '100%', height: '100%' } })), legendRow] }));
 }
-//# sourceMappingURL=Plot.js.map

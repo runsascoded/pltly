@@ -29,4 +29,3 @@ export function themedLayout(theme) {
         },
     };
 }
-//# sourceMappingURL=theme.js.map

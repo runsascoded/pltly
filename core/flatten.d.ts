@@ -51,4 +51,3 @@ export declare function flattenDatePoint(point: AggregatedPoint, metrics: string
  * Flatten an array of aggregated points with Date timestamps.
  */
 export declare function flattenDateAll(data: AggregatedPoint[], metrics: string[]): FlatDateAggregatedPoint[];
-//# sourceMappingURL=flatten.d.ts.map

@@ -82,4 +82,3 @@ export interface RepelPlacement {
 }
 /** Serializable layout: point key → polar offset */
 export type RepelLayout = Record<string, RepelOffset>;
-//# sourceMappingURL=repel-types.d.ts.map

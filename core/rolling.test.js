@@ -108,4 +108,3 @@ describe('rolling', () => {
         expect(result[0].smoothed.humid.mean).toBe(60);
     });
 });
-//# sourceMappingURL=rolling.test.js.map

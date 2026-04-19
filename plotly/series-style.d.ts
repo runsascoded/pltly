@@ -21,4 +21,3 @@ export interface LineProps {
  * Offsets are symmetric around 0: for 3 series, offsets are [-1, 0, 1].
  */
 export declare function getSeriesLineProps(baseColor: string, seriesIdx: number, totalSeries: number, config: SeriesStyleConfig): LineProps;
-//# sourceMappingURL=series-style.d.ts.map

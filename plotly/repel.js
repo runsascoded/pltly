@@ -509,4 +509,3 @@ function buildAnnotations(points, placements, options) {
         return ann;
     });
 }
-//# sourceMappingURL=repel.js.map

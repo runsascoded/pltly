@@ -100,4 +100,3 @@ export function getValidWindows(windows, dataRange, targetPoints, minPoints = ta
         return points >= minPoints && points <= maxPoints;
     });
 }
-//# sourceMappingURL=windows.js.map

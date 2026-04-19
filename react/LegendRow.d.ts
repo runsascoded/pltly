@@ -30,4 +30,3 @@ export interface LegendRowProps {
  * widely enough supported for library use).
  */
 export declare function LegendRow({ left, center, right, breakpoint, width, minHeight, className, style: userStyle, }: LegendRowProps): import("react/jsx-runtime").JSX.Element;
-//# sourceMappingURL=LegendRow.d.ts.map

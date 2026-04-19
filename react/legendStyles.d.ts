@@ -21,4 +21,3 @@ export declare const legendClassNames: {
     readonly container: "pltly-legend";
     readonly item: "pltly-legend-item";
 };
-//# sourceMappingURL=legendStyles.d.ts.map

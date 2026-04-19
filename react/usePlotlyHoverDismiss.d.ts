@@ -5,4 +5,3 @@ import React from 'react';
  * Returns a `setup` function to call from `onInitialized` / `onUpdate`.
  */
 export declare function usePlotlyHoverDismiss(containerRef: React.RefObject<HTMLDivElement>): () => void;
-//# sourceMappingURL=usePlotlyHoverDismiss.d.ts.map

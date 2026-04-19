@@ -21,4 +21,3 @@ export interface UseAlignedDualAxesOptions {
  * (empty arrays, equal min/max, etc.) — caller should use Plotly defaults.
  */
 export declare function useAlignedDualAxes(options: UseAlignedDualAxesOptions): DualAxisAlignment | null;
-//# sourceMappingURL=useAlignedDualAxes.d.ts.map

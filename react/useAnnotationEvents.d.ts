@@ -29,4 +29,3 @@ export declare function useAnnotationEvents(containerRef: React.RefObject<HTMLDi
     setup: () => void;
     cleanup: () => void;
 };
-//# sourceMappingURL=useAnnotationEvents.d.ts.map

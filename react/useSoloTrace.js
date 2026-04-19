@@ -64,4 +64,3 @@ export function useSoloTrace(traceNames, hoverTrace) {
         resetSolo,
     };
 }
-//# sourceMappingURL=useSoloTrace.js.map

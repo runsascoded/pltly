@@ -170,4 +170,3 @@ export function useLegendDragReorder(plotRef, traceNames, onReorder) {
         isDragging: () => isDraggingRef.current,
     };
 }
-//# sourceMappingURL=useLegendDragReorder.js.map

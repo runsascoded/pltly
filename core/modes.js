@@ -73,4 +73,3 @@ export function getDefaultWindows(mode, maxSteps) {
         return generateStepWindows(maxSteps ?? 10000);
     }
 }
-//# sourceMappingURL=modes.js.map

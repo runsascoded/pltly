@@ -47,4 +47,3 @@ describe('responsiveMargins', () => {
         });
     });
 });
-//# sourceMappingURL=responsive.test.js.map

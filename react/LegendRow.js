@@ -60,4 +60,3 @@ export function LegendRow({ left, center, right, breakpoint = 600, width, minHei
     }
     return (_jsxs("div", { className: className ? `pltly-legend-row ${className}` : 'pltly-legend-row', style: { ...wideRowStyle, ...outerStyle }, children: [hasLeft && _jsx("div", { style: sideStyle('left'), children: left }), center, hasRight && _jsx("div", { style: sideStyle('right'), children: right })] }));
 }
-//# sourceMappingURL=LegendRow.js.map

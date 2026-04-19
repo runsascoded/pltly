@@ -105,4 +105,3 @@ describe('getDefaultWindows', () => {
         expect(windows[windows.length - 1].size).toBe(10000);
     });
 });
-//# sourceMappingURL=modes.test.js.map

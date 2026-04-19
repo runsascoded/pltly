@@ -9,4 +9,3 @@ export declare function useLegendHover(plotRef: React.RefObject<HTMLDivElement>,
         onUpdate: () => void;
     };
 };
-//# sourceMappingURL=useLegendHover.d.ts.map

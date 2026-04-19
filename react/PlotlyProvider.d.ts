@@ -34,4 +34,3 @@ export declare function usePlotlyConfig(): {
     legendLetterSpacing?: number | 'auto';
 };
 export {};
-//# sourceMappingURL=PlotlyProvider.d.ts.map

@@ -21,4 +21,3 @@ export function useContainerWidth() {
     }, []);
     return { ref, width };
 }
-//# sourceMappingURL=useContainerWidth.js.map

@@ -25,4 +25,3 @@ export * from './LegendItem';
 export * from './LegendRow';
 export * from './PlotlyProvider';
 export * from './Plot';
-//# sourceMappingURL=index.js.map

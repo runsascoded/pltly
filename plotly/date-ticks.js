@@ -89,4 +89,3 @@ export function generateDateTicks(options) {
     }
     return { tickvals, ticktext };
 }
-//# sourceMappingURL=date-ticks.js.map

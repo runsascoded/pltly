@@ -62,4 +62,3 @@ export type PinnedLegendReturn = {
  * Wraps `useTraceLegend` which wraps `useLegendHover`.
  */
 export declare function usePinnedLegend({ allItems, selectedItems, setSelectedItems, nameMap, active, containerRef: externalContainerRef, unpinExcludeSelectors, }: PinnedLegendOpts): PinnedLegendReturn;
-//# sourceMappingURL=usePinnedLegend.d.ts.map

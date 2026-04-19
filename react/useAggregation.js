@@ -111,4 +111,3 @@ export function useLinearAggregation(options) {
         smoothingWindowSize,
     });
 }
-//# sourceMappingURL=useAggregation.js.map

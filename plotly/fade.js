@@ -65,4 +65,3 @@ export function lightenColor(hex, factor = 0.4) {
     const clamp = (n) => Math.max(0, Math.min(255, Math.round(n)));
     return `#${clamp(r + (255 - r) * factor).toString(16).padStart(2, '0')}${clamp(g + (255 - g) * factor).toString(16).padStart(2, '0')}${clamp(b + (255 - b) * factor).toString(16).padStart(2, '0')}`;
 }
-//# sourceMappingURL=fade.js.map

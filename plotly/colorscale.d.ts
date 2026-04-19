@@ -15,4 +15,3 @@ export declare const VIRIDIS: ColorScale;
 export declare const PLASMA: ColorScale;
 export declare const GRAYSCALE: ColorScale;
 export declare const BLUE_ORANGE: ColorScale;
-//# sourceMappingURL=colorscale.d.ts.map

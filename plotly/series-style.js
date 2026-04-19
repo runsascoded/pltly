@@ -67,4 +67,3 @@ export function getSeriesLineProps(baseColor, seriesIdx, totalSeries, config) {
     const nudgedL = Math.max(0, Math.min(100, l + offset * lightnessStep));
     return { color: hslToHex(nudgedH, nudgedS, nudgedL) };
 }
-//# sourceMappingURL=series-style.js.map

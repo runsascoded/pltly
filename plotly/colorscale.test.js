@@ -51,4 +51,3 @@ describe('getColors', () => {
         }
     });
 });
-//# sourceMappingURL=colorscale.test.js.map

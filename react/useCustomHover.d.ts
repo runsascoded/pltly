@@ -75,4 +75,3 @@ export interface UseCustomHoverReturn extends CustomHoverState {
  * either manually or via `<Plot customHover={...}>`.
  */
 export declare function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverReturn;
-//# sourceMappingURL=useCustomHover.d.ts.map

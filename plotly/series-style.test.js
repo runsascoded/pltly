@@ -50,4 +50,3 @@ describe('getSeriesLineProps', () => {
         });
     });
 });
-//# sourceMappingURL=series-style.test.js.map

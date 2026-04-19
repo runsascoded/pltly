@@ -17,4 +17,3 @@ export declare function isTouchDevice(): boolean;
 export declare function autoMobileLayout(): Partial<Layout>;
 /** Conditionally apply mobile-safe config on touch devices */
 export declare function autoMobileConfig(): Partial<Config>;
-//# sourceMappingURL=touch.d.ts.map

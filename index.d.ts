@@ -55,4 +55,3 @@ export { useLegendDragReorder, } from './react/useLegendDragReorder';
 export { PlotlyProvider, type PlotlyProviderProps, } from './react/PlotlyProvider';
 export { Plot, type PlotProps, } from './react/Plot';
 export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch';
-//# sourceMappingURL=index.d.ts.map

@@ -50,4 +50,3 @@ export type PlotlyTrace = Partial<PlotData>;
  * 4. Smoothed line (thick, only when smoothing enabled)
  */
 export declare function buildTraces(options: BuildTracesOptions): PlotlyTrace[];
-//# sourceMappingURL=traces.d.ts.map

@@ -30,4 +30,3 @@ export function autoMobileLayout() {
 export function autoMobileConfig() {
     return isTouchDevice() ? mobileSafeConfig() : {};
 }
-//# sourceMappingURL=touch.js.map

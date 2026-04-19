@@ -19,4 +19,3 @@ export declare function useTheme(opts?: UseThemeOptions): {
     isDark: boolean;
     theme: PlotTheme;
 };
-//# sourceMappingURL=useTheme.d.ts.map

@@ -25,4 +25,3 @@ describe('themedLayout', () => {
         expect(layout.font).toEqual({ color: '#212529' });
     });
 });
-//# sourceMappingURL=theme.test.js.map

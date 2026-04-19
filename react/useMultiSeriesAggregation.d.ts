@@ -64,4 +64,3 @@ export interface UseMultiSeriesAggregationResult {
  * Gaps in the aggregated data are detected and smoothed points within gaps are nulled.
  */
 export declare function useMultiSeriesAggregation<T>(options: UseMultiSeriesAggregationOptions<T>): UseMultiSeriesAggregationResult;
-//# sourceMappingURL=useMultiSeriesAggregation.d.ts.map

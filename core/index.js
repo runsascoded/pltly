@@ -8,4 +8,3 @@ export * from './windows';
 export * from './gaps';
 export * from './modes';
 export * from './flatten';
-//# sourceMappingURL=index.js.map

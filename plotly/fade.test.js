@@ -65,4 +65,3 @@ describe('lightenColor', () => {
         expect(result).toBe('#e3b3d3');
     });
 });
-//# sourceMappingURL=fade.test.js.map

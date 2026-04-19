@@ -38,4 +38,3 @@ export interface LegendItemProps {
  * State props (`active`, `faded`, `pinned`) control visual appearance.
  */
 export declare function LegendItem({ type, color, label, active, faded, pinned, icon, onClick, onMouseEnter, onMouseLeave, onPointerEnter, onPointerLeave, className, style: userStyle, }: LegendItemProps): import("react/jsx-runtime").JSX.Element;
-//# sourceMappingURL=LegendItem.d.ts.map

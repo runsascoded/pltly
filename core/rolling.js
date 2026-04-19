@@ -104,4 +104,3 @@ export function rollingRaw(data, options) {
     const smoothedPoints = rolling(data, baseOptions);
     return smoothedPoints.map(sp => createOutput(sp.original, sp.smoothed));
 }
-//# sourceMappingURL=rolling.js.map

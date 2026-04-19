@@ -26,4 +26,3 @@ externalContainerRef?: React.RefObject<HTMLDivElement>): {
     onLegendDoubleClick: () => boolean;
     attachLegend: () => void;
 };
-//# sourceMappingURL=useTraceLegend.d.ts.map

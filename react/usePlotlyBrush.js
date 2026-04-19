@@ -74,4 +74,3 @@ export function usePlotlyBrush(containerRef, options = {}) {
     }, []);
     return { selection, clearSelection, setup };
 }
-//# sourceMappingURL=usePlotlyBrush.js.map

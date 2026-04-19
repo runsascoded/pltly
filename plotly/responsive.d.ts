@@ -8,4 +8,3 @@ type MarginObj = Pick<Margin, MarginKeys>;
 /** Width-adaptive margins; uses `narrow` overrides when `width` < `threshold` (default 600) */
 export declare function responsiveMargins(width: number, defaults: MarginObj, narrow?: Partial<MarginObj>, threshold?: number): MarginObj;
 export {};
-//# sourceMappingURL=responsive.d.ts.map

@@ -48,4 +48,3 @@ export const legendClassNames = {
     container: 'pltly-legend',
     item: 'pltly-legend-item',
 };
-//# sourceMappingURL=legendStyles.js.map

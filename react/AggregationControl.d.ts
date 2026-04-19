@@ -29,4 +29,3 @@ export interface AggregationControlProps {
     className?: string;
 }
 export declare function AggregationControl({ window, validWindows, onWindowChange, isAuto, pxOptions, targetPx, onTargetPxChange, smoothingSize, onSmoothingChange, smoothingOptions, className, }: AggregationControlProps): JSX.Element;
-//# sourceMappingURL=AggregationControl.d.ts.map

@@ -93,4 +93,3 @@ export function flattenDatePoint(point, metrics) {
 export function flattenDateAll(data, metrics) {
     return data.map(point => flattenDatePoint(point, metrics));
 }
-//# sourceMappingURL=flatten.js.map

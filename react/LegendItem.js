@@ -50,4 +50,3 @@ export function LegendItem({ type = 'box', color, label, active = false, faded =
     }
     return (_jsxs("span", { className: className ? `pltly-legend-item ${className}` : 'pltly-legend-item', style: itemStyle, onClick: onClick, onMouseEnter: onMouseEnter, onMouseLeave: onMouseLeave, onPointerEnter: onPointerEnter, onPointerLeave: onPointerLeave, children: [swatch, _jsx("span", { children: label })] }));
 }
-//# sourceMappingURL=LegendItem.js.map

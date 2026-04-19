@@ -14,4 +14,3 @@ export function useBreakpoints(width, config) {
         wide,
     };
 }
-//# sourceMappingURL=useBreakpoints.js.map

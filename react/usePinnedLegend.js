@@ -196,4 +196,3 @@ export function usePinnedLegend({ allItems, selectedItems, setSelectedItems, nam
         isPinned: pinnedRef.current !== null,
     };
 }
-//# sourceMappingURL=usePinnedLegend.js.map

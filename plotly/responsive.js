@@ -20,4 +20,3 @@ export function responsiveMargins(width, defaults, narrow, threshold = 600) {
         return defaults;
     return { ...defaults, ...narrow };
 }
-//# sourceMappingURL=responsive.js.map

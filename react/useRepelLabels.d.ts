@@ -4,4 +4,3 @@ export declare function useRepelLabels(points: RepelPoint[], options: RepelOptio
     annotations: Partial<Annotations>[];
     layout: RepelLayout;
 };
-//# sourceMappingURL=useRepelLabels.d.ts.map

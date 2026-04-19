@@ -107,4 +107,3 @@ export interface UseLinearAggregationOptions<T> {
 }
 export type UseLinearAggregationResult = UseAggregationResult;
 export declare function useLinearAggregation<T>(options: UseLinearAggregationOptions<T>): UseLinearAggregationResult;
-//# sourceMappingURL=useAggregation.d.ts.map

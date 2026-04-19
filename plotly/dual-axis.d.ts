@@ -41,4 +41,3 @@ export interface DualAxisAlignment {
     tickCount: number;
 }
 export declare function alignDualAxes(options: AlignDualAxesOptions): DualAxisAlignment | null;
-//# sourceMappingURL=dual-axis.d.ts.map

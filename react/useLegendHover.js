@@ -60,4 +60,3 @@ export function useLegendHover(plotRef, traceNames) {
         handlers: { onInitialized: attach, onUpdate: attach },
     };
 }
-//# sourceMappingURL=useLegendHover.js.map

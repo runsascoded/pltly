@@ -85,4 +85,3 @@ export declare function rollingLinear<T>(data: T[], options: LinearRollingOption
 /** Get default windows for a mode */
 export declare function getDefaultWindows(mode: 'date'): WindowConfig[];
 export declare function getDefaultWindows(mode: 'linear', maxSteps: number): WindowConfig[];
-//# sourceMappingURL=modes.d.ts.map

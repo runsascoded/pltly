@@ -26,4 +26,3 @@ export * from './LegendRow';
 export * from './PlotlyProvider';
 export * from './Plot';
 export type { PlotRelayoutEvent } from 'plotly.js';
-//# sourceMappingURL=index.d.ts.map

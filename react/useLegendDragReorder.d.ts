@@ -12,4 +12,3 @@ export declare function useLegendDragReorder(plotRef: React.RefObject<HTMLDivEle
     /** True while a drag gesture is in progress (use to suppress hover/click) */
     isDragging: () => boolean;
 };
-//# sourceMappingURL=useLegendDragReorder.d.ts.map

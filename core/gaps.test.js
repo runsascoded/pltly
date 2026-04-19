@@ -81,4 +81,3 @@ describe('splitAtGaps', () => {
         expect(result).toEqual([[]]);
     });
 });
-//# sourceMappingURL=gaps.test.js.map

@@ -59,4 +59,3 @@ export declare function rolling<T>(data: T[], options: RollingOptions<T>): Smoot
  * ```
  */
 export declare function rollingRaw<T, O>(data: T[], options: RollingRawOptions<T, O>): O[];
-//# sourceMappingURL=rolling.d.ts.map

@@ -30,4 +30,3 @@ export function usePlotlyConfig() {
         legendLetterSpacing: ctx?.legendLetterSpacing,
     }), [ctx?.deferAutoMargin, ctx?.boldWeight, ctx?.legendLetterSpacing]);
 }
-//# sourceMappingURL=PlotlyProvider.js.map

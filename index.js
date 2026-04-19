@@ -60,4 +60,3 @@ export { PlotlyProvider, } from './react/PlotlyProvider';
 export { Plot, } from './react/Plot';
 // Mobile utilities
 export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch';
-//# sourceMappingURL=index.js.map

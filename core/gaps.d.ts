@@ -12,4 +12,3 @@ export declare function detectGaps<T>(data: T[], getX: (d: T) => number, thresho
  * Split data array at gap indices, returning segments.
  */
 export declare function splitAtGaps<T>(data: T[], gapIndices: number[]): T[][];
-//# sourceMappingURL=gaps.d.ts.map

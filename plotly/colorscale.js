@@ -77,4 +77,3 @@ export const BLUE_ORANGE = [
     [0.5, '#ffffbf'],
     [1, '#d73027'],
 ];
-//# sourceMappingURL=colorscale.js.map

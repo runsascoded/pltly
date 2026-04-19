@@ -43,4 +43,3 @@ export interface UseTraceHighlightOptions {
     debounceMs?: number;
 }
 export declare function useTraceHighlight(traceNames: string[], opts?: UseTraceHighlightOptions): UseTraceHighlightReturn;
-//# sourceMappingURL=useTraceHighlight.d.ts.map

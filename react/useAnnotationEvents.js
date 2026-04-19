@@ -99,4 +99,3 @@ export function useAnnotationEvents(containerRef, plotDivRef, opts) {
     }, []);
     return { setup, cleanup };
 }
-//# sourceMappingURL=useAnnotationEvents.js.map

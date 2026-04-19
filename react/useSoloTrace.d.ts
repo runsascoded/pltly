@@ -24,4 +24,3 @@ export declare function useSoloTrace(traceNames: string[], hoverTrace?: string |
     onLegendDoubleClick: () => boolean;
     resetSolo: () => void;
 };
-//# sourceMappingURL=useSoloTrace.d.ts.map

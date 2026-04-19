@@ -176,4 +176,3 @@ export function useMultiSeriesAggregation(options) {
         estimatedPoints,
     };
 }
-//# sourceMappingURL=useMultiSeriesAggregation.js.map

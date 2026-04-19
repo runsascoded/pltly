@@ -35,4 +35,3 @@ export interface UsePlotlyBrushReturn {
  * Works with any Plotly div ref — use standalone, or wire through `<Plot>`.
  */
 export declare function usePlotlyBrush(containerRef: React.RefObject<HTMLDivElement>, options?: UsePlotlyBrushOptions): UsePlotlyBrushReturn;
-//# sourceMappingURL=usePlotlyBrush.d.ts.map

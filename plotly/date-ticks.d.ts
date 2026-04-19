@@ -21,4 +21,3 @@ export interface DateTicksResult {
  * On date boundaries (midnight or first tick of a new day), shows "Hour\nM/D".
  */
 export declare function generateDateTicks(options: GenerateDateTicksOptions): DateTicksResult;
-//# sourceMappingURL=date-ticks.d.ts.map

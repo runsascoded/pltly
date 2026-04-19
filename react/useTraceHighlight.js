@@ -121,4 +121,3 @@ export function useTraceHighlight(traceNames, opts) {
         handlers,
     }), [activeTrace, soloTrace, setHoverTrace, toggleSolo, resetSolo, fadeTraces, pinnedTrace, togglePin, clearPin, handlers]);
 }
-//# sourceMappingURL=useTraceHighlight.js.map

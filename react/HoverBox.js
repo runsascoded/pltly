@@ -51,4 +51,3 @@ export function HoverBox({ state, children, offset, className, style }) {
     };
     return (_jsx("div", { ref: boxRef, className: className, style: boxStyle, children: children(groups, x) }));
 }
-//# sourceMappingURL=HoverBox.js.map

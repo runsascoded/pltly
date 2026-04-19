@@ -39,4 +39,3 @@ export interface AggregatedPoint {
  * Inserts gap markers where data is missing.
  */
 export declare function aggregate<T>(data: T[], options: AggregateOptions<T>): AggregatedPoint[];
-//# sourceMappingURL=aggregate.d.ts.map

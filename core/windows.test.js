@@ -123,4 +123,3 @@ describe('generateLogWindows', () => {
         }
     });
 });
-//# sourceMappingURL=windows.test.js.map

@@ -6,4 +6,3 @@ export function useRepelLabels(points, options) {
         return { annotations, layout };
     }, [points, options]);
 }
-//# sourceMappingURL=useRepelLabels.js.map

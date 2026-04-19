@@ -38,4 +38,3 @@ export declare function findOptimalWindow(windows: WindowConfig[], dataRange: nu
  * Filter windows to those producing reasonable point counts.
  */
 export declare function getValidWindows(windows: WindowConfig[], dataRange: number, targetPoints: number, minPoints?: number, maxPoints?: number): WindowConfig[];
-//# sourceMappingURL=windows.d.ts.map

@@ -95,4 +95,3 @@ externalContainerRef) {
         attachLegend,
     };
 }
-//# sourceMappingURL=useTraceLegend.js.map

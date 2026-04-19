@@ -11,4 +11,3 @@ export interface Breakpoints {
     wide: boolean;
 }
 export declare function useBreakpoints(width: number, config?: BreakpointConfig): Breakpoints;
-//# sourceMappingURL=useBreakpoints.d.ts.map

@@ -24,4 +24,3 @@ export interface HoverBoxProps {
  * - `--pltly-hover-color` (default: `#eee`)
  */
 export declare function HoverBox({ state, children, offset, className, style }: HoverBoxProps): import("react/jsx-runtime").JSX.Element | null;
-//# sourceMappingURL=HoverBox.d.ts.map

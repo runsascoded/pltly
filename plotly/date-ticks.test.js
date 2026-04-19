@@ -83,4 +83,3 @@ describe('generateDateTicks', () => {
         expect(dateChangeTicks[0]).toMatch(/<br>/);
     });
 });
-//# sourceMappingURL=date-ticks.test.js.map
