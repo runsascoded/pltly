@@ -76,3 +76,17 @@ To:
 - Internal: track linked trace indices, restyle them on activeTrace change
 - Exclude linked traces from `useSoloTrace` / fade logic
 - Works with both `Plot`-internal solo and `usePinnedLegend`
+
+## Implementation notes
+
+- Callback stored in `linkedTracesFnRef` (ref) to avoid re-renders
+- Initial linked traces computed via `useMemo` with `linkedTracesFn(null, data)`
+  and appended to `plotData` (which feeds `Plotly.react`)
+- `initialLinked` only depends on `data` and whether `linkedTracesFn` exists
+  (not on `activeTrace`), so hover/pin changes don't trigger `Plotly.react`
+- On `activeTrace` change, a `useEffect` calls the callback and uses
+  `Plotly.restyle` on the linked trace indices (baseCount + i), updating
+  only those traces without a full re-plot
+- `linkedCountRef` tracks how many linked traces exist for index calculation
+- Linked traces are appended after `finalData` (post solo/fade), so they
+  are never dimmed/hidden by the fade system
