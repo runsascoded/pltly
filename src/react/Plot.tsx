@@ -174,6 +174,7 @@ export function Plot({
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
   const initializedRef = useRef(false)
+  const annotationClickRef = useRef(false)
   const { theme } = useTheme()
   const hoverDismiss = usePlotlyHoverDismiss(ref)
   const brushOptions = brushOpt === true ? {} : brushOpt || undefined
@@ -415,7 +416,14 @@ export function Plot({
       if (userOnHover) bind('plotly_hover', userOnHover)
       if (userOnUnhover) bind('plotly_unhover', userOnUnhover)
     }
-    if (onClickAnnotation) bind('plotly_clickannotation', onClickAnnotation)
+    if (onClickAnnotation) bind('plotly_clickannotation', (e: any) => {
+      // Set flag so the outside-click dismiss handler (below) skips this tick.
+      // Plotly's drag cover intercepts mouseup, so target.closest('.annotation')
+      // fails — the flag is the reliable suppression mechanism.
+      annotationClickRef.current = true
+      requestAnimationFrame(() => { annotationClickRef.current = false })
+      onClickAnnotation(e)
+    })
     if (onHoverAnnotation) bind('plotly_hoverannotation', onHoverAnnotation)
     if (onUnhoverAnnotation) bind('plotly_unhoverannotation', onUnhoverAnnotation)
     // Re-apply legend bold after every Plotly render (handles deferred redraws
@@ -436,8 +444,10 @@ export function Plot({
       if (target.closest('.legend .traces')) return
       // Don't unpin if clicking on a trace data point
       if (target.closest('.trace')) return
-      // Don't unpin if clicking on an annotation (handled by plotly_clickannotation)
-      if (target.closest('.annotation')) return
+      // Don't unpin if clicking on an annotation (handled by plotly_clickannotation).
+      // Check both DOM (.annotation) and the ref flag — Plotly's drag cover
+      // intercepts mouseup so the DOM target may be the cover, not .annotation.
+      if (target.closest('.annotation') || annotationClickRef.current) return
       resetSolo()
       userOnResetSolo?.()
     }
