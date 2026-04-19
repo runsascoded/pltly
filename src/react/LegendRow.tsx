@@ -13,6 +13,10 @@ export interface LegendRowProps {
   /** Container width in px (from useContainerWidth or similar). When provided,
    *  drives responsive layout without CSS media/container queries. */
   width?: number
+  /** Gap between center (legend) items. Default: 0 (flush adjacency prevents
+   *  hover flicker when crossing item boundaries). Set e.g. '0.25em' for
+   *  visual separation if hover continuity isn't needed. */
+  gap?: number | string
   /** Minimum height (px) to reserve before content loads (reduces CLS). Default: 0 */
   minHeight?: number
   /** Additional CSS class name */
@@ -79,6 +83,7 @@ export function LegendRow({
   right,
   breakpoint = 600,
   width,
+  gap = 0,
   minHeight = 0,
   className,
   style: userStyle,
@@ -92,11 +97,21 @@ export function LegendRow({
     ...userStyle,
   }
 
+  const gapValue = typeof gap === 'number' && gap === 0 ? undefined : gap
+  const centerStyle: CSSProperties = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    ...(gapValue !== undefined ? { gap: gapValue } : {}),
+  }
+
+  const cls = className ? `pltly-legend-row ${className}` : 'pltly-legend-row'
+
   if (isNarrow) {
     const hasBottom = hasLeft || hasRight
     return (
-      <div className={className ? `pltly-legend-row ${className}` : 'pltly-legend-row'} style={{ ...narrowContainerStyle, ...outerStyle }}>
-        {center && <div style={narrowCenterStyle}>{center}</div>}
+      <div className={cls} style={{ ...narrowContainerStyle, ...outerStyle }}>
+        {center && <div style={{ ...narrowCenterStyle, ...(gapValue !== undefined ? { gap: gapValue } : {}) }}>{center}</div>}
         {hasBottom && (
           <div style={narrowBottomStyle}>
             {left}
@@ -108,9 +123,9 @@ export function LegendRow({
   }
 
   return (
-    <div className={className ? `pltly-legend-row ${className}` : 'pltly-legend-row'} style={{ ...wideRowStyle, ...outerStyle }}>
+    <div className={cls} style={{ ...wideRowStyle, ...outerStyle }}>
       {hasLeft && <div style={sideStyle('left')}>{left}</div>}
-      {center}
+      {center && <div style={centerStyle}>{center}</div>}
       {hasRight && <div style={sideStyle('right')}>{right}</div>}
     </div>
   )

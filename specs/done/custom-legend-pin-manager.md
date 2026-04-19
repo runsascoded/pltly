@@ -143,3 +143,13 @@ Generic over `T` so consumers keep their narrow item types (`'Cyclists' |
   that motivated the hook.
 - `LegendRow` gap default: 0. Hovering across two adjacent items never
   produces a `mouseleave` without a same-tick `mouseenter` on the next.
+
+## Implementation notes
+
+- `useLegendPin<T>` (`src/react/useLegendPin.ts`): generic hook matching
+  the spec's implementation sketch. Returns `useMemo`-wrapped object with
+  `activeItem`, `pinnedItem`, `hovered`, `getItemProps`, `clear`.
+- `LegendRow`: added `gap` prop (default 0). In wide mode, center content
+  now wrapped in an `inline-flex` container (was bare `{center}`). Gap
+  applied to both wide and narrow center containers.
+- Both exported from `pltly/react`.
