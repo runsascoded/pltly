@@ -94,6 +94,18 @@ export interface PlotProps {
         annotation: any;
         fullAnnotation: any;
     }) => void;
+    /** Called when a Plotly annotation with `captureevents: true` is hovered. */
+    onHoverAnnotation?: (event: {
+        index: number;
+        annotation: any;
+        fullAnnotation: any;
+    }) => void;
+    /** Called when a Plotly annotation with `captureevents: true` is unhovered. */
+    onUnhoverAnnotation?: (event: {
+        index: number;
+        annotation: any;
+        fullAnnotation: any;
+    }) => void;
 }
 /**
  * Plotly `<Plot>` component that wires together:
@@ -108,5 +120,5 @@ export interface PlotProps {
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, disableSoloDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis, legendRow, onClickAnnotation, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, disableSoloDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis, legendRow, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, }: PlotProps): import("react/jsx-runtime").JSX.Element;
 //# sourceMappingURL=Plot.d.ts.map

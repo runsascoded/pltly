@@ -19,6 +19,7 @@ export * from './useRepelLabels';
 export * from './useLegendDragReorder';
 export * from './useTraceLegend';
 export * from './usePinnedLegend';
+export * from './useAnnotationEvents';
 export * from './legendStyles';
 export * from './LegendItem';
 export * from './LegendRow';

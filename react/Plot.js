@@ -11,6 +11,7 @@ import { themedLayout } from '../plotly/theme';
 import { fadeColor } from '../plotly/fade';
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch';
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider';
+import { useAnnotationEvents } from './useAnnotationEvents';
 /** CSS that prevents unwanted mobile touch behaviors on the plot container */
 const TOUCH_SAFE_STYLE = {
     WebkitTouchCallout: 'none',
@@ -31,12 +32,22 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, onClickAnnotation, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
+    const annotationClickRef = useRef(false);
     const { theme } = useTheme();
     const hoverDismiss = usePlotlyHoverDismiss(ref);
+    const { setup: annotationSetup, cleanup: annotationCleanup } = useAnnotationEvents(ref, plotDivRef, {
+        onClickAnnotation: onClickAnnotation ? (e) => {
+            annotationClickRef.current = true;
+            requestAnimationFrame(() => { annotationClickRef.current = false; });
+            onClickAnnotation(e);
+        } : undefined,
+        onHoverAnnotation,
+        onUnhoverAnnotation,
+    });
     const brushOptions = brushOpt === true ? {} : brushOpt || undefined;
     const { selection: brushSelection, setup: brushSetup } = usePlotlyBrush(ref, brushOptions);
     const names = useMemo(() => userTraceNames ?? data.map(d => d.name).filter((n) => !!n), [userTraceNames, data]);
@@ -239,12 +250,13 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         raiseActiveTrace();
         applyLegendBold();
         applyAxisFade();
+        annotationSetup();
         onAfterPlot?.();
         if (isInit)
             userOnInit?.();
         else
             userOnUpdate?.();
-    }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, applyAxisFade, onAfterPlot, userOnInit, userOnUpdate]);
+    }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, applyAxisFade, annotationSetup, onAfterPlot, userOnInit, userOnUpdate]);
     // Track pltly's own handlers so we can remove only those on re-bind,
     // without wiping Plotly's internal handlers (which live on a separate
     // emitter) or any user-added handlers outside pltly.
@@ -294,12 +306,13 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             if (userOnUnhover)
                 bind('plotly_unhover', userOnUnhover);
         }
-        if (onClickAnnotation)
-            bind('plotly_clickannotation', onClickAnnotation);
+        // Annotation click/hover events are wired via native DOM in
+        // useAnnotationEvents (called from afterRender), not via Plotly's
+        // event emitter — see annotation-events-native-dom spec.
         // Re-apply legend bold after every Plotly render (handles deferred redraws
         // that recreate legend SVG after applyLegendBold already ran)
         bind('plotly_afterplot', applyLegendBold);
-    }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, onClickAnnotation, customHover, isDragging, applyLegendBold]);
+    }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold]);
     // Outside-click dismiss: any document click (or touch) outside legend items /
     // trace data points resets solo state. Mirrors `usePlotlyHoverDismiss` so solo
     // and hover dismiss have consistent semantics. Includes clicks on the plot's
@@ -316,6 +329,11 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 return;
             // Don't unpin if clicking on a trace data point
             if (target.closest('.trace'))
+                return;
+            // Don't unpin if clicking on an annotation (handled by plotly_clickannotation).
+            // Check both DOM (.annotation) and the ref flag — Plotly's drag cover
+            // intercepts mouseup so the DOM target may be the cover, not .annotation.
+            if (target.closest('.annotation') || annotationClickRef.current)
                 return;
             resetSolo();
             userOnResetSolo?.();
@@ -369,12 +387,13 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     // Cleanup on unmount
     useEffect(() => {
         return () => {
+            annotationCleanup();
             const plotDiv = plotDivRef.current;
             if (!plotDiv || !loadPlotly)
                 return;
             loadPlotly().then(P => P.purge(plotDiv));
         };
-    }, [loadPlotly]);
+    }, [loadPlotly, annotationCleanup]);
     // Outside-touch dismiss for customHover
     useEffect(() => {
         if (!customHover)
