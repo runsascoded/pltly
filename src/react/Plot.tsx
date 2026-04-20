@@ -228,7 +228,10 @@ export function Plot({
 
   // Bold legend text for active + preview traces, with letter-spacing to reserve width.
   // Must run both on state change AND after Plotly re-renders (which recreates DOM).
+  // Skip when internal legend interaction is disabled (external usePinnedLegend or
+  // useTraceHighlight manages its own bold/fontWeight styling).
   const applyLegendBold = useCallback(() => {
+    if (highlight || (disableLegendHover && disableSoloTrace)) return
     const plotDiv = ref.current
     if (!plotDiv) return
     const legendTexts = plotDiv.querySelectorAll('.legend .traces .legendtext')
@@ -246,7 +249,7 @@ export function Plot({
         svgEl.style.letterSpacing = ''
       }
     })
-  }, [activeTrace, previewTrace, ref, boldWeight, letterSpacingPx])
+  }, [highlight, disableLegendHover, disableSoloTrace, activeTrace, previewTrace, ref, boldWeight, letterSpacingPx])
   useEffect(applyLegendBold, [applyLegendBold])
 
   // On dual-axis plots, fade the Y-axis not associated with the active trace.
