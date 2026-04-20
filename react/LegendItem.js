@@ -19,7 +19,7 @@ const baseStyle = {
  */
 export function LegendItem({ type = 'box', color, label, active = false, faded = false, pinned = false, icon, onClick, onMouseEnter, onMouseLeave, onPointerEnter, onPointerLeave, className, style: userStyle, }) {
     const opacity = faded ? 0.3 : 1;
-    const fontWeight = (active || pinned) ? 600 : 'normal';
+    const fontWeight = pinned ? 600 : 'normal';
     const itemStyle = {
         ...baseStyle,
         opacity,

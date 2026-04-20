@@ -35,7 +35,9 @@ export function useLegendHover(plotRef, traceNames) {
                 setHoverTrace(name);
             };
             const out = () => {
-                debounceRef.current = setTimeout(() => { debounceRef.current = null; setHoverTrace(null); }, 0);
+                // 16ms debounce (one frame) so moving between adjacent legend items
+                // doesn't flash "no hover" — the next mouseover cancels this timeout.
+                debounceRef.current = setTimeout(() => { debounceRef.current = null; setHoverTrace(null); }, 16);
             };
             traceEl.addEventListener('mouseover', over);
             traceEl.addEventListener('mouseout', out);

@@ -32,7 +32,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -79,7 +79,11 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     }, [legendLetterSpacingRaw, boldWeight]);
     // Bold legend text for active + preview traces, with letter-spacing to reserve width.
     // Must run both on state change AND after Plotly re-renders (which recreates DOM).
+    // Skip when internal legend interaction is disabled (external usePinnedLegend or
+    // useTraceHighlight manages its own bold/fontWeight styling).
     const applyLegendBold = useCallback(() => {
+        if (highlight || (disableLegendHover && disableSoloTrace))
+            return;
         const plotDiv = ref.current;
         if (!plotDiv)
             return;
@@ -99,7 +103,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 svgEl.style.letterSpacing = '';
             }
         });
-    }, [activeTrace, previewTrace, ref, boldWeight, letterSpacingPx]);
+    }, [highlight, disableLegendHover, disableSoloTrace, activeTrace, previewTrace, ref, boldWeight, letterSpacingPx]);
     useEffect(applyLegendBold, [applyLegendBold]);
     // On dual-axis plots, fade the Y-axis not associated with the active trace.
     // Derives axis from trace.yaxis ('y2' → yaxis2, default → yaxis).
@@ -213,6 +217,29 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             return patched;
         });
     }, [styledData, customHover]);
+    // --- Linked traces: secondary traces that follow the active legend item ---
+    // Store callback in ref to avoid re-render on callback identity change.
+    const linkedTracesFnRef = useRef(linkedTracesFn);
+    linkedTracesFnRef.current = linkedTracesFn;
+    const linkedCountRef = useRef(0);
+    // Compute initial linked traces (with no active trace) for the first render.
+    // This is only used for the initial Plotly.react call; subsequent updates
+    // use Plotly.restyle to avoid the hover-reset re-render loop.
+    const initialLinked = useMemo(() => {
+        if (!linkedTracesFn)
+            return [];
+        return linkedTracesFn(null, data);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only depends on data
+    }, [data, !!linkedTracesFn]);
+    // Append linked traces to finalData for Plotly.react
+    const plotData = useMemo(() => {
+        if (initialLinked.length === 0) {
+            linkedCountRef.current = 0;
+            return finalData;
+        }
+        linkedCountRef.current = initialLinked.length;
+        return [...finalData, ...initialLinked];
+    }, [finalData, initialLinked]);
     // Forward brush selection changes to callback
     useEffect(() => {
         if (brushOpt && onBrushChange)
@@ -224,14 +251,14 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         const plotDiv = plotDivRef.current;
         if (!plotDiv || !effectiveActiveTrace)
             return;
-        const idx = finalData.findIndex(t => t.name === effectiveActiveTrace);
+        const idx = plotData.findIndex(t => t.name === effectiveActiveTrace);
         if (idx < 0)
             return;
         const traceGroups = plotDiv.querySelectorAll('.plot .trace');
         const el = traceGroups[idx];
         if (el?.parentNode)
             el.parentNode.appendChild(el);
-    }, [effectiveActiveTrace, finalData]);
+    }, [effectiveActiveTrace, plotData]);
     const useInternalLegend = !highlight;
     const afterRender = useCallback((isInit) => {
         // Always attach legend handlers if hover callbacks are provided (even when fade is disabled)
@@ -368,7 +395,9 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         loadPlotly().then(P => {
             if (!plotDivRef.current)
                 return;
-            P.react(plotDivRef.current, finalData, mergedLayout, mergedConfig).then(() => {
+            plotDivRef.current._Plotly = P;
+            plotDivRef.current._linkedTracesFn = linkedTracesFnRef.current;
+            P.react(plotDivRef.current, plotData, mergedLayout, mergedConfig).then(() => {
                 if (!initializedRef.current) {
                     initializedRef.current = true;
                     bindEvents(plotDivRef.current);
@@ -383,7 +412,38 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         // StrictMode remount or dep change (Plotly.purge in the unmount effect
         // removes all event bindings, so they must be re-bound).
         return () => { initializedRef.current = false; };
-    }, [finalData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly]);
+    }, [plotData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly]);
+    // When activeTrace changes, restyle linked traces via Plotly.restyle
+    // (bypasses React render cycle, avoids hover-reset loop).
+    useEffect(() => {
+        const fn = linkedTracesFnRef.current;
+        if (!fn || linkedCountRef.current === 0)
+            return;
+        const plotDiv = plotDivRef.current;
+        if (!plotDiv)
+            return;
+        const activeData = activeTrace ? data.find(t => t.name === activeTrace) ?? null : null;
+        const linked = fn(activeData, data);
+        if (linked.length === 0)
+            return;
+        // Load Plotly and restyle just the linked trace indices
+        loadPlotly?.().then(P => {
+            if (!plotDivRef.current)
+                return;
+            const baseCount = finalData.length;
+            for (let i = 0; i < linked.length; i++) {
+                const traceIdx = baseCount + i;
+                const trace = linked[i];
+                const update = {};
+                for (const key of Object.keys(trace)) {
+                    const val = trace[key];
+                    // Plotly.restyle expects arrays for per-trace values
+                    update[key] = Array.isArray(val) ? [val] : val;
+                }
+                P.restyle(plotDivRef.current, update, [traceIdx]);
+            }
+        });
+    }, [activeTrace, data, finalData.length, loadPlotly]);
     // Cleanup on unmount
     useEffect(() => {
         return () => {

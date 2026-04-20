@@ -17,6 +17,12 @@ export type PinnedLegendOpts = {
     /** CSS selectors for elements that should NOT trigger "click to unpin".
      *  Merged with defaults (.legend .traces, etc.) */
     unpinExcludeSelectors?: string[];
+    /** How to handle non-active traces on hover/pin: 'fade' dims to fadeOpacity,
+     *  'hide' sets opacity to 0. Can be changed dynamically (e.g. via a toggle).
+     *  Default: 'fade' */
+    soloMode?: 'fade' | 'hide';
+    /** Opacity for faded (non-active) traces. Default: 0.4 */
+    fadeOpacity?: number;
 };
 export type PinnedLegendReturn = {
     /** Ref to attach to the plot container div */
@@ -61,4 +67,4 @@ export type PinnedLegendReturn = {
  *
  * Wraps `useTraceLegend` which wraps `useLegendHover`.
  */
-export declare function usePinnedLegend({ allItems, selectedItems, setSelectedItems, nameMap, active, containerRef: externalContainerRef, unpinExcludeSelectors, }: PinnedLegendOpts): PinnedLegendReturn;
+export declare function usePinnedLegend({ allItems, selectedItems, setSelectedItems, nameMap, active, containerRef: externalContainerRef, unpinExcludeSelectors, soloMode, fadeOpacity, }: PinnedLegendOpts): PinnedLegendReturn;

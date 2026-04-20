@@ -46,7 +46,7 @@ const narrowBottomStyle = {
  * or omit to always use the wide layout (CSS container queries are not yet
  * widely enough supported for library use).
  */
-export function LegendRow({ left, center, right, breakpoint = 600, width, minHeight = 0, className, style: userStyle, }) {
+export function LegendRow({ left, center, right, breakpoint = 600, width, gap = 0, minHeight = 0, className, style: userStyle, }) {
     const isNarrow = width !== undefined && width <= breakpoint;
     const hasLeft = !!left;
     const hasRight = !!right;
@@ -54,9 +54,17 @@ export function LegendRow({ left, center, right, breakpoint = 600, width, minHei
         ...(minHeight > 0 ? { minHeight } : {}),
         ...userStyle,
     };
+    const gapValue = typeof gap === 'number' && gap === 0 ? undefined : gap;
+    const centerStyle = {
+        display: 'inline-flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        ...(gapValue !== undefined ? { gap: gapValue } : {}),
+    };
+    const cls = className ? `pltly-legend-row ${className}` : 'pltly-legend-row';
     if (isNarrow) {
         const hasBottom = hasLeft || hasRight;
-        return (_jsxs("div", { className: className ? `pltly-legend-row ${className}` : 'pltly-legend-row', style: { ...narrowContainerStyle, ...outerStyle }, children: [center && _jsx("div", { style: narrowCenterStyle, children: center }), hasBottom && (_jsxs("div", { style: narrowBottomStyle, children: [left, right] }))] }));
+        return (_jsxs("div", { className: cls, style: { ...narrowContainerStyle, ...outerStyle }, children: [center && _jsx("div", { style: { ...narrowCenterStyle, ...(gapValue !== undefined ? { gap: gapValue } : {}) }, children: center }), hasBottom && (_jsxs("div", { style: narrowBottomStyle, children: [left, right] }))] }));
     }
-    return (_jsxs("div", { className: className ? `pltly-legend-row ${className}` : 'pltly-legend-row', style: { ...wideRowStyle, ...outerStyle }, children: [hasLeft && _jsx("div", { style: sideStyle('left'), children: left }), center, hasRight && _jsx("div", { style: sideStyle('right'), children: right })] }));
+    return (_jsxs("div", { className: cls, style: { ...wideRowStyle, ...outerStyle }, children: [hasLeft && _jsx("div", { style: sideStyle('left'), children: left }), center && _jsx("div", { style: centerStyle, children: center }), hasRight && _jsx("div", { style: sideStyle('right'), children: right })] }));
 }

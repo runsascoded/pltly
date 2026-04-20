@@ -11,6 +11,10 @@ export interface LegendRowProps {
     /** Container width in px (from useContainerWidth or similar). When provided,
      *  drives responsive layout without CSS media/container queries. */
     width?: number;
+    /** Gap between center (legend) items. Default: 0 (flush adjacency prevents
+     *  hover flicker when crossing item boundaries). Set e.g. '0.25em' for
+     *  visual separation if hover continuity isn't needed. */
+    gap?: number | string;
     /** Minimum height (px) to reserve before content loads (reduces CLS). Default: 0 */
     minHeight?: number;
     /** Additional CSS class name */
@@ -29,4 +33,4 @@ export interface LegendRowProps {
  * or omit to always use the wide layout (CSS container queries are not yet
  * widely enough supported for library use).
  */
-export declare function LegendRow({ left, center, right, breakpoint, width, minHeight, className, style: userStyle, }: LegendRowProps): import("react/jsx-runtime").JSX.Element;
+export declare function LegendRow({ left, center, right, breakpoint, width, gap, minHeight, className, style: userStyle, }: LegendRowProps): import("react/jsx-runtime").JSX.Element;
