@@ -517,6 +517,8 @@ export function Plot({
 
     loadPlotly().then(P => {
       if (!plotDivRef.current) return
+      ;(plotDivRef.current as any)._Plotly = P
+      ;(plotDivRef.current as any)._linkedTracesFn = linkedTracesFnRef.current
       P.react(plotDivRef.current, plotData, mergedLayout, mergedConfig).then(() => {
         if (!initializedRef.current) {
           initializedRef.current = true

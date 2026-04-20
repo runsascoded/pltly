@@ -71,7 +71,7 @@ export function LegendItem({
   style: userStyle,
 }: LegendItemProps) {
   const opacity = faded ? 0.3 : 1
-  const fontWeight = (active || pinned) ? 600 : 'normal'
+  const fontWeight = pinned ? 600 : 'normal'
 
   const itemStyle: CSSProperties = {
     ...baseStyle,
