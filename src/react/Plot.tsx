@@ -225,10 +225,13 @@ export function Plot({
 
   // Bold legend text for active + preview traces, with letter-spacing to reserve width.
   // Must run both on state change AND after Plotly re-renders (which recreates DOM).
-  // Skip when internal legend interaction is disabled (external usePinnedLegend or
-  // useTraceHighlight manages its own bold/fontWeight styling).
+  // Skip when the caller is using an external system (`highlight`) that manages
+  // bold/fontWeight itself. Disable flags suppress pltly's own visual fade, but
+  // bold is a state reflection — when the caller opts into state tracking via
+  // `onActiveTraceChange`, they expect pltly to bold the active LI.
   const applyLegendBold = useCallback(() => {
-    if (highlight || (disableLegendHover && disableSoloTrace)) return
+    if (highlight) return
+    if (disableLegendHover && disableSoloTrace && !onActiveTraceChange && !onHoverTraceChange) return
     const plotDiv = ref.current
     if (!plotDiv) return
     const legendTexts = plotDiv.querySelectorAll('.legend .traces .legendtext')
@@ -246,7 +249,7 @@ export function Plot({
         svgEl.style.letterSpacing = ''
       }
     })
-  }, [highlight, disableLegendHover, disableSoloTrace, soloTrace, ref, boldWeight, letterSpacingPx])
+  }, [highlight, disableLegendHover, disableSoloTrace, onActiveTraceChange, onHoverTraceChange, soloTrace, ref, boldWeight, letterSpacingPx])
   useEffect(applyLegendBold, [applyLegendBold])
 
   // On dual-axis plots, fade the Y-axis not associated with the active trace.
@@ -512,7 +515,10 @@ export function Plot({
   // and hover dismiss have consistent semantics. Includes clicks on the plot's
   // own background as well as the surrounding page.
   useEffect(() => {
-    if (disableSoloTrace || disableSoloDismiss) return
+    if (disableSoloDismiss) return
+    // Even with disableSoloTrace, the caller may still be tracking pin state
+    // via onActiveTraceChange and will want outside-click to unpin.
+    if (disableSoloTrace && !onActiveTraceChange) return
     const handler = (e: Event) => {
       const target = e.target as Element | null
       if (!target) return
@@ -533,7 +539,7 @@ export function Plot({
       document.removeEventListener('mouseup', handler)
       document.removeEventListener('touchend', handler)
     }
-  }, [disableSoloTrace, disableSoloDismiss, resetSolo, userOnResetSolo])
+  }, [disableSoloTrace, disableSoloDismiss, onActiveTraceChange, resetSolo, userOnResetSolo])
 
   const providerLoader = usePlotlyLoader()
 
