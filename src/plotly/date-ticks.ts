@@ -43,6 +43,13 @@ function padTwo(n: number): string {
   return n.toString().padStart(2, '0')
 }
 
+function formatLocal(d: Date): string {
+  return (
+    `${d.getFullYear()}-${padTwo(d.getMonth() + 1)}-${padTwo(d.getDate())} ` +
+    `${padTwo(d.getHours())}:${padTwo(d.getMinutes())}:${padTwo(d.getSeconds())}`
+  )
+}
+
 function formatHour(d: Date): string {
   const h = d.getHours()
   const m = d.getMinutes()
@@ -87,8 +94,7 @@ export function generateDateTicks(options: GenerateDateTicksOptions): DateTicksR
 
   for (let t = firstTick; t <= endMs; t += interval) {
     const d = new Date(t)
-    const isoStr = d.toISOString()
-    tickvals.push(isoStr)
+    tickvals.push(formatLocal(d))
 
     const hourStr = formatHour(d)
     const dateStr = formatDate(d)
