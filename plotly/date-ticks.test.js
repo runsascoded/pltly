@@ -10,9 +10,9 @@ describe('generateDateTicks', () => {
         });
         expect(tickvals.length).toBeGreaterThan(0);
         expect(tickvals.length).toBe(ticktext.length);
-        // All tickvals should be valid ISO strings
+        // All tickvals should be local-format `YYYY-MM-DD HH:MM:SS` strings
         for (const tv of tickvals) {
-            expect(new Date(tv).toISOString()).toBe(tv);
+            expect(tv).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
         }
     });
     it('shows date on first tick with multiLine', () => {
@@ -67,6 +67,50 @@ describe('generateDateTicks', () => {
             containerWidth: 800,
         });
         expect(tickvals.length).toBeGreaterThan(0);
+    });
+    it('emits tickvals whose local wall-clock matches the label hour (non-UTC TZ)', () => {
+        // Plotly is TZ-agnostic: it parses date strings as if-UTC. Callers that
+        // format their `xaxis.range` in local-time `YYYY-MM-DD HH:MM:SS` form
+        // need our tickvals in the same encoding so positions line up.
+        const origTz = process.env.TZ;
+        process.env.TZ = 'America/New_York';
+        try {
+            // Real-UTC range: 06:00 → 18:00 UTC = 02:00 → 14:00 EDT (DST in March 2024)
+            const start = new Date('2024-03-09T06:00:00Z');
+            const end = new Date('2024-03-09T18:00:00Z');
+            const { tickvals, ticktext } = generateDateTicks({
+                range: [start, end],
+                containerWidth: 800,
+            });
+            expect(tickvals.length).toBeGreaterThan(0);
+            // Pre-DST switch (2024-03-10 02:00 EST → EDT), so this is EST: UTC-5.
+            // 06:00 UTC = 01:00 EST, 18:00 UTC = 13:00 EST.
+            // Hour-aligned tickvals should be 01..13 EST.
+            for (let i = 0; i < tickvals.length; i++) {
+                const m = tickvals[i].match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);
+                expect(m).not.toBeNull();
+                const tickHour = +m[4];
+                expect(tickHour).toBeGreaterThanOrEqual(1);
+                expect(tickHour).toBeLessThanOrEqual(13);
+                // Label's hour should match the tickval's wall-clock hour.
+                // Strip optional `<br>M/D` suffix from multiLine labels.
+                const label = ticktext[i].split('<br>')[0];
+                const labelMatch = label.match(/^(\d{1,2})(?::(\d{2}))?(am|pm)$/);
+                expect(labelMatch).not.toBeNull();
+                let labelHour = +labelMatch[1];
+                if (labelMatch[3] === 'am' && labelHour === 12)
+                    labelHour = 0;
+                if (labelMatch[3] === 'pm' && labelHour !== 12)
+                    labelHour += 12;
+                expect(labelHour).toBe(tickHour);
+            }
+        }
+        finally {
+            if (origTz === undefined)
+                delete process.env.TZ;
+            else
+                process.env.TZ = origTz;
+        }
     });
     it('shows date change across midnight boundary', () => {
         const start = new Date('2024-03-09T20:00:00Z');

@@ -22,6 +22,10 @@ function toMs(v) {
 function padTwo(n) {
     return n.toString().padStart(2, '0');
 }
+function formatLocal(d) {
+    return (`${d.getFullYear()}-${padTwo(d.getMonth() + 1)}-${padTwo(d.getDate())} ` +
+        `${padTwo(d.getHours())}:${padTwo(d.getMinutes())}:${padTwo(d.getSeconds())}`);
+}
 function formatHour(d) {
     const h = d.getHours();
     const m = d.getMinutes();
@@ -64,8 +68,7 @@ export function generateDateTicks(options) {
     let lastDateStr = '';
     for (let t = firstTick; t <= endMs; t += interval) {
         const d = new Date(t);
-        const isoStr = d.toISOString();
-        tickvals.push(isoStr);
+        tickvals.push(formatLocal(d));
         const hourStr = formatHour(d);
         const dateStr = formatDate(d);
         if (multiLine) {

@@ -10,8 +10,11 @@ import { useState, useCallback, useRef, useEffect } from 'react';
  * When un-pinning (clicking the active solo trace), hover is temporarily suppressed
  * so the visual change is immediate even though the cursor is still on the legend item.
  */
-export function useSoloTrace(traceNames, hoverTrace) {
-    const [soloTrace, setSoloTrace] = useState(null);
+export function useSoloTrace(traceNames, hoverTrace, options) {
+    const isControlled = options?.controlledSolo !== undefined;
+    const onControlledSoloChange = options?.onControlledSoloChange;
+    const [internalSolo, setInternalSolo] = useState(null);
+    const soloTrace = isControlled ? (options.controlledSolo ?? null) : internalSolo;
     // Track which trace was just un-soloed, to suppress its hover until mouse moves away
     const [unsoloedTrace, setUnsoloedTrace] = useState(null);
     const soloTraceRef = useRef(soloTrace);
@@ -25,24 +28,30 @@ export function useSoloTrace(traceNames, hoverTrace) {
     // Clear stale state when the referenced name disappears from traceNames
     // (e.g. plot structure changed so the pinned/suppressed trace no longer exists)
     useEffect(() => {
-        if (soloTrace && !traceNames.includes(soloTrace))
-            setSoloTrace(null);
+        if (!isControlled && internalSolo && !traceNames.includes(internalSolo))
+            setInternalSolo(null);
         if (unsoloedTrace && !traceNames.includes(unsoloedTrace))
             setUnsoloedTrace(null);
-    }, [traceNames, soloTrace, unsoloedTrace]);
+    }, [traceNames, isControlled, internalSolo, unsoloedTrace]);
+    const setSolo = useCallback((next) => {
+        if (isControlled)
+            onControlledSoloChange?.(next);
+        else
+            setInternalSolo(next);
+    }, [isControlled, onControlledSoloChange]);
     const onLegendClick = useCallback((event) => {
         const clickedName = event.data[event.curveNumber]?.name;
         if (!clickedName || !traceNames.includes(clickedName))
             return false;
         const isUnsolo = soloTraceRef.current === clickedName;
-        setSoloTrace(isUnsolo ? null : clickedName);
+        setSolo(isUnsolo ? null : clickedName);
         setUnsoloedTrace(isUnsolo ? clickedName : null);
         return false; // prevent default Plotly legend click behavior
-    }, [traceNames]);
+    }, [traceNames, setSolo]);
     const resetSolo = useCallback(() => {
         setUnsoloedTrace(soloTraceRef.current);
-        setSoloTrace(null);
-    }, []);
+        setSolo(null);
+    }, [setSolo]);
     const onLegendDoubleClick = useCallback(() => {
         resetSolo();
         return false; // prevent default Plotly legend double-click behavior

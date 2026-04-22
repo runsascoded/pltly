@@ -8,7 +8,6 @@ import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss';
 import { usePlotlyBrush } from './usePlotlyBrush';
 import { useLegendDragReorder } from './useLegendDragReorder';
 import { themedLayout } from '../plotly/theme';
-import { fadeColor } from '../plotly/fade';
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch';
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider';
 import { useAnnotationEvents } from './useAnnotationEvents';
@@ -32,7 +31,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -53,36 +52,42 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     const names = useMemo(() => userTraceNames ?? data.map(d => d.name).filter((n) => !!n), [userTraceNames, data]);
     const { handlers: dragReorderHandlers, isDragging } = useLegendDragReorder(ref, names, onTraceReorder);
     const { hoverTrace, handlers: legendHandlers } = useLegendHover(ref, names);
-    const { activeTrace, soloTrace, previewTrace, onLegendClick, onLegendDoubleClick, resetSolo } = useSoloTrace(names, hoverTrace);
-    // Expose highlight state to consumers
-    useEffect(() => { onActiveTraceChange?.(activeTrace); }, [activeTrace, onActiveTraceChange]);
+    const { activeTrace: localActiveTrace, soloTrace: localSoloTrace, previewTrace, onLegendClick, onLegendDoubleClick, resetSolo } = useSoloTrace(names, hoverTrace, {
+        controlledSolo: soloTraceProp,
+        onControlledSoloChange: onSoloTraceChange,
+    });
+    // Effective active trace for visuals: if there's no local hover/pin, fall
+    // back to an external cross-plot signal (for bidirectional hover brushing).
+    // soloTrace (pin) is NOT extended — bold follows only real pins, not remote
+    // hovers. Remote pins already flow through `soloTrace` controlled prop.
+    const activeTrace = localActiveTrace ?? externalActiveTrace ?? null;
+    const soloTrace = localSoloTrace;
+    // Expose LOCAL activity to consumers; externalActiveTrace comes from them.
+    useEffect(() => { onActiveTraceChange?.(localActiveTrace); }, [localActiveTrace, onActiveTraceChange]);
     useEffect(() => { onHoverTraceChange?.(hoverTrace); }, [hoverTrace, onHoverTraceChange]);
     const providerConfig = usePlotlyConfig();
     const boldWeight = boldWeightProp ?? providerConfig.boldWeight ?? 600;
     // Compute letter-spacing for non-bold legend items to reserve width for bold text.
     // Derives from boldWeight when 'auto': heavier weight → more spacing needed.
-    const legendLetterSpacingRaw = legendLetterSpacingProp ?? providerConfig.legendLetterSpacing ?? 'auto';
+    // Letter-spacing pre-reservation disabled by default — it caused a one-time
+    // layout shift on first hover because Plotly's initial legend layout didn't
+    // account for the letter-spacing added post-render.
+    const legendLetterSpacingRaw = legendLetterSpacingProp ?? providerConfig.legendLetterSpacing ?? 0;
     const letterSpacingPx = useMemo(() => {
-        if (legendLetterSpacingRaw === 0)
-            return 0;
         if (typeof legendLetterSpacingRaw === 'number')
             return legendLetterSpacingRaw;
-        // 'auto': derive from boldWeight
-        if (boldWeight === 'normal')
-            return 0;
-        const w = boldWeight === 'bold' ? 700 : Number(boldWeight);
-        if (w >= 700)
-            return 0.8;
-        if (w >= 600)
-            return 0.6;
-        return 0.3;
-    }, [legendLetterSpacingRaw, boldWeight]);
+        return 0;
+    }, [legendLetterSpacingRaw]);
     // Bold legend text for active + preview traces, with letter-spacing to reserve width.
     // Must run both on state change AND after Plotly re-renders (which recreates DOM).
-    // Skip when internal legend interaction is disabled (external usePinnedLegend or
-    // useTraceHighlight manages its own bold/fontWeight styling).
+    // Skip when the caller is using an external system (`highlight`) that manages
+    // bold/fontWeight itself. Disable flags suppress pltly's own visual fade, but
+    // bold is a state reflection — when the caller opts into state tracking via
+    // `onActiveTraceChange`, they expect pltly to bold the active LI.
     const applyLegendBold = useCallback(() => {
-        if (highlight || (disableLegendHover && disableSoloTrace))
+        if (highlight)
+            return;
+        if (disableLegendHover && disableSoloTrace && !onActiveTraceChange && !onHoverTraceChange)
             return;
         const plotDiv = ref.current;
         if (!plotDiv)
@@ -92,7 +97,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         legendTexts.forEach(el => {
             const svgEl = el;
             const name = el.textContent?.trim() ?? '';
-            const active = name === activeTrace || name === previewTrace;
+            const active = name === soloTrace;
             svgEl.style.fontWeight = active ? weight : '';
             // Always apply letter-spacing to non-bold items so bold expansion is pre-reserved.
             // Active (bold) items get no letter-spacing since their natural width is wider.
@@ -103,7 +108,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 svgEl.style.letterSpacing = '';
             }
         });
-    }, [highlight, disableLegendHover, disableSoloTrace, activeTrace, previewTrace, ref, boldWeight, letterSpacingPx]);
+    }, [highlight, disableLegendHover, disableSoloTrace, onActiveTraceChange, onHoverTraceChange, soloTrace, ref, boldWeight, letterSpacingPx]);
     useEffect(applyLegendBold, [applyLegendBold]);
     // On dual-axis plots, fade the Y-axis not associated with the active trace.
     // Derives axis from trace.yaxis ('y2' → yaxis2, default → yaxis).
@@ -167,45 +172,86 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             merged.deferAutoMargin = dam;
         return merged;
     }, [disableMobileFix, userConfig, deferAutoMargin, providerConfig.deferAutoMargin]);
+    // Trace data passes through without fade styling — fading is applied via
+    // Plotly.restyle (below) for instant hover/pin without Plotly.react overhead.
     const styledData = useMemo(() => {
         if (highlight)
             return highlight.fadeTraces(data);
-        if (disableLegendHover && disableSoloTrace)
-            return data;
-        if (!activeTrace) {
-            // Plotly.react doesn't revert attrs that become undefined in new data,
-            // so opacity/line.width set during fade/highlight stays stuck on reset.
-            // Force-emit user values (or defaults) to clear any stale _fullData state.
-            return data.map(trace => {
-                const out = { ...trace, opacity: trace.opacity ?? 1 };
-                const line = 'line' in trace ? trace.line : undefined;
-                if (typeof line === 'object' && line) {
-                    out.line = { ...line, width: line.width ?? 2 };
-                }
-                return out;
-            });
-        }
-        return data.map(trace => {
-            if (trace.name === activeTrace) {
-                const line = 'line' in trace ? trace.line : undefined;
-                if (typeof line === 'object' && line) {
-                    return { ...trace, line: { ...line, width: Math.min((line.width ?? 2) + 2, 8) } };
-                }
-                return trace;
+        return data;
+    }, [data, highlight]);
+    // --- Restyle-based fade/solo ---
+    // Apply opacity/visibility changes via Plotly.restyle instead of mutating
+    // trace data. This avoids the React render → Plotly.react cycle on every
+    // hover, making legend interaction instant.
+    const prevActiveRef = useRef(null);
+    const soloModeRef = useRef(soloMode);
+    soloModeRef.current = soloMode;
+    const fadeOpacityRef = useRef(fadeOpacity);
+    fadeOpacityRef.current = fadeOpacity;
+    useEffect(() => {
+        if (highlight || (disableLegendHover && disableSoloTrace))
+            return;
+        if (activeTrace === prevActiveRef.current)
+            return;
+        prevActiveRef.current = activeTrace;
+        const plotDiv = plotDivRef.current;
+        if (!plotDiv?.data || !plotDiv._Plotly)
+            return;
+        const P = plotDiv._Plotly;
+        const mode = soloModeRef.current;
+        const fop = fadeOpacityRef.current;
+        const indices = [];
+        const updates = mode === 'hide'
+            ? { visible: [] }
+            : { opacity: [] };
+        for (let i = 0; i < plotDiv.data.length; i++) {
+            const trace = plotDiv.data[i];
+            if (trace.showlegend === false)
+                continue;
+            indices.push(i);
+            if (!activeTrace) {
+                if (mode === 'hide')
+                    updates.visible.push(true);
+                else
+                    updates.opacity.push(trace._origOpacity ?? 1);
             }
-            if (soloMode === 'hide')
-                return { ...trace, visible: 'legendonly' };
-            if (fadeOpacity !== undefined)
-                return { ...trace, opacity: fadeOpacity };
-            const line = 'line' in trace ? trace.line : undefined;
-            const color = typeof line === 'object' && line && 'color' in line
-                ? line.color
-                : undefined;
-            if (!color || !color.startsWith('#'))
-                return { ...trace, opacity: 0.3 };
-            return { ...trace, line: { ...line, color: fadeColor(color) } };
-        });
-    }, [data, highlight, activeTrace, disableLegendHover, disableSoloTrace, soloMode, fadeOpacity]);
+            else {
+                const isActive = trace.name === activeTrace;
+                if (mode === 'hide') {
+                    updates.visible.push(isActive ? true : 'legendonly');
+                }
+                else {
+                    updates.opacity.push(isActive ? 1 : (fop ?? 0.3));
+                }
+            }
+        }
+        // Apply fade/solo to regular traces in a single restyle call
+        if (indices.length > 0) {
+            // In 'fade' mode, all traces remain visible — pin the current y-axis
+            // range so a concurrent linked-trace restyle can't trigger autorange
+            // and shift the plot area. In 'hide' mode, traces become legendonly
+            // and we want autorange to recompute for the now-smaller visible set.
+            const layoutUpdate = {};
+            if (mode === 'fade') {
+                const yaxisRange = plotDiv._fullLayout?.yaxis?.range?.slice();
+                const xaxisRange = plotDiv._fullLayout?.xaxis?.range?.slice();
+                if (yaxisRange) {
+                    layoutUpdate['yaxis.range'] = yaxisRange;
+                    layoutUpdate['yaxis.autorange'] = false;
+                }
+                if (xaxisRange) {
+                    layoutUpdate['xaxis.range'] = xaxisRange;
+                    layoutUpdate['xaxis.autorange'] = false;
+                }
+            }
+            else {
+                // Force yaxis re-autorange in case a prior 'fade' update pinned it off.
+                // xaxis is typically categorical / ticktext — leave it alone.
+                layoutUpdate['yaxis.autorange'] = true;
+            }
+            P.update(plotDiv, updates, layoutUpdate, indices);
+        }
+    }, [activeTrace, highlight, disableLegendHover, disableSoloTrace]);
     // Suppress native hover when customHover is active
     const finalData = useMemo(() => {
         if (!customHover)
@@ -345,7 +391,11 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     // and hover dismiss have consistent semantics. Includes clicks on the plot's
     // own background as well as the surrounding page.
     useEffect(() => {
-        if (disableSoloTrace || disableSoloDismiss)
+        if (disableSoloDismiss)
+            return;
+        // Even with disableSoloTrace, the caller may still be tracking pin state
+        // via onActiveTraceChange and will want outside-click to unpin.
+        if (disableSoloTrace && !onActiveTraceChange)
             return;
         const handler = (e) => {
             const target = e.target;
@@ -371,7 +421,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             document.removeEventListener('mouseup', handler);
             document.removeEventListener('touchend', handler);
         };
-    }, [disableSoloTrace, disableSoloDismiss, resetSolo, userOnResetSolo]);
+    }, [disableSoloTrace, disableSoloDismiss, onActiveTraceChange, resetSolo, userOnResetSolo]);
     const providerLoader = usePlotlyLoader();
     const loadPlotly = useMemo(() => {
         if (typeof plotlyProp === 'function')
@@ -426,10 +476,26 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         const linked = fn(activeData, data);
         if (linked.length === 0)
             return;
-        // Load Plotly and restyle just the linked trace indices
+        // Load Plotly and restyle just the linked trace indices. In 'fade' mode
+        // pin the axes so Plotly doesn't re-autorange on y-data changes; in 'hide'
+        // mode let autorange recompute for the now-smaller visible set.
         loadPlotly?.().then(P => {
             if (!plotDivRef.current)
                 return;
+            const plotDiv = plotDivRef.current;
+            const layoutUpdate = {};
+            if (soloModeRef.current === 'fade') {
+                const yR = plotDiv._fullLayout?.yaxis?.range?.slice();
+                const xR = plotDiv._fullLayout?.xaxis?.range?.slice();
+                if (yR) {
+                    layoutUpdate['yaxis.range'] = yR;
+                    layoutUpdate['yaxis.autorange'] = false;
+                }
+                if (xR) {
+                    layoutUpdate['xaxis.range'] = xR;
+                    layoutUpdate['xaxis.autorange'] = false;
+                }
+            }
             const baseCount = finalData.length;
             for (let i = 0; i < linked.length; i++) {
                 const traceIdx = baseCount + i;
@@ -437,10 +503,9 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 const update = {};
                 for (const key of Object.keys(trace)) {
                     const val = trace[key];
-                    // Plotly.restyle expects arrays for per-trace values
                     update[key] = Array.isArray(val) ? [val] : val;
                 }
-                P.restyle(plotDivRef.current, update, [traceIdx]);
+                P.update(plotDivRef.current, update, layoutUpdate, [traceIdx]);
             }
         });
     }, [activeTrace, data, finalData.length, loadPlotly]);
