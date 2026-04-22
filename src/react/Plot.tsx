@@ -92,6 +92,11 @@ export interface PlotProps {
   /** Fires when user interaction would change the solo value. In controlled
    *  mode, pass the new value back via `soloTrace` to complete the update. */
   onSoloTraceChange?: (name: string | null) => void
+  /** External active-trace signal (typically another plot's local active). Fills
+   *  in the visual brush (fade + bold + linked traces) when there's no local
+   *  hover/pin, enabling cross-plot hover brushing. `onActiveTraceChange` still
+   *  fires only for local activity. */
+  externalActiveTrace?: string | null
   /** Called when solo/pin is reset (background click, double-click). For consumers
    *  with external solo state (custom legends). */
   onResetSolo?: () => void
@@ -175,6 +180,7 @@ export function Plot({
   onHoverTraceChange,
   soloTrace: soloTraceProp,
   onSoloTraceChange,
+  externalActiveTrace,
   onResetSolo: userOnResetSolo,
   deferAutoMargin,
   fadeOpacity,
@@ -212,13 +218,20 @@ export function Plot({
 
   const { handlers: dragReorderHandlers, isDragging } = useLegendDragReorder(ref, names, onTraceReorder)
   const { hoverTrace, handlers: legendHandlers } = useLegendHover(ref, names)
-  const { activeTrace, soloTrace, previewTrace, onLegendClick, onLegendDoubleClick, resetSolo } = useSoloTrace(names, hoverTrace, {
+  const { activeTrace: localActiveTrace, soloTrace: localSoloTrace, previewTrace, onLegendClick, onLegendDoubleClick, resetSolo } = useSoloTrace(names, hoverTrace, {
     controlledSolo: soloTraceProp,
     onControlledSoloChange: onSoloTraceChange,
   })
 
-  // Expose highlight state to consumers
-  useEffect(() => { onActiveTraceChange?.(activeTrace) }, [activeTrace, onActiveTraceChange])
+  // Effective active trace for visuals: if there's no local hover/pin, fall
+  // back to an external cross-plot signal (for bidirectional hover brushing).
+  // soloTrace (pin) is NOT extended — bold follows only real pins, not remote
+  // hovers. Remote pins already flow through `soloTrace` controlled prop.
+  const activeTrace = localActiveTrace ?? externalActiveTrace ?? null
+  const soloTrace = localSoloTrace
+
+  // Expose LOCAL activity to consumers; externalActiveTrace comes from them.
+  useEffect(() => { onActiveTraceChange?.(localActiveTrace) }, [localActiveTrace, onActiveTraceChange])
   useEffect(() => { onHoverTraceChange?.(hoverTrace) }, [hoverTrace, onHoverTraceChange])
 
   const providerConfig = usePlotlyConfig()
