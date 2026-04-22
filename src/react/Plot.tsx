@@ -85,6 +85,13 @@ export interface PlotProps {
   onActiveTraceChange?: (name: string | null) => void
   /** Called when the hovered legend trace changes (transient). null = not hovering. */
   onHoverTraceChange?: (name: string | null) => void
+  /** Controlled solo/pin. When provided (incl. `null`), pltly's internal solo
+   *  state is ignored; the parent owns it. Pair with `onSoloTraceChange`.
+   *  Useful for sharing a pin across multiple plots (bidirectional brushing). */
+  soloTrace?: string | null
+  /** Fires when user interaction would change the solo value. In controlled
+   *  mode, pass the new value back via `soloTrace` to complete the update. */
+  onSoloTraceChange?: (name: string | null) => void
   /** Called when solo/pin is reset (background click, double-click). For consumers
    *  with external solo state (custom legends). */
   onResetSolo?: () => void
@@ -166,6 +173,8 @@ export function Plot({
   onTraceReorder,
   onActiveTraceChange,
   onHoverTraceChange,
+  soloTrace: soloTraceProp,
+  onSoloTraceChange,
   onResetSolo: userOnResetSolo,
   deferAutoMargin,
   fadeOpacity,
@@ -203,7 +212,10 @@ export function Plot({
 
   const { handlers: dragReorderHandlers, isDragging } = useLegendDragReorder(ref, names, onTraceReorder)
   const { hoverTrace, handlers: legendHandlers } = useLegendHover(ref, names)
-  const { activeTrace, soloTrace, previewTrace, onLegendClick, onLegendDoubleClick, resetSolo } = useSoloTrace(names, hoverTrace)
+  const { activeTrace, soloTrace, previewTrace, onLegendClick, onLegendDoubleClick, resetSolo } = useSoloTrace(names, hoverTrace, {
+    controlledSolo: soloTraceProp,
+    onControlledSoloChange: onSoloTraceChange,
+  })
 
   // Expose highlight state to consumers
   useEffect(() => { onActiveTraceChange?.(activeTrace) }, [activeTrace, onActiveTraceChange])

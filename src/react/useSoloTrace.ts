@@ -19,6 +19,16 @@ export interface LegendClickEvent {
 export function useSoloTrace(
   traceNames: string[],
   hoverTrace?: string | null,
+  options?: {
+    /** Controlled solo value. When provided (even as `null`), internal solo
+     *  state is ignored and all reads flow through this prop. Pass `undefined`
+     *  for uncontrolled. */
+    controlledSolo?: string | null
+    /** Fires when a user interaction would change the solo value. Required with
+     *  controlled `controlledSolo` — the consumer must update their state from
+     *  this callback and pass the new value back via `controlledSolo`. */
+    onControlledSoloChange?: (next: string | null) => void
+  },
 ): {
   soloTrace: string | null
   activeTrace: string | null
@@ -28,7 +38,11 @@ export function useSoloTrace(
   onLegendDoubleClick: () => boolean
   resetSolo: () => void
 } {
-  const [soloTrace, setSoloTrace] = useState<string | null>(null)
+  const isControlled = options?.controlledSolo !== undefined
+  const onControlledSoloChange = options?.onControlledSoloChange
+  const [internalSolo, setInternalSolo] = useState<string | null>(null)
+  const soloTrace = isControlled ? (options!.controlledSolo ?? null) : internalSolo
+
   // Track which trace was just un-soloed, to suppress its hover until mouse moves away
   const [unsoloedTrace, setUnsoloedTrace] = useState<string | null>(null)
   const soloTraceRef = useRef(soloTrace)
@@ -44,23 +58,28 @@ export function useSoloTrace(
   // Clear stale state when the referenced name disappears from traceNames
   // (e.g. plot structure changed so the pinned/suppressed trace no longer exists)
   useEffect(() => {
-    if (soloTrace && !traceNames.includes(soloTrace)) setSoloTrace(null)
+    if (!isControlled && internalSolo && !traceNames.includes(internalSolo)) setInternalSolo(null)
     if (unsoloedTrace && !traceNames.includes(unsoloedTrace)) setUnsoloedTrace(null)
-  }, [traceNames, soloTrace, unsoloedTrace])
+  }, [traceNames, isControlled, internalSolo, unsoloedTrace])
+
+  const setSolo = useCallback((next: string | null) => {
+    if (isControlled) onControlledSoloChange?.(next)
+    else setInternalSolo(next)
+  }, [isControlled, onControlledSoloChange])
 
   const onLegendClick = useCallback((event: LegendClickEvent) => {
     const clickedName = event.data[event.curveNumber]?.name
     if (!clickedName || !traceNames.includes(clickedName)) return false
     const isUnsolo = soloTraceRef.current === clickedName
-    setSoloTrace(isUnsolo ? null : clickedName)
+    setSolo(isUnsolo ? null : clickedName)
     setUnsoloedTrace(isUnsolo ? clickedName : null)
     return false // prevent default Plotly legend click behavior
-  }, [traceNames])
+  }, [traceNames, setSolo])
 
   const resetSolo = useCallback(() => {
     setUnsoloedTrace(soloTraceRef.current)
-    setSoloTrace(null)
-  }, [])
+    setSolo(null)
+  }, [setSolo])
 
   const onLegendDoubleClick = useCallback(() => {
     resetSolo()
