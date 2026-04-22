@@ -357,18 +357,26 @@ export function Plot({
     }
     // Apply fade/solo to regular traces in a single restyle call
     if (indices.length > 0) {
-      // Snapshot current axis ranges so Plotly.restyle doesn't re-autorange
-      // them (which shifts the plot area when the linked trace's y changes).
-      const yaxisRange = plotDiv._fullLayout?.yaxis?.range?.slice()
-      const xaxisRange = plotDiv._fullLayout?.xaxis?.range?.slice()
+      // In 'fade' mode, all traces remain visible — pin the current y-axis
+      // range so a concurrent linked-trace restyle can't trigger autorange
+      // and shift the plot area. In 'hide' mode, traces become legendonly
+      // and we want autorange to recompute for the now-smaller visible set.
       const layoutUpdate: any = {}
-      if (yaxisRange) {
-        layoutUpdate['yaxis.range'] = yaxisRange
-        layoutUpdate['yaxis.autorange'] = false
-      }
-      if (xaxisRange) {
-        layoutUpdate['xaxis.range'] = xaxisRange
-        layoutUpdate['xaxis.autorange'] = false
+      if (mode === 'fade') {
+        const yaxisRange = plotDiv._fullLayout?.yaxis?.range?.slice()
+        const xaxisRange = plotDiv._fullLayout?.xaxis?.range?.slice()
+        if (yaxisRange) {
+          layoutUpdate['yaxis.range'] = yaxisRange
+          layoutUpdate['yaxis.autorange'] = false
+        }
+        if (xaxisRange) {
+          layoutUpdate['xaxis.range'] = xaxisRange
+          layoutUpdate['xaxis.autorange'] = false
+        }
+      } else {
+        // Force yaxis re-autorange in case a prior 'fade' update pinned it off.
+        // xaxis is typically categorical / ticktext — leave it alone.
+        layoutUpdate['yaxis.autorange'] = true
       }
       P.update(plotDiv, updates, layoutUpdate, indices)
     }
@@ -578,16 +586,19 @@ export function Plot({
     const linked = fn(activeData as Data | null, data)
     if (linked.length === 0) return
 
-    // Load Plotly and restyle just the linked trace indices, preserving
-    // current axis ranges so Plotly doesn't re-autorange when y-data changes.
+    // Load Plotly and restyle just the linked trace indices. In 'fade' mode
+    // pin the axes so Plotly doesn't re-autorange on y-data changes; in 'hide'
+    // mode let autorange recompute for the now-smaller visible set.
     loadPlotly?.().then(P => {
       if (!plotDivRef.current) return
       const plotDiv = plotDivRef.current as any
-      const yR = plotDiv._fullLayout?.yaxis?.range?.slice()
-      const xR = plotDiv._fullLayout?.xaxis?.range?.slice()
       const layoutUpdate: any = {}
-      if (yR) { layoutUpdate['yaxis.range'] = yR; layoutUpdate['yaxis.autorange'] = false }
-      if (xR) { layoutUpdate['xaxis.range'] = xR; layoutUpdate['xaxis.autorange'] = false }
+      if (soloModeRef.current === 'fade') {
+        const yR = plotDiv._fullLayout?.yaxis?.range?.slice()
+        const xR = plotDiv._fullLayout?.xaxis?.range?.slice()
+        if (yR) { layoutUpdate['yaxis.range'] = yR; layoutUpdate['yaxis.autorange'] = false }
+        if (xR) { layoutUpdate['xaxis.range'] = xR; layoutUpdate['xaxis.autorange'] = false }
+      }
       const baseCount = finalData.length
       for (let i = 0; i < linked.length; i++) {
         const traceIdx = baseCount + i
