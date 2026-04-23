@@ -310,16 +310,22 @@ export function Plot({
   useEffect(applyAxisFade, [applyAxisFade])
 
   const mergedLayout = useMemo<Partial<Layout>>(() => {
-    const base: Partial<Layout> = {}
-    if (!disableTheme) Object.assign(base, themedLayout(theme))
-    if (!disableMobileFix) Object.assign(base, autoMobileLayout())
-    const merged = { ...base, ...userLayout }
-    // Deep-merge axis objects so user xaxis/yaxis don't clobber themed gridcolor etc.
-    for (const key of ['xaxis', 'yaxis', 'xaxis2', 'yaxis2'] as const) {
-      if (base[key] && userLayout?.[key]) {
-        ;(merged as any)[key] = { ...base[key], ...userLayout[key] }
+    // Layer order: theme → mobile-safe → user, deep-merging axis objects at
+    // each step so e.g. mobile's `xaxis: { fixedrange: true }` doesn't clobber
+    // theme's `xaxis: { gridcolor, linecolor, zerolinecolor }`.
+    const themed = disableTheme ? {} : themedLayout(theme)
+    const mobile = disableMobileFix ? {} : autoMobileLayout()
+    const AXIS_KEYS = ['xaxis', 'yaxis', 'xaxis2', 'yaxis2'] as const
+    const mergeLayer = (a: Partial<Layout>, b: Partial<Layout>): Partial<Layout> => {
+      const out: any = { ...a, ...b }
+      for (const k of AXIS_KEYS) {
+        if ((a as any)[k] && (b as any)[k]) {
+          out[k] = { ...(a as any)[k], ...(b as any)[k] }
+        }
       }
+      return out
     }
+    const merged = mergeLayer(mergeLayer(themed, mobile), userLayout ?? {})
     if (customHover) merged.hovermode = 'x'
     return merged
   }, [disableTheme, disableMobileFix, theme, userLayout, customHover])

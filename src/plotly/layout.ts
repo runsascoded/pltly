@@ -128,6 +128,7 @@ export function createLayout(options: CreateLayoutOptions = {}): Partial<Layout>
       title: { text: xAxisTitle },
       gridcolor: gridColor,
       linecolor: gridColor,
+      zerolinecolor: gridColor,
       showspikes: true,
       spikemode: 'across' as const,
       spikethickness: 1,
@@ -137,6 +138,7 @@ export function createLayout(options: CreateLayoutOptions = {}): Partial<Layout>
       title: { text: yAxisTitle },
       gridcolor: gridColor,
       linecolor: gridColor,
+      zerolinecolor: gridColor,
       fixedrange: true,
     },
     ...(yAxis2Title ? {
@@ -147,6 +149,7 @@ export function createLayout(options: CreateLayoutOptions = {}): Partial<Layout>
         side: yAxis2Side,
         gridcolor: gridColor,
         linecolor: gridColor,
+        zerolinecolor: gridColor,
         fixedrange: true,
       },
     } : {}),
