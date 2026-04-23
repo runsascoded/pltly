@@ -356,22 +356,24 @@ export function Plot({
   // Apply opacity/visibility changes via Plotly.restyle instead of mutating
   // trace data. This avoids the React render → Plotly.react cycle on every
   // hover, making legend interaction instant.
-  const prevActiveRef = useRef<string | null>(null)
   const soloModeRef = useRef(soloMode)
   soloModeRef.current = soloMode
   const fadeOpacityRef = useRef(fadeOpacity)
   fadeOpacityRef.current = fadeOpacity
+  const activeTraceRef = useRef(activeTrace)
+  activeTraceRef.current = activeTrace
 
-  useEffect(() => {
+  /** Reapply fade/solo visibility to the current Plotly trace set. Idempotent —
+   *  safe to call on both activeTrace change AND after each `Plotly.react`
+   *  (which resets `visible` flags to defaults on new trace arrays). */
+  const applyFadeSolo = useCallback(() => {
     if (highlight || (disableLegendHover && disableSoloTrace)) return
-    if (activeTrace === prevActiveRef.current) return
-    prevActiveRef.current = activeTrace
-
     const plotDiv = plotDivRef.current as any
     if (!plotDiv?.data || !plotDiv._Plotly) return
     const P = plotDiv._Plotly
     const mode = soloModeRef.current
     const fop = fadeOpacityRef.current
+    const active = activeTraceRef.current
 
     const indices: number[] = []
     const updates: Record<string, any[]> = mode === 'hide'
@@ -382,11 +384,11 @@ export function Plot({
       const trace = plotDiv.data[i]
       if (trace.showlegend === false) continue
       indices.push(i)
-      if (!activeTrace) {
+      if (!active) {
         if (mode === 'hide') updates.visible.push(true)
         else updates.opacity.push((trace as any)._origOpacity ?? 1)
       } else {
-        const isActive = trace.name === activeTrace
+        const isActive = trace.name === active
         if (mode === 'hide') {
           updates.visible.push(isActive ? true : 'legendonly')
         } else {
@@ -394,7 +396,6 @@ export function Plot({
         }
       }
     }
-    // Apply fade/solo to regular traces in a single restyle call
     if (indices.length > 0) {
       // In 'fade' mode, all traces remain visible — pin the current y-axis
       // range so a concurrent linked-trace restyle can't trigger autorange
@@ -413,13 +414,18 @@ export function Plot({
           layoutUpdate['xaxis.autorange'] = false
         }
       } else {
-        // Force yaxis re-autorange in case a prior 'fade' update pinned it off.
-        // xaxis is typically categorical / ticktext — leave it alone.
         layoutUpdate['yaxis.autorange'] = true
       }
       P.update(plotDiv, updates, layoutUpdate, indices)
     }
-  }, [activeTrace, highlight, disableLegendHover, disableSoloTrace])
+  }, [highlight, disableLegendHover, disableSoloTrace])
+
+  const prevActiveRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (activeTrace === prevActiveRef.current) return
+    prevActiveRef.current = activeTrace
+    applyFadeSolo()
+  }, [activeTrace, applyFadeSolo])
 
   // Suppress native hover when customHover is active
   const finalData = useMemo(() => {
@@ -487,11 +493,15 @@ export function Plot({
     raiseActiveTrace()
     applyLegendBold()
     applyAxisFade()
+    // Reapply fade/solo: Plotly.react resets `visible` flags to defaults on
+    // new trace arrays, so if solo was pinned before a data change, we need
+    // to restore `visible: 'legendonly'` / opacity on the fresh traces.
+    applyFadeSolo()
     annotationSetup()
     onAfterPlot?.()
     if (isInit) userOnInit?.()
     else userOnUpdate?.()
-  }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, applyAxisFade, annotationSetup, onAfterPlot, userOnInit, userOnUpdate])
+  }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, applyAxisFade, applyFadeSolo, annotationSetup, onAfterPlot, userOnInit, userOnUpdate])
 
   // Track pltly's own handlers so we can remove only those on re-bind,
   // without wiping Plotly's internal handlers (which live on a separate
