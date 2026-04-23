@@ -546,15 +546,17 @@ export function Plot({
     bind('plotly_afterplot', applyLegendBold)
   }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold])
 
-  // Outside-click dismiss: any document click (or touch) outside legend items /
-  // trace data points resets solo state. Mirrors `usePlotlyHoverDismiss` so solo
-  // and hover dismiss have consistent semantics. Includes clicks on the plot's
-  // own background as well as the surrounding page.
+  // Outside-click dismiss: a click (or touch) inside the plot container but
+  // outside legend items / trace data points / annotations resets solo state.
+  // Scoped to the container so consumer-rendered controls outside the plot
+  // (toggles, dropdowns, buttons) don't accidentally unpin.
   useEffect(() => {
     if (disableSoloDismiss) return
     // Even with disableSoloTrace, the caller may still be tracking pin state
     // via onActiveTraceChange and will want outside-click to unpin.
     if (disableSoloTrace && !onActiveTraceChange) return
+    const container = ref.current
+    if (!container) return
     const handler = (e: Event) => {
       const target = e.target as Element | null
       if (!target) return
@@ -569,13 +571,13 @@ export function Plot({
       resetSolo()
       userOnResetSolo?.()
     }
-    document.addEventListener('mouseup', handler)
-    document.addEventListener('touchend', handler)
+    container.addEventListener('mouseup', handler)
+    container.addEventListener('touchend', handler)
     return () => {
-      document.removeEventListener('mouseup', handler)
-      document.removeEventListener('touchend', handler)
+      container.removeEventListener('mouseup', handler)
+      container.removeEventListener('touchend', handler)
     }
-  }, [disableSoloTrace, disableSoloDismiss, onActiveTraceChange, resetSolo, userOnResetSolo])
+  }, [ref, disableSoloTrace, disableSoloDismiss, onActiveTraceChange, resetSolo, userOnResetSolo])
 
   const providerLoader = usePlotlyLoader()
 
