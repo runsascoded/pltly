@@ -34,10 +34,12 @@ export function themedLayout(theme: PlotTheme): Partial<Layout> {
     xaxis: {
       gridcolor: theme.grid,
       linecolor: theme.grid,
+      zerolinecolor: theme.grid,
     },
     yaxis: {
       gridcolor: theme.grid,
       linecolor: theme.grid,
+      zerolinecolor: theme.grid,
     },
   }
 }
