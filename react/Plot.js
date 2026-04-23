@@ -191,23 +191,25 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     // Apply opacity/visibility changes via Plotly.restyle instead of mutating
     // trace data. This avoids the React render → Plotly.react cycle on every
     // hover, making legend interaction instant.
-    const prevActiveRef = useRef(null);
     const soloModeRef = useRef(soloMode);
     soloModeRef.current = soloMode;
     const fadeOpacityRef = useRef(fadeOpacity);
     fadeOpacityRef.current = fadeOpacity;
-    useEffect(() => {
+    const activeTraceRef = useRef(activeTrace);
+    activeTraceRef.current = activeTrace;
+    /** Reapply fade/solo visibility to the current Plotly trace set. Idempotent —
+     *  safe to call on both activeTrace change AND after each `Plotly.react`
+     *  (which resets `visible` flags to defaults on new trace arrays). */
+    const applyFadeSolo = useCallback(() => {
         if (highlight || (disableLegendHover && disableSoloTrace))
             return;
-        if (activeTrace === prevActiveRef.current)
-            return;
-        prevActiveRef.current = activeTrace;
         const plotDiv = plotDivRef.current;
         if (!plotDiv?.data || !plotDiv._Plotly)
             return;
         const P = plotDiv._Plotly;
         const mode = soloModeRef.current;
         const fop = fadeOpacityRef.current;
+        const active = activeTraceRef.current;
         const indices = [];
         const updates = mode === 'hide'
             ? { visible: [] }
@@ -217,14 +219,14 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             if (trace.showlegend === false)
                 continue;
             indices.push(i);
-            if (!activeTrace) {
+            if (!active) {
                 if (mode === 'hide')
                     updates.visible.push(true);
                 else
                     updates.opacity.push(trace._origOpacity ?? 1);
             }
             else {
-                const isActive = trace.name === activeTrace;
+                const isActive = trace.name === active;
                 if (mode === 'hide') {
                     updates.visible.push(isActive ? true : 'legendonly');
                 }
@@ -233,7 +235,6 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 }
             }
         }
-        // Apply fade/solo to regular traces in a single restyle call
         if (indices.length > 0) {
             // In 'fade' mode, all traces remain visible — pin the current y-axis
             // range so a concurrent linked-trace restyle can't trigger autorange
@@ -253,13 +254,18 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 }
             }
             else {
-                // Force yaxis re-autorange in case a prior 'fade' update pinned it off.
-                // xaxis is typically categorical / ticktext — leave it alone.
                 layoutUpdate['yaxis.autorange'] = true;
             }
             P.update(plotDiv, updates, layoutUpdate, indices);
         }
-    }, [activeTrace, highlight, disableLegendHover, disableSoloTrace]);
+    }, [highlight, disableLegendHover, disableSoloTrace]);
+    const prevActiveRef = useRef(null);
+    useEffect(() => {
+        if (activeTrace === prevActiveRef.current)
+            return;
+        prevActiveRef.current = activeTrace;
+        applyFadeSolo();
+    }, [activeTrace, applyFadeSolo]);
     // Suppress native hover when customHover is active
     const finalData = useMemo(() => {
         if (!customHover)
@@ -331,13 +337,17 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         raiseActiveTrace();
         applyLegendBold();
         applyAxisFade();
+        // Reapply fade/solo: Plotly.react resets `visible` flags to defaults on
+        // new trace arrays, so if solo was pinned before a data change, we need
+        // to restore `visible: 'legendonly'` / opacity on the fresh traces.
+        applyFadeSolo();
         annotationSetup();
         onAfterPlot?.();
         if (isInit)
             userOnInit?.();
         else
             userOnUpdate?.();
-    }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, applyAxisFade, annotationSetup, onAfterPlot, userOnInit, userOnUpdate]);
+    }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, applyAxisFade, applyFadeSolo, annotationSetup, onAfterPlot, userOnInit, userOnUpdate]);
     // Track pltly's own handlers so we can remove only those on re-bind,
     // without wiping Plotly's internal handlers (which live on a separate
     // emitter) or any user-added handlers outside pltly.
@@ -394,16 +404,19 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         // that recreate legend SVG after applyLegendBold already ran)
         bind('plotly_afterplot', applyLegendBold);
     }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold]);
-    // Outside-click dismiss: any document click (or touch) outside legend items /
-    // trace data points resets solo state. Mirrors `usePlotlyHoverDismiss` so solo
-    // and hover dismiss have consistent semantics. Includes clicks on the plot's
-    // own background as well as the surrounding page.
+    // Outside-click dismiss: a click (or touch) inside the plot container but
+    // outside legend items / trace data points / annotations resets solo state.
+    // Scoped to the container so consumer-rendered controls outside the plot
+    // (toggles, dropdowns, buttons) don't accidentally unpin.
     useEffect(() => {
         if (disableSoloDismiss)
             return;
         // Even with disableSoloTrace, the caller may still be tracking pin state
         // via onActiveTraceChange and will want outside-click to unpin.
         if (disableSoloTrace && !onActiveTraceChange)
+            return;
+        const container = ref.current;
+        if (!container)
             return;
         const handler = (e) => {
             const target = e.target;
@@ -423,13 +436,13 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             resetSolo();
             userOnResetSolo?.();
         };
-        document.addEventListener('mouseup', handler);
-        document.addEventListener('touchend', handler);
+        container.addEventListener('mouseup', handler);
+        container.addEventListener('touchend', handler);
         return () => {
-            document.removeEventListener('mouseup', handler);
-            document.removeEventListener('touchend', handler);
+            container.removeEventListener('mouseup', handler);
+            container.removeEventListener('touchend', handler);
         };
-    }, [disableSoloTrace, disableSoloDismiss, onActiveTraceChange, resetSolo, userOnResetSolo]);
+    }, [ref, disableSoloTrace, disableSoloDismiss, onActiveTraceChange, resetSolo, userOnResetSolo]);
     const providerLoader = usePlotlyLoader();
     const loadPlotly = useMemo(() => {
         if (typeof plotlyProp === 'function')
