@@ -144,19 +144,22 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     }, [ref, fadeInactiveAxis, activeTrace, highlight, data]);
     useEffect(applyAxisFade, [applyAxisFade]);
     const mergedLayout = useMemo(() => {
-        const base = {};
-        if (!disableTheme)
-            Object.assign(base, themedLayout(theme));
-        if (!disableMobileFix)
-            Object.assign(base, autoMobileLayout());
-        const merged = { ...base, ...userLayout };
-        // Deep-merge axis objects so user xaxis/yaxis don't clobber themed gridcolor etc.
-        for (const key of ['xaxis', 'yaxis', 'xaxis2', 'yaxis2']) {
-            if (base[key] && userLayout?.[key]) {
-                ;
-                merged[key] = { ...base[key], ...userLayout[key] };
+        // Layer order: theme → mobile-safe → user, deep-merging axis objects at
+        // each step so e.g. mobile's `xaxis: { fixedrange: true }` doesn't clobber
+        // theme's `xaxis: { gridcolor, linecolor, zerolinecolor }`.
+        const themed = disableTheme ? {} : themedLayout(theme);
+        const mobile = disableMobileFix ? {} : autoMobileLayout();
+        const AXIS_KEYS = ['xaxis', 'yaxis', 'xaxis2', 'yaxis2'];
+        const mergeLayer = (a, b) => {
+            const out = { ...a, ...b };
+            for (const k of AXIS_KEYS) {
+                if (a[k] && b[k]) {
+                    out[k] = { ...a[k], ...b[k] };
+                }
             }
-        }
+            return out;
+        };
+        const merged = mergeLayer(mergeLayer(themed, mobile), userLayout ?? {});
         if (customHover)
             merged.hovermode = 'x';
         return merged;

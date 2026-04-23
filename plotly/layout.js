@@ -83,6 +83,7 @@ export function createLayout(options = {}) {
             title: { text: xAxisTitle },
             gridcolor: gridColor,
             linecolor: gridColor,
+            zerolinecolor: gridColor,
             showspikes: true,
             spikemode: 'across',
             spikethickness: 1,
@@ -92,6 +93,7 @@ export function createLayout(options = {}) {
             title: { text: yAxisTitle },
             gridcolor: gridColor,
             linecolor: gridColor,
+            zerolinecolor: gridColor,
             fixedrange: true,
         },
         ...(yAxis2Title ? {
@@ -102,6 +104,7 @@ export function createLayout(options = {}) {
                 side: yAxis2Side,
                 gridcolor: gridColor,
                 linecolor: gridColor,
+                zerolinecolor: gridColor,
                 fixedrange: true,
             },
         } : {}),

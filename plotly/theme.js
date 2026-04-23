@@ -22,10 +22,12 @@ export function themedLayout(theme) {
         xaxis: {
             gridcolor: theme.grid,
             linecolor: theme.grid,
+            zerolinecolor: theme.grid,
         },
         yaxis: {
             gridcolor: theme.grid,
             linecolor: theme.grid,
+            zerolinecolor: theme.grid,
         },
     };
 }
