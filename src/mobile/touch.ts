@@ -28,12 +28,16 @@ export function isTouchDevice(): boolean {
   return typeof window !== 'undefined' && !window.matchMedia('(hover: hover)').matches
 }
 
-/** Conditionally apply mobile-safe layout on touch devices */
-export function autoMobileLayout(): Partial<Layout> {
-  return isTouchDevice() ? mobileSafeLayout() : {}
+/** Conditionally apply mobile-safe layout on touch devices.
+ *  Pass `isTouch` from a reactive source (e.g. `useMatchMedia('(hover: hover)')`)
+ *  to follow live changes; defaults to a one-shot `isTouchDevice()` check. */
+export function autoMobileLayout(isTouch: boolean = isTouchDevice()): Partial<Layout> {
+  return isTouch ? mobileSafeLayout() : {}
 }
 
-/** Conditionally apply mobile-safe config on touch devices */
-export function autoMobileConfig(): Partial<Config> {
-  return isTouchDevice() ? mobileSafeConfig() : {}
+/** Conditionally apply mobile-safe config on touch devices.
+ *  Pass `isTouch` from a reactive source (e.g. `useMatchMedia('(hover: hover)')`)
+ *  to follow live changes; defaults to a one-shot `isTouchDevice()` check. */
+export function autoMobileConfig(isTouch: boolean = isTouchDevice()): Partial<Config> {
+  return isTouch ? mobileSafeConfig() : {}
 }

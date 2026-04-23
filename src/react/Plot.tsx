@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import type { Data, Layout, Config, PlotRelayoutEvent } from 'plotly.js'
 import { useContainerWidth } from './useContainerWidth'
 import { useTheme } from './useTheme'
+import { useMatchMedia } from './useMatchMedia'
 import { useLegendHover } from './useLegendHover'
 import { useSoloTrace } from './useSoloTrace'
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss'
@@ -198,6 +199,10 @@ export function Plot({
   const initializedRef = useRef(false)
   const annotationClickRef = useRef(false)
   const { theme } = useTheme()
+  // Reactive touch detection: re-evaluate when `(hover: hover)` flips (e.g.
+  // toggling Chrome DevTools' mobile mode), so mobile-safe overrides follow
+  // live UA changes instead of being captured once at mount.
+  const isTouch = !useMatchMedia('(hover: hover)')
   const hoverDismiss = usePlotlyHoverDismiss(ref)
   const { setup: annotationSetup, cleanup: annotationCleanup } = useAnnotationEvents(ref, plotDivRef, {
     onClickAnnotation: onClickAnnotation ? (e) => {
@@ -314,7 +319,7 @@ export function Plot({
     // each step so e.g. mobile's `xaxis: { fixedrange: true }` doesn't clobber
     // theme's `xaxis: { gridcolor, linecolor, zerolinecolor }`.
     const themed = disableTheme ? {} : themedLayout(theme)
-    const mobile = disableMobileFix ? {} : autoMobileLayout()
+    const mobile = disableMobileFix ? {} : autoMobileLayout(isTouch)
     const AXIS_KEYS = ['xaxis', 'yaxis', 'xaxis2', 'yaxis2'] as const
     const mergeLayer = (a: Partial<Layout>, b: Partial<Layout>): Partial<Layout> => {
       const out: any = { ...a, ...b }
@@ -328,17 +333,17 @@ export function Plot({
     const merged = mergeLayer(mergeLayer(themed, mobile), userLayout ?? {})
     if (customHover) merged.hovermode = 'x'
     return merged
-  }, [disableTheme, disableMobileFix, theme, userLayout, customHover])
+  }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch])
 
   const mergedConfig = useMemo<Partial<Config>>(() => {
     const base: Partial<Config> = { responsive: true, displayModeBar: false }
-    if (!disableMobileFix) Object.assign(base, autoMobileConfig())
+    if (!disableMobileFix) Object.assign(base, autoMobileConfig(isTouch))
     const merged: any = { ...base, ...userConfig }
     // deferAutoMargin: prop overrides provider, provider overrides default (off)
     const dam = deferAutoMargin ?? providerConfig.deferAutoMargin
     if (dam !== undefined) merged.deferAutoMargin = dam
     return merged as Partial<Config>
-  }, [disableMobileFix, userConfig, deferAutoMargin, providerConfig.deferAutoMargin])
+  }, [disableMobileFix, userConfig, deferAutoMargin, providerConfig.deferAutoMargin, isTouch])
 
   // Trace data passes through without fade styling — fading is applied via
   // Plotly.restyle (below) for instant hover/pin without Plotly.react overhead.
