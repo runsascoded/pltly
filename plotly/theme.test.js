@@ -16,8 +16,8 @@ describe('themedLayout', () => {
         expect(layout.paper_bgcolor).toBe('transparent');
         expect(layout.plot_bgcolor).toBe('transparent');
         expect(layout.font).toEqual({ color: '#e4e4e4' });
-        expect(layout.xaxis).toEqual({ gridcolor: '#3a3a5a', linecolor: '#3a3a5a' });
-        expect(layout.yaxis).toEqual({ gridcolor: '#3a3a5a', linecolor: '#3a3a5a' });
+        expect(layout.xaxis).toEqual({ gridcolor: '#3a3a5a', linecolor: '#3a3a5a', zerolinecolor: '#3a3a5a' });
+        expect(layout.yaxis).toEqual({ gridcolor: '#3a3a5a', linecolor: '#3a3a5a', zerolinecolor: '#3a3a5a' });
     });
     it('applies font color from theme', () => {
         const layout = themedLayout(LIGHT_THEME);
