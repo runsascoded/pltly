@@ -2,6 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useMemo, useEffect, useRef, useCallback } from 'react';
 import { useContainerWidth } from './useContainerWidth';
 import { useTheme } from './useTheme';
+import { useMatchMedia } from './useMatchMedia';
 import { useLegendHover } from './useLegendHover';
 import { useSoloTrace } from './useSoloTrace';
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss';
@@ -37,6 +38,10 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     const initializedRef = useRef(false);
     const annotationClickRef = useRef(false);
     const { theme } = useTheme();
+    // Reactive touch detection: re-evaluate when `(hover: hover)` flips (e.g.
+    // toggling Chrome DevTools' mobile mode), so mobile-safe overrides follow
+    // live UA changes instead of being captured once at mount.
+    const isTouch = !useMatchMedia('(hover: hover)');
     const hoverDismiss = usePlotlyHoverDismiss(ref);
     const { setup: annotationSetup, cleanup: annotationCleanup } = useAnnotationEvents(ref, plotDivRef, {
         onClickAnnotation: onClickAnnotation ? (e) => {
@@ -148,7 +153,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         // each step so e.g. mobile's `xaxis: { fixedrange: true }` doesn't clobber
         // theme's `xaxis: { gridcolor, linecolor, zerolinecolor }`.
         const themed = disableTheme ? {} : themedLayout(theme);
-        const mobile = disableMobileFix ? {} : autoMobileLayout();
+        const mobile = disableMobileFix ? {} : autoMobileLayout(isTouch);
         const AXIS_KEYS = ['xaxis', 'yaxis', 'xaxis2', 'yaxis2'];
         const mergeLayer = (a, b) => {
             const out = { ...a, ...b };
@@ -163,18 +168,18 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         if (customHover)
             merged.hovermode = 'x';
         return merged;
-    }, [disableTheme, disableMobileFix, theme, userLayout, customHover]);
+    }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch]);
     const mergedConfig = useMemo(() => {
         const base = { responsive: true, displayModeBar: false };
         if (!disableMobileFix)
-            Object.assign(base, autoMobileConfig());
+            Object.assign(base, autoMobileConfig(isTouch));
         const merged = { ...base, ...userConfig };
         // deferAutoMargin: prop overrides provider, provider overrides default (off)
         const dam = deferAutoMargin ?? providerConfig.deferAutoMargin;
         if (dam !== undefined)
             merged.deferAutoMargin = dam;
         return merged;
-    }, [disableMobileFix, userConfig, deferAutoMargin, providerConfig.deferAutoMargin]);
+    }, [disableMobileFix, userConfig, deferAutoMargin, providerConfig.deferAutoMargin, isTouch]);
     // Trace data passes through without fade styling — fading is applied via
     // Plotly.restyle (below) for instant hover/pin without Plotly.react overhead.
     const styledData = useMemo(() => {

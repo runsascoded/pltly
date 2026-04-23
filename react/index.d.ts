@@ -8,6 +8,7 @@ export * from './useContainerWidth';
 export * from './useBreakpoints';
 export * from './useLegendHover';
 export * from './useSoloTrace';
+export * from './useMatchMedia';
 export * from './useTraceHighlight';
 export * from './useTheme';
 export * from './usePlotlyHoverDismiss';

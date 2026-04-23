@@ -22,11 +22,15 @@ export function mobileSafeLayout() {
 export function isTouchDevice() {
     return typeof window !== 'undefined' && !window.matchMedia('(hover: hover)').matches;
 }
-/** Conditionally apply mobile-safe layout on touch devices */
-export function autoMobileLayout() {
-    return isTouchDevice() ? mobileSafeLayout() : {};
+/** Conditionally apply mobile-safe layout on touch devices.
+ *  Pass `isTouch` from a reactive source (e.g. `useMatchMedia('(hover: hover)')`)
+ *  to follow live changes; defaults to a one-shot `isTouchDevice()` check. */
+export function autoMobileLayout(isTouch = isTouchDevice()) {
+    return isTouch ? mobileSafeLayout() : {};
 }
-/** Conditionally apply mobile-safe config on touch devices */
-export function autoMobileConfig() {
-    return isTouchDevice() ? mobileSafeConfig() : {};
+/** Conditionally apply mobile-safe config on touch devices.
+ *  Pass `isTouch` from a reactive source (e.g. `useMatchMedia('(hover: hover)')`)
+ *  to follow live changes; defaults to a one-shot `isTouchDevice()` check. */
+export function autoMobileConfig(isTouch = isTouchDevice()) {
+    return isTouch ? mobileSafeConfig() : {};
 }

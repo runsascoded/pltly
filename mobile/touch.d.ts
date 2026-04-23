@@ -13,7 +13,11 @@ export declare function mobileSafeConfig(): Partial<Config>;
 export declare function mobileSafeLayout(): Partial<Layout>;
 /** Detect touch-primary device (no hover capability) */
 export declare function isTouchDevice(): boolean;
-/** Conditionally apply mobile-safe layout on touch devices */
-export declare function autoMobileLayout(): Partial<Layout>;
-/** Conditionally apply mobile-safe config on touch devices */
-export declare function autoMobileConfig(): Partial<Config>;
+/** Conditionally apply mobile-safe layout on touch devices.
+ *  Pass `isTouch` from a reactive source (e.g. `useMatchMedia('(hover: hover)')`)
+ *  to follow live changes; defaults to a one-shot `isTouchDevice()` check. */
+export declare function autoMobileLayout(isTouch?: boolean): Partial<Layout>;
+/** Conditionally apply mobile-safe config on touch devices.
+ *  Pass `isTouch` from a reactive source (e.g. `useMatchMedia('(hover: hover)')`)
+ *  to follow live changes; defaults to a one-shot `isTouchDevice()` check. */
+export declare function autoMobileConfig(isTouch?: boolean): Partial<Config>;
