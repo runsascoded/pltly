@@ -46,7 +46,10 @@ export interface PlotProps {
   disableHoverDismiss?: boolean
   /** Disable solo/pin dismiss on outside click (default: false). When false,
    *  any document-level click outside the plot's legend items / data points
-   *  resets the soloed trace, matching the hover-dismiss behavior. */
+   *  / annotations / `[data-pltly-keep-pin]` regions resets the soloed
+   *  trace, matching the hover-dismiss behavior. Consumers can mark
+   *  controls (toggles, dropdowns, etc.) with `data-pltly-keep-pin` so
+   *  clicks there preserve the pin. */
   disableSoloDismiss?: boolean
   /** External trace highlight state (for custom legends). When provided, disables
       internal legend hover/solo and uses this instead. */
@@ -568,17 +571,15 @@ export function Plot({
     bind('plotly_afterplot', applyLegendBold)
   }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold])
 
-  // Outside-click dismiss: a click (or touch) inside the plot container but
-  // outside legend items / trace data points / annotations resets solo state.
-  // Scoped to the container so consumer-rendered controls outside the plot
-  // (toggles, dropdowns, buttons) don't accidentally unpin.
+  // Outside-click dismiss: any document-level click outside legend items /
+  // trace data points / annotations / `[data-pltly-keep-pin]` regions resets
+  // solo state. Consumers can opt out specific controls by marking them (or
+  // any ancestor) with `data-pltly-keep-pin`.
   useEffect(() => {
     if (disableSoloDismiss) return
     // Even with disableSoloTrace, the caller may still be tracking pin state
     // via onActiveTraceChange and will want outside-click to unpin.
     if (disableSoloTrace && !onActiveTraceChange) return
-    const container = ref.current
-    if (!container) return
     const handler = (e: Event) => {
       const target = e.target as Element | null
       if (!target) return
@@ -590,16 +591,19 @@ export function Plot({
       // Check both DOM (.annotation) and the ref flag — Plotly's drag cover
       // intercepts mouseup so the DOM target may be the cover, not .annotation.
       if (target.closest('.annotation') || annotationClickRef.current) return
+      // Consumer opt-out: any element marked `data-pltly-keep-pin` (or a
+      // descendant) is treated as sticky — clicks there don't dismiss.
+      if (target.closest('[data-pltly-keep-pin]')) return
       resetSolo()
       userOnResetSolo?.()
     }
-    container.addEventListener('mouseup', handler)
-    container.addEventListener('touchend', handler)
+    document.addEventListener('mouseup', handler)
+    document.addEventListener('touchend', handler)
     return () => {
-      container.removeEventListener('mouseup', handler)
-      container.removeEventListener('touchend', handler)
+      document.removeEventListener('mouseup', handler)
+      document.removeEventListener('touchend', handler)
     }
-  }, [ref, disableSoloTrace, disableSoloDismiss, onActiveTraceChange, resetSolo, userOnResetSolo])
+  }, [disableSoloTrace, disableSoloDismiss, onActiveTraceChange, resetSolo, userOnResetSolo])
 
   const providerLoader = usePlotlyLoader()
 
@@ -696,6 +700,7 @@ export function Plot({
     if (!container) return
     const onTouchOutside = (e: TouchEvent) => {
       if (!container.contains(e.target as Node)) {
+        if ((e.target as Element)?.closest?.('[data-pltly-keep-pin]')) return
         customHover.dismiss()
       }
     }
