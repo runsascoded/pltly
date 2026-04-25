@@ -375,31 +375,43 @@ export function Plot({
     const fop = fadeOpacityRef.current
     const active = activeTraceRef.current
 
+    // Group trace indices by their target value, then issue one scalar
+    // `restyle` per (attr, value) group.
+    //
+    // Why not the array form `restyle({opacity: [v0, v1, …]}, [i0, i1, …])`:
+    // for `bar` traces, multi-index multi-value `opacity` updates the
+    // `plotDiv.data[i].opacity` slot but doesn't repaint the SVG bars
+    // (the trace-level opacity attribute on `<g class="trace bars">`
+    // stays at 1). The scalar form `restyle({opacity: 0.3}, [i,…])` does
+    // repaint correctly for the same indices. Splitting by value side-
+    // steps the bug.
     const indices: number[] = []
-    const updates: Record<string, any[]> = mode === 'hide'
-      ? { visible: [] }
-      : { opacity: [] }
-
+    const groups = new Map<unknown, number[]>()
+    const pushGroup = (val: unknown, i: number) => {
+      const arr = groups.get(val)
+      if (arr) arr.push(i); else groups.set(val, [i])
+    }
     for (let i = 0; i < plotDiv.data.length; i++) {
       const trace = plotDiv.data[i]
       if (trace.showlegend === false) continue
       indices.push(i)
       if (!active) {
-        if (mode === 'hide') updates.visible.push(true)
-        else updates.opacity.push((trace as any)._origOpacity ?? 1)
+        if (mode === 'hide') pushGroup(true, i)
+        else pushGroup((trace as any)._origOpacity ?? 1, i)
       } else {
         const isActive = trace.name === active
-        if (mode === 'hide') {
-          updates.visible.push(isActive ? true : 'legendonly')
-        } else {
-          updates.opacity.push(isActive ? 1 : (fop ?? 0.3))
-        }
+        if (mode === 'hide') pushGroup(isActive ? true : 'legendonly', i)
+        else pushGroup(isActive ? 1 : (fop ?? 0.3), i)
       }
     }
     if (indices.length > 0) {
+      const attr = mode === 'hide' ? 'visible' : 'opacity'
+      for (const [value, idxs] of groups) {
+        P.restyle(plotDiv, { [attr]: value }, idxs)
+      }
       // In 'fade' mode, all traces remain visible — pin the current y-axis
       // range so a concurrent linked-trace restyle can't trigger autorange
-      // and shift the plot area. In 'hide' mode, traces become legendonly
+      // and shift the plot area. In 'hide' mode, traces became legendonly
       // and we want autorange to recompute for the now-smaller visible set.
       const layoutUpdate: any = {}
       if (mode === 'fade') {
@@ -416,7 +428,7 @@ export function Plot({
       } else {
         layoutUpdate['yaxis.autorange'] = true
       }
-      P.update(plotDiv, updates, layoutUpdate, indices)
+      if (Object.keys(layoutUpdate).length > 0) P.relayout(plotDiv, layoutUpdate)
     }
   }, [highlight, disableLegendHover, disableSoloTrace])
 
