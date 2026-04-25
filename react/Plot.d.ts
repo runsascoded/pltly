@@ -24,7 +24,10 @@ export interface PlotProps {
     disableHoverDismiss?: boolean;
     /** Disable solo/pin dismiss on outside click (default: false). When false,
      *  any document-level click outside the plot's legend items / data points
-     *  resets the soloed trace, matching the hover-dismiss behavior. */
+     *  / annotations / `[data-pltly-keep-pin]` regions resets the soloed
+     *  trace, matching the hover-dismiss behavior. Consumers can mark
+     *  controls (toggles, dropdowns, etc.) with `data-pltly-keep-pin` so
+     *  clicks there preserve the pin. */
     disableSoloDismiss?: boolean;
     /** External trace highlight state (for custom legends). When provided, disables
         internal legend hover/solo and uses this instead. */

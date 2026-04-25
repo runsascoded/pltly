@@ -1,6 +1,6 @@
 {
   "name": "pltly",
-  "version": "0.1.0-dist.ee4dd04",
+  "version": "0.1.0-dist.ba3e854",
   "description": "Plotly.js toolkit — mobile support, themes, legend interactions, label placement, aggregation",
   "type": "module",
   "main": "./index.js",

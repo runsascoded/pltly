@@ -210,10 +210,25 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         const mode = soloModeRef.current;
         const fop = fadeOpacityRef.current;
         const active = activeTraceRef.current;
+        // Group trace indices by their target value, then issue one scalar
+        // `restyle` per (attr, value) group.
+        //
+        // Why not the array form `restyle({opacity: [v0, v1, …]}, [i0, i1, …])`:
+        // for `bar` traces, multi-index multi-value `opacity` updates the
+        // `plotDiv.data[i].opacity` slot but doesn't repaint the SVG bars
+        // (the trace-level opacity attribute on `<g class="trace bars">`
+        // stays at 1). The scalar form `restyle({opacity: 0.3}, [i,…])` does
+        // repaint correctly for the same indices. Splitting by value side-
+        // steps the bug.
         const indices = [];
-        const updates = mode === 'hide'
-            ? { visible: [] }
-            : { opacity: [] };
+        const groups = new Map();
+        const pushGroup = (val, i) => {
+            const arr = groups.get(val);
+            if (arr)
+                arr.push(i);
+            else
+                groups.set(val, [i]);
+        };
         for (let i = 0; i < plotDiv.data.length; i++) {
             const trace = plotDiv.data[i];
             if (trace.showlegend === false)
@@ -221,24 +236,26 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             indices.push(i);
             if (!active) {
                 if (mode === 'hide')
-                    updates.visible.push(true);
+                    pushGroup(true, i);
                 else
-                    updates.opacity.push(trace._origOpacity ?? 1);
+                    pushGroup(trace._origOpacity ?? 1, i);
             }
             else {
                 const isActive = trace.name === active;
-                if (mode === 'hide') {
-                    updates.visible.push(isActive ? true : 'legendonly');
-                }
-                else {
-                    updates.opacity.push(isActive ? 1 : (fop ?? 0.3));
-                }
+                if (mode === 'hide')
+                    pushGroup(isActive ? true : 'legendonly', i);
+                else
+                    pushGroup(isActive ? 1 : (fop ?? 0.3), i);
             }
         }
         if (indices.length > 0) {
+            const attr = mode === 'hide' ? 'visible' : 'opacity';
+            for (const [value, idxs] of groups) {
+                P.restyle(plotDiv, { [attr]: value }, idxs);
+            }
             // In 'fade' mode, all traces remain visible — pin the current y-axis
             // range so a concurrent linked-trace restyle can't trigger autorange
-            // and shift the plot area. In 'hide' mode, traces become legendonly
+            // and shift the plot area. In 'hide' mode, traces became legendonly
             // and we want autorange to recompute for the now-smaller visible set.
             const layoutUpdate = {};
             if (mode === 'fade') {
@@ -256,7 +273,8 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             else {
                 layoutUpdate['yaxis.autorange'] = true;
             }
-            P.update(plotDiv, updates, layoutUpdate, indices);
+            if (Object.keys(layoutUpdate).length > 0)
+                P.relayout(plotDiv, layoutUpdate);
         }
     }, [highlight, disableLegendHover, disableSoloTrace]);
     const prevActiveRef = useRef(null);
@@ -404,19 +422,16 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         // that recreate legend SVG after applyLegendBold already ran)
         bind('plotly_afterplot', applyLegendBold);
     }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold]);
-    // Outside-click dismiss: a click (or touch) inside the plot container but
-    // outside legend items / trace data points / annotations resets solo state.
-    // Scoped to the container so consumer-rendered controls outside the plot
-    // (toggles, dropdowns, buttons) don't accidentally unpin.
+    // Outside-click dismiss: any document-level click outside legend items /
+    // trace data points / annotations / `[data-pltly-keep-pin]` regions resets
+    // solo state. Consumers can opt out specific controls by marking them (or
+    // any ancestor) with `data-pltly-keep-pin`.
     useEffect(() => {
         if (disableSoloDismiss)
             return;
         // Even with disableSoloTrace, the caller may still be tracking pin state
         // via onActiveTraceChange and will want outside-click to unpin.
         if (disableSoloTrace && !onActiveTraceChange)
-            return;
-        const container = ref.current;
-        if (!container)
             return;
         const handler = (e) => {
             const target = e.target;
@@ -433,16 +448,20 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             // intercepts mouseup so the DOM target may be the cover, not .annotation.
             if (target.closest('.annotation') || annotationClickRef.current)
                 return;
+            // Consumer opt-out: any element marked `data-pltly-keep-pin` (or a
+            // descendant) is treated as sticky — clicks there don't dismiss.
+            if (target.closest('[data-pltly-keep-pin]'))
+                return;
             resetSolo();
             userOnResetSolo?.();
         };
-        container.addEventListener('mouseup', handler);
-        container.addEventListener('touchend', handler);
+        document.addEventListener('mouseup', handler);
+        document.addEventListener('touchend', handler);
         return () => {
-            container.removeEventListener('mouseup', handler);
-            container.removeEventListener('touchend', handler);
+            document.removeEventListener('mouseup', handler);
+            document.removeEventListener('touchend', handler);
         };
-    }, [ref, disableSoloTrace, disableSoloDismiss, onActiveTraceChange, resetSolo, userOnResetSolo]);
+    }, [disableSoloTrace, disableSoloDismiss, onActiveTraceChange, resetSolo, userOnResetSolo]);
     const providerLoader = usePlotlyLoader();
     const loadPlotly = useMemo(() => {
         if (typeof plotlyProp === 'function')
@@ -549,6 +568,8 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             return;
         const onTouchOutside = (e) => {
             if (!container.contains(e.target)) {
+                if (e.target?.closest?.('[data-pltly-keep-pin]'))
+                    return;
                 customHover.dismiss();
             }
         };
