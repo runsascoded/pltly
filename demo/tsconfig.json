@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "paths": {
+      "pltly/react": ["../src/react/index.ts"],
+      "pltly/plotly": ["../src/plotly/index.ts"],
+      "pltly/core": ["../src/core/index.ts"],
+      "pltly/mobile": ["../src/mobile/index.ts"],
+      "pltly": ["../src/index.ts"]
+    }
+  },
+  "include": ["src/**/*", "vite.config.ts"]
+}

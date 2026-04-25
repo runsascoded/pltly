@@ -34,6 +34,10 @@
     "build": "tsc",
     "clean": "rm -rf node_modules/.vite dist",
     "test": "vitest",
+    "demo": "pnpm --dir demo dev",
+    "demo:build": "pnpm --dir demo build",
+    "e2e": "playwright test",
+    "e2e:install": "playwright install chromium",
     "prepublishOnly": "pnpm run clean && pnpm run build"
   },
   "peerDependencies": {
@@ -41,10 +45,14 @@
     "react": ">=17"
   },
   "devDependencies": {
+    "@playwright/test": "^1.59.1",
     "@types/plotly.js": "^3.0.10",
     "@types/react": "^18",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
     "plotly.js": "^2",
     "react": "^18",
+    "react-dom": "^18.3.1",
     "typescript": "^5",
     "vitest": "^2"
   },
