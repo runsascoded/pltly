@@ -34,8 +34,8 @@
     "build": "tsc",
     "clean": "rm -rf node_modules/.vite dist",
     "test": "vitest",
-    "demo": "pnpm --dir demo dev",
-    "demo:build": "pnpm --dir demo build",
+    "demo": "pnpm -C demo dev",
+    "demo:build": "pnpm -C demo build",
     "e2e": "playwright test",
     "e2e:install": "playwright install chromium",
     "prepublishOnly": "pnpm run clean && pnpm run build"
