@@ -19,6 +19,33 @@ const TOUCH_SAFE_STYLE = {
     userSelect: 'none',
     WebkitTapHighlightColor: 'transparent',
 };
+/** Flatten a nested style object (`{ line: { width: 5 } }`) to dot-paths
+ *  (`{ 'line.width': 5 }`) for `Plotly.restyle`. Arrays are leaf values. */
+function flattenStyle(obj, prefix = '') {
+    const out = {};
+    for (const k of Object.keys(obj)) {
+        const v = obj[k];
+        const path = prefix ? `${prefix}.${k}` : k;
+        if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+            Object.assign(out, flattenStyle(v, path));
+        }
+        else {
+            out[path] = v;
+        }
+    }
+    return out;
+}
+/** Read a dot-path on a (possibly nested) trace object. Returns undefined
+ *  if any segment is missing. */
+function readDotPath(obj, path) {
+    let cur = obj;
+    for (const seg of path.split('.')) {
+        if (cur == null)
+            return undefined;
+        cur = cur[seg];
+    }
+    return cur;
+}
 /**
  * Plotly `<Plot>` component that wires together:
  * - Mobile scroll fix (`dragmode: false` + `fixedrange`)
@@ -32,7 +59,7 @@ const TOUCH_SAFE_STYLE = {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, }) {
+export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -197,9 +224,24 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     fadeOpacityRef.current = fadeOpacity;
     const activeTraceRef = useRef(activeTrace);
     activeTraceRef.current = activeTrace;
+    const activeStyleRef = useRef(activeStyle);
+    activeStyleRef.current = activeStyle;
+    const inactiveStyleRef = useRef(inactiveStyle);
+    inactiveStyleRef.current = inactiveStyle;
     /** Reapply fade/solo visibility to the current Plotly trace set. Idempotent —
      *  safe to call on both activeTrace change AND after each `Plotly.react`
-     *  (which resets `visible` flags to defaults on new trace arrays). */
+     *  (which resets `visible` flags to defaults on new trace arrays).
+     *
+     *  In `'hide'` mode this is a single-attr (`visible`) fast path. In `'fade'`
+     *  mode (default), `activeStyle` / `inactiveStyle` callbacks describe per-
+     *  trace attribute overrides; absent `inactiveStyle` defaults to a flat
+     *  `opacity: fadeOpacity ?? 0.3` (preserving today's behavior).
+     *
+     *  Restyles are grouped by (attr, value) and issued as scalar
+     *  `Plotly.restyle({attr: val}, [idxs])` calls — array-form restyles
+     *  don't repaint bar-trace SVGs (see commit history). Originals are
+     *  stashed on the trace object itself (`trace._pltlyOrigs`) so a
+     *  `Plotly.react` data swap (new trace objects) naturally clears them. */
     const applyFadeSolo = useCallback(() => {
         if (highlight || (disableLegendHover && disableSoloTrace))
             return;
@@ -210,68 +252,124 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         const mode = soloModeRef.current;
         const fop = fadeOpacityRef.current;
         const active = activeTraceRef.current;
-        // Group trace indices by their target value, then issue one scalar
-        // `restyle` per (attr, value) group.
-        //
-        // Why not the array form `restyle({opacity: [v0, v1, …]}, [i0, i1, …])`:
-        // for `bar` traces, multi-index multi-value `opacity` updates the
-        // `plotDiv.data[i].opacity` slot but doesn't repaint the SVG bars
-        // (the trace-level opacity attribute on `<g class="trace bars">`
-        // stays at 1). The scalar form `restyle({opacity: 0.3}, [i,…])` does
-        // repaint correctly for the same indices. Splitting by value side-
-        // steps the bug.
-        const indices = [];
-        const groups = new Map();
-        const pushGroup = (val, i) => {
-            const arr = groups.get(val);
-            if (arr)
-                arr.push(i);
+        const aStyle = activeStyleRef.current;
+        const iStyle = inactiveStyleRef.current;
+        // 'hide' mode: single-attr (`visible`) fast path. activeStyle /
+        // inactiveStyle do not apply here.
+        if (mode === 'hide') {
+            const groups = new Map();
+            let any = false;
+            for (let i = 0; i < plotDiv.data.length; i++) {
+                const trace = plotDiv.data[i];
+                if (trace.showlegend === false)
+                    continue;
+                any = true;
+                const value = !active ? true : (trace.name === active ? true : 'legendonly');
+                const arr = groups.get(value);
+                if (arr)
+                    arr.push(i);
+                else
+                    groups.set(value, [i]);
+            }
+            if (any) {
+                for (const [value, idxs] of groups) {
+                    P.restyle(plotDiv, { visible: value }, idxs);
+                }
+                P.relayout(plotDiv, { 'yaxis.autorange': true });
+            }
+            return;
+        }
+        const groupsByAttr = new Map();
+        const targetAttrsByIndex = new Map();
+        const queue = (i, attr, value) => {
+            let byValue = groupsByAttr.get(attr);
+            if (!byValue)
+                groupsByAttr.set(attr, byValue = new Map());
+            const valueKey = JSON.stringify(value ?? null);
+            const existing = byValue.get(valueKey);
+            if (existing)
+                existing.idxs.push(i);
             else
-                groups.set(val, [i]);
+                byValue.set(valueKey, { value, idxs: [i] });
+            let attrs = targetAttrsByIndex.get(i);
+            if (!attrs)
+                targetAttrsByIndex.set(i, attrs = new Set());
+            attrs.add(attr);
         };
         for (let i = 0; i < plotDiv.data.length; i++) {
             const trace = plotDiv.data[i];
             if (trace.showlegend === false)
                 continue;
-            indices.push(i);
+            let style;
             if (!active) {
-                if (mode === 'hide')
-                    pushGroup(true, i);
-                else
-                    pushGroup(trace._origOpacity ?? 1, i);
+                style = null;
             }
             else {
                 const isActive = trace.name === active;
-                if (mode === 'hide')
-                    pushGroup(isActive ? true : 'legendonly', i);
-                else
-                    pushGroup(isActive ? 1 : (fop ?? 0.3), i);
+                style = isActive
+                    ? aStyle?.(trace, i)
+                    : (iStyle ? iStyle(trace, i) : { opacity: fop ?? 0.3 });
+            }
+            if (style) {
+                const flat = flattenStyle(style);
+                for (const [attr, value] of Object.entries(flat)) {
+                    // Save original on first override per (trace, attr) so reset can
+                    // restore precisely. Stored on the trace object itself — when
+                    // `Plotly.react` swaps in new trace objects, the marker is gone
+                    // and bookkeeping starts fresh against the new baseline.
+                    const origs = (trace._pltlyOrigs ?? (trace._pltlyOrigs = {}));
+                    if (!(attr in origs))
+                        origs[attr] = readDotPath(trace, attr) ?? null;
+                    queue(i, attr, value);
+                }
             }
         }
-        if (indices.length > 0) {
-            const attr = mode === 'hide' ? 'visible' : 'opacity';
-            for (const [value, idxs] of groups) {
-                P.restyle(plotDiv, { [attr]: value }, idxs);
+        // Restore attrs that were previously overridden on a trace but aren't
+        // in the new target. Read from the per-trace `_pltlyOrigs` snapshot.
+        for (let i = 0; i < plotDiv.data.length; i++) {
+            const trace = plotDiv.data[i];
+            const origs = trace._pltlyOrigs;
+            if (!origs)
+                continue;
+            const newAttrs = targetAttrsByIndex.get(i);
+            for (const attr of Object.keys(origs)) {
+                if (!newAttrs?.has(attr)) {
+                    queue(i, attr, origs[attr]);
+                    delete origs[attr];
+                }
             }
-            // In 'fade' mode, all traces remain visible — pin the current y-axis
-            // range so a concurrent linked-trace restyle can't trigger autorange
-            // and shift the plot area. In 'hide' mode, traces became legendonly
-            // and we want autorange to recompute for the now-smaller visible set.
+            if (Object.keys(origs).length === 0)
+                delete trace._pltlyOrigs;
+        }
+        const bundles = new Map();
+        for (const [attr, byValue] of groupsByAttr) {
+            for (const { value, idxs } of byValue.values()) {
+                const key = idxs.join(',');
+                let b = bundles.get(key);
+                if (!b)
+                    bundles.set(key, b = { idxs, attrs: {} });
+                b.attrs[attr] = Array.isArray(value) ? [value] : value;
+            }
+        }
+        let didRestyle = false;
+        for (const { idxs, attrs } of bundles.values()) {
+            P.restyle(plotDiv, attrs, idxs);
+            didRestyle = true;
+        }
+        if (didRestyle) {
+            // Pin current axis ranges so a concurrent restyle can't trigger
+            // autorange and shift the plot area. (Same rationale as before for
+            // the opacity-only path.)
             const layoutUpdate = {};
-            if (mode === 'fade') {
-                const yaxisRange = plotDiv._fullLayout?.yaxis?.range?.slice();
-                const xaxisRange = plotDiv._fullLayout?.xaxis?.range?.slice();
-                if (yaxisRange) {
-                    layoutUpdate['yaxis.range'] = yaxisRange;
-                    layoutUpdate['yaxis.autorange'] = false;
-                }
-                if (xaxisRange) {
-                    layoutUpdate['xaxis.range'] = xaxisRange;
-                    layoutUpdate['xaxis.autorange'] = false;
-                }
+            const yR = plotDiv._fullLayout?.yaxis?.range?.slice();
+            const xR = plotDiv._fullLayout?.xaxis?.range?.slice();
+            if (yR) {
+                layoutUpdate['yaxis.range'] = yR;
+                layoutUpdate['yaxis.autorange'] = false;
             }
-            else {
-                layoutUpdate['yaxis.autorange'] = true;
+            if (xR) {
+                layoutUpdate['xaxis.range'] = xR;
+                layoutUpdate['xaxis.autorange'] = false;
             }
             if (Object.keys(layoutUpdate).length > 0)
                 P.relayout(plotDiv, layoutUpdate);

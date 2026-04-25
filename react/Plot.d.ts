@@ -126,7 +126,24 @@ export interface PlotProps {
         annotation: any;
         fullAnnotation: any;
     }) => void;
+    /** Plotly attribute overrides applied to the active (hovered/pinned) trace.
+     *  Receives the trace and its index; returns a Plotly attribute bag (nested
+     *  objects ok — flattened to dot-paths internally) or null/undefined for no
+     *  override. Applied via grouped scalar `Plotly.restyle` (no full re-plot).
+     *  Reapplied in `afterplot` so a subsequent `Plotly.react` re-installs it. */
+    activeStyle?: StyleFn;
+    /** Plotly attribute overrides applied to inactive traces while *some* trace
+     *  is active. When omitted but fade is enabled, defaults to `{ opacity:
+     *  fadeOpacity ?? 1 }` (today's behavior). When `null`/undefined is returned
+     *  for a trace, no override is applied. Same restyle/reapply semantics as
+     *  `activeStyle`. Ignored under `soloMode: 'hide'`. */
+    inactiveStyle?: StyleFn;
 }
+/** Plotly attribute overrides for active/inactive trace styling. Nested
+ *  objects (e.g. `{ line: { width: 5 } }`) are flattened to dot-paths
+ *  (`line.width`) for `Plotly.restyle`. Use `null`/undefined for no override. */
+export type StyleOverride = Record<string, any> | null | undefined;
+export type StyleFn = (trace: Data, i: number) => StyleOverride;
 /**
  * Plotly `<Plot>` component that wires together:
  * - Mobile scroll fix (`dragmode: false` + `fixedrange`)
@@ -140,4 +157,4 @@ export interface PlotProps {
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, disableSoloDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, disableSoloDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, }: PlotProps): import("react/jsx-runtime").JSX.Element;
