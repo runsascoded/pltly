@@ -524,15 +524,27 @@ export function Plot({
       if (Object.keys(origs).length === 0) delete trace._pltlyOrigs
     }
 
-    let didRestyle = false
+    // Re-bucket by idx-signature so all attrs targeting the exact same set
+    // of trace indices coalesce into one `Plotly.restyle` call. For the
+    // typical hover this is two batches: one for the active trace's full
+    // attr bag, one for inactive traces sharing a uniform style. Each
+    // restyle's value is still scalar (or array-wrapped to suppress
+    // Plotly's per-index fan-out), so `bfeba44`'s bar-paint invariant
+    // holds — only the *dispatch* is collapsed.
+    type Bundle = { idxs: number[]; attrs: Record<string, any> }
+    const bundles = new Map<string, Bundle>()
     for (const [attr, byValue] of groupsByAttr) {
       for (const { value, idxs } of byValue.values()) {
-        // Wrap array values so Plotly's array-form restyle treats the value
-        // as a single-trace value, not a per-trace fan-out.
-        const wrapped = Array.isArray(value) ? [value] : value
-        P.restyle(plotDiv, { [attr]: wrapped }, idxs)
-        didRestyle = true
+        const key = idxs.join(',')
+        let b = bundles.get(key)
+        if (!b) bundles.set(key, b = { idxs, attrs: {} })
+        b.attrs[attr] = Array.isArray(value) ? [value] : value
       }
+    }
+    let didRestyle = false
+    for (const { idxs, attrs } of bundles.values()) {
+      P.restyle(plotDiv, attrs, idxs)
+      didRestyle = true
     }
 
     if (didRestyle) {
