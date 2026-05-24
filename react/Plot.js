@@ -194,8 +194,18 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         const merged = mergeLayer(mergeLayer(themed, mobile), userLayout ?? {});
         if (customHover)
             merged.hovermode = 'x';
+        // In `soloMode: 'hide'` with an active trace, override the consumer's
+        // pinned y-axis to autorange so the visible-only data is fit. The
+        // consumer's pin is intended for the all-traces case (stable height
+        // when nothing is soloed); soloing requires recomputing. This used to
+        // be dispatched as a separate `Plotly.relayout({yaxis.autorange:true})`
+        // by `applyFadeSolo` — folding it here keeps it atomic with the
+        // visibility change in the single `Plotly.react` dispatch.
+        if (!highlight && soloMode === 'hide' && activeTrace) {
+            merged.yaxis = { ...(merged.yaxis ?? {}), autorange: true, range: undefined };
+        }
         return merged;
-    }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch]);
+    }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, soloMode, activeTrace, highlight]);
     const mergedConfig = useMemo(() => {
         const base = { responsive: true, displayModeBar: false };
         if (!disableMobileFix)
@@ -257,49 +267,14 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         const active = activeTraceRef.current;
         const aStyle = activeStyleRef.current;
         const iStyle = inactiveStyleRef.current;
-        // 'hide' mode: single-attr (`visible`) fast path. activeStyle /
-        // inactiveStyle do not apply here. Issue restyle + relayout as one
-        // `Plotly.update` call so Plotly batches into a single paint at end of
-        // tick — splitting into per-group restyles + a separate relayout
-        // produced a visible flicker (consumer-pinned `yaxis.range` stays in
-        // effect for the first paint, then the relayout's autorange recomputes
-        // and the bars snap to the new range). See
-        // path/www/specs/pltly-hide-mode-flicker.md.
-        //
-        // Also bail when `plotDiv.data[i].visible` already matches the desired
-        // visArray. `applyFadeSolo` is called both from the `activeTrace`
-        // useEffect *and* from `afterRender` (which fires after the linked-traces
-        // `Plotly.update` too) — without this skip, a single hover triggers two
-        // identical applies for the second redundant paint.
-        if (mode === 'hide') {
-            const visArray = new Array(plotDiv.data.length).fill(true);
-            let any = false;
-            let needsApply = false;
-            for (let i = 0; i < plotDiv.data.length; i++) {
-                const trace = plotDiv.data[i];
-                if (trace.showlegend === false)
-                    continue;
-                any = true;
-                const desired = !active ? true : (trace.name === active ? true : 'legendonly');
-                visArray[i] = desired;
-                // Plotly's default `visible` is `true` (often left unset on the trace).
-                const current = trace.visible ?? true;
-                if (current !== desired)
-                    needsApply = true;
-            }
-            if (any && needsApply) {
-                // Test hook (opt-in via `window.__PLTLY_TEST__ = true` before the
-                // gesture). Lets e2e tests count actual hide-mode applies — the
-                // "1 paint per logical action" invariant. Zero cost in production
-                // unless the flag is set. See pltly/e2e/hide-mode-render-count.spec.ts.
-                if (typeof window !== 'undefined' && window.__PLTLY_TEST__) {
-                    ;
-                    window.__pltlyHideApplies = (window.__pltlyHideApplies ?? 0) + 1;
-                }
-                P.update(plotDiv, { visible: visArray }, { 'yaxis.autorange': true });
-            }
+        // 'hide' mode: no-op here. Visibility is baked into `plotData` via
+        // `dataWithSoloVisibility` and applied atomically by the main
+        // `Plotly.react` effect on every `activeTrace` change — one call,
+        // one paint, no intermediate "tiny bars at old wide y-range" frame
+        // or "linked trace lags behind visibility update" flicker. See
+        // pltly/specs/react-driven-architecture.md.
+        if (mode === 'hide')
             return;
-        }
         const groupsByAttr = new Map();
         const targetAttrsByIndex = new Map();
         const queue = (i, attr, value) => {
@@ -415,28 +390,48 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         });
     }, [styledData, customHover]);
     // --- Linked traces: secondary traces that follow the active legend item ---
-    // Store callback in ref to avoid re-render on callback identity change.
     const linkedTracesFnRef = useRef(linkedTracesFn);
     linkedTracesFnRef.current = linkedTracesFn;
     const linkedCountRef = useRef(0);
-    // Compute initial linked traces (with no active trace) for the first render.
-    // This is only used for the initial Plotly.react call; subsequent updates
-    // use Plotly.restyle to avoid the hover-reset re-render loop.
-    const initialLinked = useMemo(() => {
+    // Recompute linked traces whenever `activeTrace` changes. Previously this
+    // was memo'd against `data` only (initial value with `active=null`) and a
+    // separate `useEffect` dispatched `Plotly.restyle` to update them on
+    // active-change. That separate dispatch was a second paint after
+    // `applyFadeSolo`'s — the "12mo avg line lags" flicker. By making it
+    // part of `plotData`, the main `Plotly.react` effect picks it up and
+    // updates everything in one call. See
+    // pltly/specs/react-driven-architecture.md.
+    const linkedData = useMemo(() => {
         if (!linkedTracesFn)
             return [];
-        return linkedTracesFn(null, data);
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally only depends on data
-    }, [data, !!linkedTracesFn]);
-    // Append linked traces to finalData for Plotly.react
-    const plotData = useMemo(() => {
-        if (initialLinked.length === 0) {
-            linkedCountRef.current = 0;
+        const activeData = activeTrace ? data.find(t => t.name === activeTrace) ?? null : null;
+        return linkedTracesFn(activeData, data);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- callback identity via ref
+    }, [data, activeTrace, !!linkedTracesFn]);
+    // Bake `soloMode: 'hide'` visibility into the data passed to Plotly.react.
+    // Previously this was applied via a separate `applyFadeSolo` dispatch after
+    // each `activeTrace` change — a second paint. Threading it through `plotData`
+    // means the main `Plotly.react` effect handles both visibility + linked
+    // traces in one atomic call.
+    const dataWithSoloVisibility = useMemo(() => {
+        if (highlight || soloMode !== 'hide' || !activeTrace)
             return finalData;
+        return finalData.map(t => {
+            if (t.showlegend === false)
+                return t;
+            const desired = t.name === activeTrace ? true : 'legendonly';
+            return { ...t, visible: desired };
+        });
+    }, [finalData, activeTrace, soloMode, highlight]);
+    // Append linked traces to the visibility-baked data for Plotly.react.
+    const plotData = useMemo(() => {
+        if (linkedData.length === 0) {
+            linkedCountRef.current = 0;
+            return dataWithSoloVisibility;
         }
-        linkedCountRef.current = initialLinked.length;
-        return [...finalData, ...initialLinked];
-    }, [finalData, initialLinked]);
+        linkedCountRef.current = linkedData.length;
+        return [...dataWithSoloVisibility, ...linkedData];
+    }, [dataWithSoloVisibility, linkedData]);
     // Forward brush selection changes to callback
     useEffect(() => {
         if (brushOpt && onBrushChange)
@@ -606,6 +601,17 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 return;
             plotDivRef.current._Plotly = P;
             plotDivRef.current._linkedTracesFn = linkedTracesFnRef.current;
+            // Test hook (opt-in via `window.__PLTLY_TEST__ = true`). Counts main-
+            // effect Plotly.react dispatches per the "1 paint per logical action"
+            // invariant. Zero overhead in production unless the flag is set. See
+            // pltly/e2e/hide-mode-render-count.spec.ts. (External `Plotly.update`
+            // spies are unreliable — Vite's dev pipeline returns per-import
+            // module-namespace wrappers that are NOT reference-equal across
+            // `<Plot>` instances.)
+            if (typeof window !== 'undefined' && window.__PLTLY_TEST__) {
+                ;
+                window.__pltlyReacts = (window.__pltlyReacts ?? 0) + 1;
+            }
             P.react(plotDivRef.current, plotData, mergedLayout, mergedConfig).then(() => {
                 if (!initializedRef.current) {
                     initializedRef.current = true;
@@ -622,52 +628,11 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         // removes all event bindings, so they must be re-bound).
         return () => { initializedRef.current = false; };
     }, [plotData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly]);
-    // When activeTrace changes, restyle linked traces via Plotly.restyle
-    // (bypasses React render cycle, avoids hover-reset loop).
-    useEffect(() => {
-        const fn = linkedTracesFnRef.current;
-        if (!fn || linkedCountRef.current === 0)
-            return;
-        const plotDiv = plotDivRef.current;
-        if (!plotDiv)
-            return;
-        const activeData = activeTrace ? data.find(t => t.name === activeTrace) ?? null : null;
-        const linked = fn(activeData, data);
-        if (linked.length === 0)
-            return;
-        // Load Plotly and restyle just the linked trace indices. In 'fade' mode
-        // pin the axes so Plotly doesn't re-autorange on y-data changes; in 'hide'
-        // mode let autorange recompute for the now-smaller visible set.
-        loadPlotly?.().then(P => {
-            if (!plotDivRef.current)
-                return;
-            const plotDiv = plotDivRef.current;
-            const layoutUpdate = {};
-            if (soloModeRef.current === 'fade') {
-                const yR = plotDiv._fullLayout?.yaxis?.range?.slice();
-                const xR = plotDiv._fullLayout?.xaxis?.range?.slice();
-                if (yR) {
-                    layoutUpdate['yaxis.range'] = yR;
-                    layoutUpdate['yaxis.autorange'] = false;
-                }
-                if (xR) {
-                    layoutUpdate['xaxis.range'] = xR;
-                    layoutUpdate['xaxis.autorange'] = false;
-                }
-            }
-            const baseCount = finalData.length;
-            for (let i = 0; i < linked.length; i++) {
-                const traceIdx = baseCount + i;
-                const trace = linked[i];
-                const update = {};
-                for (const key of Object.keys(trace)) {
-                    const val = trace[key];
-                    update[key] = Array.isArray(val) ? [val] : val;
-                }
-                P.update(plotDivRef.current, update, layoutUpdate, [traceIdx]);
-            }
-        });
-    }, [activeTrace, data, finalData.length, loadPlotly]);
+    // (Removed: the prior `useEffect` that dispatched `Plotly.update` for
+    // linked traces on `activeTrace` change. `linkedData` now depends on
+    // `activeTrace` and is part of `plotData`, so the main `Plotly.react`
+    // effect handles the linked-trace update atomically with everything
+    // else. One paint per logical action.)
     // Cleanup on unmount
     useEffect(() => {
         return () => {
