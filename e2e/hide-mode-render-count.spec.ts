@@ -1,24 +1,16 @@
-// "1 paint per logical action" invariant for `soloMode: 'hide'`. A single
-// user gesture (legend hover, click pin/unpin) must produce exactly one
-// `applyFadeSolo` hide-branch apply — i.e. one `Plotly.update`. Catches:
+// "1 paint per logical action" invariant for `soloMode: 'hide'` legend
+// interactions. A single user gesture (hover/click on a legend item) must
+// produce exactly one Plotly mutation total — covering visibility, linked
+// traces, axes, etc. — so the chart transitions atomically with no
+// intermediate paint frames (no "tiny bars at old wide y-range", no "linked
+// trace lags behind visibility update").
 //
-//   - Primary regression: hide-mode splitting into N `Plotly.restyle`s +
-//     a separate `Plotly.relayout({yaxis.autorange: true})`, which paints
-//     bars at the previously-pinned y-range before the relayout
-//     recomputes. Caught indirectly because the regression would still
-//     present as 1 apply but ALSO observable as the wider issue this
-//     test was written for.
-//
-//   - Secondary regression: `applyFadeSolo` firing twice per hover (once
-//     via the `activeTrace` useEffect, once via the `linkedTraces`
-//     afterplot reapply). The second apply is a no-op in result but
-//     wastes a paint cycle and was the residual flicker source.
-//
-// Counts hide-branch applies via the `__pltlyHideApplies` opt-in hook
-// (enabled by setting `window.__PLTLY_TEST__ = true` before the gesture).
-// Monkey-patching `Plotly.update` from the outside is unreliable — the
-// linked-traces effect captures its own `P` from `loadPlotly()` which
-// doesn't always coincide with `plotDiv._Plotly`.
+// Architecture per pltly/specs/react-driven-architecture.md: visibility +
+// linked-trace data are baked into `plotData` so the main `Plotly.react`
+// effect is the single dispatcher. Counted via the in-source
+// `__pltlyReacts` opt-in hook (enabled by `window.__PLTLY_TEST__ = true`),
+// since external `Plotly.update` spies are unreliable — Vite's dev
+// pipeline hands each `<Plot>` instance its own module-namespace wrapper.
 
 import { test, expect, type Page, type Locator } from '@playwright/test'
 
@@ -29,26 +21,43 @@ const legendItem = (root: Locator, name: string): Locator =>
   root.locator('.legendtext', { hasText: new RegExp(`^${name}$`) })
 
 test.beforeEach(async ({ page }) => {
-  // Enable the in-pltly test hook *before* navigation so it's set when the
-  // chart's effects first run. Set on `window` via `addInitScript`, which
-  // runs in every new document context.
   await page.addInitScript(() => { (window as any).__PLTLY_TEST__ = true })
   await page.goto('/')
   await page.waitForSelector(`[data-plot="${FIXTURE}"] .barlayer .trace`)
+  await page.waitForTimeout(100)
 })
 
-test('hide mode + linkedTraces: legend hover → exactly one applyFadeSolo apply', async ({ page }) => {
-  const root = card(page)
-  // Let any mount-time applies settle, then reset the counter so we measure
-  // only the hover-driven applies.
-  await page.waitForTimeout(50)
-  await page.evaluate(() => { (window as any).__pltlyHideApplies = 0 })
+async function hoverLegend(page: Page, name: string): Promise<void> {
+  await page.evaluate(({ fixture, target }) => {
+    const items = document.querySelectorAll(`[data-plot="${fixture}"] .legendtext`)
+    let el: Element | null = null
+    items.forEach(e => { if ((e.textContent || '').trim() === target) el = e })
+    if (!el) throw new Error(`legend item ${target} not found`)
+    el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, view: window }))
+  }, { fixture: FIXTURE, target: name })
+}
 
-  await legendItem(root, 'B').hover({ force: true })
-  // Allow time for any `linkedTraces` `Plotly.update` afterplot to fire its
-  // reapply chain — that's where the secondary double-fire originated.
+test('hide mode + linkedTraces: legend hover → exactly one Plotly.react', async ({ page }) => {
+  await page.evaluate(() => { (window as any).__pltlyReacts = 0 })
+
+  await hoverLegend(page, 'B')
+  // Allow any afterplot reapply / linked-trace follow-up that the old
+  // multi-effect architecture would have produced.
   await page.waitForTimeout(300)
 
-  const applies = await page.evaluate(() => (window as any).__pltlyHideApplies as number)
-  expect(applies).toBe(1)
+  const reacts = await page.evaluate(() => (window as any).__pltlyReacts as number)
+  expect(reacts).toBe(1)
+})
+
+test('hide mode + linkedTraces: hover A → B → exactly one Plotly.react per transition', async ({ page }) => {
+  // Prime with A pinned.
+  await hoverLegend(page, 'A')
+  await page.waitForTimeout(150)
+  await page.evaluate(() => { (window as any).__pltlyReacts = 0 })
+
+  await hoverLegend(page, 'B')
+  await page.waitForTimeout(300)
+
+  const reacts = await page.evaluate(() => (window as any).__pltlyReacts as number)
+  expect(reacts).toBe(1)
 })
