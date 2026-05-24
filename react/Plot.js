@@ -237,11 +237,14 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
      *  trace attribute overrides; absent `inactiveStyle` defaults to a flat
      *  `opacity: fadeOpacity ?? 0.3` (preserving today's behavior).
      *
-     *  Restyles are grouped by (attr, value) and issued as scalar
-     *  `Plotly.restyle({attr: val}, [idxs])` calls — array-form restyles
-     *  don't repaint bar-trace SVGs (see commit history). Originals are
-     *  stashed on the trace object itself (`trace._pltlyOrigs`) so a
-     *  `Plotly.react` data swap (new trace objects) naturally clears them. */
+     *  In the 'fade' branch, restyles are grouped by (attr, value) and issued
+     *  as scalar `Plotly.restyle({attr: val}, [idxs])` calls — array-form
+     *  restyles don't repaint bar-trace SVGs (see commit history). The 'hide'
+     *  branch is unaffected by that warning: it uses `Plotly.update` with a
+     *  per-trace `visible` array, which routes through a layout-affecting
+     *  path and does force a repaint. Originals (for fade) are stashed on
+     *  the trace object itself (`trace._pltlyOrigs`) so a `Plotly.react`
+     *  data swap (new trace objects) naturally clears them. */
     const applyFadeSolo = useCallback(() => {
         if (highlight || (disableLegendHover && disableSoloTrace))
             return;
@@ -255,27 +258,45 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         const aStyle = activeStyleRef.current;
         const iStyle = inactiveStyleRef.current;
         // 'hide' mode: single-attr (`visible`) fast path. activeStyle /
-        // inactiveStyle do not apply here.
+        // inactiveStyle do not apply here. Issue restyle + relayout as one
+        // `Plotly.update` call so Plotly batches into a single paint at end of
+        // tick — splitting into per-group restyles + a separate relayout
+        // produced a visible flicker (consumer-pinned `yaxis.range` stays in
+        // effect for the first paint, then the relayout's autorange recomputes
+        // and the bars snap to the new range). See
+        // path/www/specs/pltly-hide-mode-flicker.md.
+        //
+        // Also bail when `plotDiv.data[i].visible` already matches the desired
+        // visArray. `applyFadeSolo` is called both from the `activeTrace`
+        // useEffect *and* from `afterRender` (which fires after the linked-traces
+        // `Plotly.update` too) — without this skip, a single hover triggers two
+        // identical applies for the second redundant paint.
         if (mode === 'hide') {
-            const groups = new Map();
+            const visArray = new Array(plotDiv.data.length).fill(true);
             let any = false;
+            let needsApply = false;
             for (let i = 0; i < plotDiv.data.length; i++) {
                 const trace = plotDiv.data[i];
                 if (trace.showlegend === false)
                     continue;
                 any = true;
-                const value = !active ? true : (trace.name === active ? true : 'legendonly');
-                const arr = groups.get(value);
-                if (arr)
-                    arr.push(i);
-                else
-                    groups.set(value, [i]);
+                const desired = !active ? true : (trace.name === active ? true : 'legendonly');
+                visArray[i] = desired;
+                // Plotly's default `visible` is `true` (often left unset on the trace).
+                const current = trace.visible ?? true;
+                if (current !== desired)
+                    needsApply = true;
             }
-            if (any) {
-                for (const [value, idxs] of groups) {
-                    P.restyle(plotDiv, { visible: value }, idxs);
+            if (any && needsApply) {
+                // Test hook (opt-in via `window.__PLTLY_TEST__ = true` before the
+                // gesture). Lets e2e tests count actual hide-mode applies — the
+                // "1 paint per logical action" invariant. Zero cost in production
+                // unless the flag is set. See pltly/e2e/hide-mode-render-count.spec.ts.
+                if (typeof window !== 'undefined' && window.__PLTLY_TEST__) {
+                    ;
+                    window.__pltlyHideApplies = (window.__pltlyHideApplies ?? 0) + 1;
                 }
-                P.relayout(plotDiv, { 'yaxis.autorange': true });
+                P.update(plotDiv, { visible: visArray }, { 'yaxis.autorange': true });
             }
             return;
         }
