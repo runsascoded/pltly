@@ -453,16 +453,34 @@ export function Plot({
     // effect for the first paint, then the relayout's autorange recomputes
     // and the bars snap to the new range). See
     // path/www/specs/pltly-hide-mode-flicker.md.
+    //
+    // Also bail when `plotDiv.data[i].visible` already matches the desired
+    // visArray. `applyFadeSolo` is called both from the `activeTrace`
+    // useEffect *and* from `afterRender` (which fires after the linked-traces
+    // `Plotly.update` too) — without this skip, a single hover triggers two
+    // identical applies for the second redundant paint.
     if (mode === 'hide') {
       const visArray: (boolean | 'legendonly')[] = new Array(plotDiv.data.length).fill(true)
       let any = false
+      let needsApply = false
       for (let i = 0; i < plotDiv.data.length; i++) {
         const trace = plotDiv.data[i]
         if (trace.showlegend === false) continue
         any = true
-        visArray[i] = !active ? true : (trace.name === active ? true : 'legendonly')
+        const desired = !active ? true : (trace.name === active ? true : 'legendonly')
+        visArray[i] = desired
+        // Plotly's default `visible` is `true` (often left unset on the trace).
+        const current = trace.visible ?? true
+        if (current !== desired) needsApply = true
       }
-      if (any) {
+      if (any && needsApply) {
+        // Test hook (opt-in via `window.__PLTLY_TEST__ = true` before the
+        // gesture). Lets e2e tests count actual hide-mode applies — the
+        // "1 paint per logical action" invariant. Zero cost in production
+        // unless the flag is set. See pltly/e2e/hide-mode-render-count.spec.ts.
+        if (typeof window !== 'undefined' && (window as any).__PLTLY_TEST__) {
+          ;(window as any).__pltlyHideApplies = ((window as any).__pltlyHideApplies ?? 0) + 1
+        }
         P.update(plotDiv, { visible: visArray }, { 'yaxis.autorange': true })
       }
       return

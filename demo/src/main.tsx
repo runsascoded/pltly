@@ -83,6 +83,44 @@ function App() {
           inactiveStyle={() => ({ opacity: 0.3 })}
         />
       </PlotCard>
+
+      <PlotCard
+        id="hide-mode-bars-linked"
+        title="soloMode: 'hide' stacked bars + linkedTraces (render-count fixture)"
+        desc="Hovering an LI must issue exactly ONE visible-changing Plotly.update call from applyFadeSolo — even with linkedTraces present (which previously fired a redundant afterplot reapply). See e2e/hide-mode-render-count.spec.ts."
+      >
+        <Plot
+          data={barData}
+          layout={{ ...baseLayout, barmode: 'stack' as const, yaxis: { autorange: false, range: [0, 50] } }}
+          soloMode="hide"
+          // Always returns ≥1 linked trace (avg line follows the active LI or
+          // falls back to a stack-sum avg). Mirrors the `path/BridgeTunnel`
+          // shape that triggered the `linkedTraces` afterplot reapply path:
+          // when `linkedTracesFn(null, data).length > 0` pltly's
+          // `linkedCountRef` is non-zero so its activeTrace `useEffect`
+          // doesn't early-bail and fires `Plotly.update`, which in turn
+          // re-triggers `applyFadeSolo` via `afterRender`.
+          linkedTraces={(active, all) => {
+            if (!all.length) return []
+            const xs = (all[0] as any).x as number[]
+            const sumY = active
+              ? ((active as any).y as number[])
+              : xs.map((_, i) => {
+                  let s = 0
+                  for (const t of all) s += ((t as any).y as number[])[i] ?? 0
+                  return s
+                })
+            const avg = sumY.reduce((a, b) => a + b, 0) / sumY.length
+            return [{
+              type: 'scatter', mode: 'lines',
+              name: active ? `${(active as any).name} avg` : 'all avg',
+              x: xs, y: xs.map(() => avg),
+              showlegend: false,
+              line: { color: 'rgba(0,0,0,0.6)', width: 2, dash: 'dash' },
+            } as any]
+          }}
+        />
+      </PlotCard>
     </PlotlyProvider>
   )
 }
