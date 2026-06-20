@@ -481,14 +481,68 @@ export function Plot({
       attrs.add(attr)
     }
 
+    // Map `showlegend:false` "shadow" traces (restart-segment lines, dashed gap
+    // bridges, faded "future" segments, lightened rolling-avg overlays, etc.)
+    // onto their visible sibling so they follow its fade state instead of being
+    // skipped + left at full opacity. Without this, a multi-segment line looks
+    // "not faded" when an unrelated trace is hovered, since only one segment
+    // carries `showlegend: true`.
+    //
+    // Matching is primarily by `legendgroup`. `line.color`/`marker.color` only
+    // disambiguates when a single group holds >1 visible member — e.g. tomat's
+    // `losses` group with TL (red) + VL (orange), where each metric's restart
+    // shadows share its color. When a group has exactly one visible member,
+    // color is IGNORED, so a shadow deliberately tinted differently from its
+    // sibling (crashes' `lightenColor` 12mo overlay / `fadeColor` future
+    // segment) still matches. See crashes/specs/legendgroup-shadow-fade.md for
+    // the contract both consumers signed off on.
+    //
+    // Traces with `hoverinfo === 'skip'` are exempt entirely — the
+    // caller-managed-opacity convention for ±σ band edges, where the app drives
+    // its own `Plotly.restyle`. (`hoverinfo: 'none'` is NOT exempt; it still
+    // participates in fade.)
+    const traceColor = (t: any): string | null => t.line?.color ?? t.marker?.color ?? null
+    type VisibleMember = { active: boolean; color: string | null }
+    const visibleByGroup = new Map<string, VisibleMember[]>()
+    if (active) {
+      for (let i = 0; i < plotDiv.data.length; i++) {
+        const trace = plotDiv.data[i] as any
+        if (trace.showlegend === false) continue
+        const lg = trace.legendgroup
+        if (lg == null) continue
+        let members = visibleByGroup.get(lg)
+        if (!members) visibleByGroup.set(lg, members = [])
+        members.push({ active: trace.name === active, color: traceColor(trace) })
+      }
+    }
+    // Resolve a shadow trace's active state from its group's visible members.
+    const shadowIsActive = (trace: any): boolean => {
+      const lg = trace.legendgroup
+      const members = lg != null ? visibleByGroup.get(lg) : undefined
+      // No visible sibling in this group → fall back to name equality (also
+      // covers groupless shadows that happen to share the active name).
+      if (!members || members.length === 0) return trace.name === active
+      // Single visible member: shadow follows it; color irrelevant.
+      if (members.length === 1) return members[0].active
+      // Multiple visible members: route by color, else "any member active".
+      const color = traceColor(trace)
+      const match = members.find(m => m.color === color)
+      return match ? match.active : members.some(m => m.active)
+    }
+
     for (let i = 0; i < plotDiv.data.length; i++) {
       const trace = plotDiv.data[i] as any
-      if (trace.showlegend === false) continue
+      // Caller-managed opacity convention: `hoverinfo: 'skip'` on a
+      // `showlegend:false` trace means the application drives its own fade
+      // logic (e.g. ±σ band edges restyled directly). Don't touch.
+      if (trace.showlegend === false && trace.hoverinfo === 'skip') continue
       let style: StyleOverride
       if (!active) {
         style = null
       } else {
-        const isActive = trace.name === active
+        const isActive = trace.showlegend === false
+          ? shadowIsActive(trace)
+          : trace.name === active
         style = isActive
           ? aStyle?.(trace, i)
           : (iStyle ? iStyle(trace, i) : { opacity: fop ?? 0.3 })
