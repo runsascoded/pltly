@@ -364,6 +364,18 @@ export function Plot({
   }, [ref, fadeInactiveAxis, activeTrace, highlight, data])
   useEffect(applyAxisFade, [applyAxisFade])
 
+  // `activeTrace` is only consumed inside this memo under `soloMode: 'hide'`
+  // (the autorange-on-solo branch below). In the default `'fade'` mode the
+  // value is unused, so we MUST NOT include it in the dep list — otherwise
+  // every legend-hover flip rebuilds `mergedLayout`, which makes the main
+  // `Plotly.react` effect dispatch a full re-plot per hover. That re-plot
+  // resets `opacity`/etc. to defaults; `applyFadeSolo` then immediately
+  // restyles back to the faded values — one visible flicker per hover, plus
+  // a stream of `react` calls when the cursor sweeps the legend column.
+  // Gating the dep on `'hide'` keeps the atomic 'hide'-mode update path
+  // (single `Plotly.react` carries visibility + autorange together) while
+  // making 'fade' mode's mergedLayout referentially stable across hovers.
+  const hideActiveTrace = soloMode === 'hide' ? activeTrace : null
   const mergedLayout = useMemo<Partial<Layout>>(() => {
     // Layer order: theme → mobile-safe → user, deep-merging axis objects at
     // each step so e.g. mobile's `xaxis: { fixedrange: true }` doesn't clobber
@@ -389,11 +401,11 @@ export function Plot({
     // be dispatched as a separate `Plotly.relayout({yaxis.autorange:true})`
     // by `applyFadeSolo` — folding it here keeps it atomic with the
     // visibility change in the single `Plotly.react` dispatch.
-    if (!highlight && soloMode === 'hide' && activeTrace) {
+    if (!highlight && hideActiveTrace) {
       merged.yaxis = { ...(merged.yaxis ?? {}), autorange: true, range: undefined }
     }
     return merged
-  }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, soloMode, activeTrace, highlight])
+  }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, highlight])
 
   const mergedConfig = useMemo<Partial<Config>>(() => {
     const base: Partial<Config> = { responsive: true, displayModeBar: false }
@@ -636,6 +648,14 @@ export function Plot({
   linkedTracesFnRef.current = linkedTracesFn
   const linkedCountRef = useRef(0)
 
+  // Stable empty sentinel so the no-linked-traces case returns the SAME
+  // array ref on every `activeTrace` flip. Without this, `useMemo(() => …
+  // if (!linkedTracesFn) return [], …, activeTrace)` returns a fresh `[]`
+  // each time → `plotData` (below) sees a new ref → the main `Plotly.react`
+  // effect fires per legend-hover, defeating the whole "one paint per
+  // logical action" invariant for consumers that don't use linked traces.
+  const EMPTY_LINKED: Data[] = useMemo(() => [], [])
+
   // Recompute linked traces whenever `activeTrace` changes. Previously this
   // was memo'd against `data` only (initial value with `active=null`) and a
   // separate `useEffect` dispatched `Plotly.restyle` to update them on
@@ -645,11 +665,11 @@ export function Plot({
   // updates everything in one call. See
   // pltly/specs/react-driven-architecture.md.
   const linkedData = useMemo(() => {
-    if (!linkedTracesFn) return []
+    if (!linkedTracesFn) return EMPTY_LINKED
     const activeData = activeTrace ? data.find(t => t.name === activeTrace) ?? null : null
     return linkedTracesFn(activeData as Data | null, data)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- callback identity via ref
-  }, [data, activeTrace, !!linkedTracesFn])
+  }, [data, activeTrace, !!linkedTracesFn, EMPTY_LINKED])
 
   // Bake `soloMode: 'hide'` visibility into the data passed to Plotly.react.
   // Previously this was applied via a separate `applyFadeSolo` dispatch after
@@ -693,7 +713,16 @@ export function Plot({
   }, [effectiveActiveTrace, plotData])
 
   const useInternalLegend = !highlight
-  const afterRender = useCallback((isInit: boolean) => {
+  // `afterRender` is invoked from the main `Plotly.react` effect. The callbacks
+  // it depends on (`applyAxisFade`, `raiseActiveTrace`, …) flip identity per
+  // `activeTrace` change. If we let those flow into `afterRender`'s dep list,
+  // the main effect re-fires per legend-hover → an unwanted `Plotly.react`
+  // dispatch (the architecture spec's "one paint per logical action" invariant
+  // is violated). Wrap them in a ref instead: the latest closure is captured
+  // every render, but the *callback identity* exposed via `afterRender` stays
+  // stable, so the main effect's deps don't churn.
+  const afterRenderImplRef = useRef<(isInit: boolean) => void>(() => {})
+  afterRenderImplRef.current = (isInit: boolean) => {
     // Always attach legend handlers if hover callbacks are provided (even when fade is disabled)
     if (useInternalLegend && (!disableLegendHover || onActiveTraceChange || onHoverTraceChange)) {
       if (isInit) legendHandlers.onInitialized()
@@ -713,15 +742,26 @@ export function Plot({
     onAfterPlot?.()
     if (isInit) userOnInit?.()
     else userOnUpdate?.()
-  }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, applyAxisFade, applyFadeSolo, annotationSetup, onAfterPlot, userOnInit, userOnUpdate])
+  }
+  const afterRender = useCallback((isInit: boolean) => {
+    afterRenderImplRef.current(isInit)
+  }, [])
 
   // Track pltly's own handlers so we can remove only those on re-bind,
   // without wiping Plotly's internal handlers (which live on a separate
   // emitter) or any user-added handlers outside pltly.
   const pltlyHandlersRef = useRef<Map<string, Function>>(new Map())
 
-  // Plotly event wiring (called after each Plotly.react when initializedRef was reset)
-  const bindEvents = useCallback((plotDiv: HTMLDivElement) => {
+  // Plotly event wiring (called after each Plotly.react when initializedRef was reset).
+  // Same ref-trampoline rationale as `afterRender` above: the underlying
+  // callbacks (`onLegendClick`, `applyLegendBold`, …) flip identity per
+  // `activeTrace` change. Including them directly in the dep list would
+  // churn `bindEvents`'s identity per legend-hover and re-fire the main
+  // `Plotly.react` effect. Trampolining through a ref keeps the outer
+  // callback stable while reading the latest closure each time the bound
+  // handlers fire (post-Plotly.react re-bind).
+  const bindEventsImplRef = useRef<(plotDiv: HTMLDivElement) => void>(() => {})
+  bindEventsImplRef.current = (plotDiv: HTMLDivElement) => {
     const el = plotDiv as any
     // Remove only pltly's previously-bound handlers (not all listeners)
     for (const [evt, fn] of pltlyHandlersRef.current) {
@@ -766,7 +806,10 @@ export function Plot({
     // Re-apply legend bold after every Plotly render (handles deferred redraws
     // that recreate legend SVG after applyLegendBold already ran)
     bind('plotly_afterplot', applyLegendBold)
-  }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold])
+  }
+  const bindEvents = useCallback((plotDiv: HTMLDivElement) => {
+    bindEventsImplRef.current(plotDiv)
+  }, [])
 
   // Outside-click dismiss: any document-level click outside legend items /
   // trace data points / annotations / `[data-pltly-keep-pin]` regions resets
