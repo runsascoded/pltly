@@ -175,6 +175,18 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         }
     }, [ref, fadeInactiveAxis, activeTrace, highlight, data]);
     useEffect(applyAxisFade, [applyAxisFade]);
+    // `activeTrace` is only consumed inside this memo under `soloMode: 'hide'`
+    // (the autorange-on-solo branch below). In the default `'fade'` mode the
+    // value is unused, so we MUST NOT include it in the dep list — otherwise
+    // every legend-hover flip rebuilds `mergedLayout`, which makes the main
+    // `Plotly.react` effect dispatch a full re-plot per hover. That re-plot
+    // resets `opacity`/etc. to defaults; `applyFadeSolo` then immediately
+    // restyles back to the faded values — one visible flicker per hover, plus
+    // a stream of `react` calls when the cursor sweeps the legend column.
+    // Gating the dep on `'hide'` keeps the atomic 'hide'-mode update path
+    // (single `Plotly.react` carries visibility + autorange together) while
+    // making 'fade' mode's mergedLayout referentially stable across hovers.
+    const hideActiveTrace = soloMode === 'hide' ? activeTrace : null;
     const mergedLayout = useMemo(() => {
         // Layer order: theme → mobile-safe → user, deep-merging axis objects at
         // each step so e.g. mobile's `xaxis: { fixedrange: true }` doesn't clobber
@@ -201,11 +213,11 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         // be dispatched as a separate `Plotly.relayout({yaxis.autorange:true})`
         // by `applyFadeSolo` — folding it here keeps it atomic with the
         // visibility change in the single `Plotly.react` dispatch.
-        if (!highlight && soloMode === 'hide' && activeTrace) {
+        if (!highlight && hideActiveTrace) {
             merged.yaxis = { ...(merged.yaxis ?? {}), autorange: true, range: undefined };
         }
         return merged;
-    }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, soloMode, activeTrace, highlight]);
+    }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, highlight]);
     const mergedConfig = useMemo(() => {
         const base = { responsive: true, displayModeBar: false };
         if (!disableMobileFix)
@@ -292,16 +304,73 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 targetAttrsByIndex.set(i, attrs = new Set());
             attrs.add(attr);
         };
+        // Map `showlegend:false` "shadow" traces (restart-segment lines, dashed gap
+        // bridges, faded "future" segments, lightened rolling-avg overlays, etc.)
+        // onto their visible sibling so they follow its fade state instead of being
+        // skipped + left at full opacity. Without this, a multi-segment line looks
+        // "not faded" when an unrelated trace is hovered, since only one segment
+        // carries `showlegend: true`.
+        //
+        // Matching is primarily by `legendgroup`. `line.color`/`marker.color` only
+        // disambiguates when a single group holds >1 visible member — e.g. tomat's
+        // `losses` group with TL (red) + VL (orange), where each metric's restart
+        // shadows share its color. When a group has exactly one visible member,
+        // color is IGNORED, so a shadow deliberately tinted differently from its
+        // sibling (crashes' `lightenColor` 12mo overlay / `fadeColor` future
+        // segment) still matches. See crashes/specs/legendgroup-shadow-fade.md for
+        // the contract both consumers signed off on.
+        //
+        // Traces with `hoverinfo === 'skip'` are exempt entirely — the
+        // caller-managed-opacity convention for ±σ band edges, where the app drives
+        // its own `Plotly.restyle`. (`hoverinfo: 'none'` is NOT exempt; it still
+        // participates in fade.)
+        const traceColor = (t) => t.line?.color ?? t.marker?.color ?? null;
+        const visibleByGroup = new Map();
+        if (active) {
+            for (let i = 0; i < plotDiv.data.length; i++) {
+                const trace = plotDiv.data[i];
+                if (trace.showlegend === false)
+                    continue;
+                const lg = trace.legendgroup;
+                if (lg == null)
+                    continue;
+                let members = visibleByGroup.get(lg);
+                if (!members)
+                    visibleByGroup.set(lg, members = []);
+                members.push({ active: trace.name === active, color: traceColor(trace) });
+            }
+        }
+        // Resolve a shadow trace's active state from its group's visible members.
+        const shadowIsActive = (trace) => {
+            const lg = trace.legendgroup;
+            const members = lg != null ? visibleByGroup.get(lg) : undefined;
+            // No visible sibling in this group → fall back to name equality (also
+            // covers groupless shadows that happen to share the active name).
+            if (!members || members.length === 0)
+                return trace.name === active;
+            // Single visible member: shadow follows it; color irrelevant.
+            if (members.length === 1)
+                return members[0].active;
+            // Multiple visible members: route by color, else "any member active".
+            const color = traceColor(trace);
+            const match = members.find(m => m.color === color);
+            return match ? match.active : members.some(m => m.active);
+        };
         for (let i = 0; i < plotDiv.data.length; i++) {
             const trace = plotDiv.data[i];
-            if (trace.showlegend === false)
+            // Caller-managed opacity convention: `hoverinfo: 'skip'` on a
+            // `showlegend:false` trace means the application drives its own fade
+            // logic (e.g. ±σ band edges restyled directly). Don't touch.
+            if (trace.showlegend === false && trace.hoverinfo === 'skip')
                 continue;
             let style;
             if (!active) {
                 style = null;
             }
             else {
-                const isActive = trace.name === active;
+                const isActive = trace.showlegend === false
+                    ? shadowIsActive(trace)
+                    : trace.name === active;
                 style = isActive
                     ? aStyle?.(trace, i)
                     : (iStyle ? iStyle(trace, i) : { opacity: fop ?? 0.3 });
@@ -393,6 +462,13 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     const linkedTracesFnRef = useRef(linkedTracesFn);
     linkedTracesFnRef.current = linkedTracesFn;
     const linkedCountRef = useRef(0);
+    // Stable empty sentinel so the no-linked-traces case returns the SAME
+    // array ref on every `activeTrace` flip. Without this, `useMemo(() => …
+    // if (!linkedTracesFn) return [], …, activeTrace)` returns a fresh `[]`
+    // each time → `plotData` (below) sees a new ref → the main `Plotly.react`
+    // effect fires per legend-hover, defeating the whole "one paint per
+    // logical action" invariant for consumers that don't use linked traces.
+    const EMPTY_LINKED = useMemo(() => [], []);
     // Recompute linked traces whenever `activeTrace` changes. Previously this
     // was memo'd against `data` only (initial value with `active=null`) and a
     // separate `useEffect` dispatched `Plotly.restyle` to update them on
@@ -403,11 +479,11 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     // pltly/specs/react-driven-architecture.md.
     const linkedData = useMemo(() => {
         if (!linkedTracesFn)
-            return [];
+            return EMPTY_LINKED;
         const activeData = activeTrace ? data.find(t => t.name === activeTrace) ?? null : null;
         return linkedTracesFn(activeData, data);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- callback identity via ref
-    }, [data, activeTrace, !!linkedTracesFn]);
+    }, [data, activeTrace, !!linkedTracesFn, EMPTY_LINKED]);
     // Bake `soloMode: 'hide'` visibility into the data passed to Plotly.react.
     // Previously this was applied via a separate `applyFadeSolo` dispatch after
     // each `activeTrace` change — a second paint. Threading it through `plotData`
@@ -452,7 +528,16 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             el.parentNode.appendChild(el);
     }, [effectiveActiveTrace, plotData]);
     const useInternalLegend = !highlight;
-    const afterRender = useCallback((isInit) => {
+    // `afterRender` is invoked from the main `Plotly.react` effect. The callbacks
+    // it depends on (`applyAxisFade`, `raiseActiveTrace`, …) flip identity per
+    // `activeTrace` change. If we let those flow into `afterRender`'s dep list,
+    // the main effect re-fires per legend-hover → an unwanted `Plotly.react`
+    // dispatch (the architecture spec's "one paint per logical action" invariant
+    // is violated). Wrap them in a ref instead: the latest closure is captured
+    // every render, but the *callback identity* exposed via `afterRender` stays
+    // stable, so the main effect's deps don't churn.
+    const afterRenderImplRef = useRef(() => { });
+    afterRenderImplRef.current = (isInit) => {
         // Always attach legend handlers if hover callbacks are provided (even when fade is disabled)
         if (useInternalLegend && (!disableLegendHover || onActiveTraceChange || onHoverTraceChange)) {
             if (isInit)
@@ -479,13 +564,24 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             userOnInit?.();
         else
             userOnUpdate?.();
-    }, [useInternalLegend, disableLegendHover, onActiveTraceChange, onHoverTraceChange, disableHoverDismiss, brushOpt, onTraceReorder, legendHandlers, hoverDismiss, brushSetup, dragReorderHandlers, raiseActiveTrace, applyLegendBold, applyAxisFade, applyFadeSolo, annotationSetup, onAfterPlot, userOnInit, userOnUpdate]);
+    };
+    const afterRender = useCallback((isInit) => {
+        afterRenderImplRef.current(isInit);
+    }, []);
     // Track pltly's own handlers so we can remove only those on re-bind,
     // without wiping Plotly's internal handlers (which live on a separate
     // emitter) or any user-added handlers outside pltly.
     const pltlyHandlersRef = useRef(new Map());
-    // Plotly event wiring (called after each Plotly.react when initializedRef was reset)
-    const bindEvents = useCallback((plotDiv) => {
+    // Plotly event wiring (called after each Plotly.react when initializedRef was reset).
+    // Same ref-trampoline rationale as `afterRender` above: the underlying
+    // callbacks (`onLegendClick`, `applyLegendBold`, …) flip identity per
+    // `activeTrace` change. Including them directly in the dep list would
+    // churn `bindEvents`'s identity per legend-hover and re-fire the main
+    // `Plotly.react` effect. Trampolining through a ref keeps the outer
+    // callback stable while reading the latest closure each time the bound
+    // handlers fire (post-Plotly.react re-bind).
+    const bindEventsImplRef = useRef(() => { });
+    bindEventsImplRef.current = (plotDiv) => {
         const el = plotDiv;
         // Remove only pltly's previously-bound handlers (not all listeners)
         for (const [evt, fn] of pltlyHandlersRef.current) {
@@ -535,7 +631,10 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         // Re-apply legend bold after every Plotly render (handles deferred redraws
         // that recreate legend SVG after applyLegendBold already ran)
         bind('plotly_afterplot', applyLegendBold);
-    }, [useInternalLegend, disableSoloTrace, onActiveTraceChange, onLegendClick, onLegendDoubleClick, userOnLegendClick, userOnLegendDoubleClick, userOnHover, userOnUnhover, onRelayout, onDoubleClick, customHover, isDragging, applyLegendBold]);
+    };
+    const bindEvents = useCallback((plotDiv) => {
+        bindEventsImplRef.current(plotDiv);
+    }, []);
     // Outside-click dismiss: any document-level click outside legend items /
     // trace data points / annotations / `[data-pltly-keep-pin]` regions resets
     // solo state. Consumers can opt out specific controls by marking them (or
