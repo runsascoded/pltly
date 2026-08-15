@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.1"/>
+    </linearGradient>
+  </defs>
+  <!-- axes -->
+  <path d="M5 4 V27 H29" fill="none" stroke="#475569" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- area fill under the line -->
+  <path d="M6 22 L12 15 L18 19 L27 8 V27 H6 Z" fill="url(#area)"/>
+  <!-- the plotted line -->
+  <path d="M6 22 L12 15 L18 19 L27 8" fill="none" stroke="#f5a623" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- data markers -->
+  <circle cx="12" cy="15" r="1.8" fill="#fff"/>
+  <circle cx="27" cy="8" r="1.8" fill="#fff"/>
+</svg>
