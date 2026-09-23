@@ -12,6 +12,7 @@ import { themedLayout } from '../plotly/theme';
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch';
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider';
 import { useAnnotationEvents } from './useAnnotationEvents';
+import { pointOf, movedBeyondTap } from './tap';
 /** CSS that prevents unwanted mobile touch behaviors on the plot container */
 const TOUCH_SAFE_STYLE = {
     WebkitTouchCallout: 'none',
@@ -19,20 +20,6 @@ const TOUCH_SAFE_STYLE = {
     userSelect: 'none',
     WebkitTapHighlightColor: 'transparent',
 };
-const { hypot } = Math;
-/** Max pointer travel (px) between down and up for a gesture to count as a
- *  tap/click rather than a scroll/drag. */
-const TAP_MOVE_THRESHOLD = 10;
-/** Client coordinates of a mouse or touch event. `touchend` carries its point
- *  in `changedTouches` (`touches` is empty by then). */
-function pointOf(e) {
-    if (typeof TouchEvent !== 'undefined' && e instanceof TouchEvent) {
-        const t = e.changedTouches[0] ?? e.touches[0];
-        return t ? { x: t.clientX, y: t.clientY } : null;
-    }
-    const { clientX: x, clientY: y } = e;
-    return { x, y };
-}
 /** Flatten a nested style object (`{ line: { width: 5 } }`) to dot-paths
  *  (`{ 'line.width': 5 }`) for `Plotly.restyle`. Arrays are leaf values. */
 function flattenStyle(obj, prefix = '') {
@@ -59,6 +46,20 @@ function readDotPath(obj, path) {
         cur = cur[seg];
     }
     return cur;
+}
+/** Set a dot-path attr (`line.width`) on a trace in place, creating
+ *  intermediate objects as needed. `null`/`undefined` deletes the attr (the
+ *  in-place analogue of `Plotly.restyle(…, null)` resetting to default). */
+function writeDotPath(obj, path, value) {
+    const segs = path.split('.');
+    const last = segs.pop();
+    let cur = obj;
+    for (const seg of segs)
+        cur = (cur[seg] ?? (cur[seg] = {}));
+    if (value == null)
+        delete cur[last];
+    else
+        cur[last] = value;
 }
 /**
  * Plotly `<Plot>` component that wires together:
@@ -281,13 +282,14 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
      *  path and does force a repaint. Originals (for fade) are stashed on
      *  the trace object itself (`trace._pltlyOrigs`) so a `Plotly.react`
      *  data swap (new trace objects) naturally clears them. */
-    const applyFadeSolo = useCallback(() => {
+    const applyFadeSolo = useCallback((inPlace) => {
         if (highlight || (disableLegendHover && disableSoloTrace))
             return;
         const plotDiv = plotDivRef.current;
         if (!plotDiv?.data || !plotDiv._Plotly)
             return;
         const P = plotDiv._Plotly;
+        const traces = inPlace ?? plotDiv.data;
         const mode = soloModeRef.current;
         const fop = fadeOpacityRef.current;
         const active = activeTraceRef.current;
@@ -341,8 +343,8 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         const traceColor = (t) => t.line?.color ?? t.marker?.color ?? null;
         const visibleByGroup = new Map();
         if (active) {
-            for (let i = 0; i < plotDiv.data.length; i++) {
-                const trace = plotDiv.data[i];
+            for (let i = 0; i < traces.length; i++) {
+                const trace = traces[i];
                 if (trace.showlegend === false)
                     continue;
                 const lg = trace.legendgroup;
@@ -370,8 +372,8 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             const match = members.find(m => m.color === color);
             return match ? match.active : members.some(m => m.active);
         };
-        for (let i = 0; i < plotDiv.data.length; i++) {
-            const trace = plotDiv.data[i];
+        for (let i = 0; i < traces.length; i++) {
+            const trace = traces[i];
             // Caller-managed opacity convention: `hoverinfo: 'skip'` on a
             // `showlegend:false` trace means the application drives its own fade
             // logic (e.g. ±σ band edges restyled directly). Don't touch.
@@ -405,8 +407,8 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         }
         // Restore attrs that were previously overridden on a trace but aren't
         // in the new target. Read from the per-trace `_pltlyOrigs` snapshot.
-        for (let i = 0; i < plotDiv.data.length; i++) {
-            const trace = plotDiv.data[i];
+        for (let i = 0; i < traces.length; i++) {
+            const trace = traces[i];
             const origs = trace._pltlyOrigs;
             if (!origs)
                 continue;
@@ -419,6 +421,19 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
             }
             if (Object.keys(origs).length === 0)
                 delete trace._pltlyOrigs;
+        }
+        // In-place mode: the caller is about to `Plotly.react` these very trace
+        // objects, so write the targets into them and let that react draw the
+        // fade — atomically with whatever else it carries (e.g. a moved linked
+        // trace). A separate `Plotly.restyle` would paint the fade a frame early.
+        if (inPlace) {
+            for (const [attr, byValue] of groupsByAttr) {
+                for (const { value, idxs } of byValue.values()) {
+                    for (const i of idxs)
+                        writeDotPath(traces[i], attr, value);
+                }
+            }
+            return;
         }
         const bundles = new Map();
         for (const [attr, byValue] of groupsByAttr) {
@@ -454,11 +469,24 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 P.relayout(plotDiv, layoutUpdate);
         }
     }, [highlight, disableLegendHover, disableSoloTrace]);
+    // `plotData` most recently handed to `Plotly.react`. When this commit's
+    // `plotData` differs, the main effect (below) is about to react, and it
+    // applies the fade in place first — so the `activeTrace` effect must not
+    // also restyle, or the fade paints a frame before the react's other changes
+    // (the "linked avg line lags the fade" flicker, e2e/fade-linked-atomic).
+    const reactedPlotDataRef = useRef(null);
+    const plotDataRef = useRef(null);
+    // Ref, not a dep: `applyFadeSolo` in the main effect's deps would re-fire
+    // `Plotly.react` whenever its identity flips.
+    const applyFadeSoloRef = useRef(applyFadeSolo);
+    applyFadeSoloRef.current = applyFadeSolo;
     const prevActiveRef = useRef(null);
     useEffect(() => {
         if (activeTrace === prevActiveRef.current)
             return;
         prevActiveRef.current = activeTrace;
+        if (plotDataRef.current !== reactedPlotDataRef.current)
+            return;
         applyFadeSolo();
     }, [activeTrace, applyFadeSolo]);
     // Suppress native hover when customHover is active
@@ -522,6 +550,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         linkedCountRef.current = linkedData.length;
         return [...dataWithSoloVisibility, ...linkedData];
     }, [dataWithSoloVisibility, linkedData]);
+    plotDataRef.current = plotData;
     // Forward brush selection changes to callback
     useEffect(() => {
         if (brushOpt && onBrushChange)
@@ -654,7 +683,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     // solo state. Consumers can opt out specific controls by marking them (or
     // any ancestor) with `data-pltly-keep-pin`. Only genuine taps/clicks
     // dismiss: the `touchend` ending a page scroll (or the `mouseup` ending a
-    // drag) moved beyond `TAP_MOVE_THRESHOLD` and is ignored.
+    // drag) moved beyond the tap threshold (`./tap`) and is ignored.
     useEffect(() => {
         if (disableSoloDismiss)
             return;
@@ -669,8 +698,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         const handler = (e) => {
             const start = down;
             down = null;
-            const end = pointOf(e);
-            if (start && end && hypot(end.x - start.x, end.y - start.y) > TAP_MOVE_THRESHOLD)
+            if (movedBeyondTap(start, pointOf(e)))
                 return;
             const target = e.target;
             if (!target)
@@ -724,6 +752,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
         const plotDiv = plotDivRef.current;
         if (!plotDiv || width <= 0 || !loadPlotly)
             return;
+        reactedPlotDataRef.current = plotData;
         loadPlotly().then(P => {
             if (!plotDivRef.current)
                 return;
@@ -740,6 +769,11 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 ;
                 window.__pltlyReacts = (window.__pltlyReacts ?? 0) + 1;
             }
+            // Fold the current fade into the traces this react draws, so a pinned
+            // or just-changed fade paints in the same frame as the react's other
+            // changes (new linked traces, new data) instead of un-fading then
+            // re-fading via `afterRender`'s restyle.
+            applyFadeSoloRef.current(plotData);
             P.react(plotDivRef.current, plotData, mergedLayout, mergedConfig).then(() => {
                 if (!initializedRef.current) {
                     initializedRef.current = true;
