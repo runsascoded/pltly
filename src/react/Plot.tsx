@@ -26,6 +26,25 @@ const TOUCH_SAFE_STYLE: CSSProperties = {
   WebkitTapHighlightColor: 'transparent',
 }
 
+const { hypot } = Math
+
+/** Max pointer travel (px) between down and up for a gesture to count as a
+ *  tap/click rather than a scroll/drag. */
+const TAP_MOVE_THRESHOLD = 10
+
+type Point = { x: number; y: number }
+
+/** Client coordinates of a mouse or touch event. `touchend` carries its point
+ *  in `changedTouches` (`touches` is empty by then). */
+function pointOf(e: Event): Point | null {
+  if (typeof TouchEvent !== 'undefined' && e instanceof TouchEvent) {
+    const t = e.changedTouches[0] ?? e.touches[0]
+    return t ? { x: t.clientX, y: t.clientY } : null
+  }
+  const { clientX: x, clientY: y } = e as MouseEvent
+  return { x, y }
+}
+
 /** Flatten a nested style object (`{ line: { width: 5 } }`) to dot-paths
  *  (`{ 'line.width': 5 }`) for `Plotly.restyle`. Arrays are leaf values. */
 function flattenStyle(obj: Record<string, any>, prefix = ''): Record<string, any> {
@@ -814,13 +833,23 @@ export function Plot({
   // Outside-click dismiss: any document-level click outside legend items /
   // trace data points / annotations / `[data-pltly-keep-pin]` regions resets
   // solo state. Consumers can opt out specific controls by marking them (or
-  // any ancestor) with `data-pltly-keep-pin`.
+  // any ancestor) with `data-pltly-keep-pin`. Only genuine taps/clicks
+  // dismiss: the `touchend` ending a page scroll (or the `mouseup` ending a
+  // drag) moved beyond `TAP_MOVE_THRESHOLD` and is ignored.
   useEffect(() => {
     if (disableSoloDismiss) return
     // Even with disableSoloTrace, the caller may still be tracking pin state
     // via onActiveTraceChange and will want outside-click to unpin.
     if (disableSoloTrace && !onActiveTraceChange) return
+    // Captured so a `stopPropagation` in plotly's drag cover can't leave a
+    // stale start point from an earlier gesture.
+    let down: Point | null = null
+    const onDown = (e: Event) => { down = pointOf(e) }
     const handler = (e: Event) => {
+      const start = down
+      down = null
+      const end = pointOf(e)
+      if (start && end && hypot(end.x - start.x, end.y - start.y) > TAP_MOVE_THRESHOLD) return
       const target = e.target as Element | null
       if (!target) return
       // Don't unpin if clicking on a legend item (handled by plotly_legendclick)
@@ -837,9 +866,13 @@ export function Plot({
       resetSolo()
       userOnResetSolo?.()
     }
+    document.addEventListener('mousedown', onDown, { capture: true })
+    document.addEventListener('touchstart', onDown, { capture: true, passive: true })
     document.addEventListener('mouseup', handler)
     document.addEventListener('touchend', handler)
     return () => {
+      document.removeEventListener('mousedown', onDown, { capture: true })
+      document.removeEventListener('touchstart', onDown, { capture: true })
       document.removeEventListener('mouseup', handler)
       document.removeEventListener('touchend', handler)
     }

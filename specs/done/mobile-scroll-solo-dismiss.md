@@ -78,14 +78,24 @@ useEffect(() => {
 Notes:
 - `touchend` exposes the point via `changedTouches`, not `touches` (which is empty at end) — `pointOf` handles both.
 - Applying the guard to `mouseup` too fixes the desktop analogue (drag-select / accidental drag off a control shouldn't dismiss); harmless for genuine clicks.
-- There is a sibling handler in `usePinnedLegend.onContainerClick` (`src/react/usePinnedLegend.ts:343`, a React `onClick`) that also unpins on empty-space click. It's a `click` (not `touchend`) so it's less scroll-prone, but audit it for the same class of issue and apply the same threshold guard if any consumer wires it on touch.
+
+## As implemented
+
+The fix landed as proposed, with two changes:
+- **`onDown` listens in the capture phase, and `down` is cleared on every up.** In the bubble phase, a `stopPropagation` on `mousedown`/`touchstart` (e.g. plotly's drag cover) would leave `down` holding the start of an earlier gesture, so the distance check would compare against the wrong point. If `down` is null, the handler falls back to the old behavior (dismiss).
+- `TAP_MOVE_THRESHOLD`, `Point` and `pointOf` are module-level in `Plot.tsx`, not re-created per effect.
+
+Sibling handlers, audited and left unchanged:
+- `usePinnedLegend.onContainerClick` (`src/react/usePinnedLegend.ts`, React `onClick`): browsers don't fire `click` after a touch that scrolled, so it's already safe.
+- `usePlotlyHoverDismiss` (`mouseup`/`touchend`): it only clears the transient `.hoverlayer`. Clearing a hover tooltip on scroll is acceptable, arguably desirable.
+- customHover outside-`touchstart` dismiss (`Plot.tsx`): it dismisses at the *start* of a scroll outside the plot, so no end-of-gesture threshold can apply. It's also transient hover state, not a pin. If path's users find that a tapped hover box vanishing on scroll is annoying, handle it as a follow-up.
 
 ## Test (TFFP)
 
-jsdom test on the dismiss effect (or a thin harness around it):
-1. Solo a trace. Dispatch `touchstart` at (100,100) then `touchend` at (100,120) on `document.body` → **assert solo unchanged** (scroll, moved 20px > threshold).
-2. Solo a trace. `touchstart` (100,100) → `touchend` (102,101) → **assert solo cleared** (genuine tap, moved <10px).
-3. Existing `mouseup`-tap dismiss still fires (regression guard).
+`e2e/scroll-solo-dismiss.spec.ts` (Playwright, `hasTouch: true`). There's no jsdom in the repo, and `<Plot>` needs real layout anyway. Each test solos B in the `default-fade` fixture (legend click), then asserts the A/B/C trace opacities (`[0.3, 1, 0.3]` means soloed, `[1, 1, 1]` means dismissed):
+1. Synthetic `touchstart` (100,100) → `touchmove`/`touchend` (100,120) on `document.body`: **solo kept**. This test failed before the fix.
+2. `touchstart` (100,100) → `touchend` (102,101): **solo cleared** (a real tap).
+3. Mouse click on empty space: **solo cleared** (regression guard).
 
 ## Downstream
 
