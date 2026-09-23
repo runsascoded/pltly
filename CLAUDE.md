@@ -48,6 +48,9 @@ src/
 ├── mobile/            # Mobile-specific fixes
 │   ├── touch.ts         # dragmode:false + fixedrange for touch scroll
 │   └── index.ts
+├── svg/               # SVG backend (experimental; specs/svg-backend.md)
+│   ├── ticks.ts         # Axis ticks: plotly-parity values/labels via d3-format/d3-time-format
+│   └── index.ts
 └── index.ts           # Main exports
 ```
 
@@ -58,6 +61,7 @@ import { aggregate } from 'pltly/core'
 import { useAggregation } from 'pltly/react'
 import { buildTraces } from 'pltly/plotly'
 import { autoMobileLayout } from 'pltly/mobile'
+import { computeTicks } from 'pltly/svg'
 ```
 
 ## Commands
