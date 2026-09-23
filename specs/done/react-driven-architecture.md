@@ -71,17 +71,25 @@ per-import module-namespace wrappers that are not reference-equal
 across `<Plot>` instances. The in-source counter sidesteps this and is
 a smaller-surface contract anyway.
 
-## What's *not* covered yet
+## `soloMode: 'fade'`
 
-- **`soloMode: 'fade'`** still uses `applyFadeSolo`'s style-attr
-  restyle path. Consumers using `fade` with `linkedTraces` still get a
-  separate `Plotly.update` per gesture and may flicker. Folding fade's
-  per-trace style overrides into `plotData` is the natural extension —
-  next session.
-- **`activeStyle` / `inactiveStyle` callbacks** (consumed by fade
-  branch) likewise rely on the restyle pipeline.
+Fade mode deliberately stays on `applyFadeSolo`'s restyle path, and doesn't fold styles into `plotData`: a hover in fade mode issues **0 `Plotly.react`** (`47af36b`, `e2e/fade-mode-render-count.spec.ts`). `activeStyle` / `inactiveStyle` go through the same restyle path.
 
-Path's `BridgeTunnel` uses `soloMode: 'hide'`, so it's covered.
+**Fade + `linkedTraces`** is where the two paths meet. The linked trace changes per `activeTrace`, so a hover needs a `Plotly.react` *and* the fade. They used to be two dispatches: the `activeTrace` effect's `Plotly.restyle`, then the main effect's `Plotly.react`. The restyle draws synchronously, but `Plotly.react` sometimes finishes drawing asynchronously (plotly's internal `syncOrAsync` sequence), so a frame could paint with the fade applied and the linked avg line not yet moved. That's the "12mo avg line lags" flicker, reproduced in **11/30** runs of `e2e/fade-linked-atomic.spec.ts` (fixture `fade-linked`).
+
+Fix: when this commit's `plotData` differs from the last one handed to `Plotly.react` (`reactedPlotDataRef`, set synchronously in the main effect), the `activeTrace` effect skips its restyle. The main effect then calls `applyFadeSolo(plotData)` in **in-place mode** just before `Plotly.react`: the same target computation (including shadow-trace matching and `_pltlyOrigs` bookkeeping), but written into the trace objects via `writeDotPath` instead of dispatched as a restyle. One react draws the fade and the linked-line move together: **30/30** after the fix.
+
+The test records trace opacity after every DOM mutation (via `MutationRecord.oldValue`, so transient states within one task count) plus the (opacity, avg-line-moved) pair painted per rAF frame, and asserts exactly `[before, after]`. Run it with `--repeat-each` when touching this path, since the failure is timing-dependent.
+
+Side effects of the in-place pre-apply, which runs before *every* fade-mode react:
+- A consumer data change while a solo is pinned no longer paints un-faded and then re-fades via `afterRender`. The fade rides the react. (`afterRender`'s `applyFadeSolo()` still runs; it restyles to identical values, which is a no-op visually.)
+- Plain fade hover (no `plotData` change) is unchanged: restyle only, **0 `Plotly.react`**.
+
+### Follow-up: restyle mutates the consumer's trace objects
+
+The objects `applyFadeSolo` mutates, via restyle and now also in place, are the **consumer's own `data` objects** (plotly stores the refs it's given). In the demo, `default-fade`, `line-emphasis` and `fade-linked` all receive the same `lineData` objects. Hovering B in `default-fade` sets `opacity: 0.3` on the shared trace-A object, which is also what the other two plots' `gd.data[0]` holds. The same applies to nested restyles like `line.width`, which mutate the shared `line` object.
+
+I didn't get this to *paint* wrongly: a sibling resize or redraw didn't render it faded, so plotly's diff seems to shield it in the cases tried. So it's latent, not a demonstrated bug. If it surfaces (e.g. a consumer sharing traces between a main chart and a thumbnail, or re-supplying the same objects after a pin), the fix is for pltly to own its trace objects: clone at the boundary, memoized on `data` identity (recursively copying plain objects, keeping arrays by ref). Per-hover `plotData` refs stay stable, so the in-place pre-apply keeps working unchanged.
 
 ## Performance
 

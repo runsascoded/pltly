@@ -152,6 +152,31 @@ function App() {
       </PlotCard>
 
       <PlotCard
+        id="fade-linked"
+        title="soloMode: 'fade' + linkedTraces (paint-atomicity fixture)"
+        desc="Hovering an LI fades the others AND moves the dashed avg line to the active trace's mean, in one paint — no frame where the fade is undone by the linked-trace update. See e2e/fade-linked-atomic.spec.ts."
+      >
+        <Plot
+          data={lineData}
+          layout={baseLayout}
+          linkedTraces={(active, all) => {
+            if (!all.length) return []
+            const src = (active ?? all[0]) as any
+            const ys = src.y as number[]
+            const avg = ys.reduce((a, b) => a + b, 0) / ys.length
+            return [{
+              type: 'scatter', mode: 'lines',
+              name: active ? `${src.name} avg` : 'avg',
+              x, y: x.map(() => avg),
+              showlegend: false,
+              hoverinfo: 'skip',
+              line: { color: 'rgba(0,0,0,0.6)', width: 2, dash: 'dash' },
+            } as any]
+          }}
+        />
+      </PlotCard>
+
+      <PlotCard
         id="hide-mode-bars-linked"
         title="soloMode: 'hide' stacked bars + linkedTraces (render-count fixture)"
         desc="Hovering an LI must issue exactly ONE visible-changing Plotly.update call from applyFadeSolo — even with linkedTraces present (which previously fired a redundant afterplot reapply). See e2e/hide-mode-render-count.spec.ts."

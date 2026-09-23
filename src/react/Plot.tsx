@@ -72,6 +72,18 @@ function readDotPath(obj: any, path: string): any {
   return cur
 }
 
+/** Set a dot-path attr (`line.width`) on a trace in place, creating
+ *  intermediate objects as needed. `null`/`undefined` deletes the attr (the
+ *  in-place analogue of `Plotly.restyle(…, null)` resetting to default). */
+function writeDotPath(obj: any, path: string, value: any): void {
+  const segs = path.split('.')
+  const last = segs.pop()!
+  let cur = obj
+  for (const seg of segs) cur = (cur[seg] ??= {})
+  if (value == null) delete cur[last]
+  else cur[last] = value
+}
+
 export interface PlotProps {
   data: Data[]
   layout?: Partial<Layout>
@@ -475,11 +487,12 @@ export function Plot({
    *  path and does force a repaint. Originals (for fade) are stashed on
    *  the trace object itself (`trace._pltlyOrigs`) so a `Plotly.react`
    *  data swap (new trace objects) naturally clears them. */
-  const applyFadeSolo = useCallback(() => {
+  const applyFadeSolo = useCallback((inPlace?: Data[]) => {
     if (highlight || (disableLegendHover && disableSoloTrace)) return
     const plotDiv = plotDivRef.current as any
     if (!plotDiv?.data || !plotDiv._Plotly) return
     const P = plotDiv._Plotly
+    const traces: any[] = inPlace ?? plotDiv.data
     const mode = soloModeRef.current
     const fop = fadeOpacityRef.current
     const active = activeTraceRef.current
@@ -536,8 +549,8 @@ export function Plot({
     type VisibleMember = { active: boolean; color: string | null }
     const visibleByGroup = new Map<string, VisibleMember[]>()
     if (active) {
-      for (let i = 0; i < plotDiv.data.length; i++) {
-        const trace = plotDiv.data[i] as any
+      for (let i = 0; i < traces.length; i++) {
+        const trace = traces[i] as any
         if (trace.showlegend === false) continue
         const lg = trace.legendgroup
         if (lg == null) continue
@@ -561,8 +574,8 @@ export function Plot({
       return match ? match.active : members.some(m => m.active)
     }
 
-    for (let i = 0; i < plotDiv.data.length; i++) {
-      const trace = plotDiv.data[i] as any
+    for (let i = 0; i < traces.length; i++) {
+      const trace = traces[i] as any
       // Caller-managed opacity convention: `hoverinfo: 'skip'` on a
       // `showlegend:false` trace means the application drives its own fade
       // logic (e.g. ±σ band edges restyled directly). Don't touch.
@@ -594,8 +607,8 @@ export function Plot({
 
     // Restore attrs that were previously overridden on a trace but aren't
     // in the new target. Read from the per-trace `_pltlyOrigs` snapshot.
-    for (let i = 0; i < plotDiv.data.length; i++) {
-      const trace = plotDiv.data[i] as any
+    for (let i = 0; i < traces.length; i++) {
+      const trace = traces[i] as any
       const origs = trace._pltlyOrigs
       if (!origs) continue
       const newAttrs = targetAttrsByIndex.get(i)
@@ -606,6 +619,19 @@ export function Plot({
         }
       }
       if (Object.keys(origs).length === 0) delete trace._pltlyOrigs
+    }
+
+    // In-place mode: the caller is about to `Plotly.react` these very trace
+    // objects, so write the targets into them and let that react draw the
+    // fade — atomically with whatever else it carries (e.g. a moved linked
+    // trace). A separate `Plotly.restyle` would paint the fade a frame early.
+    if (inPlace) {
+      for (const [attr, byValue] of groupsByAttr) {
+        for (const { value, idxs } of byValue.values()) {
+          for (const i of idxs) writeDotPath(traces[i], attr, value)
+        }
+      }
+      return
     }
 
     // Re-bucket by idx-signature so all attrs targeting the exact same set
@@ -644,10 +670,23 @@ export function Plot({
     }
   }, [highlight, disableLegendHover, disableSoloTrace])
 
+  // `plotData` most recently handed to `Plotly.react`. When this commit's
+  // `plotData` differs, the main effect (below) is about to react, and it
+  // applies the fade in place first — so the `activeTrace` effect must not
+  // also restyle, or the fade paints a frame before the react's other changes
+  // (the "linked avg line lags the fade" flicker, e2e/fade-linked-atomic).
+  const reactedPlotDataRef = useRef<Data[] | null>(null)
+  const plotDataRef = useRef<Data[] | null>(null)
+  // Ref, not a dep: `applyFadeSolo` in the main effect's deps would re-fire
+  // `Plotly.react` whenever its identity flips.
+  const applyFadeSoloRef = useRef(applyFadeSolo)
+  applyFadeSoloRef.current = applyFadeSolo
+
   const prevActiveRef = useRef<string | null>(null)
   useEffect(() => {
     if (activeTrace === prevActiveRef.current) return
     prevActiveRef.current = activeTrace
+    if (plotDataRef.current !== reactedPlotDataRef.current) return
     applyFadeSolo()
   }, [activeTrace, applyFadeSolo])
 
@@ -713,6 +752,7 @@ export function Plot({
     linkedCountRef.current = linkedData.length
     return [...dataWithSoloVisibility, ...linkedData]
   }, [dataWithSoloVisibility, linkedData])
+  plotDataRef.current = plotData
 
   // Forward brush selection changes to callback
   useEffect(() => {
@@ -895,6 +935,7 @@ export function Plot({
   useEffect(() => {
     const plotDiv = plotDivRef.current
     if (!plotDiv || width <= 0 || !loadPlotly) return
+    reactedPlotDataRef.current = plotData
 
     loadPlotly().then(P => {
       if (!plotDivRef.current) return
@@ -910,6 +951,11 @@ export function Plot({
       if (typeof window !== 'undefined' && (window as any).__PLTLY_TEST__) {
         ;(window as any).__pltlyReacts = ((window as any).__pltlyReacts ?? 0) + 1
       }
+      // Fold the current fade into the traces this react draws, so a pinned
+      // or just-changed fade paints in the same frame as the react's other
+      // changes (new linked traces, new data) instead of un-fading then
+      // re-fading via `afterRender`'s restyle.
+      applyFadeSoloRef.current(plotData)
       P.react(plotDivRef.current, plotData, mergedLayout, mergedConfig).then(() => {
         if (!initializedRef.current) {
           initializedRef.current = true
