@@ -105,3 +105,62 @@ Everything in inventory §c (rangeslider, modebar, select events, subplots-as-pa
 - Name for the backend/entry (`pltly/svg`? `pltly/native`?).
 - Canvas escape hatch: same mark API rendering to canvas for large-N (tomat's scattergl case) — Phase 3 decision.
 - Whether watchy's `SeriesChart` migrates onto the backend once it exists (it's the seed/prototype; convergence would dogfood the step-line mark + pin-rescale UX).
+
+## Phase 1 progress: tick-parity spike
+
+*(2026-09-23, branch `svg`.)* Tests the riskiest reuse-posture bet — "d3 primitives cover axis tick generation + formatting" — before any renderer exists.
+
+### What landed
+
+- **`pltly/svg`** subpackage (`src/svg/`, wired into `package.json` `exports`), currently just [`ticks.ts`]: `computeTicks(cfg) → { values, labels, range, dtick }`, a pure function over a plotly-subset axis config (`type: 'linear' | 'date'`, `range` or data `extent` + `padded`/`rangemode`, pixel `length` + `letter`, `tickmode`/`nticks`/`dtick` (incl. `'M<n>'`)/`tick0`, `tickformat`, `tickvals`/`ticktext`, `exponentformat`, `separatethousands`). Also exports `autoRange`, `dateToMs`, `msToDate`. Multi-line labels use plotly's `<br>`.
+- **Unit tests** [`ticks.test.ts`]: 27 vitest cases, exact-equality, including host-TZ independence (`UTC` / `America/New_York` / `Pacific/Chatham`) and two "d3 is not plotly" evidence tests.
+- **Parity harness** [`svg-tick-parity.spec.ts`] + `demo/svg-ticks.html`: for each of 54 axis configs, renders plotly (stock `plotly.js@2.35.3` basic dist, what `demo/` uses), reads `gd._fullLayout[<ax>]._vals` / `_rl` / `_length`, and asserts `{values, labels, range}` equal to `computeTicks`'s. The 26 date configs are re-run with the browser in `Pacific/Chatham` (UTC+13:45 in January). An `EXPECTED_DIFFS` map (name → reason, asserted to *still* differ) exists for accepted divergences.
+- `playwright.config.ts` port → 5275 in this worktree, so e2e here doesn't collide with `main`'s 5274.
+
+### Result
+
+**54/54 configs exact** (plus 26/26 in the non-UTC TZ): tick values bit-identical (not merely within tolerance), labels identical, resolved autorange identical. `EXPECTED_DIFFS` is empty — nothing needed accepting. Configs cover inventory §a: linear auto ticks at several lengths, autorange (`normal`/`tozero`/`nonnegative`, bars' implicit tozero, degenerate single-value), default number labels (`k`/`M`/`B`, U+2212 minus, `exponentformat:'none'`), `.0%`, `+.0%`, `~s`, `.2s`, `,.0f`, explicit `dtick`/`tick0`, reversed ranges, array ticks (with/without/partial `ticktext`), date auto ticks from 30 s to 25 y, local-as-UTC range strings (the `date-ticks-tz-mismatch` scenario), `'M1'`/`'M3'`/`'M5'`/`'M6'`/`'M12'` with and without `tickformat` (`%b '%y`, `%Y`, ISO-week `%V %u`), mid-year and month-end `tick0`, numeric week/day/6 h `dtick`, date array ticks.
+
+### What d3 covered
+
+- **All label formatting.** `d3-format` for numeric `tickformat` (plotly itself calls d3-format; we add its 8-line `adjustFormat` shim + `-`→`−`). `d3-time-format` `utcFormat` for every date label, including plotly's *default* date labels, which are d3 format strings in `locale-en` (`%Y`, `%b %Y`, `%b %-d` + `%Y` head, `%b %-d, %Y`).
+- **Timezone correctness for free**: plotly's dates are "wall-clock read as UTC"; using d3's `utc*` variants throughout makes output host-TZ-independent, verified both in vitest (`process.env.TZ`) and Playwright (`timezoneId`).
+
+### What d3 did *not* cover (extracted from plotly instead)
+
+d3's tick *selection* is a different algorithm, not a different implementation of the same one:
+
+- **Step choice.** plotly's `autoTicks` rounds the rough step (`span / nt`, `nt = clamp(len/80 or len/40, 4, 9) + 1`) strictly *up* through `[2, 5, 10]` (`Lib.roundUp`); `d3-array` `ticks`/`tickStep` rounds to the *nearest* of 1/2/5 in log space. d3 picks ~2× denser ticks for the same count across common cases: y `[0, 102]` at 300 px → d3 step 10 (11 ticks) vs plotly 20 (6); x `[0, 10]` at 250 px → 2 vs 5. No count remapping fixes this (the rules disagree even at exact boundaries, e.g. rough step exactly 2 → plotly 5).
+- **Date ladders.** `d3-time` `utcTicks` (what `scaleUtc().ticks()` uses) has different interval ladders: 2 months at 600 px → d3 weekly (8 ticks) vs plotly biweekly (4); 10 days → d3 daily (11) vs plotly every 2 days (6). Years and 3-hour ticks happen to agree.
+- **`'M<n>'` stepping.** `utcMonth.every(n)` filters month-of-year `% n`, resetting each January, so `'M5'` lands on a different lattice from plotly's (continuous from 2000-01); `utcMonth.offset` is bare `setUTCMonth`, so a `tick0` of Jan 31 goes to Mar 2 where plotly goes to Feb 29. Both covered by tests; `d3-time` ended up a devDependency (evidence tests only).
+- **Default number labels** (`numFormat` + `autoTickRound`: `5k`/`0.5B`, bare `0`, precision from `dtick`) — d3's `tickFormat` gives `5,000`/`1.0`-style output.
+- **Date-label "head" de-dup** (`Jan 14<br>2024`, then `Jan 28`, …), tick rounding precision (`_tickround`), and extra precision for array ticks without `ticktext`.
+- **Autorange padding** (5%-of-length `extrapad`, `tozero`/`nonnegative`).
+
+Extracted (from stock 2.35.3 `.js`, whose function bodies the fork's TS port mirrors; each cited inline in `ticks.ts`):
+
+| Source | Functions | ≈ plotly lines → ours |
+|---|---|---|
+| `plots/cartesian/axes` | `autoTicks` (linear + date branches), `roundDTick`, `autoTickRound`, `tickFirst`, `tickIncrement`, `expandRange`, `numFormat`, `formatDate` + `calcTicks`' `_prevDateHead` bookkeeping, `prepTicks`/`calcTicks`/`arrayTicks` control flow (major ticks only) | ~450 → ~300 |
+| `lib/dates` | `DATETIME_REGEXP`/`dateTime2ms` (subset), `ms2DateTime`, `includeTime`, `formatDate`, `formatTime`, `modDateFormat` (`%h`, `%<n>f`), `incrementMonth`, `dateTick0` constants | ~200 → ~110 |
+| `plots/cartesian/autorange` | `getAutoRange` specialized to one min + one max extreme | ~140 → ~35 |
+| `lib` misc | `roundUp`, `increment`, `adjustFormat`, `numSeparate`, `mod`; `clean_ticks` `dtick`/`tick0` defaults | ~90 → ~60 |
+
+`ticks.ts` is ~715 lines total, ~530 excluding comments/blanks (a good share of that is types + the config/resolution layer). Untangling cost was low: the coupling was to `ax` fields (`_tickround`, `_tickexponent`, `_prevDateHead`, `r2l`/`l2r`), which collapse into one `Resolved` record + an explicit state object — no `gd`/`fullLayout` dependence survived.
+
+Two traps that break exact parity in edge cases if "cleaned up": `Math.log10(1000) === 3` but plotly's `log(1000) / LN10 === 2.9999999999999996` (feeds `floor` when the rough step is an exact power of 10); and plotly steps ticks with `Lib.increment` (float-drift correction), so naive `tick0 + k·dtick` differs in the last bits (`3 * 0.1 === 0.30000000000000004`). Both are kept verbatim.
+
+### Verdict on "d3 covers ticks"
+
+**Half right, and the wrong half is cheap.** d3 covers *formatting* (numeric and date) completely and makes the timezone story trivial. It does **not** cover tick *selection* if the acceptance criterion is structured parity: `d3-array`/`d3-time` pick different steps and date lattices, and plotly's default labels / head de-dup / autorange padding have no d3 equivalent. But the gap is ~400 lines of pure, typed-extractable functions, done in one sitting with 54/54 exact parity and no `gd` coupling left — the "extract from our own plotly" posture held up. Recommendation: **keep plotly's selection semantics** (not `scale.ticks()`), since tick-set parity is what makes a per-chart backend flip reviewable; d3-scale remains the right tool for value→pixel mapping, just not for choosing ticks.
+
+### Scope flags / open decisions
+
+- **Not covered yet**: log axes (`D1`/`D2`/`L<f>` dticks, `formatLog`; tomat/apvd, Phase 2), category axes, minor ticks, `ticklabelmode:'period'`, `ticklabelstep`/`ticklabelindex`, `rangebreaks`, `tickformatstops`, `tickprefix`/`ticksuffix`/`showexponent`, `exponentformat:'power'` (emits `<sup>`; throws), world calendars, 2-digit years, top-side/inside label de-dup variant, `hoverformat` (the same `numFormat`/`formatDate` code with `hover=true`; small follow-up). Autorange handles one `[min, max]` extent with uniform padding — marker-size `ppad`, multiple competing traces, `autorangeoptions` are not modeled.
+- **Parity target**: the harness compares against stock `plotly.js@2.35.3` (the demo's dep), not the three fork pins. Tick code is believed unchanged in the forks, but that's unverified — the fork wasn't locally available for this spike (the `~/c/plotly.js` clone failed mid-checkout on a sandbox TLS error). Pointing the harness at a fork build is a one-line loader change.
+- **Label encoding**: labels keep plotly's `<br>` line breaks (matches `ticktext` consumers already write, e.g. `generateDateTicks`); the renderer will split on it. An alternative is `string[][]` lines — decide when the axis component lands.
+- **Quirks reproduced, not fixed**: `.2s` renders zero as `0.0` (d3-format behavior, identical in plotly). If a chart wants divergence (e.g. suppress), it goes in `EXPECTED_DIFFS` with a reason.
+
+[`ticks.ts`]: ../src/svg/ticks.ts
+[`ticks.test.ts`]: ../src/svg/ticks.test.ts
+[`svg-tick-parity.spec.ts`]: ../e2e/svg-tick-parity.spec.ts
