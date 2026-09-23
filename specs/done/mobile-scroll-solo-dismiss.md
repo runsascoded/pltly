@@ -87,7 +87,7 @@ The fix landed as proposed, with two changes:
 
 Sibling handlers, audited and left unchanged:
 - `usePinnedLegend.onContainerClick` (`src/react/usePinnedLegend.ts`, React `onClick`): browsers don't fire `click` after a touch that scrolled, so it's already safe.
-- `usePlotlyHoverDismiss` (`mouseup`/`touchend`): it only clears the transient `.hoverlayer`. Clearing a hover tooltip on scroll is acceptable, arguably desirable.
+- `usePlotlyHoverDismiss` (`mouseup`/`touchend`): initially left unchanged, which was a miss. It bailed on any `touchend` over the plot's drag layer (`.nsewdrag`), and on touch, plotly draws a hover at a drag's release point, so a tap-drag across the plot left the hover box + spikeline dangling (reported from path). Fixed in a follow-up: the same movement threshold (now shared in `src/react/tap.ts`) makes a drag clear the hover even on `.nsewdrag`, and a genuine tap keeps its tooltip. Plotly's hover lands *after* our `touchend` handler (it's throttled by `HOVERMINTIME`, 50ms), so the handler clears again after `HOVER_SETTLE_MS` (100ms). Negative control: without that second clear, the drag test fails 10/10. Covered by `e2e/scroll-hover-dismiss.spec.ts`.
 - customHover outside-`touchstart` dismiss (`Plot.tsx`): it dismisses at the *start* of a scroll outside the plot, so no end-of-gesture threshold can apply. It's also transient hover state, not a pin. If path's users find that a tapped hover box vanishing on scroll is annoying, handle it as a follow-up.
 
 ## Test (TFFP)
