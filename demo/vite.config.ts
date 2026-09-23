@@ -14,6 +14,7 @@ export default defineConfig({
       'pltly/plotly': path.resolve(__dirname, '../src/plotly/index.ts'),
       'pltly/core': path.resolve(__dirname, '../src/core/index.ts'),
       'pltly/mobile': path.resolve(__dirname, '../src/mobile/index.ts'),
+      'pltly/svg': path.resolve(__dirname, '../src/svg/index.ts'),
       'pltly': path.resolve(__dirname, '../src/index.ts'),
     },
   },

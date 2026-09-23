@@ -1,0 +1,37 @@
+// Tick-parity harness page (`e2e/svg-tick-parity.spec.ts`): renders one plotly chart per call and
+// reads back plotly's computed ticks, alongside `pltly/svg`'s `computeTicks` for the same axis.
+import { computeTicks, type TickAxisConfig, type Ticks } from 'pltly/svg'
+
+export interface PlotlyTicks {
+  values: number[]
+  labels: string[]
+  range: [number, number]
+  length: number
+}
+
+declare global {
+  interface Window {
+    computeTicks: (cfg: TickAxisConfig) => Ticks
+    plotlyTicks: (data: unknown[], layout: Record<string, unknown>, axis: 'xaxis' | 'yaxis') => Promise<PlotlyTicks>
+    ready: Promise<void>
+  }
+}
+
+window.computeTicks = computeTicks
+
+let Plotly: any
+window.ready = import('plotly.js/dist/plotly-basic.min.js' as string).then(m => { Plotly = m.default ?? m })
+
+window.plotlyTicks = async (data, layout, axis) => {
+  const gd = document.getElementById('plot') as any
+  await Plotly.newPlot(gd, data, layout, { displayModeBar: false })
+  const ax = gd._fullLayout[axis]
+  const out: PlotlyTicks = {
+    values: ax._vals.map((t: { x: number }) => t.x),
+    labels: ax._vals.map((t: { text: string }) => t.text),
+    range: [ax._rl[0], ax._rl[1]],
+    length: ax._length,
+  }
+  Plotly.purge(gd)
+  return out
+}
