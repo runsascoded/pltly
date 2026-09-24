@@ -1,0 +1,107 @@
+// Side-by-side review page (plotly | `<SvgPlot>`) for every scene-parity config, plus the hooks
+// `e2e/svg-scene-parity.spec.ts` drives: `window.svgReady`, `window.svgCompare(name)`.
+import { useEffect, useRef } from 'react'
+import { createRoot } from 'react-dom/client'
+import { SvgPlot, layoutScene } from 'pltly/svg'
+import { CONFIGS, type SvgConfig } from './svg-configs'
+import { fromPlotly, fromScene, type Comparable } from './svg-compare'
+
+declare global {
+  interface Window {
+    svgReady: Promise<void>
+    svgCompare: (name: string) => { ours: Comparable, plotly: Comparable }
+    svgDomCounts: (name: string) => { ours: Record<string, number>, scene: Record<string, number> }
+    plotlyVersion?: string
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let Plotly: any
+const plotlyLoaded = import('plotly-under-test' as string).then(m => {
+  Plotly = m.default ?? m
+  window.plotlyVersion = Plotly.version
+})
+
+// DOM ids by config index (names can collide after slugging)
+const slug = (name: string) => String(CONFIGS.findIndex(c => c.name === name))
+const rendered = new Map<string, Promise<void>>()
+const resolvers = new Map<string, () => void>()
+for (const c of CONFIGS) rendered.set(c.name, new Promise(res => resolvers.set(c.name, res)))
+window.svgReady = Promise.all(rendered.values()).then(() => undefined)
+
+function PlotlyPanel({ cfg }: { cfg: SvgConfig }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current!
+    let cancelled = false
+    plotlyLoaded
+      .then(() => Plotly.newPlot(el, structuredClone(cfg.data), structuredClone(cfg.layout), { displayModeBar: false, staticPlot: false }))
+      .then(() => { if (!cancelled) resolvers.get(cfg.name)!() })
+    return () => { cancelled = true; Plotly?.purge(el) }
+  }, [cfg])
+  return <div ref={ref} id={`plotly-${slug(cfg.name)}`} />
+}
+
+function Case({ cfg }: { cfg: SvgConfig }) {
+  let ours: JSX.Element
+  try {
+    layoutScene(cfg.data, cfg.layout, { width: cfg.layout.width!, height: cfg.layout.height! })
+    ours = <div id={`svg-${slug(cfg.name)}`}><SvgPlot data={cfg.data} layout={cfg.layout} /></div>
+  } catch (e) {
+    ours = <div className="err">{String(e)}</div>
+  }
+  return (
+    <div className="case">
+      <h2>{cfg.name}</h2>
+      <p>{cfg.note}</p>
+      <div className="pair">
+        <div className="panel"><div className="tag">plotly</div><PlotlyPanel cfg={cfg} /></div>
+        <div className="panel"><div className="tag">pltly/svg</div>{ours}</div>
+      </div>
+    </div>
+  )
+}
+
+function App() {
+  return (
+    <>
+      <h1>pltly/svg vs plotly</h1>
+      <p className="intro">
+        Static cartesian renderer (Phase 1 slice 1). Each row: plotly (left) and <code>&lt;SvgPlot&gt;</code> (right)
+        for the same <code>{'{ data, layout }'}</code>. Structured parity is asserted by <code>e2e/svg-scene-parity.spec.ts</code>.
+      </p>
+      {CONFIGS.map(c => <Case key={c.name} cfg={c} />)}
+    </>
+  )
+}
+
+window.svgCompare = (name: string) => {
+  const cfg = CONFIGS.find(c => c.name === name)
+  if (!cfg) throw new Error(`no config ${name}`)
+  const gd = document.getElementById(`plotly-${slug(name)}`)
+  const scene = layoutScene(cfg.data, cfg.layout, { width: cfg.layout.width!, height: cfg.layout.height! })
+  return { ours: fromScene(scene), plotly: fromPlotly(gd) }
+}
+
+window.svgDomCounts = (name: string) => {
+  const cfg = CONFIGS.find(c => c.name === name)!
+  const root = document.getElementById(`svg-${slug(name)}`)!
+  const scene = layoutScene(cfg.data, cfg.layout, { width: cfg.layout.width!, height: cfg.layout.height! })
+  const q = (sel: string) => root.querySelectorAll(sel).length
+  return {
+    ours: {
+      rects: q('.pltly-bars rect'),
+      polylines: q('.pltly-scatter polyline'),
+      circles: q('.pltly-scatter circle'),
+      labels: q('.pltly-xaxis > text, .pltly-yaxis > text'),
+    },
+    scene: {
+      rects: scene.bars.reduce((n, b) => n + b.rects.length, 0),
+      polylines: scene.scatters.reduce((n, s) => n + (s.line?.segments.length ?? 0), 0),
+      circles: scene.scatters.reduce((n, s) => n + (s.markers?.points.length ?? 0), 0),
+      labels: [scene.xaxis, scene.yaxis].reduce((n, a) => n + a.ticks.filter(t => t.label).length + (a.title ? 1 : 0), 0),
+    },
+  }
+}
+
+createRoot(document.getElementById('root')!).render(<App />)

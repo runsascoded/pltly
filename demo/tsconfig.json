@@ -15,6 +15,7 @@
       "pltly/plotly": ["../src/plotly/index.ts"],
       "pltly/core": ["../src/core/index.ts"],
       "pltly/mobile": ["../src/mobile/index.ts"],
+      "pltly/svg": ["../src/svg/index.ts"],
       "pltly": ["../src/index.ts"]
     }
   },
