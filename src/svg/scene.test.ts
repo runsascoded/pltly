@@ -1,0 +1,201 @@
+import { describe, it, expect } from 'vitest'
+import { concatExtremes, findExtremes, getAutoRange } from './autorange'
+import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
+import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color'
+import { layoutScene, type Scene } from './scene'
+import { UnsupportedFeatureError, type Layout, type Trace } from './schema'
+
+const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
+const scene = (data: Trace[], layout: Layout = {}): Scene =>
+  layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300 })
+
+describe('findExtremes / getAutoRange (multi-extent autorange)', () => {
+  it('keeps only non-superseded extremes', () => {
+    // an unpadded extreme can't supersede a padded one, so both survive at the same value
+    const a = findExtremes([0, 10], { padded: true }, 'linear')
+    const b = findExtremes([0, 10], { padded: false, ppad: 8 }, 'linear')
+    expect(concatExtremes([a, b])).toEqual({
+      min: [{ val: 0, pad: 0, extrapad: true }, { val: 0, pad: 8, extrapad: false }],
+      max: [{ val: 10, pad: 0, extrapad: true }, { val: 10, pad: 8, extrapad: false }],
+    })
+    // a more extreme, equally padded point replaces the other
+    expect(concatExtremes([a, findExtremes([-5, 20], { padded: true }, 'linear')])).toEqual({
+      min: [{ val: -5, pad: 0, extrapad: true }],
+      max: [{ val: 20, pad: 0, extrapad: true }],
+    })
+  })
+
+  it('picks the extreme pair needing the steepest value/pixel ratio', () => {
+    // length 100: 5% extrapad = 5px. Big-pad point at 10 (pad 45 + 5) beats the bare 12 (pad 5).
+    const ext = concatExtremes([
+      findExtremes([0, 12], { padded: true }, 'linear'),
+      findExtremes([10], { padded: true, ppad: 45 }, 'linear'),
+    ])
+    // candidates: (0,12): 12/90; (0,10+50px): 10/45 → wins
+    expect(getAutoRange(ext, 100)).toEqual([0 - (10 / 45) * 5, 10 + (10 / 45) * 50])
+  })
+
+  it('clamps to zero for bars (`tozero`) and handles an empty axis', () => {
+    expect(getAutoRange(findExtremes([3, 7], { padded: true, tozero: true }, 'linear'), 200)).toEqual([0, 7 + 7 / 190 * 10])
+    expect(getAutoRange({ min: [], max: [] }, 200)).toBe(null)
+  })
+
+  it('ignores `tozero` on date axes', () => {
+    expect(findExtremes([5, 9], { tozero: true }, 'date')).toEqual({
+      min: [{ val: 5, pad: 0, extrapad: false }],
+      max: [{ val: 9, pad: 0, extrapad: false }],
+    })
+  })
+})
+
+describe('barCrossTraceCalc', () => {
+  const two: BarInput[] = [
+    { orientation: 'v', pos: [1, 2], size: [4, -2] },
+    { orientation: 'v', pos: [1, 2], size: [3, -1] },
+  ]
+  const spans = (mode: 'group' | 'stack' | 'overlay' | 'relative', forcing: TickForcing = {}) =>
+    barCrossTraceCalc(two, { mode, gap: 0.5, groupgap: 0 }, 'linear', 'linear', forcing)
+      .map(r => r.bars.map(b => [b.p0, b.p1, b.s0, b.s1]))
+
+  it('group: splits the group width among overlapping traces', () => {
+    expect(spans('group')).toEqual([
+      [[0.75, 1, 0, 4], [1.75, 2, 0, -2]],
+      [[1, 1.25, 0, 3], [2, 2.25, 0, -1]],
+    ])
+  })
+
+  it('stack: cumulative bases regardless of sign', () => {
+    expect(spans('stack')).toEqual([
+      [[0.75, 1.25, 0, 4], [1.75, 2.25, 0, -2]],
+      [[0.75, 1.25, 4, 7], [1.75, 2.25, -2, -3]],
+    ])
+  })
+
+  it('relative: separate positive and negative stacks', () => {
+    const r = barCrossTraceCalc(
+      [{ orientation: 'v', pos: [1, 1], size: [4, -2] }, { orientation: 'v', pos: [1, 1], size: [-3, 5] }],
+      { mode: 'relative', gap: 0.5, groupgap: 0 }, 'linear', 'linear', {},
+    )
+    expect(r.map(t => t.bars.map(b => [b.s0, b.s1]))).toEqual([[[0, 4], [0, -2]], [[-2, -5], [4, 9]]])
+  })
+
+  it('overlay: full width, independent bases; `width`/`offset` overrides', () => {
+    const r = barCrossTraceCalc(
+      [{ orientation: 'v', pos: [1, 2], size: [4, 2], width: 0.25 }, { orientation: 'v', pos: [1, 2], size: [3, 1], offset: 0.5 }],
+      { mode: 'overlay', gap: 0.5, groupgap: 0 }, 'linear', 'linear', {},
+    )
+    expect(r.map(t => t.bars.map(b => [b.p0, b.p1, b.s0, b.s1]))).toEqual([
+      [[0.875, 1.125, 0, 4], [1.875, 2.125, 0, 2]],
+      [[1.5, 2, 0, 3], [2.5, 3, 0, 1]],
+    ])
+  })
+
+  it('forces a min dtick on the position axis when stacked traces overlap (fork semantics)', () => {
+    const forcing: TickForcing = {}
+    spans('stack', forcing)
+    expect(forcing).toEqual({ minDtick: 1, forceTick0: 1 })
+    const cancelled: TickForcing = { minDtick: 0 }
+    spans('stack', cancelled)
+    expect(cancelled).toEqual({ minDtick: 0 })
+  })
+})
+
+describe('color', () => {
+  it("mixes plotly's default grid color like tinycolor", () => {
+    const grid = (bg: string) => toRgbString(mix(parseColor('#444')!, parseColor(bg)!, LIGHT_FRACTION))
+    expect([grid('#fff'), grid('#f3f0e8'), grid('#000')]).toEqual(['rgb(238, 238, 238)', 'rgb(227, 224, 217)', 'rgb(6, 6, 6)'])
+    expect(toRgbString(combine(parseColor('rgba(0,0,0,0)')!, parseColor('rgba(0,0,0,0)')!))).toBe('rgb(255, 255, 255)')
+  })
+
+  it('parses hex / rgb[a] / hsl[a], not names', () => {
+    expect([parseColor('#abc'), parseColor('rgba(1, 2, 3, 0.5)'), parseColor('hsl(120, 100%, 25%)'), parseColor('steelblue')]).toEqual([
+      { r: 170, g: 187, b: 204, a: 1 },
+      { r: 1, g: 2, b: 3, a: 0.5 },
+      { r: 0, g: 127.5, b: 0, a: 1 },
+      null,
+    ])
+  })
+})
+
+describe('layoutScene', () => {
+  it('lays out a lines trace: plot area, ranges, ticks, polyline', () => {
+    const s = scene([{ type: 'scatter', mode: 'lines', x: [0, 1, 2], y: [0, 10, 5] }])
+    expect(s.plot).toEqual({ x: 50, y: 50, width: 400, height: 200 })
+    expect([s.xaxis.range, s.yaxis.range]).toEqual([[0, 2], [-10 / 180 * 10, 10 + 10 / 180 * 10]])
+    expect(s.xaxis.ticks.map(t => [t.value, t.text, t.pos])).toEqual([
+      [0, '0', 50], [0.5, '0.5', 150], [1, '1', 250], [1.5, '1.5', 350], [2, '2', 450],
+    ])
+    expect(s.scatters[0].line!.segments).toEqual([[[50, 240], [250, 60], [450, 150]]])
+    expect(s.scatters[0].markers).toBe(null)
+  })
+
+  it('splits lines at gaps unless `connectgaps`', () => {
+    const data = (connectgaps: boolean): Trace[] => [{ type: 'scatter', mode: 'lines', connectgaps, x: [0, 1, 2, 3], y: [1, null, 2, 3] }]
+    expect(scene(data(false)).scatters[0].line!.segments.map(s => s.length)).toEqual([1, 2])
+    expect(scene(data(true)).scatters[0].line!.segments.map(s => s.length)).toEqual([3])
+  })
+
+  it('excludes hidden traces from marks and autorange; `visible:false` skips a color slot', () => {
+    const s = scene([
+      { type: 'scatter', mode: 'markers', x: [0, 1], y: [0, 1] },
+      { type: 'scatter', mode: 'markers', visible: false, x: [0, 1], y: [0, 100] },
+      { type: 'scatter', mode: 'markers', visible: 'legendonly', x: [0, 1], y: [0, 100] },
+      { type: 'scatter', mode: 'markers', x: [0, 1], y: [1, 0] },
+    ])
+    expect(s.scatters.map(m => [m.trace, m.markers!.color])).toEqual([[0, '#1f77b4'], [3, '#2ca02c']])
+    expect(s.yaxis.range[1] < 2).toBe(true)
+  })
+
+  it('bars: no gridlines on the position axis, zeroline on the value axis', () => {
+    const s = scene([{ type: 'bar', x: [1, 2, 3], y: [3, 1, 2] }])
+    expect([s.xaxis.grid, s.xaxis.zeroline, s.yaxis.zeroline!.segment]).toEqual([null, null, { x1: 50, y1: 250, x2: 450, y2: 250 }])
+    // x range [0.5, 3.5] over 400px; bars 0.8 wide (bargap 0.2), unsnapped since the gap is nonzero
+    const r2 = (v: number) => Math.round(v * 100) / 100
+    expect(s.bars[0].rects.map(r => [r.x, r2(r.x + r.width), r.y, r2(r.y + r.height)])).toEqual([
+      [63.33, 170, 250 - 3 * 200 / (3 + 3 / 190 * 10), 250],
+      [196.67, 303.33, 250 - 1 * 200 / (3 + 3 / 190 * 10), 250],
+      [330, 436.67, 250 - 2 * 200 / (3 + 3 / 190 * 10), 250],
+    ].map(([a, b, c, d]) => [a, b, r2(c), d]))
+  })
+
+  it('themes unset colors via CSS custom properties; explicit colors win', () => {
+    const themed = scene([{ type: 'scatter', mode: 'lines', x: [0, 1], y: [0, 1] }])
+    expect([themed.paperBg, themed.plotBg, themed.yaxis.grid!.color, themed.yaxis.font!.color]).toEqual([
+      'var(--pltly-paper-bg, #fff)', 'var(--pltly-plot-bg, #fff)', 'var(--pltly-grid, rgb(238, 238, 238))', 'var(--pltly-text, #444)',
+    ])
+    const explicit = scene([{ type: 'scatter', mode: 'lines', x: [0, 1], y: [0, 1] }], { paper_bgcolor: '#111', yaxis: { gridcolor: '#333' }, font: { color: '#ddd' } })
+    expect([explicit.paperBg, explicit.yaxis.grid!.color, explicit.yaxis.font!.color]).toEqual(['#111', '#333', '#ddd'])
+  })
+})
+
+describe('unsupported attributes', () => {
+  const msg = (fn: () => unknown) => {
+    try { fn() } catch (e) { return `${(e as Error).name}: ${(e as Error).message}` }
+    return 'no error'
+  }
+  const bad: Trace[] = [{ type: 'bar', x: [1], y: [1], textposition: 'outside' } as Trace]
+
+  it('throw, naming the attribute', () => {
+    expect([
+      msg(() => scene(bad)),
+      msg(() => scene([{ type: 'scatter', x: [1], y: [1], line: { shape: 'hv' } } as Trace])),
+      msg(() => scene([{ type: 'scatter', x: [1], y: [1] }], { xaxis: { type: 'log' } as unknown as Layout['xaxis'] })),
+      msg(() => scene([{ type: 'heatmap' } as unknown as Trace])),
+      msg(() => layoutScene([{ x: [1], y: [1] }, { x: [1], y: [2] }], { width: 500, height: 300 }, { width: 500, height: 300 })),
+    ]).toEqual([
+      'UnsupportedFeatureError: bar.textposition',
+      'UnsupportedFeatureError: scatter.line.shape',
+      'UnsupportedFeatureError: layout.xaxis.type (value "log")',
+      'UnsupportedFeatureError: heatmap (trace type)',
+      'UnsupportedFeatureError: layout.showlegend (legend rendering; set `showlegend: false`)',
+    ])
+    expect(() => scene(bad)).toThrow(UnsupportedFeatureError)
+  })
+
+  it('warn instead with `strict: false`', () => {
+    const warnings: string[] = []
+    const s = layoutScene(bad, LAYOUT, { width: 500, height: 300, strict: false, warn: w => warnings.push(w) })
+    expect(warnings).toEqual(['pltly/svg: ignoring unsupported bar.textposition'])
+    expect(s.bars[0].rects.length).toBe(1)
+  })
+})
