@@ -26,6 +26,10 @@
       "import": "./dist/mobile/index.js",
       "types": "./dist/mobile/index.d.ts"
     },
+    "./interaction": {
+      "import": "./dist/interaction/index.js",
+      "types": "./dist/interaction/index.d.ts"
+    },
     "./svg": {
       "import": "./dist/svg/index.js",
       "types": "./dist/svg/index.d.ts"

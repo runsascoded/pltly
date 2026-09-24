@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useRef } from 'react'
 import React from 'react'
-import { pointOf, movedBeyondTap, type Point } from './tap'
+import { pointOf, movedBeyondTap, type Point } from '../interaction/tap'
 
 /** Plotly throttles hover redraws (`HOVERMINTIME`, 50ms), and on touch it
  *  draws a hover at the release point of a drag *after* our `touchend`

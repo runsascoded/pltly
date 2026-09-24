@@ -1,8 +1,10 @@
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
+import { useHoverTrace } from '../interaction/useHoverTrace'
 
 /**
  * Attach mouseover/mouseout to Plotly's `.legend .traces` DOM elements.
- * Extracts trace name from `.legendtext`. 100ms debounced mouseout.
+ * Extracts trace name from `.legendtext`. Hover state (incl. the 16ms
+ * mouseout debounce) is the shared `useHoverTrace`.
  */
 export function useLegendHover(
   plotRef: React.RefObject<HTMLDivElement>,
@@ -11,8 +13,7 @@ export function useLegendHover(
   hoverTrace: string | null
   handlers: { onInitialized: () => void; onUpdate: () => void }
 } {
-  const [hoverTrace, setHoverTrace] = useState<string | null>(null)
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const { hoverTrace, over: overName, out: outName } = useHoverTrace(traceNames)
   const listenersRef = useRef<Array<{ el: Element; over: EventListener; out: EventListener }>>([])
 
   const cleanup = useCallback(() => {
@@ -35,33 +36,15 @@ export function useLegendHover(
       const name = textEl.textContent?.trim() ?? ''
       if (!traceNames.includes(name)) return
 
-      const over: EventListener = () => {
-        if (debounceRef.current) { clearTimeout(debounceRef.current); debounceRef.current = null }
-        setHoverTrace(name)
-      }
-      const out: EventListener = () => {
-        // 16ms debounce (one frame) so moving between adjacent legend items
-        // doesn't flash "no hover" — the next mouseover cancels this timeout.
-        debounceRef.current = setTimeout(() => { debounceRef.current = null; setHoverTrace(null) }, 16)
-      }
+      const over: EventListener = () => overName(name)
+      const out: EventListener = () => outName()
       traceEl.addEventListener('mouseover', over)
       traceEl.addEventListener('mouseout', out)
       listenersRef.current.push({ el: traceEl, over, out })
     })
-  }, [plotRef, traceNames, cleanup])
+  }, [plotRef, traceNames, cleanup, overName, outName])
 
-  useEffect(() => {
-    return () => {
-      cleanup()
-      if (debounceRef.current) clearTimeout(debounceRef.current)
-    }
-  }, [cleanup])
-
-  // Clear stale state when the referenced name disappears from traceNames
-  // (e.g. plot structure changed so the hovered trace no longer exists)
-  useEffect(() => {
-    if (hoverTrace && !traceNames.includes(hoverTrace)) setHoverTrace(null)
-  }, [hoverTrace, traceNames])
+  useEffect(() => cleanup, [cleanup])
 
   return {
     hoverTrace,

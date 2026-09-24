@@ -5,7 +5,8 @@ import { useContainerWidth } from './useContainerWidth'
 import { useTheme } from './useTheme'
 import { useMatchMedia } from './useMatchMedia'
 import { useLegendHover } from './useLegendHover'
-import { useSoloTrace } from './useSoloTrace'
+import { useActiveTrace } from '../interaction/useActiveTrace'
+import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss'
 import { usePlotlyBrush } from './usePlotlyBrush'
 import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush'
@@ -17,7 +18,6 @@ import { fadeColor } from '../plotly/fade'
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch'
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider'
 import { useAnnotationEvents } from './useAnnotationEvents'
-import { pointOf, movedBeyondTap, type Point } from './tap'
 import { fadeTargets, flattenStyle, soloVisibility, type StyleFn, type StyleOverride } from '../interaction/fade'
 
 /** CSS that prevents unwanted mobile touch behaviors on the plot container */
@@ -268,21 +268,16 @@ export function Plot({
 
   const { handlers: dragReorderHandlers, isDragging } = useLegendDragReorder(ref, names, onTraceReorder)
   const { hoverTrace, handlers: legendHandlers } = useLegendHover(ref, names)
-  const { activeTrace: localActiveTrace, soloTrace: localSoloTrace, previewTrace, onLegendClick, onLegendDoubleClick, resetSolo } = useSoloTrace(names, hoverTrace, {
-    controlledSolo: soloTraceProp,
-    onControlledSoloChange: onSoloTraceChange,
+  // Effective active trace for visuals: local `pinned ?? hovered`, else the
+  // external cross-plot signal (for bidirectional hover brushing). Reports
+  // LOCAL activity to consumers (shared with the SVG backend).
+  const { activeTrace, soloTrace, onLegendClick, onLegendDoubleClick, resetSolo } = useActiveTrace(names, hoverTrace, {
+    soloTrace: soloTraceProp,
+    onSoloTraceChange,
+    externalActiveTrace,
+    onActiveTraceChange,
+    onHoverTraceChange,
   })
-
-  // Effective active trace for visuals: if there's no local hover/pin, fall
-  // back to an external cross-plot signal (for bidirectional hover brushing).
-  // soloTrace (pin) is NOT extended — bold follows only real pins, not remote
-  // hovers. Remote pins already flow through `soloTrace` controlled prop.
-  const activeTrace = localActiveTrace ?? externalActiveTrace ?? null
-  const soloTrace = localSoloTrace
-
-  // Expose LOCAL activity to consumers; externalActiveTrace comes from them.
-  useEffect(() => { onActiveTraceChange?.(localActiveTrace) }, [localActiveTrace, onActiveTraceChange])
-  useEffect(() => { onHoverTraceChange?.(hoverTrace) }, [hoverTrace, onHoverTraceChange])
 
   const providerConfig = usePlotlyConfig()
   const boldWeight = boldWeightProp ?? providerConfig.boldWeight ?? 600
@@ -779,52 +774,19 @@ export function Plot({
     bindEventsImplRef.current(plotDiv)
   }, [])
 
-  // Outside-click dismiss: any document-level click outside legend items /
-  // trace data points / annotations / `[data-pltly-keep-pin]` regions resets
-  // solo state. Consumers can opt out specific controls by marking them (or
-  // any ancestor) with `data-pltly-keep-pin`. Only genuine taps/clicks
-  // dismiss: the `touchend` ending a page scroll (or the `mouseup` ending a
-  // drag) moved beyond the tap threshold (`./tap`) and is ignored.
-  useEffect(() => {
-    if (disableSoloDismiss) return
-    // Even with disableSoloTrace, the caller may still be tracking pin state
-    // via onActiveTraceChange and will want outside-click to unpin.
-    if (disableSoloTrace && !onActiveTraceChange) return
-    // Captured so a `stopPropagation` in plotly's drag cover can't leave a
-    // stale start point from an earlier gesture.
-    let down: Point | null = null
-    const onDown = (e: Event) => { down = pointOf(e) }
-    const handler = (e: Event) => {
-      const start = down
-      down = null
-      if (movedBeyondTap(start, pointOf(e))) return
-      const target = e.target as Element | null
-      if (!target) return
-      // Don't unpin if clicking on a legend item (handled by plotly_legendclick)
-      if (target.closest('.legend .traces')) return
-      // Don't unpin if clicking on a trace data point
-      if (target.closest('.trace')) return
-      // Don't unpin if clicking on an annotation (handled by plotly_clickannotation).
-      // Check both DOM (.annotation) and the ref flag — Plotly's drag cover
-      // intercepts mouseup so the DOM target may be the cover, not .annotation.
-      if (target.closest('.annotation') || annotationClickRef.current) return
-      // Consumer opt-out: any element marked `data-pltly-keep-pin` (or a
-      // descendant) is treated as sticky — clicks there don't dismiss.
-      if (target.closest('[data-pltly-keep-pin]')) return
-      resetSolo()
-      userOnResetSolo?.()
-    }
-    document.addEventListener('mousedown', onDown, { capture: true })
-    document.addEventListener('touchstart', onDown, { capture: true, passive: true })
-    document.addEventListener('mouseup', handler)
-    document.addEventListener('touchend', handler)
-    return () => {
-      document.removeEventListener('mousedown', onDown, { capture: true })
-      document.removeEventListener('touchstart', onDown, { capture: true })
-      document.removeEventListener('mouseup', handler)
-      document.removeEventListener('touchend', handler)
-    }
-  }, [disableSoloTrace, disableSoloDismiss, onActiveTraceChange, resetSolo, userOnResetSolo])
+  // Outside-click dismiss (shared with the SVG backend): any document-level
+  // tap/click outside legend items / `[data-pltly-keep-pin]` regions resets
+  // solo state; drags/scrolls past the tap threshold don't. Plotly-specific
+  // keeps: trace data points, and annotations (checked via DOM and the ref
+  // flag — Plotly's drag cover intercepts mouseup so the DOM target may be
+  // the cover, not `.annotation`). Even with `disableSoloTrace`, the caller
+  // may still be tracking pin state via `onActiveTraceChange` and will want
+  // outside-click to unpin.
+  useOutsideDismiss(
+    !disableSoloDismiss && !(disableSoloTrace && !onActiveTraceChange),
+    () => { resetSolo(); userOnResetSolo?.() },
+    target => !!target.closest('.trace') || !!target.closest('.annotation') || annotationClickRef.current,
+  )
 
   const providerLoader = usePlotlyLoader()
 

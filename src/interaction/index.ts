@@ -1,0 +1,10 @@
+/**
+ * Headless interaction core shared by the plotly and SVG backends (`specs/svg-backend.md`,
+ * "Architecture: three layers"): fade/solo targets, legend hover state, active/pinned state, and
+ * outside-click dismiss.
+ */
+export * from './fade'
+export * from './tap'
+export * from './useHoverTrace'
+export * from './useActiveTrace'
+export * from './useOutsideDismiss'
