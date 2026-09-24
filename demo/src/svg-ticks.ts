@@ -20,7 +20,7 @@ declare global {
 window.computeTicks = computeTicks
 
 let Plotly: any
-window.ready = import('plotly.js/dist/plotly-basic.min.js' as string).then(m => { Plotly = m.default ?? m })
+window.ready = import('plotly-under-test' as string).then(m => { Plotly = m.default ?? m; (window as any).plotlyVersion = Plotly.version })
 
 window.plotlyTicks = async (data, layout, axis) => {
   const gd = document.getElementById('plot') as any
