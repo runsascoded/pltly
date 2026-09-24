@@ -1,6 +1,9 @@
 /**
- * `<SvgPlot>`: renders a `Scene` (see `scene.ts`) as plain SVG. Static: no hover, legend, or
- * interaction yet (later Phase 1 slices).
+ * `<SvgPlot>`: renders a `Scene` (see `scene.ts`) as plain SVG, with pltly's legend interactions
+ * (hover highlight, click to pin/solo, outside-click dismiss) from the shared interaction core
+ * (`src/interaction/`), the same state machine `<Plot>` runs over plotly. Fade/solo styling is
+ * declarative: `fadeTargets` overrides are merged into the data before layout, so every state
+ * change is one React render (one paint), with no imperative restyles.
  *
  * Size comes from `width`/`height` props, else `layout.width`/`layout.height`, else the container
  * (`ResizeObserver`; height falls back to plotly's default 450 if the container has none).
@@ -9,17 +12,54 @@
  * `THEME_VARS`), so e.g. `.dark { --pltly-text: #ddd; --pltly-grid: #333 }` re-themes without a
  * relayout.
  */
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Layout, Trace } from './schema'
 import { layoutScene, type AxisScene, type Scene, type Segment, type TickLabel } from './scene'
-import type { LegendItemScene, LegendScene } from './legend'
+import type { LegendItemScene, LegendScene, MeasureText } from './legend'
+import { applyStyle, fadeTargets, soloVisibility, type StyleFn } from '../interaction/fade'
+import { useActiveTrace } from '../interaction/useActiveTrace'
+import { useHoverTrace } from '../interaction/useHoverTrace'
+import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
+import type { LegendClickEvent } from '../react/useSoloTrace'
 
 // plotly: src/constants/alignment.ts
 const LINE_SPACING = 1.3
 /** plotly: plots/layout_attributes.ts default `height` (used when the container has no height). */
 const DEFAULT_HEIGHT = 450
 
-export interface SvgPlotProps {
+/** Legend interaction props, with `<Plot>`'s semantics (see `PlotProps`). */
+export interface SvgInteractionProps {
+  /** Disable legend hover highlight. */
+  disableLegendHover?: boolean
+  /** Disable click-to-pin/solo. */
+  disableSoloTrace?: boolean
+  /** Disable outside-click/tap dismiss of the pin (`[data-pltly-keep-pin]` opts regions out). */
+  disableSoloDismiss?: boolean
+  /** `'fade'` (default): restyle inactive traces; `'hide'`: `visible: 'legendonly'` + y autorange. */
+  soloMode?: 'fade' | 'hide'
+  /** Trace names that take part in legend interaction (default: every named trace). */
+  traceNames?: string[]
+  /** Controlled pin; pair with `onSoloTraceChange`. */
+  soloTrace?: string | null
+  onSoloTraceChange?: (name: string | null) => void
+  /** Another plot's active trace; fills in when there's no local hover/pin. */
+  externalActiveTrace?: string | null
+  /** The local active trace (`pinned ?? hovered`) changed. */
+  onActiveTraceChange?: (name: string | null) => void
+  onHoverTraceChange?: (name: string | null) => void
+  /** Pin reset by outside click / legend double-click. */
+  onResetSolo?: () => void
+  /** Inactive-trace opacity when `inactiveStyle` is absent (default 0.3). */
+  fadeOpacity?: number
+  /** Overrides for the active trace (nested plotly attrs, e.g. `{ line: { width: 5 } }`). */
+  activeStyle?: StyleFn
+  /** Overrides for inactive traces while one is active (default `{ opacity: fadeOpacity ?? 0.3 }`). */
+  inactiveStyle?: StyleFn
+  /** Font weight of the pinned trace's legend text (default 600; `'normal'` disables). */
+  boldWeight?: number | 'bold' | 'normal'
+}
+
+export interface SvgPlotProps extends SvgInteractionProps {
   data: readonly Trace[]
   layout?: Layout
   width?: number
@@ -28,6 +68,10 @@ export interface SvgPlotProps {
   strict?: boolean
   className?: string
   style?: CSSProperties
+  /** Legend text measurement (default: canvas `measureText`). */
+  measureText?: MeasureText
+  /** Receives each laid-out `Scene` after it renders (debugging / tests). */
+  onScene?: (scene: Scene) => void
 }
 
 function useContainerSize(enabled: boolean) {
@@ -48,19 +92,100 @@ function useContainerSize(enabled: boolean) {
 
 const EMPTY_LAYOUT: Layout = {}
 
-export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style }: SvgPlotProps) {
+/** Pin `layout`'s axes to `scene`'s resolved ranges (plotly's `applyFadeSolo` pins them after a
+ *  fade restyle, so e.g. an active-trace bar `width` doesn't re-autorange). */
+function pinRanges(layout: Layout, scene: Scene): Layout {
+  return {
+    ...layout,
+    xaxis: { ...layout.xaxis, range: scene.xaxis.range, autorange: false },
+    yaxis: { ...layout.yaxis, range: scene.yaxis.range, autorange: false },
+  }
+}
+
+export function SvgPlot({
+  data,
+  layout = EMPTY_LAYOUT,
+  width,
+  height,
+  strict = true,
+  className,
+  style,
+  measureText,
+  onScene,
+  disableLegendHover = false,
+  disableSoloTrace = false,
+  disableSoloDismiss = false,
+  soloMode = 'fade',
+  traceNames,
+  soloTrace: soloTraceProp,
+  onSoloTraceChange,
+  externalActiveTrace,
+  onActiveTraceChange,
+  onHoverTraceChange,
+  onResetSolo,
+  fadeOpacity,
+  activeStyle,
+  inactiveStyle,
+  boldWeight = 600,
+}: SvgPlotProps) {
   const fixedW = width ?? layout.width
   const fixedH = height ?? layout.height
   const { ref, size } = useContainerSize(fixedW === undefined || fixedH === undefined)
   const w = fixedW ?? size?.width
   const h = fixedH ?? (size?.height || DEFAULT_HEIGHT)
-  const scene = useMemo(
-    () => w ? layoutScene(data, layout, { width: w, height: h, strict }) : null,
-    [data, layout, w, h, strict],
+
+  // Interaction state (shared core; same flags/semantics as `<Plot>`)
+  const names = useMemo(
+    () => traceNames ?? data.map(d => d.name).filter((n): n is string => !!n),
+    [traceNames, data],
   )
+  const { hoverTrace, over, out } = useHoverTrace(names)
+  const { activeTrace, soloTrace, onLegendClick, onLegendDoubleClick, resetSolo } = useActiveTrace(names, hoverTrace, {
+    soloTrace: soloTraceProp,
+    onSoloTraceChange,
+    externalActiveTrace,
+    onActiveTraceChange,
+    onHoverTraceChange,
+  })
+  const hoverEnabled = !disableLegendHover || !!onActiveTraceChange || !!onHoverTraceChange
+  const clickEnabled = !disableSoloTrace || !!onActiveTraceChange
+  const fadeEnabled = !(disableLegendHover && disableSoloTrace)
+  const boldEnabled = !(disableLegendHover && disableSoloTrace && !onActiveTraceChange && !onHoverTraceChange)
+  useOutsideDismiss(
+    !disableSoloDismiss && !(disableSoloTrace && !onActiveTraceChange),
+    () => { resetSolo(); onResetSolo?.() },
+  )
+
+  const scene = useMemo(() => {
+    if (!w) return null
+    const opts = { width: w, height: h, strict, measureText }
+    // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left
+    const hide = soloMode === 'hide' && !!activeTrace
+    const baseData = hide ? soloVisibility(data, activeTrace) : data
+    const baseLayout = hide ? { ...layout, yaxis: { ...layout.yaxis, autorange: true, range: undefined } } : layout
+    const base = layoutScene(baseData, baseLayout, opts)
+    if (!fadeEnabled || soloMode === 'hide') return base
+    const targets = fadeTargets(data, activeTrace, { fadeOpacity, activeStyle, inactiveStyle })
+    if (!targets.some(Boolean)) return base
+    return layoutScene(data.map((t, i) => applyStyle(t, targets[i])), pinRanges(layout, base), opts)
+  }, [data, layout, w, h, strict, measureText, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
+
+  useEffect(() => { if (scene) onScene?.(scene) }, [scene, onScene])
+
+  const nameOf = useCallback((i: number) => data[i]?.name, [data])
+  const legendOpts = useMemo(() => ({
+    handlers: {
+      onMouseOver: hoverEnabled ? (i: number) => { const n = nameOf(i); if (n) over(n) } : undefined,
+      onMouseOut: hoverEnabled ? () => out() : undefined,
+      onClick: clickEnabled ? (i: number) => { onLegendClick({ data: data as LegendClickEvent['data'], curveNumber: i }) } : undefined,
+      onDoubleClick: () => { onResetSolo?.(); if (clickEnabled) onLegendDoubleClick() },
+    },
+    fontWeight: (i: number) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
+  }), [hoverEnabled, clickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, data])
+
   return (
     <div ref={ref} className={className} style={{ width: fixedW ?? '100%', ...style }}>
-      {scene && <SceneSvg scene={scene} />}
+      {scene && <SceneSvg scene={scene} legend={legendOpts} />}
     </div>
   )
 }
@@ -85,7 +210,7 @@ function Label({ label, font }: { label: TickLabel, font: NonNullable<AxisScene[
 function AxisLayer({ axis }: { axis: AxisScene }) {
   const { tickMarks, line, title } = axis
   return (
-    <g className={`pltly-${axis.letter}axis`}>
+    <g className={`pltly-${axis.letter}axis`} data-range={axis.range.join(',')}>
       {line && <SegmentLine s={line.segment} stroke={line.color} width={line.width} />}
       {tickMarks && tickMarks.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={tickMarks.color} width={tickMarks.width} />)}
       {axis.font && axis.ticks.map((t, i) => t.label && <Label key={i} label={t.label} font={axis.font!} />)}
