@@ -1,0 +1,39 @@
+// Fixtures for the backend interaction-parity page (`svg-interact.tsx`) and spec
+// (`e2e/svg-interaction-parity.spec.ts`): `<Plot>` props rendered by both backends.
+import type { PlotProps } from 'pltly/react'
+import { lineData, shadowData, recolorData, multiData, barData, baseLayout } from './fixtures'
+
+export interface InteractFixture {
+  id: string
+  title: string
+  note: string
+  props: Omit<PlotProps, 'backend' | 'onActiveTraceChange'>
+}
+
+export const FIXTURES: InteractFixture[] = [
+  { id: 'default-fade', title: 'Default opacity fade', note: 'no styles: inactive traces fade to opacity 0.3', props: { data: lineData, layout: baseLayout } },
+  {
+    id: 'line-emphasis',
+    title: 'activeStyle / inactiveStyle',
+    note: 'active line width 5; inactive grey width 1',
+    props: { data: lineData, layout: baseLayout, activeStyle: () => ({ line: { width: 5 } }), inactiveStyle: () => ({ line: { color: '#bbb', width: 1 } }) },
+  },
+  { id: 'fade-opacity', title: 'fadeOpacity', note: '`fadeOpacity: 0.5`', props: { data: lineData, layout: baseLayout, fadeOpacity: 0.5 } },
+  { id: 'shadow-fade', title: 'Shadow traces (one visible member)', note: 'hover C: all three B segments fade', props: { data: shadowData, layout: baseLayout } },
+  { id: 'shadow-recolor', title: 'Different-color shadow', note: 'hover Q: P and its lighter-blue shadow fade', props: { data: recolorData, layout: baseLayout } },
+  { id: 'shadow-multi', title: 'Color-disambiguated shadows', note: 'hover TL: VL + VL-old fade, TL + TL-old stay', props: { data: multiData, layout: baseLayout } },
+  { id: 'bar-fade', title: 'Bars: fade', note: 'inactiveStyle opacity 0.3', props: { data: barData, layout: baseLayout, inactiveStyle: () => ({ opacity: 0.3 }) } },
+  {
+    id: 'bar-active-width',
+    title: 'Bars: active width',
+    note: 'active trace `width: 0.25` (axis ranges stay pinned, as plotly pins them after a restyle)',
+    props: { data: barData, layout: baseLayout, activeStyle: () => ({ width: 0.25 }), inactiveStyle: () => ({ opacity: 0.3 }) },
+  },
+  { id: 'hide-lines', title: "soloMode: 'hide' (lines)", note: 'non-active traces become legendonly; y autoranges over the rest', props: { data: lineData, layout: baseLayout, soloMode: 'hide' } },
+  {
+    id: 'hide-bars-stacked',
+    title: "soloMode: 'hide' (stacked bars, pinned y range)",
+    note: 'solo overrides the pinned `yaxis.range` with autorange',
+    props: { data: barData, layout: { ...baseLayout, barmode: 'stack', yaxis: { autorange: false, range: [0, 50] } }, soloMode: 'hide' },
+  },
+]

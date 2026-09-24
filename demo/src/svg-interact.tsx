@@ -1,0 +1,156 @@
+// Backend interaction parity: the same `<Plot>` props rendered by the plotly backend and by
+// `<Plot backend="svg">`. With `?fixture=<id>&backend=<plotly|svg>` only that plot renders (what
+// `e2e/svg-interaction-parity.spec.ts` drives); otherwise every fixture renders side by side for
+// hovering/clicking by hand. Exposes `window.interactState(id, backend)` and
+// `window.interactLogs` (`onActiveTraceChange` calls per `<id>:<backend>`).
+import { useCallback, useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { Plot, PlotlyProvider } from 'pltly/react'
+import { FIXTURES, type InteractFixture } from './interact-fixtures'
+import { normColor } from './svg-compare'
+
+type Backend = 'plotly' | 'svg'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const loadPlotly = () => import('plotly-under-test' as string).then((m: any) => m.default ?? m)
+
+declare global {
+  interface Window {
+    interactLogs: Record<string, (string | null)[]>
+    interactState: (id: string, backend: Backend) => InteractState
+    plotlyVersion?: string
+  }
+}
+window.interactLogs = {}
+
+export interface TraceState {
+  drawn: boolean
+  opacity: number
+  lineColor: string | null
+  lineWidth: number | null
+  fill: string | null
+  /** First bar's pixel width (2 dp). */
+  barWidth: number | null
+}
+export interface LegendItemState { name: string, opacity: number, symbolOpacity: number, bold: boolean }
+export interface InteractState {
+  traces: TraceState[]
+  legend: LegendItemState[]
+  y: { range: [number, number], labels: string[] }
+}
+
+const opacityOf = (el: Element | null | undefined, attr = false) => parseFloat((attr ? el?.getAttribute('opacity') : (el as SVGElement | null)?.style.opacity) || '1')
+const r2 = (v: number) => Math.round(v * 100) / 100
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function plotlyState(root: Element, n: number): InteractState {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const gd = root.querySelector('.js-plotly-plot') as any
+  const traces: TraceState[] = Array.from({ length: n }, () => ({ drawn: false, opacity: 1, lineColor: null, lineWidth: null, fill: null, barWidth: null }))
+  root.querySelectorAll('.scatterlayer .trace, .barlayer .trace.bars').forEach(el => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const i = (el as any).__data__[0].trace.index as number
+    const line = el.querySelector('path.js-line') as SVGPathElement | null
+    const bar = el.querySelector('g.point > path') as SVGPathElement | null
+    const m = bar && /^M([-\d.]+),[-\d.]+V[-\d.]+H([-\d.]+)V/.exec(bar.getAttribute('d') ?? '')
+    traces[i] = {
+      drawn: true,
+      opacity: opacityOf(el),
+      lineColor: line ? normColor(line.style.stroke) : null,
+      lineWidth: line ? parseFloat(line.style.strokeWidth) : null,
+      fill: bar ? normColor(bar.style.fill) : null,
+      barWidth: m ? r2(Math.abs(parseFloat(m[2]) - parseFloat(m[1]))) : null,
+    }
+  })
+  const legend = Array.from(root.querySelectorAll('.legend .traces')).map(tr => {
+    const text = tr.querySelector('.legendtext') as SVGTextElement
+    return { name: text.textContent ?? '', opacity: opacityOf(tr), symbolOpacity: opacityOf(tr.querySelector('g.layers')), bold: !!text.style.fontWeight && text.style.fontWeight !== 'normal' && text.style.fontWeight !== '400' }
+  })
+  const ya = gd._fullLayout.yaxis
+  return { traces, legend, y: { range: [ya._rl[0], ya._rl[1]], labels: (ya._vals as { text: string }[]).map(v => v.text) } }
+}
+
+function svgState(root: Element, n: number): InteractState {
+  const traces: TraceState[] = Array.from({ length: n }, () => ({ drawn: false, opacity: 1, lineColor: null, lineWidth: null, fill: null, barWidth: null }))
+  root.querySelectorAll('g.pltly-scatter, g.pltly-bars').forEach(el => {
+    const i = Number(el.getAttribute('data-trace'))
+    const line = el.querySelector('polyline')
+    const bar = el.querySelector('rect')
+    traces[i] = {
+      drawn: true,
+      opacity: opacityOf(el, true),
+      lineColor: line ? normColor(line.getAttribute('stroke')) : null,
+      lineWidth: line ? parseFloat(line.getAttribute('stroke-width')!) : null,
+      fill: bar ? normColor(bar.getAttribute('fill')) : null,
+      barWidth: bar ? r2(parseFloat(bar.getAttribute('width')!)) : null,
+    }
+  })
+  const legend = Array.from(root.querySelectorAll('.pltly-legend-item')).map(it => {
+    const text = it.querySelector('text')!
+    const w = text.getAttribute('font-weight')
+    return { name: text.textContent ?? '', opacity: opacityOf(it, true), symbolOpacity: opacityOf(it.querySelector('.pltly-legend-symbol'), true), bold: !!w && w !== 'normal' && w !== '400' }
+  })
+  const yg = root.querySelector('g.pltly-yaxis')!
+  const [r0, r1] = yg.getAttribute('data-range')!.split(',').map(Number)
+  const labels = Array.from(yg.querySelectorAll(':scope > text')).map(t => Array.from(t.childNodes).map(c => c.textContent).join('<br>'))
+  return { traces, legend, y: { range: [r0, r1], labels } }
+}
+
+window.interactState = (id, backend) => {
+  const fx = FIXTURES.find(f => f.id === id)
+  if (!fx) throw new Error(`no fixture ${id}`)
+  const root = document.querySelector(`[data-plot="${id}"][data-backend="${backend}"]`)
+  if (!root) throw new Error(`no plot ${id}/${backend}`)
+  return backend === 'plotly' ? plotlyState(root, fx.props.data.length) : svgState(root, fx.props.data.length)
+}
+
+function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
+  const key = `${fx.id}:${backend}`
+  const [log, setLog] = useState<(string | null)[]>([])
+  const onActiveTraceChange = useCallback((name: string | null) => {
+    ;(window.interactLogs[key] ??= []).push(name)
+    setLog(l => [...l, name])
+  }, [key])
+  return (
+    <div className="panel">
+      <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend="svg"'}</div>
+      <div data-plot={fx.id} data-backend={backend} style={{ width: 600 }}>
+        <Plot {...fx.props} backend={backend} onActiveTraceChange={onActiveTraceChange} />
+      </div>
+      <div className="log">onActiveTraceChange: {log.map(v => v ?? 'null').join(' → ')}</div>
+    </div>
+  )
+}
+
+function App() {
+  const params = new URLSearchParams(location.search)
+  const only = params.get('fixture')
+  const onlyBackend = params.get('backend') as Backend | null
+  const [version, setVersion] = useState<string | null>(null)
+  useEffect(() => { loadPlotly().then(P => { window.plotlyVersion = P.version; setVersion(P.version) }) }, [])
+  const fixtures = only ? FIXTURES.filter(f => f.id === only) : FIXTURES
+  const backends: Backend[] = onlyBackend ? [onlyBackend] : ['plotly', 'svg']
+  return (
+    <PlotlyProvider loader={loadPlotly}>
+      <h1>pltly: plotly backend vs <code>backend="svg"</code>, legend interactions</h1>
+      <p className="intro">
+        Each case renders the same <code>&lt;Plot&gt;</code> props twice. Hover, click (pin), click elsewhere (dismiss) on
+        either side; the <code>onActiveTraceChange</code> log and the trace styling should match. Parity is asserted by
+        <code> e2e/svg-interaction-parity.spec.ts</code>. Comparing against plotly <strong>{version ?? '…'}</strong>
+        (set <code>PLOTLY_UNDER_TEST</code> to review against the fork). Clicks in one plot dismiss pins in the others,
+        as with any two pltly plots on a page.
+      </p>
+      {fixtures.map(fx => (
+        <div className="case" key={fx.id}>
+          <h2>{fx.title} <code style={{ fontWeight: 400, color: '#999' }}>{fx.id}</code></h2>
+          <p>{fx.note}</p>
+          <div className="pair">
+            {backends.map(b => <Panel key={b} fx={fx} backend={b} />)}
+          </div>
+        </div>
+      ))}
+    </PlotlyProvider>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<App />)
