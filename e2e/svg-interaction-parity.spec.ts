@@ -19,6 +19,9 @@ import type { InteractState } from '../demo/src/svg-interact'
 type Backend = 'plotly' | 'svg'
 type Step =
   | { kind: 'hover' | 'click' | 'tap', item: number }
+  /** Leave the hovered item and enter `item` 5ms later, as when the pointer crosses a gap
+   *  between items (shorter than the 16ms mouseout debounce: no intermediate "no hover"). */
+  | { kind: 'glide', from: number, item: number }
   | { kind: 'out' | 'plotClick' | 'pageClick' | 'touchDrag' | 'touchTap' }
 interface Snapshot { step: string, log: (string | null)[], state: InteractState }
 
@@ -74,7 +77,17 @@ async function run(page: Page, id: string, backend: Backend, steps: Step[]): Pro
       label = `${s.kind} ${names[k]}`
       if (s.kind === 'hover') await items.nth(k).hover({ force: true })
       else if (s.kind === 'click') await items.nth(k).click({ force: true })
-      else await items.nth(k).tap({ force: true })
+      else if (s.kind === 'tap') await items.nth(k).tap({ force: true })
+      else {
+        const from = await items.nth(s.from % names.length).elementHandle()
+        const to = await items.nth(k).elementHandle()
+        await page.evaluate(async ([a, b]) => {
+          const ev = (type: string) => new MouseEvent(type, { bubbles: true, cancelable: true, view: window })
+          a!.dispatchEvent(ev('mouseout'))
+          await new Promise(r => setTimeout(r, 5))
+          b!.dispatchEvent(ev('mouseover'))
+        }, [from, to] as const)
+      }
     } else if (s.kind === 'out') {
       await page.mouse.move(0, 0)
     } else if (s.kind === 'plotClick') {
@@ -97,7 +110,7 @@ const MOUSE: Step[] = [
   { kind: 'hover', item: 0 },
   { kind: 'out' },
   { kind: 'hover', item: 1 },
-  { kind: 'hover', item: 0 },
+  { kind: 'glide', from: 1, item: 0 },
   { kind: 'click', item: 0 }, // pin
   { kind: 'hover', item: 1 }, // preview while pinned: active stays pinned
   { kind: 'out' },
@@ -179,7 +192,7 @@ test.describe('mouse', () => {
       ['hover A', 'A', [1, 0.3, 0.3], [false, false, false]],
       ['out', null, [1, 1, 1], [false, false, false]],
       ['hover B', 'B', [0.3, 1, 0.3], [false, false, false]],
-      ['hover A', 'A', [1, 0.3, 0.3], [false, false, false]],
+      ['glide A', 'A', [1, 0.3, 0.3], [false, false, false]],
       ['click A', 'A', [1, 0.3, 0.3], [true, false, false]],
       ['hover B', 'A', [1, 0.3, 0.3], [true, false, false]],
       ['out', 'A', [1, 0.3, 0.3], [true, false, false]],
@@ -193,8 +206,8 @@ test.describe('mouse', () => {
       ['out', 'A', [1, 0.3, 0.3], [true, false, false]],
       ['pageClick', null, [1, 1, 1], [false, false, false]],
     ])
-    // Every call, in order: moving straight between adjacent items (`hover B` → `hover A`) never
-    // reports an intermediate `null` (the 16ms mouseout debounce).
+    // Every call, in order: gliding between items (`glide A`) never reports an intermediate
+    // `null` (the 16ms mouseout debounce).
     expect(svg.at(-1)!.log).toEqual([null, 'A', null, 'B', 'A', 'B', null, 'C', null, 'A', null])
   })
 })
