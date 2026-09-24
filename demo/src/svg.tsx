@@ -101,12 +101,16 @@ window.svgDomCounts = (name: string) => {
       polylines: q('.pltly-scatter polyline'),
       circles: q('.pltly-scatter circle'),
       labels: q('.pltly-xaxis > text, .pltly-yaxis > text'),
+      legendItems: q('.pltly-legend-item'),
+      legendSymbols: q('.pltly-legend-symbol > *'),
     },
     scene: {
       rects: scene.bars.reduce((n, b) => n + b.rects.length, 0),
       polylines: scene.scatters.reduce((n, s) => n + (s.line?.segments.length ?? 0), 0),
       circles: scene.scatters.reduce((n, s) => n + (s.markers?.points.length ?? 0), 0),
       labels: [scene.xaxis, scene.yaxis].reduce((n, a) => n + a.ticks.filter(t => t.label).length + (a.title ? 1 : 0), 0),
+      legendItems: scene.legend?.items.length ?? 0,
+      legendSymbols: scene.legend?.items.reduce((n, i) => n + (i.line ? 1 : 0) + (i.marker ? 1 : 0) + (i.bar ? 1 : 0), 0) ?? 0,
     },
   }
 }

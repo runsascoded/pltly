@@ -14,12 +14,21 @@
  *   full point list), plus per-segment first/last points parsed from the painted `path.js-line` `d`s
  *   (these survive simplification, and pin down gap splitting / `connectgaps`)
  * - markers: centers from painted `path.point` transforms, radius from their `d`, fill
+ * - trace opacity: the `g.trace` style
+ * - legend: `g.legend` / `g.groups` / `g.traces` translates, `text.legendtext` x/y + lines, symbol
+ *   paths (`g.legendlines path` `d` + stroke, `path.scatterpts` translate + radius, the bar square),
+ *   `rect.legendtoggle`, `rect.bg`, and `_fullLayout.legend._width` / `_effHeight`
  *
  * Tolerances (stated, not fuzzy):
  * - EXACT: ranges, tick values, tick label text, label lines, text-anchor, colors (normalized to
  *   computed `rgb()`), stroke widths, dash arrays, marker radius, font sizes, counts/structure.
  * - PX_TOL = 0.5px: every pixel coordinate (plot area, tick/label/grid/line/title positions, bar
  *   rects, line points, markers). The observed max deviation is reported per case.
+ * - LEGEND_PX_TOL = 1px: legend geometry (box, items, text, symbols, hit rects). Item widths come
+ *   from text measurement: plotly's `Drawing.bBox` (SVG `getBoundingClientRect`) vs our canvas
+ *   `measureText`, which can differ sub-pixel and then propagate through the legend's `ceil`ed
+ *   width. The observed max legend deviation is reported separately. Legend entry order, names,
+ *   symbol kinds, colors, stroke widths, radii, opacities and font sizes are exact.
  *
  * Accepted divergences go in `EXPECTED_DIFFS` (per case, a path pattern + reason); each is asserted
  * to still occur, so a fix surfaces as a failure prompting removal.
@@ -29,20 +38,26 @@ import { CONFIGS } from '../demo/src/svg-configs'
 import type { Comparable } from '../demo/src/svg-compare'
 
 const PX_TOL = 0.5
+const LEGEND_PX_TOL = 1
 
 /** Paths whose numbers must match exactly (everything else numeric is a pixel coordinate). */
-const EXACT_PATH = /(^|\.)(range|tickValues|size|lineWidth|markerR|dash|fontSize)(\[|\.|$)|\.(tickMarks|grid|zeroline|line)\.width$|\.font\.size$/
+const EXACT_PATH = /(^|\.)(range|tickValues|size|lineWidth|markerR|dash|fontSize|opacity|symbolOpacity|strokeWidth)(\[|\.|$)|\.(tickMarks|grid|zeroline|line)\.width$|\.font\.size$|\.marker\.r$/
+const isLegend = (path: string) => path.startsWith('legend.')
 
 interface Diff { path: string, ours: unknown, plotly: unknown }
 
-function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[], dev: { max: number }): void {
+interface Dev { max: number, legend: number }
+
+function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[], dev: Dev): void {
   if (typeof ours === 'number' && typeof plotly === 'number') {
     if (EXACT_PATH.test(path)) {
       if (ours !== plotly) out.push({ path, ours, plotly })
     } else {
       const d = Math.abs(ours - plotly)
-      dev.max = Math.max(dev.max, d)
-      if (!(d <= PX_TOL)) out.push({ path, ours, plotly })
+      const legend = isLegend(path)
+      if (legend) dev.legend = Math.max(dev.legend, d)
+      else dev.max = Math.max(dev.max, d)
+      if (!(d <= (legend ? LEGEND_PX_TOL : PX_TOL))) out.push({ path, ours, plotly })
     }
     return
   }
@@ -73,9 +88,17 @@ const EXPECTED_DIFFS: Record<string, { paths: RegExp, reason: string }> = {
  * `pltly/svg` follows).
  */
 const STOCK_MIN_DTICK = 'stock 2.35.3 only forces a min dtick for bars in group mode; the fork (3.3.1) also does in stack/relative mode (`cross_trace_calc.ts#setOffsetAndWidth`), which `pltly/svg` follows'
+const STOCK_TOGGLE = 'stock 2.35.3 pads horizontal legend toggle (hit) rects by `itemGap / 2`; the fork (3.3.1) by `itemGap` (`legend/draw.ts#computeLegendDimensions`), which `pltly/svg` follows'
+const STOCK_HIT_WIDTH = /^legend\.items\[\d+\]\.hit\.width$/
 const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = {
   'bar horizontal stacked': { paths: /^y\.(tickValues|tickLabels|tickPos|labels|grid)\b/, reason: STOCK_MIN_DTICK },
   'bar stacked weekly date (min-dtick)': { paths: /^x\.(tickValues|tickLabels|tickPos|labels|grid|tickMarks)\b/, reason: STOCK_MIN_DTICK },
+  'legend stacked bars (default reversed)': { paths: /^x\.(tickValues|tickLabels|tickPos|labels|grid|tickMarks)\b/, reason: STOCK_MIN_DTICK },
+  'legend horizontal below (pltly demo)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'legend horizontal wrapping': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'legend grouped horizontal (shadow-multi)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'legend horizontal top centered': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'legend entrywidth': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
 }
 
 let page: Page
@@ -105,13 +128,13 @@ for (const cfg of CONFIGS) {
   test(`scene parity: ${cfg.name}`, async () => {
     const { ours, plotly } = await page.evaluate(name => window.svgCompare(name), cfg.name) as { ours: Comparable, plotly: Comparable }
     const diffs: Diff[] = []
-    const dev = { max: 0 }
+    const dev: Dev = { max: 0, legend: 0 }
     diffStructures(ours, plotly, '', diffs, dev)
     const isStock = plotlyVersion.startsWith('2.')
     const expectedDiff = EXPECTED_DIFFS[cfg.name] ?? (isStock ? EXPECTED_DIFFS_STOCK[cfg.name] : undefined)
     const accepted = expectedDiff ? diffs.filter(d => expectedDiff.paths.test(d.path)) : []
     const unexpected = expectedDiff ? diffs.filter(d => !expectedDiff.paths.test(d.path)) : diffs
-    console.log(`${cfg.name}: max px deviation ${dev.max.toFixed(3)}${accepted.length ? `, ${accepted.length} accepted diffs` : ''}`)
+    console.log(`${cfg.name}: max px deviation ${dev.max.toFixed(3)}${ours.legend ? `, legend ${dev.legend.toFixed(3)}` : ''}${accepted.length ? `, ${accepted.length} accepted diffs` : ''}`)
     expect(unexpected).toEqual([])
     if (expectedDiff) {
       expect(accepted.length, `expected diff no longer occurs (${expectedDiff.reason}); remove it`).toBeGreaterThan(0)

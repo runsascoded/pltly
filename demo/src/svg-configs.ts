@@ -42,6 +42,158 @@ const walk = (n: number, seed: number, scale = 10, start = 50) => {
 const x10 = range(10, i => i + 1)
 const MONTH_MS = 30 * 86_400_000
 
+const lines3 = (extra: Partial<Trace>[] = [{}, {}, {}], names = ['Alpha', 'Beta', 'Gamma']): Trace[] => extra.map((e, i) => ({
+  type: 'scatter', mode: 'lines', name: names[i], x: x10, y: x10.map(v => v * (1 + i / 2) + i), ...e,
+} as Trace))
+/** pltly demo (`demo/src/main.tsx` `baseLayout`) shape: short plot, horizontal legend below. */
+const DEMO_LAYOUT: Layout = { width: W, height: 220, margin: { l: 36, r: 16, t: 8, b: 28 }, legend: { orientation: 'h', y: -0.2 } }
+const withLegend = (layout: Layout = {}): Layout => ({ width: W, height: H, margin: MARGIN, ...layout })
+
+function legendConfigs(): SvgConfig[] {
+  return [
+    {
+      name: 'legend vertical default (pushes right margin)',
+      note: 'default legend (≥2 traces): right of the plot at x=1.02, pushes the 20px right margin',
+      data: lines3(),
+      layout: withLegend(),
+    },
+    {
+      name: 'legend vertical default margins',
+      note: 'plotly default 80px margins: the push fits, plot area unchanged',
+      data: lines3(),
+      layout: { width: W, height: H },
+    },
+    {
+      name: 'legend horizontal below (pltly demo)',
+      note: '`{ orientation: h, y: -0.2 }` on the demo short layout: pushes the bottom margin',
+      data: lines3(),
+      layout: DEMO_LAYOUT,
+    },
+    {
+      name: 'legend horizontal wrapping',
+      note: 'too wide for one row: fixed-width slots (widest item), wrapped rows',
+      data: range(9, i => ({ type: 'scatter', mode: 'lines', name: `series number ${i + 1}`, x: x10, y: x10.map(v => v + i) } as Trace)),
+      layout: { ...DEMO_LAYOUT, height: 300 },
+    },
+    {
+      name: 'legend traceorder reversed + legendrank',
+      note: 'explicit `reversed`, with a `legendrank` pulling one entry first (then reversed to last)',
+      data: lines3([{}, { legendrank: 1 }, {}]),
+      layout: withLegend({ legend: { traceorder: 'reversed' } }),
+    },
+    {
+      name: 'legend legendrank',
+      note: 'ranks reorder entries; ties keep data order',
+      data: lines3([{ legendrank: 3 }, { legendrank: 2 }, { legendrank: 3 }]),
+      layout: withLegend(),
+    },
+    {
+      name: 'legend stacked bars (default reversed)',
+      note: '`barmode: stack` makes the default traceorder `reversed` (top of stack first)',
+      data: [
+        { type: 'bar', name: 'Cars', x: [1, 2, 3], y: [3, 4, 5] },
+        { type: 'bar', name: 'Trucks', x: [1, 2, 3], y: [2, 1, 3] },
+        { type: 'bar', name: 'Bikes', x: [1, 2, 3], y: [1, 2, 1] },
+      ],
+      layout: withLegend({ barmode: 'stack' }),
+    },
+    {
+      name: 'legend grouped shadows vertical (shadow-fade)',
+      note: 'legendgroups → default `grouped`: one entry per showlegend trace, groups 10px apart; showlegend:false shadows get none',
+      data: [
+        { type: 'scatter', mode: 'lines', name: 'B-old1', x: x10, y: x10.map(v => v * 1.5 - 2), line: { width: 2, color: '#ff7f0e' }, legendgroup: 'B', showlegend: false },
+        { type: 'scatter', mode: 'lines', name: 'B-old2', x: x10, y: x10.map(v => v * 1.5 - 1), line: { width: 2, color: '#ff7f0e' }, legendgroup: 'B', showlegend: false },
+        { type: 'scatter', mode: 'lines', name: 'B', x: x10, y: x10.map(v => v * 1.5), line: { width: 2, color: '#ff7f0e' }, legendgroup: 'B', showlegend: true },
+        { type: 'scatter', mode: 'lines', name: 'C', x: x10, y: x10.map(v => v * 0.5 + 2), line: { width: 2, color: '#2ca02c' }, legendgroup: 'C', showlegend: true },
+      ],
+      layout: withLegend(),
+    },
+    {
+      name: 'legend grouped horizontal (shadow-multi)',
+      note: 'horizontal + grouped: each group is a column; one group with two visible members',
+      data: [
+        { type: 'scatter', mode: 'lines', name: 'TL', x: x10, y: x10.map(v => v * 1.5), line: { width: 2, color: '#d62728' }, legendgroup: 'losses', showlegend: true },
+        { type: 'scatter', mode: 'lines', name: 'VL', x: x10, y: x10.map(v => v * 1.5 + 4), line: { width: 2, color: '#ff7f0e' }, legendgroup: 'losses', showlegend: true },
+        { type: 'scatter', mode: 'lines', name: 'TL-old', x: x10, y: x10.map(v => v * 1.5 - 3), line: { width: 2, color: '#d62728' }, legendgroup: 'losses', showlegend: false },
+        { type: 'scatter', mode: 'lines', name: 'Other', x: x10, y: x10.map(v => v + 1), line: { width: 2, color: '#1f77b4' }, legendgroup: 'other' },
+      ],
+      layout: { ...DEMO_LAYOUT, height: 300 },
+    },
+    {
+      name: 'legend legendonly dimmed',
+      note: '`visible: legendonly` entries are drawn at half opacity (and keep their color slot)',
+      data: lines3([{}, { visible: 'legendonly' }, {}]),
+      layout: withLegend(),
+    },
+    {
+      name: 'legend symbols: markers, lines+markers, dash, bars',
+      note: 'marker-only (size bounded to 16), line+marker, dashed line (width bounded to 10), outlined bar with per-bar colors',
+      data: [
+        { type: 'scatter', mode: 'markers', name: 'markers', x: x10, y: x10, marker: { size: 24, color: '#9467bd' } },
+        { type: 'scatter', mode: 'lines+markers', name: 'lines+markers', x: x10, y: x10.map(v => v + 3), marker: { size: 5 } },
+        { type: 'scatter', mode: 'lines', name: 'thick dash', x: x10, y: x10.map(v => v + 6), line: { width: 12, dash: 'dash' } },
+        { type: 'bar', name: 'bars', x: x10, y: x10.map(v => v / 2), marker: { color: x10.map(v => v % 2 ? '#17becf' : '#bcbd22'), line: { width: 8, color: '#333' } } },
+      ],
+      layout: withLegend(),
+    },
+    {
+      name: 'legend styled (font, bg, border)',
+      note: 'legend font size/color, `bgcolor`, `bordercolor` + `borderwidth`',
+      data: lines3(),
+      layout: withLegend({ legend: { font: { size: 15, color: '#224488' }, bgcolor: '#f4f4e8', bordercolor: '#888', borderwidth: 2 } }),
+    },
+    {
+      name: 'legend inside plot (top-left)',
+      note: 'x/y inside the plot area with explicit anchors; pushes (autoexpand) but nothing needs to grow',
+      data: lines3(),
+      layout: withLegend({ legend: { x: 0.02, y: 0.98, xanchor: 'left', yanchor: 'top', bgcolor: 'rgba(255,255,255,0.7)' } }),
+    },
+    {
+      name: 'legend right-anchored at x=1, middle',
+      note: '`xanchor: right` at x=1 (inside the right edge), `yanchor: middle` at y=0.5',
+      data: lines3(),
+      layout: withLegend({ legend: { x: 1, xanchor: 'right', y: 0.5, yanchor: 'middle' } }),
+    },
+    {
+      name: 'legend horizontal top centered',
+      note: '`x: 0.5, xanchor: center, y: 1.02, yanchor: bottom`: pushes the top margin',
+      data: lines3(),
+      layout: withLegend({ legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: 1.02, yanchor: 'bottom' } }),
+    },
+    {
+      name: 'legend entrywidth',
+      note: 'horizontal with a fixed `entrywidth: 90` (px)',
+      data: lines3(),
+      layout: { ...DEMO_LAYOUT, legend: { orientation: 'h', y: -0.2, entrywidth: 90 } },
+    },
+    {
+      name: 'legend entrywidth fraction',
+      note: '`entrywidthmode: fraction`, `entrywidth: 0.3` of the max legend width',
+      data: lines3(),
+      layout: { ...DEMO_LAYOUT, legend: { orientation: 'h', y: -0.2, entrywidth: 0.3, entrywidthmode: 'fraction' } },
+    },
+    {
+      name: 'legend multi-line names + unnamed trace',
+      note: '`<br>` in a name (row height grows, text shifts up); the unnamed trace shows `trace 2`',
+      data: lines3([{}, {}, { name: undefined }], ['Alpha', 'Beta<br>(two lines)', '']),
+      layout: withLegend(),
+    },
+    {
+      name: 'legend single trace showlegend:true',
+      note: 'an explicit `showlegend: true` on the only trace shows the legend',
+      data: [{ type: 'scatter', mode: 'lines', name: 'Only', x: x10, y: x10, showlegend: true }],
+      layout: withLegend(),
+    },
+    {
+      name: 'legend trace opacity (faded)',
+      note: 'trace `opacity` fades marks and the legend symbol (what the fade interaction sets)',
+      data: lines3([{ opacity: 0.3 }, {}, { opacity: 0.3 }]),
+      layout: withLegend(),
+    },
+  ]
+}
+
+
 export const CONFIGS: SvgConfig[] = [
   // --- scatter -------------------------------------------------------------
   {
@@ -343,4 +495,6 @@ export const CONFIGS: SvgConfig[] = [
     ],
     layout: base({ barmode: 'group' }),
   },
+  // --- legend --------------------------------------------------------------
+  ...legendConfigs(),
 ]

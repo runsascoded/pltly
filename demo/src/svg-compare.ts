@@ -25,6 +25,7 @@ export interface AxisC {
 }
 
 export interface BarsC {
+  opacity: number
   rects: { x: number, y: number, width: number, height: number, fill: string }[]
   lineWidth: number
   /** Only compared when `lineWidth > 0`. */
@@ -32,6 +33,7 @@ export interface BarsC {
 }
 
 export interface ScatterC {
+  opacity: number
   /** Line: all valid points in order (plotly: calcdata + `c2p`; see header note in the spec). */
   linePoints: Pt[] | null
   /** Line: per painted segment, first and last point (plotly: parsed `path.js-line` `d`). */
@@ -44,6 +46,31 @@ export interface ScatterC {
   markerColor: string | null
 }
 
+export interface Box { x: number, y: number, width: number, height: number }
+
+export interface LegendItemC {
+  name: string
+  lines: string[]
+  /** Item origin (row center, left edge). */
+  x: number
+  y: number
+  text: { x: number, y: number }
+  fontSize: number
+  color: string
+  opacity: number
+  symbolOpacity: number
+  line: { x1: number, x2: number, y: number, color: string, width: number, dash: number[] } | null
+  marker: { x: number, y: number, r: number, color: string } | null
+  bar: Box & { fill: string, stroke: string | null, strokeWidth: number } | null
+  hit: Box
+}
+
+export interface LegendC {
+  box: Box
+  bg: Box & { fill: string, stroke: string | null, strokeWidth: number }
+  items: LegendItemC[]
+}
+
 export interface Comparable {
   size: { width: number, height: number }
   plot: { x: number, y: number, width: number, height: number }
@@ -53,6 +80,7 @@ export interface Comparable {
   y: AxisC
   bars: BarsC[]
   scatters: ScatterC[]
+  legend: LegendC | null
 }
 
 let colorProbe: HTMLDivElement | null = null
@@ -101,11 +129,13 @@ export function fromScene(scene: Scene): Comparable {
     x: axis('x'),
     y: axis('y'),
     bars: scene.bars.map(b => ({
+      opacity: b.opacity,
       rects: b.rects.map(r => ({ x: r.x, y: r.y, width: r.width, height: r.height, fill: normColor(r.fill) })),
       lineWidth: b.line.width,
       lineColor: b.line.width > 0 ? normColor(b.line.color) : null,
     })),
     scatters: scene.scatters.map(s => ({
+      opacity: s.opacity,
       linePoints: s.line ? s.line.segments.flat() : null,
       segmentEnds: s.line ? s.line.segments.map(seg => [seg[0], seg[seg.length - 1]] as [Pt, Pt]) : null,
       lineColor: s.line ? normColor(s.line.color) : null,
@@ -115,6 +145,34 @@ export function fromScene(scene: Scene): Comparable {
       markerR: s.markers ? s.markers.r : null,
       markerColor: s.markers ? normColor(s.markers.color) : null,
     })),
+    legend: scene.legend && {
+      box: { x: scene.legend.x, y: scene.legend.y, width: scene.legend.width, height: scene.legend.height },
+      bg: {
+        x: scene.legend.bg.x,
+        y: scene.legend.bg.y,
+        width: scene.legend.bg.width,
+        height: scene.legend.bg.height,
+        fill: normColor(scene.legend.bg.fill),
+        stroke: scene.legend.bg.strokeWidth ? normColor(scene.legend.bg.stroke) : null,
+        strokeWidth: scene.legend.bg.strokeWidth,
+      },
+      items: scene.legend.items.map(i => ({
+        // plotly's `textContent` joins the lines
+        name: i.text.lines.join(''),
+        lines: i.text.lines,
+        x: i.x,
+        y: i.y,
+        text: { x: i.text.x, y: i.text.y },
+        fontSize: scene.legend!.font.size,
+        color: normColor(scene.legend!.font.color),
+        opacity: i.opacity,
+        symbolOpacity: i.symbolOpacity,
+        line: i.line && { x1: i.line.x1, x2: i.line.x2, y: i.line.y, color: normColor(i.line.color), width: i.line.width, dash: dashNums(i.line.dasharray) },
+        marker: i.marker && { x: i.marker.x, y: i.marker.y, r: i.marker.r, color: normColor(i.marker.color) },
+        bar: i.bar && { x: i.bar.x, y: i.bar.y, width: i.bar.width, height: i.bar.height, fill: normColor(i.bar.fill), stroke: i.bar.stroke ? normColor(i.bar.stroke) : null, strokeWidth: i.bar.strokeWidth },
+        hit: i.hit,
+      })),
+    },
   }
 }
 
@@ -250,7 +308,7 @@ export function fromPlotly(gd: any): Comparable {
     })
     const first = paths[0]
     const lineWidth = first ? px(first.style.strokeWidth) : 0
-    return { rects, lineWidth, lineColor: lineWidth > 0 ? normColor(first.style.stroke) : null }
+    return { opacity: opacityOf(tr), rects, lineWidth, lineColor: lineWidth > 0 ? normColor(first.style.stroke) : null }
   })
 
   // calcdata (for line points) by trace index, for the visible scatter traces in draw order
@@ -272,6 +330,7 @@ export function fromPlotly(gd: any): Comparable {
     const firstLine = linePaths[0]
     const firstPoint = pointPaths[0]
     return {
+      opacity: opacityOf(tr),
       linePoints: hasLines ? validPts : null,
       segmentEnds: hasLines ? segs.map(s => [s[0], s[s.length - 1]] as [Pt, Pt]) : null,
       lineColor: hasLines && firstLine ? normColor(firstLine.style.stroke) : null,
@@ -292,5 +351,81 @@ export function fromPlotly(gd: any): Comparable {
     y: axis('y'),
     bars,
     scatters,
+    legend: legendFromPlotly(gd),
+  }
+}
+
+const opacityOf = (el: Element | null) => parseFloat((el as SVGElement | null)?.style.opacity || '1')
+const attr = (el: Element | null, name: string) => px(el?.getAttribute(name))
+
+/** plotly's legend (`g.legend` in the info layer): translates of `g.legend` / `g.groups` / `g.traces`,
+ *  text + symbol attributes, `rect.legendtoggle` / `rect.bg`, and `_fullLayout.legend._width` /
+ *  `_effHeight` for the box. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function legendFromPlotly(gd: any): LegendC | null {
+  const root: Element = gd
+  const lg = root.querySelector('.infolayer g.legend')
+  const fl = gd._fullLayout
+  if (!lg || !fl.showlegend) return null
+  const [lx, ly] = translateOf(lg)
+  const bg = lg.querySelector('rect.bg') as SVGRectElement
+  const bgW = px(bg.style.strokeWidth)
+  const items = Array.from(lg.querySelectorAll('g.traces')).map(tr => {
+    const [gx, gy] = translateOf(tr.parentElement)
+    const [tx, ty] = translateOf(tr)
+    const ox = lx + gx + tx
+    const oy = ly + gy + ty
+    const text = tr.querySelector('text.legendtext') as SVGTextElement
+    const lineEl = tr.querySelector('g.legendlines path') as SVGPathElement | null
+    const pt = tr.querySelector('g.legendpoints path.scatterpts') as SVGPathElement | null
+    const barEl = tr.querySelector('g.legendpoints path.legendundefined') as SVGPathElement | null
+    const hit = tr.querySelector('rect.legendtoggle')
+    let line: LegendItemC['line'] = null
+    if (lineEl) {
+      const m = /^M([-\d.]+),([-\d.]+)h([-\d.]+)$/.exec(lineEl.getAttribute('d') ?? '')
+      if (!m) throw new Error(`unexpected legend line ${lineEl.getAttribute('d')}`)
+      const x1 = ox + parseFloat(m[1])
+      line = { x1, x2: x1 + parseFloat(m[3]), y: oy + parseFloat(m[2]), color: normColor(lineEl.style.stroke), width: px(lineEl.style.strokeWidth), dash: dashNums(lineEl.style.strokeDasharray) }
+    }
+    let marker: LegendItemC['marker'] = null
+    if (pt) {
+      const [mx, my] = translateOf(pt)
+      marker = { x: ox + mx, y: oy + my, r: parseFloat(/^M([\d.]+),0A/.exec(pt.getAttribute('d')!)![1]), color: fillOf(pt) }
+    }
+    let bar: LegendItemC['bar'] = null
+    if (barEl) {
+      const [bx, by] = translateOf(barEl)
+      if (barEl.getAttribute('d') !== 'M6,6H-6V-6H6Z') throw new Error(`unexpected legend bar ${barEl.getAttribute('d')}`)
+      const sw = px(barEl.style.strokeWidth)
+      bar = { x: ox + bx - 6, y: oy + by - 6, width: 12, height: 12, fill: fillOf(barEl), stroke: sw ? normColor(barEl.style.stroke) : null, strokeWidth: sw }
+    }
+    return {
+      name: text.textContent ?? '',
+      lines: lines(text),
+      x: ox,
+      y: oy,
+      text: { x: ox + attr(text, 'x'), y: oy + attr(text, 'y') },
+      fontSize: px(text.style.fontSize),
+      color: normColor(text.style.fill),
+      opacity: opacityOf(tr),
+      symbolOpacity: opacityOf(tr.querySelector('g.layers')),
+      line,
+      marker,
+      bar,
+      hit: { x: ox + attr(hit, 'x'), y: oy + attr(hit, 'y'), width: attr(hit, 'width'), height: attr(hit, 'height') },
+    }
+  })
+  return {
+    box: { x: lx, y: ly, width: fl.legend._width, height: fl.legend._effHeight },
+    bg: {
+      x: lx + attr(bg, 'x'),
+      y: ly + attr(bg, 'y'),
+      width: attr(bg, 'width'),
+      height: attr(bg, 'height'),
+      fill: fillOf(bg),
+      stroke: bgW ? normColor(bg.style.stroke) : null,
+      strokeWidth: bgW,
+    },
+    items,
   }
 }
