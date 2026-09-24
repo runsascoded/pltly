@@ -50,6 +50,12 @@ src/
 │   └── index.ts
 ├── svg/               # SVG backend (experimental; specs/svg-backend.md)
 │   ├── ticks.ts         # Axis ticks: plotly-parity values/labels via d3-format/d3-time-format
+│   ├── autorange.ts     # Multi-trace autorange (plotly extremes model)
+│   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve)
+│   ├── color.ts         # Color parse/mix (default grid color, bar opacity)
+│   ├── schema.ts        # Supported plotly-subset attributes; UnsupportedFeatureError
+│   ├── scene.ts         # layoutScene: data + layout → Scene (pure)
+│   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG
 │   └── index.ts
 └── index.ts           # Main exports
 ```
@@ -61,7 +67,7 @@ import { aggregate } from 'pltly/core'
 import { useAggregation } from 'pltly/react'
 import { buildTraces } from 'pltly/plotly'
 import { autoMobileLayout } from 'pltly/mobile'
-import { computeTicks } from 'pltly/svg'
+import { SvgPlot, computeTicks } from 'pltly/svg'
 ```
 
 ## Commands

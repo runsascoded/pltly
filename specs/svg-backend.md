@@ -164,3 +164,73 @@ Two traps that break exact parity in edge cases if "cleaned up": `Math.log10(100
 [`ticks.ts`]: ../src/svg/ticks.ts
 [`ticks.test.ts`]: ../src/svg/ticks.test.ts
 [`svg-tick-parity.spec.ts`]: ../e2e/svg-tick-parity.spec.ts
+
+## Phase 1 progress: static cartesian renderer (slice 1)
+
+*(2026-09-24, branch `svg`.)* First rendering piece: **static** charts (no hover, legend, or interaction) at structured parity with plotly.
+
+### What landed
+
+- **`layoutScene(data, layout, { width, height, strict? }) → Scene`** ([`scene.ts`]): pure layout pass, no DOM/React. `Scene` is plain data: plot area, per-axis range + ticks (value, pixel position, raw label, label anchor point / `text-anchor` / lines), tick-mark / gridline / zeroline / axis-line segments with stroke color + width, axis titles, bar rects (per trace, with fills and outline), scatter polylines (split at gaps) and marker centers/radius/color. Colors are resolved; ones the layout leaves unset are `var(--pltly-*, <plotly default>)` (`THEME_VARS`: paper/plot bg, text, grid, line, zeroline), explicit layout colors win.
+- **`<SvgPlot data layout width? height? strict? />`** ([`SvgPlot.tsx`]) renders a `Scene` 1:1 as plain SVG (also exported: `SceneSvg`). Size: props → `layout.width/height` → container via `ResizeObserver` (height falls back to plotly's 450). Multi-line labels/titles become `<tspan>`s with plotly's `x`/`y`/`dy = i·1.3em` scheme. Marks are clipped to the plot area.
+- **Schema + validation** ([`schema.ts`]): the supported attribute paths are explicit spec trees (`SCATTER_SPEC`, `BAR_SPEC`, `LAYOUT_SPEC`, incl. allowed values). Anything else throws `UnsupportedFeatureError` naming the path (`bar.textposition`, `scatter.line.shape`, `layout.xaxis.type (value "log")`, `heatmap (trace type)`); `strict={false}` warns and ignores. Non-visual attributes consumers already pass (hover, `name`, `legendgroup`, `fixedrange`, `uirevision`, …) are listed as `IGNORED`.
+- **Multi-extent autorange** ([`autorange.ts`]): plotly's extremes model — per-trace `{min, max}` lists of `{val, pad, extrapad}`, collapsed across traces, then the steepest-ratio pair. Covers marker-size `ppad`, bars' implicit `tozero`, stacked/relative extents, several competing traces. The spike's `autoRange` is now a wrapper over it (ticks tests unchanged).
+- **Bar positioning** ([`bars.ts`]): `cross_trace_calc` + `Sieve`, extracted. `computeTicks` gained `minDtick` (plotly's bar-driven forced tick spacing).
+- Feature scope as specified: scatter `lines`/`markers`/`lines+markers` (plus plotly's default mode by point count), `line.color/width/dash`, `marker.color/size` (circles), `null` gaps + `connectgaps`, `visible: false | 'legendonly'`; bars v/h, `barmode` group/stack/overlay/relative, `bargap`, `bargroupgap`, data-unit `width` (scalar/array, ms on date axes), `offset`, `marker.color` scalar/array, `marker.line.color/width`; layout `margin` (plotly defaults otherwise), axes with everything `computeTicks` supports plus grid/zeroline/line/ticks/`tickfont`/`showticklabels`/`title`, axis `color`, `paper_bgcolor`/`plot_bgcolor`, `font`, `colorway`.
+
+### Parity result
+
+Harness: [`svg-scene-parity.spec.ts`] + `demo/svg.html` (side-by-side review page, one row per config, plotly left / `<SvgPlot>` right) over **36 configs** in `demo/src/svg-configs.ts` (20 scatter/axis, 16 bar; inventory shapes: path's relative bars + lines on `M3` date ticks, overlay ±bars, hourly array ticks; ctbk's stacked monthly bars with ms `width`, `bargap:0` and hairline outlines; crashes' grouped per-year bars, grouped bars + line on a date axis; scatter with gaps/markers/dashes). Both sides reduce to one comparable structure ([`svg-compare.ts`]): plot area from `_fullLayout._size`; range `_rl`; ticks from `ax._vals` + `ax._offset + ax.l2p`; drawn labels from `g.<ax>tick text` (transform + `x`/`y` + tspans); grid/zeroline/tick/axis-line paths parsed from the DOM; titles; bar rects parsed from painted `path` `d`s (plotly's `isBlank` bars skipped); markers from painted `path.point` transforms + `d` radius; colors normalized through computed style (plotly's `fill` + `fill-opacity` folded). **Scatter lines**: plotly *simplifies* the painted `path.js-line` (drops near-collinear points within ~0.75 px), so the full point list comes from calcdata + `c2p`, and the painted `d`s supply each segment's first/last point (which survive simplification and pin down gap splitting). Tolerances: exact for ranges, tick values, text, anchors, colors, stroke widths, dash arrays, marker radius, font sizes, counts; ≤0.5 px for pixel coordinates. A second test per config checks `<SvgPlot>`'s DOM draws every scene element (rect/polyline/circle/label counts).
+
+| plotly build | exact | expected diff | unresolved |
+|---|---|---|---|
+| fork 3.3.1 (`~/c/hccs/path/www` → `lib/index-basic.js`; `window.plotlyVersion` = `3.3.1`, asserted via `PLOTLY_EXPECT_VERSION`) | **36** | 0 | 0 |
+| stock 2.35.3 (demo default; probe `2.35.3`) | 34 | 2 | 0 |
+
+Every non-accepted pixel coordinate matched to <0.001 px (max deviation logged per case: 0.000 on both builds), i.e. well inside the 0.5 px bound — the pass is not relying on the tolerance. That's because the pixel rules are extracted, not approximated: `l2p`'s 2-decimal rounding, `crispRound`ed line widths, `getLinePosition`'s half-line-width offsets, `makeLabelFns` standoffs, and bar pixel snapping (`roundWithLine` / `expandToVisible`).
+
+**Stock vs fork disagree** in 2 configs (`EXPECTED_DIFFS_STOCK`, stock-only): stock only forces a minimum dtick from bars in *group* mode; the fork's unified `setOffsetAndWidth` also does it for stack/relative when traces overlap (so stacked integer-position bars get ticks every 1 at the first bar, weekly Wednesday bars get weekly ticks on Wednesdays rather than Sundays). `pltly/svg` follows the fork. Tick parity (`svg-tick-parity`, 82 checks) also passes against the fork build.
+
+### Negative controls
+
+Each perturbation was applied temporarily, the parity spec run (stock unless noted), then reverted (`git checkout`):
+
+| Perturbation | Result |
+|---|---|
+| Shift the first bar of every trace 1 px right | 16/16 bar configs fail (`bars[0].rects[0].x: 71.4 vs 70.4`) |
+| Stack traces in reverse order (swap stacked segments) | 7/7 stack/relative configs fail; group/overlay pass (expected) |
+| Ignore gaps (never split lines) | both gapped `connectgaps:false` configs fail; the `connectgaps:true` one passes (expected) |
+| Marker radius +0.25 px (exact-compared) | all 8 marker configs fail |
+| y tick labels 0.6 px left (just past the 0.5 px bound) | 35/36 fail; the one pass is `bar horizontal stacked`, whose stock-only expected diff already covers `y.labels` (a known blind spot of that entry on stock) |
+| Drop the bar min-dtick forcing (fork build) | 4 fail: weekly stacked, horizontal stacked, horizontal grouped, legendonly-grouped |
+
+### What was extracted
+
+| Source (fork `src/`) | Functions | → ours |
+|---|---|---|
+| `plots/cartesian/autorange.ts` | `findExtremes` (symmetric `ppad`), `collapseArray`/`collapseMin/MaxArray`, `concatExtremes`, `getAutoRange` + `makePadFn`'s pad | `autorange.ts` ~170 code lines |
+| `traces/bar/cross_trace_calc.ts`, `sieve.ts`, `lib/search.ts#distinctVals`, `axes.ts#minDtick` | `setGroupPositions` (all 4 modes), `setOffsetAndWidth`, `applyAttributes`, `setBarCenterAndWidth`, `updatePositionAxis`, `setBaseAndTop`, `stackBars`, `unhideBarsWithinTrace`, `collectExtents`' spans, `Sieve` | `bars.ts` ~280 |
+| `traces/scatter/calc.ts` | `calcAxisExpansion` (x unpadded for lines-only, `ppad = max(size/1.6, 3)`, cancels bar min-dtick), `calcMarkerSize` | in `scene.ts` |
+| cartesian/scatter/bar `*_defaults.ts`, `plots.ts` | axis line/grid/tick defaults incl. `noGrids` on bar position axes, grid color = `tinycolor.mix(color, combine(plot_bg, paper_bg), 90.9)`, scatter default mode (<20 pts → lines+markers), marker color inheriting `line.color`, `colorCnt` skipping `visible:false` | in `scene.ts`; `color.ts` ~80 |
+| `set_convert.ts`, `subroutines.ts#lsInner`, `axes.ts` (`drawOne`, `clipEnds`, `makeTickPath`, `makeLabelFns`, `positionLabels`' multi-line shift, `drawGrid`, `shouldShowZeroLine`/`anyCounterAxLineAtZero`, `drawTitle`), `bar/plot.ts` pixel snapping, `drawing#dashStyle`/`crispRound` | pixel layout | in `scene.ts` |
+
+Sizes: `scene.ts` ~640 code lines (of 815), `schema.ts` ~230, `SvgPlot.tsx` ~150, `autorange.ts` ~170, `bars.ts` ~280, `color.ts` ~80. `pltly/svg` bundled (esbuild, minified, React external, incl. `d3-format`/`d3-time-format`): **48.7 KB min / 19.1 KB gz**, vs plotly-basic's ~1 MB min / ~270 KB gz. No new dependencies (no `d3-scale`/`d3-shape`: value→pixel is plotly's two-line `setScale`/`l2p`, which also gives the exact rounding; paths are `<polyline>`/`<rect>`).
+
+### Scope flags / decisions
+
+- **Legend**: not rendered. plotly shows one when `showlegend: true` or by default with ≥2 legend-eligible traces, and it can push the right margin, so both cases throw `UnsupportedFeatureError: layout.showlegend` (warn with `strict={false}`). Every existing consumer chart will therefore need `showlegend:false` or `strict={false}` until the legend slice lands.
+- **Tick-label auto-rotation** (`tickangle` default `'auto'`: plotly rotates x labels 30°/90° when they'd overlap, measured with real text) is not modeled; `tickangle` is rejected. Configs avoid overlapping labels. Same for title placement: we use `drawTitle`'s formula, *without* `Titles.draw`'s measured label-avoidance nudge; titles matched exactly in all configs here, but crowded labels could diverge.
+- **`automargin`** rejected (only `false` accepted); margins are explicit or plotly's defaults.
+- **Axis `type` autodetection** is simplified (all-numeric → linear, all-date-strings → date, else throws as category). Explicit `type` recommended.
+- **Scatter line simplification** isn't reproduced (we keep every point); visually identical within plotly's own tolerance, and the harness compares at the calcdata level for exactly this reason.
+- **Not covered**: `base`, `offsetgroup`/`alignmentgroup`, `barnorm`, bar text, `cornerradius`, `marker.size` arrays (bubbles), marker symbols/lines/opacity, `line.shape`, `fill`, `zorder`, `autorange: 'reversed'`, ticks `inside`, `tickangle`, `yaxis2`, category/log axes, named CSS colors in computations (a default grid color needs hex/rgb/hsl `color` + backgrounds; named colors elsewhere pass through).
+- The default grid color is only themeable (a CSS var) when the background is plotly's white; a custom `plot_bgcolor` makes it a concrete mixed color, as plotly computes it.
+- Test files under `src/` are emitted to `dist/` by `tsc` (pre-existing for all subpackages; now also `SvgPlot.test.js`). Vitest now also picks up `*.test.tsx`.
+
+[`scene.ts`]: ../src/svg/scene.ts
+[`SvgPlot.tsx`]: ../src/svg/SvgPlot.tsx
+[`schema.ts`]: ../src/svg/schema.ts
+[`autorange.ts`]: ../src/svg/autorange.ts
+[`bars.ts`]: ../src/svg/bars.ts
+[`svg-scene-parity.spec.ts`]: ../e2e/svg-scene-parity.spec.ts
+[`svg-compare.ts`]: ../demo/src/svg-compare.ts
