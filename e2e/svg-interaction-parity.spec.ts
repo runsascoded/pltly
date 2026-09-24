@@ -149,8 +149,26 @@ const TOUCH: Step[] = [
 const withoutBold = (s: Snapshot) => ({ ...s, state: { ...s.state, legend: s.state.legend.map(({ bold: _, ...l }) => l) } })
 const boldNames = (s: Snapshot) => s.state.legend.filter(l => l.bold).map(l => l.name)
 
-function expectParity(plotly: Snapshot[], svg: Snapshot[]) {
+/**
+ * Expected to differ (improve), per fixture: fields stripped before comparing, and asserted to
+ * still differ somewhere (so a fix surfaces as a failure prompting removal).
+ */
+const EXPECTED_DIFFS: Record<string, { strip: (s: Snapshot) => Snapshot, differs: (p: Snapshot, s: Snapshot) => boolean, reason: string }> = {
+  'bar-active-wide': {
+    reason: 'plotly re-autoranges x for the active `width` restyle (a calc edit) BEFORE `applyFadeSolo` pins "the current" ranges, so it pins the widened range, which then sticks after un-hover until the next `Plotly.react`; the SVG backend pins the pre-style range, which is what the pin is for ("so a concurrent restyle can\'t trigger autorange and shift the plot area")',
+    strip: s => ({ ...s, state: { ...s.state, traces: s.state.traces.map(t => ({ ...t, barWidth: null })) } }),
+    differs: (p, s) => p.state.traces.some((t, i) => t.barWidth !== s.state.traces[i].barWidth),
+  },
+}
+
+function expectParity(plotly: Snapshot[], svg: Snapshot[], id: string) {
   expect(svg.map(s => s.step)).toEqual(plotly.map(s => s.step))
+  const expected = EXPECTED_DIFFS[id]
+  if (expected) {
+    expect(plotly.some((p, k) => expected.differs(p, svg[k])), `expected diff no longer occurs (${expected.reason}); remove it`).toBe(true)
+    plotly = plotly.map(expected.strip)
+    svg = svg.map(expected.strip)
+  }
   plotly.forEach((p, k) => {
     expect(withoutBold(svg[k]), `after "${p.step}"`).toEqual(withoutBold(p))
     const svgBold = boldNames(svg[k])
@@ -179,7 +197,7 @@ test.describe('mouse', () => {
     test(`interaction parity (mouse): ${fx.id}`, async ({ page }) => {
       const plotly = await run(page, fx.id, 'plotly', MOUSE)
       const svg = await run(page, fx.id, 'svg', MOUSE)
-      expectParity(plotly, svg)
+      expectParity(plotly, svg, fx.id)
     })
   }
 
@@ -222,6 +240,16 @@ test('plotly backend drops the pin bold after a restyle (expected to improve)', 
   ])
 })
 
+test('svg pins axis ranges across a layout-affecting active style (bar-active-wide)', async ({ page }) => {
+  // Inactive traces' bars keep their pixel width while A is widened: x doesn't re-autorange.
+  const svg = await run(page, 'bar-active-wide', 'svg', MOUSE.slice(0, 2))
+  expect(svg.map(s => [s.step, s.state.traces.map(t => t.barWidth)])).toEqual([
+    ['initial', [14.61, 14.62, 14.61]],
+    ['hover A', [87.68, 14.62, 14.61]],
+    ['out', [14.61, 14.62, 14.61]],
+  ])
+})
+
 test.describe('touch', () => {
   test.use({ hasTouch: true })
 
@@ -245,7 +273,7 @@ test.describe('touch', () => {
     test(`interaction parity (touch): ${fx.id}`, async ({ page }) => {
       const plotly = await run(page, fx.id, 'plotly', TOUCH)
       const svg = await run(page, fx.id, 'svg', TOUCH)
-      expectParity(plotly, svg)
+      expectParity(plotly, svg, fx.id)
     })
   }
 })

@@ -29,6 +29,12 @@ export const FIXTURES: InteractFixture[] = [
     note: 'active trace `width: 0.25` (axis ranges stay pinned, as plotly pins them after a restyle)',
     props: { data: barData, layout: baseLayout, activeStyle: () => ({ width: 0.25 }), inactiveStyle: () => ({ opacity: 0.3 }) },
   },
+  {
+    id: 'bar-active-wide',
+    title: 'Bars: active width beyond the autorange',
+    note: 'active trace `width: 1.6` would widen the x autorange; plotly pins the ranges after the restyle, so the axes stay put',
+    props: { data: barData, layout: baseLayout, activeStyle: () => ({ width: 1.6 }) },
+  },
   { id: 'hide-lines', title: "soloMode: 'hide' (lines)", note: 'non-active traces become legendonly; y autoranges over the rest', props: { data: lineData, layout: baseLayout, soloMode: 'hide' } },
   {
     id: 'hide-bars-stacked',
