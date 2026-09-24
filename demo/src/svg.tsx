@@ -1,6 +1,6 @@
 // Side-by-side review page (plotly | `<SvgPlot>`) for every scene-parity config, plus the hooks
 // `e2e/svg-scene-parity.spec.ts` drives: `window.svgReady`, `window.svgCompare(name)`.
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { SvgPlot, layoutScene } from 'pltly/svg'
 import { CONFIGS, type SvgConfig } from './svg-configs'
@@ -63,12 +63,19 @@ function Case({ cfg }: { cfg: SvgConfig }) {
 }
 
 function App() {
+  const [version, setVersion] = useState<string | null>(null)
+  useEffect(() => { plotlyLoaded.then(() => setVersion(Plotly.version)) }, [])
   return (
     <>
       <h1>pltly/svg vs plotly</h1>
       <p className="intro">
-        Static cartesian renderer (Phase 1 slice 1). Each row: plotly (left) and <code>&lt;SvgPlot&gt;</code> (right)
+        Static cartesian renderer (Phase 1 slice 1). Each case: plotly, then <code>&lt;SvgPlot&gt;</code>,
         for the same <code>{'{ data, layout }'}</code>. Structured parity is asserted by <code>e2e/svg-scene-parity.spec.ts</code>.
+      </p>
+      <p className="intro">
+        Comparing against plotly <strong>{version ?? '…'}</strong>. Consumers run the <code>runsascoded/plotly.js</code> fork
+        (3.3.1); stock 2.35.3 differs visibly on 2 cases (<code>EXPECTED_DIFFS_STOCK</code>). To review against the fork, start
+        the server with <code>PLOTLY_UNDER_TEST=&lt;fork&gt;/lib/index-basic.js</code>.
       </p>
       {CONFIGS.map(c => <Case key={c.name} cfg={c} />)}
     </>

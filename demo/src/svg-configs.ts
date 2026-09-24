@@ -16,7 +16,7 @@ const H = 360
 const MARGIN = { l: 60, r: 20, t: 20, b: 50 }
 const base = (layout: Layout = {}): Layout => ({ width: W, height: H, margin: MARGIN, showlegend: false, ...layout })
 
-const range = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => f(i))
+const range = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i))
 const days = (start: string, n: number, step = 1): string[] => {
   const t0 = Date.parse(`${start}T00:00:00Z`)
   return range(n, i => t0 + i * step * 86_400_000).map(t => new Date(t).toISOString().slice(0, 10))
