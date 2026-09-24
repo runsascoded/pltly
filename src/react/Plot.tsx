@@ -7,6 +7,8 @@ import { useMatchMedia } from './useMatchMedia'
 import { useLegendHover } from './useLegendHover'
 import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
+import { SvgBackendPlot } from './SvgBackendPlot'
+import { mergePlotLayouts } from './mergePlotLayouts'
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss'
 import { usePlotlyBrush } from './usePlotlyBrush'
 import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush'
@@ -53,6 +55,13 @@ function writeDotPath(obj: any, path: string, value: any): void {
 }
 
 export interface PlotProps {
+  /** Renderer: `'plotly'` (default) or `'svg'` (`pltly/svg`'s `<SvgPlot>`, experimental; see
+   *  specs/svg-backend.md). Props the SVG backend doesn't support yet throw
+   *  `UnsupportedFeatureError` naming the prop. */
+  backend?: 'plotly' | 'svg'
+  /** SVG backend only: `false` downgrades unsupported `data`/`layout` attributes from throwing
+   *  `UnsupportedFeatureError` to warnings. Default `true`. */
+  strict?: boolean
   data: Data[]
   layout?: Partial<Layout>
   config?: Partial<Config>
@@ -177,6 +186,14 @@ export interface PlotProps {
 }
 
 export type { StyleOverride, StyleFn }
+export { mergePlotLayouts }
+
+/**
+ * `<Plot>`: dispatches on `backend` (split here so neither backend's hooks are conditional).
+ */
+export function Plot(props: PlotProps) {
+  return props.backend === 'svg' ? <SvgBackendPlot {...props} /> : <PlotlyPlot {...props} />
+}
 
 /**
  * Plotly `<Plot>` component that wires together:
@@ -191,7 +208,9 @@ export type { StyleOverride, StyleFn }
  *
  * All features can be individually disabled.
  */
-export function Plot({
+export function PlotlyPlot({
+  backend: _backend,
+  strict: _strict,
   data,
   layout: userLayout,
   config: userConfig,
@@ -371,22 +390,10 @@ export function Plot({
   // making 'fade' mode's mergedLayout referentially stable across hovers.
   const hideActiveTrace = soloMode === 'hide' ? activeTrace : null
   const mergedLayout = useMemo<Partial<Layout>>(() => {
-    // Layer order: theme → mobile-safe → user, deep-merging axis objects at
-    // each step so e.g. mobile's `xaxis: { fixedrange: true }` doesn't clobber
-    // theme's `xaxis: { gridcolor, linecolor, zerolinecolor }`.
+    // Layer order: theme → mobile-safe → user.
     const themed = disableTheme ? {} : themedLayout(theme)
     const mobile = disableMobileFix ? {} : autoMobileLayout(isTouch)
-    const AXIS_KEYS = ['xaxis', 'yaxis', 'xaxis2', 'yaxis2'] as const
-    const mergeLayer = (a: Partial<Layout>, b: Partial<Layout>): Partial<Layout> => {
-      const out: any = { ...a, ...b }
-      for (const k of AXIS_KEYS) {
-        if ((a as any)[k] && (b as any)[k]) {
-          out[k] = { ...(a as any)[k], ...(b as any)[k] }
-        }
-      }
-      return out
-    }
-    const merged: any = mergeLayer(mergeLayer(themed, mobile), userLayout ?? {})
+    const merged: any = mergePlotLayouts(themed, mobile, userLayout ?? {})
     if (customHover) merged.hovermode = 'x'
     // In `soloMode: 'hide'` with an active trace, override the consumer's
     // pinned y-axis to autorange so the visible-only data is fit. The

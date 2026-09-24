@@ -1,0 +1,116 @@
+/**
+ * `<Plot backend="svg">`: the migration path in specs/svg-backend.md ("API / migration posture").
+ * Takes `<Plot>`'s props, applies the same theme → mobile-safe → user layout layering, and renders
+ * `<SvgPlot>` with the legend interaction props. Props the SVG backend doesn't support yet throw
+ * `UnsupportedFeatureError` naming the prop, so each chart's migration surfaces its own gaps.
+ */
+import { useMemo } from 'react'
+import type { CSSProperties } from 'react'
+import type { PlotProps } from './Plot'
+import { mergePlotLayouts } from './mergePlotLayouts'
+import { useTheme } from './useTheme'
+import { useMatchMedia } from './useMatchMedia'
+import { usePlotlyConfig } from './PlotlyProvider'
+import { themedLayout } from '../plotly/theme'
+import { autoMobileLayout } from '../mobile/touch'
+import { SvgPlot } from '../svg/SvgPlot'
+import { UnsupportedFeatureError, type Layout as SvgLayout, type Trace as SvgTrace } from '../svg/schema'
+
+/** Same as the plotly backend's container. */
+const TOUCH_SAFE_STYLE: CSSProperties = {
+  WebkitTouchCallout: 'none',
+  WebkitUserSelect: 'none',
+  userSelect: 'none',
+  WebkitTapHighlightColor: 'transparent',
+}
+
+/** `<Plot>` props with no SVG-backend implementation yet (any value throws). */
+export const SVG_UNSUPPORTED_PROPS = [
+  'highlight',
+  'customHover',
+  'brush',
+  'onBrushChange',
+  'linkedTraces',
+  'onClickAnnotation',
+  'onHoverAnnotation',
+  'onUnhoverAnnotation',
+  'onRelayout',
+  'onDoubleClick',
+  'onHover',
+  'onUnhover',
+  'onTraceReorder',
+  'onLegendClick',
+  'onLegendDoubleClick',
+  'onInitialized',
+  'onUpdate',
+  'onAfterPlot',
+] as const satisfies readonly (keyof PlotProps)[]
+
+/** `config` keys that are no-ops for the SVG backend (no modebar, always responsive, no zoom). */
+const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', 'showTips', 'doubleClickDelay', 'deferAutoMargin'])
+
+/** Throw `UnsupportedFeatureError` for props the SVG backend can't honor. */
+export function checkSvgProps(props: PlotProps, provider: { legendLetterSpacing?: number | 'auto' } = {}): void {
+  for (const k of SVG_UNSUPPORTED_PROPS) {
+    if (props[k] !== undefined) throw new UnsupportedFeatureError(`<Plot backend="svg"> ${k}`)
+  }
+  if (props.fadeInactiveAxis) throw new UnsupportedFeatureError('<Plot backend="svg"> fadeInactiveAxis')
+  const letterSpacing = props.legendLetterSpacing ?? provider.legendLetterSpacing
+  if (typeof letterSpacing === 'number' && letterSpacing !== 0) {
+    throw new UnsupportedFeatureError('<Plot backend="svg"> legendLetterSpacing')
+  }
+  for (const [k, v] of Object.entries(props.config ?? {})) {
+    if (v === undefined || IGNORED_CONFIG.has(k)) continue
+    if (k === 'scrollZoom' && v === false) continue
+    throw new UnsupportedFeatureError(`<Plot backend="svg"> config.${k}`)
+  }
+}
+
+export function SvgBackendPlot(props: PlotProps) {
+  const providerConfig = usePlotlyConfig()
+  checkSvgProps(props, providerConfig)
+  const {
+    data,
+    layout: userLayout,
+    style,
+    strict,
+    disableMobileFix = false,
+    disableTheme = false,
+    legendRow,
+    boldWeight,
+  } = props
+  const { theme } = useTheme()
+  const isTouch = !useMatchMedia('(hover: hover)')
+  const layout = useMemo(
+    () => mergePlotLayouts(disableTheme ? {} : themedLayout(theme), disableMobileFix ? {} : autoMobileLayout(isTouch), userLayout ?? {}) as SvgLayout,
+    [disableTheme, disableMobileFix, theme, isTouch, userLayout],
+  )
+  return (
+    <div
+      style={{ width: '100%', ...(disableMobileFix ? {} : TOUCH_SAFE_STYLE), ...style }}
+      onContextMenu={disableMobileFix ? undefined : e => e.preventDefault()}
+    >
+      <SvgPlot
+        data={data as SvgTrace[]}
+        layout={layout}
+        strict={strict}
+        disableLegendHover={props.disableLegendHover}
+        disableSoloTrace={props.disableSoloTrace}
+        disableSoloDismiss={props.disableSoloDismiss}
+        soloMode={props.soloMode}
+        traceNames={props.traceNames}
+        soloTrace={props.soloTrace}
+        onSoloTraceChange={props.onSoloTraceChange}
+        externalActiveTrace={props.externalActiveTrace}
+        onActiveTraceChange={props.onActiveTraceChange}
+        onHoverTraceChange={props.onHoverTraceChange}
+        onResetSolo={props.onResetSolo}
+        fadeOpacity={props.fadeOpacity}
+        activeStyle={props.activeStyle}
+        inactiveStyle={props.inactiveStyle}
+        boldWeight={boldWeight ?? providerConfig.boldWeight ?? 600}
+      />
+      {legendRow}
+    </div>
+  )
+}
