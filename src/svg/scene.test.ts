@@ -181,13 +181,13 @@ describe('unsupported attributes', () => {
       msg(() => scene([{ type: 'scatter', x: [1], y: [1], line: { shape: 'hv' } } as Trace])),
       msg(() => scene([{ type: 'scatter', x: [1], y: [1] }], { xaxis: { type: 'log' } as unknown as Layout['xaxis'] })),
       msg(() => scene([{ type: 'heatmap' } as unknown as Trace])),
-      msg(() => layoutScene([{ x: [1], y: [1] }, { x: [1], y: [2] }], { width: 500, height: 300 }, { width: 500, height: 300 })),
+      msg(() => scene([{ x: [1], y: [1] }], { showlegend: true, legend: { title: { text: 'T' } } as unknown as Layout['legend'] })),
     ]).toEqual([
       'UnsupportedFeatureError: bar.textposition',
       'UnsupportedFeatureError: scatter.line.shape',
       'UnsupportedFeatureError: layout.xaxis.type (value "log")',
       'UnsupportedFeatureError: heatmap (trace type)',
-      'UnsupportedFeatureError: layout.showlegend (legend rendering; set `showlegend: false`)',
+      'UnsupportedFeatureError: layout.legend.title',
     ])
     expect(() => scene(bad)).toThrow(UnsupportedFeatureError)
   })

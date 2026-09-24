@@ -31,6 +31,9 @@ interface TraceBase {
   y?: Datum[]
   showlegend?: boolean
   legendgroup?: string
+  legendrank?: number
+  /** Whole-trace opacity (marks and legend symbol). */
+  opacity?: number
 }
 
 export interface ScatterTrace extends TraceBase {
@@ -88,10 +91,26 @@ export interface AxisLayout {
   color?: string
 }
 
+export interface LegendLayout {
+  orientation?: 'v' | 'h'
+  x?: number
+  y?: number
+  xanchor?: 'auto' | 'left' | 'center' | 'right'
+  yanchor?: 'auto' | 'top' | 'middle' | 'bottom'
+  traceorder?: 'normal' | 'reversed' | 'grouped' | 'reversed+grouped' | 'grouped+reversed'
+  tracegroupgap?: number
+  entrywidth?: number
+  entrywidthmode?: 'pixels' | 'fraction'
+  font?: { size?: number, color?: string, family?: string }
+  bgcolor?: string
+  bordercolor?: string
+  borderwidth?: number
+}
+
 export interface Layout {
   width?: number
   height?: number
-  margin?: { l?: number, r?: number, t?: number, b?: number, pad?: number }
+  margin?: { l?: number, r?: number, t?: number, b?: number, pad?: number, autoexpand?: boolean }
   xaxis?: AxisLayout
   yaxis?: AxisLayout
   paper_bgcolor?: string
@@ -102,6 +121,7 @@ export interface Layout {
   bargap?: number
   bargroupgap?: number
   showlegend?: boolean
+  legend?: LegendLayout
 }
 
 type Check = true | readonly unknown[] | ((v: unknown) => boolean)
@@ -122,9 +142,10 @@ const TRACE_COMMON: SpecNode = {
   visible: [true, false, 'legendonly'],
   x: isDataArray,
   y: isDataArray,
-  showlegend: IGNORED,
-  legendgroup: IGNORED,
-  legendrank: IGNORED,
+  showlegend: [true, false],
+  legendgroup: isString,
+  legendrank: isNumber,
+  opacity: (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1,
   hoverinfo: IGNORED,
   hovertemplate: IGNORED,
   hovertext: IGNORED,
@@ -195,11 +216,37 @@ const AXIS_SPEC: SpecNode = {
   uirevision: IGNORED,
 }
 
+/** Paper-referenced legends only (`xref`/`yref: 'container'` and titles, `itemwidth`, `itemgap`,
+ *  `valign`, `indentation`, `itemsizing`, `maxheight` are not modeled). Click behavior attrs are
+ *  ignored: legend clicks are pltly's (hover/pin/solo), not plotly's toggle. */
+const LEGEND_SPEC: SpecNode = {
+  orientation: ['v', 'h'],
+  x: isNumber,
+  y: isNumber,
+  xanchor: ['auto', 'left', 'center', 'right'],
+  yanchor: ['auto', 'top', 'middle', 'bottom'],
+  xref: ['paper'],
+  yref: ['paper'],
+  traceorder: ['normal', 'reversed', 'grouped', 'reversed+grouped', 'grouped+reversed'],
+  tracegroupgap: isNonNegNumber,
+  entrywidth: isNonNegNumber,
+  entrywidthmode: ['pixels', 'fraction'],
+  font: isFont,
+  bgcolor: isString,
+  bordercolor: isString,
+  borderwidth: isNonNegNumber,
+  visible: [true],
+  itemclick: IGNORED,
+  itemdoubleclick: IGNORED,
+  groupclick: IGNORED,
+  uirevision: IGNORED,
+}
+
 export const LAYOUT_SPEC: SpecNode = {
   width: isNonNegNumber,
   height: isNonNegNumber,
   autosize: IGNORED,
-  margin: { l: isNonNegNumber, r: isNonNegNumber, t: isNonNegNumber, b: isNonNegNumber, pad: [0], autoexpand: IGNORED },
+  margin: { l: isNonNegNumber, r: isNonNegNumber, t: isNonNegNumber, b: isNonNegNumber, pad: [0], autoexpand: [true, false] },
   xaxis: AXIS_SPEC,
   yaxis: AXIS_SPEC,
   paper_bgcolor: isString,
@@ -210,7 +257,7 @@ export const LAYOUT_SPEC: SpecNode = {
   bargap: (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1,
   bargroupgap: (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1,
   showlegend: [true, false],
-  legend: IGNORED,
+  legend: LEGEND_SPEC,
   hovermode: IGNORED,
   hoverlabel: IGNORED,
   hoverdistance: IGNORED,

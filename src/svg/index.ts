@@ -9,3 +9,6 @@ export { barCrossTraceCalc, type BarInput, type BarDatum, type BarMode } from '.
 export * from './schema'
 export * from './scene'
 export * from './SvgPlot'
+export * from './legend'
+export * from './measure'
+export * from './dash'

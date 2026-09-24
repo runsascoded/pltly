@@ -12,6 +12,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Layout, Trace } from './schema'
 import { layoutScene, type AxisScene, type Scene, type Segment, type TickLabel } from './scene'
+import type { LegendItemScene, LegendScene } from './legend'
 
 // plotly: src/constants/alignment.ts
 const LINE_SPACING = 1.3
@@ -107,14 +108,77 @@ function AxisLayer({ axis }: { axis: AxisScene }) {
   )
 }
 
+/** Legend item event hooks (interaction lives in `<SvgPlot>`; `SceneSvg` only forwards). */
+export interface LegendItemHandlers {
+  onMouseOver?: (trace: number) => void
+  onMouseOut?: (trace: number) => void
+  onClick?: (trace: number) => void
+  onDoubleClick?: (trace: number) => void
+}
+
+export interface LegendRenderOpts {
+  handlers?: LegendItemHandlers
+  /** Font weight per trace index (e.g. the pinned trace bold). */
+  fontWeight?: (trace: number) => string | number | undefined
+}
+
+function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendScene['font'], opts?: LegendRenderOpts }) {
+  const { line, marker, bar, text, hit } = item
+  const h = opts?.handlers
+  const weight = opts?.fontWeight?.(item.trace)
+  return (
+    <g
+      className="pltly-legend-item"
+      data-trace={item.trace}
+      opacity={item.opacity === 1 ? undefined : item.opacity}
+      onMouseOver={h?.onMouseOver && (() => h.onMouseOver!(item.trace))}
+      onMouseOut={h?.onMouseOut && (() => h.onMouseOut!(item.trace))}
+      onClick={h?.onClick && (() => h.onClick!(item.trace))}
+      onDoubleClick={h?.onDoubleClick && (() => h.onDoubleClick!(item.trace))}
+    >
+      <g className="pltly-legend-symbol" opacity={item.symbolOpacity === 1 ? undefined : item.symbolOpacity}>
+        {line && <line x1={line.x1} y1={line.y} x2={line.x2} y2={line.y} stroke={line.color} strokeWidth={line.width} strokeDasharray={line.dasharray || undefined} />}
+        {bar && <rect x={bar.x} y={bar.y} width={bar.width} height={bar.height} fill={bar.fill} stroke={bar.stroke ?? undefined} strokeWidth={bar.stroke ? bar.strokeWidth : undefined} />}
+        {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} />}
+      </g>
+      <text x={text.x} y={text.y} textAnchor="start" fontSize={font.size} fill={font.color} fontFamily={font.family} fontWeight={weight} style={{ whiteSpace: 'pre' }}>
+        {text.lines.length === 1
+          ? text.lines[0]
+          : text.lines.map((l, i) => <tspan key={i} x={text.x} y={text.y} dy={`${i * LINE_SPACING}em`}>{l}</tspan>)}
+      </text>
+      <rect className="pltly-legend-hit" x={hit.x} y={hit.y} width={hit.width} height={hit.height} fill="transparent" pointerEvents="all" style={{ cursor: 'pointer' }} />
+    </g>
+  )
+}
+
+function LegendLayer({ legend, opts }: { legend: LegendScene, opts?: LegendRenderOpts }) {
+  const { bg } = legend
+  return (
+    <g className="pltly-legend">
+      <rect
+        className="pltly-legend-bg"
+        x={bg.x}
+        y={bg.y}
+        width={bg.width}
+        height={bg.height}
+        fill={bg.fill}
+        stroke={bg.strokeWidth ? bg.stroke : undefined}
+        strokeWidth={bg.strokeWidth || undefined}
+        style={crisp}
+      />
+      {legend.items.map(item => <LegendItem key={item.trace} item={item} font={legend.font} opts={opts} />)}
+    </g>
+  )
+}
+
 /** Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). */
-export function SceneSvg({ scene }: { scene: Scene }) {
+export function SceneSvg({ scene, legend: legendOpts }: { scene: Scene, legend?: LegendRenderOpts }) {
   const clipId = `pltly-clip-${useId().replace(/:/g, '')}`
   const { plot, xaxis, yaxis } = scene
   const marks: ReactNode[] = []
   for (const bar of scene.bars) {
     marks.push(
-      <g key={`b${bar.trace}`} className="pltly-bars" stroke={bar.line.width ? bar.line.color : undefined} strokeWidth={bar.line.width || undefined}>
+      <g key={`b${bar.trace}`} className="pltly-bars" data-trace={bar.trace} opacity={bar.opacity === 1 ? undefined : bar.opacity} stroke={bar.line.width ? bar.line.color : undefined} strokeWidth={bar.line.width || undefined}>
         {bar.rects.map(r => <rect key={r.i} x={r.x} y={r.y} width={r.width} height={r.height} fill={r.fill} />)}
       </g>,
     )
@@ -122,7 +186,7 @@ export function SceneSvg({ scene }: { scene: Scene }) {
   for (const sc of scene.scatters) {
     const { line, markers } = sc
     marks.push(
-      <g key={`s${sc.trace}`} className="pltly-scatter">
+      <g key={`s${sc.trace}`} className="pltly-scatter" data-trace={sc.trace} opacity={sc.opacity === 1 ? undefined : sc.opacity}>
         {line && line.segments.map((seg, i) => (
           <polyline
             key={i}
@@ -169,6 +233,7 @@ export function SceneSvg({ scene }: { scene: Scene }) {
       <g clipPath={`url(#${clipId})`}>{marks}</g>
       <AxisLayer axis={xaxis} />
       <AxisLayer axis={yaxis} />
+      {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}
     </svg>
   )
 }

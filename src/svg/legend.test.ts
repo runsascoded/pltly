@@ -1,0 +1,109 @@
+import { describe, it, expect } from 'vitest'
+import { autoMargins, showsLegend, type LegendScene, type MeasureText } from './legend'
+import { layoutScene } from './scene'
+import type { Layout, Trace } from './schema'
+
+/** Deterministic stub: every character is half an em wide. */
+const measureText: MeasureText = (text, font) => ({ width: text.length * font.size / 2, height: font.size })
+const scene = (data: Trace[], layout: Layout) => layoutScene(data, { width: 500, height: 300, ...layout }, { width: 500, height: 300, measureText })
+const line = (name: string, extra: Partial<Trace> = {}): Trace => ({ type: 'scatter', mode: 'lines', name, x: [0, 1], y: [0, 1], ...extra } as Trace)
+
+/** Item order + positions, for compact assertions. */
+const items = (legend: LegendScene | null) => legend!.items.map(i => [i.name, i.x, i.y])
+
+describe('showsLegend (plotly legend defaults)', () => {
+  it('shows with ≥2 legend traces, or one explicit `showlegend: true`', () => {
+    expect([
+      showsLegend([line('a')], {}),
+      showsLegend([line('a'), line('b')], {}),
+      showsLegend([line('a'), line('b', { showlegend: false })], {}),
+      showsLegend([line('a'), line('b', { visible: false })], {}),
+      showsLegend([line('a'), line('b', { visible: 'legendonly' })], {}),
+      showsLegend([line('a', { showlegend: true })], {}),
+      showsLegend([line('a'), line('b')], { showlegend: false }),
+    ]).toEqual([false, true, false, false, true, true, false])
+  })
+})
+
+describe('autoMargins (plotly doAutoMargin)', () => {
+  const margin = { l: 80, r: 10, t: 100, b: 80 }
+  it('solves the right margin for a legend right of the plot (x = 1.02)', () => {
+    // pad = min(12, margins) = 10; push r = 57 + 10 at x = 1.02:
+    // newR = (67 + (80 - 500)(1 - 1.02)) / 1.02 = 73.92 → 74
+    expect(autoMargins(margin, { width: 500, height: 300 }, { x: 1.02, y: 1, l: 0, r: 57, t: 0, b: 48 }))
+      .toEqual({ l: 80, r: 74, t: 100, b: 80, w: 346, h: 120 })
+  })
+  it('never shrinks a margin that already fits', () => {
+    expect(autoMargins({ ...margin, r: 80 }, { width: 500, height: 300 }, { x: 1.02, y: 1, l: 0, r: 57, t: 0, b: 48 }))
+      .toEqual({ l: 80, r: 80, t: 100, b: 80, w: 340, h: 120 })
+  })
+})
+
+describe('layoutScene legend', () => {
+  const margin = { l: 80, r: 10, t: 100, b: 80 }
+
+  it('vertical (default): stacks items right of the plot and pushes the right margin', () => {
+    const s = scene([line('A'), line('BB')], { margin })
+    // plot area shrinks by the push (see autoMargins above)
+    expect(s.plot).toEqual({ x: 80, y: 100, width: 346, height: 120 })
+    // lx = 80 + 346 · 1.02; items at bw + Σh + h/2 + itemGap, h = max(15.6, 16) + 3 = 19
+    const lx = 80 + 346 * 1.02
+    expect({ x: s.legend!.x, y: s.legend!.y, width: s.legend!.width, height: s.legend!.height }).toEqual({ x: lx, y: 100, width: 57, height: 48 })
+    expect(items(s.legend)).toEqual([['A', lx, 114.5], ['BB', lx, 133.5]])
+    const a = s.legend!.items[0]
+    expect(a.text).toEqual({ x: lx + 40, y: 114.5 + 0.3 * 15.6, lines: ['A'] })
+    expect(a.line).toEqual({ x1: lx + 5, x2: lx + 35, y: 114.5, color: '#1f77b4', width: 2, dasharray: '' })
+    expect(a.hit).toEqual({ x: lx, y: 105, width: 52, height: 19 })
+  })
+
+  it('horizontal below the plot: one row when it fits, wrapped rows otherwise', () => {
+    const oneRow = scene([line('A'), line('B')], { margin, legend: { orientation: 'h', y: -0.2 } })
+    // widths 40 + 6 each; next = w + itemGap
+    const ly = oneRow.legend!.y
+    expect(items(oneRow.legend).map(([n, x, y]) => [n, (x as number) - 80, (y as number) - ly])).toEqual([['A', 0, 14.5], ['B', 51, 14.5]])
+    const names = ['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7', 'n8']
+    const wrapped = scene(names.map(n => line(n)), { margin, legend: { orientation: 'h', y: -0.2 } })
+    const rows = new Map<number, string[]>()
+    for (const i of wrapped.legend!.items) rows.set(i.y, [...(rows.get(i.y) ?? []), i.name])
+    // not one row (9 · 52 + 8 · 5 > 410): fixed 57px slots, wrapping once `57 + offsetX - 5 ≥ 410`
+    expect([...rows.values()]).toEqual([['n0', 'n1', 'n2', 'n3', 'n4', 'n5', 'n6'], ['n7', 'n8']])
+  })
+
+  it('orders by legendrank, reverses stacked bars, and draws `legendonly` entries dimmed', () => {
+    const bars = (barmode: Layout['barmode']) => scene([
+      { type: 'bar', name: 'a', x: [1], y: [1] },
+      { type: 'bar', name: 'b', x: [1], y: [2], visible: 'legendonly' },
+      { type: 'bar', name: 'c', x: [1], y: [3], legendrank: 1 },
+    ], { margin, barmode })
+    expect(bars('group').legend!.items.map(i => [i.name, i.opacity])).toEqual([['c', 1], ['a', 1], ['b', 0.5]])
+    expect(bars('stack').legend!.items.map(i => i.name)).toEqual(['b', 'a', 'c'])
+  })
+
+  it('groups by legendgroup (default traceorder `grouped`), one entry per `showlegend` trace', () => {
+    const s = scene([
+      line('g1a', { legendgroup: 'g1' }),
+      line('g2a', { legendgroup: 'g2' }),
+      line('shadow', { legendgroup: 'g1', showlegend: false }),
+      line('g1b', { legendgroup: 'g1' }),
+    ], { margin })
+    // groups g1 = [g1a, g1b], g2 = [g2a]; vertical groups are `tracegroupgap` (10) apart
+    const ly = s.legend!.y
+    expect(s.legend!.items.map(i => [i.name, i.y - ly])).toEqual([['g1a', 14.5], ['g1b', 33.5], ['g2a', 62.5]])
+  })
+
+  it('draws marker, line+marker and bar symbols with plotly bounds', () => {
+    const s = scene([
+      { type: 'scatter', mode: 'markers', name: 'm', x: [1], y: [1], marker: { size: 30, color: '#f00' } },
+      { type: 'scatter', mode: 'lines+markers', name: 'lm', x: [1], y: [1], line: { width: 14, dash: 'dot' } },
+      { type: 'bar', name: 'b', x: [1], y: [1], marker: { color: ['#0f0', '#00f'], line: { width: 7, color: '#000' } } },
+    ], { margin })
+    const [m, lm, b] = s.legend!.items
+    expect([m.line, { ...m.marker, x: m.marker!.x - m.x, y: m.marker!.y - m.y }]).toEqual([null, { x: 20, y: 0, r: 8, color: '#f00' }])
+    expect([lm.line!.width, lm.line!.dasharray, lm.marker!.r]).toEqual([10, '10px,10px', 3])
+    expect({ ...b.bar!, x: b.bar!.x - b.x, y: b.bar!.y - b.y }).toEqual({ x: 14, y: -6, width: 12, height: 12, fill: '#0f0', stroke: '#000', strokeWidth: 5 })
+  })
+
+  it('names unnamed traces `trace <i>`', () => {
+    expect(scene([{ x: [1], y: [1] }, { x: [1], y: [2] }], { margin }).legend!.items.map(i => i.name)).toEqual(['trace 0', 'trace 1'])
+  })
+})

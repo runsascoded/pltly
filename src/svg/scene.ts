@@ -22,6 +22,9 @@ import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
 import { BACKGROUND, DEFAULT_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color'
 import { validate, UnsupportedFeatureError, type AxisLayout, type BarTrace, type Datum, type Layout, type Report, type ScatterTrace, type Trace } from './schema'
+import { dashStyle } from './dash'
+import { layoutWithLegend, legendInput, resolveLegend, showsLegend, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
+import { defaultMeasureText } from './measure'
 import { computeTicks, dateToMs, msToDate, type AxisType, type AxisValue } from './ticks'
 
 const { abs, ceil, floor, max, min, round } = Math
@@ -104,6 +107,8 @@ export interface BarMark {
   trace: number
   rects: BarRect[]
   line: Stroke
+  /** Trace `opacity` (plotly applies it to the trace group). */
+  opacity: number
 }
 
 export interface ScatterMark {
@@ -112,6 +117,8 @@ export interface ScatterMark {
   /** Polyline segments (split at gaps unless `connectgaps`), pixel `[x, y]` points. */
   line: { segments: [number, number][][], dasharray: string } & Stroke | null
   markers: { points: { i: number, x: number, y: number }[], r: number, color: string } | null
+  /** Trace `opacity` (plotly applies it to the trace group). */
+  opacity: number
 }
 
 export interface Scene {
@@ -127,6 +134,8 @@ export interface Scene {
   /** Draw order: all bars (plotly's bar layer), then scatter traces. */
   bars: BarMark[]
   scatters: ScatterMark[]
+  /** `null` when plotly wouldn't draw a legend. */
+  legend: LegendScene | null
 }
 
 export interface LayoutSceneOpts {
@@ -136,6 +145,9 @@ export interface LayoutSceneOpts {
   strict?: boolean
   /** Receives warnings when `strict: false` (default `console.warn`). */
   warn?: (msg: string) => void
+  /** Text measurement for legend layout (default: canvas `measureText` in a browser). Injected so
+   *  `layoutScene` stays pure; tests pass a deterministic stub. */
+  measureText?: MeasureText
 }
 
 // ---------------------------------------------------------------------------
@@ -178,19 +190,6 @@ function round2(x: number): number {
   return round(x * 100) / 100
 }
 
-/** plotly: drawing/index.ts#dashStyle */
-export function dashStyle(dash: string, lineWidth: number): string {
-  lineWidth = +lineWidth || 1
-  const dlw = max(lineWidth, 3)
-  if (dash === 'solid') return ''
-  if (dash === 'dot') return `${dlw}px,${dlw}px`
-  if (dash === 'dash') return `${3 * dlw}px,${3 * dlw}px`
-  if (dash === 'longdash') return `${5 * dlw}px,${5 * dlw}px`
-  if (dash === 'dashdot') return `${3 * dlw}px,${dlw}px,${dlw}px,${dlw}px`
-  if (dash === 'longdashdot') return `${5 * dlw}px,${2 * dlw}px,${dlw}px,${2 * dlw}px`
-  return dash
-}
-
 /** plotly: drawing/index.ts#crispRound (non-static plots) */
 function crispRound(lineWidth: number | undefined, dflt: number): number {
   if (!lineWidth || !isNum(lineWidth)) return dflt
@@ -209,6 +208,9 @@ interface ResolvedScatter {
   kind: 'scatter'
   index: number
   visible: boolean
+  opacity: number
+  /** Raw `line.dash` (the legend recomputes the dash array at its own line width). */
+  dashName: string
   x: (number | undefined)[]
   y: (number | undefined)[]
   hasLines: boolean
@@ -225,6 +227,7 @@ interface ResolvedBar {
   kind: 'bar'
   index: number
   visible: boolean
+  opacity: number
   orientation: 'v' | 'h'
   x: (number | undefined)[]
   y: (number | undefined)[]
@@ -389,13 +392,6 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const colorway = layout.colorway ?? DEFAULT_COLORWAY
   const barmode: BarMode = layout.barmode ?? 'group'
 
-  // Legend: not rendered in this slice. plotly shows one when `showlegend` is true, or by default
-  // with ≥2 legend-eligible traces, and it can push the right margin, so refuse rather than differ.
-  const legendEligible = data.filter(t => t.visible !== false && t.showlegend !== false).length
-  if (layout.showlegend === true || (layout.showlegend === undefined && legendEligible >= 2)) {
-    report('layout.showlegend', 'legend rendering; set `showlegend: false`')
-  }
-
   // plotly: plots.ts#supplyDataDefaults — default colors skip traces with `visible: false`
   let colorCnt = 0
   const typeOf = (t: Trace) => t.type ?? 'scatter'
@@ -409,20 +405,39 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     return resolveScatter(trace as ScatterTrace, index, visible, dfltColor, xType, yType)
   })
 
-  // Size (plotly: plots.ts#doAutoMargin, no pushes)
-  const width = round(opts.width)
-  const height = round(opts.height)
-  const ml = round(layout.margin?.l ?? DEFAULT_MARGIN.l)
-  const mr = round(layout.margin?.r ?? DEFAULT_MARGIN.r)
-  const mt = round(layout.margin?.t ?? DEFAULT_MARGIN.t)
-  const mb = round(layout.margin?.b ?? DEFAULT_MARGIN.b)
-  const plot = { x: ml, y: mt, width: width - ml - mr, height: height - mt - mb }
-
-  // Backgrounds + axis defaults (plotly: cartesian/layout_defaults.ts)
+  // Backgrounds (plotly: cartesian/layout_defaults.ts)
   const paperIn = layout.paper_bgcolor
   const plotIn = layout.plot_bgcolor
   const paperBg = paperIn ?? themed('paper', BACKGROUND)
   const plotBg = plotIn ?? themed('plot', BACKGROUND)
+
+  // Size + legend (plotly: plots.ts#doAutoMargin with the legend's margin push; see legend.ts)
+  const width = round(opts.width)
+  const height = round(opts.height)
+  const margin = {
+    l: layout.margin?.l ?? DEFAULT_MARGIN.l,
+    r: layout.margin?.r ?? DEFAULT_MARGIN.r,
+    t: layout.margin?.t ?? DEFAULT_MARGIN.t,
+    b: layout.margin?.b ?? DEFAULT_MARGIN.b,
+    autoexpand: layout.margin?.autoexpand ?? true,
+  }
+  let legendResolved: ResolvedLegend | null = null
+  if (showsLegend(data, layout)) {
+    const inputs = resolved.map(r => legendInput(data[r.index], r.index, r.kind === 'bar'
+      ? { kind: 'bar', color: r.color, barLineColor: r.lineColor, barLineWidth: r.lineWidth }
+      : { kind: 'scatter', hasLines: r.hasLines, hasMarkers: r.hasMarkers, lineColor: r.lineColor, lineWidth: r.lineWidth, dash: r.dashName, markerColor: r.markerColor, markerSize: r.markerSize }))
+      .filter((x): x is LegendTraceInput => x !== null)
+    legendResolved = resolveLegend(inputs, layout.legend ?? {}, {
+      font,
+      paperBg,
+      borderDefault: themed('line', DEFAULT_LINE),
+      barmode,
+    })
+  }
+  const { gs, legend } = layoutWithLegend(legendResolved, margin, { width, height }, opts.measureText ?? defaultMeasureText(), report)
+  const plot = { x: gs.l, y: gs.t, width: gs.w, height: gs.h }
+
+  // Axis defaults (plotly: cartesian/layout_defaults.ts)
   const paperRgba = parseColor(paperIn ?? BACKGROUND)
   const plotRgba = parseColor(plotIn ?? BACKGROUND)
   const bgColor = paperRgba && plotRgba ? toRgbString(combine(plotRgba, paperRgba)) : null
@@ -506,6 +521,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     yaxis,
     bars: barMarks,
     scatters: scatterMarks,
+    legend,
   }
 }
 
@@ -534,6 +550,8 @@ function resolveScatter(t: ScatterTrace, index: number, visible: boolean, dfltCo
     kind: 'scatter',
     index,
     visible,
+    opacity: t.opacity ?? 1,
+    dashName: t.line?.dash ?? 'solid',
     x: toCalc(t.x, xType, len),
     y: toCalc(t.y, yType, len),
     hasLines: mode.includes('lines'),
@@ -557,6 +575,7 @@ function resolveBar(t: BarTrace, index: number, visible: boolean, dfltColor: str
     kind: 'bar',
     index,
     visible,
+    opacity: t.opacity ?? 1,
     orientation,
     x: toCalc(t.x, xType, len),
     y: toCalc(t.y, yType, len),
@@ -777,7 +796,7 @@ function barMark(t: ResolvedBar, calc: ReturnType<typeof barCrossTraceCalc>[numb
       fill,
     })
   }
-  return { kind: 'bar', trace: t.index, rects, line: { color: t.lineColor, width: lw } }
+  return { kind: 'bar', trace: t.index, rects, line: { color: t.lineColor, width: lw }, opacity: t.opacity }
 }
 
 /**
@@ -810,6 +829,6 @@ function scatterMark(t: ResolvedScatter, X: Mapped, Y: Mapped): ScatterMark {
     }
     markers = { points, r: t.markerSize / 2, color: t.markerColor }
   }
-  return { kind: 'scatter', trace: t.index, line, markers }
+  return { kind: 'scatter', trace: t.index, line, markers, opacity: t.opacity }
 }
 
