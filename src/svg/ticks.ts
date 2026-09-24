@@ -17,11 +17,13 @@
  */
 import { format as d3Format } from 'd3-format'
 import { utcFormat } from 'd3-time-format'
+import { findExtremes, getAutoRange, type RangeMode } from './autorange'
+
+export type { RangeMode }
 
 const { abs, ceil, floor, log, max, min, pow, round, LN10 } = Math
 
 export type AxisType = 'linear' | 'date'
-export type RangeMode = 'normal' | 'tozero' | 'nonnegative'
 export type TickMode = 'auto' | 'linear' | 'array'
 /** plotly `exponentformat` subset (`'power'` emits `<sup>` markup; not supported here). */
 export type ExponentFormat = 'B' | 'SI' | 'e' | 'E' | 'none'
@@ -58,6 +60,11 @@ export interface TickAxisConfig {
   separatethousands?: boolean
   /** Default 3. */
   minexponent?: number
+  /**
+   * Forced minimum auto `dtick` + its `tick0` (plotly `ax._minDtick` / `ax._forceTick0`, set by
+   * grouped/stacked bars on their position axis so ticks don't fall between bars).
+   */
+  minDtick?: { dtick: number, tick0: number }
 }
 
 export interface Ticks {
@@ -190,10 +197,8 @@ function mod(v: number, d: number): number {
 // Autorange
 
 /**
- * Range for a single `[min, max]` extent. plotly: src/plots/cartesian/autorange.ts#getAutoRange
- * (:51-190) specialized to one min point + one max point with pad = `padded ? 5% of length : 0`
- * (`makePadFn`'s `extrappad`); `rangemode` handling is verbatim. Not covered: per-point pixel pads
- * (marker size, `ppad`), multiple competing extremes, `autorangeoptions`, rangebreaks.
+ * Range for a single `[min, max]` extent: `getAutoRange` (see `autorange.ts`) over one min + one max
+ * extreme with pad = `padded ? 5% of length : 0` (`makePadFn`'s `extrappad`).
  */
 export function autoRange(
   extent: [number, number],
@@ -201,31 +206,7 @@ export function autoRange(
   padded: boolean = true,
   rangemode: RangeMode = 'normal',
 ): [number, number] {
-  const [lo, hi] = extent[0] <= extent[1] ? extent : [extent[1], extent[0]]
-  const extrappad = padded ? 0.05 * length : 0
-  const toZero = rangemode === 'tozero'
-  const nonNegative = rangemode === 'nonnegative'
-  if (lo === hi) {
-    if (toZero) {
-      if (lo === 0) return [0, 1]
-      const rangeEnd = lo / (1 - min(0.5, extrappad / length))
-      return lo > 0 ? [0, rangeEnd] : [rangeEnd, 0]
-    }
-    if (nonNegative) return [max(0, lo - 1), max(1, hi + 1)]
-    return [lo - 1, hi + 1]
-  }
-  let minVal = lo, minPad = extrappad
-  let maxVal = hi, maxPad = extrappad
-  if (toZero) {
-    if (minVal >= 0) { minVal = 0; minPad = 0 }
-    if (maxVal <= 0) { maxVal = 0; maxPad = 0 }
-  } else if (nonNegative) {
-    const m0 = (maxVal - minVal) / (length - minPad - maxPad)
-    if (minVal - m0 * minPad < 0) { minVal = 0; minPad = 0 }
-    if (maxVal <= 0) { maxVal = 1; maxPad = 0 }
-  }
-  const mbest = (maxVal - minVal) / (length - minPad - maxPad)
-  return [minVal - mbest * minPad, maxVal + mbest * maxPad]
+  return getAutoRange(findExtremes(extent, { padded }, 'linear'), length, rangemode)!
 }
 
 // ---------------------------------------------------------------------------
@@ -665,6 +646,12 @@ export function computeTicks(cfg: TickAxisConfig): Ticks {
     const auto = autoTicks(type, abs(range[1] - range[0]) / nt, cfg.tickformat)
     dtick = auto.dtick
     tick0 = auto.tick0
+    // plotly: axes.ts#prepTicks — "check for a forced minimum dtick"
+    const force = cfg.minDtick
+    if (force && force.dtick > 0 && typeof dtick === 'number' && dtick < force.dtick * 2) {
+      dtick = force.dtick
+      tick0 = force.tick0
+    }
   }
   if (type === 'date' && typeof dtick === 'number' && dtick < 0.1) dtick = 0.1
   const ax: Resolved = {
