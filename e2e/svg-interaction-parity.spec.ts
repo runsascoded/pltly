@@ -193,6 +193,9 @@ test.describe('mouse', () => {
       ['out', 'A', [1, 0.3, 0.3], [true, false, false]],
       ['pageClick', null, [1, 1, 1], [false, false, false]],
     ])
+    // Every call, in order: moving straight between adjacent items (`hover B` → `hover A`) never
+    // reports an intermediate `null` (the 16ms mouseout debounce).
+    expect(svg.at(-1)!.log).toEqual([null, 'A', null, 'B', 'A', 'B', null, 'C', null, 'A', null])
   })
 })
 
@@ -208,6 +211,23 @@ test('plotly backend drops the pin bold after a restyle (expected to improve)', 
 
 test.describe('touch', () => {
   test.use({ hasTouch: true })
+
+  test('state machine (default-fade, svg)', async ({ page }) => {
+    const svg = await run(page, 'default-fade', 'svg', TOUCH)
+    expect(svg.map(s => [s.step, s.log.at(-1) ?? null, s.state.traces.map(t => t.opacity)])).toEqual([
+      ['initial', null, [1, 1, 1]],
+      ['tap A', 'A', [1, 0.3, 0.3]],
+      ['touchDrag', 'A', [1, 0.3, 0.3]],
+      ['touchTap', null, [1, 1, 1]],
+      ['tap B', 'B', [0.3, 1, 0.3]],
+      ['tap B', null, [1, 1, 1]],
+      ['tap C', 'C', [0.3, 0.3, 1]],
+      ['touchDrag', 'C', [0.3, 0.3, 1]],
+      ['touchTap', null, [1, 1, 1]],
+    ])
+    expect(svg.at(-1)!.log).toEqual([null, 'A', null, 'B', null, 'C', null])
+  })
+
   for (const fx of FIXTURES) {
     test(`interaction parity (touch): ${fx.id}`, async ({ page }) => {
       const plotly = await run(page, fx.id, 'plotly', TOUCH)
