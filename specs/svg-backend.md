@@ -234,3 +234,126 @@ Sizes: `scene.ts` ~640 code lines (of 815), `schema.ts` ~230, `SvgPlot.tsx` ~150
 [`bars.ts`]: ../src/svg/bars.ts
 [`svg-scene-parity.spec.ts`]: ../e2e/svg-scene-parity.spec.ts
 [`svg-compare.ts`]: ../demo/src/svg-compare.ts
+
+## Phase 1 progress: legend + interaction core (slice 2)
+
+*(2026-09-24, branch `svg`.)* The legend, pltly's legend interactions on the SVG backend, and a headless interaction core shared by both backends. Every real consumer chart was blocked on the first; `layoutScene` no longer throws on `layout.showlegend`.
+
+### What landed
+
+- **Headless interaction core** ([`src/interaction/`], new `pltly/interaction` entry). Both backends run it:
+  - [`fade.ts`]: `traceActivity` / `fadeTargets(traces, active, { soloMode, fadeOpacity, activeStyle, inactiveStyle })` → per-trace style overrides. It carries the legendgroup shadow-trace contract verbatim: legendgroup-primary, with color disambiguating only groups that have more than one visible member, plus the `hoverinfo:'skip'` exemption. Also `soloVisibility` (`'hide'` mode), `flattenStyle`, `applyStyle`. `Plot.tsx#applyFadeSolo` calls it and keeps its own dispatch (restyle grouping, `_pltlyOrigs`, the in-place pre-react mode). That refactor is its own behavior-preserving commit: all plotly-backend e2e green, `fade-linked-atomic` 30/30 under `--repeat-each=30`. 11 vitest cases cover the three shadow cases, fallbacks, options and the exemption.
+  - `useHoverTrace`: hover state with the 16ms mouseout debounce. `useLegendHover` is now just its plotly DOM binding.
+  - `useActiveTrace`: `useSoloTrace` + `externalActiveTrace` + `onActiveTraceChange` / `onHoverTraceChange`.
+  - `useOutsideDismiss`: the tap-vs-drag threshold (`tap.ts`, moved here) and `[data-pltly-keep-pin]`. Legend items of *either* backend never dismiss. `Plot.tsx` adds its plotly-only keeps (`.trace`, annotations).
+- **Legend layout** ([`legend.ts`]), part of `layoutScene`, with a new `legend` field on `Scene`. It covers:
+  - `showlegend`, including plotly's default: ≥2 legend traces, and an explicit `showlegend: true` counts twice, so a single trace with it shows a legend.
+  - `orientation` `v`/`h`, `x`/`y`/`xanchor`/`yanchor` (incl. `auto`), and `traceorder`: `normal`/`reversed`/`grouped`/both. The default is `reversed` for stacked bars and `grouped` whenever any trace has a legendgroup.
+  - `legendrank`, `tracegroupgap`, `entrywidth` + `entrywidthmode`, `font`, `bgcolor`/`bordercolor`/`borderwidth`, per-trace `showlegend`, and `margin.autoexpand`.
+  - Horizontal rows with wrapping, and grouped columns. `visible:'legendonly'` entries are drawn at 0.5 opacity. Unnamed traces show `trace <i>`.
+  - Symbols: line (dash, width capped at 10), marker (size clamped to 2–16), line+marker, and the bar square (outline capped at 5, first color of array colors).
+  - The trace's `opacity` fades its legend symbol, as plotly's `g.layers` does. Traces gained `opacity` generally, applied to marks and legend.
+  - **Legend automargin**: the legend's push feeds ports of `autoMargin`/`doAutoMargin`, following `_doPlot`'s `marginPushers` → `marginPushersAgain` two-pass sequence (the legend keeps the position of its last draw; the plot area comes from the last `doAutoMargin`).
+  - Text width comes from an injected `measureText(text, font)` ([`measure.ts`]): canvas `measureText` with plotly's font stack in the browser, and a deterministic stub in vitest (`layoutScene` stays pure).
+  - A legend that would need a scrollbar reports `UnsupportedFeatureError: layout.legend`.
+- **`<SvgPlot>` interaction**: the same interaction props as `<Plot>` (`disableLegendHover`/`disableSoloTrace`/`disableSoloDismiss`, `soloMode`, `traceNames`, controlled `soloTrace`, `externalActiveTrace`, `onActiveTraceChange`/`onHoverTraceChange`, `onResetSolo`, `fadeOpacity`, `activeStyle`/`inactiveStyle`, `boldWeight`), with the same enable-flag logic.
+  - Styling is **declarative**: `fadeTargets` overrides are merged into the data before `layoutScene`, so each state change is one render and one paint.
+  - Axis ranges are pinned to the unstyled scene's, as `applyFadeSolo` pins them (but see "expected to improve" below).
+  - `'hide'`: `soloVisibility` plus the y-autorange override the plotly path uses.
+  - Legend items take mouseover/mouseout/click/dblclick. Touch taps arrive as the same synthesized mouse events, exactly as on plotly's legend. The pinned entry is bold.
+- **`<Plot backend="svg">`**: `Plot` dispatches at the top (`SvgBackendPlot` / `PlotlyPlot`), so neither path's hooks are conditional. The SVG path uses the same theme → mobile-safe → user layering (`mergePlotLayouts`, now shared) and the provider `boldWeight`.
+  - Unsupported props throw `UnsupportedFeatureError: <Plot backend="svg"> <prop>`: `customHover`, `brush`/`onBrushChange`, `linkedTraces`, annotation events, `onRelayout`, `onDoubleClick`, `onHover`/`onUnhover`, `onTraceReorder`, `onLegendClick`/`onLegendDoubleClick`, `highlight`, `onInitialized`/`onUpdate`/`onAfterPlot`, `fadeInactiveAxis`, non-zero `legendLetterSpacing`, and `config` keys other than no-ops.
+  - The default plotly path is unchanged (all pre-existing e2e green).
+- **Review pages**: `demo/svg.html` (scene parity, now 56 cases incl. 20 legend) and `demo/svg-interact.html` (10 fixtures, both backends side by side, with a live `onActiveTraceChange` log). The demo's fixture data moved to `demo/src/fixtures.ts`.
+
+### Legend scene parity
+
+[`svg-scene-parity.spec.ts`] reads plotly's legend from the DOM:
+- `g.legend`/`g.groups`/`g.traces` translates
+- `text.legendtext` x/y + lines
+- the symbol paths
+- `rect.legendtoggle`, `rect.bg`
+- `_fullLayout.legend._width`/`_effHeight`
+
+Entry order, text, symbol kinds, colors, stroke widths, radii, opacities and font sizes are compared **exactly**. Legend geometry (box, items, text anchors, symbols, hit rects) is compared within **`LEGEND_PX_TOL` = 1px**. Plot area and axes keep the existing 0.5px.
+
+| plotly build | configs | worst legend deviation | worst other pixel deviation |
+|---|---|---|---|
+| fork 3.3.1 (`~/c/hccs/path/www` → `lib/index-basic.js`, probe `3.3.1`) | 56/56 exact-or-in-tolerance | **0.047px** (canvas vs `getBoundingClientRect` text width) | 0.000 |
+| stock 2.35.3 (probe `2.35.3`) | 56/56, 8 with accepted stock-only diffs | ≤1px on every non-accepted path (the logged max, 2.5px, is the accepted hit-rect width; not separately measured) | ≤0.5px on every non-accepted path (logged maxima include the accepted tick diffs) |
+
+Canvas `measureText` and plotly's `Drawing.bBox` agreed to well under 0.1px, so the ceil'd legend widths, margins and plot areas all matched. The 1px tolerance is headroom for other fonts/platforms, not something these runs needed.
+
+Stock-only diffs, added to `EXPECTED_DIFFS_STOCK`; the fork wins:
+- Horizontal legend toggle (hit) rects: stock pads them by `itemGap / 2`, the fork by `itemGap` (`draw.ts#computeLegendDimensions`). Five horizontal configs; invisible.
+- `legend stacked bars (default reversed)`: the known stack-mode min-dtick difference.
+
+### Interaction parity
+
+[`svg-interaction-parity.spec.ts`] renders each fixture alone per backend (`svg-interact.html?fixture=&backend=`), drives the same real Playwright gestures at each backend's own legend items, and asserts **equal** results after every step:
+- the full `onActiveTraceChange` log
+- DOM-derived per-trace state: drawn/hidden, trace-group opacity, line color + width, bar fill + pixel width
+- legend entries: order, `legendonly` dimming, symbol opacity
+- the y axis's resolved range + tick labels (for `'hide'`)
+
+Fixtures: default fade, `activeStyle`/`inactiveStyle` (`line-emphasis`), `fadeOpacity`, `shadow-fade`, `shadow-recolor`, `shadow-multi`, bar fade, bar active `width` (narrower and wider), `soloMode:'hide'` on lines and on stacked bars with a pinned y range.
+
+Gestures:
+- **Mouse**: hover, mouseout, hover, glide to the next item through a gap (5ms, less than the debounce), click-pin, hover-preview while pinned, click another, unpin, click inside the plot area (dismisses on both: plotly's drag cover isn't `.trace`), page click.
+- **Touch** (`hasTouch`): legend tap, page drag (keeps the pin), page tap (dismisses), tap/untap.
+
+Two SVG-only tests pin the state machine (full logs, mouse and touch), because parity alone would pass if both backends were wrong the same way. One more pins the SVG's range pinning.
+
+Results: **27/27 on the fork (3.3.1) and 27/27 on stock (2.35.3).**
+
+**Expected to improve** (the plotly backend deviates from its own intent; both are asserted to still occur):
+1. **Pinned-legend bold is lost when a pin changes the active trace.** `applyLegendBold` sets an inline `font-weight`. The fade's `Plotly.restyle` runs `doTraceStyle`, which ends in `legend.draw(gd)` → `drawTexts` → `Drawing.font` and resets it. Bold is only re-applied on `plotly_afterplot`, which restyles don't emit. So bold is compared as "plotly ⊆ svg". Likely one-line fix in `Plot.tsx`: call `applyLegendBold()` after the restyle in `applyFadeSolo`.
+2. **Layout-affecting active styles shift the axes** (`bar-active-wide`, `width: 1.6`). The width restyle is a calc edit, so plotly re-autoranges *before* `applyFadeSolo` pins "the current" range. It then pins the widened range, which sticks after un-hover until the next `Plotly.react`. The SVG backend pins the pre-style range, which is what the pin's comment says it's for. Bar pixel widths are stripped for that fixture only. `width: 0.25` (narrower) doesn't move the autorange, and matches exactly.
+
+### Negative controls
+
+Each perturbation was applied, the relevant specs run, then reverted (`git checkout`):
+
+| Perturbation | Result |
+|---|---|
+| `fadeTargets`: require a color match for single-member groups (the old `(legendgroup, color)` tuple rule) | vitest `ignores color when the group has one visible member` fails; e2e `shadow trace: different-color shadow still fades` fails; interaction parity passes (shared code: both backends agree, as designed) |
+| First attempt at the above (drop the single-member branch) | all pass: semantically a no-op (the "any member active" fallback gives the same answer), so replaced by the row above |
+| Drop the mouseout debounce | first attempt passed everything: a real move between adjacent items fires mouseout+mouseover in one dispatch, which React batches. Added the `glide` gesture; now the mouse state machine fails (an extra intermediate `null` in the log); parity passes (shared) |
+| Shift every legend item 2px right | 20/20 legend configs fail scene parity on the fork (`legend.items[0].x`, `text.x`, `line.x1`, …) |
+| Remove the tap threshold from `useOutsideDismiss` | `scroll-solo-dismiss` "scroll keeps solo" (plotly backend) and the touch state machine fail; touch parity passes (shared) |
+| SVG only: don't pin ranges for styled scenes | originally undetected (`width: 0.25` never moves the range). Added `bar-active-wide` + an SVG pinning test, which now fails |
+| SVG only: drop the `'hide'` y-autorange override | `hide-bars-stacked` parity fails at the first hover |
+| SVG only: ignore `inactiveStyle` | `line-emphasis` parity fails at the first hover |
+
+The core-vs-backend split is visible in these results. Parity catches backend divergence; bugs in shared code are caught by the core's unit tests, the plotly-backend e2e, and the SVG state-machine tests.
+
+### What was extracted
+
+| Source (fork `src/`) | Functions | → ours |
+|---|---|---|
+| `components/legend/defaults.ts` | `groupDefaults`: `showlegend` default, default `traceorder`, orientation-dependent `x`/`y`/anchors | `legend.ts#showsLegend`, `resolveLegend` |
+| `components/legend/get_legend_data.ts` | grouping/collapse, `legendrank` + group-min-rank sort, reversal | `resolveLegend` |
+| `components/legend/draw.ts` | `computeTextDimensions`, `computeLegendDimensions` (v / h / h-grouped, wrapping, `entrywidth`, ceil), `drawOne` anchoring + `autoexpand` constraint, `expandMargin`, `getTraceWidth`, toggle rect | `layoutLegend` |
+| `components/legend/style.ts` | symbol geometry and bounds (`boundLineWidth`, `boundVal`), `centerTransform` | `layoutLegend` |
+| `plots/plots.ts`, `plot_api/plot_api.ts#_doPlot` | `autoMargin`, `doAutoMargin`, `didMarginChange`, marginPushers two-pass | `autoMargins`, `layoutWithLegend` |
+| `lib/anchor_utils.ts`, `constants/alignment.ts`, legend `constants.ts`/`attributes.ts` | anchor resolution, `FROM_TL`/`FROM_BR`, `itemGap` 5, `itemwidth` 30, `tracegroupgap` 10 | constants in `legend.ts` |
+
+Sizes:
+- `legend.ts` ~480 lines incl. types and docs (the `computeLegendDimensions` port is most of it); `SvgPlot.tsx` ~360 (+~210 for legend rendering and interaction); `src/interaction/` ~310 total; `SvgBackendPlot.tsx` ~120.
+- Bundled (esbuild, minified, React external): `pltly/svg` **64.3 KB min / 25.0 KB gz** (was 48.7 / 19.1; it now includes the interaction core), `pltly/interaction` 4.3 / 1.9 KB.
+
+### Scope flags / decisions
+
+- **`legendMode` presets (`'toggle'` / `'solo'` / `'pin'`) are next.** Today both backends implement only the pin/fade(+hide) behavior. When clicks aren't intercepted (`disableSoloTrace` without `onActiveTraceChange`), plotly falls back to its native visibility toggle and the SVG backend does nothing. That is plotly's `'toggle'`, which should land as a preset. `onLegendClick`/`onLegendDoubleClick` throw on the SVG backend until then.
+- **Correction to the slice brief**: plotly draws **one legend entry per `showlegend` trace, not one per legendgroup**. Groups only affect order and spacing (default `traceorder: 'grouped'` when any legendgroup is set: vertical groups 10px apart, horizontal groups as columns). Shadow traces get no entry because they're `showlegend: false`. `grouped` therefore wasn't optional: every shadow fixture uses it.
+- Not modeled: legend titles, `legendgrouptitle`, scrolling (throws), `xref`/`yref: 'container'`, `itemwidth`/`itemgap`/`textgap`/`indentation`/`valign`/`itemsizing`, `maxheight`, pseudo-HTML in names other than `<br>`, marker opacity/line in legend symbols.
+- **Theming**: `<Plot backend="svg">` applies the same JS `themedLayout` as the plotly path (structured parity). Moving the SVG path to its CSS-var theming is a later, deliberate divergence.
+- `useOutsideDismiss` treats both backends' legend items as keep-pin regions. That only differs from before on pages mixing backends (a click on an SVG legend no longer dismisses a plotly plot's pin).
+- The two "expected to improve" items above are plotly-backend bugs worth fixing on `main` (bold: small; range pin: pin before the restyle, or skip pinning for non-calc styles). Fixing them flips the asserted expected diffs, which then prompt removal.
+- Harness quirk (pre-existing): a failing `svg-scene-parity` case hangs to the 30s test timeout after its assertion (shared `beforeAll` page), so a mass failure takes ~10 min.
+
+[`src/interaction/`]: ../src/interaction/
+[`fade.ts`]: ../src/interaction/fade.ts
+[`legend.ts`]: ../src/svg/legend.ts
+[`measure.ts`]: ../src/svg/measure.ts
+[`svg-interaction-parity.spec.ts`]: ../e2e/svg-interaction-parity.spec.ts

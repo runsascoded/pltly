@@ -48,14 +48,22 @@ src/
 ├── mobile/            # Mobile-specific fixes
 │   ├── touch.ts         # dragmode:false + fixedrange for touch scroll
 │   └── index.ts
+├── interaction/       # Headless interaction core shared by both backends
+│   ├── fade.ts          # fadeTargets / traceActivity (shadow-trace contract), soloVisibility
+│   ├── useHoverTrace.ts # legend hover state (16ms mouseout debounce)
+│   ├── useActiveTrace.ts   # pinned ?? hovered, external active, change callbacks
+│   ├── useOutsideDismiss.ts  # outside tap/click dismiss (tap threshold, keep-pin)
+│   └── tap.ts
 ├── svg/               # SVG backend (experimental; specs/svg-backend.md)
 │   ├── ticks.ts         # Axis ticks: plotly-parity values/labels via d3-format/d3-time-format
 │   ├── autorange.ts     # Multi-trace autorange (plotly extremes model)
 │   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve)
 │   ├── color.ts         # Color parse/mix (default grid color, bar opacity)
 │   ├── schema.ts        # Supported plotly-subset attributes; UnsupportedFeatureError
+│   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port)
+│   ├── measure.ts       # Canvas text measurement (injected into layoutScene)
 │   ├── scene.ts         # layoutScene: data + layout → Scene (pure)
-│   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG
+│   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG, legend interactions
 │   └── index.ts
 └── index.ts           # Main exports
 ```
@@ -68,6 +76,8 @@ import { useAggregation } from 'pltly/react'
 import { buildTraces } from 'pltly/plotly'
 import { autoMobileLayout } from 'pltly/mobile'
 import { SvgPlot, computeTicks } from 'pltly/svg'
+import { fadeTargets, useOutsideDismiss } from 'pltly/interaction'
+// <Plot backend="svg" …> renders <SvgPlot> from <Plot>'s props
 ```
 
 ## Commands

@@ -69,12 +69,13 @@ function App() {
     <>
       <h1>pltly/svg vs plotly</h1>
       <p className="intro">
-        Static cartesian renderer (Phase 1 slice 1). Each case: plotly, then <code>&lt;SvgPlot&gt;</code>,
+        Static cartesian renderer + legend (Phase 1 slices 1–2). Legend interactions are side by side on{' '}
+        <a href="svg-interact.html">svg-interact.html</a>. Each case: plotly, then <code>&lt;SvgPlot&gt;</code>,
         for the same <code>{'{ data, layout }'}</code>. Structured parity is asserted by <code>e2e/svg-scene-parity.spec.ts</code>.
       </p>
       <p className="intro">
         Comparing against plotly <strong>{version ?? '…'}</strong>. Consumers run the <code>runsascoded/plotly.js</code> fork
-        (3.3.1); stock 2.35.3 differs visibly on 2 cases (<code>EXPECTED_DIFFS_STOCK</code>). To review against the fork, start
+        (3.3.1); stock 2.35.3 differs visibly on 3 cases, plus invisible legend hit-rect widths on 5 (<code>EXPECTED_DIFFS_STOCK</code>). To review against the fork, start
         the server with <code>PLOTLY_UNDER_TEST=&lt;fork&gt;/lib/index-basic.js</code>.
       </p>
       {CONFIGS.map(c => <Case key={c.name} cfg={c} />)}
