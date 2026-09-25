@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useRef } from 'react'
 import React from 'react'
-import { pointOf, movedBeyondTap, type Point } from '../interaction/tap'
+import { listenHoverDismiss } from '../interaction/hoverDismiss'
 
 /** Plotly throttles hover redraws (`HOVERMINTIME`, 50ms), and on touch it
  *  draws a hover at the release point of a drag *after* our `touchend`
@@ -36,40 +36,12 @@ export function usePlotlyHoverDismiss(containerRef: React.RefObject<HTMLDivEleme
         hoverLayer.innerHTML = ''
       }
     }
-    let settleTimer: ReturnType<typeof setTimeout> | undefined
-
-    // Captured so a `stopPropagation` in plotly's drag cover can't leave a
-    // stale start point from an earlier gesture.
-    let down: Point | null = null
-    const onDown = (e: Event) => { down = pointOf(e) }
-    const handler = (e: Event) => {
-      const start = down
-      down = null
-      if (movedBeyondTap(start, pointOf(e))) {
-        clear()
-        clearTimeout(settleTimer)
-        settleTimer = setTimeout(clear, HOVER_SETTLE_MS)
-        return
-      }
-      const target = e.target as Element | null
-      if (!target) return
-      // A tap inside the drag layer or hover layer shows/keeps a tooltip
-      if (target.closest('.nsewdrag') || target.closest('.hoverlayer')) return
-      clear()
-    }
-
-    document.addEventListener('mousedown', onDown, { capture: true })
-    document.addEventListener('touchstart', onDown, { capture: true, passive: true })
-    document.addEventListener('mouseup', handler)
-    document.addEventListener('touchend', handler)
-
-    cleanupRef.current = () => {
-      clearTimeout(settleTimer)
-      document.removeEventListener('mousedown', onDown, { capture: true })
-      document.removeEventListener('touchstart', onDown, { capture: true })
-      document.removeEventListener('mouseup', handler)
-      document.removeEventListener('touchend', handler)
-    }
+    // A tap inside the drag layer or hover layer shows/keeps a tooltip
+    cleanupRef.current = listenHoverDismiss({
+      clear,
+      keep: target => !!target.closest('.nsewdrag') || !!target.closest('.hoverlayer'),
+      settleMs: HOVER_SETTLE_MS,
+    })
   }, [containerRef])
 
   // Clean up on unmount
