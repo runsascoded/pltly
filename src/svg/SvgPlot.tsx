@@ -80,9 +80,15 @@ function useContainerSize(enabled: boolean) {
   useEffect(() => {
     const el = ref.current
     if (!enabled || !el) return
+    const update = (width: number, height: number) =>
+      setSize(prev => prev && prev.width === width && prev.height === height ? prev : { width, height })
+    // Seed synchronously: hidden/background tabs defer `ResizeObserver`
+    // callbacks until shown (same reason as `useContainerWidth`).
+    const { width, height } = el.getBoundingClientRect()
+    if (width > 0) update(width, height)
     const ro = new ResizeObserver(entries => {
       const r = entries[0].contentRect
-      setSize(prev => prev && prev.width === r.width && prev.height === r.height ? prev : { width: r.width, height: r.height })
+      update(r.width, r.height)
     })
     ro.observe(el)
     return () => ro.disconnect()
