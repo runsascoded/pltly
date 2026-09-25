@@ -85,53 +85,8 @@ Side effects of the in-place pre-apply, which runs before *every* fade-mode reac
 - A consumer data change while a solo is pinned no longer paints un-faded and then re-fades via `afterRender`. The fade rides the react. (`afterRender`'s `applyFadeSolo()` still runs; it restyles to identical values, which is a no-op visually.)
 - Plain fade hover (no `plotData` change) is unchanged: restyle only, **0 `Plotly.react`**.
 
-### Follow-up: restyle mutates the consumer's trace objects
+### Fixed: restyle mutated the consumer's trace objects
 
-The objects `applyFadeSolo` mutates, via restyle and now also in place, are the **consumer's own `data` objects** (plotly stores the refs it's given). In the demo, `default-fade`, `line-emphasis` and `fade-linked` all receive the same `lineData` objects. Hovering B in `default-fade` sets `opacity: 0.3` on the shared trace-A object, which is also what the other two plots' `gd.data[0]` holds. The same applies to nested restyles like `line.width`, which mutate the shared `line` object.
+`applyFadeSolo`'s restyles (and the in-place pre-react fade) wrote attrs and `_pltlyOrigs` into `gd.data[i]`, and those were the **consumer's own `data` objects** (plotly stores the refs it's given), so fade state leaked into any other `<Plot>` sharing them. It was latent on the plotly backend alone (never seen painting wrongly), then became a hard crash once an svg-backend sibling shared the objects (`svg-interact.html` renders both backends from one `data`): the svg schema rejected the leaked `_pltlyOrigs`, the render threw, and React unmounted the page. That's exactly the chart-by-chart migration shape.
 
-I didn't get this to *paint* wrongly: a sibling resize or redraw didn't render it faded, so plotly's diff seems to shield it in the cases tried. So it's latent, not a demonstrated bug. If it surfaces (e.g. a consumer sharing traces between a main chart and a thumbnail, or re-supplying the same objects after a pin), the fix is for pltly to own its trace objects: clone at the boundary, memoized on `data` identity (recursively copying plain objects, keeping arrays by ref). Per-hover `plotData` refs stay stable, so the in-place pre-apply keeps working unchanged.
-
-## Performance
-
-The argument against React-driven was "Plotly.react diffs are slower
-than targeted restyle". In practice for this case:
-
-- The prior architecture issued **3 Plotly mutations** per hover (~25–50
-  ms each), totalling 75–150 ms of Plotly work — *plus* the flicker.
-- The new architecture issues **1 `Plotly.react`** that diffs against
-  `_fullData` and updates just what changed. Total Plotly work
-  empirically comparable or better (less duplicate book-keeping —
-  removed `_pltlyOrigs` tracking for hide mode, the `prevActiveRef`
-  guard, etc.).
-
-CIC-verified in `hudcostreets/path` (~180 monthly bars × 6 crossings +
-1 linked trace): hover transitions are atomic and indistinguishable
-from instant. No measurable lag.
-
-Formal benchmark (synthetic Plot with N traces × M points, hover-LI
-latency for restyle path vs react path) is queued as a follow-up but
-not gating — the existing test fixture is real-world enough to
-validate the architecture.
-
-## Escape hatch
-
-For consumers that genuinely need imperative restyle control (custom
-animation timelines, frame-by-frame mutations), pltly continues to
-expose `plotDiv._Plotly` after first react. The default `<Plot>` API
-hides this and offers atomicity by construction; reaching for
-`plotDiv._Plotly` is an explicit "I know what I'm doing" opt-in to
-imperative territory.
-
-## Migration notes
-
-For consumers of pltly:
-
-- No API changes. `<Plot>` accepts the same props.
-- `linkedTraces` callbacks: previously called once with `null` active
-  (memoized against `data`) plus dispatched separately on
-  `activeTrace` change. Now called fresh on every render where
-  `activeTrace` changes. If your callback was expensive, memoize it
-  with `useCallback` and use the `_all` argument to detect data
-  changes.
-- The `prevActiveRef` no-op-reapply guard is gone (no longer needed —
-  `Plotly.react` is itself idempotent against the same `plotData`).
+Fix: `<Plot>` copies traces once per `data` identity (`ownTrace`: plain objects recursively, arrays by ref), so restyles mutate pltly's objects. The copy is memoized on `data`, so `plotData` refs stay stable across hovers and the in-place pre-react fade above still holds (`fade-linked-atomic` 30/30 after the change). Guarded by `e2e/shared-trace-objects.spec.ts`: consumer data JSON unchanged after a hover on either backend, and an svg plot hovered after its plotly sibling renders its own fade. Both failed before the fix.

@@ -33,6 +33,20 @@ const TOUCH_SAFE_STYLE: CSSProperties = {
 
 /** Read a dot-path on a (possibly nested) trace object. Returns undefined
  *  if any segment is missing. */
+/** Copy a trace so pltly owns the objects it hands plotly: `Plotly.restyle`
+ *  (via `applyFadeSolo`) writes attrs and `_pltlyOrigs` into `gd.data[i]` in
+ *  place, which must not leak into the consumer's objects (and so into any
+ *  other `<Plot>` sharing them). Plain objects are copied recursively (restyle
+ *  writes nested paths like `line.width`); arrays are kept by reference
+ *  (restyle replaces them, never mutates). */
+function ownTrace<T>(value: T): T {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value
+  if (Object.getPrototypeOf(value) !== Object.prototype) return value
+  const out: any = {}
+  for (const [k, v] of Object.entries(value)) out[k] = ownTrace(v)
+  return out
+}
+
 function readDotPath(obj: any, path: string): any {
   let cur = obj
   for (const seg of path.split('.')) {
@@ -420,10 +434,14 @@ export function PlotlyPlot({
 
   // Trace data passes through without fade styling — fading is applied via
   // Plotly.restyle (below) for instant hover/pin without Plotly.react overhead.
+  // Copied once per `data` identity (`ownTrace`), so restyles mutate pltly's
+  // objects, not the consumer's; stable across hovers, which the in-place
+  // pre-react fade (e2e/fade-linked-atomic) relies on.
+  const ownedData = useMemo(() => data.map(ownTrace), [data])
   const styledData = useMemo(() => {
-    if (highlight) return highlight.fadeTraces(data)
-    return data
-  }, [data, highlight])
+    if (highlight) return highlight.fadeTraces(ownedData)
+    return ownedData
+  }, [ownedData, highlight])
 
   // --- Restyle-based fade/solo ---
   // Apply opacity/visibility changes via Plotly.restyle instead of mutating

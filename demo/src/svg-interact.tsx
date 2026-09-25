@@ -18,6 +18,8 @@ declare global {
   interface Window {
     interactLogs: Record<string, (string | null)[]>
     interactState: (id: string, backend: Backend) => InteractState
+    /** JSON of a fixture's `data` prop, including `_`-prefixed keys (to catch in-place mutation). */
+    interactDataJson: (id: string) => string
     plotlyVersion?: string
   }
 }
@@ -94,6 +96,12 @@ function svgState(root: Element, n: number): InteractState {
   const [r0, r1] = yg.getAttribute('data-range')!.split(',').map(Number)
   const labels = Array.from(yg.querySelectorAll(':scope > text')).map(t => Array.from(t.childNodes).map(c => c.textContent).join('<br>'))
   return { traces, legend, y: { range: [r0, r1], labels } }
+}
+
+window.interactDataJson = id => {
+  const fx = FIXTURES.find(f => f.id === id)
+  if (!fx) throw new Error(`no fixture ${id}`)
+  return JSON.stringify(fx.props.data)
 }
 
 window.interactState = (id, backend) => {
