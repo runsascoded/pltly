@@ -12,7 +12,7 @@
  * `THEME_VARS`), so e.g. `.dark { --pltly-text: #ddd; --pltly-grid: #333 }` re-themes without a
  * relayout.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Layout, Trace } from './schema'
 import { layoutScene, type AxisScene, type Scene, type Segment, type TickLabel } from './scene'
 import type { LegendItemScene, LegendScene, MeasureText } from './legend'
@@ -21,6 +21,7 @@ import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useHoverTrace } from '../interaction/useHoverTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import type { LegendClickEvent } from '../react/useSoloTrace'
+import { HoverLayer, type HoverEvent } from './HoverLayer'
 
 // plotly: src/constants/alignment.ts
 const LINE_SPACING = 1.3
@@ -72,6 +73,12 @@ export interface SvgPlotProps extends SvgInteractionProps {
   measureText?: MeasureText
   /** Receives each laid-out `Scene` after it renders (debugging / tests). */
   onScene?: (scene: Scene) => void
+  /** plotly `plotly_hover`: the hovered points changed (`points[i].curveNumber/pointNumber/x/y/data/customdata`). */
+  onHover?: (e: HoverEvent) => void
+  /** plotly `plotly_unhover`: the previously hovered points. */
+  onUnhover?: (e: HoverEvent) => void
+  /** Keep hover labels through outside taps/clicks and drags. */
+  disableHoverDismiss?: boolean
 }
 
 function useContainerSize(enabled: boolean) {
@@ -118,6 +125,9 @@ export function SvgPlot({
   style,
   measureText,
   onScene,
+  onHover,
+  onUnhover,
+  disableHoverDismiss = false,
   disableLegendHover = false,
   disableSoloTrace = false,
   disableSoloDismiss = false,
@@ -191,7 +201,13 @@ export function SvgPlot({
 
   return (
     <div ref={ref} className={className} style={{ width: fixedW ?? '100%', ...style }}>
-      {scene && <SceneSvg scene={scene} legend={legendOpts} />}
+      {scene && (
+        <SceneSvg
+          scene={scene}
+          legend={legendOpts}
+          overlay={<HoverLayer scene={scene} data={data} measureText={measureText} onHover={onHover} onUnhover={onUnhover} disableDismiss={disableHoverDismiss} />}
+        />
+      )}
     </div>
   )
 }
@@ -302,8 +318,12 @@ function LegendLayer({ legend, opts }: { legend: LegendScene, opts?: LegendRende
   )
 }
 
-/** Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). */
-export function SceneSvg({ scene, legend: legendOpts }: { scene: Scene, legend?: LegendRenderOpts }) {
+/**
+ * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
+ * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render
+ * the marks).
+ */
+export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, overlay }: { scene: Scene, legend?: LegendRenderOpts, overlay?: ReactNode }) {
   const clipId = `pltly-clip-${useId().replace(/:/g, '')}`
   const { plot, xaxis, yaxis } = scene
   const marks: ReactNode[] = []
@@ -365,6 +385,7 @@ export function SceneSvg({ scene, legend: legendOpts }: { scene: Scene, legend?:
       <AxisLayer axis={xaxis} />
       <AxisLayer axis={yaxis} />
       {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}
+      {overlay}
     </svg>
   )
-}
+})

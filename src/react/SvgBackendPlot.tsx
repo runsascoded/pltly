@@ -36,8 +36,6 @@ export const SVG_UNSUPPORTED_PROPS = [
   'onUnhoverAnnotation',
   'onRelayout',
   'onDoubleClick',
-  'onHover',
-  'onUnhover',
   'onTraceReorder',
   'onLegendClick',
   'onLegendDoubleClick',
@@ -109,6 +107,9 @@ export function SvgBackendPlot(props: PlotProps) {
         activeStyle={props.activeStyle}
         inactiveStyle={props.inactiveStyle}
         boldWeight={boldWeight ?? providerConfig.boldWeight ?? 600}
+        onHover={props.onHover}
+        onUnhover={props.onUnhover}
+        disableHoverDismiss={props.disableHoverDismiss}
       />
       {legendRow}
     </div>

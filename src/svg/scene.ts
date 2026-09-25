@@ -23,9 +23,10 @@ import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMo
 import { BACKGROUND, DEFAULT_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color'
 import { validate, UnsupportedFeatureError, type AxisLayout, type BarTrace, type Datum, type Layout, type Report, type ScatterTrace, type Trace } from './schema'
 import { dashStyle } from './dash'
-import { layoutWithLegend, legendInput, resolveLegend, showsLegend, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
+import { layoutWithLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { defaultMeasureText } from './measure'
-import { computeTicks, dateToMs, msToDate, type AxisType, type AxisValue } from './ticks'
+import { computeTicksWithState, dateToMs, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
+import type { HoverAxis, HoverBarTrace, HoverMode, HoverModel, HoverScatterTrace, HoverTrace, SpikeSettings, TraceHoverLabel } from './hover'
 
 const { abs, ceil, floor, max, min, round } = Math
 
@@ -136,6 +137,9 @@ export interface Scene {
   scatters: ScatterMark[]
   /** `null` when plotly wouldn't draw a legend. */
   legend: LegendScene | null
+  /** Everything hover needs (`hover.ts#hoverPoints`, `hoverLabels.ts`), so a pointer move never
+   *  recomputes the scene. */
+  hover: HoverModel
 }
 
 export interface LayoutSceneOpts {
@@ -221,6 +225,7 @@ interface ResolvedScatter {
   markerColor: string
   markerSize: number
   connectgaps: boolean
+  mode: string
 }
 
 interface ResolvedBar {
@@ -423,10 +428,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   }
   let legendResolved: ResolvedLegend | null = null
   if (showsLegend(data, layout)) {
-    const inputs = resolved.map(r => legendInput(data[r.index], r.index, r.kind === 'bar'
-      ? { kind: 'bar', color: r.color, barLineColor: r.lineColor, barLineWidth: r.lineWidth }
-      : { kind: 'scatter', hasLines: r.hasLines, hasMarkers: r.hasMarkers, lineColor: r.lineColor, lineWidth: r.lineWidth, dash: r.dashName, markerColor: r.markerColor, markerSize: r.markerSize }))
-      .filter((x): x is LegendTraceInput => x !== null)
+    const inputs = resolved.map(r => legendInputFor(data[r.index], r)).filter((x): x is LegendTraceInput => x !== null)
     legendResolved = resolveLegend(inputs, layout.legend ?? {}, {
       font,
       paperBg,
@@ -499,8 +501,10 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const Y = mapAxis(ya, yRange, plot.y, plot.height)
 
   const hasBarsAlong = { x: resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === 'h'), y: resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === 'v') }
-  const xaxis = axisScene(X, Y, forcing.x, hasBarsAlong.x)
-  const yaxis = axisScene(Y, X, forcing.y, hasBarsAlong.y)
+  const xAxis = axisScene(X, Y, forcing.x, hasBarsAlong.x)
+  const yAxis = axisScene(Y, X, forcing.y, hasBarsAlong.y)
+  const xaxis = xAxis.scene
+  const yaxis = yAxis.scene
 
   const barMarks: BarMark[] = []
   const scatterMarks: ScatterMark[] = []
@@ -509,6 +513,18 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     if (t.kind === 'bar') barMarks.push(barMark(t, barResults.get(t.index)!, X, Y, barOpts))
     else scatterMarks.push(scatterMark(t, X, Y))
   }
+
+  const hover = hoverModel({
+    data,
+    layout,
+    resolved,
+    barResults,
+    X: { mapped: X, ...xAxis },
+    Y: { mapped: Y, ...yAxis },
+    font,
+    barmode,
+    size: { width, height },
+  })
 
   return {
     width,
@@ -522,6 +538,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     bars: barMarks,
     scatters: scatterMarks,
     legend,
+    hover,
   }
 }
 
@@ -563,6 +580,7 @@ function resolveScatter(t: ScatterTrace, index: number, visible: boolean, dfltCo
     markerColor: t.marker?.color ?? t.line?.color ?? dfltColor,
     markerSize: t.marker?.size ?? 6,
     connectgaps: t.connectgaps ?? false,
+    mode,
   }
 }
 
@@ -609,11 +627,11 @@ function resolveRange(ax: ResolvedAxis, ext: Extremes[], length: number): [numbe
  * Ticks, labels, gridlines, zeroline, axis line and title for one axis (bottom x / left y).
  * plotly: axes.ts#drawOne and helpers; subroutines.ts#lsInner for line positions.
  */
-function axisScene(A: Mapped, C: Mapped, forcing: TickForcing, hasBarsAlong: boolean): AxisScene {
+function axisScene(A: Mapped, C: Mapped, forcing: TickForcing, hasBarsAlong: boolean): { scene: AxisScene, tickState: TickState, mainLinePosition: number } {
   const ax = A.ax
   const isX = ax.letter === 'x'
   const input = ax.input
-  const ticks = computeTicks({
+  const { ticks, state: tickState } = computeTicksWithState({
     type: ax.type,
     length: A.length,
     letter: ax.letter,
@@ -733,7 +751,7 @@ function axisScene(A: Mapped, C: Mapped, forcing: TickForcing, hasBarsAlong: boo
       : { text: ax.title.text, lines: splitLines(ax.title.text), x: pos - titleStandoff, y: A.offset + A.length / 2, rotate: -90, font: ax.title.font }
   }
 
-  return {
+  const scene: AxisScene = {
     letter: ax.letter,
     type: ax.type,
     range: A.range,
@@ -745,6 +763,7 @@ function axisScene(A: Mapped, C: Mapped, forcing: TickForcing, hasBarsAlong: boo
     line,
     title,
   }
+  return { scene, tickState, mainLinePosition: mainLinePos }
 }
 
 function tick0Of(forceTick0: number, type: AxisType): number {
@@ -832,3 +851,243 @@ function scatterMark(t: ResolvedScatter, X: Mapped, Y: Mapped): ScatterMark {
   return { kind: 'scatter', trace: t.index, line, markers, opacity: t.opacity }
 }
 
+
+// ---------------------------------------------------------------------------
+// Hover model (hit-testing and labels run over this; see `hover.ts`, `hoverLabels.ts`)
+
+/** plotly: color/index.ts#combine on color strings; unparseable colors pass through. */
+function combineColors(front: string, back: string): string {
+  const f = parseColor(front)
+  if (!f) return front
+  return toRgbString(combine(f, parseColor(back) ?? undefined))
+}
+
+/** plotly: scatter/get_trace_color.ts (no fills, scalar marker colors, no marker lines). */
+function scatterTraceColor(r: ResolvedScatter): string {
+  if (r.mode === 'lines') return opacity(r.lineColor) ? r.lineColor : ''
+  if (r.mode === 'none') return ''
+  if (opacity(r.markerColor)) {
+    const op = opacity(r.markerColor)
+    if (op < 0.3) {
+      const c = parseColor(r.markerColor)!
+      return `rgba(${round(c.r)}, ${round(c.g)}, ${round(c.b)}, 0.3)`
+    }
+    return r.markerColor
+  }
+  return opacity(r.lineColor) && r.hasLines && r.lineWidth ? r.lineColor : ''
+}
+
+/** plotly: bar/hover.ts#getTraceColor */
+function barTraceColor(r: ResolvedBar): string | string[] {
+  if (Array.isArray(r.color) || opacity(r.color)) return r.color
+  return opacity(r.lineColor) && r.lineWidth ? r.lineColor : ''
+}
+
+/**
+ * plotly: cartesian/layout_defaults.ts — spike defaults (unified hover turns them on for its axis:
+ * `across`, 1.5px, `dot`, the axis color); `showspikes` defaults on when any spike attribute is set.
+ */
+function spikeSettings(input: AxisLayout, letter: 'x' | 'y', hovermode: HoverMode | false, axisColor: string): SpikeSettings | null {
+  const unified = hovermode === 'x unified' || hovermode === 'y unified'
+  const unifiedSpike = unified && hovermode.charAt(0) === letter
+  const show = input.showspikes ?? (unifiedSpike || !!input.spikecolor || !!input.spikethickness || !!input.spikedash || !!input.spikemode || !!input.spikesnap)
+  if (!show) return null
+  return {
+    mode: input.spikemode ?? (unified ? 'across' : 'toaxis'),
+    thickness: input.spikethickness ?? (unified ? 1.5 : 3),
+    color: input.spikecolor ?? (unified ? axisColor : undefined),
+    dash: input.spikedash ?? (unified ? 'dot' : 'dash'),
+    snap: input.spikesnap ?? 'hovered data',
+  }
+}
+
+interface HoverModelArgs {
+  data: readonly Trace[]
+  layout: Layout
+  resolved: Resolved[]
+  barResults: Map<number, ReturnType<typeof barCrossTraceCalc>[number]>
+  X: { mapped: Mapped, tickState: TickState, mainLinePosition: number }
+  Y: { mapped: Mapped, tickState: TickState, mainLinePosition: number }
+  font: { family: string, size: number, color: string }
+  barmode: BarMode
+  size: { width: number, height: number }
+}
+
+/**
+ * Hover inputs, resolved once per scene. Defaults: plotly `components/fx/layout_attributes.ts`
+ * (`hovermode` 'closest', `hoverdistance` 20, `spikedistance` -1, `hoverlabel.namelength` 15),
+ * `fx/hoverlabel_defaults.ts` (unified hover inherits the legend's font, `combine(legend.bgcolor,
+ * paper_bgcolor)` and border color), `fx/defaults.ts` (traces inherit the layout `hoverlabel`;
+ * `namelength` -1 with a `hovertemplate`), `lib/coerce.ts#coerceHoverinfo`.
+ */
+function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, size }: HoverModelArgs): HoverModel {
+  const hovermode: HoverMode | false = layout.hovermode === undefined ? 'closest' : layout.hovermode
+  const unified = hovermode === 'x unified' || hovermode === 'y unified'
+  const paper = layout.paper_bgcolor ?? BACKGROUND
+  const legendIn = layout.legend ?? {}
+  const legendFont = {
+    family: legendIn.font?.family ?? font.family,
+    size: legendIn.font?.size ?? font.size,
+    color: legendIn.font?.color ?? font.color,
+  }
+  const legendBgcolor = combineColors(legendIn.bgcolor ?? paper, paper)
+  const legendBordercolor = legendIn.bordercolor ?? DEFAULT_LINE
+  const hl = layout.hoverlabel ?? {}
+  const hoverlabel = {
+    bgcolor: hl.bgcolor ?? (unified ? legendBgcolor : undefined),
+    bordercolor: hl.bordercolor ?? (unified ? legendBordercolor : undefined),
+    font: unified
+      ? { family: hl.font?.family ?? legendFont.family, size: hl.font?.size ?? legendFont.size, color: hl.font?.color ?? legendFont.color }
+      : { family: hl.font?.family, size: hl.font?.size, color: hl.font?.color },
+    namelength: hl.namelength ?? 15,
+    align: hl.align ?? 'auto' as const,
+  }
+
+  const axis = (A: HoverModelArgs['X']): HoverAxis => {
+    const { ax, offset, length, m, b, range } = A.mapped
+    return {
+      letter: ax.letter,
+      type: ax.type,
+      offset,
+      length,
+      m,
+      b,
+      range,
+      ticks: A.tickState,
+      hoverformat: ax.input.hoverformat,
+      mainLinePosition: A.mainLinePosition,
+      color: ax.color,
+      spikes: spikeSettings(ax.input, ax.letter, hovermode, ax.color),
+    }
+  }
+
+  // plotly: bar/cross_trace_calc.ts#collectExtents — per position axis, over every bar trace on it
+  const extentsFor = (orientation: 'v' | 'h') => {
+    const bars = resolved.filter((r): r is ResolvedBar => r.kind === 'bar' && r.visible && r.orientation === orientation)
+    let pMin = Infinity
+    let pMax = -Infinity
+    for (const r of bars) {
+      for (const d of barResults.get(r.index)!.bars) {
+        if (isNum(d.p)) { pMin = min(pMin, d.p); pMax = max(pMax, d.p) }
+      }
+    }
+    const roundFactor = 10000 / (pMax - pMin)
+    const key = (p: number) => String(round(roundFactor * (p - pMin)))
+    const map = new Map<string, [number, number]>()
+    for (const r of bars) {
+      for (const d of barResults.get(r.index)!.bars) {
+        const p0 = d.center - d.w / 2
+        if (!isNum(p0)) continue
+        const p1 = d.center + d.w / 2
+        const k = key(d.p!)
+        const e = map.get(k)
+        map.set(k, e ? [min(p0, e[0]), max(p1, e[1])] : [p0, p1])
+      }
+    }
+    return { key, map }
+  }
+  const extents = { v: extentsFor('v'), h: extentsFor('h') }
+
+  const traces: HoverTrace[] = []
+  for (const r of resolved) {
+    if (!r.visible) continue
+    const t = data[r.index]
+    if (t.hoverinfo === 'skip') continue
+    const thl = t.hoverlabel ?? {}
+    const base = {
+      index: r.index,
+      name: traceName(t.name, r.index),
+      // plotly: coerceHoverinfo — a lone trace's default drops `name`
+      hoverinfo: t.hoverinfo ?? (data.length === 1 ? 'x+y+z+text' : 'all'),
+      hovertemplate: t.hovertemplate,
+      hovertext: t.hovertext,
+      text: t.type === 'bar' ? undefined : (t as ScatterTrace).text,
+      customdata: t.customdata,
+      hoverlabel: {
+        bgcolor: thl.bgcolor ?? hoverlabel.bgcolor,
+        bordercolor: thl.bordercolor ?? hoverlabel.bordercolor,
+        font: {
+          family: thl.font?.family ?? hoverlabel.font.family,
+          size: thl.font?.size ?? hoverlabel.font.size,
+          color: thl.font?.color ?? hoverlabel.font.color,
+        },
+        namelength: thl.namelength ?? (t.hovertemplate ? -1 : hoverlabel.namelength),
+        align: thl.align ?? hoverlabel.align,
+      } satisfies TraceHoverLabel,
+      xhoverformat: t.xhoverformat,
+      yhoverformat: t.yhoverformat,
+      input: t,
+      legend: legendInputFor(t, r)!,
+    }
+    if (r.kind === 'scatter') {
+      const n = min(r.x.length, r.y.length)
+      const x: (number | undefined)[] = new Array(n)
+      const y: (number | undefined)[] = new Array(n)
+      let sortedX = true
+      let prev = -Infinity
+      for (let i = 0; i < n; i++) {
+        // plotly: scatter/calc.ts — an invalid coordinate makes the point BADNUM in both
+        const ok = isNum(r.x[i]) && isNum(r.y[i])
+        x[i] = ok ? r.x[i] : undefined
+        y[i] = ok ? r.y[i] : undefined
+        if (ok) {
+          if (r.x[i]! < prev) sortedX = false
+          prev = r.x[i]!
+        }
+      }
+      traces.push({
+        ...base,
+        kind: 'scatter',
+        x,
+        y,
+        hasMarkers: r.hasMarkers,
+        // plotly: drawing#makePointStyleFns `ms2mrc` (non-bubble): `(size || 6) / 2`
+        mrc: r.hasMarkers ? (r.markerSize || 6) / 2 : 0,
+        color: scatterTraceColor(r),
+        sortedX,
+      } satisfies HoverScatterTrace)
+    } else {
+      const res = barResults.get(r.index)!
+      const ext = extents[r.orientation]
+      traces.push({
+        ...base,
+        kind: 'bar',
+        orientation: r.orientation,
+        bars: res.bars.map(d => ({ i: d.i, p: d.p, center: d.center, w: d.w, b: d.b, s: d.s })),
+        bardelta: res.bardelta,
+        bargroupwidth: res.bargroupwidth,
+        extents: ext.map,
+        extentKey: ext.key,
+        color: barTraceColor(r),
+        lineColor: r.lineColor,
+        lineWidth: r.lineWidth,
+      } satisfies HoverBarTrace)
+    }
+  }
+
+  const legendInputs = resolved
+    .map(r => legendInputFor(data[r.index], r))
+    .filter((x): x is LegendTraceInput => x !== null)
+  return {
+    hovermode,
+    hoverdistance: layout.hoverdistance ?? 20,
+    spikedistance: layout.spikedistance ?? -1,
+    xaxis: axis(X),
+    yaxis: axis(Y),
+    traces,
+    hoverlabel,
+    bgColor: combineColors(layout.plot_bgcolor ?? BACKGROUND, paper),
+    width: size.width,
+    height: size.height,
+    legendTraceorder: legendTraceorder(legendInputs, legendIn, barmode),
+    legendFont,
+    legendBgcolor,
+    legendBordercolor,
+  }
+}
+
+function legendInputFor(t: Trace, r: Resolved): LegendTraceInput | null {
+  return legendInput(t, r.index, r.kind === 'bar'
+    ? { kind: 'bar', color: r.color, barLineColor: r.lineColor, barLineWidth: r.lineWidth }
+    : { kind: 'scatter', hasLines: r.hasLines, hasMarkers: r.hasMarkers, lineColor: r.lineColor, lineWidth: r.lineWidth, dash: r.dashName, markerColor: r.markerColor, markerSize: r.markerSize })
+}

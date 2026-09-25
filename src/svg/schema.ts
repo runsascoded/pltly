@@ -7,8 +7,11 @@
  * `bar.textposition`), so each chart's migration surfaces its own gaps. `strict: false` downgrades
  * those to `console.warn` (the attribute is then ignored).
  *
- * Attributes marked `IGNORED` are accepted but have no effect on the static render (hover, legend
- * bookkeeping, interaction flags); they're listed so a consumer's existing figure passes validation.
+ * Attributes marked `IGNORED` are accepted but have no effect (legend bookkeeping, interaction
+ * flags, revision keys); they're listed so a consumer's existing figure passes validation. Hover
+ * attributes are validated like the rest: `hovermode` (not `'y'`), `hoverinfo` flags,
+ * `hovertemplate` / `hovertext` / scatter `text` (only `<br>` and `<extra>` markup), `hoverlabel`,
+ * axis `hoverformat` and spikes.
  */
 import type { AxisValue, ExponentFormat, TickMode } from './ticks'
 import type { RangeMode } from './autorange'
@@ -24,6 +27,15 @@ export type Datum = number | string | null | undefined
 export type Visible = boolean | 'legendonly'
 export type Dash = 'solid' | 'dot' | 'dash' | 'longdash' | 'dashdot' | 'longdashdot'
 
+export interface HoverLabel {
+  bgcolor?: string
+  bordercolor?: string
+  font?: { size?: number, color?: string, family?: string }
+  /** Max name length (`-1`: no limit; default 15, or -1 with a `hovertemplate`). */
+  namelength?: number
+  align?: 'left' | 'right' | 'auto'
+}
+
 interface TraceBase {
   name?: string
   visible?: Visible
@@ -34,6 +46,15 @@ interface TraceBase {
   legendrank?: number
   /** Whole-trace opacity (marks and legend symbol). */
   opacity?: number
+  /** `'all'`, `'none'`, `'skip'`, or `+`-joined `x`/`y`/`z`/`text`/`name`. */
+  hoverinfo?: string
+  /** `%{x}`, `%{y:,.0f}`, `%{x|%b %Y}`, `%{customdata[0]}`, `%{fullData.name}`, `<br>`, `<extra>…</extra>`. */
+  hovertemplate?: string
+  hovertext?: Datum | Datum[]
+  customdata?: unknown[]
+  hoverlabel?: HoverLabel
+  xhoverformat?: string
+  yhoverformat?: string
 }
 
 export interface ScatterTrace extends TraceBase {
@@ -43,6 +64,8 @@ export interface ScatterTrace extends TraceBase {
   line?: { color?: string, width?: number, dash?: Dash }
   marker?: { color?: string, size?: number }
   connectgaps?: boolean
+  /** Hover text only (no `text` mode). */
+  text?: Datum | Datum[]
 }
 
 export interface BarTrace extends TraceBase {
@@ -89,6 +112,15 @@ export interface AxisLayout {
   title?: string | { text?: string, font?: { size?: number, color?: string, family?: string } }
   /** Axis-wide default color (lines, ticks, labels), plotly `ax.color`. */
   color?: string
+  /** d3 format for hover labels (default: `tickformat`, with hover precision). */
+  hoverformat?: string
+  showspikes?: boolean
+  /** `toaxis`, `across`, `marker`, `+`-joined. */
+  spikemode?: string
+  spikethickness?: number
+  spikecolor?: string
+  spikedash?: Dash
+  spikesnap?: 'data' | 'cursor' | 'hovered data'
 }
 
 export interface LegendLayout {
@@ -122,6 +154,13 @@ export interface Layout {
   bargroupgap?: number
   showlegend?: boolean
   legend?: LegendLayout
+  /** Default `'closest'` (plotly's). `'y'` (rotated per-trace labels) is not supported. */
+  hovermode?: 'x' | 'closest' | 'x unified' | 'y unified' | false
+  /** Pixels (`-1`: unlimited). Default 20. */
+  hoverdistance?: number
+  /** Pixels (`-1`: unlimited). Default -1. */
+  spikedistance?: number
+  hoverlabel?: HoverLabel
 }
 
 type Check = true | readonly unknown[] | ((v: unknown) => boolean)
@@ -135,6 +174,22 @@ const isScalar = (v: unknown) => v === null || v === undefined || typeof v === '
 const isDataArray = (v: unknown) => Array.isArray(v) && v.every(isScalar)
 const isNumOrNumArray = (v: unknown) => isNumber(v) || (Array.isArray(v) && v.every(x => x === null || isNumber(x)))
 const isFont = { size: isNonNegNumber, color: isString, family: isString }
+const HOVERINFO_FLAGS = ['x', 'y', 'z', 'text', 'name']
+const isHoverinfo = (v: unknown) => isString(v) && (['all', 'none', 'skip'].includes(v as string) || (v as string).split('+').every(f => HOVERINFO_FLAGS.includes(f)))
+/** Pseudo-HTML the hover text renders: line breaks, and `<extra>` (the secondary label). */
+const HOVER_TAGS = /<(\/?)([a-z]+)[^>]*>/gi
+const isHovertemplate = (v: unknown) => isString(v) && [...(v as string).matchAll(HOVER_TAGS)].every(m => /^(br|extra)$/i.test(m[2]))
+const isHoverText = (v: unknown) => (isScalar(v) && (typeof v !== 'string' || isPlainHoverText(v))) || (Array.isArray(v) && v.every(x => isScalar(x) && (typeof x !== 'string' || isPlainHoverText(x))))
+const isPlainHoverText = (v: string) => [...v.matchAll(HOVER_TAGS)].every(m => /^br$/i.test(m[2]))
+const isSpikemode = (v: unknown) => isString(v) && (v as string).split('+').every(f => ['toaxis', 'across', 'marker'].includes(f))
+const DASHES = ['solid', 'dot', 'dash', 'longdash', 'dashdot', 'longdashdot']
+const HOVERLABEL_SPEC = {
+  bgcolor: isString,
+  bordercolor: isString,
+  font: isFont,
+  namelength: (v: unknown) => Number.isInteger(v) && (v as number) >= -1,
+  align: ['left', 'right', 'auto'],
+}
 
 const TRACE_COMMON: SpecNode = {
   type: true,
@@ -146,13 +201,13 @@ const TRACE_COMMON: SpecNode = {
   legendgroup: isString,
   legendrank: isNumber,
   opacity: (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1,
-  hoverinfo: IGNORED,
-  hovertemplate: IGNORED,
-  hovertext: IGNORED,
-  hoverlabel: IGNORED,
-  xhoverformat: IGNORED,
-  yhoverformat: IGNORED,
-  customdata: IGNORED,
+  hoverinfo: isHoverinfo,
+  hovertemplate: isHovertemplate,
+  hovertext: isHoverText,
+  hoverlabel: HOVERLABEL_SPEC,
+  xhoverformat: isString,
+  yhoverformat: isString,
+  customdata: (v: unknown) => Array.isArray(v),
   meta: IGNORED,
   uid: IGNORED,
 }
@@ -161,9 +216,11 @@ export const SCATTER_SPEC: SpecNode = {
   ...TRACE_COMMON,
   type: ['scatter'],
   mode: ['lines', 'markers', 'lines+markers', 'none'],
-  line: { color: isString, width: isNonNegNumber, dash: ['solid', 'dot', 'dash', 'longdash', 'dashdot', 'longdashdot'] },
+  line: { color: isString, width: isNonNegNumber, dash: DASHES },
   marker: { color: isString, size: isNonNegNumber },
   connectgaps: [true, false],
+  // hover-only without a `text` mode (bars draw `text`, which isn't supported)
+  text: isHoverText,
 }
 
 export const BAR_SPEC: SpecNode = {
@@ -211,7 +268,13 @@ const AXIS_SPEC: SpecNode = {
   title: { text: isString, font: isFont },
   color: isString,
   fixedrange: IGNORED,
-  hoverformat: IGNORED,
+  hoverformat: isString,
+  showspikes: [true, false],
+  spikemode: isSpikemode,
+  spikethickness: isNonNegNumber,
+  spikecolor: isString,
+  spikedash: DASHES,
+  spikesnap: ['data', 'cursor', 'hovered data'],
   automargin: [false],
   uirevision: IGNORED,
 }
@@ -258,9 +321,10 @@ export const LAYOUT_SPEC: SpecNode = {
   bargroupgap: (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1,
   showlegend: [true, false],
   legend: LEGEND_SPEC,
-  hovermode: IGNORED,
-  hoverlabel: IGNORED,
-  hoverdistance: IGNORED,
+  hovermode: ['x', 'closest', 'x unified', 'y unified', false],
+  hoverlabel: HOVERLABEL_SPEC,
+  hoverdistance: (v: unknown) => Number.isInteger(v) && (v as number) >= -1,
+  spikedistance: (v: unknown) => Number.isInteger(v) && (v as number) >= -1,
   dragmode: IGNORED,
   uirevision: IGNORED,
   datarevision: IGNORED,
