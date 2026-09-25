@@ -25,17 +25,27 @@ type Step =
   | { kind: 'out' | 'plotClick' | 'pageClick' | 'touchDrag' | 'touchTap' }
 interface Snapshot { step: string, log: (string | null)[], state: InteractState }
 
-/** Settle times: past the 16ms mouseout debounce + a render; clicks also past plotly's 300ms
- *  `doubleClickDelay` so consecutive clicks on different items aren't a double-click. */
-const SETTLE_MS = 150
-const CLICK_SETTLE_MS = 450
+/**
+ * Settling after a gesture: a short minimum wait (the effect can't be observed before it starts),
+ * then poll until two consecutive snapshots `STABLE_MS` apart agree. Minimums: `MIN_MS` covers a
+ * hover's render + plotly restyle; `OUT_MIN_MS` also the 16ms mouseout debounce; `CLICK_MIN_MS`
+ * stays past the fixtures' 50ms `config.doubleClickDelay`, so consecutive clicks on different items
+ * aren't a plotly legend double-click.
+ */
+const MIN_MS = 30
+const OUT_MIN_MS = 45
+const CLICK_MIN_MS = 70
+const STABLE_MS = 25
+/** Consecutive real taps must fall outside Chrome's native double-tap window (~400ms, and generous
+ *  in distance: adjacent legend items count), or the second synthesizes a `dblclick`, which the SVG
+ *  legend handles (plotly's legend times double-clicks itself, from `doubleClickDelay`). */
+const RETAP_GAP_MS = 450
 
 const itemSelector = (b: Backend) => b === 'plotly' ? '.legend .traces' : '.pltly-legend-item'
 
 async function open(page: Page, id: string, backend: Backend) {
   await page.goto(`/svg-interact.html?fixture=${id}&backend=${backend}`)
   await page.locator(`[data-plot="${id}"] ${itemSelector(backend)}`).first().waitFor()
-  await page.waitForTimeout(SETTLE_MS)
 }
 
 async function snapshot(page: Page, id: string, backend: Backend, step: string): Promise<Snapshot> {
@@ -44,6 +54,18 @@ async function snapshot(page: Page, id: string, backend: Backend, step: string):
     log: window.interactLogs[`${id}:${backend}`] ?? [],
     state: window.interactState(id, backend),
   }), { id, backend, step })
+}
+
+/** Wait `minMs`, then poll until the snapshot stops changing (see `MIN_MS`). */
+async function settle(page: Page, id: string, backend: Backend, step: string, minMs: number): Promise<Snapshot> {
+  await page.waitForTimeout(minMs)
+  let prev = await snapshot(page, id, backend, step)
+  for (;;) {
+    await page.waitForTimeout(STABLE_MS)
+    const cur = await snapshot(page, id, backend, step)
+    if (JSON.stringify(cur) === JSON.stringify(prev)) return cur
+    prev = cur
+  }
 }
 
 /** Center of the plot area (plotly's drag cover / our plot background). */
@@ -67,14 +89,20 @@ async function touchGesture(page: Page, from: [number, number], to: [number, num
 
 async function run(page: Page, id: string, backend: Backend, steps: Step[]): Promise<Snapshot[]> {
   await open(page, id, backend)
-  const out = [await snapshot(page, id, backend, 'initial')]
+  const out = [await settle(page, id, backend, 'initial', MIN_MS)]
   const names = out[0].state.legend.map(l => l.name)
   const items = page.locator(`[data-plot="${id}"] ${itemSelector(backend)}`)
+  let lastTap = -Infinity
   for (const s of steps) {
     let label: string = s.kind
     if ('item' in s) {
       const k = s.item % names.length
       label = `${s.kind} ${names[k]}`
+      if (s.kind === 'tap') {
+        const wait = lastTap + RETAP_GAP_MS - Date.now()
+        if (wait > 0) await page.waitForTimeout(wait)
+        lastTap = Date.now()
+      }
       if (s.kind === 'hover') await items.nth(k).hover({ force: true })
       else if (s.kind === 'click') await items.nth(k).click({ force: true })
       else if (s.kind === 'tap') await items.nth(k).tap({ force: true })
@@ -100,8 +128,8 @@ async function run(page: Page, id: string, backend: Backend, steps: Step[]): Pro
     } else {
       await touchGesture(page, [100, 100], [102, 101])
     }
-    await page.waitForTimeout(s.kind === 'hover' || s.kind === 'out' || s.kind === 'touchDrag' ? SETTLE_MS : CLICK_SETTLE_MS)
-    out.push(await snapshot(page, id, backend, label))
+    const minMs = s.kind === 'hover' || s.kind === 'glide' || s.kind === 'touchDrag' ? MIN_MS : s.kind === 'out' ? OUT_MIN_MS : CLICK_MIN_MS
+    out.push(await settle(page, id, backend, label, minMs))
   }
   return out
 }

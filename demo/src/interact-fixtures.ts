@@ -10,7 +10,12 @@ export interface InteractFixture {
   props: Omit<PlotProps, 'backend' | 'onActiveTraceChange'>
 }
 
-export const FIXTURES: InteractFixture[] = [
+/** plotly's legend treats a second click within `doubleClickDelay` (default 300ms) as a double-click;
+ *  a short delay lets the parity spec click different items in quick succession. The SVG backend
+ *  has no double-click timer (`config.doubleClickDelay` is a no-op there). */
+const config = { doubleClickDelay: 50 }
+
+const FIXTURE_LIST: InteractFixture[] = [
   { id: 'default-fade', title: 'Default opacity fade', note: 'no styles: inactive traces fade to opacity 0.3', props: { data: lineData, layout: baseLayout } },
   {
     id: 'line-emphasis',
@@ -43,3 +48,5 @@ export const FIXTURES: InteractFixture[] = [
     props: { data: barData, layout: { ...baseLayout, barmode: 'stack', yaxis: { autorange: false, range: [0, 50] } }, soloMode: 'hide' },
   },
 ]
+
+export const FIXTURES: InteractFixture[] = FIXTURE_LIST.map(fx => ({ ...fx, props: { config, ...fx.props } }))
