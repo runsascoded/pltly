@@ -137,29 +137,12 @@ const TOUCH: Step[] = [
 ]
 
 /**
- * Expected to differ (improve): the plotly backend's pinned-legend **bold** is lost whenever the
- * pin changes the active trace. `applyLegendBold` sets an inline `font-weight`, the fade's
- * `Plotly.restyle` then runs `doTraceStyle`, which ends in `legend.draw(gd)` → `drawTexts` →
- * `Drawing.font`, resetting the text style; bold is only re-applied on `plotly_afterplot`, which a
- * restyle doesn't emit. The SVG backend renders bold declaratively from the pin. So bold is
- * compared as "plotly ⊆ svg" (plotly never bolds an entry the SVG backend doesn't); the SVG
- * backend's bold is pinned exactly by the state-machine test, and the plotly loss by
- * `plotly backend drops the pin bold after a restyle`.
+ * Expected to differ, per fixture: fields stripped before comparing, and asserted to still differ
+ * somewhere (so a fix surfaces as a failure prompting removal). Empty since `51e014e` fixed the
+ * two plotly-backend divergences this held (pinned bold wiped by the fade restyle; axis ranges
+ * pinned after a calc-changing restyle had already re-autoranged).
  */
-const withoutBold = (s: Snapshot) => ({ ...s, state: { ...s.state, legend: s.state.legend.map(({ bold: _, ...l }) => l) } })
-const boldNames = (s: Snapshot) => s.state.legend.filter(l => l.bold).map(l => l.name)
-
-/**
- * Expected to differ (improve), per fixture: fields stripped before comparing, and asserted to
- * still differ somewhere (so a fix surfaces as a failure prompting removal).
- */
-const EXPECTED_DIFFS: Record<string, { strip: (s: Snapshot) => Snapshot, differs: (p: Snapshot, s: Snapshot) => boolean, reason: string }> = {
-  'bar-active-wide': {
-    reason: 'plotly re-autoranges x for the active `width` restyle (a calc edit) BEFORE `applyFadeSolo` pins "the current" ranges, so it pins the widened range, which then sticks after un-hover until the next `Plotly.react`; the SVG backend pins the pre-style range, which is what the pin is for ("so a concurrent restyle can\'t trigger autorange and shift the plot area")',
-    strip: s => ({ ...s, state: { ...s.state, traces: s.state.traces.map(t => ({ ...t, barWidth: null })) } }),
-    differs: (p, s) => p.state.traces.some((t, i) => t.barWidth !== s.state.traces[i].barWidth),
-  },
-}
+const EXPECTED_DIFFS: Record<string, { strip: (s: Snapshot) => Snapshot, differs: (p: Snapshot, s: Snapshot) => boolean, reason: string }> = {}
 
 function expectParity(plotly: Snapshot[], svg: Snapshot[], id: string) {
   expect(svg.map(s => s.step)).toEqual(plotly.map(s => s.step))
@@ -169,11 +152,7 @@ function expectParity(plotly: Snapshot[], svg: Snapshot[], id: string) {
     plotly = plotly.map(expected.strip)
     svg = svg.map(expected.strip)
   }
-  plotly.forEach((p, k) => {
-    expect(withoutBold(svg[k]), `after "${p.step}"`).toEqual(withoutBold(p))
-    const svgBold = boldNames(svg[k])
-    expect(boldNames(p).filter(n => !svgBold.includes(n)), `bold after "${p.step}"`).toEqual([])
-  })
+  plotly.forEach((p, k) => expect(svg[k], `after "${p.step}"`).toEqual(p))
 }
 
 let plotlyVersion: string
@@ -228,16 +207,6 @@ test.describe('mouse', () => {
     // `null` (the 16ms mouseout debounce).
     expect(svg.at(-1)!.log).toEqual([null, 'A', null, 'B', 'A', 'B', null, 'C', null, 'A', null])
   })
-})
-
-test('plotly backend drops the pin bold after a restyle (expected to improve)', async ({ page }) => {
-  // `click B` while A is pinned: active A → B restyles the fade, wiping B's bold on plotly only.
-  const plotly = await run(page, 'default-fade', 'plotly', MOUSE.slice(0, 8))
-  const svg = await run(page, 'default-fade', 'svg', MOUSE.slice(0, 8))
-  expect([plotly, svg].map(r => r.map(s => [s.step, boldNames(s)]).slice(5))).toEqual([
-    [['click A', ['A']], ['hover B', ['A']], ['out', ['A']], ['click B', []]],
-    [['click A', ['A']], ['hover B', ['A']], ['out', ['A']], ['click B', ['B']]],
-  ])
 })
 
 test('svg pins axis ranges across a layout-affecting active style (bar-active-wide)', async ({ page }) => {

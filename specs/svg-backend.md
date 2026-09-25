@@ -258,7 +258,7 @@ Sizes: `scene.ts` ~640 code lines (of 815), `schema.ts` ~230, `SvgPlot.tsx` ~150
   - A legend that would need a scrollbar reports `UnsupportedFeatureError: layout.legend`.
 - **`<SvgPlot>` interaction**: the same interaction props as `<Plot>` (`disableLegendHover`/`disableSoloTrace`/`disableSoloDismiss`, `soloMode`, `traceNames`, controlled `soloTrace`, `externalActiveTrace`, `onActiveTraceChange`/`onHoverTraceChange`, `onResetSolo`, `fadeOpacity`, `activeStyle`/`inactiveStyle`, `boldWeight`), with the same enable-flag logic.
   - Styling is **declarative**: `fadeTargets` overrides are merged into the data before `layoutScene`, so each state change is one render and one paint.
-  - Axis ranges are pinned to the unstyled scene's, as `applyFadeSolo` pins them (but see "expected to improve" below).
+  - Axis ranges are pinned to the unstyled scene's, as `applyFadeSolo` pins them (before the restyle, since `51e014e`).
   - `'hide'`: `soloVisibility` plus the y-autorange override the plotly path uses.
   - Legend items take mouseover/mouseout/click/dblclick. Touch taps arrive as the same synthesized mouse events, exactly as on plotly's legend. The pinned entry is bold.
 - **`<Plot backend="svg">`**: `Plot` dispatches at the top (`SvgBackendPlot` / `PlotlyPlot`), so neither path's hooks are conditional. The SVG path uses the same theme → mobile-safe → user layering (`mergePlotLayouts`, now shared) and the provider `boldWeight`.
@@ -306,9 +306,9 @@ Two SVG-only tests pin the state machine (full logs, mouse and touch), because p
 
 Results: **27/27 on the fork (3.3.1) and 27/27 on stock (2.35.3).**
 
-**Expected to improve** (the plotly backend deviates from its own intent; both are asserted to still occur):
-1. **Pinned-legend bold is lost when a pin changes the active trace.** `applyLegendBold` sets an inline `font-weight`. The fade's `Plotly.restyle` runs `doTraceStyle`, which ends in `legend.draw(gd)` → `drawTexts` → `Drawing.font` and resets it. Bold is only re-applied on `plotly_afterplot`, which restyles don't emit. So bold is compared as "plotly ⊆ svg". Likely one-line fix in `Plot.tsx`: call `applyLegendBold()` after the restyle in `applyFadeSolo`.
-2. **Layout-affecting active styles shift the axes** (`bar-active-wide`, `width: 1.6`). The width restyle is a calc edit, so plotly re-autoranges *before* `applyFadeSolo` pins "the current" range. It then pins the widened range, which sticks after un-hover until the next `Plotly.react`. The SVG backend pins the pre-style range, which is what the pin's comment says it's for. Bar pixel widths are stripped for that fixture only. `width: 0.25` (narrower) doesn't move the autorange, and matches exactly.
+**Found two plotly-backend bugs, since fixed on `main` (`51e014e`)**, where the plotly backend deviated from its own intent. Both were first recorded here as asserted "expected to improve" diffs; after the fix, those assertions failed as designed and were removed, so bold and bar geometry are now compared exactly on every fixture:
+1. **Pinned-legend bold was lost** whenever a fade restyle followed the bold: on a pin switch, and also on a quick click or tap (hover and click land together, so the hover's restyle runs after the pin's bold; on touch that's every tap). The restyle redraws plotly's legend (`doTraceStyle` → `legend.draw` → `Drawing.font`), and restyles emit no `plotly_afterplot` to re-bold on. Fix: re-apply bold once the restyles settle.
+2. **Layout-affecting active styles shifted the axes** (`bar-active-wide`, `width: 1.6`): the width restyle is a calc edit, so plotly re-autoranged *before* `applyFadeSolo` pinned "the current" range, pinning the widened one. Fix: pin before restyling (and skip the relayout when both axes are already pinned).
 
 ### Negative controls
 
@@ -349,7 +349,6 @@ Sizes:
 - Not modeled: legend titles, `legendgrouptitle`, scrolling (throws), `xref`/`yref: 'container'`, `itemwidth`/`itemgap`/`textgap`/`indentation`/`valign`/`itemsizing`, `maxheight`, pseudo-HTML in names other than `<br>`, marker opacity/line in legend symbols.
 - **Theming**: `<Plot backend="svg">` applies the same JS `themedLayout` as the plotly path (structured parity). Moving the SVG path to its CSS-var theming is a later, deliberate divergence.
 - `useOutsideDismiss` treats both backends' legend items as keep-pin regions. That only differs from before on pages mixing backends (a click on an SVG legend no longer dismisses a plotly plot's pin).
-- The two "expected to improve" items above are plotly-backend bugs worth fixing on `main` (bold: small; range pin: pin before the restyle, or skip pinning for non-calc styles). Fixing them flips the asserted expected diffs, which then prompt removal.
 - Harness quirk (pre-existing): a failing `svg-scene-parity` case hangs to the 30s test timeout after its assertion (shared `beforeAll` page), so a mass failure takes ~10 min.
 
 [`src/interaction/`]: ../src/interaction/
