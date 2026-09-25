@@ -162,7 +162,8 @@ for (const fx of HOVER_FIXTURES) {
     const accepted = expected ? stepDiffs.filter(d => expected.paths.test(d.path)) : []
     const unexpected = expected ? stepDiffs.filter(d => !expected.paths.test(d.path)) : stepDiffs
     const hovered = plotly.steps.filter(s => s.snap.points.length).length
-    console.log(`${fx.id}: ${pos.length} positions (${hovered} hovered), max label deviation ${dev.label.toFixed(3)}px, spike ${dev.spike.toFixed(3)}px${accepted.length ? `, ${accepted.length} accepted diffs` : ''}`)
+    const spikeOnly = plotly.steps.filter(s => !s.snap.points.length && s.snap.hover.spikes.length).length
+    console.log(`${fx.id}: ${pos.length} positions (${hovered} hovered${spikeOnly ? `, ${spikeOnly} spikes only` : ''}), max label deviation ${dev.label.toFixed(3)}px, spike ${dev.spike.toFixed(3)}px${accepted.length ? `, ${accepted.length} accepted diffs` : ''}`)
     expect(unexpected.slice(0, 20)).toEqual([])
     expect(svg.log).toEqual(plotly.log)
     if (expected) expect(accepted.length, `expected diff no longer occurs (${expected.reason}); remove it`).toBeGreaterThan(0)

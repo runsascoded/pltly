@@ -181,6 +181,21 @@ export const HOVER_FIXTURES: HoverFixture[] = [
     },
   },
   {
+    id: 'spikes-snap-data',
+    title: "spikes `spikesnap: 'data'`, small hoverdistance",
+    note: "'closest', `hoverdistance: 5`: spikes to the nearest point even where no label shows",
+    props: {
+      data: markers(lineData),
+      layout: layout({ hovermode: 'closest', hoverdistance: 5, xaxis: { spikesnap: 'data' }, yaxis: { spikesnap: 'data', spikemode: 'across' } }),
+    },
+  },
+  {
+    id: 'spikes-bars',
+    title: 'spikes on grouped bars',
+    note: "'x' mode: the x spike sits at the group position, not the bar center",
+    props: { data: barData, layout: layout({ hovermode: 'x', xaxis: { showspikes: true }, yaxis: { showspikes: true } }) },
+  },
+  {
     id: 'edges',
     title: 'labels at the plot edges',
     note: "'x' mode, long names: labels flip to the left near the right edge",
