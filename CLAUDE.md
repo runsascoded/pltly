@@ -63,8 +63,10 @@ src/
 │   ├── dash.ts          # line.dash → stroke-dasharray (plotly dashStyle)
 │   ├── schema.ts        # Supported plotly-subset attributes; UnsupportedFeatureError
 │   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port)
+│   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes → plot area
+│   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge
 │   ├── measure.ts       # Canvas text measurement (injected into layoutScene)
-│   ├── scene.ts         # layoutScene: data + layout → Scene (pure)
+│   ├── scene.ts         # layoutScene: data + layout → Scene (pure; category axes, automargin passes, title)
 │   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
 │   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene

@@ -467,3 +467,133 @@ Sizes:
 [`HoverLayer.tsx`]: ../src/svg/HoverLayer.tsx
 [`svg-hover-parity.spec.ts`]: ../e2e/svg-hover-parity.spec.ts
 [`svg-hover-dismiss.spec.ts`]: ../e2e/svg-hover-dismiss.spec.ts
+
+## Phase 1 progress: category axes, tick angles, automargin, title (slice 4)
+
+*(2026-09-25, branch `svg`.)* What household-vehicles' chart (the first migration; `Explorer.tsx`) needed to render strict under `<Plot backend="svg">`: category axes, rotated tick labels, axis `automargin` combined with the legend's push, and `layout.title`.
+
+### What landed
+
+- **Category axes**:
+  - plotly's autotype (`axis_autotype.ts`, `autotypenumbers: 'convert types'`): twice as many distinct dates → date, twice as many distinct text values → category (the old code threw on anything non-numeric, non-date);
+  - categories numbered first-seen over the `visible: true` traces in trace order (`setCategoryIndex` via `makeCalcdata` in `doCalcdata`; legend-only traces don't register), `categoryorder: 'trace'` only (other values are schema errors);
+  - ticks (`ticks.ts`): one per category until they crowd, then every `ceil(rough)`-th, with `nt = length / bigFont(tickfont.size)` (`prepTicks` / `autoTicks` category branches), never outside the list, labels via `formatCategory`; explicit ranges by name or position;
+  - bars: the sieve's `minDiff` is 1 and no forced min-dtick on category position axes (`sieve.ts`, `axes.ts#minDtick`); category axes get no `tozero` or zeroline;
+  - hover: `hoverLabelText` / event `x` / `%{x}` give the category name (the `'x unified'` header too), spikes at the category.
+- **Tick labels** ([`axisLabels.ts`]): `makeLabelFns` for outside labels on the bottom (x) / left (y), for any `tickangle` (modHalf'd into (−180, 180]):
+  - `positionLabels`' `translate · rotate(angle, x, y − size/2) · translate(0, anchorHeight)`, `anchorFn` (start/end by sign, middle at 0/180 for x; middle at ±90 for y), `heightFn` for multi-line labels, and the ±90° `ff`/`xQ` shifts, which key off the `tickangle` *attribute* (so an auto 90° doesn't get them, exactly as in plotly);
+  - automatic rotation (`fixLabelOverlaps`, x axes with `tickangle: 'auto'`): the first `autotickangles` entry (default `[0, 30, 90]`) whose cosine fits `spacing / √(spacing² + (1.25·size·lines)²)`, applied only if neighbouring unrotated boxes (+2px) intersect; plotly's float angle is kept (`29.999999999999996`);
+  - `ticklabeloverflow: 'hide past div'` (non-category axes): labels whose box leaves the figure are hidden, re-checked after rotation. A hidden label measures 0 wide in the overlap check (plotly measures its `display: none` clone);
+  - label boxes are the text box (advance width × font ascent + descent per line) through the label's rotation, axis-aligned. A probe confirmed that's Chrome's `getBoundingClientRect` for rotated SVG text (0.006px).
+- **Axis `automargin: true`** (bottom x / left y): `drawOne`'s push. `_depth` is the label union's reach past the plot edge (or the outside tick length), plus `approxTitleDepth` with a title. The x axis also pushes `l`/`r` by the labels' overhang past the plot's ends (a −45° first label hanging left), the y axis `t`/`b`.
+  - **Margins now run plotly's pass sequence** (`scene.ts#layoutPasses`, extracting `_doPlot` + `doAutoMargin`): each pass lays out the legend against the current margins (`marginPushers`, repeated once if they moved by >1px), autoranges, draws the axes, and pushes. If the final `doAutoMargin` moves the margins by >1px, everything is redrawn with them, at most `3 × (1 + #pushers)` times. The axes' pushes from the previous pass count in the next `marginPushers`, and an automargin redraw keeps a 90° auto angle instead of re-checking (plotly's guard against redraw loops).
+  - The margin solve itself moved from `legend.ts` to [`margins.ts`] (`autoMargin` + `doAutoMargin` over any number of pushes, `xl`/`xr`/`yt`/`yb` edges).
+  - The drawn plot area is the last pass's. plotly's `_size` can hold a ≤1px newer value nothing was drawn with, so the scene harness now reads the plot area from the axes' `_offset`/`_length`. No fixture here hits that case (checked on every plotly div of `svg.html`).
+- **Axis titles move off overlapping labels** (`Titles.draw`'s `scootTitle`: +2px pad, at most to the figure edge). Before this slice the nudge wasn't modeled. With rotated labels and automargin it matters, since the push only reserves `approxTitleDepth` below the labels.
+- **`layout.title`** (`drawMainTitle`): `text` (with `<br>` → `<tspan>`s), `font` (default: layout font at `round(1.4 × size)`), `x`/`y` (default 0.5 / `'auto'`, the middle of the top margin), `xanchor`/`yanchor` incl. `'auto'` (`anchor_utils.ts`), `xref`/`yref`, `pad`, the text's `dy` (0 / 0.35em / 0.7em). A bare-string title works too. `title.automargin: true` throws (needs `_reservedMargin` for container-referenced titles, and hhvs doesn't use it). Other pseudo-HTML in the text throws.
+- **Text measurement**: canvas `textRendering: 'geometricPrecision'`. The default (`'auto'`) doesn't kern small Arial text while SVG does, so hover name boxes on hhvs' per-capita view were up to 0.87px too wide; now within ~0.01px of `getBoundingClientRect`.
+- **`<Plot backend="svg">` fills the container's height**: hhvs's `style={{ width: '100%', height: 540 }}` sized the wrapper but `<SvgPlot>` fell back to 450px. Like the plotly backend's graph div, it now takes `height: 100%`.
+- Schema: `type: 'category'`, `categoryorder: 'trace'`, `tickangle`, `autotickangles`, `automargin: true|false`, `layout.title.*`. `config: { displayModeBar, responsive }` were already no-ops.
+
+### Fixtures
+
+- **hhvs** ([`hhvs-fixtures.ts`]): Explorer's traces and layout for `pct`, `count` and `pcap`, over 30 NJ municipalities (names from "Orange" to "Lower Alloways Creek Township"), deterministic household counts per bucket sorted as Explorer sorts them. Stacked views: five buckets (correction to the brief: `VEHICLE_BUCKETS` is `[0, 1, 2, 3, 4]`, five traces, not six), `'x unified'`, centered horizontal legend at y −0.25. `pcap`: one trace, `'closest'`, `%{x}` in `<extra>`, y title, no legend. All views: `tickangle: -45` + `automargin`, title at 13px, `margin: { t: 40, l: 60, r: 10, b: 110 }`, the light theme's `hoverlabel`.
+  - Scene parity renders the layout `<Plot>` hands plotly (`themedLayout(LIGHT_THEME)` under Explorer's) at 900 × 540.
+  - Hover and interaction parity render Explorer's exact `<Plot>` props (incl. `config` and `style`) in a 900px container. Interaction parity adds `config.doubleClickDelay: 50` (a no-op on the SVG backend), as every interaction fixture does.
+- **Feature fixtures** (scene): category lines (autotype), grouped bars, cross-trace order, numeric-string categories, horizontal stacked bars, crowded categories (thinning) at 0° and auto; explicit angles −45, 90, −90, 30 (multi-line), 270 → −90 (linear), y −45; auto angles 30, 90, none, custom `autotickangles`; labels hidden past the figure edge; automargin x, x + title, x + two-line title, x + auto 90, y + title, + legend below (hhvs shape), + legend right; titles (default, string + font, multi-line, paper-anchored left, top-right container).
+- **Hover** fixtures add category `'x unified'` stacked, `'closest'` with `%{x}`, `'x'` lines + spikes, `'y unified'` horizontal, rotated + automargin, and hhvs × 3. **Interaction** adds `hhvs-pct` and `hhvs-count` (mouse + touch).
+- Review pages: `demo/svg.html` (the last 33 cases, hhvs at the very end), `demo/svg-hover.html` (`?fixture=hhvs-pct` etc.), `demo/svg-interact.html` (`?fixture=hhvs-pct`).
+
+### Parity
+
+Tolerances:
+- **exact**: category order, tick values and labels, label angles and anchors (`text-anchor`), hovered points, label text;
+- **1px**: text-measured geometry: tick label boxes (new comparable: each visible label's transformed anchor + angle + rendered box), hover labels, legend;
+- **0.5px**: everything else, which here includes the automargin-resolved plot area and the title positions.
+
+Label anchors are compared as the text's transformed anchor point (plotly: the `<text>`'s `transform` matrix applied to its `x`/`y`).
+
+| plotly build | parity specs (tick + scene + hover + interaction + dismiss) | new scene configs, worst: pixel / label box | hhvs views: scene / hover label |
+|---|---|---|---|
+| **hhvs's own build** (`runsascoded/plotly.js#4b74cad1`, installed `3.3.1-dist.f302eb6`; `~/c/hccs/household-vehicles/www/node_modules/plotly.js/lib/index-basic.js`; probe `3.3.1`, asserted via `PLOTLY_EXPECT_VERSION`) | 341 passed, 1 failed: the touch `shadow-fade` flake (see below) | 0.014px / 0.047px | 0.000px (legend 0.025px, label boxes 0.029px) / ≤0.164px (`pcap`), 0.000px (`pct`, `count`) |
+| path's fork build (`#cf90c76`, probe `3.3.1`) | **342/342** | 0.014px / 0.047px | same as above |
+| stock 2.35.3 (probe `2.35.3`) | full e2e: 362 passed, 6 failed; the re-run of those 6 passes (19/19 incl. the new stock-only entries) | 0.014px / 0.047px | 0.000px / ≤0.164px; 5 accepted legend hit-rect diffs each on `pct`/`count` |
+
+Worst cases across builds:
+- Plot area, axes, bars, legend geometry of every automargin config: **0.000px**. The automargin-resolved plot area matched exactly on every fixture, because the margins round to whole pixels and the pushes agree to hundredths of a pixel.
+- Label boxes (rotated text boxes from canvas measurement): ≤ **0.047px** (`tickangle 90`).
+- Axis titles (now nudged off labels, so text-measured): ≤ **0.014px** on the new configs. The pre-existing `multi-line titles` config moved from 0.000 to **0.221px**: its y title is nudged by label-box overlap, which is now modeled.
+- Hover labels: ≤ **0.188px** on the new fixtures (`category-closest-template`), 0.164px on `hhvs-pcap` (was 0.869px before the `geometricPrecision` fix); the pre-existing worst, 0.262px (`hoverlabel-styled`, Georgia), is unchanged.
+
+Stock-only expected diffs, added (the fork wins, as before):
+- the horizontal-legend hit-rect width on `automargin + legend below`, `hhvs pct`, `hhvs count`;
+- the unified-box background on `category-hbars-y-unified`;
+- background + stacked row order on `category-x-unified-stack` and `category-rotated-automargin`.
+
+hhvs's views need none on stock: `pct`/`count` set `hoverlabel.bgcolor` and show their legend.
+
+Also on stock: 2.35.3 hides overflowing labels with `opacity: 0` rather than the fork's `display: none` (the harness accepts both). Unlike the fork, it doesn't treat them as zero-width, which no config here distinguishes.
+
+**Flake (pre-existing)**: touch interaction parity occasionally fails at `tap B` (an extra `null, B` in the SVG log). It failed in 2 of 3 full runs here, and 1 of 42 in a `--repeat-each=3` of the touch suite. The pre-slice commit (`20534dd`, in a temporary worktree) shows the same failure shape, 1 of 72 under `--repeat-each=6`, so it isn't from this slice. It's likely Chrome's synthesized `dblclick` on taps; the spec already spaces taps 450ms apart.
+
+Other results:
+- vitest 279 passed (24 new: 4 category ticks, 12 `axisLabels`, 3 `margins`, 5 scene; plus 3 new schema rejections folded into an existing test).
+- `pnpm build` clean; `tsc -p demo` shows only the known `main.tsx` declaration error.
+- The plotly backend wasn't touched, so `fade-linked-atomic` wasn't re-run under `--repeat-each=30`; it's green in the full stock run.
+
+### Negative controls
+
+Each was applied, the listed specs run against hhvs's build, then reverted (`git checkout`):
+
+| Perturbation | Result |
+|---|---|
+| Category order reversed (indices and names) | 25/26 category / angle / automargin / hhvs configs fail; the one pass is `tickangle 270 → -90 (linear)`, a linear axis (expected) |
+| Rotation about the anchor `(x, y)` instead of `(x, y − size/2)` | 16/17 angle / automargin / hhvs configs fail; `automargin y` (unrotated y labels) passes (expected) |
+| Automargin measures labels unrotated | 9/10 automargin + hhvs configs fail; `automargin y` passes (expected: unrotated labels) |
+| Main title 2px lower | 8/9 fail: the 5 title configs and the 3 hhvs views; an untitled control config passes |
+| Category thinning off by one (`ceil(rough) + 1` when crowded) | 3/14 fail: both crowded configs and `auto angle 90` (40 categories). The other 11 (hhvs included: 30 categories at 830px aren't crowded) pass, as expected |
+| Hover `c2d` returns the category index, not the name | 8/8 category + hhvs hover fixtures fail (`points[k].x`) |
+| Auto-angle threshold halved (`|cos| < maxCos / 2`) | 4/7 fail (the 30° and custom-angle configs, automargin x); the crowded ones still land on 90° and pass (expected) |
+
+The runs used `--trace off`. With tracing on, a failing scene-parity case spent ~30s saving a trace of the shared 89-plot page, which was the "hangs to the 30s timeout" quirk noted in slice 2; the first control above took 23 minutes that way.
+
+### What was extracted
+
+| Source (fork `src/`) | Functions | → ours |
+|---|---|---|
+| `plots/cartesian/axis_autotype.ts`, `type_defaults.ts` | `autoType` (`moreDates`, `category`, `linearOK`, sampling), `getFirstNonEmptyTrace`; `lib#cleanNumber` | `scene.ts#autoType` |
+| `plots/cartesian/set_convert.ts`, `plots.ts#doCalcdata` | `setCategoryIndex` / `makeCalcdata` registration, `getRangePosition` | `scene.ts#registerCategories`, `resolveRange` |
+| `plots/cartesian/axes.ts` | `prepTicks` / `autoTicks` / `autoTickRound` category branches, `tickFirst` / `calcTicks` clamping, `formatCategory` | `ticks.ts` |
+| `traces/bar/sieve.ts`, `axes.ts#minDtick` | category `minDiff`, no min-dtick | `bars.ts` |
+| `plots/cartesian/axes.ts` | `makeLabelFns` (x bottom / y left), `drawLabels`' `positionLabels`, `fixLabelOverlaps`, `_adjustTickLabelsOverflow`, the automargin-redraw 90° guard, `calcLabelLevelBbox`, `drawOne`'s automargin push, `approxTitleDepth`, `getPxPosition` | `axisLabels.ts`, `scene.ts#axisScene` |
+| `components/titles/index.ts` | `scootTitle` | `axisLabels.ts#titleScoot` |
+| `plots/plots.ts`, `plot_api/plot_api.ts#_doPlot` | `autoMargin` (multi-push), `doAutoMargin`, `didMarginChange`; the marginPushers → drawAxes → final `doAutoMargin` → redraw loop, `maxNumberOfRedraws` | `margins.ts`, `scene.ts#layoutPasses` |
+| `plot_api/subroutines.ts`, `plots.ts#supplyLayoutGlobalDefaults`, `lib/anchor_utils.ts` | `drawMainTitle`, `getMainTitleX/Y/Dy/TextAnchor`, title defaults | `scene.ts#mainTitle` |
+| `lib/coerce.ts`, `lib/index.ts` | `angle` coercion (`modHalf`), `bBoxIntersect` | `scene.ts`, `axisLabels.ts` |
+
+Sizes:
+- Code lines (excl. blanks/comments): `axisLabels.ts` ~230, `margins.ts` ~85 (mostly moved from `legend.ts`), `scene.ts` +~250 (autotype, categories, the pass loop, `mainTitle`), `ticks.ts` +~25.
+- `pltly/svg` bundled (esbuild 0.21, minified, React external): **102.9 KB min / 39.5 KB gz** (was 93.6 / 35.9).
+
+### hhvs readiness
+
+**All three of household-vehicles' views render strict under `<Plot backend="svg">`, with no `UnsupportedFeatureError`.** That's Explorer's exact props: `config: { displayModeBar: false, responsive: true }`, `style: { width: '100%', height: 540 }`, the theme `hoverlabel`, `hovermode` `'x unified'` / `'closest'` by view, `showlegend` by view. They're at structured parity with hhvs's own plotly build in the scene, hover and interaction harnesses.
+
+What a hhvs migration would still hit or should check:
+- **Bump its `pltly` pin**: hhvs pins a pltly tarball (`9238442…`) that predates the SVG backend.
+- **plotly stays in the bundle** while `App.tsx`'s `<PlotlyProvider loader={() => import('plotly.js/lib/index-basic.js')}>` remains. Drop it once the chart flips: the SVG backend doesn't need a loader.
+- **Dark mode**: not exercised here. Same code paths, with `DARK_THEME`'s `rgba` `annBg`.
+- **Other data subsets are unverified**: fewer or crowded bars, e.g. `level: 'state'` (~52 names), or narrow/mobile widths where the −45° labels plus automargin can hit plotly's `minreducedheight` / `maxSpace` clamps. The algorithms are the same ones exercised here, but no fixture covers those subsets.
+- **Pixel-level review is still manual**: scrns before/after, per the acceptance posture.
+
+### Scope flags
+
+- Outside labels on the default sides only: `side: 'top'/'right'`, `ticklabelposition`, `ticklabelshift`/`standoff`, `ticklabeloverflow`, `ticklabelstep`, `tickson: 'boundaries'`, `title.standoff`, `automargin` strings (`'left+right'` etc.) and `mirror` are all unsupported (schema errors).
+- `categoryorder` other than `'trace'`, `categoryarray`, multicategory: unsupported. Explicit `type: 'category'` over numbers keeps plotly's semantics (categories are the strings).
+- `title.automargin`, `title.subtitle`, and pseudo-HTML in titles beyond `<br>`: unsupported.
+- Stock 2.35.3 hides overflowing labels with `opacity: 0`, and they then still count toward overlap and automargin (not modeled; the fork's `display: none` is).
+- The keep-90° rule is exercised (`automargin x + auto angle 90`), but no fixture distinguishes it from re-checking.
+
+[`axisLabels.ts`]: ../src/svg/axisLabels.ts
+[`margins.ts`]: ../src/svg/margins.ts
+[`hhvs-fixtures.ts`]: ../demo/src/hhvs-fixtures.ts
