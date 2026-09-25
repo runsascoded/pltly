@@ -1,0 +1,216 @@
+// Fixtures for the hover-parity page (`svg-hover.tsx`) and spec (`e2e/svg-hover-parity.spec.ts`):
+// `<Plot>` props rendered by both backends, then hovered at the same positions.
+import type { PlotProps } from 'pltly/react'
+import { x, lineData, shadowData, multiData, barData, baseLayout } from './fixtures'
+
+export interface HoverFixture {
+  id: string
+  title: string
+  note: string
+  props: Omit<PlotProps, 'backend' | 'onHover' | 'onUnhover'>
+}
+
+const layout = (extra: Record<string, unknown> = {}) => ({
+  height: 300,
+  margin: { l: 50, r: 20, t: 20, b: 40 },
+  showlegend: false,
+  ...extra,
+})
+
+const months = ['2024-01-01', '2024-02-01', '2024-03-01', '2024-04-01', '2024-05-01', '2024-06-01', '2024-07-01', '2024-08-01']
+const days = Array.from({ length: 12 }, (_, i) => `2024-03-${String(i + 1).padStart(2, '0')}`)
+const big = [12500, 18200, 9400, 22100, 30400, 27800, 16600, 21000]
+const markers = (d: typeof lineData) => d.map(t => ({ ...t, mode: 'lines+markers' }))
+const hbarData = [
+  { type: 'bar', orientation: 'h', name: 'Harmonized', y: [1, 2, 3, 4, 5], x: [30, 12, 22, 8, 17], marker: { color: '#1f77b4' } },
+  { type: 'bar', orientation: 'h', name: 'Raw', y: [1, 2, 3, 4, 5], x: [25, 15, 20, 11, 9], marker: { color: '#ff7f0e' } },
+]
+
+export const HOVER_FIXTURES: HoverFixture[] = [
+  { id: 'x-unified-lines', title: "'x unified', lines", note: 'unified box: x header, one row per trace', props: { data: lineData, layout: layout({ hovermode: 'x unified' }) } },
+  { id: 'x-unified-markers', title: "'x unified', lines+markers", note: 'marker symbols in rows', props: { data: markers(lineData), layout: layout({ hovermode: 'x unified' }) } },
+  { id: 'x-lines', title: "'x', lines", note: 'per-trace labels + common x label; overlap avoidance', props: { data: lineData, layout: layout({ hovermode: 'x' }) } },
+  { id: 'x-close-traces', title: "'x', close traces", note: 'labels pushed apart (hoverAvoidOverlaps)', props: { data: [0, 1, 2, 3, 4].map(k => ({ type: 'scatter', mode: 'lines', name: `T${k}`, x, y: x.map(v => v + k * 0.15) })), layout: layout({ hovermode: 'x' }) } },
+  { id: 'closest-lines', title: "'closest', lines", note: 'default hovermode', props: { data: lineData, layout: layout() } },
+  { id: 'closest-markers', title: "'closest', markers", note: 'marker radius in the distance', props: { data: lineData.map(t => ({ ...t, mode: 'markers', marker: { size: 10 } })), layout: layout({ hovermode: 'closest' }) } },
+  { id: 'x-unified-bars-group', title: "'x unified', grouped bars", note: 'bars win: box beside the group', props: { data: barData, layout: layout({ hovermode: 'x unified' }) } },
+  { id: 'x-unified-bars-stack', title: "'x unified', stacked bars", note: 'default traceorder reversed', props: { data: barData, layout: layout({ hovermode: 'x unified', barmode: 'stack' }) } },
+  { id: 'x-bars-group', title: "'x', grouped bars", note: 'labels at the group extent', props: { data: barData, layout: layout({ hovermode: 'x' }) } },
+  { id: 'closest-bars', title: "'closest', grouped bars", note: 'one bar', props: { data: barData, layout: layout({ hovermode: 'closest' }) } },
+  { id: 'y-unified-hbars', title: "'y unified', horizontal bars", note: 'HarmonizationPage shape', props: { data: hbarData, layout: layout({ hovermode: 'y unified' }) } },
+  { id: 'y-unified-hbars-stack', title: "'y unified', stacked horizontal bars", note: '', props: { data: hbarData, layout: layout({ hovermode: 'y unified', barmode: 'stack' }) } },
+  {
+    id: 'x-unified-relative-line',
+    title: "'x unified', relative bars + line",
+    note: 'path RidesPlot shape: bars last in the box',
+    props: {
+      data: [
+        { type: 'bar', name: 'Up', x, y: x.map(v => (v % 3) + 2) },
+        { type: 'bar', name: 'Down', x, y: x.map(v => -((v % 4) + 1)) },
+        { type: 'scatter', mode: 'lines', name: 'Net', x, y: x.map(v => (v % 3) + 2 - ((v % 4) + 1)), line: { color: '#333' } },
+      ],
+      layout: layout({ hovermode: 'x unified', barmode: 'relative' }),
+    },
+  },
+  { id: 'date-x-unified', title: "'x unified', daily date axis", note: 'header is the date hover text', props: { data: lineData.map(t => ({ ...t, x: days, y: [...t.y, 6, 7] })), layout: layout({ hovermode: 'x unified', xaxis: { type: 'date' } }) } },
+  {
+    id: 'date-monthly-bars',
+    title: "'x unified', monthly stacked bars, hoverformat",
+    note: 'ctbk shape: `xaxis.hoverformat: %b %Y`, ms `width`',
+    props: {
+      data: [
+        { type: 'bar', name: 'Member', x: months, y: big, width: 20 * 86400000 },
+        { type: 'bar', name: 'Casual', x: months, y: big.map(v => v / 3), width: 20 * 86400000 },
+      ],
+      layout: layout({ hovermode: 'x unified', barmode: 'stack', xaxis: { type: 'date', hoverformat: '%b %Y' } }),
+    },
+  },
+  {
+    id: 'template-y-fmt',
+    title: 'hovertemplate `%{y:,.0f}`',
+    note: '`<extra></extra>` hides the name',
+    props: { data: [{ type: 'scatter', mode: 'lines+markers', name: 'Rides', x: months, y: big, hovertemplate: '%{y:,.0f} rides<extra></extra>' }], layout: layout({ hovermode: 'x unified', xaxis: { type: 'date' } }) },
+  },
+  {
+    id: 'template-customdata',
+    title: 'hovertemplate customdata / fullData.name',
+    note: "'x' mode: `%{customdata[0]}`, `%{customdata[1]:.1%}`, `%{fullData.name}`, `<br>`",
+    props: {
+      data: [
+        { type: 'scatter', mode: 'lines+markers', name: 'Entries', x, y: x.map(v => v * 3), customdata: x.map(v => [`st${v}`, v / 20]), hovertemplate: '%{fullData.name}: %{y}<br>%{customdata[0]} (%{customdata[1]:.1%})<extra></extra>' },
+        { type: 'scatter', mode: 'lines+markers', name: 'Exits', x, y: x.map(v => v * 2 + 4), customdata: x.map(v => [`st${v}`, v / 40]), hovertemplate: '%{customdata[0]}: %{y:.1f}<extra>%{fullData.name}</extra>' },
+      ],
+      layout: layout({ hovermode: 'x' }),
+    },
+  },
+  {
+    id: 'template-date',
+    title: 'hovertemplate date format',
+    note: '`%{x|%b %d, %Y}` in a unified box',
+    props: { data: lineData.slice(0, 2).map(t => ({ ...t, x: days.slice(0, 10), hovertemplate: '%{x|%b %d, %Y}: %{y:.2f}' })), layout: layout({ hovermode: 'x unified', xaxis: { type: 'date' } }) },
+  },
+  {
+    id: 'hoverformat-axes',
+    title: 'axis hoverformat',
+    note: "'x' mode: `yaxis.hoverformat: .3f`, `xaxis.hoverformat: .1f`",
+    props: { data: lineData, layout: layout({ hovermode: 'x', xaxis: { hoverformat: '.1f' }, yaxis: { hoverformat: '.3f' } }) },
+  },
+  {
+    id: 'tickformat-pct',
+    title: 'tickformat without hoverformat',
+    note: "hover uses `.0%`; trace `yhoverformat` overrides it on B",
+    props: {
+      data: [
+        { type: 'scatter', mode: 'lines', name: 'A', x, y: x.map(v => v / 13) },
+        { type: 'scatter', mode: 'lines', name: 'B', x, y: x.map(v => v / 17), yhoverformat: '.2%' },
+      ],
+      layout: layout({ hovermode: 'x unified', yaxis: { tickformat: '.0%' } }),
+    },
+  },
+  {
+    id: 'skip-shadows',
+    title: "hoverinfo: 'skip' shadows",
+    note: 'shadow traces never hover (unified)',
+    props: { data: shadowData.map(t => t.showlegend === false ? { ...t, hoverinfo: 'skip' } : t), layout: layout({ hovermode: 'x unified' }) },
+  },
+  {
+    id: 'hoverinfo-flags',
+    title: 'hoverinfo flags',
+    note: "'x' mode: `y+name`, `x+y` (no name), `none` (no label, still hovered)",
+    props: {
+      data: [
+        { ...lineData[0], hoverinfo: 'y+name' },
+        { ...lineData[1], hoverinfo: 'x+y' },
+        { ...lineData[2], hoverinfo: 'none' },
+      ],
+      layout: layout({ hovermode: 'x' }),
+    },
+  },
+  {
+    id: 'hover-text',
+    title: 'text / hovertext',
+    note: "'closest': per-point `text`, and `hovertext` overriding it",
+    props: {
+      data: [
+        { ...lineData[0], mode: 'lines+markers', text: x.map(v => `pt ${v}`) },
+        { ...lineData[1], mode: 'lines+markers', text: x.map(v => `t${v}`), hovertext: x.map(v => `ht ${v}`) },
+      ],
+      layout: layout({ hovermode: 'closest' }),
+    },
+  },
+  {
+    id: 'hoverlabel-styled',
+    title: 'hoverlabel styling',
+    note: "'x' mode: layout bgcolor/bordercolor/font, trace `align: 'right'`, `namelength: 4`",
+    props: {
+      data: [
+        { ...lineData[0], name: 'Alpha channel', hoverlabel: { align: 'right' } },
+        { ...lineData[1], name: 'Bravo station', hoverlabel: { namelength: 4, font: { size: 15 } } },
+      ],
+      layout: layout({ hovermode: 'x', hoverlabel: { bgcolor: '#ffffe0', bordercolor: '#888', font: { family: 'Georgia, serif', size: 12, color: '#222' } } }),
+    },
+  },
+  {
+    id: 'hoverlabel-unified-styled',
+    title: 'unified hoverlabel styling',
+    note: 'bgcolor + font; long names truncated at 15',
+    props: {
+      data: [
+        { ...lineData[0], name: 'A very long trace name indeed' },
+        { ...lineData[1], name: 'Short' },
+      ],
+      layout: layout({ hovermode: 'x unified', hoverlabel: { bgcolor: '#eef', font: { size: 11, color: '#333' } } }),
+    },
+  },
+  {
+    id: 'spikes-toaxis-across',
+    title: "spikes `toaxis+across`",
+    note: "crashes YtdDeaths: 'x' hover, both axes' spikes",
+    props: {
+      data: lineData,
+      layout: layout({ hovermode: 'x', xaxis: { showspikes: true, spikemode: 'toaxis+across' }, yaxis: { showspikes: true, spikemode: 'toaxis+across' } }),
+    },
+  },
+  {
+    id: 'spikes-styled',
+    title: 'spikes: marker, cursor snap, color/dash/thickness',
+    note: "'closest': x `marker+toaxis`, `spikesnap: cursor`; y `spikecolor`, `longdash`, thickness 2",
+    props: {
+      data: markers(lineData),
+      layout: layout({ hovermode: 'closest', xaxis: { spikemode: 'marker+toaxis', spikesnap: 'cursor' }, yaxis: { showspikes: true, spikecolor: '#d62728', spikedash: 'longdash', spikethickness: 2 } }),
+    },
+  },
+  {
+    id: 'edges',
+    title: 'labels at the plot edges',
+    note: "'x' mode, long names: labels flip to the left near the right edge",
+    props: { data: lineData.map((t, k) => ({ ...t, name: ['Northbound total', 'Southbound total', 'Both directions'][k] })), layout: layout({ hovermode: 'x', margin: { l: 30, r: 5, t: 5, b: 30 } }) },
+  },
+  { id: 'legend-grouped', title: 'unified, legendgroups', note: 'rows grouped by legendgroup (7px gaps)', props: { data: multiData, layout: layout({ hovermode: 'x unified' }) } },
+  {
+    id: 'legend-fade',
+    title: 'pinned trace (fade)',
+    note: "`soloTrace: 'A'`: faded traces still hover; their row symbols fade",
+    props: { data: lineData, layout: layout({ hovermode: 'x unified' }), soloTrace: 'A' },
+  },
+  {
+    id: 'legend-hide',
+    title: "pinned trace (soloMode: 'hide')",
+    note: "`soloTrace: 'B'`: hidden traces don't hover",
+    props: { data: lineData, layout: layout({ hovermode: 'x unified' }), soloTrace: 'B', soloMode: 'hide' },
+  },
+  {
+    id: 'legend-fade-x',
+    title: "pinned trace (fade, 'x' mode, activeStyle)",
+    note: "`soloTrace: 'C'`, active line width 5",
+    props: { data: lineData, layout: layout({ hovermode: 'x' }), soloTrace: 'C', activeStyle: () => ({ line: { width: 5 } }) },
+  },
+  {
+    id: 'gaps',
+    title: 'gaps',
+    note: "'x unified' over `null` values",
+    props: { data: [{ type: 'scatter', mode: 'lines+markers', name: 'G', x, y: [1, 3, null, 4, 6, null, null, 5, 7, 8] }, lineData[2]], layout: layout({ hovermode: 'x unified' }) },
+  },
+  { id: 'hovermode-false', title: 'hovermode: false', note: 'nothing hovers', props: { data: lineData, layout: layout({ hovermode: false }) } },
+  { id: 'dismiss', title: 'dismissal (default-fade)', note: "`scroll-hover-dismiss`'s plot: tap shows, drag / tap-off clears", props: { data: lineData, layout: baseLayout } },
+]

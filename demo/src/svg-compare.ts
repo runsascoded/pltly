@@ -99,7 +99,7 @@ export function normColor(c: string | null | undefined): string {
 }
 
 const px = (s: string | null | undefined) => s ? parseFloat(s) : 0
-const dashNums = (s: string | null | undefined) => !s || s === 'none' ? [] : s.split(/[\s,]+/).filter(Boolean).map(parseFloat)
+export const dashNums = (s: string | null | undefined) => !s || s === 'none' ? [] : s.split(/[\s,]+/).filter(Boolean).map(parseFloat)
 
 // ---------------------------------------------------------------------------
 // Ours
@@ -181,7 +181,7 @@ export function fromScene(scene: Scene): Comparable {
 
 const TRANSLATE_RE = /translate\(\s*([-\d.e]+)[\s,]*([-\d.e]+)?\s*\)/g
 /** Sum of all `translate(...)`s in an element's `transform` (plotly chains e.g. a multi-line shift). */
-function translateOf(el: Element | null): Pt {
+export function translateOf(el: Element | null): Pt {
   let x = 0
   let y = 0
   for (const m of (el?.getAttribute('transform') ?? '').matchAll(TRANSLATE_RE)) {
@@ -192,7 +192,7 @@ function translateOf(el: Element | null): Pt {
 }
 
 /** plotly styles translucent fills as `fill: rgb(...)` + `fill-opacity`; fold them into one color. */
-function fillOf(el: SVGElement): string {
+export function fillOf(el: SVGElement): string {
   const c = normColor(el.style.fill)
   const op = el.style.fillOpacity
   if (!op || +op === 1) return c
@@ -232,7 +232,7 @@ function polyline(d: string): Pt[] {
 
 const BAR_RE = /^M([-\d.e]+),([-\d.e]+)V([-\d.e]+)H([-\d.e]+)V([-\d.e]+)Z$/
 
-function lines(text: Element): string[] {
+export function lines(text: Element): string[] {
   const tspans = text.querySelectorAll('tspan.line')
   return tspans.length ? Array.from(tspans, t => t.textContent ?? '') : [text.textContent ?? '']
 }

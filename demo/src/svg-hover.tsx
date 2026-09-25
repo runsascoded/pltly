@@ -1,0 +1,142 @@
+// Backend hover parity: the same `<Plot>` props rendered by the plotly backend and by
+// `<Plot backend="svg">`. With `?fixture=<id>&backend=<plotly|svg>` only that plot renders (what
+// `e2e/svg-hover-parity.spec.ts` drives); otherwise every fixture renders side by side for hovering
+// by hand. Exposes `window.hoverSnapshot(id, backend)`, `window.hoverTargets(id)` (plotly side) and
+// `window.hoverLogs` (`onHover` / `onUnhover` calls per `<id>:<backend>`).
+import { useCallback, useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { Plot, PlotlyProvider } from 'pltly/react'
+import { HOVER_FIXTURES, type HoverFixture } from './hover-configs'
+import { hoverFromPlotly, hoverFromSvg, type HoverC } from './hover-compare'
+import type { Pt } from './svg-compare'
+
+type Backend = 'plotly' | 'svg'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const loadPlotly = () => import('plotly-under-test' as string).then((m: any) => m.default ?? m)
+
+export interface EventPointC { curveNumber: number, pointNumber: number, x: unknown, y: unknown, customdata?: unknown }
+export interface HoverLogEntry { type: 'hover' | 'unhover', points: EventPointC[] }
+export interface HoverSnapshot {
+  /** Currently hovered points, as the events report them (`onHover` since the last `onUnhover`). */
+  points: EventPointC[]
+  hover: HoverC
+}
+
+declare global {
+  interface Window {
+    hoverLogs: Record<string, HoverLogEntry[]>
+    hoverSnapshot: (id: string, backend: Backend) => HoverSnapshot
+    /** Plot-area-relative pixel positions of trace 0's first points and the midpoints between them. */
+    hoverTargets: (id: string) => { points: Pt[], plot: { width: number, height: number } }
+    /** Number of hover elements drawn (labels, spikes). */
+    hoverParts: (id: string, backend: Backend) => number
+    plotlyVersion?: string
+  }
+}
+window.hoverLogs = {}
+const current: Record<string, EventPointC[]> = {}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const pointsOf = (e: any): EventPointC[] => (e.points ?? []).map((p: any) => {
+  const out: EventPointC = { curveNumber: p.curveNumber, pointNumber: p.pointNumber, x: p.x, y: p.y }
+  if (p.customdata !== undefined) out.customdata = p.customdata
+  return out
+})
+
+const rootOf = (id: string, backend: Backend) => {
+  const root = document.querySelector(`[data-plot="${id}"][data-backend="${backend}"]`)
+  if (!root) throw new Error(`no plot ${id}/${backend}`)
+  return root
+}
+
+window.hoverSnapshot = (id, backend) => {
+  const root = rootOf(id, backend)
+  return {
+    points: current[`${id}:${backend}`] ?? [],
+    hover: backend === 'plotly' ? hoverFromPlotly(root.querySelector('.js-plotly-plot')) : hoverFromSvg(root),
+  }
+}
+
+window.hoverParts = (id, backend) => {
+  const root = rootOf(id, backend)
+  return root.querySelectorAll(backend === 'plotly' ? '.hoverlayer > *' : '.pltly-hover > *').length
+}
+
+window.hoverTargets = id => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const gd = rootOf(id, 'plotly').querySelector('.js-plotly-plot') as any
+  const fl = gd._fullLayout
+  const xa = fl.xaxis
+  const ya = fl.yaxis
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cd = (gd.calcdata as any[][]).find(c => c[0].trace.visible === true)!
+  const trace = cd[0].trace
+  const isH = trace.type === 'bar' && trace.orientation === 'h'
+  const pts: Pt[] = cd
+    .filter(di => typeof di.x === 'number' && typeof di.y === 'number')
+    .slice(0, 6)
+    .map(di => trace.type === 'bar'
+      ? (isH ? [xa.c2p(di.x) / 2, ya.c2p(di.p)] : [xa.c2p(di.p), (ya.c2p(di.y) + ya._length) / 2])
+      : [xa.c2p(di.x), ya.c2p(di.y)])
+  const mids: Pt[] = pts.slice(1).map((p, i) => [(p[0] + pts[i][0]) / 2, (p[1] + pts[i][1]) / 2])
+  return { points: [...pts, ...mids], plot: { width: xa._length, height: ya._length } }
+}
+
+function Panel({ fx, backend }: { fx: HoverFixture, backend: Backend }) {
+  const key = `${fx.id}:${backend}`
+  const [last, setLast] = useState<string>('')
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const onHover = useCallback((e: any) => {
+    const points = pointsOf(e)
+    ;(window.hoverLogs[key] ??= []).push({ type: 'hover', points })
+    current[key] = points
+    setLast(points.map(p => `${p.curveNumber}:${p.pointNumber}`).join(' '))
+  }, [key])
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const onUnhover = useCallback((e: any) => {
+    ;(window.hoverLogs[key] ??= []).push({ type: 'unhover', points: pointsOf(e) })
+    current[key] = []
+    setLast('')
+  }, [key])
+  return (
+    <div className="panel">
+      <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend="svg"'}</div>
+      <div data-plot={fx.id} data-backend={backend} style={{ width: 600 }}>
+        <Plot {...fx.props} backend={backend} onHover={onHover} onUnhover={onUnhover} />
+      </div>
+      <div className="log">onHover: {last || '—'}</div>
+    </div>
+  )
+}
+
+function App() {
+  const params = new URLSearchParams(location.search)
+  const only = params.get('fixture')
+  const onlyBackend = params.get('backend') as Backend | null
+  const [version, setVersion] = useState<string | null>(null)
+  useEffect(() => { loadPlotly().then(P => { window.plotlyVersion = P.version; setVersion(P.version) }) }, [])
+  const fixtures = only ? HOVER_FIXTURES.filter(f => f.id === only) : HOVER_FIXTURES
+  const backends: Backend[] = onlyBackend ? [onlyBackend] : ['plotly', 'svg']
+  return (
+    <PlotlyProvider loader={loadPlotly}>
+      <h1>pltly: plotly backend vs <code>backend="svg"</code>, hover labels + spikes</h1>
+      <p className="intro">
+        Each case renders the same <code>&lt;Plot&gt;</code> props twice; hover either side and compare the labels,
+        unified boxes and spikes. Parity is asserted by <code>e2e/svg-hover-parity.spec.ts</code>. Comparing against
+        plotly <strong>{version ?? '…'}</strong> (set <code>PLOTLY_UNDER_TEST</code> to review against the fork).
+      </p>
+      {fixtures.map(fx => (
+        <div className="case" key={fx.id}>
+          <h2>{fx.title} <code style={{ fontWeight: 400, color: '#999' }}>{fx.id}</code></h2>
+          <p>{fx.note}</p>
+          <div className="pair">
+            {backends.map(b => <Panel key={b} fx={fx} backend={b} />)}
+          </div>
+        </div>
+      ))}
+    </PlotlyProvider>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<App />)
