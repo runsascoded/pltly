@@ -515,7 +515,7 @@ Label anchors are compared as the text's transformed anchor point (plotly: the `
 
 | plotly build | parity specs (tick + scene + hover + interaction + dismiss) | new scene configs, worst: pixel / label box | hhvs views: scene / hover label |
 |---|---|---|---|
-| **hhvs's own build** (`runsascoded/plotly.js#4b74cad1`, installed `3.3.1-dist.f302eb6`; `~/c/hccs/household-vehicles/www/node_modules/plotly.js/lib/index-basic.js`; probe `3.3.1`, asserted via `PLOTLY_EXPECT_VERSION`) | 341 passed, 1 failed: the touch `shadow-fade` flake (see below) | 0.014px / 0.047px | 0.000px (legend 0.025px, label boxes 0.029px) / ≤0.164px (`pcap`), 0.000px (`pct`, `count`) |
+| **hhvs's own build** (`runsascoded/plotly.js#4b74cad1`, installed `3.3.1-dist.f302eb6`; `~/c/hccs/household-vehicles/www/node_modules/plotly.js/lib/index-basic.js`; probe `3.3.1`, asserted via `PLOTLY_EXPECT_VERSION`) | 341 passed, 1 failed: the touch `shadow-fade` flake (a test artifact, fixed below) | 0.014px / 0.047px | 0.000px (legend 0.025px, label boxes 0.029px) / ≤0.164px (`pcap`), 0.000px (`pct`, `count`) |
 | path's fork build (`#cf90c76`, probe `3.3.1`) | **342/342** | 0.014px / 0.047px | same as above |
 | stock 2.35.3 (probe `2.35.3`) | full e2e: 362 passed, 6 failed; the re-run of those 6 passes (19/19 incl. the new stock-only entries) | 0.014px / 0.047px | 0.000px / ≤0.164px; 5 accepted legend hit-rect diffs each on `pct`/`count` |
 
@@ -534,7 +534,7 @@ hhvs's views need none on stock: `pct`/`count` set `hoverlabel.bgcolor` and show
 
 Also on stock: 2.35.3 hides overflowing labels with `opacity: 0` rather than the fork's `display: none` (the harness accepts both). Unlike the fork, it doesn't treat them as zero-width, which no config here distinguishes.
 
-**Flake (pre-existing)**: touch interaction parity occasionally fails at `tap B` (an extra `null, B` in the SVG log). It failed in 2 of 3 full runs here, and 1 of 42 in a `--repeat-each=3` of the touch suite. The pre-slice commit (`20534dd`, in a temporary worktree) shows the same failure shape, 1 of 72 under `--repeat-each=6`, so it isn't from this slice. It's likely Chrome's synthesized `dblclick` on taps; the spec already spaces taps 450ms apart.
+**Touch flake, root-caused and fixed (test artifact)**: touch interaction parity occasionally failed at the first tap (an extra `null, <item>` in the SVG log, pin lost). It only hit the 2-entry-legend fixtures (`shadow-fade`/`-recolor`/`-multi`: 7 of 45 under `--repeat-each=15`). Each test runs the plotly backend, then the svg backend, on the same page, and the tap pacing (`RETAP_GAP_MS`) was per run. With 2 entries the plotly run's last real tap is item `2 % 2 = 0`, the svg run's first tap is item 0 at the *identical* position (legend parity), and the two sometimes fell inside Chrome's double-tap window. The native `dblclick` then reset the svg pin (by design: a double-tap resets). Fix: pace taps per page across runs (`lastTapByPage`); 90/90 after. Not a product bug.
 
 Other results:
 - vitest 279 passed (24 new: 4 category ticks, 12 `axisLabels`, 3 `margins`, 5 scene; plus 3 new schema rejections folded into an existing test).

@@ -40,6 +40,12 @@ const STABLE_MS = 25
  *  in distance: adjacent legend items count), or the second synthesizes a `dblclick`, which the SVG
  *  legend handles (plotly's legend times double-clicks itself, from `doubleClickDelay`). */
 const RETAP_GAP_MS = 450
+/** Last real tap per page, kept across `run`s: each test runs the plotly backend, then the svg
+ *  backend, on the same page, and parity puts their legend items at identical positions. With a
+ *  2-entry legend the plotly run's last tap is item 0 (`2 % 2`), the svg run's first tap is item
+ *  0 again, and a per-run gap let the two land inside Chrome's double-tap window: a native
+ *  `dblclick` then reset the svg pin (~3% of 2-entry touch runs). */
+const lastTapByPage = new WeakMap<Page, number>()
 
 const itemSelector = (b: Backend) => b === 'plotly' ? '.legend .traces' : '.pltly-legend-item'
 
@@ -92,16 +98,15 @@ async function run(page: Page, id: string, backend: Backend, steps: Step[]): Pro
   const out = [await settle(page, id, backend, 'initial', MIN_MS)]
   const names = out[0].state.legend.map(l => l.name)
   const items = page.locator(`[data-plot="${id}"] ${itemSelector(backend)}`)
-  let lastTap = -Infinity
   for (const s of steps) {
     let label: string = s.kind
     if ('item' in s) {
       const k = s.item % names.length
       label = `${s.kind} ${names[k]}`
       if (s.kind === 'tap') {
-        const wait = lastTap + RETAP_GAP_MS - Date.now()
+        const wait = (lastTapByPage.get(page) ?? -Infinity) + RETAP_GAP_MS - Date.now()
         if (wait > 0) await page.waitForTimeout(wait)
-        lastTap = Date.now()
+        lastTapByPage.set(page, Date.now())
       }
       if (s.kind === 'hover') await items.nth(k).hover({ force: true })
       else if (s.kind === 'click') await items.nth(k).click({ force: true })
