@@ -53,17 +53,22 @@ src/
 │   ├── useHoverTrace.ts # legend hover state (16ms mouseout debounce)
 │   ├── useActiveTrace.ts   # pinned ?? hovered, external active, change callbacks
 │   ├── useOutsideDismiss.ts  # outside tap/click dismiss (tap threshold, keep-pin)
+│   ├── hoverDismiss.ts  # listenHoverDismiss: drag clears hover, tap keeps it (both backends)
 │   └── tap.ts
 ├── svg/               # SVG backend (experimental; specs/svg-backend.md)
 │   ├── ticks.ts         # Axis ticks: plotly-parity values/labels via d3-format/d3-time-format
 │   ├── autorange.ts     # Multi-trace autorange (plotly extremes model)
 │   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve)
 │   ├── color.ts         # Color parse/mix (default grid color, bar opacity)
+│   ├── dash.ts          # line.dash → stroke-dasharray (plotly dashStyle)
 │   ├── schema.ts        # Supported plotly-subset attributes; UnsupportedFeatureError
 │   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port)
 │   ├── measure.ts       # Canvas text measurement (injected into layoutScene)
 │   ├── scene.ts         # layoutScene: data + layout → Scene (pure)
-│   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG, legend interactions
+│   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search)
+│   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
+│   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene
+│   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG, legend + hover interactions
 │   └── index.ts
 └── index.ts           # Main exports
 ```
