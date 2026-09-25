@@ -152,6 +152,18 @@ function App() {
       </PlotCard>
 
       <PlotCard
+        id="bar-active-wide"
+        title="Bar plot active width beyond the autorange"
+        desc="Active trace `width: 1.6` would widen the x autorange if restyled unpinned; hover must leave the axes where they were. See e2e/fade-restyle-side-effects.spec.ts."
+      >
+        <Plot
+          data={barData}
+          layout={baseLayout}
+          activeStyle={() => ({ width: 1.6 })}
+        />
+      </PlotCard>
+
+      <PlotCard
         id="fade-linked"
         title="soloMode: 'fade' + linkedTraces (paint-atomicity fixture)"
         desc="Hovering an LI fades the others AND moves the dashed avg line to the active trace's mean, in one paint — no frame where the fade is undone by the linked-trace update. See e2e/fade-linked-atomic.spec.ts."

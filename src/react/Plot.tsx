@@ -345,6 +345,10 @@ export function Plot({
     })
   }, [highlight, disableLegendHover, disableSoloTrace, onActiveTraceChange, onHoverTraceChange, soloTrace, ref, boldWeight, letterSpacingPx])
   useEffect(applyLegendBold, [applyLegendBold])
+  // Ref, so `applyFadeSolo` can re-bold after its restyles without taking
+  // `applyLegendBold` (whose identity flips per pin) as a dep.
+  const applyLegendBoldRef = useRef(applyLegendBold)
+  applyLegendBoldRef.current = applyLegendBold
 
   // On dual-axis plots, fade the Y-axis not associated with the active trace.
   // Derives axis from trace.yaxis ('y2' → yaxis2, default → yaxis).
@@ -634,23 +638,28 @@ export function Plot({
         b.attrs[attr] = Array.isArray(value) ? [value] : value
       }
     }
-    let didRestyle = false
-    for (const { idxs, attrs } of bundles.values()) {
-      P.restyle(plotDiv, attrs, idxs)
-      didRestyle = true
-    }
+    if (bundles.size === 0) return
 
-    if (didRestyle) {
-      // Pin current axis ranges so a concurrent restyle can't trigger
-      // autorange and shift the plot area. (Same rationale as before for
-      // the opacity-only path.)
-      const layoutUpdate: any = {}
-      const yR = plotDiv._fullLayout?.yaxis?.range?.slice()
-      const xR = plotDiv._fullLayout?.xaxis?.range?.slice()
-      if (yR) { layoutUpdate['yaxis.range'] = yR; layoutUpdate['yaxis.autorange'] = false }
-      if (xR) { layoutUpdate['xaxis.range'] = xR; layoutUpdate['xaxis.autorange'] = false }
-      if (Object.keys(layoutUpdate).length > 0) P.relayout(plotDiv, layoutUpdate)
+    // Pin the current axis ranges BEFORE restyling, so the restyle can't
+    // autorange and shift the plot area. Pinning after was too late: a
+    // restyle that changes calc (e.g. an active bar `width`) re-autoranges
+    // first, and the widened range got pinned and stuck after un-hover
+    // (e2e/fade-restyle-side-effects). Axes already pinned need nothing.
+    const layoutUpdate: any = {}
+    for (const ax of ['xaxis', 'yaxis'] as const) {
+      const fax = plotDiv._fullLayout?.[ax]
+      if (fax?.range && fax.autorange !== false) {
+        layoutUpdate[`${ax}.range`] = fax.range.slice()
+        layoutUpdate[`${ax}.autorange`] = false
+      }
     }
+    if (Object.keys(layoutUpdate).length > 0) P.relayout(plotDiv, layoutUpdate)
+
+    const restyles = [...bundles.values()].map(({ idxs, attrs }) => P.restyle(plotDiv, attrs, idxs))
+    // The restyle redraws plotly's legend (`doTraceStyle` → `legend.draw`,
+    // which can settle after `restyle` returns), resetting text styles, and
+    // emits no `plotly_afterplot` to re-bold on.
+    Promise.all(restyles).then(() => applyLegendBoldRef.current())
   }, [highlight, disableLegendHover, disableSoloTrace])
 
   // `plotData` most recently handed to `Plotly.react`. When this commit's
