@@ -102,7 +102,7 @@ function Panel({ fx, backend }: { fx: HoverFixture, backend: Backend }) {
   return (
     <div className="panel">
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend="svg"'}</div>
-      <div data-plot={fx.id} data-backend={backend} style={{ width: 600 }}>
+      <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
         <Plot {...fx.props} backend={backend} onHover={onHover} onUnhover={onUnhover} />
       </div>
       <div className="log">onHover: {last || '—'}</div>

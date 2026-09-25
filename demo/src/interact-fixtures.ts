@@ -2,12 +2,15 @@
 // (`e2e/svg-interaction-parity.spec.ts`): `<Plot>` props rendered by both backends.
 import type { PlotProps } from 'pltly/react'
 import { lineData, shadowData, recolorData, multiData, barData, baseLayout } from './fixtures'
+import { HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
 
 export interface InteractFixture {
   id: string
   title: string
   note: string
   props: Omit<PlotProps, 'backend' | 'onActiveTraceChange'>
+  /** Container width (default 600). */
+  width?: number
 }
 
 /** plotly's legend treats a second click within `doubleClickDelay` (default 300ms) as a double-click;
@@ -47,6 +50,13 @@ const FIXTURE_LIST: InteractFixture[] = [
     note: 'solo overrides the pinned `yaxis.range` with autorange',
     props: { data: barData, layout: { ...baseLayout, barmode: 'stack', yaxis: { autorange: false, range: [0, 50] } }, soloMode: 'hide' },
   },
+  ...(['pct', 'count'] as const).map(view => ({
+    id: `hhvs-${view}`,
+    title: `household-vehicles Explorer, view \`${view}\``,
+    note: `Explorer's \`<Plot>\` props: 5 stacked buckets over 30 category bars, centered legend below, −45° labels + automargin (${HHVS_WIDTH}px wide)`,
+    props: hhvsProps(view),
+    width: HHVS_WIDTH,
+  })),
 ]
 
-export const FIXTURES: InteractFixture[] = FIXTURE_LIST.map(fx => ({ ...fx, props: { config, ...fx.props } }))
+export const FIXTURES: InteractFixture[] = FIXTURE_LIST.map(fx => ({ ...fx, props: { ...fx.props, config: { ...config, ...fx.props.config } } }))

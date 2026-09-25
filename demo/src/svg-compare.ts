@@ -14,14 +14,36 @@ export interface AxisC {
   tickLabels: string[]
   /** Tick pixel positions (absolute). */
   tickPos: number[]
-  /** Drawn labels: anchor point, `text-anchor`, lines. */
-  labels: { x: number, y: number, anchor: string, lines: string[] }[]
+  /** Drawn (visible) labels: the text's anchor point after its transform, rotation angle,
+   *  `text-anchor`, lines, and the rendered bounding box. */
+  labels: LabelC[]
   tickMarks: { segments: Seg[], color: string, width: number } | null
   grid: { segments: Seg[], color: string, width: number } | null
   zeroline: { segment: Seg, color: string, width: number } | null
   line: { segment: Seg, color: string, width: number } | null
   title: { lines: string[], x: number, y: number, fontSize: number } | null
   font: { size: number, color: string } | null
+}
+
+export interface BoxC { left: number, top: number, right: number, bottom: number }
+
+export interface LabelC {
+  x: number
+  y: number
+  angle: number
+  anchor: string
+  lines: string[]
+  box: BoxC
+}
+
+export interface MainTitleC {
+  lines: string[]
+  x: number
+  y: number
+  dy: string
+  anchor: string
+  fontSize: number
+  color: string
 }
 
 export interface BarsC {
@@ -81,6 +103,7 @@ export interface Comparable {
   bars: BarsC[]
   scatters: ScatterC[]
   legend: LegendC | null
+  title: MainTitleC | null
 }
 
 let colorProbe: HTMLDivElement | null = null
@@ -112,7 +135,12 @@ export function fromScene(scene: Scene): Comparable {
       tickValues: a.ticks.map(t => t.value),
       tickLabels: a.ticks.map(t => t.text),
       tickPos: a.ticks.map(t => t.pos),
-      labels: a.ticks.flatMap(t => t.label ? [{ x: t.label.x, y: t.label.y, anchor: t.label.anchor, lines: t.label.lines }] : []),
+      labels: a.ticks.flatMap(t => {
+        const l = t.label
+        if (!l) return []
+        const [x, y] = l.rotate ? rotatePoint(l.x, l.y, l.rotate.angle, l.rotate.cx, l.rotate.cy) : [l.x, l.y]
+        return [{ x, y, angle: l.rotate?.angle ?? 0, anchor: l.anchor, lines: l.lines, box: l.box }]
+      }),
       tickMarks: a.tickMarks && { segments: a.tickMarks.segments, color: normColor(a.tickMarks.color), width: a.tickMarks.width },
       grid: a.grid && a.grid.segments.length ? { segments: a.grid.segments, color: normColor(a.grid.color), width: a.grid.width } : null,
       zeroline: a.zeroline && { segment: a.zeroline.segment, color: normColor(a.zeroline.color), width: a.zeroline.width },
@@ -145,6 +173,15 @@ export function fromScene(scene: Scene): Comparable {
       markerR: s.markers ? s.markers.r : null,
       markerColor: s.markers ? normColor(s.markers.color) : null,
     })),
+    title: scene.title && {
+      lines: scene.title.lines,
+      x: scene.title.x,
+      y: scene.title.y,
+      dy: `${scene.title.dy}em`,
+      anchor: scene.title.anchor,
+      fontSize: scene.title.font.size,
+      color: normColor(scene.title.font.color),
+    },
     legend: scene.legend && {
       box: { x: scene.legend.x, y: scene.legend.y, width: scene.legend.width, height: scene.legend.height },
       bg: {
@@ -174,6 +211,14 @@ export function fromScene(scene: Scene): Comparable {
       })),
     },
   }
+}
+
+/** `(x, y)` after SVG `rotate(angle, cx, cy)`. */
+function rotatePoint(x: number, y: number, angle: number, cx: number, cy: number): Pt {
+  const a = angle * Math.PI / 180
+  const c = Math.cos(a)
+  const s = Math.sin(a)
+  return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]
 }
 
 // ---------------------------------------------------------------------------
@@ -240,8 +285,11 @@ export function lines(text: Element): string[] {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function fromPlotly(gd: any): Comparable {
   const fl = gd._fullLayout
-  const gs = fl._size
+  // The plot area the axes and traces were drawn with. (After an automargin redraw plotly's `_size`
+  // can hold a ≤1px newer value that `doAutoMargin` deemed too small to redraw for.)
+  const gs = { l: fl.xaxis._offset, t: fl.yaxis._offset, w: fl.xaxis._length, h: fl.yaxis._length }
   const root: Element = gd
+  const svgRect = root.querySelector('.main-svg')!.getBoundingClientRect()
   const axis = (letter: 'x' | 'y'): AxisC => {
     const ax = fl[`${letter}axis`]
     const vals: { x: number, text: string }[] = ax._vals
@@ -252,15 +300,29 @@ export function fromPlotly(gd: any): Comparable {
     const lineEl = root.querySelector(`path.${letter}lines-above`) as SVGPathElement | null
     const lineD = lineEl?.getAttribute('d') ?? ''
     const titleEl = root.querySelector(`text.${letter}title`)
-    const labelEls = Array.from(root.querySelectorAll(`.${letter}axislayer-above g.${letter}tick text`))
+    const [titleDx, titleDy] = translateOf(titleEl?.parentElement ?? null)
+    const labelEls = Array.from(root.querySelectorAll(`.${letter}axislayer-above g.${letter}tick text`) as NodeListOf<SVGTextElement>)
+      // hidden by `ticklabeloverflow`: `display: none` in the fork (3.3.1), `opacity: 0` in stock 2.35.3
+      .filter(t => t.style.display !== 'none' && t.style.opacity !== '0')
     return {
       range: [ax._rl[0], ax._rl[1]],
       tickValues: vals.map(v => v.x),
       tickLabels: vals.map(v => v.text),
       tickPos: vals.map(v => ax._offset + ax.l2p(v.x)),
       labels: labelEls.map(t => {
-        const [tx, ty] = translateOf(t)
-        return { x: tx + px(t.getAttribute('x')), y: ty + px(t.getAttribute('y')), anchor: t.getAttribute('text-anchor') ?? '', lines: lines(t) }
+        const m = t.transform.baseVal.consolidate()?.matrix ?? new DOMMatrix()
+        const x0 = px(t.getAttribute('x'))
+        const y0 = px(t.getAttribute('y'))
+        const rot = /rotate\(\s*([-\d.e]+)/.exec(t.getAttribute('transform') ?? '')
+        const r = t.parentElement!.getBoundingClientRect()
+        return {
+          x: m.a * x0 + m.c * y0 + m.e,
+          y: m.b * x0 + m.d * y0 + m.f,
+          angle: rot ? parseFloat(rot[1]) : 0,
+          anchor: t.getAttribute('text-anchor') ?? '',
+          lines: lines(t),
+          box: { left: r.left - svgRect.left, top: r.top - svgRect.top, right: r.right - svgRect.left, bottom: r.bottom - svgRect.top },
+        }
       }),
       tickMarks: tickFirst
         ? {
@@ -281,7 +343,7 @@ export function fromPlotly(gd: any): Comparable {
         ? { segment: absSegment(lineD), color: normColor(lineEl.style.stroke), width: px(lineEl.style.strokeWidth) }
         : null,
       title: titleEl
-        ? { lines: lines(titleEl), x: px(titleEl.getAttribute('x')), y: px(titleEl.getAttribute('y')), fontSize: px((titleEl as SVGTextElement).style.fontSize) }
+        ? { lines: lines(titleEl), x: px(titleEl.getAttribute('x')) + titleDx, y: px(titleEl.getAttribute('y')) + titleDy, fontSize: px((titleEl as SVGTextElement).style.fontSize) }
         : null,
       // (plotly drops `tickfont` when `showticklabels: false`)
       font: ax.showticklabels ? { size: ax.tickfont.size, color: normColor(ax.tickfont.color) } : null,
@@ -352,6 +414,22 @@ export function fromPlotly(gd: any): Comparable {
     bars,
     scatters,
     legend: legendFromPlotly(gd),
+    title: mainTitleFromPlotly(root),
+  }
+}
+
+/** plotly's `text.gtitle` (`drawMainTitle`). */
+function mainTitleFromPlotly(root: Element): MainTitleC | null {
+  const t = root.querySelector('.infolayer text.gtitle') as SVGTextElement | null
+  if (!t || !t.textContent) return null
+  return {
+    lines: lines(t),
+    x: px(t.getAttribute('x')),
+    y: px(t.getAttribute('y')),
+    dy: t.getAttribute('dy') ?? '',
+    anchor: t.getAttribute('text-anchor') ?? '',
+    fontSize: px(t.style.fontSize),
+    color: normColor(t.style.fill),
   }
 }
 

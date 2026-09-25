@@ -64,7 +64,8 @@ function plotlyState(root: Element, n: number): InteractState {
       barWidth: m ? r2(Math.abs(parseFloat(m[2]) - parseFloat(m[1]))) : null,
     }
   })
-  const legend = Array.from(root.querySelectorAll('.legend .traces')).map(tr => {
+  // (the main legend: `x unified` hover draws a mock legend in `.hoverlayer`)
+  const legend = Array.from(root.querySelectorAll('.infolayer .legend .traces')).map(tr => {
     const text = tr.querySelector('.legendtext') as SVGTextElement
     return { name: text.textContent ?? '', opacity: opacityOf(tr), symbolOpacity: opacityOf(tr.querySelector('g.layers')), bold: !!text.style.fontWeight && text.style.fontWeight !== 'normal' && text.style.fontWeight !== '400' }
   })
@@ -122,7 +123,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
   return (
     <div className="panel">
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend="svg"'}</div>
-      <div data-plot={fx.id} data-backend={backend} style={{ width: 600 }}>
+      <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
         <Plot {...fx.props} backend={backend} onActiveTraceChange={onActiveTraceChange} />
       </div>
       <div className="log">onActiveTraceChange: {log.map(v => v ?? 'null').join(' → ')}</div>

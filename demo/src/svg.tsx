@@ -69,8 +69,9 @@ function App() {
     <>
       <h1>pltly/svg vs plotly</h1>
       <p className="intro">
-        Static cartesian renderer + legend (Phase 1 slices 1–2). Legend interactions are side by side on{' '}
-        <a href="svg-interact.html">svg-interact.html</a>. Each case: plotly, then <code>&lt;SvgPlot&gt;</code>,
+        Static cartesian renderer + legend (Phase 1 slices 1–2), category axes, tick angles, automargin and titles
+        (slice 4; household-vehicles' chart is the last three cases). Legend interactions are side by side on{' '}
+        <a href="svg-interact.html">svg-interact.html</a>, hover on <a href="svg-hover.html">svg-hover.html</a>. Each case: plotly, then <code>&lt;SvgPlot&gt;</code>,
         for the same <code>{'{ data, layout }'}</code>. Structured parity is asserted by <code>e2e/svg-scene-parity.spec.ts</code>.
       </p>
       <p className="intro">
@@ -104,6 +105,7 @@ window.svgDomCounts = (name: string) => {
       labels: q('.pltly-xaxis > text, .pltly-yaxis > text'),
       legendItems: q('.pltly-legend-item'),
       legendSymbols: q('.pltly-legend-symbol > *'),
+      title: q('.pltly-title'),
     },
     scene: {
       rects: scene.bars.reduce((n, b) => n + b.rects.length, 0),
@@ -112,6 +114,7 @@ window.svgDomCounts = (name: string) => {
       labels: [scene.xaxis, scene.yaxis].reduce((n, a) => n + a.ticks.filter(t => t.label).length + (a.title ? 1 : 0), 0),
       legendItems: scene.legend?.items.length ?? 0,
       legendSymbols: scene.legend?.items.reduce((n, i) => n + (i.line ? 1 : 0) + (i.marker ? 1 : 0) + (i.bar ? 1 : 0), 0) ?? 0,
+      title: scene.title ? 1 : 0,
     },
   }
 }

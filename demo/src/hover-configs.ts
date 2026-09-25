@@ -2,13 +2,19 @@
 // `<Plot>` props rendered by both backends, then hovered at the same positions.
 import type { PlotProps } from 'pltly/react'
 import { x, lineData, shadowData, multiData, barData, baseLayout } from './fixtures'
+import { HHVS_VIEWS, HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
 
 export interface HoverFixture {
   id: string
   title: string
   note: string
   props: Omit<PlotProps, 'backend' | 'onHover' | 'onUnhover'>
+  /** Container width (default 600). */
+  width?: number
 }
+
+const FRUITS = ['Apples', 'Bananas', 'Cherries', 'Dates', 'Elderberries', 'Figs', 'Grapes']
+const fruitBars = FRUITS.map((_, i) => i)
 
 const layout = (extra: Record<string, unknown> = {}) => ({
   height: 300,
@@ -228,4 +234,58 @@ export const HOVER_FIXTURES: HoverFixture[] = [
   },
   { id: 'hovermode-false', title: 'hovermode: false', note: 'nothing hovers', props: { data: lineData, layout: layout({ hovermode: false }) } },
   { id: 'dismiss', title: 'dismissal (default-fade)', note: "`scroll-hover-dismiss`'s plot: tap shows, drag / tap-off clears", props: { data: lineData, layout: baseLayout } },
+  // --- category axes (slice 4) ---
+  {
+    id: 'category-x-unified-stack',
+    title: "category x, 'x unified', stacked bars",
+    note: 'unified header = the category name',
+    props: {
+      data: [0, 1, 2].map(k => ({ type: 'bar', name: `S${k}`, x: FRUITS, y: fruitBars.map(i => ((i * 5 + k * 3) % 7) + 1) })),
+      layout: layout({ hovermode: 'x unified', barmode: 'stack' }),
+    },
+  },
+  {
+    id: 'category-closest-template',
+    title: "category x, 'closest', `%{x}` in hovertemplate",
+    note: '`%{y:.2f} per<extra>%{x}</extra>`: the name box shows the category',
+    props: {
+      data: [0, 1].map(k => ({ type: 'bar', name: `G${k}`, x: FRUITS, y: fruitBars.map(i => ((i * 3 + k * 5) % 6) / 3 + 0.4), hovertemplate: '%{y:.2f} per<extra>%{x}</extra>' })),
+      layout: layout({ hovermode: 'closest' }),
+    },
+  },
+  {
+    id: 'category-x-lines-spikes',
+    title: "category x, 'x' mode lines + spikes",
+    note: 'common x label = category; x spike at the category',
+    props: {
+      data: lineData.map(t => ({ ...t, x: FRUITS, y: t.y.slice(0, FRUITS.length) })),
+      layout: layout({ hovermode: 'x', xaxis: { showspikes: true, spikemode: 'toaxis+across' } }),
+    },
+  },
+  {
+    id: 'category-hbars-y-unified',
+    title: "category y, 'y unified', horizontal bars",
+    note: 'header = the y category',
+    props: {
+      data: [0, 1].map(k => ({ type: 'bar', orientation: 'h', name: `H${k}`, y: FRUITS, x: fruitBars.map(i => ((i * 4 + k * 3) % 9) + 1) })),
+      layout: layout({ hovermode: 'y unified', margin: { l: 90, r: 20, t: 20, b: 40 } }),
+    },
+  },
+  {
+    id: 'category-rotated-automargin',
+    title: "category x, −45° labels + automargin, 'x unified'",
+    note: 'hover over an automargin-resolved plot area',
+    props: {
+      data: [0, 1].map(k => ({ type: 'bar', name: `R${k}`, x: ['Union City', 'West New York', 'Mountain Lakes', 'West Windsor Township', 'Hoboken', 'Upper Saddle River'], y: [3, 5, 2, 6, 4, 7].map(v => v + k) })),
+      layout: layout({ hovermode: 'x unified', barmode: 'stack', xaxis: { tickangle: -45, automargin: true } }),
+    },
+  },
+  // --- household-vehicles ---
+  ...HHVS_VIEWS.map(view => ({
+    id: `hhvs-${view}`,
+    title: `household-vehicles Explorer, view \`${view}\``,
+    note: `Explorer's exact \`<Plot>\` props (${view === 'pcap' ? "'closest', `%{x}` in `<extra>`" : "'x unified', stacked, theme `hoverlabel`"}), ${HHVS_WIDTH}px wide`,
+    props: hhvsProps(view),
+    width: HHVS_WIDTH,
+  })),
 ]

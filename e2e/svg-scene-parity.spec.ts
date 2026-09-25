@@ -39,14 +39,18 @@ import type { Comparable } from '../demo/src/svg-compare'
 
 const PX_TOL = 0.5
 const LEGEND_PX_TOL = 1
+const TEXT_PX_TOL = 1
 
 /** Paths whose numbers must match exactly (everything else numeric is a pixel coordinate). */
-const EXACT_PATH = /(^|\.)(range|tickValues|size|lineWidth|markerR|dash|fontSize|opacity|symbolOpacity|strokeWidth)(\[|\.|$)|\.(tickMarks|grid|zeroline|line)\.width$|\.font\.size$|\.marker\.r$/
+const EXACT_PATH = /(^|\.)(range|tickValues|size|lineWidth|markerR|dash|fontSize|opacity|symbolOpacity|strokeWidth|angle)(\[|\.|$)|\.(tickMarks|grid|zeroline|line)\.width$|\.font\.size$|\.marker\.r$/
 const isLegend = (path: string) => path.startsWith('legend.')
+/** Tick label bounding boxes: rotated text boxes from text measurement (canvas `measureText` vs
+ *  plotly's `getBoundingClientRect`). */
+const isTextBox = (path: string) => /\.labels\[\d+\]\.box\./.test(path)
 
 interface Diff { path: string, ours: unknown, plotly: unknown }
 
-interface Dev { max: number, legend: number }
+interface Dev { max: number, legend: number, text: number }
 
 function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[], dev: Dev): void {
   if (typeof ours === 'number' && typeof plotly === 'number') {
@@ -55,9 +59,11 @@ function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[
     } else {
       const d = Math.abs(ours - plotly)
       const legend = isLegend(path)
+      const text = isTextBox(path)
       if (legend) dev.legend = Math.max(dev.legend, d)
+      else if (text) dev.text = Math.max(dev.text, d)
       else dev.max = Math.max(dev.max, d)
-      if (!(d <= (legend ? LEGEND_PX_TOL : PX_TOL))) out.push({ path, ours, plotly })
+      if (!(d <= (legend ? LEGEND_PX_TOL : text ? TEXT_PX_TOL : PX_TOL))) out.push({ path, ours, plotly })
     }
     return
   }
@@ -99,6 +105,9 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   'legend grouped horizontal (shadow-multi)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend horizontal top centered': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend entrywidth': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'automargin + legend below (hhvs shape)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'hhvs pct': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'hhvs count': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
 }
 
 let page: Page
@@ -128,13 +137,13 @@ for (const cfg of CONFIGS) {
   test(`scene parity: ${cfg.name}`, async () => {
     const { ours, plotly } = await page.evaluate(name => window.svgCompare(name), cfg.name) as { ours: Comparable, plotly: Comparable }
     const diffs: Diff[] = []
-    const dev: Dev = { max: 0, legend: 0 }
+    const dev: Dev = { max: 0, legend: 0, text: 0 }
     diffStructures(ours, plotly, '', diffs, dev)
     const isStock = plotlyVersion.startsWith('2.')
     const expectedDiff = EXPECTED_DIFFS[cfg.name] ?? (isStock ? EXPECTED_DIFFS_STOCK[cfg.name] : undefined)
     const accepted = expectedDiff ? diffs.filter(d => expectedDiff.paths.test(d.path)) : []
     const unexpected = expectedDiff ? diffs.filter(d => !expectedDiff.paths.test(d.path)) : diffs
-    console.log(`${cfg.name}: max px deviation ${dev.max.toFixed(3)}${ours.legend ? `, legend ${dev.legend.toFixed(3)}` : ''}${accepted.length ? `, ${accepted.length} accepted diffs` : ''}`)
+    console.log(`${cfg.name}: max px deviation ${dev.max.toFixed(3)}${ours.legend ? `, legend ${dev.legend.toFixed(3)}` : ''}, label boxes ${dev.text.toFixed(3)}${accepted.length ? `, ${accepted.length} accepted diffs` : ''}`)
     expect(unexpected).toEqual([])
     if (expectedDiff) {
       expect(accepted.length, `expected diff no longer occurs (${expectedDiff.reason}); remove it`).toBeGreaterThan(0)

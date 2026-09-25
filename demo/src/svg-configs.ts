@@ -2,6 +2,7 @@
 // (`e2e/svg-scene-parity.spec.ts`) and the side-by-side review page (`demo/svg.html`).
 // Shapes are drawn from specs/plotly-usage-inventory.md §a (path / ctbk / crashes).
 import type { Layout, Trace } from '../../src/svg/schema'
+import { HHVS_VIEWS, hhvsData, hhvsSceneLayout } from './hhvs-fixtures'
 
 export interface SvgConfig {
   name: string
@@ -193,6 +194,215 @@ function legendConfigs(): SvgConfig[] {
   ]
 }
 
+
+const FRUITS = ['Apples', 'Bananas', 'Cherries', 'Dates', 'Elderberries', 'Figs']
+const LONG_NAMES = ['Union City', 'West New York', 'Mountain Lakes', 'West Windsor Township', 'Lower Alloways Creek Township', 'Hoboken', 'Upper Saddle River', 'Englewood Cliffs']
+const letters = (n: number) => range(n, i => `C${String(i + 1).padStart(2, '0')}`)
+const catBars = (cats: string[], n = 2): SvgConfig['data'] => range(n, k => ({
+  type: 'bar', name: `T${k}`, x: cats, y: cats.map((_, i) => ((i * 7 + k * 3) % 9) + 2),
+} as Trace))
+
+/** Category axes, tick angles, automargin, titles (slice 4). */
+function categoryConfigs(): SvgConfig[] {
+  return [
+    {
+      name: 'category lines+markers (autotype)',
+      note: 'string x autotypes to category: ticks on every category, gridlines, `[0, n−1]` + marker padding',
+      data: [{ type: 'scatter', mode: 'lines+markers', x: FRUITS, y: [3, 5, 2, 6, 4, 7] }],
+      layout: base(),
+    },
+    {
+      name: 'category bars grouped',
+      note: 'two bar traces grouped on category x; `[−0.5, n−0.5]` range',
+      data: catBars(FRUITS),
+      layout: base({ barmode: 'group' }),
+    },
+    {
+      name: 'category order across traces',
+      note: 'explicit `type: category`; trace 2 adds new categories after trace 1\'s (first-seen order), and repeats one',
+      data: [
+        { type: 'bar', x: ['B', 'A', 'C'], y: [3, 4, 2] },
+        { type: 'bar', x: ['D', 'A', 'E'], y: [1, 2, 3] },
+      ],
+      layout: base({ barmode: 'stack', xaxis: { type: 'category' } }),
+    },
+    {
+      name: 'category numeric-string categories',
+      note: '`type: category` with numeric strings: categories are the strings, in trace order',
+      data: [{ type: 'bar', x: ['10', '2', '33', '4'], y: [1, 3, 2, 4] }],
+      layout: base({ xaxis: { type: 'category' } }),
+    },
+    {
+      name: 'category horizontal bars stacked',
+      note: 'y categories (orientation h), stacked; y labels at each category',
+      data: [
+        { type: 'bar', orientation: 'h', y: FRUITS, x: [3, 5, 2, 6, 4, 7] },
+        { type: 'bar', orientation: 'h', y: FRUITS, x: [2, 1, 3, 1, 2, 1] },
+      ],
+      layout: base({ barmode: 'stack', margin: { ...MARGIN, l: 100 } }),
+    },
+    {
+      name: 'category crowded (thinning), angle 0',
+      note: '60 categories at 520px: `nt = 520 / bigFont(12)` → dtick 2 (every other label), no rotation',
+      data: [{ type: 'bar', x: letters(60), y: range(60, i => (i % 7) + 1) }],
+      layout: base({ xaxis: { tickangle: 0 } }),
+    },
+    {
+      name: 'category crowded (thinning), auto angle',
+      note: '140 categories: dtick 3; the thinned labels still overlap → auto-rotated',
+      data: [{ type: 'bar', x: letters(140), y: range(140, i => (i % 5) + 1) }],
+      layout: base(),
+    },
+    {
+      name: 'tickangle -45 (category, long)',
+      note: 'explicit −45°: end-anchored, rotated about (x, y − size/2); labels overflow the margin (category: `ticklabeloverflow: allow`)',
+      data: catBars(LONG_NAMES, 1),
+      layout: base({ xaxis: { tickangle: -45 } }),
+    },
+    {
+      name: 'tickangle 90 (category)',
+      note: 'explicit 90°: start-anchored, `ff = 0.5`, `xQ` shift',
+      data: catBars(LONG_NAMES, 1),
+      layout: base({ xaxis: { tickangle: 90 }, margin: { ...MARGIN, b: 180 } }),
+    },
+    {
+      name: 'tickangle -90 (category)',
+      note: 'explicit −90°: end-anchored, `ff = CAP_SHIFT`',
+      data: catBars(LONG_NAMES, 1),
+      layout: base({ xaxis: { tickangle: -90 }, margin: { ...MARGIN, b: 180 } }),
+    },
+    {
+      name: 'tickangle 30 (category, multi-line)',
+      note: 'explicit 30° with `<br>` labels (array ticktext)',
+      data: [{ type: 'bar', x: FRUITS, y: [3, 5, 2, 6, 4, 7] }],
+      layout: base({ xaxis: { tickangle: 30, tickvals: FRUITS, ticktext: FRUITS.map(f => `${f}<br>(fruit)`) }, margin: { ...MARGIN, b: 90 } }),
+    },
+    {
+      name: 'tickangle 270 → -90 (linear)',
+      note: 'angles are `modHalf`ed into (−180, 180]; linear x axis',
+      data: [{ type: 'scatter', mode: 'lines', x: x10.map(v => v * 1000), y: x10 }],
+      layout: base({ xaxis: { tickangle: 270 }, margin: { ...MARGIN, b: 70 } }),
+    },
+    {
+      name: 'y tickangle -45',
+      note: 'y labels rotated: end-anchored, `heightFn` for y',
+      data: [{ type: 'bar', orientation: 'h', y: FRUITS, x: [3, 5, 2, 6, 4, 7] }],
+      layout: base({ yaxis: { tickangle: -45 }, margin: { ...MARGIN, l: 100 } }),
+    },
+    {
+      name: 'auto angle 30',
+      note: 'labels overlap at 0°; tick spacing ≥ 1.25·size/tan(30°) → 30°',
+      data: [{ type: 'bar', x: ['Alpha Centauri', 'Barnard Star', 'Wolf 359', 'Lalande 21185', 'Sirius Alpha', 'Luyten 726-8', 'Ross 154', 'Ross 248', 'Epsilon Eridani', 'Lacaille 9352', 'Ross 128', 'EZ Aquarii'], y: range(12, i => (i % 4) + 1) }],
+      layout: base({ margin: { ...MARGIN, b: 80 } }),
+    },
+    {
+      name: 'auto angle 90',
+      note: 'tick spacing < 1.25·size/tan(30°) → 90° (start-anchored; the ±90° shifts don\'t apply to auto angles)',
+      data: [{ type: 'bar', x: range(40, i => `Station ${i + 1}`), y: range(40, i => (i % 6) + 1) }],
+      layout: base({ margin: { ...MARGIN, b: 90 } }),
+    },
+    {
+      name: 'auto angle: no overlap stays 0',
+      note: 'short labels with room: `autotickangles[0]` (0°)',
+      data: [{ type: 'bar', x: ['A', 'B', 'C', 'D'], y: [1, 2, 3, 4] }],
+      layout: base(),
+    },
+    {
+      name: 'auto angle: custom autotickangles',
+      note: '`autotickangles: [0, 45, 60]`',
+      data: [{ type: 'bar', x: ['Alpha Centauri', 'Barnard Star', 'Wolf 359', 'Lalande 21185', 'Sirius Alpha', 'Luyten 726-8', 'Ross 154', 'Ross 248', 'Epsilon Eridani', 'Lacaille 9352', 'Ross 128', 'EZ Aquarii'], y: range(12, i => (i % 4) + 1) }],
+      layout: base({ xaxis: { autotickangles: [0, 45, 60] }, margin: { ...MARGIN, b: 80 } }),
+    },
+    {
+      name: 'linear x auto angle, labels past the figure edge hidden',
+      note: 'non-category axes hide labels whose box leaves the figure (`ticklabeloverflow: hide past div`)',
+      data: [{ type: 'scatter', mode: 'lines', x: [1234567, 9876543], y: [1, 2] }],
+      layout: base({ margin: { ...MARGIN, l: 10, r: 4 }, xaxis: { tickformat: ',.3f', nticks: 12 } }),
+    },
+    {
+      name: 'automargin x (auto-rotated long labels)',
+      note: '`automargin`: the bottom margin grows to the rotated labels; the first label\'s overhang pushes the left margin',
+      data: catBars(LONG_NAMES, 1),
+      layout: base({ xaxis: { automargin: true } }),
+    },
+    {
+      name: 'automargin x + axis title',
+      note: 'push adds `approxTitleDepth`; the title is nudged below the labels',
+      data: catBars(LONG_NAMES, 1),
+      layout: base({ xaxis: { tickangle: -45, automargin: true, title: { text: 'Municipality' } } }),
+    },
+    {
+      name: 'automargin x + two-line axis title',
+      note: '`<br>` in the title: `approxTitleDepth` = size·lines·1.3',
+      data: catBars(LONG_NAMES, 1),
+      layout: base({ xaxis: { tickangle: 90, automargin: true, title: { text: 'Municipality<br>(NJ)' } } }),
+    },
+    {
+      name: 'automargin x + auto angle 90',
+      note: 'auto 90° labels + automargin: the redraw keeps 90° (plotly skips re-checking overlaps then)',
+      data: [{ type: 'bar', x: range(40, i => `Station number ${i + 1}`), y: range(40, i => (i % 6) + 1) }],
+      layout: base({ xaxis: { automargin: true } }),
+    },
+    {
+      name: 'automargin y (long category labels)',
+      note: 'horizontal bars: the left margin grows to the longest label + the y title',
+      data: [{ type: 'bar', orientation: 'h', y: LONG_NAMES, x: range(8, i => i + 2) }],
+      layout: base({ yaxis: { automargin: true, title: { text: 'Place' } } }),
+    },
+    {
+      name: 'automargin + legend below (hhvs shape)',
+      note: '−45° labels + automargin + horizontal centered legend at y −0.25: both push the bottom margin',
+      data: catBars(LONG_NAMES, 3),
+      layout: { width: W, height: 420, margin: { l: 60, r: 10, t: 40, b: 110 }, barmode: 'stack', xaxis: { tickangle: -45, automargin: true }, legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.25 } },
+    },
+    {
+      name: 'automargin + legend right',
+      note: 'automargin x with a vertical legend pushing the right margin',
+      data: catBars(LONG_NAMES, 2),
+      layout: { width: W, height: H, margin: MARGIN, xaxis: { automargin: true } },
+    },
+    {
+      name: 'title default',
+      note: '`layout.title` text: x 0.5 (container), y auto → the middle of the top margin, font 1.4× size',
+      data: [{ type: 'scatter', mode: 'lines', x: x10, y: x10 }],
+      layout: base({ title: { text: 'Default title position' }, margin: { ...MARGIN, t: 50 } }),
+    },
+    {
+      name: 'title string + font',
+      note: 'bare-string title, then font size/family/color',
+      data: [{ type: 'scatter', mode: 'lines', x: x10, y: x10 }],
+      layout: base({ title: { text: 'Styled title', font: { size: 20, family: 'Georgia, serif', color: '#c33' } }, margin: { ...MARGIN, t: 60 } }),
+    },
+    {
+      name: 'title multi-line',
+      note: '`<br>`: tspans with `dy` = i·1.3em',
+      data: [{ type: 'scatter', mode: 'lines', x: x10, y: x10 }],
+      layout: base({ title: { text: 'First line<br>second line' }, margin: { ...MARGIN, t: 70 } }),
+    },
+    {
+      name: 'title left / paper / anchored',
+      note: '`x: 0`, `xref: paper` (plot-area left), `y: 1`, `yanchor: bottom`, `pad.b`',
+      data: [{ type: 'scatter', mode: 'lines', x: x10, y: x10 }],
+      layout: base({ title: { text: 'Anchored title', x: 0, xref: 'paper', y: 1, yref: 'paper', yanchor: 'bottom', pad: { b: 6 } }, margin: { ...MARGIN, t: 50 } }),
+    },
+    {
+      name: 'title top-right container',
+      note: '`x: 0.98`, `y: 0.97` (auto anchors: end, top → `dy` 0.7em + `pad.t`), `pad.r`',
+      data: [{ type: 'scatter', mode: 'lines', x: x10, y: x10 }],
+      layout: base({ title: { text: 'Top right', x: 0.98, y: 0.97, pad: { t: 4, r: 8 } }, margin: { ...MARGIN, t: 50 } }),
+    },
+  ]
+}
+
+/** household-vehicles' chart, all three views (the layout `<Plot>` would hand plotly). */
+function hhvsConfigs(): SvgConfig[] {
+  return HHVS_VIEWS.map(view => ({
+    name: `hhvs ${view}`,
+    note: `household-vehicles Explorer, view \`${view}\`: 30 municipalities, −45° labels + automargin, title, ${view === 'pcap' ? 'y title, no legend' : 'stacked buckets, centered legend below'}`,
+    data: hhvsData(view),
+    layout: hhvsSceneLayout(view),
+  }))
+}
 
 export const CONFIGS: SvgConfig[] = [
   // --- scatter -------------------------------------------------------------
@@ -497,4 +707,8 @@ export const CONFIGS: SvgConfig[] = [
   },
   // --- legend --------------------------------------------------------------
   ...legendConfigs(),
+  // --- category axes, tick angles, automargin, titles ----------------------
+  ...categoryConfigs(),
+  // --- household-vehicles --------------------------------------------------
+  ...hhvsConfigs(),
 ]
