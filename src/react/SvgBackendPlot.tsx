@@ -24,6 +24,8 @@ const TOUCH_SAFE_STYLE: CSSProperties = {
   WebkitTapHighlightColor: 'transparent',
 }
 
+const FILL_HEIGHT: CSSProperties = { height: '100%' }
+
 /** `<Plot>` props with no SVG-backend implementation yet (any value throws). */
 export const SVG_UNSUPPORTED_PROPS = [
   'highlight',
@@ -91,6 +93,9 @@ export function SvgBackendPlot(props: PlotProps) {
       <SvgPlot
         data={data as SvgTrace[]}
         layout={layout}
+        // fill the container, as the plotly backend's graph div does (`style={{ height: 540 }}`
+        // sizes the plot; with no container height, the default 450 applies)
+        style={FILL_HEIGHT}
         strict={strict}
         disableLegendHover={props.disableLegendHover}
         disableSoloTrace={props.disableSoloTrace}
