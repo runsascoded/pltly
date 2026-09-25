@@ -1,5 +1,5 @@
 /**
- * Text measurement for legend and hover-label layout. plotly measures legend text with `Drawing.bBox` (the text's
+ * Text measurement for legend, hover-label, tick-label and title layout. plotly measures text with `Drawing.bBox` (the text's
  * `getBoundingClientRect` in a hidden tester `<svg>`, `components/drawing/index.ts#bBox`); we use a
  * canvas 2D context's `measureText` with the same font, which agrees with it to within sub-pixel
  * shaping/rounding differences.
@@ -20,6 +20,9 @@ export const canvasMeasureText: MeasureText = (text, font) => {
     ctx ??= document.createElement('canvas').getContext('2d')
     if (!ctx) throw new Error('pltly/svg: no canvas 2D context for text measurement')
     ctx.font = css
+    // SVG `<text>` kerns (e.g. Arial "Pe", "Am"); canvas' default `textRendering` ('auto') doesn't at
+    // small sizes, which made widths up to ~0.9px wider than plotly's `getBoundingClientRect`
+    if ('textRendering' in ctx) ctx.textRendering = 'geometricPrecision'
     const tm = ctx.measureText(text)
     m = { width: tm.width, height: font.size, ascent: tm.fontBoundingBoxAscent, descent: tm.fontBoundingBoxDescent }
     cache.set(key, m)
