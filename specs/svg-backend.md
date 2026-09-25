@@ -356,3 +356,114 @@ Sizes:
 [`legend.ts`]: ../src/svg/legend.ts
 [`measure.ts`]: ../src/svg/measure.ts
 [`svg-interaction-parity.spec.ts`]: ../e2e/svg-interaction-parity.spec.ts
+
+## Phase 1 progress: hover labels + spikes (slice 3)
+
+*(2026-09-25, branch `svg`.)* Hover on the SVG backend at structured parity with plotly: hit-testing, label text and geometry, unified boxes, spikes, events, touch and dismissal.
+
+### What landed
+
+- **Hit-testing is pure**: `hoverPoints(scene.hover, pointer) → HoverResult | null` ([`hover.ts`]). `layoutScene` builds a `HoverModel` once per scene (axes with `l2p` parameters and tick state, per-trace calc values, bar positions/extents, resolved `hoverinfo`/`hoverlabel`/spike settings), so a pointer move never recomputes the scene. It ports plotly's `_hover` for scatter points and bars:
+  - per-trace distance caps (`hoverdistance`), `closest` pruning, plotly's `getClosest` tie-break (last index wins);
+  - the compare pass that `x` *and both unified modes* run (winning point, re-search at its coordinates, the `insert` dedupe), `sortHoverData` + bars last;
+  - `cleanPoint` (clamping, `hoverinfo` flags, `posref`), and spike point selection, including the spike-only search when nothing hovers (`spikesnap` other than `'hovered data'`).
+- **Efficiency**: plotly scans every point on every move. For scatter traces whose valid x are non-decreasing, `x`/unified search is a binary search plus a scan over tied distances, and `closest` expands outward from the insertion point until `|dx| − radius` exceeds the best distance. The winner (including the tie-break) is the linear scan's; a randomized vitest (duplicates, gaps, markers, all three modes) asserts equality against the scan. **100k points: 4.6µs per hover** vs 2145µs for the plotly-style scan (asserted bound: < 150µs).
+- **Label layout is pure**: `hoverLabels(result, model, measureText) → HoverScene` ([`hoverLabels.ts`]).
+  - The unified box is plotly's mock legend: title = the common label; rows `name : value` sorted by trace index, then the main legend's `traceorder` (grouped with 7px gaps, reversed for stacks); legend symbols (via `legend.ts#legendSymbol`, the hovered bar's own color); placement with plotly's right/left/top/bottom flips.
+  - Per-point labels: plotly's colors (`combine`, `contrast`), name box, `anchor` start/end/middle flips, `hoverAvoidOverlaps` (verbatim, including axis-label avoidance and plotly's "removed labels still push" quirk), `alignHoverText`, `hoverlabel.align`; the `x` common axis label.
+  - Spikes: `createSpikelines` (`toaxis`, `across`, `marker`, `spikesnap: 'cursor'`, default color by readability), in plotly's DOM order.
+  - Text: `hovertemplate` (`%{key}`, nested `a.b[0]`, `:d3-format`, `|d3-time-format`, `*Label` fallbacks, `xother`, `<extra>`, the fork's `'-'` fallback), `namelength` truncation (`plainText`), axis `hoverformat` / trace `x|yhoverformat` via `ticks.ts#hoverLabelText` (the tick formatter with `hover = true`, which the tick spike flagged as a follow-up).
+  - Text boxes need ascent/descent: `MeasureText` may now return them (canvas `fontBoundingBox*`). A probe confirmed Chrome's SVG `<text>` box is `(lines − 1)·1.3·size + ascent + descent` tall, top at `baseline − ascent`.
+- **Rendering**: `<HoverLayer>` ([`HoverLayer.tsx`]) draws into `<SvgPlot>`'s SVG (after the legend) and owns the pointer state, so a move re-renders only it. `SceneSvg` is memoized. An e2e test observes the SVG with a `MutationObserver` while the mouse sweeps the plot: zero mutations outside the hover layer.
+- **Events**: `onHover` / `onUnhover` on `<SvgPlot>` and `<Plot backend="svg">`, with plotly's `hoverChanged` semantics and `points[i].curveNumber/pointNumber/pointIndex/x/y/data/customdata/text/hovertext` (+ bars' `label`/`value`); `data` is the caller's trace, not the styled copy. `customHover` still throws.
+- **Touch and dismissal**: the document-level tap-vs-drag rules moved to `src/interaction/hoverDismiss.ts` (`listenHoverDismiss`), shared by both backends; `usePlotlyHoverDismiss` now runs on it (behavior-preserving; its own commit). On the SVG backend a tap on the plot area shows the hover at the tap point with no `onHover` event, as plotly's tap→click path does. A drag/scroll clears it, as does a tap off the plot or the pointer leaving the plot (or moving onto the legend). `disableHoverDismiss` is honored.
+- **Legend state**: hover runs over the styled scene, so faded traces still hover (their unified-row symbols fade, as plotly's `g.layers` opacity does) and `'hide'`-solo'd traces (`legendonly`) don't.
+- **Schema**: hover attributes are validated instead of ignored: `hovermode` (`'y'` rejected), `hoverdistance`, `spikedistance`, layout/trace `hoverlabel`, `hoverinfo` flags, `hovertemplate` / `hovertext` / scatter `text` (markup other than `<br>` / `<extra>` rejected), `customdata`, axis `hoverformat` and spikes.
+- **Review page**: `demo/svg-hover.html` renders every hover fixture with both backends side by side; `?fixture=<id>&backend=<plotly|svg>` renders one (what the specs drive).
+
+### Parity
+
+[`svg-hover-parity.spec.ts`] renders each of **37 fixtures** per backend. For each, it moves the real mouse over the same 39 positions: an 8×3 grid over the plot area (edges 0.5px inside), 1px inside each border, trace 0's first six data points (plotly's own pixels) and the midpoints between them. After every move it compares:
+- hovered points (`curveNumber`, `pointNumber`, `x`, `y`, `customdata`, from `onHover`), exactly;
+- label text (per-point `nums`/`name` lines, anchors, font size/family, colors; common label; unified title and rows in order, row symbols), exactly;
+- label geometry (box path vertices incl. the arrow tip, text anchors, the name box, unified box and rows), within **1px**;
+- spikes (endpoints, marker circles) within **0.5px**, with colors, widths and dashes exact.
+
+At the end it also compares the full `onHover`/`onUnhover` log, which ends with a move off the plot.
+
+Fixtures: `x unified` (lines, markers, grouped/stacked/relative bars + line, daily dates, monthly stacked bars with ms `width` + `hoverformat: '%b %Y'`, gaps), `x` (lines, five close traces pushed apart, grouped bars, edge flips with long names), `closest` (lines, sized markers, bars), `y unified` (horizontal bars, plain and stacked), hovertemplates (`%{y:,.0f}` + `<extra></extra>`, `%{customdata[i]}` / `%{customdata[1]:.1%}` / `%{fullData.name}` / `<br>` / `<extra>%{fullData.name}</extra>`, `%{x|%b %d, %Y}`), axis `hoverformat`, `tickformat: '.0%'` without `hoverformat` plus a trace `yhoverformat`, `hoverinfo: 'skip'` shadows, `hoverinfo` flags incl. `'none'`, `text`/`hovertext`, layout/trace `hoverlabel` styling (bg, border, font, `align`, `namelength`), unified `hoverlabel` + truncated names, spikes (`toaxis+across` on both axes, `marker` + `spikesnap: 'cursor'` + color/dash/thickness, `spikesnap: 'data'` with `hoverdistance: 5` (31 spike-only positions), bars), legendgroups, pinned-trace fade (unified and `x` + `activeStyle`), `soloMode: 'hide'`, `hovermode: false`.
+
+| plotly build | fixtures | hovered positions | worst label deviation | worst spike deviation |
+|---|---|---|---|---|
+| fork 3.3.1 (`~/c/hccs/path/www` → `lib/index-basic.js`, probe `3.3.1`) | **37/37**, no accepted diffs | 914 of 1443 | **0.262px** (`hoverlabel-styled`, Georgia font); ≤ 0.047px everywhere else | 0.000px |
+| stock 2.35.3 (probe `2.35.3`) | 37/37, 17 with accepted stock-only diffs | 914 of 1443 | 0.262px | 0.000px |
+
+The label deviations come from text measurement (canvas `measureText` vs Chrome's `getBoundingClientRect`, which snaps widths to 1/64px) feeding label widths and positions. Unified boxes (whose widths plotly `ceil`s) and spikes matched exactly (0.000px) on every fixture.
+
+Stock-only diffs (`EXPECTED_DIFFS_STOCK`); the fork wins:
+- **Unified box background** (the 14 other unified fixtures): with the legend hidden, stock uses `paper_bgcolor` (transparent under pltly's theme). The fork always has a legend container, so it uses `combine(legend.bgcolor, paper_bgcolor)` (opaque).
+- **Unified row order for stacked bars** (`x-unified-bars-stack`, `y-unified-hbars-stack`, `date-monthly-bars`): stock lists rows in trace order; the fork forces the main legend's `traceorder` (reversed for stacks).
+
+[`svg-hover-dismiss.spec.ts`] replays `scroll-hover-dismiss`'s gestures on both backends: a fresh drag, a tap, a drag after a tap, a tap off the plot, and the mouse entering then leaving. It asserts the same outcomes (`{ drag: 0, tap: 1, dragAfterTap: 0, afterTapOff: 0, mouseOn: 1, mouseOff: 0 }` hover elements) and that a touch tap emits no `onHover` on either backend. Stock and fork: 2/2.
+
+All parity specs against the fork: tick 82, scene 114, interaction 26, hover 40 + 2 (264 passed). Full e2e on stock: 288 passed, plus the two spike fixtures added after it (hover specs re-run: 45 passed). `fade-linked-atomic` 30/30 under `--repeat-each=30` (the plotly backend's hover dismissal was refactored onto the shared core).
+
+### Task 0: interaction-parity runtime
+
+`svg-interaction-parity` went from **3m29s to 1m28s** (26/26 on stock, 78/78 under `--repeat-each=3`, 26/26 on the fork):
+- The fixtures set `config.doubleClickDelay: 50`, a no-op on the SVG backend (already in `IGNORED_CONFIG`).
+- Steps wait a short minimum (30ms; 45ms after a mouseout, for the 16ms debounce; 70ms after a click, past the 50ms delay), then poll until two snapshots 25ms apart agree.
+- One fixed wait remains: consecutive *real* taps stay ≥ 450ms apart. Chrome synthesizes a native `dblclick` for taps inside its double-tap window, even on adjacent legend items, and the SVG legend handles `dblclick`. Correction to the brief: the SVG backend does have double-click semantics (native `dblclick` on legend items resets the pin); it just doesn't time them from `doubleClickDelay`.
+
+### Negative controls
+
+Each was applied, the listed tests run (stock), then reverted (`git checkout`):
+
+| Perturbation | Result |
+|---|---|
+| Hit-test off by one (`index + 1` on scatter points) | 8/13 hover vitests fail; parity `x-unified-lines`, `x-lines`, `closest-markers` fail |
+| Binary search returns the first of tied points (not the last) | vitest "ties go to the last index" and the randomized binary-vs-linear test fail |
+| Drop the last unified row | vitest unified-box test fails; parity fails on all 8 unified fixtures run (incl. single-trace `template-y-fmt`) |
+| Shift per-point labels 2px right | parity `x-lines`, `closest-bars`, `hoverlabel-styled`, `edges` fail |
+| Break `%{y:,.0f}` (drop the `,`) | vitest hovertemplate test fails; parity `template-y-fmt` fails; `template-customdata` / `template-date` (no `,` formats) pass, as expected |
+| Ignore `hoverinfo: 'skip'` | vitest `skip` test fails; parity `skip-shadows` fails |
+| Hover `legendonly` (hide-solo'd) traces | parity `legend-hide` fails; `legend-fade`, `legend-fade-x` pass (expected) |
+| Unified row symbols ignore trace opacity | parity `legend-fade` fails; `legend-fade-x` (no symbols) passes |
+| x spikes 0.6px right (just past 0.5px) | parity fails on 4/5 spike-bearing fixtures run; `spikes-styled` (x `spikesnap: 'cursor'`) passes, as expected |
+| No SVG hover dismissal | `svg-hover-dismiss` fails (tap-off never clears) |
+
+### What was extracted
+
+| Source (fork `src/`) | Functions | → ours |
+|---|---|---|
+| `components/fx/hover.ts` | `_hover` (search order, caps, closest pruning, compare pass + `insert`, `sortHoverData`, spikes incl. spike-only search), `cleanPoint`, `orderRangePoints`, `getCoord`, `hoverChanged` | `hover.ts` |
+| `components/fx/helpers.ts`, `traces/scatter/hover.ts` + `get_trace_color.ts`, `traces/bar/hover.ts` + `event_data.ts` | `getClosest`, `inbox`, `quadrature`, `getDistanceFunction`, `makeEventData`; scatter `dx`/`dy`/`dxy` (kinked distances), bar `hoverOnBars`, `getTraceColor` | `hover.ts` |
+| `components/fx/hover.ts` | `createHoverText` (unified mock legend + placement, per-point labels, common label), `getHoverLabelText`, `hoverAvoidOverlaps`, `getHoverLabelOffsets`, `getTextShiftX`, `alignHoverText`, `createSpikelines`, `plainText` | `hoverLabels.ts` |
+| `components/legend/draw.ts`, `get_legend_data.ts`, `style.ts` | `computeTextDimensions` / `computeLegendDimensions` (vertical, grouped, top title) as the unified box uses them; grouping/order; symbols | `hoverLabels.ts`, `legend.ts#legendGroups` / `#legendSymbol` |
+| `lib/index.ts`, `lib/svg_text_utils.ts` | `templateFormatString` (`hovertemplateString`), `numberFormat`, `fillText`, `plainText` | `hoverLabels.ts`, `ticks.ts#templateNumberFormat` |
+| `plots/cartesian/axes.ts` | `hoverLabelText` → `tickText(…, 'hover')`: `numFormat` hover branch, `formatDate` hover head placement, array-mode `ticktext` match | `ticks.ts#hoverLabelText` |
+| `plots/cartesian/layout_defaults.ts`, `fx/{layout_attributes,hoverlabel_defaults,defaults,calc}.ts`, `lib/coerce.ts#coerceHoverinfo`, `legend/defaults.ts` | spike defaults (unified: `across`, 1.5px, `dot`, axis color), `hoverdistance`/`spikedistance`/`namelength` defaults, unified `hoverlabel` inheritance, lone-trace `hoverinfo` | `scene.ts#hoverModel` |
+| `traces/bar/cross_trace_calc.ts` | `t.bardelta`, `t.bargroupwidth`, `collectExtents`' `extents` | `bars.ts`, `scene.ts` |
+| `components/color/index.ts`, tinycolor2 | `combine`, `contrast`, `addOpacity`, `readability`, `isDark` | `hoverLabels.ts` |
+| `components/dragelement/*`, `usePlotlyHoverDismiss` | tap-vs-drag hover dismissal | `interaction/hoverDismiss.ts` |
+
+Sizes:
+- Code lines (excl. blanks/comments): `hover.ts` ~570, `hoverLabels.ts` ~680, `HoverLayer.tsx` ~160; `scene.ts` +~270 (the `hoverModel` builder and its defaults, with docs).
+- Bundled (esbuild 0.21, minified, React external): `pltly/svg` **93.6 KB min / 35.9 KB gz** (was 64.3 / 25.0; hover adds ~29 / ~11), `pltly/interaction` 5.0 / 2.0 KB.
+
+### Scope flags / decisions
+
+- **`hovermode: 'y'`** (plain, rotated per-trace labels) is rejected by the schema; no consumer uses it. `'y unified'` is supported.
+- **Border pixels**: exactly on the plot border, plotly's axis drag handles (drawn over the plot edge when axes aren't `fixedrange`) take the pointer, so plotly doesn't hover there; the SVG backend does. The harness keeps grid edges 0.5px inside. Consumers mostly set `fixedrange`, where this doesn't arise.
+- **No 50ms hover throttle** (plotly's `HOVERMINTIME`): the SVG backend recomputes per move (µs even at 100k points). Expected to improve.
+- **`onHover` on touch**: a synthetic tap emits none on either backend (plotly's click path). Real devices also send compat mouse events, which emit on both.
+- **Event `fullData`** is a minimal `{ index, name, type }` (enough for `%{fullData.name}`); plotly's full trace isn't reproduced. `xaxis`/`yaxis`/`bbox` aren't provided.
+- **Not modeled**: per-point arrays for `hoverinfo` / `hovertemplate` / `hoverlabel.*`, `hoverlabel.showarrow: false`, `unifiedhovertitle`, `hoversubplots`, `hoveron: 'fills'`, period alignment, error bars, bubble marker sizes (`mrc` per point), `zorder` search order, `legendgrouptitle` rows, pseudo-HTML in hover text other than `<br>` (schema-rejected in templates/text; names pass through unrendered), multi-subplot hover. Named CSS colors in label color math (contrast/combine) are treated as black; hex/rgb/hsl are exact.
+- **`customHover`** still throws on `<Plot backend="svg">`. It suppresses native hover in favor of a React tooltip; the SVG equivalent is an `onHover`-driven custom layer, a separate design decision.
+- `CLAUDE.md`'s project-structure list doesn't mention `hover.ts` / `hoverLabels.ts` / `HoverLayer.tsx` / `interaction/hoverDismiss.ts` yet.
+
+[`hover.ts`]: ../src/svg/hover.ts
+[`hoverLabels.ts`]: ../src/svg/hoverLabels.ts
+[`HoverLayer.tsx`]: ../src/svg/HoverLayer.tsx
+[`svg-hover-parity.spec.ts`]: ../e2e/svg-hover-parity.spec.ts
+[`svg-hover-dismiss.spec.ts`]: ../e2e/svg-hover-dismiss.spec.ts
