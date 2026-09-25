@@ -15,11 +15,11 @@
  *   textgap) / 2`, `M6,6H-6V-6H6Z` bar square) and width/size bounds.
  * - `components/legend/constants.ts` (`itemGap` 5), `attributes.ts` (`itemwidth` 30,
  *   `tracegroupgap` 10, `bordercolor`, `borderwidth`), `constants/alignment.ts` (`FROM_TL`/`FROM_BR`).
- * - `plots/plots.ts#autoMargin` + `#doAutoMargin`: push → margins (the l/r and t/b pair solve, 12px
- *   pad, `minreducedwidth/height` clamps, rounding) and `_doPlot`'s `marginPushers` /
- *   `marginPushersAgain` two-pass sequence.
+ * - The push feeds `margins.ts` (plotly `autoMargin` / `doAutoMargin`); `scene.ts#layoutPasses` runs
+ *   `_doPlot`'s draw/push sequence.
  */
 import { dashStyle } from './dash'
+import type { MarginPush, PlotSize } from './margins'
 import type { Layout, LegendLayout, Trace } from './schema'
 
 const { abs, ceil, max, min, round } = Math
@@ -41,13 +41,6 @@ const MAX_MARKER_LINE_WIDTH = 5
 // plotly: constants/alignment.ts
 const FROM_TL = { left: 0, center: 0.5, right: 1, top: 0, middle: 0.5, bottom: 1 } as const
 const FROM_BR = { left: 1, center: 0.5, right: 0, top: 1, middle: 0.5, bottom: 0 } as const
-// plotly: plots/layout_attributes.ts (`minreducedwidth` / `minreducedheight`), plots.ts
-const MIN_REDUCED = 64
-const MIN_SPECIFIED = 2
-
-export interface Margins { l: number, r: number, t: number, b: number }
-/** plotly `_fullLayout._size`. */
-export interface PlotSize extends Margins { w: number, h: number }
 
 /** A trace's legend-relevant, already-resolved attributes. */
 export interface LegendTraceInput {
@@ -246,8 +239,6 @@ function splitLines(text: string): string[] {
   return text.split(/<br\s*\/?>/i)
 }
 
-/** Legend `o` for `autoMargin` (paper-referenced x and y). */
-export interface MarginPush { x: number, y: number, l: number, r: number, t: number, b: number }
 
 export interface LegendLayoutResult {
   scene: LegendScene
@@ -472,103 +463,6 @@ export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barCol
       ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: barColor ?? t.barColor, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
       : null,
   }
-}
-
-/** plotly: plots.ts#initMargins — the margins as requested, rounded. */
-export function baseSize(margin: Margins, size: { width: number, height: number }): PlotSize {
-  const l = round(margin.l), r = round(margin.r), t = round(margin.t), b = round(margin.b)
-  return { l, r, t, b, w: round(size.width) - l - r, h: round(size.height) - t - b }
-}
-
-/** plotly: plots.ts#autoMargin (one pusher) + #doAutoMargin (`reservedMargin` is empty for a
- *  paper-referenced legend). */
-export function autoMargins(margin: Margins, size: { width: number, height: number }, push: MarginPush | null): PlotSize {
-  const { width, height } = size
-  const constrain = (v: number, lo: number, hi: number) => min(max(v, lo), hi)
-  const maxSpaceW = max(0, width - constrain(width - margin.l - margin.r, MIN_SPECIFIED, MIN_REDUCED))
-  const maxSpaceH = max(0, height - constrain(height - margin.t - margin.b, MIN_SPECIFIED, MIN_REDUCED))
-  type Side = { val: number, size: number }
-  const pushes: { l: Side, r: Side, t: Side, b: Side }[] = [{
-    l: { val: 0, size: margin.l },
-    r: { val: 1, size: margin.r },
-    t: { val: 1, size: margin.t },
-    b: { val: 0, size: margin.b },
-  }]
-  if (push) {
-    const pad = min(12, margin.l, margin.r, margin.t, margin.b)
-    let { l, r, t, b } = push
-    if (maxSpaceW) {
-      const rW = (l + r) / maxSpaceW
-      if (rW > 1) { l /= rW; r /= rW }
-    }
-    if (maxSpaceH) {
-      const rH = (t + b) / maxSpaceH
-      if (rH > 1) { t /= rH; b /= rH }
-    }
-    pushes.push({
-      l: { val: push.x, size: l + pad },
-      r: { val: push.x, size: r + pad },
-      b: { val: push.y, size: b + pad },
-      t: { val: push.y, size: t + pad },
-    })
-  }
-  let { l: ml, r: mr, t: mt, b: mb } = margin
-  for (const p1 of pushes) {
-    const { val: fl, size: pl } = p1.l
-    const { val: fb, size: pb } = p1.b
-    for (const p2 of pushes) {
-      const { val: fr, size: pr } = p2.r
-      if (fr > fl) {
-        const newL = (pl * fr + (pr - width) * fl) / (fr - fl)
-        const newR = (pr * (1 - fl) + (pl - width) * (1 - fr)) / (fr - fl)
-        if (newL + newR > ml + mr) { ml = newL; mr = newR }
-      }
-      const { val: ft, size: pt } = p2.t
-      if (ft > fb) {
-        const newB = (pb * ft + (pt - height) * fb) / (ft - fb)
-        const newT = (pt * (1 - fb) + (pb - height) * (1 - ft)) / (ft - fb)
-        if (newB + newT > mb + mt) { mb = newB; mt = newT }
-      }
-    }
-  }
-  if (maxSpaceW) {
-    const rW = (ml + mr) / maxSpaceW
-    if (rW > 1) { ml /= rW; mr /= rW }
-  }
-  if (maxSpaceH) {
-    const rH = (mb + mt) / maxSpaceH
-    if (rH > 1) { mb /= rH; mt /= rH }
-  }
-  const l = round(ml), r = round(mr), t = round(mt), b = round(mb)
-  return { l, r, t, b, w: round(width) - l - r, h: round(height) - t - b }
-}
-
-/** plotly: plots.ts#didMarginChange (1px tolerance). */
-function didMarginChange(a: PlotSize, b: PlotSize): boolean {
-  return (['l', 'r', 't', 'b', 'w', 'h'] as const).some(k => abs(b[k] - a[k]) > 1)
-}
-
-/**
- * Margins + legend, following `_doPlot`: the legend is drawn against the current margins and pushes;
- * `doAutoMargin` applies the push; if that moved the margins by >1px, `marginPushersAgain` redraws
- * the legend against the new margins and pushes again. The plot area is the last `doAutoMargin`'s
- * result; the legend keeps the position of its last draw.
- */
-export function layoutWithLegend(
-  L: ResolvedLegend | null,
-  margin: Margins & { autoexpand: boolean },
-  size: { width: number, height: number },
-  measure: MeasureText,
-  report: (attr: string, detail?: string) => void,
-): { gs: PlotSize, legend: LegendScene | null } {
-  const gs0 = baseSize(margin, size)
-  if (!L || !L.groups.length) return { gs: gs0, legend: null }
-  const push = (r: LegendLayoutResult) => autoMargins(margin, size, margin.autoexpand ? r.push : null)
-  const r0 = layoutLegend(L, gs0, size, margin.autoexpand, measure, report)
-  const gs1 = push(r0)
-  if (!didMarginChange(gs0, gs1)) return { gs: gs1, legend: r0.scene }
-  const r1 = layoutLegend(L, gs1, size, margin.autoexpand, measure, report)
-  return { gs: push(r1), legend: r1.scene }
 }
 
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */

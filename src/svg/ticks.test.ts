@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { ticks as d3Ticks } from 'd3-array'
 import { utcMonth } from 'd3-time'
-import { autoRange, computeTicks, dateToMs, msToDate, type TickAxisConfig } from './ticks'
+import { autoRange, computeTicks, computeTicksWithState, dateToMs, hoverLabelText, msToDate, type TickAxisConfig } from './ticks'
 
 /** Date-axis ticks with values rendered as plotly date strings, for readable expectations. */
 function dateTicks(cfg: Omit<TickAxisConfig, 'type'>): { values: string[], labels: string[] } {
@@ -207,6 +207,50 @@ describe('computeTicks: date', () => {
     for (const tz of ['UTC', 'America/New_York', 'Pacific/Chatham']) {
       expect(withTZ(tz, () => dateTicks(cfg))).toEqual(expected)
     }
+  })
+})
+
+describe('computeTicks: category', () => {
+  const cats = (n: number) => Array.from({ length: n }, (_, i) => `C${String(i + 1).padStart(2, '0')}`)
+  const cat = (cfg: Partial<TickAxisConfig> & { length: number, categories: string[] }) =>
+    computeTicks({ type: 'category', range: [-0.5, cfg.categories.length - 0.5], ...cfg })
+
+  it('one label per category while they fit (`nt = length / bigFont(tickfont.size)`)', () => {
+    // 6 categories over 400px: nt = 400 / 14 ≈ 28.6 → rough step 0.21 → dtick 1
+    expect(cat({ length: 400, categories: ['a', 'b', 'c', 'd', 'e', 'f'] })).toEqual({
+      values: [0, 1, 2, 3, 4, 5],
+      labels: ['a', 'b', 'c', 'd', 'e', 'f'],
+      range: [-0.5, 5.5],
+      dtick: 1,
+    })
+  })
+
+  it('thins crowded categories to every k-th (`dtick = ceil(rough)`)', () => {
+    // 60 over 520px: nt = 520 / 14 ≈ 37.1 → rough 1.62 → every 2nd, from the first
+    const t = cat({ length: 520, categories: cats(60) })
+    expect([t.dtick, t.values.length, t.values.slice(0, 3), t.labels.slice(0, 3), t.labels[29]]).toEqual([2, 30, [0, 2, 4], ['C01', 'C03', 'C05'], 'C59'])
+    // a 20px tick font: bigFont 24 → nt ≈ 21.7 → rough 2.77 → every 3rd
+    const big = cat({ length: 520, categories: cats(60), tickfontSize: 20 })
+    expect([big.dtick, big.values.slice(0, 3), big.labels.slice(0, 3)]).toEqual([3, [0, 3, 6], ['C01', 'C04', 'C07']])
+  })
+
+  it('no ticks outside the category list; reversed ranges run backwards', () => {
+    const abc = ['a', 'b', 'c', 'd', 'e', 'f']
+    expect(cat({ length: 400, categories: abc, range: [-3, 10] }).values).toEqual([0, 1, 2, 3, 4, 5])
+    expect(cat({ length: 400, categories: abc, range: [5.5, -0.5] })).toEqual({
+      values: [5, 4, 3, 2, 1, 0],
+      labels: ['f', 'e', 'd', 'c', 'b', 'a'],
+      range: [5.5, -0.5],
+      dtick: 1,
+    })
+  })
+
+  it("range by category name, explicit `dtick`/`tick0`, and hover text (the category's name)", () => {
+    const abc = ['a', 'b', 'c', 'd', 'e', 'f']
+    const t = cat({ length: 400, categories: abc, range: ['b', 'e'], dtick: 2, tick0: 1 })
+    expect([t.range, t.values, t.labels]).toEqual([[1, 4], [1, 3], ['b', 'd']])
+    const { state } = computeTicksWithState({ type: 'category', length: 400, categories: abc, range: [-0.5, 5.5] })
+    expect([hoverLabelText(state, 2), hoverLabelText(state, 2.4), hoverLabelText(state, 9)]).toEqual(['c', 'c', ''])
   })
 })
 

@@ -39,7 +39,7 @@ export interface FindExtremesOpts {
   ppad?: number | number[]
 }
 
-export type AxisKind = 'linear' | 'date'
+export type AxisKind = 'linear' | 'date' | 'category'
 
 function goodNumber(v: number): boolean {
   return typeof v === 'number' && isFinite(v) && abs(v) < FP_SAFE

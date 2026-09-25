@@ -17,13 +17,21 @@
  *   `traces/bar/plot.ts` (`roundWithLine` / `expandToVisible` pixel snapping),
  *   `traces/scatter/line_points.ts` (gap splitting; simplification is not reproduced),
  *   `components/drawing/index.ts#dashStyle`.
+ * - axis types + categories: `plots/cartesian/axis_autotype.ts`, `type_defaults.ts`
+ *   (`getFirstNonEmptyTrace`), `set_convert.ts#setCategoryIndex` / `makeCalcdata` over the
+ *   `visible: true` traces (`plots.ts#doCalcdata`), `categoryorder: 'trace'` only.
+ * - margins: `plot_api/plot_api.ts#_doPlot`'s draw → push → `doAutoMargin` → redraw sequence
+ *   (`layoutPasses`); tick labels / automargin / axis-title nudge in `axisLabels.ts`; `layout.title`
+ *   from `plot_api/subroutines.ts#drawMainTitle`.
  */
 import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from './bars'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
 import { BACKGROUND, DEFAULT_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color'
 import { validate, UnsupportedFeatureError, type AxisLayout, type BarTrace, type Datum, type Layout, type Report, type ScatterTrace, type Trace } from './schema'
 import { dashStyle } from './dash'
-import { layoutWithLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
+import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
+import { autoMargins, baseSize, didMarginChange, type MarginPush, type PlotSize } from './margins'
+import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleScoot, type Box, type LabelRotation } from './axisLabels'
 import { defaultMeasureText } from './measure'
 import { computeTicksWithState, dateToMs, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
 import type { HoverAxis, HoverBarTrace, HoverMode, HoverModel, HoverScatterTrace, HoverTrace, SpikeSettings, TraceHoverLabel } from './hover'
@@ -33,6 +41,7 @@ const { abs, ceil, floor, max, min, round } = Math
 // plotly: src/constants/alignment.ts
 const LINE_SPACING = 1.3
 const MID_SHIFT = 0.35
+const CAP_SHIFT = 0.7
 
 /** plotly: src/components/color/attributes.ts `defaults` */
 export const DEFAULT_COLORWAY = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf']
@@ -61,11 +70,15 @@ export interface Segment { x1: number, y1: number, x2: number, y2: number }
 export interface Stroke { color: string, width: number }
 
 export interface TickLabel {
-  /** Anchor point of the first line's baseline (SVG `x`/`y` of the `<text>`). */
+  /** Anchor point of the first line's baseline (SVG `x`/`y` of the `<text>`), before `rotate`. */
   x: number
   y: number
   anchor: 'start' | 'middle' | 'end'
   lines: string[]
+  /** SVG `rotate(angle, cx, cy)` on the text (`tickangle`, or plotly's auto angle), or `null`. */
+  rotate: LabelRotation | null
+  /** The drawn text's axis-aligned bounding box. */
+  box: Box
 }
 
 export interface SceneTick {
@@ -82,6 +95,10 @@ export interface AxisScene {
   letter: 'x' | 'y'
   type: AxisType
   range: [number, number]
+  /** Category axes: category names by index (plotly `ax._categories`). */
+  categories: string[] | null
+  /** Tick label angle as drawn (plotly `ax._tickAngles`; 0 when unrotated). */
+  tickAngle: number
   ticks: SceneTick[]
   /** Tick label font (`null` when `showticklabels: false`). */
   font: { size: number, color: string, family: string } | null
@@ -89,7 +106,20 @@ export interface AxisScene {
   grid: { segments: Segment[] } & Stroke | null
   zeroline: { segment: Segment } & Stroke | null
   line: { segment: Segment } & Stroke | null
+  /** Axis title; `x`/`y` include plotly's nudge away from overlapping tick labels. */
   title: { text: string, lines: string[], x: number, y: number, rotate: number, font: { size: number, color: string, family: string } } | null
+}
+
+/** `layout.title` (plotly `drawMainTitle`): `<text x y dy text-anchor>`, lines as `<tspan>`s. */
+export interface MainTitleScene {
+  text: string
+  lines: string[]
+  x: number
+  y: number
+  /** SVG `dy` of the `<text>` (em units; plotly's multi-line tspans override it on the first line). */
+  dy: number
+  anchor: 'start' | 'middle' | 'end'
+  font: { size: number, color: string, family: string }
 }
 
 export interface BarRect {
@@ -137,6 +167,8 @@ export interface Scene {
   scatters: ScatterMark[]
   /** `null` when plotly wouldn't draw a legend. */
   legend: LegendScene | null
+  /** `layout.title`, `null` without text. */
+  title: MainTitleScene | null
   /** Everything hover needs (`hover.ts#hoverPoints`, `hoverLabels.ts`), so a pointer move never
    *  recomputes the scene. */
   hover: HoverModel
@@ -162,7 +194,7 @@ function isNum(v: unknown): v is number {
 }
 
 /** plotly `ax.d2c` for linear/date: missing/invalid → `undefined` (plotly `BADNUM`). */
-function d2c(v: Datum, type: AxisType): number | undefined {
+function d2c(v: Datum, type: 'linear' | 'date'): number | undefined {
   if (v === null || v === undefined || v === '') return undefined
   if (type === 'date') {
     if (typeof v === 'number') return isFinite(v) ? v : undefined
@@ -172,22 +204,90 @@ function d2c(v: Datum, type: AxisType): number | undefined {
   return isFinite(n) ? n : undefined
 }
 
-function isDateString(v: Datum): boolean {
-  if (typeof v !== 'string') return false
-  try { dateToMs(v); return true } catch { return false }
+/** plotly: lib/dates.ts#isDateTime (4-digit years only; numbers are tried as strings, as plotly does). */
+function isDateTime(v: Datum): boolean {
+  if (typeof v !== 'string' && typeof v !== 'number') return false
+  try { dateToMs(String(v)); return true } catch { return false }
+}
+
+/** fast-isnumeric (plotly's `isNumeric`): finite numbers and non-blank numeric strings. */
+function isNumeric(v: Datum): boolean {
+  if (typeof v === 'number') return isFinite(v)
+  return typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))
+}
+
+/** plotly: lib/index.ts#cleanNumber — strips quotes, `%`, `$`, `#`, `,` and spaces before parsing. */
+const NUMBER_JUNK = /^['"%,$#\s']+|[, ]|['"%,$#\s']+$/g
+function cleanNumber(v: Datum): number | undefined {
+  const c = typeof v === 'string' ? v.replace(NUMBER_JUNK, '') : v
+  return isNumeric(c) ? Number(c) : undefined
 }
 
 /**
- * Axis type when not given explicitly. Simplified plotly `autotype` (`plots/cartesian/axis_autotype.ts`),
- * which looks at the first trace on the axis: numbers (incl. numeric strings) → linear, date strings
- * → date; anything else would be a category axis, which isn't supported.
+ * Axis type when not given explicitly: plotly `plots/cartesian/axis_autotype.ts` (`autotypenumbers:
+ * 'convert types'`), over the first trace with data on the axis. Distinct values are sampled (≤1000);
+ * dates win with twice as many dates as numbers, categories with twice as many categories.
  */
-function autoType(values: Datum[] | undefined, letter: 'x' | 'y'): AxisType {
-  const vals = (values ?? []).filter(v => v !== null && v !== undefined && v !== '')
-  if (vals.every(v => typeof v === 'number' || isFinite(Number(v)))) return 'linear'
-  if (vals.every(v => typeof v === 'number' || isDateString(v))) return 'date'
-  throw new UnsupportedFeatureError(`layout.${letter}axis.type`, 'category axis (non-numeric, non-date values)')
+function autoType(values: Datum[] | undefined): AxisType {
+  const a = values ?? []
+  if (!a.length) return 'linear'
+  const inc = max(1, (a.length - 1) / 1000)
+  let dats = 0
+  let nums = 0
+  let seen = new Set<string>()
+  for (let f = 0; f < a.length; f += inc) {
+    const ai = a[round(f)]
+    const key = String(ai)
+    if (seen.has(key)) continue
+    seen.add(key)
+    if (isDateTime(ai)) dats++
+    if (isNumeric(ai)) nums++
+  }
+  if (dats > nums * 2) return 'date'
+  let cats = 0
+  nums = 0
+  seen = new Set<string>()
+  for (let f = 0; f < a.length; f += inc) {
+    const ai = a[round(f)]
+    const key = String(ai)
+    if (seen.has(key)) continue
+    seen.add(key)
+    if (typeof ai === 'boolean') cats++
+    else if (cleanNumber(ai) !== undefined) nums++
+    else if (typeof ai === 'string') cats++
+  }
+  if (cats > nums * 2) return 'category'
+  return 'linear'
 }
+
+/**
+ * Category registration (plotly `set_convert.ts#setCategoryIndex` via `makeCalcdata`): with
+ * `categoryorder: 'trace'`, categories are numbered in first-seen order over the `visible: true`
+ * traces' data (legend-only traces aren't calc'd), in trace order.
+ */
+function registerCategories(data: readonly Trace[], letter: 'x' | 'y'): { categories: string[], index: Map<string, number> } {
+  const categories: string[] = []
+  const index = new Map<string, number>()
+  for (const t of data) {
+    if (!(t.visible === undefined || t.visible === true)) continue
+    const vals = t[letter]
+    if (!vals) continue
+    const len = min(t.x?.length ?? Infinity, t.y?.length ?? Infinity)
+    for (let i = 0; i < vals.length && i < len; i++) {
+      const v = vals[i]
+      if (v === null || v === undefined) continue
+      const key = String(v)
+      if (!index.has(key)) {
+        index.set(key, categories.length)
+        categories.push(key)
+      }
+    }
+  }
+  return { categories, index }
+}
+
+/** Datum → calc value on one axis (plotly `ax.d2c`; category names → indices). */
+type Converter = (v: Datum) => number | undefined
 
 /** plotly: set_convert.ts `_l2p` — pixel positions are rounded to 2 decimals. */
 function round2(x: number): number {
@@ -266,6 +366,18 @@ interface ResolvedAxis {
   showticklabels: boolean
   tickfont: { size: number, color: string, family: string }
   title: { text: string, font: { size: number, color: string, family: string } } | null
+  /** `tickangle` (plotly `angle` coercion, `modHalf(v, 360)`), or `'auto'`. */
+  tickangle: number | 'auto'
+  /** plotly coerces `autotickangles` for x axes with `tickangle: 'auto'` only. */
+  autotickangles: number[] | null
+  automargin: boolean
+  /** Category axes: names by index. */
+  categories: string[] | null
+}
+
+/** plotly: lib/index.ts#modHalf — angles into (-180, 180]. */
+function modHalf(v: number, d: number): number {
+  return abs(v) > d / 2 ? v - round(v / d) * d : v
 }
 
 /** Coerce-with-default where plotly's `coerce2` semantics apply: returns the input only if set. */
@@ -277,6 +389,7 @@ function resolveAxis(
   letter: 'x' | 'y',
   input: AxisLayout,
   type: AxisType,
+  categories: string[] | null,
   font: { family: string, size: number, color: string },
   bgColor: string | null,
   showGridDflt: boolean,
@@ -315,10 +428,16 @@ function resolveAxis(
   const dfltLine = input.color === undefined ? themed('line', DEFAULT_LINE) : color
   const titleIn = typeof input.title === 'string' ? { text: input.title } : input.title
   const titleText = titleIn?.text
+  // plotly: tick_label_defaults.ts — `tickangle` (default 'auto'); `autotickangles` for x only
+  const tickangle = typeof input.tickangle === 'number' ? modHalf(input.tickangle, 360) : 'auto'
   return {
     letter,
     input,
     type,
+    categories,
+    tickangle,
+    autotickangles: letter === 'x' && tickangle === 'auto' ? (input.autotickangles ?? DEFAULT_AUTOTICKANGLES).map(a => modHalf(a, 360)) : null,
+    automargin: input.automargin === true,
     color,
     showgrid,
     gridcolor,
@@ -397,17 +516,26 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const colorway = layout.colorway ?? DEFAULT_COLORWAY
   const barmode: BarMode = layout.barmode ?? 'group'
 
+  // Axis types + category lists (plotly: type_defaults.ts, set_convert.ts, doCalcdata)
+  const xType: AxisType = layout.xaxis?.type ?? autoType(firstAxisData(data, 'x'))
+  const yType: AxisType = layout.yaxis?.type ?? autoType(firstAxisData(data, 'y'))
+  const converter = (letter: 'x' | 'y', type: AxisType): { conv: Converter, categories: string[] | null } => {
+    if (type !== 'category') return { conv: v => d2c(v, type), categories: null }
+    const { categories, index } = registerCategories(data, letter)
+    return { conv: v => v === null || v === undefined ? undefined : index.get(String(v)), categories }
+  }
+  const xc = converter('x', xType)
+  const yc = converter('y', yType)
+
   // plotly: plots.ts#supplyDataDefaults — default colors skip traces with `visible: false`
   let colorCnt = 0
   const typeOf = (t: Trace) => t.type ?? 'scatter'
-  const xType = layout.xaxis?.type ?? autoType(firstAxisData(data, 'x'), 'x')
-  const yType = layout.yaxis?.type ?? autoType(firstAxisData(data, 'y'), 'y')
   const resolved: Resolved[] = data.map((trace, index) => {
     const dfltColor = colorway[colorCnt % colorway.length]
     if (trace.visible !== false) colorCnt++
     const visible = trace.visible === undefined || trace.visible === true
-    if (typeOf(trace) === 'bar') return resolveBar(trace as BarTrace, index, visible, dfltColor, xType, yType)
-    return resolveScatter(trace as ScatterTrace, index, visible, dfltColor, xType, yType)
+    if (typeOf(trace) === 'bar') return resolveBar(trace as BarTrace, index, visible, dfltColor, xc.conv, yc.conv)
+    return resolveScatter(trace as ScatterTrace, index, visible, dfltColor, xc.conv, yc.conv)
   })
 
   // Backgrounds (plotly: cartesian/layout_defaults.ts)
@@ -416,16 +544,16 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const paperBg = paperIn ?? themed('paper', BACKGROUND)
   const plotBg = plotIn ?? themed('plot', BACKGROUND)
 
-  // Size + legend (plotly: plots.ts#doAutoMargin with the legend's margin push; see legend.ts)
   const width = round(opts.width)
   const height = round(opts.height)
+  const size = { width, height }
   const margin = {
     l: layout.margin?.l ?? DEFAULT_MARGIN.l,
     r: layout.margin?.r ?? DEFAULT_MARGIN.r,
     t: layout.margin?.t ?? DEFAULT_MARGIN.t,
     b: layout.margin?.b ?? DEFAULT_MARGIN.b,
-    autoexpand: layout.margin?.autoexpand ?? true,
   }
+  const autoexpand = layout.margin?.autoexpand ?? true
   let legendResolved: ResolvedLegend | null = null
   if (showsLegend(data, layout)) {
     const inputs = resolved.map(r => legendInputFor(data[r.index], r)).filter((x): x is LegendTraceInput => x !== null)
@@ -435,9 +563,8 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
       borderDefault: themed('line', DEFAULT_LINE),
       barmode,
     })
+    if (!legendResolved.groups.length) legendResolved = null
   }
-  const { gs, legend } = layoutWithLegend(legendResolved, margin, { width, height }, opts.measureText ?? defaultMeasureText(), report)
-  const plot = { x: gs.l, y: gs.t, width: gs.w, height: gs.h }
 
   // Axis defaults (plotly: cartesian/layout_defaults.ts)
   const paperRgba = parseColor(paperIn ?? BACKGROUND)
@@ -447,8 +574,8 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   for (const t of resolved) {
     if (t.kind === 'bar') noGrid[t.orientation === 'h' ? 'y' : 'x'] = true
   }
-  const xa = resolveAxis('x', layout.xaxis ?? {}, xType, font, bgColor, !noGrid.x)
-  const ya = resolveAxis('y', layout.yaxis ?? {}, yType, font, bgColor, !noGrid.y)
+  const xa = resolveAxis('x', layout.xaxis ?? {}, xType, xc.categories, font, bgColor, !noGrid.x)
+  const ya = resolveAxis('y', layout.yaxis ?? {}, yType, yc.categories, font, bgColor, !noGrid.y)
 
   // Calc: per-trace extremes + bar geometry (data units)
   const forcing: Record<'x' | 'y', TickForcing> = { x: {}, y: {} }
@@ -494,15 +621,28 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     if (e.x) extremes.x.push(e.x)
     if (e.y) extremes.y.push(e.y)
   }
-
-  const xRange = resolveRange(xa, extremes.x, plot.width)
-  const yRange = resolveRange(ya, extremes.y, plot.height)
-  const X = mapAxis(xa, xRange, plot.x, plot.width)
-  const Y = mapAxis(ya, yRange, plot.y, plot.height)
-
   const hasBarsAlong = { x: resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === 'h'), y: resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === 'v') }
-  const xAxis = axisScene(X, Y, forcing.x, hasBarsAlong.x)
-  const yAxis = axisScene(Y, X, forcing.y, hasBarsAlong.y)
+
+  const measure = opts.measureText ?? defaultMeasureText()
+  const passes = layoutPasses({
+    margin,
+    autoexpand,
+    size,
+    legend: legendResolved,
+    axes: { x: xa, y: ya },
+    measure,
+    report,
+    drawAxes: (gs, prev) => {
+      const plot = { x: gs.l, y: gs.t, width: gs.w, height: gs.h }
+      const X = mapAxis(xa, resolveRange(xa, extremes.x, plot.width), plot.x, plot.width)
+      const Y = mapAxis(ya, resolveRange(ya, extremes.y, plot.height), plot.y, plot.height)
+      const paper = { width, height }
+      const xAxis = axisScene(X, Y, forcing.x, hasBarsAlong.x, measure, paper, prev.x)
+      const yAxis = axisScene(Y, X, forcing.y, hasBarsAlong.y, measure, paper, prev.y)
+      return { plot, X, Y, xAxis, yAxis }
+    },
+  })
+  const { plot, X, Y, xAxis, yAxis } = passes.axes
   const xaxis = xAxis.scene
   const yaxis = yAxis.scene
 
@@ -537,26 +677,139 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     yaxis,
     bars: barMarks,
     scatters: scatterMarks,
-    legend,
+    legend: passes.legend,
+    title: mainTitle(layout, font, passes.gs, size),
     hover,
   }
 }
 
+type DrawnAxes = {
+  plot: Scene['plot']
+  X: Mapped
+  Y: Mapped
+  xAxis: AxisResult
+  yAxis: AxisResult
+}
+
+/**
+ * plotly's draw → push → re-margin sequence (`plot_api.ts#_doPlot` + `plots.ts#doAutoMargin`), pure:
+ * 1. `marginPushers`: the legend is laid out against the current margins and pushes; `doAutoMargin`
+ *    combines every push registered so far (incl. the axes' from the previous pass); if that moved the
+ *    margins by >1px, `marginPushersAgain` repeats it once.
+ * 2. Autorange, then the axes (ticks, labels, titles) are drawn against those margins; axes with
+ *    `automargin` push.
+ * 3. The final `doAutoMargin`: if the margins moved by >1px, plotly redraws everything (step 1) with
+ *    the new ones, at most `3 × (1 + #pushers)` times; the last draw is what's on screen.
+ * The returned plot area is the one the last pass drew with (plotly's `_size` may hold a ≤1px newer
+ * value that nothing was drawn with).
+ */
+function layoutPasses(args: {
+  margin: { l: number, r: number, t: number, b: number }
+  autoexpand: boolean
+  size: { width: number, height: number }
+  legend: ResolvedLegend | null
+  axes: { x: ResolvedAxis, y: ResolvedAxis }
+  measure: MeasureText
+  report: Report
+  drawAxes: (gs: PlotSize, prev: { x: AxisPrev, y: AxisPrev }) => DrawnAxes
+}): { gs: PlotSize, legend: LegendScene | null, axes: DrawnAxes } {
+  const { margin, autoexpand, size, legend: L, axes, measure, report } = args
+  const pushes: { legend: MarginPush | null, x: MarginPush | null, y: MarginPush | null } = { legend: null, x: null, y: null }
+  const doAutoMargin = () => autoMargins(margin, size, autoexpand ? [pushes.legend, pushes.x, pushes.y].filter((p): p is MarginPush => !!p) : [])
+  // plotly `_pushmarginIds`: the legend (registered when it pushes) and every `automargin` axis
+  const nIds = (L && autoexpand ? 1 : 0) + (axes.x.automargin ? 1 : 0) + (axes.y.automargin ? 1 : 0)
+  const maxRedraws = 3 * (1 + nIds)
+  let gs = baseSize(margin, size)
+  let redraws = 0
+  let prev: { x: AxisPrev, y: AxisPrev } = { x: { angle: null, redraw: false }, y: { angle: null, redraw: false } }
+  for (;;) {
+    const oldMargins = gs
+    let legend: LegendScene | null = null
+    const marginPushers = () => {
+      if (L) {
+        const r = layoutLegend(L, gs, size, autoexpand, measure, report)
+        legend = r.scene
+        if (autoexpand) pushes.legend = r.push
+      }
+      gs = doAutoMargin()
+    }
+    marginPushers()
+    if (didMarginChange(oldMargins, gs)) marginPushers()
+    const drawn = args.drawAxes(gs, prev)
+    if (autoexpand) {
+      pushes.x = drawn.xAxis.push
+      pushes.y = drawn.yAxis.push
+    }
+    const gsNew = doAutoMargin()
+    if (didMarginChange(gs, gsNew) && ++redraws < maxRedraws) {
+      gs = gsNew
+      prev = { x: { angle: drawn.xAxis.scene.tickAngle, redraw: true }, y: { angle: drawn.yAxis.scene.tickAngle, redraw: true } }
+      continue
+    }
+    return { gs, legend, axes: drawn }
+  }
+}
+
+/** The main title (`layout.title`). plotly: plot_api/subroutines.ts#drawMainTitle + `getMainTitleX/Y`,
+ *  `getMainTitleDy`, `getMainTitleTextAnchor`; defaults from plots.ts#supplyLayoutGlobalDefaults
+ *  (`x` 0.5, `y` 'auto', anchors 'auto', `xref`/`yref` 'container', font size `round(1.4 × font.size)`).
+ *  `lib/anchor_utils.ts` decides 'auto' anchors. */
+function mainTitle(layout: Layout, font: { family: string, size: number, color: string }, gs: PlotSize, size: { width: number, height: number }): MainTitleScene | null {
+  const t = typeof layout.title === 'string' ? { text: layout.title } : layout.title
+  const text = (t?.text ?? '').trim()
+  if (!t || !text) return null
+  const x = t.x ?? 0.5
+  const y = t.y ?? 'auto'
+  const xanchor = t.xanchor ?? 'auto'
+  const yanchor = t.yanchor ?? 'auto'
+  const pad = { t: t.pad?.t ?? 0, r: t.pad?.r ?? 0, b: t.pad?.b ?? 0, l: t.pad?.l ?? 0 }
+  const xref = t.xref ?? 'container'
+  const yref = t.yref ?? 'container'
+  const isRight = xanchor === 'right' || (xanchor === 'auto' && x >= 2 / 3)
+  const isLeft = xanchor === 'left' || (xanchor === 'auto' && x <= 1 / 3)
+  const anchor = isRight ? 'end' : isLeft ? 'start' : 'middle'
+  const yNum = typeof y === 'number' ? y : NaN
+  const isTop = yanchor === 'top' || (yanchor === 'auto' && yNum >= 2 / 3)
+  const isMiddle = yanchor === 'middle' || (yanchor === 'auto' && yNum > 1 / 3 && yNum < 2 / 3)
+  const dy = isTop ? CAP_SHIFT : isMiddle ? MID_SHIFT : 0
+  const hPad = anchor === 'start' ? pad.l : anchor === 'end' ? -pad.r : 0
+  const tx = (xref === 'paper' ? gs.l + gs.w * x : size.width * x) + hPad
+  const vPad = dy === 0 ? -pad.b : dy === CAP_SHIFT ? pad.t : 0
+  const ty = y === 'auto'
+    ? gs.t / 2
+    : (yref === 'paper' ? gs.t + gs.h - gs.h * y : size.height - size.height * y) + vPad
+  return {
+    text,
+    lines: splitLines(text),
+    x: tx,
+    y: ty,
+    dy,
+    anchor,
+    font: {
+      family: t.font?.family ?? font.family,
+      size: t.font?.size ?? round(font.size * 1.4),
+      color: t.font?.color ?? font.color,
+    },
+  }
+}
+
+/** plotly: type_defaults.ts#getFirstNonEmptyTrace (over the axis's traces: not `visible: false`). */
 function firstAxisData(data: readonly Trace[], letter: 'x' | 'y'): Datum[] | undefined {
   for (const t of data) {
+    if (t.visible === false) continue
     const v = t[letter]
     if (v && v.length) return v
   }
   return undefined
 }
 
-function toCalc(values: Datum[] | undefined, type: AxisType, n: number): (number | undefined)[] {
+function toCalc(values: Datum[] | undefined, conv: Converter, n: number): (number | undefined)[] {
   // plotly: missing `x` / `y` default to the point index (`x0: 0`, `dx: 1`)
   if (!values) return Array.from({ length: n }, (_, i) => i)
-  return values.slice(0, n).map(v => d2c(v, type))
+  return values.slice(0, n).map(conv)
 }
 
-function resolveScatter(t: ScatterTrace, index: number, visible: boolean, dfltColor: string, xType: AxisType, yType: AxisType): ResolvedScatter {
+function resolveScatter(t: ScatterTrace, index: number, visible: boolean, dfltColor: string, xConv: Converter, yConv: Converter): ResolvedScatter {
   const n = min(t.x?.length ?? Infinity, t.y?.length ?? Infinity)
   const len = isFinite(n) ? n : 0
   // plotly: scatter/defaults.ts — lines+markers below PTS_LINESONLY (20) points
@@ -569,8 +822,8 @@ function resolveScatter(t: ScatterTrace, index: number, visible: boolean, dfltCo
     visible,
     opacity: t.opacity ?? 1,
     dashName: t.line?.dash ?? 'solid',
-    x: toCalc(t.x, xType, len),
-    y: toCalc(t.y, yType, len),
+    x: toCalc(t.x, xConv, len),
+    y: toCalc(t.y, yConv, len),
     hasLines: mode.includes('lines'),
     hasMarkers: mode.includes('markers'),
     lineColor,
@@ -584,7 +837,7 @@ function resolveScatter(t: ScatterTrace, index: number, visible: boolean, dfltCo
   }
 }
 
-function resolveBar(t: BarTrace, index: number, visible: boolean, dfltColor: string, xType: AxisType, yType: AxisType): ResolvedBar {
+function resolveBar(t: BarTrace, index: number, visible: boolean, dfltColor: string, xConv: Converter, yConv: Converter): ResolvedBar {
   const n = min(t.x?.length ?? Infinity, t.y?.length ?? Infinity)
   const len = isFinite(n) ? n : 0
   // plotly: bar/defaults.ts — `orientation` defaults to 'h' only when there's x but no y
@@ -595,8 +848,8 @@ function resolveBar(t: BarTrace, index: number, visible: boolean, dfltColor: str
     visible,
     opacity: t.opacity ?? 1,
     orientation,
-    x: toCalc(t.x, xType, len),
-    y: toCalc(t.y, yType, len),
+    x: toCalc(t.x, xConv, len),
+    y: toCalc(t.y, yConv, len),
     width: t.width,
     offset: t.offset,
     color: t.marker?.color ?? dfltColor,
@@ -609,7 +862,10 @@ function resolveBar(t: BarTrace, index: number, visible: boolean, dfltColor: str
 /** Explicit range, or autorange (plotly: autorange.ts#doAutoRange / getAutoRange). */
 function resolveRange(ax: ResolvedAxis, ext: Extremes[], length: number): [number, number] {
   const { input, type } = ax
-  const toLin = (v: AxisValue) => type === 'date' && typeof v === 'string' ? dateToMs(v) : Number(v)
+  // plotly `r2l`: date strings → ms; category axes: numbers as positions, names → their index
+  const toLin = (v: AxisValue) => type === 'date' && typeof v === 'string'
+    ? dateToMs(v)
+    : type === 'category' && typeof v === 'string' && !isNumeric(v) ? (ax.categories ?? []).indexOf(v) : Number(v)
   if (input.range && input.autorange !== true) return [toLin(input.range[0]), toLin(input.range[1])]
   const rangemode = type === 'linear' ? (input.rangemode ?? 'normal') : 'normal'
   const r = getAutoRange(concatExtremes(ext), length, rangemode as RangeMode)
@@ -623,11 +879,32 @@ function resolveRange(ax: ResolvedAxis, ext: Extremes[], length: number): [numbe
 // ---------------------------------------------------------------------------
 // Axes
 
+/** What a redraw pass knows from the previous one (plotly `ax._prevTickAngles`,
+ *  `_redrawFromAutoMarginCount`). */
+interface AxisPrev { angle: number | null, redraw: boolean }
+
+interface AxisResult {
+  scene: AxisScene
+  tickState: TickState
+  mainLinePosition: number
+  /** The `automargin` push (`null` without `automargin`). */
+  push: MarginPush | null
+}
+
 /**
  * Ticks, labels, gridlines, zeroline, axis line and title for one axis (bottom x / left y).
- * plotly: axes.ts#drawOne and helpers; subroutines.ts#lsInner for line positions.
+ * plotly: axes.ts#drawOne and helpers; subroutines.ts#lsInner for line positions; tick label
+ * placement, rotation, overflow, automargin push and title nudge in `axisLabels.ts`.
  */
-function axisScene(A: Mapped, C: Mapped, forcing: TickForcing, hasBarsAlong: boolean): { scene: AxisScene, tickState: TickState, mainLinePosition: number } {
+function axisScene(
+  A: Mapped,
+  C: Mapped,
+  forcing: TickForcing,
+  hasBarsAlong: boolean,
+  measure: MeasureText,
+  paper: { width: number, height: number },
+  prev: AxisPrev,
+): AxisResult {
   const ax = A.ax
   const isX = ax.letter === 'x'
   const input = ax.input
@@ -647,6 +924,8 @@ function axisScene(A: Mapped, C: Mapped, forcing: TickForcing, hasBarsAlong: boo
     separatethousands: input.separatethousands,
     minexponent: input.minexponent,
     minDtick: forcing.minDtick ? { dtick: forcing.minDtick, tick0: tick0Of(forcing.forceTick0!, ax.type) } : undefined,
+    categories: ax.categories ?? undefined,
+    tickfontSize: ax.tickfont.size,
   })
 
   // plotly: subroutines.ts#getLinePosition — `_lw` is the crisp-rounded line width (default 1)
@@ -655,27 +934,35 @@ function axisScene(A: Mapped, C: Mapped, forcing: TickForcing, hasBarsAlong: boo
   const mainLinePos = isX ? C.offset + C.length + lwHalf : C.offset - lwHalf
   const fs = ax.tickfont.size
 
-  // plotly: axes.ts#makeLabelFns (outside labels, tickangle 0, no ticklabelposition/standoff)
+  // plotly: axes.ts#makeLabelFns (outside labels, no ticklabelposition/standoff)
   const labelsOverTicks = ax.ticks === 'outside'
   let labelStandoff = labelsOverTicks ? ax.ticklen : 0
   if (ax.showticklabels && (labelsOverTicks || ax.showline)) labelStandoff += 0.2 * fs
   labelStandoff += (ax.linewidth || 1) / 2
 
+  const positions = ticks.values.map(value => A.abs(value))
+  const withText = ticks.values.flatMap((value, k) => ax.showticklabels && ticks.labels[k]
+    ? [{ k, value, pos: positions[k], rel: A.l2p(value), lines: splitLines(ticks.labels[k]) }]
+    : [])
+  const placed = placeTickLabels({
+    letter: ax.letter,
+    labels: withText,
+    font: { family: ax.tickfont.family, size: fs },
+    mainLinePos,
+    labelStandoff,
+    tickangle: ax.tickangle,
+    autotickangles: ax.autotickangles,
+    m: A.m,
+    overflow: ax.type === 'category' ? 'allow' : 'hide past div',
+    paper,
+    // plotly: axes.ts#drawLabels — an automargin redraw keeps a 90° angle instead of re-fixing overlaps
+    keepAngle: ax.automargin && prev.redraw && prev.angle === 90 ? 90 : null,
+  }, measure)
+  const labelAt = new Map(withText.map((l, j) => [l.k, placed.labels[j]]))
   const sceneTicks: SceneTick[] = ticks.values.map((value, k) => {
-    const pos = A.abs(value)
-    const text = ticks.labels[k]
-    let label: TickLabel | null = null
-    if (ax.showticklabels && text) {
-      const lines = splitLines(text)
-      if (isX) {
-        label = { x: pos, y: mainLinePos + labelStandoff + fs, anchor: 'middle', lines }
-      } else {
-        // `heightFn`: multi-line y labels are centered on the tick
-        const anchorHeight = -0.5 * (lines.length - 1) * LINE_SPACING * fs
-        label = { x: mainLinePos - labelStandoff, y: pos + fs * MID_SHIFT + anchorHeight, anchor: 'end', lines }
-      }
-    }
-    return { value, pos, text, label }
+    const p = labelAt.get(k)
+    const label: TickLabel | null = p && !p.hidden ? { x: p.x, y: p.y, anchor: p.anchor, lines: p.lines, rotate: p.rotate, box: p.box } : null
+    return { value, pos: positions[k], text: ticks.labels[k], label }
   })
 
   // Tick marks: plotly axes.ts#makeTickPath — from the line edge outward, `ticklen` long
@@ -739,22 +1026,47 @@ function axisScene(A: Mapped, C: Mapped, forcing: TickForcing, hasBarsAlong: boo
     }
   }
 
-  // Title: plotly axes.ts#drawTitle (no `standoff`), before `Titles.draw`'s label-avoidance nudge
+  // plotly: axes.ts#getPxPosition — the plot area's bottom (x) / left (y) edge
+  const pxPosition = isX ? C.offset + C.length : C.offset
+
+  // Title: plotly axes.ts#drawTitle (no `standoff`), then `Titles.draw`'s nudge away from the labels
   let title: AxisScene['title'] = null
   if (ax.title) {
     const tfs = ax.title.font.size
     let titleStandoff = 10 + 1.5 * tfs + (ax.linewidth ? ax.linewidth - 1 : 0)
     titleStandoff += isX ? tfs * (ax.showticklabels ? 1.5 : 0.5) : tfs * (ax.showticklabels ? 0.5 : 0)
-    const pos = isX ? C.offset + C.length : C.offset
-    title = isX
-      ? { text: ax.title.text, lines: splitLines(ax.title.text), x: A.offset + A.length / 2, y: pos + titleStandoff, rotate: 0, font: ax.title.font }
-      : { text: ax.title.text, lines: splitLines(ax.title.text), x: pos - titleStandoff, y: A.offset + A.length / 2, rotate: -90, font: ax.title.font }
+    const lines = splitLines(ax.title.text)
+    const tx = isX ? A.offset + A.length / 2 : pxPosition - titleStandoff
+    const ty = isX ? pxPosition + titleStandoff : A.offset + A.length / 2
+    const rotate = isX ? 0 : -90
+    const box = rotateBox(
+      textBox(lines, tx, ty, 'middle', { family: ax.title.font.family, size: tfs }, measure),
+      rotate ? { angle: rotate, cx: tx, cy: ty } : null,
+    )
+    const [dx, dy] = titleScoot(ax.letter, box, placed.labels, paper)
+    title = { text: ax.title.text, lines, x: tx + dx, y: ty + dy, rotate, font: ax.title.font }
+  }
+
+  // Automargin: plotly axes.ts#drawOne's push (label depth/overhang + `approxTitleDepth`)
+  let push: MarginPush | null = null
+  if (ax.automargin) {
+    push = axisMarginPush({
+      letter: ax.letter,
+      llbbox: labelLevelBox(placed.labels, ax.letter, mainLinePos, labelStandoff),
+      pos: pxPosition,
+      offset: A.offset,
+      length: A.length,
+      outsideTickLen: ax.ticks === 'outside' ? ax.ticklen : 0,
+      title: ax.title ? { text: ax.title.text, fontSize: ax.title.font.size } : null,
+    })
   }
 
   const scene: AxisScene = {
     letter: ax.letter,
     type: ax.type,
     range: A.range,
+    categories: ax.categories,
+    tickAngle: placed.angle,
     ticks: sceneTicks,
     font: ax.showticklabels ? ax.tickfont : null,
     tickMarks,
@@ -763,7 +1075,7 @@ function axisScene(A: Mapped, C: Mapped, forcing: TickForcing, hasBarsAlong: boo
     line,
     title,
   }
-  return { scene, tickState, mainLinePosition: mainLinePos }
+  return { scene, tickState, mainLinePosition: mainLinePos, push }
 }
 
 function tick0Of(forceTick0: number, type: AxisType): number {

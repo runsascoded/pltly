@@ -14,7 +14,7 @@
  */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Layout, Trace } from './schema'
-import { layoutScene, type AxisScene, type Scene, type Segment, type TickLabel } from './scene'
+import { layoutScene, type AxisScene, type MainTitleScene, type Scene, type Segment, type TickLabel } from './scene'
 import type { LegendItemScene, LegendScene, MeasureText } from './legend'
 import { applyStyle, fadeTargets, soloVisibility, type StyleFn } from '../interaction/fade'
 import { useActiveTrace } from '../interaction/useActiveTrace'
@@ -219,9 +219,17 @@ function SegmentLine({ s, stroke, width, dasharray }: { s: Segment, stroke: stri
 }
 
 function Label({ label, font }: { label: TickLabel, font: NonNullable<AxisScene['font']> }) {
-  const { x, y, anchor, lines } = label
+  const { x, y, anchor, lines, rotate } = label
   return (
-    <text x={x} y={y} textAnchor={anchor} fontSize={font.size} fill={font.color} fontFamily={font.family}>
+    <text
+      x={x}
+      y={y}
+      textAnchor={anchor}
+      fontSize={font.size}
+      fill={font.color}
+      fontFamily={font.family}
+      transform={rotate ? `rotate(${rotate.angle},${rotate.cx},${rotate.cy})` : undefined}
+    >
       {lines.length === 1
         ? lines[0]
         : lines.map((line, i) => <tspan key={i} x={x} y={y} dy={`${i * LINE_SPACING}em`}>{line}</tspan>)}
@@ -252,6 +260,18 @@ function AxisLayer({ axis }: { axis: AxisScene }) {
         </text>
       )}
     </g>
+  )
+}
+
+/** `layout.title`: plotly's `<text dy>`; multi-line titles as `<tspan>`s (their `dy` wins on line 1). */
+function MainTitle({ title }: { title: MainTitleScene }) {
+  const { x, y, dy, anchor, font, lines } = title
+  return (
+    <text className="pltly-title" x={x} y={y} dy={`${dy}em`} textAnchor={anchor} fontSize={font.size} fill={font.color} fontFamily={font.family} style={{ whiteSpace: 'pre' }}>
+      {lines.length === 1
+        ? lines[0]
+        : lines.map((l, i) => <tspan key={i} x={x} y={y} dy={`${i * LINE_SPACING}em`}>{l}</tspan>)}
+    </text>
   )
 }
 
@@ -384,6 +404,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, over
       <g clipPath={`url(#${clipId})`}>{marks}</g>
       <AxisLayer axis={xaxis} />
       <AxisLayer axis={yaxis} />
+      {scene.title && <MainTitle title={scene.title} />}
       {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}
       {overlay}
     </svg>

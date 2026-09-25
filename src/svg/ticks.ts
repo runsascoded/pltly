@@ -11,6 +11,11 @@
  *   `runsascoded/plotly.js` fork (`src/**.ts`); line numbers are from stock plotly.js 2.35.3's `.js`
  *   (what the parity harness renders against), whose function bodies the fork's TS port mirrors.
  *
+ * Category axes: values are category indices; labels are the category names (`formatCategory`), and
+ * auto ticks step by whole categories, thinned to fit `length / bigFont(tickfont.size)` labels
+ * (`prepTicks` / `autoTicks` category branches), never outside the category list (`tickFirst` /
+ * `calcTicks`).
+ *
  * Date values are plotly "timezone-naive" milliseconds: the wall-clock components of a date string
  * are read as if UTC (`Date.UTC(...)`), and all formatting uses d3's `utc*` variants, so output
  * never depends on the host's timezone (cf. `specs/done/date-ticks-tz-mismatch.md`).
@@ -23,7 +28,7 @@ export type { RangeMode }
 
 const { abs, ceil, floor, log, max, min, pow, round, LN10 } = Math
 
-export type AxisType = 'linear' | 'date'
+export type AxisType = 'linear' | 'date' | 'category'
 export type TickMode = 'auto' | 'linear' | 'array'
 /** plotly `exponentformat` subset (`'power'` emits `<sup>` markup; not supported here). */
 export type ExponentFormat = 'B' | 'SI' | 'e' | 'E' | 'none'
@@ -65,6 +70,10 @@ export interface TickAxisConfig {
    * grouped/stacked bars on their position axis so ticks don't fall between bars).
    */
   minDtick?: { dtick: number, tick0: number }
+  /** Category axes: the category names, in axis order (plotly `ax._categories`); values are indices. */
+  categories?: string[]
+  /** Category axes: tick label font size, which sets the auto tick count (default 12). */
+  tickfontSize?: number
 }
 
 export interface Ticks {
@@ -120,6 +129,8 @@ export interface TickState {
   tickmode: TickMode
   tickvals?: number[]
   ticktext?: string[]
+  /** Category axes: category names by index. */
+  categories?: string[]
 }
 type Resolved = TickState
 
@@ -150,8 +161,14 @@ export function dateToMs(s: string): number {
   return date.getTime() + S * ONESEC
 }
 
-function toLinear(v: AxisValue, type: AxisType): number {
+function toLinear(v: AxisValue, type: AxisType, categories?: string[]): number {
   if (type === 'date' && typeof v === 'string') return dateToMs(v)
+  if (type === 'category' && typeof v === 'string') {
+    // plotly: set_convert.ts `getRangePosition` / `d2l_noadd` — a category name → its index
+    const i = (categories ?? []).indexOf(v)
+    if (i < 0) throw new Error(`pltly/svg: unknown category ${JSON.stringify(v)}`)
+    return i
+  }
   const n = Number(v)
   if (!isFinite(n)) throw new Error(`pltly/svg: non-numeric axis value ${JSON.stringify(v)}`)
   return n
@@ -282,6 +299,8 @@ function autoTicks(type: AxisType, roughDTick: number, tickformat?: string): { d
     else dtick = roundDTick(roughDTick, getBase(10), roundBase10)
     return { dtick, tick0: DATE_TICK0 }
   }
+  // plotly: axes.ts#autoTicks category branch — whole-category steps, at least 1
+  if (type === 'category') return { dtick: ceil(max(roughDTick, 1)), tick0: 0 }
   const dtick = roundDTick(roughDTick, getBase(10), roundBase10)
   return { dtick: dtick === 0 ? 1 : dtick, tick0: 0 }
 }
@@ -306,6 +325,7 @@ function autoTickRound(
   exponentformat: ExponentFormat,
   minexponent: number,
 ): { tickround: TickRound, tickexponent: number } {
+  if (type === 'category') return { tickround: null, tickexponent: 0 }
   if (type === 'date') {
     const tick0str = msToDate(tick0).replace(/(^-|i)/g, '')
     const tick0len = tick0str.length
@@ -616,7 +636,14 @@ function formatDateTick(x: number, ax: Resolved, extraPrecision: boolean, state:
   return dateStr
 }
 
+/** plotly: axes.ts#formatCategory — the category at the rounded index, `''` off the list. */
+function formatCategory(x: number, ax: Resolved): string {
+  const c = (ax.categories ?? [])[round(x)]
+  return c === undefined ? '' : String(c)
+}
+
 function tickLabel(x: number, ax: Resolved, extraPrecision: boolean, state: { prevHead: string }): string {
+  if (ax.type === 'category') return formatCategory(x, ax)
   if (ax.type === 'date') return formatDateTick(x, ax, extraPrecision, state)
   return numFormat(x, ax, extraPrecision)
 }
@@ -633,6 +660,7 @@ export function hoverLabelText(ax: TickState, v: number, hoverformat?: string): 
     const i = ax.ticktext.findIndex((_, k) => abs(v - ax.tickvals![k]) < minDiff)
     if (i >= 0) return String(ax.ticktext[i])
   }
+  if (ax.type === 'category') return formatCategory(v, ax)
   if (ax.type === 'date') return formatDateTick(v, ax, true, null, hoverformat)
   return numFormat(v, ax, true, true, hoverformat)
 }
@@ -641,9 +669,9 @@ export function hoverLabelText(ax: TickState, v: number, hoverformat?: string): 
 // Entry point
 
 function resolveRange(cfg: TickAxisConfig, type: AxisType): [number, number] {
-  if (cfg.range) return [toLinear(cfg.range[0], type), toLinear(cfg.range[1], type)]
+  if (cfg.range) return [toLinear(cfg.range[0], type, cfg.categories), toLinear(cfg.range[1], type, cfg.categories)]
   if (cfg.extent) {
-    const extent: [number, number] = [toLinear(cfg.extent[0], type), toLinear(cfg.extent[1], type)]
+    const extent: [number, number] = [toLinear(cfg.extent[0], type, cfg.categories), toLinear(cfg.extent[1], type, cfg.categories)]
     const rangemode = type === 'linear' ? cfg.rangemode : 'normal'
     return autoRange(extent, cfg.length, cfg.padded ?? true, rangemode)
   }
@@ -657,6 +685,7 @@ function resolveRange(cfg: TickAxisConfig, type: AxisType): [number, number] {
  */
 function cleanDtick(dtick: number | string | undefined, type: AxisType): number | string {
   const dflt = type === 'date' ? ONEDAY : 1
+  // (category axes: numeric dticks, in categories, as on linear axes)
   if (!dtick) return dflt
   if (typeof dtick === 'number' || /^-?[\d.]+(e[+-]?\d+)?$/i.test(dtick)) {
     const n = Number(dtick)
@@ -697,15 +726,20 @@ export function computeTicksWithState(cfg: TickAxisConfig): { ticks: Ticks, stat
   } else {
     let nt = cfg.nticks
     if (!nt) {
-      const minPx = (cfg.letter ?? 'x') === 'y' ? 40 : 80
-      nt = min(max(cfg.length / minPx, 4), 9) + 1
+      if (type === 'category') {
+        // plotly: axes.ts#prepTicks — one category label per `bigFont(tickfont.size)` px
+        nt = cfg.length / round(1.2 * (cfg.tickfontSize || 12))
+      } else {
+        const minPx = (cfg.letter ?? 'x') === 'y' ? 40 : 80
+        nt = min(max(cfg.length / minPx, 4), 9) + 1
+      }
     }
     if (tickmode === 'array') nt *= 100
     const auto = autoTicks(type, abs(range[1] - range[0]) / nt, cfg.tickformat)
     dtick = auto.dtick
     tick0 = auto.tick0
     // plotly: axes.ts#prepTicks — "check for a forced minimum dtick"
-    const force = cfg.minDtick
+    const force = type === 'category' ? undefined : cfg.minDtick
     if (force && force.dtick > 0 && typeof dtick === 'number' && dtick < force.dtick * 2) {
       dtick = force.dtick
       tick0 = force.tick0
@@ -723,8 +757,9 @@ export function computeTicksWithState(cfg: TickAxisConfig): { ticks: Ticks, stat
     separatethousands: cfg.separatethousands ?? false,
     minexponent,
     tickmode,
-    tickvals: tickmode === 'array' ? (cfg.tickvals ?? []).map(v => toLinear(v, type)) : undefined,
+    tickvals: tickmode === 'array' ? (cfg.tickvals ?? []).map(v => toLinear(v, type, cfg.categories)) : undefined,
     ticktext: tickmode === 'array' ? cfg.ticktext : undefined,
+    categories: type === 'category' ? (cfg.categories ?? []) : undefined,
   }
   const state = { prevHead: '' }
 
@@ -737,7 +772,7 @@ export function computeTicksWithState(cfg: TickAxisConfig): { ticks: Ticks, stat
     const values: number[] = []
     const labels: string[] = []
     tickvals.forEach((tv, i) => {
-      const v = toLinear(tv, type)
+      const v = toLinear(tv, type, cfg.categories)
       if (v > tickMin && v < tickMax) {
         values.push(v)
         labels.push(i < ticktext.length ? String(ticktext[i]) : tickLabel(v, ax, true, state))
@@ -746,8 +781,15 @@ export function computeTicksWithState(cfg: TickAxisConfig): { ticks: Ticks, stat
     return { ticks: { values, labels, range, dtick: null }, state: ax }
   }
 
-  const [startTick, endTick] = expandRange(range)
-  const x0 = tickFirst(startTick, dtick, tick0, axrev)
+  const [startTick, endTickIn] = expandRange(range)
+  let endTick = endTickIn
+  let x0 = tickFirst(startTick, dtick, tick0, axrev)
+  if (type === 'category') {
+    // plotly: axes.ts#tickFirst / #calcTicks — no ticks outside the category list
+    const nCat = ax.categories!.length
+    x0 = min(max(x0, 0), nCat - 1)
+    endTick = axrev ? max(-0.5, endTick) : min(nCat - 0.5, endTick)
+  }
   const values: number[] = []
   if ((x0 < startTick) === axrev) {
     const maxTicks = max(1000, cfg.length)

@@ -80,7 +80,17 @@ export interface BarTrace extends TraceBase {
 export type Trace = ScatterTrace | BarTrace
 
 export interface AxisLayout {
-  type?: 'linear' | 'date'
+  /** Autotyped when absent (plotly `axis_autotype`: mostly-date → date, mostly-text → category). */
+  type?: 'linear' | 'date' | 'category'
+  /** Category order: first-seen over the traces (`'trace'`, plotly's default) only. */
+  categoryorder?: 'trace'
+  /** Degrees (plotly `modHalf` into (-180, 180]), or `'auto'` (default): x labels rotate to the first
+   *  `autotickangles` entry that stops them overlapping. */
+  tickangle?: number | 'auto'
+  /** Default `[0, 30, 90]` (x axes with `tickangle: 'auto'`). */
+  autotickangles?: number[]
+  /** Push the margins to fit the tick labels and title (plotly `automargin: true`). */
+  automargin?: boolean
   range?: [AxisValue, AxisValue]
   autorange?: boolean
   rangemode?: RangeMode
@@ -139,6 +149,22 @@ export interface LegendLayout {
   borderwidth?: number
 }
 
+/** `layout.title` (container- or paper-referenced; `automargin` isn't supported). */
+export interface TitleLayout {
+  /** `<br>` for line breaks (other pseudo-HTML isn't supported). */
+  text?: string
+  font?: { size?: number, color?: string, family?: string }
+  x?: number
+  /** Default `'auto'`: centered in the top margin. */
+  y?: number | 'auto'
+  xanchor?: 'auto' | 'left' | 'center' | 'right'
+  yanchor?: 'auto' | 'top' | 'middle' | 'bottom'
+  xref?: 'container' | 'paper'
+  yref?: 'container' | 'paper'
+  pad?: { t?: number, r?: number, b?: number, l?: number }
+  automargin?: false
+}
+
 export interface Layout {
   width?: number
   height?: number
@@ -161,6 +187,7 @@ export interface Layout {
   /** Pixels (`-1`: unlimited). Default -1. */
   spikedistance?: number
   hoverlabel?: HoverLabel
+  title?: string | TitleLayout
 }
 
 type Check = true | readonly unknown[] | ((v: unknown) => boolean)
@@ -235,8 +262,12 @@ export const BAR_SPEC: SpecNode = {
   },
 }
 
+const isAngle = (v: unknown) => isNumber(v)
 const AXIS_SPEC: SpecNode = {
-  type: ['linear', 'date'],
+  type: ['linear', 'date', 'category'],
+  categoryorder: ['trace'],
+  tickangle: (v: unknown) => v === 'auto' || isAngle(v),
+  autotickangles: (v: unknown) => Array.isArray(v) && v.length > 0 && v.every(isAngle),
   range: (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(x => isNumber(x) || isString(x)),
   autorange: [true, false],
   rangemode: ['normal', 'tozero', 'nonnegative'],
@@ -275,8 +306,21 @@ const AXIS_SPEC: SpecNode = {
   spikecolor: isString,
   spikedash: DASHES,
   spikesnap: ['data', 'cursor', 'hovered data'],
-  automargin: [false],
+  automargin: [true, false],
   uirevision: IGNORED,
+}
+
+const TITLE_SPEC: SpecNode = {
+  text: (v: unknown) => isString(v) && isPlainHoverText(v as string),
+  font: isFont,
+  x: isNumber,
+  y: (v: unknown) => v === 'auto' || isNumber(v),
+  xanchor: ['auto', 'left', 'center', 'right'],
+  yanchor: ['auto', 'top', 'middle', 'bottom'],
+  xref: ['container', 'paper'],
+  yref: ['container', 'paper'],
+  pad: { t: isNumber, r: isNumber, b: isNumber, l: isNumber },
+  automargin: [false],
 }
 
 /** Paper-referenced legends only (`xref`/`yref: 'container'` and titles, `itemwidth`, `itemgap`,
@@ -325,6 +369,7 @@ export const LAYOUT_SPEC: SpecNode = {
   hoverlabel: HOVERLABEL_SPEC,
   hoverdistance: (v: unknown) => Number.isInteger(v) && (v as number) >= -1,
   spikedistance: (v: unknown) => Number.isInteger(v) && (v as number) >= -1,
+  title: TITLE_SPEC,
   dragmode: IGNORED,
   uirevision: IGNORED,
   datarevision: IGNORED,

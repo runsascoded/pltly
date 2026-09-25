@@ -4,10 +4,13 @@ import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
 import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color'
 import { layoutScene, type Scene } from './scene'
 import { UnsupportedFeatureError, type Layout, type Trace } from './schema'
+import type { MeasureText } from './legend'
 
 const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
+/** Deterministic text measurement: 6px per char, ascent 10, descent 3. */
+const measureText: MeasureText = (text, font) => ({ width: text.length * 6, height: font.size, ascent: 10, descent: 3 })
 const scene = (data: Trace[], layout: Layout = {}): Scene =>
-  layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300 })
+  layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300, measureText })
 
 describe('findExtremes / getAutoRange (multi-extent autorange)', () => {
   it('keeps only non-superseded extremes', () => {
@@ -168,6 +171,58 @@ describe('layoutScene', () => {
   })
 })
 
+describe('layoutScene: category axes, tick angles, automargin, title', () => {
+  it('autotypes string data to category; categories in first-seen order over visible traces', () => {
+    const s = scene([
+      { type: 'bar', x: ['B', 'A', 'C'], y: [1, 2, 3] },
+      { type: 'bar', x: ['D', 'A'], y: [4, 5], visible: 'legendonly' },
+      { type: 'bar', x: ['E', 'B'], y: [6, 7] },
+    ], { barmode: 'stack' })
+    expect([s.xaxis.type, s.xaxis.categories, s.xaxis.range, s.xaxis.ticks.map(t => t.text)]).toEqual([
+      'category', ['B', 'A', 'C', 'E'], [-0.5, 3.5], ['B', 'A', 'C', 'E'],
+    ])
+    // 'B' stacks trace 3 on trace 1 (index 0); 'E' is index 3
+    expect(s.bars.map(b => b.rects.map(r => r.i))).toEqual([[0, 1, 2], [0, 1]])
+    expect(s.bars[1].rects[1].y + s.bars[1].rects[1].height).toBe(s.bars[0].rects[0].y)
+  })
+
+  it("plotly's autotype: twice as many distinct categories (or dates) as numbers", () => {
+    const type = (x: (string | number)[]) => scene([{ type: 'scatter', x, y: x.map((_, i) => i) }]).xaxis.type
+    expect([
+      type(['a', 'b', '1']),
+      type(['a', 'b', 'c', '1']),
+      type(['1', '2', '3']),
+      type(['2024-01-01', '2024-02-01', '2024-03-01', 3]),
+      type(['2024-01-01', '2024-02-01', 3]),
+    ]).toEqual(['linear', 'category', 'linear', 'date', 'linear'])
+  })
+
+  it('rotated labels carry their `rotate`; `tickangle` is taken mod 360 into (−180, 180]', () => {
+    const s = scene([{ type: 'bar', x: ['ab', 'cd'], y: [1, 2] }], { xaxis: { tickangle: 315 } })
+    expect([s.xaxis.tickAngle, s.xaxis.ticks.map(t => t.label && [t.label.anchor, t.label.rotate?.angle])]).toEqual([-45, [['end', -45], ['end', -45]]])
+  })
+
+  it('automargin: the bottom margin settles where it fits the (rotated) labels + 12px pad', () => {
+    const data: Trace[] = [{ type: 'bar', x: ['a very long category', 'b'], y: [1, 2] }]
+    const plain = scene(data, { margin: { l: 50, r: 50, t: 50, b: 20 }, xaxis: { tickangle: -90 } })
+    const auto = scene(data, { margin: { l: 50, r: 50, t: 50, b: 20 }, xaxis: { tickangle: -90, automargin: true } })
+    expect(plain.plot).toEqual({ x: 50, y: 50, width: 400, height: 230 })
+    // −90°: the 20-char label (120px) hangs below the axis line; pad = min(12, margins) = 12
+    const bottom = Math.max(...auto.xaxis.ticks.map(t => t.label!.box.bottom))
+    const plotBottom = auto.plot.y + auto.plot.height
+    expect([auto.plot.x, auto.plot.y, auto.plot.width, Math.round(bottom - plotBottom + 12)]).toEqual([50, 50, 400, 300 - plotBottom])
+    expect(auto.plot.height).toBeLessThan(230)
+  })
+
+  it('`layout.title`: centered in the top margin (y auto), 1.4× the font; `<br>` lines', () => {
+    const s = scene([{ type: 'scatter', x: [1, 2], y: [1, 2] }], { title: { text: 'Hello<br>world' } })
+    expect(s.title).toEqual({ text: 'Hello<br>world', lines: ['Hello', 'world'], x: 250, y: 25, dy: 0, anchor: 'middle', font: { family: '"Open Sans", verdana, arial, sans-serif', size: 17, color: 'var(--pltly-text, #444)' } })
+    const t = scene([{ type: 'scatter', x: [1, 2], y: [1, 2] }], { title: { text: 'T', x: 0, xref: 'paper', y: 1, yref: 'paper', yanchor: 'bottom', pad: { b: 4, l: 3 } } }).title!
+    expect([t.x, t.y, t.dy, t.anchor]).toEqual([53, 46, 0, 'start'])
+    expect(scene([{ type: 'scatter', x: [1, 2], y: [1, 2] }], { title: { text: '  ' } }).title).toBe(null)
+  })
+})
+
 describe('unsupported attributes', () => {
   const msg = (fn: () => unknown) => {
     try { fn() } catch (e) { return `${(e as Error).name}: ${(e as Error).message}` }
@@ -182,19 +237,25 @@ describe('unsupported attributes', () => {
       msg(() => scene([{ type: 'scatter', x: [1], y: [1] }], { xaxis: { type: 'log' } as unknown as Layout['xaxis'] })),
       msg(() => scene([{ type: 'heatmap' } as unknown as Trace])),
       msg(() => scene([{ x: [1], y: [1] }], { showlegend: true, legend: { title: { text: 'T' } } as unknown as Layout['legend'] })),
+      msg(() => scene([{ x: ['a'], y: [1] }], { xaxis: { categoryorder: 'category ascending' } as unknown as Layout['xaxis'] })),
+      msg(() => scene([{ x: [1], y: [1] }], { title: { text: 'T', automargin: true } as unknown as Layout['title'] })),
+      msg(() => scene([{ x: [1], y: [1] }], { title: { text: '<b>T</b>' } })),
     ]).toEqual([
       'UnsupportedFeatureError: bar.textposition',
       'UnsupportedFeatureError: scatter.line.shape',
       'UnsupportedFeatureError: layout.xaxis.type (value "log")',
       'UnsupportedFeatureError: heatmap (trace type)',
       'UnsupportedFeatureError: layout.legend.title',
+      'UnsupportedFeatureError: layout.xaxis.categoryorder (value "category ascending")',
+      'UnsupportedFeatureError: layout.title.automargin (value true)',
+      'UnsupportedFeatureError: layout.title.text (value "<b>T</b>")',
     ])
     expect(() => scene(bad)).toThrow(UnsupportedFeatureError)
   })
 
   it('warn instead with `strict: false`', () => {
     const warnings: string[] = []
-    const s = layoutScene(bad, LAYOUT, { width: 500, height: 300, strict: false, warn: w => warnings.push(w) })
+    const s = layoutScene(bad, LAYOUT, { width: 500, height: 300, strict: false, warn: w => warnings.push(w), measureText })
     expect(warnings).toEqual(['pltly/svg: ignoring unsupported bar.textposition'])
     expect(s.bars[0].rects.length).toBe(1)
   })

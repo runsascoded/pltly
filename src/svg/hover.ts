@@ -231,8 +231,9 @@ function p2l(ax: HoverAxis, px: number): number {
   return (px - ax.b) / ax.m
 }
 
-/** plotly `ax.c2d`: linear values as numbers, dates as date strings. */
+/** plotly `ax.c2d`: linear values as numbers, dates as date strings, category indices as names. */
 export function c2d(ax: HoverAxis, v: number): number | string {
+  if (ax.type === 'category') return (ax.ticks.categories ?? [])[Math.round(v)]
   return ax.type === 'date' ? msToDate(v) : v
 }
 

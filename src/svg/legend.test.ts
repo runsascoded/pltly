@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { autoMargins, showsLegend, type LegendScene, type MeasureText } from './legend'
+import { showsLegend, type LegendScene, type MeasureText } from './legend'
+import { autoMargins } from './margins'
 import { layoutScene } from './scene'
 import type { Layout, Trace } from './schema'
 
@@ -30,11 +31,11 @@ describe('autoMargins (plotly doAutoMargin)', () => {
   it('solves the right margin for a legend right of the plot (x = 1.02)', () => {
     // pad = min(12, margins) = 10; push r = 57 + 10 at x = 1.02:
     // newR = (67 + (80 - 500)(1 - 1.02)) / 1.02 = 73.92 → 74
-    expect(autoMargins(margin, { width: 500, height: 300 }, { x: 1.02, y: 1, l: 0, r: 57, t: 0, b: 48 }))
+    expect(autoMargins(margin, { width: 500, height: 300 }, [{ x: 1.02, y: 1, l: 0, r: 57, t: 0, b: 48 }]))
       .toEqual({ l: 80, r: 74, t: 100, b: 80, w: 346, h: 120 })
   })
   it('never shrinks a margin that already fits', () => {
-    expect(autoMargins({ ...margin, r: 80 }, { width: 500, height: 300 }, { x: 1.02, y: 1, l: 0, r: 57, t: 0, b: 48 }))
+    expect(autoMargins({ ...margin, r: 80 }, { width: 500, height: 300 }, [{ x: 1.02, y: 1, l: 0, r: 57, t: 0, b: 48 }]))
       .toEqual({ l: 80, r: 80, t: 100, b: 80, w: 340, h: 120 })
   })
 })

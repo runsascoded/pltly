@@ -144,7 +144,7 @@ class Sieve {
   binWidth: number
   bins: Record<string, number> = {}
 
-  constructor(traces: TraceCalc[], opts: { sepNegVal: boolean, overlapNoMerge: boolean }) {
+  constructor(traces: TraceCalc[], opts: { sepNegVal: boolean, overlapNoMerge: boolean, posKind: AxisKind }) {
     this.traces = traces
     this.sepNegVal = opts.sepNegVal
     this.overlapNoMerge = opts.overlapNoMerge
@@ -155,7 +155,8 @@ class Sieve {
     this.positions = positions
     const dv = distinctVals(positions)
     this.distinctPositions = dv.vals
-    this.minDiff = dv.minDiff
+    // plotly: sieve.ts — categories are always one unit apart
+    this.minDiff = opts.posKind === 'category' ? 1 : dv.minDiff
     this.binWidth = this.minDiff
   }
 
@@ -199,21 +200,21 @@ export function barCrossTraceCalc(
   switch (opts.mode) {
     case 'overlay':
       for (const tr of traces) {
-        const sieve = new Sieve([tr], { sepNegVal: false, overlapNoMerge: true })
+        const sieve = new Sieve([tr], { sepNegVal: false, overlapNoMerge: true, posKind })
         setOffsetAndWidth(sieve, opts, posKind, posForcing)
         setBaseAndTop(sieve, sizeKind)
       }
       break
     case 'group': {
-      const sieve = new Sieve(traces, { sepNegVal: false, overlapNoMerge: true })
+      const sieve = new Sieve(traces, { sepNegVal: false, overlapNoMerge: true, posKind })
       setOffsetAndWidth(sieve, opts, posKind, posForcing)
-      unhideBarsWithinTrace(sieve)
+      unhideBarsWithinTrace(sieve, posKind)
       setBaseAndTop(sieve, sizeKind)
       break
     }
     case 'stack':
     case 'relative': {
-      const sieve = new Sieve(traces, { sepNegVal: opts.mode === 'relative', overlapNoMerge: false })
+      const sieve = new Sieve(traces, { sepNegVal: opts.mode === 'relative', overlapNoMerge: false, posKind })
       setOffsetAndWidth(sieve, opts, posKind, posForcing)
       stackBars(sieve, sizeKind)
       break
@@ -308,7 +309,8 @@ function setBarCenterAndWidth(sieve: Sieve): void {
 function updatePositionAxis(sieve: Sieve, allowMinDtick: boolean, posKind: AxisKind, posForcing: TickForcing): void {
   const minDiff = sieve.minDiff
   const vpad = minDiff / 2
-  minDtick(posForcing, minDiff, sieve.distinctPositions[0], allowMinDtick)
+  // plotly: axes.ts#minDtick — never on category axes
+  minDtick(posForcing, minDiff, sieve.distinctPositions[0], allowMinDtick && posKind !== 'category')
   for (const tr of sieve.traces) {
     const pts: (number | undefined)[] = []
     for (const bar of tr.cd) {
@@ -361,9 +363,9 @@ function stackBars(sieve: Sieve, sizeKind: AxisKind): void {
  * plotly: cross_trace_calc.ts#unhideBarsWithinTrace — in group mode, bars of one trace sharing a
  * position are relative-stacked so none is hidden.
  */
-function unhideBarsWithinTrace(sieve: Sieve): void {
+function unhideBarsWithinTrace(sieve: Sieve, posKind: AxisKind): void {
   for (const tr of sieve.traces) {
-    const inTraceSieve = new Sieve([tr], { sepNegVal: true, overlapNoMerge: true })
+    const inTraceSieve = new Sieve([tr], { sepNegVal: true, overlapNoMerge: true, posKind })
     for (const bar of tr.cd) {
       if (bar.p === undefined) continue
       // (a missing size poisons its bin with `NaN`, as in plotly)
