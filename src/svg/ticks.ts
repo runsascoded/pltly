@@ -100,9 +100,13 @@ const SEPARATORS = '.,'
 const SIPREFIXES = ['f', 'p', 'n', 'μ', 'm', '', 'k', 'M', 'G', 'T']
 
 /** Tick rounding precision (plotly `ax._tickround`): date field letter, or # of digits. */
-type TickRound = 'y' | 'm' | 'd' | 'M' | 'S' | number | null
+export type TickRound = 'y' | 'm' | 'd' | 'M' | 'S' | number | null
 
-interface Resolved {
+/**
+ * An axis's resolved tick state (plotly's `ax.dtick` / `_tickround` / `_tickexponent` / formats
+ * after `prepTicks`): what `hoverLabelText` formats with. Plain data.
+ */
+export interface TickState {
   type: AxisType
   range: [number, number]
   dtick: number | string
@@ -113,7 +117,11 @@ interface Resolved {
   exponentformat: ExponentFormat
   separatethousands: boolean
   minexponent: number
+  tickmode: TickMode
+  tickvals?: number[]
+  ticktext?: string[]
 }
+type Resolved = TickState
 
 // ---------------------------------------------------------------------------
 // Value conversion
@@ -439,18 +447,21 @@ function numSeparate(value: string, separatethousands: boolean): string {
 
 /**
  * Default (no `tickformat`) numeric label. plotly: axes.ts#numFormat (:2067-2165), minus `'power'`
- * exponentformat and `showexponent` variants (all exponents shown, plotly's default). `hover` is
- * plotly's extra-precision path, which array-mode ticks without `ticktext` also take.
+ * exponentformat and `showexponent` variants (all exponents shown, plotly's default).
+ * `extraPrecision` is plotly's `hover` rounding path, which array-mode ticks without `ticktext` also
+ * take; `hover` (hover labels proper) also prefers `hoverformat` and never hides the exponent.
  */
-function numFormat(v: number, ax: Resolved, hover: boolean): string {
-  if (ax.tickformat) return d3NumFormat(ax.tickformat)(v)
+function numFormat(v: number, ax: Resolved, extraPrecision: boolean, hover = false, hoverformat?: string): string {
+  const tickformat = (hover && hoverformat) || ax.tickformat
+  if (tickformat) return d3NumFormat(tickformat)(v)
   let isNeg = v < 0
   let tickRound = ax.tickround as number
   let exponent = ax.tickexponent
   const exponentFormat = ax.exponentformat
   // plotly axes.ts#formatLinear (:1963): with `showexponent: 'all'`, zero never gets an exponent
-  const hideExp = abs(v / Number(ax.dtick)) < 1e-6
-  if (hover) {
+  // (hover labels never hide it: `hideexp = 'never'`)
+  const hideExp = !hover && abs(v / Number(ax.dtick)) < 1e-6
+  if (extraPrecision) {
     const ah = autoTickRound('linear', abs(v) || 1, 0, [0, v || 1], exponentFormat, ax.minexponent)
     tickRound = (Number(ah.tickround) || 0) + 4
     exponent = ah.tickexponent
@@ -490,6 +501,26 @@ function numFormat(v: number, ax: Resolved, hover: boolean): string {
     else if (isSIFormat(exponentFormat)) s += SIPREFIXES[exponent / 3 + 5]
   }
   return isNeg ? MINUS_SIGN + s : s
+}
+
+const templateFormatCache = new Map<string, (n: number) => string>()
+/**
+ * d3-format as `hovertemplate` applies it (`%{y:,.0f}`): plotly `lib#numberFormat` — `adjustFormat`,
+ * no U+2212 minus substitution (unlike tick labels).
+ */
+export function templateNumberFormat(format: string): (n: number) => string {
+  let f = templateFormatCache.get(format)
+  if (!f) {
+    f = d3Format(adjustFormat(format))
+    templateFormatCache.set(format, f)
+  }
+  return f
+}
+
+/** A d3-time-format string (plus plotly's `%<n>f` / `%h`) applied to timezone-naive ms, as
+ *  `hovertemplate`'s `%{x|%b %Y}` does (plotly `lib/dates.ts#formatDate` with a format). */
+export function formatDateWith(ms: number, fmt: string): string {
+  return modDateFormat(fmt, ms)
 }
 
 const timeFormatCache = new Map<string, (d: Date) => string>()
@@ -549,9 +580,9 @@ function formatDateRaw(x: number, fmt: string | undefined, tr: TickRound): strin
  * plotly: axes.ts#formatDate (:1809-1878) + the `_prevDateHead` bookkeeping in `calcTicks`
  * (:1202-1262), bottom-side/outside labels only.
  */
-function formatDateTick(x: number, ax: Resolved, extraPrecision: boolean, state: { prevHead: string }): string {
+function formatDateTick(x: number, ax: Resolved, extraPrecision: boolean, state: { prevHead: string } | null, hoverformat?: string): string {
   let tr = ax.tickround
-  const fmt = ax.tickformat
+  const fmt = (!state && hoverformat) || ax.tickformat
   extraPrecision = !fmt && extraPrecision
   if (extraPrecision) {
     if (typeof tr === 'number') tr = 4
@@ -572,9 +603,15 @@ function formatDateTick(x: number, ax: Resolved, extraPrecision: boolean, state:
       dateStr = dateStr.replace(/:00$/, '')
     }
   }
-  if (headStr && state.prevHead !== headStr) {
-    state.prevHead = headStr
-    dateStr += '<br>' + headStr
+  if (headStr) {
+    if (!state) {
+      // hover (`state === null`): all on one line, head first, except "Jan 1, 2000"-style days
+      if (tr === 'd') dateStr += ', ' + headStr
+      else dateStr = headStr + (dateStr ? ', ' + dateStr : '')
+    } else if (state.prevHead !== headStr) {
+      state.prevHead = headStr
+      dateStr += '<br>' + headStr
+    }
   }
   return dateStr
 }
@@ -582,6 +619,22 @@ function formatDateTick(x: number, ax: Resolved, extraPrecision: boolean, state:
 function tickLabel(x: number, ax: Resolved, extraPrecision: boolean, state: { prevHead: string }): string {
   if (ax.type === 'date') return formatDateTick(x, ax, extraPrecision, state)
   return numFormat(x, ax, extraPrecision)
+}
+
+/**
+ * Hover label text for linear value `v` (ms on date axes): the tick formatter with `hover = true`
+ * (extra precision, one-line dates, `hoverformat` over `tickformat`). plotly: axes.ts#hoverLabelText
+ * → `tickText(ax, v, 'hover')` → `formatDate` / `formatLinear` → `numFormat` (hover branch). In array
+ * tick mode, a value within 1/10000 of the range from a `tickval` shows its `ticktext`.
+ */
+export function hoverLabelText(ax: TickState, v: number, hoverformat?: string): string {
+  if (ax.tickmode === 'array' && ax.ticktext && ax.tickvals) {
+    const minDiff = abs(ax.range[1] - ax.range[0]) / 10000
+    const i = ax.ticktext.findIndex((_, k) => abs(v - ax.tickvals![k]) < minDiff)
+    if (i >= 0) return String(ax.ticktext[i])
+  }
+  if (ax.type === 'date') return formatDateTick(v, ax, true, null, hoverformat)
+  return numFormat(v, ax, true, true, hoverformat)
 }
 
 // ---------------------------------------------------------------------------
@@ -619,6 +672,11 @@ function cleanDtick(dtick: number | string | undefined, type: AxisType): number 
  * (axes.ts :665-718, :908-1275) / `arrayTicks` (:1323) for linear + date axes, major ticks only.
  */
 export function computeTicks(cfg: TickAxisConfig): Ticks {
+  return computeTicksWithState(cfg).ticks
+}
+
+/** `computeTicks`, plus the resolved `TickState` (for `hoverLabelText`). */
+export function computeTicksWithState(cfg: TickAxisConfig): { ticks: Ticks, state: TickState } {
   const type = cfg.type ?? 'linear'
   const range = resolveRange(cfg, type)
   const tickmode: TickMode = cfg.tickmode ?? (cfg.tickvals ? 'array' : cfg.dtick ? 'linear' : 'auto')
@@ -664,6 +722,9 @@ export function computeTicks(cfg: TickAxisConfig): Ticks {
     exponentformat,
     separatethousands: cfg.separatethousands ?? false,
     minexponent,
+    tickmode,
+    tickvals: tickmode === 'array' ? (cfg.tickvals ?? []).map(v => toLinear(v, type)) : undefined,
+    ticktext: tickmode === 'array' ? cfg.ticktext : undefined,
   }
   const state = { prevHead: '' }
 
@@ -682,7 +743,7 @@ export function computeTicks(cfg: TickAxisConfig): Ticks {
         labels.push(i < ticktext.length ? String(ticktext[i]) : tickLabel(v, ax, true, state))
       }
     })
-    return { values, labels, range, dtick: null }
+    return { ticks: { values, labels, range, dtick: null }, state: ax }
   }
 
   const [startTick, endTick] = expandRange(range)
@@ -698,5 +759,5 @@ export function computeTicks(cfg: TickAxisConfig): Ticks {
     }
   }
   const labels = values.map(v => tickLabel(v, ax, false, state))
-  return { values, labels, range, dtick }
+  return { ticks: { values, labels, range, dtick }, state: ax }
 }

@@ -25,8 +25,10 @@ import type { Layout, LegendLayout, Trace } from './schema'
 const { abs, ceil, max, min, round } = Math
 
 /** Text measurement: `width` of `text` (one line) in `font`. (`height` is informational; plotly
- *  sizes legend rows from the font size, not measured height.) */
-export type MeasureText = (text: string, font: { family: string, size: number }) => { width: number, height: number }
+ *  sizes legend rows from the font size, not measured height.) Hover labels also need the font's
+ *  `ascent`/`descent` (an SVG text box spans baseline − ascent to baseline + descent per line);
+ *  without them, `0.8·size` / `0.2·size`. */
+export type MeasureText = (text: string, font: { family: string, size: number }) => { width: number, height: number, ascent?: number, descent?: number }
 
 // plotly: components/legend/constants.ts, attributes.ts, style.ts
 const ITEM_GAP = 5
@@ -148,40 +150,30 @@ const isCenterAnchor = (a: string, x: number) => a === 'center' || (a === 'auto'
 const isBottomAnchor = (a: string, y: number) => a === 'bottom' || (a === 'auto' && y <= 1 / 3)
 const isMiddleAnchor = (a: string, y: number) => a === 'middle' || (a === 'auto' && y > 1 / 3 && y < 2 / 3)
 
-/** plotly: defaults.ts#groupDefaults + get_legend_data.ts. */
-export function resolveLegend(
-  inputs: readonly LegendTraceInput[],
-  legend: LegendLayout,
-  opts: { font: { family: string, size: number, color: string }, paperBg: string, borderDefault: string, barmode: string },
-): ResolvedLegend {
-  // default traceorder: `reversed` for stacked bars, `grouped` with any legendgroup
+/** plotly: defaults.ts#groupDefaults — `traceorder`, defaulting to `reversed` for stacked bars and
+ *  `grouped` with any legendgroup. */
+export function legendTraceorder(inputs: readonly LegendTraceInput[], legend: LegendLayout, barmode: string): string {
   let reversedDflt = false
   let groupedDflt = false
   for (const t of inputs) {
-    if (t.kind === 'bar' && opts.barmode === 'stack') reversedDflt = true
+    if (t.kind === 'bar' && barmode === 'stack') reversedDflt = true
     if (t.legendgroup !== '') groupedDflt = true
   }
-  const traceorder = legend.traceorder ?? ([reversedDflt && 'reversed', groupedDflt && 'grouped'].filter(Boolean).join('+') || 'normal')
+  return legend.traceorder ?? ([reversedDflt && 'reversed', groupedDflt && 'grouped'].filter(Boolean).join('+') || 'normal')
+}
+
+/**
+ * plotly: get_legend_data.ts — entries grouped by legendgroup (when `grouped`), groups sorted by
+ * their min `legendrank`, entries by `legendrank`, both reversed for `reversed`.
+ */
+export function legendGroups<T extends { legendgroup: string, legendrank: number }>(entries: readonly T[], traceorder: string): T[][] {
   const grouped = traceorder.includes('grouped')
   const reversed = traceorder.includes('reversed')
-
-  const orientation = legend.orientation ?? 'v'
-  const isH = orientation === 'h'
-  // paper-referenced defaults (xref/yref other than 'paper' are rejected by the schema)
-  const x = legend.x ?? (isH ? 0 : 1.02)
-  const y = legend.y ?? (isH ? -0.1 : 1)
-  const xanchorIn = legend.xanchor ?? 'left'
-  const yanchorIn = legend.yanchor ?? (isH ? 'top' : 'auto')
-  const xanchor: XAnchor = isRightAnchor(xanchorIn, x) ? 'right' : isCenterAnchor(xanchorIn, x) ? 'center' : 'left'
-  const yanchor: YAnchor = isBottomAnchor(yanchorIn, y) ? 'bottom' : isMiddleAnchor(yanchorIn, y) ? 'middle' : 'top'
-
-  // get_legend_data.ts: one entry per `showlegend` trace; groups by legendgroup when grouped
   const lgroups: string[] = []
-  const byGroup = new Map<string, LegendTraceInput[]>()
+  const byGroup = new Map<string, T[]>()
   let hasOneNonBlankGroup = false
   let unique = 0
-  for (const t of inputs) {
-    if (!t.showlegend) continue
+  for (const t of entries) {
     if (t.legendgroup === '' || !grouped) {
       const key = `~~i${unique++}`
       lgroups.push(key)
@@ -194,15 +186,38 @@ export function resolveLegend(
       byGroup.get(t.legendgroup)!.push(t)
     }
   }
-  let groups: LegendTraceInput[][] = lgroups.map(g => byGroup.get(g)!)
+  let groups: T[][] = lgroups.map(g => byGroup.get(g)!)
   if (!hasOneNonBlankGroup || !grouped) groups = groups.length ? [groups.map(g => g[0])] : []
-  const minRank = (g: LegendTraceInput[]) => min(...g.map(t => t.legendrank))
+  const minRank = (g: T[]) => min(...g.map(t => t.legendrank))
   groups = groups.map((g, k) => ({ g, k })).sort((a, b) => (minRank(a.g) - minRank(b.g)) || (a.k - b.k)).map(({ g }) => g)
   if (reversed) groups.reverse()
-  groups = groups.map(g => {
+  return groups.map(g => {
     const sorted = g.map((t, k) => ({ t, k })).sort((a, b) => (a.t.legendrank - b.t.legendrank) || (a.k - b.k)).map(({ t }) => t)
     return reversed ? sorted.reverse() : sorted
   })
+}
+
+/** plotly: defaults.ts#groupDefaults + get_legend_data.ts. */
+export function resolveLegend(
+  inputs: readonly LegendTraceInput[],
+  legend: LegendLayout,
+  opts: { font: { family: string, size: number, color: string }, paperBg: string, borderDefault: string, barmode: string },
+): ResolvedLegend {
+  const traceorder = legendTraceorder(inputs, legend, opts.barmode)
+  const grouped = traceorder.includes('grouped')
+
+  const orientation = legend.orientation ?? 'v'
+  const isH = orientation === 'h'
+  // paper-referenced defaults (xref/yref other than 'paper' are rejected by the schema)
+  const x = legend.x ?? (isH ? 0 : 1.02)
+  const y = legend.y ?? (isH ? -0.1 : 1)
+  const xanchorIn = legend.xanchor ?? 'left'
+  const yanchorIn = legend.yanchor ?? (isH ? 'top' : 'auto')
+  const xanchor: XAnchor = isRightAnchor(xanchorIn, x) ? 'right' : isCenterAnchor(xanchorIn, x) ? 'center' : 'left'
+  const yanchor: YAnchor = isBottomAnchor(yanchorIn, y) ? 'bottom' : isMiddleAnchor(yanchorIn, y) ? 'middle' : 'top'
+
+  // get_legend_data.ts: one entry per `showlegend` trace
+  const groups = legendGroups(inputs.filter(t => t.showlegend), traceorder)
 
   const font = {
     family: legend.font?.family ?? opts.font.family,
@@ -390,8 +405,7 @@ export function layoutLegend(
     ly = min(max(ly, 0), size.height - effHeight)
   }
 
-  // style.ts symbols; setupTraceToggle / computeLegendDimensions toggle rects
-  const centerX = (ITEM_WIDTH + symTextGap) / 2
+  // setupTraceToggle / computeLegendDimensions toggle rects
   const items: LegendItemScene[] = []
   for (const g of rows) {
     for (const r of g) {
@@ -401,8 +415,6 @@ export function layoutLegend(
       const t = r.t
       let hitW = toggleRectWidth || (L.grouped && t.legendgroup !== '' && groupWidths.has(t.legendgroup) ? groupWidths.get(t.legendgroup)! : traceWidth(r))
       if (!isVertical && !isFraction) hitW += itemGap
-      const lw = min(t.lineWidth, MAX_LINE_WIDTH)
-      const barLw = t.barLineWidth > 0 ? min(t.barLineWidth, MAX_MARKER_LINE_WIDTH) : 0
       items.push({
         trace: t.index,
         name: t.name,
@@ -412,15 +424,7 @@ export function layoutLegend(
         opacity: t.visible === 'legendonly' ? 0.5 : 1,
         symbolOpacity: t.opacity,
         text: { x: ox + textGap, y: oy - lineHeight * ((r.lines.length - 1) / 2 - 0.3), lines: r.lines },
-        line: t.kind === 'scatter' && t.hasLines
-          ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: oy, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
-          : null,
-        marker: t.kind === 'scatter' && t.hasMarkers
-          ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor }
-          : null,
-        bar: t.kind === 'bar'
-          ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: t.barColor, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
-          : null,
+        ...legendSymbol(t, ox, oy),
         hit: { x: ox, y: oy - r.height / 2, width: hitW, height: r.height },
       })
     }
@@ -445,6 +449,29 @@ export function layoutLegend(
     t: effHeight * FROM_TL[L.yanchor],
   }
   return { scene, push }
+}
+
+/**
+ * A legend item's symbol, at item origin `(ox, oy)` (the row's left edge, vertical center).
+ * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), marker at `(itemwidth + textgap) / 2`
+ * (size clamped to 2–16), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides
+ * the bar fill (unified hover uses the hovered bar's color).
+ */
+export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'line' | 'marker' | 'bar'> {
+  const centerX = (ITEM_WIDTH + ITEM_GAP * 2) / 2
+  const lw = min(t.lineWidth, MAX_LINE_WIDTH)
+  const barLw = t.barLineWidth > 0 ? min(t.barLineWidth, MAX_MARKER_LINE_WIDTH) : 0
+  return {
+    line: t.kind === 'scatter' && t.hasLines
+      ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: oy, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
+      : null,
+    marker: t.kind === 'scatter' && t.hasMarkers
+      ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor }
+      : null,
+    bar: t.kind === 'bar'
+      ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: barColor ?? t.barColor, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
+      : null,
+  }
 }
 
 /** plotly: plots.ts#initMargins — the margins as requested, rounded. */

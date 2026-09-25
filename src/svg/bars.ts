@@ -48,12 +48,20 @@ export interface BarDatum {
   p1: number
   s0: number
   s1: number
+  /** Bar width (plotly `w`) and base (`b`), data units. */
+  w: number
+  b: number
+  /** Bar center along the position axis (plotly `di[posLetter]` after `setBarCenterAndWidth`). */
+  center: number
 }
 
 export interface BarTraceResult {
   bars: BarDatum[]
   posExtremes: Extremes
   sizeExtremes: Extremes
+  /** plotly `t.bardelta` (min distinct position spacing) and `t.bargroupwidth`, used by hover. */
+  bardelta: number
+  bargroupwidth: number
 }
 
 /**
@@ -120,7 +128,7 @@ interface TraceCalc {
   input: BarInput
   cd: Calc[]
   /** plotly `cd[0].t` */
-  t: { barwidth: number | number[], poffset: number | number[], offsetindex: number }
+  t: { barwidth: number | number[], poffset: number | number[], offsetindex: number, bardelta: number, bargroupwidth: number }
   posExtremes?: Extremes
   sizeExtremes?: Extremes
 }
@@ -185,7 +193,7 @@ export function barCrossTraceCalc(
     const n = min(input.pos.length, input.size.length)
     const cd: Calc[] = []
     for (let i = 0; i < n; i++) cd.push({ i, p: input.pos[i], s: input.size[i], b: 0, hasB: false, w: 0 })
-    return { input, cd, t: { barwidth: 0, poffset: 0, offsetindex: 0 } }
+    return { input, cd, t: { barwidth: 0, poffset: 0, offsetindex: 0, bardelta: 0, bargroupwidth: 0 } }
   })
 
   switch (opts.mode) {
@@ -217,9 +225,9 @@ export function barCrossTraceCalc(
     const { poffset } = tr.t
     const bars = tr.cd.map(di => {
       const p0 = di.p! + (Array.isArray(poffset) ? poffset[di.i] : poffset)
-      return { i: di.i, p: di.p, s: di.s, p0, p1: p0 + di.w, s0: di.b, s1: di.b + di.s! }
+      return { i: di.i, p: di.p, s: di.s, p0, p1: p0 + di.w, s0: di.b, s1: di.b + di.s!, w: di.w, b: di.b, center: p0 + di.w / 2 }
     })
-    return { bars, posExtremes: tr.posExtremes!, sizeExtremes: tr.sizeExtremes! }
+    return { bars, posExtremes: tr.posExtremes!, sizeExtremes: tr.sizeExtremes!, bardelta: tr.t.bardelta, bargroupwidth: tr.t.bargroupwidth }
   })
 }
 
@@ -245,6 +253,8 @@ function setOffsetAndWidth(sieve: Sieve, opts: BarLayoutOpts, posKind: AxisKind,
       : -barWidth / 2
     tr.t.barwidth = barWidth
     tr.t.poffset = offsetFromCenter
+    tr.t.bargroupwidth = barGroupWidth
+    tr.t.bardelta = minDiff
   })
 
   // stack bars that only differ by rounding
