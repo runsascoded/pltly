@@ -124,6 +124,24 @@ export interface ShapeC {
   opacity: number
 }
 
+/** A `layout.annotations` item. Pixel coordinates are absolute. */
+export interface AnnotationC {
+  index: number
+  opacity: number
+  box: { x: number, y: number, width: number, height: number }
+  fill: string
+  stroke: string | null
+  strokeWidth: number
+  lines: string[]
+  text: { x: number, y: number }
+  anchor: string
+  fontSize: number
+  color: string
+  captureEvents: boolean
+  /** The visible part of the line. */
+  line: { x1: number, y1: number, x2: number, y2: number, color: string, width: number } | null
+}
+
 export interface Comparable {
   size: { width: number, height: number }
   plot: { x: number, y: number, width: number, height: number }
@@ -136,6 +154,7 @@ export interface Comparable {
   bars: BarsC[]
   scatters: ScatterC[]
   shapes: { below: ShapeC[], above: ShapeC[] }
+  annotations: AnnotationC[]
   legend: LegendC | null
   title: MainTitleC | null
 }
@@ -220,6 +239,21 @@ export function fromScene(scene: Scene): Comparable {
       markerColor: s.markers ? normColor(s.markers.color) : null,
     })),
     shapes: { below: scene.shapes.below.map(shape), above: scene.shapes.above.map(shape) },
+    annotations: scene.annotations.map(a => ({
+      index: a.i,
+      opacity: a.opacity,
+      box: { x: a.x + a.bg.x, y: a.y + a.bg.y, width: a.bg.width, height: a.bg.height },
+      fill: normColor(a.bg.fill),
+      stroke: a.bg.strokeWidth ? normColor(a.bg.stroke) : null,
+      strokeWidth: a.bg.strokeWidth,
+      lines: a.text.lines,
+      text: { x: a.x + a.text.x, y: a.y + a.text.y },
+      anchor: a.text.anchor,
+      fontSize: a.text.font.size,
+      color: normColor(a.text.font.color),
+      captureEvents: a.captureEvents,
+      line: a.arrow && { ...a.arrow, color: normColor(a.arrow.color) },
+    })),
     title: scene.title && {
       lines: scene.title.lines,
       x: scene.title.x,
@@ -535,8 +569,48 @@ export function fromPlotly(gd: any): Comparable {
     scatters,
     legend: legendFromPlotly(gd),
     shapes: shapesFromPlotly(root),
+    annotations: annotationsFromPlotly(root),
     title: mainTitleFromPlotly(root),
   }
+}
+
+/** plotly's `g.annotation`s (out-of-range ones are left empty; skipped). */
+function annotationsFromPlotly(root: Element): AnnotationC[] {
+  return Array.from(root.querySelectorAll<SVGGElement>('.infolayer g.annotation[data-index]')).flatMap(g => {
+    const inner = g.querySelector<SVGGElement>('.annotation-text-g > g')
+    if (!inner) return []
+    const num = (el: Element, attr: string) => parseFloat(el.getAttribute(attr)!)
+    const [tx, ty] = translateOf(inner)
+    const bg = inner.querySelector<SVGRectElement>('rect.bg')!
+    const text = inner.querySelector<SVGTextElement>('text.annotation-text')!
+    const strokeWidth = px(bg.style.strokeWidth)
+    return [{
+      index: num(g, 'data-index'),
+      opacity: +g.style.opacity,
+      box: { x: tx + num(bg, 'x'), y: ty + num(bg, 'y'), width: num(bg, 'width'), height: num(bg, 'height') },
+      fill: fillOf(bg),
+      stroke: strokeWidth ? fillOf(bg, 'stroke') : null,
+      strokeWidth,
+      lines: lines(text),
+      text: { x: tx + num(text, 'x'), y: ty + num(text, 'y') },
+      anchor: text.getAttribute('text-anchor')!,
+      fontSize: px(text.style.fontSize),
+      color: fillOf(text),
+      captureEvents: inner.style.pointerEvents === 'all',
+      line: annotationLine(g),
+    }]
+  })
+}
+
+/** plotly hides the line's `standoff` with dashes (`0px,0px,<visible>px,…`), or all of it (`0px,100px`). */
+function annotationLine(g: SVGGElement): AnnotationC['line'] {
+  const p = g.querySelector<SVGPathElement>('.annotation-arrow-g > path')
+  if (!p) return null
+  const [[x1, y1], [x2, y2]] = polyline(p.getAttribute('d')!)
+  const dash = dashNums(p.style.strokeDasharray)
+  if (dash.length === 2) return null
+  const k = dash.length ? dash[2] / Math.hypot(x2 - x1, y2 - y1) : 1
+  return { x1, y1, x2: x1 + (x2 - x1) * k, y2: y1 + (y2 - y1) * k, color: fillOf(p, 'stroke'), width: px(p.style.strokeWidth) }
 }
 
 /** plotly's shapes, in paint order: `layer-below` and the subplot's layer, then `layer-above`. */

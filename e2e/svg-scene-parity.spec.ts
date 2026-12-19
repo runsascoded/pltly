@@ -20,6 +20,7 @@
  * - markers: centers from painted `path.point` transforms, radius from their `d`, fill
  * - trace opacity: the `g.trace` style
  * - shapes: painted `path` `d`, clip rect, styles, and layer
+ * - annotations: text box, text x/y + lines, styles, and the visible part of the line to the point
  * - legend: `g.legend` / `g.groups` / `g.traces` translates, `text.legendtext` x/y + lines, symbol
  *   paths (`g.legendlines path` `d` + stroke, `path.scatterpts` translate + radius, the bar square),
  *   `rect.legendtoggle`, `rect.bg`, and `_fullLayout.legend._width` / `_effHeight`
@@ -54,9 +55,9 @@ const TEXT_SLOP = process.platform === 'linux' ? 1 : 0
 /** Paths whose numbers must match exactly (everything else numeric is a pixel coordinate). */
 const EXACT_PATH = /(^|\.)(range|tickValues|size|lineWidth|markerR|dash|fontSize|opacity|symbolOpacity|strokeWidth|angle|order)(\[|\.|$)|\.(tickMarks|grid|zeroline|line)\.width$|\.font\.size$|\.marker\.r$/
 const isLegend = (path: string) => path.startsWith('legend.')
-/** Tick label bounding boxes: rotated text boxes from text measurement (canvas `measureText` vs
- *  plotly's `getBoundingClientRect`). */
-const isTextBox = (path: string) => /\.labels\[\d+\]\.box\./.test(path)
+/** Tick label bounding boxes and annotations: boxes from text measurement (canvas `measureText` vs
+ *  plotly's `getBoundingClientRect`); plotly rounds an annotation's to whole pixels. */
+const isTextBox = (path: string) => /\.labels\[\d+\]\.box\.|^annotations\[/.test(path)
 const isTitle = (path: string) => /^[xy]\.title\./.test(path)
 const isBarText = (path: string) => /^bars\[\d+\]\.texts\[/.test(path)
 const isAutomargin = ({ layout }: SvgConfig) => !!(layout.xaxis?.automargin || layout.yaxis?.automargin)

@@ -24,8 +24,8 @@ crashes is ready to move its charts onto the SVG backend one at a time, starting
 | ~~Bar text~~ **done 2026-12-19**: `text`, `texttemplate`, `textposition` (`inside`/`outside`/`auto`), `textfont` (incl. per-bar color arrays), `textangle`, `constraintext`, `cliponaxis` | 4 | Phase 1 |
 | ~~`layout.shapes`~~ **done 2026-12-19**: `line` and `rect`, `xref` / `yref` on the axes or `'paper'`, `layer` `'above'` / `'below'`, `opacity`, `line.dash` (`yref: 'y2'` comes with `yaxis2`) | 4 | Phase 2 |
 | ~~`<b>…</b>`~~ **done 2026-12-19**: in `hovertemplate`, bar `text`, and every other text (tick labels, titles, legend) | 4 | unscheduled; a bold `tspan` |
-| `layout.annotations`: `showarrow: false`, `xshift`/`yshift`, `xanchor`/`yanchor`, `font`, `<br>`, `captureevents` | 3 | Phase 2 |
-| `onClickAnnotation` / `onHoverAnnotation` / `onUnhoverAnnotation` | 2 | Phase 2 |
+| ~~`layout.annotations`~~ **done 2026-12-19**: text boxes as used here, plus `hovertext`, and lines to points with `arrowhead: 0` (hbt, `useRepelLabels`) | 3 | Phase 2 |
+| ~~`onClickAnnotation` / `onHoverAnnotation` / `onUnhoverAnnotation`~~ **done 2026-12-19**. On the plotly backend, a tap used to call `onClickAnnotation` twice, so a toggle closed again at once; also fixed | 2 | Phase 2 |
 | `layout.yaxis2` (`overlaying: 'y'`, `side: 'right'`, title, `~s`, `rangemode: 'tozero'`, automargin) + `trace.yaxis: 'y2'` | 2 | Phase 2 |
 | ~~`zorder`~~ **done 2026-12-19** (bar and scatter; painting and hover order) | 2 | Phase 2 |
 | A legend taller than the plot: `legend.maxheight` in px, drawn past the SVG's bottom (crashes' YTD legend, 26 entries, since `c783e0ad7f`; CSS `overflow: visible` on plotly's `.main-svg`); FBM's right legend may still need scrolling | 2 | unscheduled; today `svg/legend.ts` reports "legend needs scrolling" |

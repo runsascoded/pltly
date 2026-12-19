@@ -21,6 +21,7 @@ import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useHoverTrace } from '../interaction/useHoverTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import type { LegendClickEvent } from '../react/useSoloTrace'
+import { AnnotationLayer, type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer'
 import { HoverLayer, type HoverEvent } from './HoverLayer'
 import { TextLines } from './TextLines'
 import type { BarText } from './barText'
@@ -60,7 +61,7 @@ export interface SvgInteractionProps {
   boldWeight?: number | 'bold' | 'normal'
 }
 
-export interface SvgPlotProps extends SvgInteractionProps {
+export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   data: readonly Trace[]
   layout?: Layout
   width?: number
@@ -130,6 +131,9 @@ export function SvgPlot({
   onHover,
   onUnhover,
   onClick,
+  onClickAnnotation,
+  onHoverAnnotation,
+  onUnhoverAnnotation,
   disableHoverDismiss = false,
   disableLegendHover = false,
   disableSoloTrace = false,
@@ -173,6 +177,8 @@ export function SvgPlot({
   useOutsideDismiss(
     !disableSoloDismiss && !(disableSoloTrace && !onActiveTraceChange),
     () => { resetSolo(); onResetSolo?.() },
+    // as on the plotly backend, clicking an annotation isn't a click outside
+    target => !!target.closest('.pltly-annotation'),
   )
 
   const scene = useMemo(() => {
@@ -208,6 +214,7 @@ export function SvgPlot({
         <SceneSvg
           scene={scene}
           legend={legendOpts}
+          annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
           overlay={<HoverLayer scene={scene} data={data} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={onClick} disableDismiss={disableHoverDismiss} />}
         />
       )}
@@ -352,7 +359,7 @@ function LegendLayer({ legend, opts }: { legend: LegendScene, opts?: LegendRende
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render
  * the marks).
  */
-export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, overlay }: { scene: Scene, legend?: LegendRenderOpts, overlay?: ReactNode }) {
+export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, annotations: annotationOpts, overlay }: { scene: Scene, legend?: LegendRenderOpts, annotations?: Omit<AnnotationLayerProps, 'annotations'>, overlay?: ReactNode }) {
   const clipId = `pltly-clip-${useId().replace(/:/g, '')}`
   const { plot, xaxis, yaxis } = scene
   const clip = `url(#${clipId})`
@@ -446,6 +453,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, over
       {shapeLayer('above')}
       {scene.title && <MainTitle title={scene.title} />}
       {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}
+      {scene.annotations.length > 0 && <AnnotationLayer annotations={scene.annotations} {...annotationOpts} />}
       {overlay}
     </svg>
   )

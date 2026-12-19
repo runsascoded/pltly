@@ -48,7 +48,8 @@ export interface ShapeScene {
 /** A layout coordinate on an axis → calc units; `undefined` if it has no place there. */
 export type ToCalc = (v: AxisInput | null | undefined) => number | undefined
 
-const paperPosition: ToCalc = v => {
+/** A `'paper'` coordinate: a plot-area fraction. */
+export const paperPosition: ToCalc = v => {
   const n = v === null || v === undefined || v === '' ? NaN : Number(v)
   return isFinite(n) ? n : undefined
 }

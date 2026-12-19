@@ -32,9 +32,6 @@ export const SVG_UNSUPPORTED_PROPS = [
   'brush',
   'onBrushChange',
   'linkedTraces',
-  'onClickAnnotation',
-  'onHoverAnnotation',
-  'onUnhoverAnnotation',
   'onRelayout',
   'onDoubleClick',
   'onTraceReorder',
@@ -135,6 +132,9 @@ export function SvgBackendPlot(props: PlotProps) {
         onHover={customHover?.handleHover ?? props.onHover}
         onUnhover={customHover?.handleUnhover ?? props.onUnhover}
         onClick={customHover?.handleClick}
+        onClickAnnotation={props.onClickAnnotation}
+        onHoverAnnotation={props.onHoverAnnotation}
+        onUnhoverAnnotation={props.onUnhoverAnnotation}
         disableHoverDismiss={props.disableHoverDismiss}
       />
       {legendRow}

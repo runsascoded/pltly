@@ -61,6 +61,8 @@ src/
 │   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve)
 │   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts
 │   ├── shapes.ts        # `layout.shapes`: lines and rects on axis or paper coordinates
+│   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels
+│   ├── AnnotationLayer.tsx  # Renders annotations; click / hover events
 │   ├── color.ts         # Color parse/mix (default grid color, bar opacity)
 │   ├── dash.ts          # line.dash → stroke-dasharray (plotly dashStyle)
 │   ├── schema.ts        # Supported plotly-subset attributes; UnsupportedFeatureError

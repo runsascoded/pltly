@@ -50,6 +50,21 @@ const FIXTURE_LIST: InteractFixture[] = [
     note: 'solo overrides the pinned `yaxis.range` with autorange',
     props: { data: barData, layout: { ...baseLayout, barmode: 'stack', yaxis: { autorange: false, range: [0, 50] } }, soloMode: 'hide' },
   },
+  {
+    id: 'annotation-events',
+    title: 'Annotation events',
+    note: 'the boxed `1` captures events and has a `hovertext` label; the other annotation lets the plot hover through',
+    props: {
+      data: lineData,
+      layout: {
+        ...baseLayout,
+        annotations: [
+          { xref: 'paper', yref: 'paper', x: 0.2, y: 0.8, text: 'plain', showarrow: false },
+          { xref: 'paper', yref: 'paper', x: 0.5, y: 0.5, text: '1', showarrow: false, bordercolor: '#a67c1a', borderwidth: 1, borderpad: 6, bgcolor: '#fff', hovertext: 'A note<br>on two lines', captureevents: true },
+        ],
+      },
+    },
+  },
   ...(['pct', 'count'] as const).map(view => ({
     id: `hhvs-${view}`,
     title: `household-vehicles Explorer, view \`${view}\``,

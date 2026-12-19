@@ -624,6 +624,22 @@ From [crashes-gaps.md](./crashes-gaps.md): the attributes blocking the most cras
 - **Parity**: 6 scene fixtures in crashes', path's and hbt's shapes; path data, clip rects, paints, layers and the stretched ranges match on both builds.
 - **Not covered**: `circle`, `path`, `layer: 'between'`, `label`, pixel sizing, `'x domain'` refs, `xshift`s, legend entries, editing.
 
+## crashes features, part 3: `layout.annotations` and their events
+
+[`annotations.ts`] (layout, from plotly's `components/annotations/`) and [`AnnotationLayer.tsx`] (rendering, events):
+
+- **Text boxes** on the axes or in `'paper'` fractions per coordinate: `xanchor` / `yanchor` (`'auto'` by thirds of the paper), `xshift` / `yshift`, `align`, `font`, `bgcolor`, `border*`, `opacity`, `<br>` and `<b>`. Painted over everything but hover labels. One outside its axis's range isn't drawn.
+- **Lines to points**: `showarrow` with `arrowhead: 0`, with `ax` / `ay` in pixels or on the axis, `standoff`, `arrowcolor`, `arrowwidth`. That's what hbt and pltly's `useRepelLabels` use. `showarrow` defaults to `true` as in plotly, so an annotation that sets neither `showarrow: false` nor `arrowhead: 0` throws, naming `arrowhead`.
+- **Autorange** makes room for the text on the axes it refers to.
+- **Events**: `onClickAnnotation`, `onHoverAnnotation`, `onUnhoverAnnotation` on `<SvgPlot>` and `<Plot>`, for annotations with `captureevents` (default: with `hovertext`). The others let the plot hover through. `fullAnnotation` is the annotation plus plotly's defaults. Clicking an annotation doesn't dismiss a pinned trace.
+- **`hovertext`** shows plotly's label beside the box, styled by `layout.hoverlabel`.
+- **Parity**: 8 scene fixtures (boxes, text, lines, stretched ranges) on both builds. [`annotation-events.spec.ts`] runs the same gestures on both backends and compares the `hovertext` labels.
+- **Plotly backend bug found on the way**: `useAnnotationEvents` listened to `touchstart` and `mousedown`, so one tap clicked twice, and a scroll starting on an annotation clicked too. It uses pointer events now.
+- **Not covered**: arrowheads, `textangle`, fixed `width` / `height`, `clicktoshow`, per-annotation `hoverlabel`, `'x domain'` refs, editing. Also, text reaching past the paper's edge stays visible here; plotly cuts it off.
+
+[`annotations.ts`]: ../src/svg/annotations.ts
+[`AnnotationLayer.tsx`]: ../src/svg/AnnotationLayer.tsx
+[`annotation-events.spec.ts`]: ../e2e/annotation-events.spec.ts
 [`shapes.ts`]: ../src/svg/shapes.ts
 [`axisLabels.ts`]: ../src/svg/axisLabels.ts
 [`barText.ts`]: ../src/svg/barText.ts

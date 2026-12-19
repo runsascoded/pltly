@@ -1,0 +1,306 @@
+/**
+ * `layout.annotations`: text boxes on the axes or in paper coordinates, optionally with a plain line
+ * to the point they label.
+ *
+ * Source (tripwire rule): plotly `src/components/annotations/` — `defaults.ts`,
+ * `common_defaults.ts`, `calc_autorange.ts#calcAxisExpansion`, `draw.ts#drawRaw`
+ * (`drawGraphicalElements`, `drawArrow`), `draw_arrow_head.ts` (`standoff`).
+ *
+ * Not covered (callers reject them): arrowheads (`arrowhead` other than 0), `arrowside` /
+ * `startstandoff`, `textangle`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, per-annotation
+ * `hoverlabel`, links, editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
+ * (plotly centers it), and one with neither `text` nor a line is blank (plotly writes "new text").
+ */
+import { findExtremes, type AxisKind, type Extremes } from './autorange'
+import { contrast, DEFAULT_LINE, opacity } from './color'
+import { loneLabel, type LoneLabel } from './hoverLabels'
+import type { MeasureText } from './legend'
+import type { PlotSize } from './margins'
+import type { AnnotationLayout, HoverLabel } from './schema'
+import { paperPosition, type PositionRef, type ToCalc } from './shapes'
+import { textBox, type TextBox } from './text'
+
+const { hypot, max, min, round } = Math
+
+type Letter = 'x' | 'y'
+interface Font { family: string, size: number, color: string }
+
+/** One axis's share of an annotation's placement. Pixels run right / down. */
+interface Placement {
+  ref: PositionRef
+  /** In calc units, or plot-area fraction for `'paper'`. */
+  v: number
+  shift: number
+  /** Outer size of the text box. */
+  size: number
+  /** From the position (or the line's far end) to the text box's center, without `shift`. */
+  textShift: number
+  /** The line's text end: pixels from the position, or a position of its own on the axis. */
+  tail: { ref: 'pixel' | 'axis', v: number } | null
+}
+
+export interface ResolvedAnnotation {
+  /** Index in `layout.annotations`. */
+  i: number
+  x: Placement
+  y: Placement
+  opacity: number
+  box: TextBox
+  align: 'left' | 'center' | 'right'
+  font: Font
+  bg: string
+  border: { color: string, width: number, pad: number }
+  arrow: { color: string, width: number, size: number, standoff: number } | null
+  captureEvents: boolean
+  hovertext: string
+}
+
+export interface AnnotationScene {
+  i: number
+  /** The text box's top left corner; `bg` and `text` are relative to it. */
+  x: number
+  y: number
+  opacity: number
+  bg: { x: number, y: number, width: number, height: number, fill: string, stroke: string, strokeWidth: number }
+  text: { lines: string[], x: number, y: number, anchor: 'start' | 'middle' | 'end', font: Font }
+  /** From the text box's edge to the labeled point. */
+  arrow: { x1: number, y1: number, x2: number, y2: number, color: string, width: number } | null
+  /** Takes pointer events (`captureevents`, on by default with `hovertext`). */
+  captureEvents: boolean
+  /** The `hovertext` label. */
+  hover: LoneLabel | null
+}
+
+/** plotly: draw.ts `shiftFraction` — `fraction` resolves an `'auto'` anchor. */
+function shiftFraction(fraction: number, anchor: string): number {
+  const a = anchor !== 'auto' ? anchor : fraction < 1 / 3 ? 'left' : fraction > 2 / 3 ? 'right' : 'center'
+  return a === 'left' || a === 'top' ? 0.5 : a === 'right' || a === 'bottom' ? -0.5 : 0
+}
+
+/** plotly's attribute defaults, for what's unset (`fullAnnotation` in events). */
+export const ANNOTATION_DEFAULTS = {
+  visible: true,
+  text: '',
+  textangle: 0,
+  opacity: 1,
+  align: 'center',
+  bgcolor: 'rgba(0,0,0,0)',
+  bordercolor: 'rgba(0,0,0,0)',
+  borderpad: 1,
+  borderwidth: 1,
+  showarrow: true,
+  xref: 'x',
+  yref: 'y',
+  xanchor: 'auto',
+  yanchor: 'auto',
+  xshift: 0,
+  yshift: 0,
+} as const
+
+export function resolveAnnotations(annotations: readonly AnnotationLayout[], opts: {
+  toCalc: { x: ToCalc, y: ToCalc }
+  font: Font
+  dfltLineColor: string
+  measure: MeasureText
+}): ResolvedAnnotation[] {
+  const { toCalc, font: layoutFont, dfltLineColor, measure } = opts
+  return annotations.flatMap((input, i) => {
+    if (input.visible === false) return []
+    const a = { ...ANNOTATION_DEFAULTS, ...input }
+    const font = { ...layoutFont, ...a.font }
+    // plotly's default text with a line is a space (a small, blank box)
+    const text = input.text ?? (a.showarrow ? ' ' : '')
+    const box = text ? textBox(text, font, measure) : { width: 0, height: 0, ascent: 0, lines: [''] }
+    const border = { color: a.bordercolor, width: a.borderwidth, pad: a.borderpad }
+    const edge = 2 * (border.width + border.pad)
+    const arrow = a.showarrow
+    const place = (letter: Letter): Placement | null => {
+      const isX = letter === 'x'
+      const ref = isX ? a.xref : a.yref
+      if (ref !== letter && ref !== 'paper') return null
+      const v = (ref === 'paper' ? paperPosition : toCalc[letter])(isX ? a.x : a.y)
+      if (v === undefined) return null
+      const size = round((isX ? box.width : box.height) + edge)
+      const fraction = arrow || ref !== 'paper' ? 0.5 : isX ? v : 1 - v
+      let tail: Placement['tail'] = null
+      if (arrow) {
+        const onAxis = ref === letter && (isX ? a.axref : a.ayref) === letter
+        const end = isX ? a.ax : a.ay
+        const t = onAxis ? toCalc[letter](end) : Number(end ?? (isX ? -10 : -30))
+        if (t === undefined || !isFinite(t)) return null
+        tail = { ref: onAxis ? 'axis' : 'pixel', v: t }
+      }
+      return {
+        ref,
+        v,
+        shift: isX ? a.xshift : -a.yshift,
+        size,
+        textShift: size * shiftFraction(fraction, isX ? a.xanchor : a.yanchor),
+        tail,
+      }
+    }
+    const [x, y] = [place('x'), place('y')]
+    if (!x || !y) return []
+    const borderShows = opacity(border.color) > 0
+    return [{
+      i,
+      x,
+      y,
+      opacity: a.opacity,
+      box,
+      align: a.align,
+      font,
+      bg: a.bgcolor,
+      border,
+      arrow: arrow
+        ? {
+          color: a.arrowcolor ?? (borderShows ? border.color : dfltLineColor),
+          width: a.arrowwidth ?? ((borderShows && border.width) || 1) * 2,
+          size: a.arrowsize ?? 1,
+          standoff: a.standoff ?? 0,
+        }
+        : null,
+      captureEvents: a.captureevents ?? !!a.hovertext,
+      hovertext: a.hovertext ?? '',
+    }]
+  })
+}
+
+/** What the annotations on axis `letter` add to its autorange: their text boxes and line ends. */
+export function annotationExtremes(annotations: readonly ResolvedAnnotation[], letter: Letter, kind: AxisKind): Extremes[] {
+  return annotations.filter(a => a[letter].ref === letter).map(a => {
+    const { v, shift, size, textShift, tail } = a[letter]
+    /** Pads for a point whose mark spans `half` px each way around `offset` px from it. */
+    const pads = (spans: { offset: number, half: number }[]) => {
+      const right = max(...spans.map(s => s.half + s.offset))
+      const left = max(...spans.map(s => s.half - s.offset))
+      // values grow rightwards / upwards
+      return letter === 'x' ? { ppadMax: right, ppadMin: left } : { ppadMax: left, ppadMin: right }
+    }
+    // plotly reserves room for an arrowhead even with `arrowhead: 0`
+    const head = { offset: shift, half: a.arrow ? 3 * a.arrow.size * a.arrow.width : 0 }
+    if (tail?.ref === 'axis') {
+      const headExt = findExtremes([v], pads([head]), kind)
+      const textExt = findExtremes([tail.v], pads([{ offset: textShift + shift, half: size / 2 }, { offset: shift, half: 0 }]), kind)
+      return { min: [...headExt.min, ...textExt.min], max: [...headExt.max, ...textExt.max] }
+    }
+    const toTail = tail?.v ?? 0
+    return findExtremes([v], pads([{ offset: toTail + textShift + shift, half: size / 2 }, head, { offset: toTail + shift, half: 0 }]), kind)
+  })
+}
+
+interface Pt { x: number, y: number }
+
+/** plotly: lib/geometry2d.ts#segmentsIntersect */
+function intersection(a: Pt, b: Pt, c: Pt, d: Pt): Pt | null {
+  const [abx, aby, acx, acy, cdx, cdy] = [b.x - a.x, b.y - a.y, c.x - a.x, c.y - a.y, d.x - c.x, d.y - c.y]
+  const det = abx * cdy - cdx * aby
+  if (det === 0) return null
+  const t = (acx * cdy - cdx * acy) / det
+  const u = (acx * aby - abx * acy) / det
+  return u < 0 || u > 1 || t < 0 || t > 1 ? null : { x: a.x + abx * t, y: a.y + aby * t }
+}
+
+/** plotly: draw.ts `drawArrow` — the line from the text box's edge to `head`, or `null` when `head` is
+ *  inside the box (or closer than `standoff`). */
+function arrowLine(head: Pt, tail: Pt, center: Pt, width: number, height: number, standoff: number): { x1: number, y1: number, x2: number, y2: number } | null {
+  const [left, right, top, bottom] = [center.x - width / 2, center.x + width / 2, center.y - height / 2, center.y + height / 2]
+  const corners = [{ x: left, y: top }, { x: left, y: bottom }, { x: right, y: bottom }, { x: right, y: top }]
+  const edges = corners.map((c, i) => [c, corners[(i + 1) % 4]] as const)
+  const far = { x: head.x + 1e6, y: head.y + 1e6 }
+  if (edges.filter(([c, d]) => intersection(head, far, c, d)).length % 2) return null
+  let start = tail
+  for (const [c, d] of edges) start = intersection(start, head, c, d) ?? start
+  const length = hypot(head.x - start.x, head.y - start.y)
+  if (length < standoff) return null
+  const k = length ? standoff / length : 0
+  return { x1: start.x, y1: start.y, x2: head.x - (head.x - start.x) * k, y2: head.y - (head.y - start.y) * k }
+}
+
+/** An axis as drawn: calc units → absolute pixels, and its range (`Mapped` in `scene.ts`). */
+export interface DrawnAxis { abs: (v: number) => number, range: readonly [number, number] }
+
+const clamp = (v: number, lo: number, hi: number) => max(lo, min(hi, v))
+
+export function layoutAnnotations(annotations: readonly ResolvedAnnotation[], opts: {
+  axes: { x: DrawnAxis, y: DrawnAxis }
+  gs: PlotSize
+  size: { width: number, height: number }
+  hoverlabel: HoverLabel | undefined
+  measure: MeasureText
+}): AnnotationScene[] {
+  const { axes, gs, size, hoverlabel, measure } = opts
+  const offscreen = ({ ref, v, tail }: Placement) => {
+    if (ref === 'paper') return false
+    const { range: [r0, r1] } = axes[ref]
+    const outside = (p: number) => { const f = (p - r0) / (r1 - r0); return f < 0 || f > 1 }
+    return outside(v) && (tail?.ref !== 'axis' || outside(tail.v))
+  }
+  /** Pixel positions along one axis: the point, the line's text end, and the text's center. */
+  const along = (letter: Letter, p: Placement) => {
+    const paperLength = letter === 'x' ? size.width : size.height
+    const base = p.ref !== 'paper' ? axes[p.ref].abs(p.v) : letter === 'x' ? gs.l + gs.w * p.v : gs.t + gs.h * (1 - p.v)
+    if (!p.tail) return { head: base, tail: base, text: base + p.textShift + p.shift }
+    const head = p.ref === 'paper' ? clamp(base, 1, paperLength - 1) : base
+    let tail = p.tail.ref === 'axis' ? axes[letter].abs(p.tail.v) : base + p.tail.v
+    let text = tail + p.textShift
+    if (p.tail.ref === 'pixel') {
+      // plotly keeps a pixel-placed text at least partly on the paper
+      const before = -max(tail - 3, text)
+      const after = min(tail + 3, text) - paperLength
+      const move = before > 0 ? before : after > 0 ? -after : 0
+      tail += move
+      text += move
+    }
+    return { head: head + p.shift, tail: tail + p.shift, text: text + p.shift }
+  }
+  return annotations.flatMap(a => {
+    if (offscreen(a.x) || offscreen(a.y)) return []
+    const [px, py] = [along('x', a.x), along('y', a.y)]
+    const { border, box, font } = a
+    const bg = {
+      x: border.width / 2,
+      y: border.width / 2,
+      width: a.x.size - border.width,
+      height: a.y.size - border.width,
+      fill: a.bg,
+      stroke: border.color,
+      strokeWidth: border.width,
+    }
+    const [x, y] = [round(px.text - a.x.size / 2), round(py.text - a.y.size / 2)]
+    const inset = border.width + border.pad
+    const line = a.arrow && arrowLine({ x: px.head, y: py.head }, { x: px.tail, y: py.tail }, { x: px.text, y: py.text }, bg.width, bg.height, a.arrow.standoff)
+    let hover: LoneLabel | null = null
+    if (a.hovertext) {
+      // plotly: common_defaults.ts
+      const fill = hoverlabel?.bgcolor ?? (opacity(a.bg) ? a.bg : DEFAULT_LINE)
+      const stroke = hoverlabel?.bordercolor ?? contrast(fill)
+      hover = loneLabel({
+        x0: x + bg.x,
+        x1: x + bg.x + bg.width,
+        y: y + bg.y + bg.height / 2,
+        text: a.hovertext,
+        fill,
+        stroke,
+        font: hoverlabel?.font,
+      }, size.width, measure)
+    }
+    return [{
+      i: a.i,
+      x,
+      y,
+      opacity: a.opacity,
+      bg,
+      text: {
+        lines: box.lines,
+        x: inset + box.width * { left: 0, center: 0.5, right: 1 }[a.align],
+        y: inset + box.ascent,
+        anchor: ({ left: 'start', center: 'middle', right: 'end' } as const)[a.align],
+        font,
+      },
+      arrow: line && { ...line, color: a.arrow!.color, width: a.arrow!.width },
+      captureEvents: a.captureEvents,
+      hover,
+    }]
+  })
+}

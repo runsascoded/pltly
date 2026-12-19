@@ -37,6 +37,10 @@ export interface FindExtremesOpts {
   tozero?: boolean
   /** Pixel pad per point (scalar or per-point array). */
   ppad?: number | number[]
+  /** Pixel pads past the smallest / largest value, when they differ (instead of `ppad`; plotly
+   *  `ppadminus` / `ppadplus`, which it swaps on y axes). */
+  ppadMin?: number
+  ppadMax?: number
 }
 
 export type AxisKind = 'linear' | 'date' | 'category'
@@ -86,8 +90,8 @@ export function collapseMax(array: Extreme[], val: number, pad: number, opts: { 
 }
 
 /**
- * Extremes of one trace's coordinates on one axis. plotly: autorange.ts#findExtremes, symmetric
- * `ppad` only (no `vpad*`, `ppadplus/minus`, log). `data` is already in linear space (ms for dates);
+ * Extremes of one trace's coordinates on one axis. plotly: autorange.ts#findExtremes (no
+ * `vpad*`, log). `data` is already in linear space (ms for dates);
  * non-finite entries (plotly's `BADNUM`) are skipped.
  */
 export function findExtremes(data: ArrayLike<number | undefined>, opts: FindExtremesOpts, kind: AxisKind): Extremes {
@@ -97,9 +101,11 @@ export function findExtremes(data: ArrayLike<number | undefined>, opts: FindExtr
   const tozero = !!opts.tozero && kind === 'linear'
   const ppad = opts.ppad ?? 0
   const hasArrayOption = Array.isArray(ppad)
-  const ppadAt = hasArrayOption
-    ? (i: number) => max(Number((ppad as number[])[i] || 0), 0)
-    : (() => { const v = max(Number(ppad || 0), 0); return () => v })()
+  const padAccessor = (pad: number | number[]) => Array.isArray(pad)
+    ? (i: number) => max(Number(pad[i] || 0), 0)
+    : (() => { const v = max(Number(pad || 0), 0); return () => v })()
+  const ppadMinAt = padAccessor(opts.ppadMin ?? ppad)
+  const ppadMaxAt = padAccessor(opts.ppadMax ?? ppad)
 
   let pts: ArrayLike<number | undefined> = data
   if (!hasArrayOption) {
@@ -118,15 +124,14 @@ export function findExtremes(data: ArrayLike<number | undefined>, opts: FindExtr
   const addItem = (i: number) => {
     const di = pts[i]
     if (typeof di !== 'number' || !isFinite(di)) return
-    const pad = ppadAt(i)
     let dmin = di
     let dmax = di
     if (tozero) {
       dmin = min(0, dmin)
       dmax = max(0, dmax)
     }
-    if (goodNumber(dmin)) collapseMin(minArray, dmin, pad, collapseOpts)
-    if (goodNumber(dmax)) collapseMax(maxArray, dmax, pad, collapseOpts)
+    if (goodNumber(dmin)) collapseMin(minArray, dmin, ppadMinAt(i), collapseOpts)
+    if (goodNumber(dmax)) collapseMax(maxArray, dmax, ppadMaxAt(i), collapseOpts)
   }
   // plotly visits a few points at each end first (order affects which of two equal points survives)
   const iMax = min(6, len)

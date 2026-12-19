@@ -2,8 +2,9 @@
 // `<Plot backend="svg">`. With `?fixture=<id>&backend=<plotly|svg>` only that plot renders (what
 // `e2e/svg-interaction-parity.spec.ts` drives); otherwise every fixture renders side by side for
 // hovering/clicking by hand. Exposes `window.interactState(id, backend)` and
-// `window.interactLogs` (`onActiveTraceChange` calls per `<id>:<backend>`).
-import { useCallback, useEffect, useState } from 'react'
+// `window.interactLogs` (`onActiveTraceChange` calls per `<id>:<backend>`) and
+// `window.annotationLogs` (annotation events, as `'<event> <index>'`).
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Plot, PlotlyProvider } from 'pltly/react'
 import { FIXTURES, type InteractFixture } from './interact-fixtures'
@@ -17,6 +18,7 @@ const loadPlotly = () => import('plotly-under-test' as string).then((m: any) => 
 declare global {
   interface Window {
     interactLogs: Record<string, (string | null)[]>
+    annotationLogs: Record<string, string[]>
     interactState: (id: string, backend: Backend) => InteractState
     /** JSON of a fixture's `data` prop, including `_`-prefixed keys (to catch in-place mutation). */
     interactDataJson: (id: string) => string
@@ -24,6 +26,7 @@ declare global {
   }
 }
 window.interactLogs = {}
+window.annotationLogs = {}
 
 export interface TraceState {
   drawn: boolean
@@ -120,12 +123,23 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     ;(window.interactLogs[key] ??= []).push(name)
     setLog(l => [...l, name])
   }, [key])
+  const [annotationLog, setAnnotationLog] = useState<string[]>([])
+  const annotationHandlers = useMemo(() => {
+    if (!fx.props.layout?.annotations) return undefined
+    const log = (event: string) => ({ index, annotation }: { index: number, annotation: { text?: string } }) => {
+      const entry = `${event} ${index} (${annotation.text})`
+      ;(window.annotationLogs[key] ??= []).push(entry)
+      setAnnotationLog(l => [...l, entry])
+    }
+    return { onClickAnnotation: log('click'), onHoverAnnotation: log('hover'), onUnhoverAnnotation: log('unhover') }
+  }, [fx, key])
   return (
     <div className="panel">
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend="svg"'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
-        <Plot {...fx.props} backend={backend} onActiveTraceChange={onActiveTraceChange} />
+        <Plot {...fx.props} backend={backend} onActiveTraceChange={onActiveTraceChange} {...annotationHandlers} />
       </div>
+      {annotationHandlers && <div className="log">annotations: {annotationLog.join(' → ')}</div>}
       <div className="log">onActiveTraceChange: {log.map(v => v ?? 'null').join(' → ')}</div>
     </div>
   )

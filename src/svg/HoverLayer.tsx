@@ -4,7 +4,8 @@
  * layer (the `Scene`, marks and legend are untouched).
  *
  * Gestures, matching the plotly backend (`usePlotlyHoverDismiss` + plotly's own handlers):
- * - mouse: moving over the plot area hovers; leaving it (or moving onto the legend) unhovers.
+ * - mouse: moving over the plot area hovers; leaving it (or moving onto the legend, or an
+ *   annotation with `captureevents`) unhovers.
  * - touch: a tap on the plot area shows the hover at the tap point (without an `onHover` event,
  *   as plotly's tap-to-click path); a drag/scroll clears it, even when it ends on the plot; a tap
  *   off the plot clears it (`src/interaction/hoverDismiss.ts`, shared with the plotly backend).
@@ -16,8 +17,8 @@ import type { MeasureText } from './legend'
 import type { Trace } from './schema'
 import { defaultMeasureText } from './measure'
 import { hoverChanged, hoverPoints, placedEventPoint, type HoverResult, type PlacedEventPoint } from './hover'
-import { hoverLabels, type HoverText } from './hoverLabels'
-import { TextLines } from './TextLines'
+import { hoverLabels } from './hoverLabels'
+import { TextAt } from './TextLines'
 import { listenHoverDismiss } from '../interaction/hoverDismiss'
 import { movedBeyondTap, pointOf, type Point } from '../interaction/tap'
 
@@ -51,15 +52,6 @@ interface PointerState {
   event?: Event
 }
 
-function Text({ t, className }: { t: HoverText, className?: string }) {
-  const { x, y, lines, font } = t
-  return (
-    <text className={className} x={x} y={y} textAnchor={t.anchor} fontFamily={font.family} fontSize={font.size} fill={font.color} style={{ whiteSpace: 'pre' }}>
-      <TextLines lines={lines} x={x} y={y} />
-    </text>
-  )
-}
-
 export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false }: HoverLayerProps) {
   const gRef = useRef<SVGGElement>(null)
   const [pointer, setPointer] = useState<PointerState | null>(null)
@@ -83,7 +75,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       return { x: p.x - r.left, y: p.y - r.top }
     }
     const onPlotArea = (target: Element | null, p: Point | null) => {
-      if (!p || !target || !svg.contains(target) || target.closest('.pltly-legend')) return false
+      if (!p || !target || !svg.contains(target) || target.closest('.pltly-legend, .pltly-annotation')) return false
       const { x, y } = local(p)
       const { plot } = sceneRef.current
       return x >= plot.x && x <= plot.x + plot.width && y >= plot.y && y <= plot.y + plot.height
@@ -163,16 +155,16 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       parts.push(
         <g key="axis" className="pltly-hover-axis" transform={`translate(${c.x},${c.y})`}>
           <path d={c.path} fill={c.fill} stroke={c.stroke} strokeWidth={1} />
-          <Text t={c.text} />
+          <TextAt t={c.text} />
         </g>,
       )
     }
     labels.labels.forEach(l => parts.push(
       <g key={`l${l.trace}-${l.index}`} className="pltly-hover-label" data-trace={l.trace} transform={`translate(${l.x},${l.y})`}>
         {l.nameRect && <rect x={l.nameRect.x} y={l.nameRect.y} width={l.nameRect.width} height={l.nameRect.height} fill={l.nameRect.fill} />}
-        {l.name && <Text t={l.name} className="name" />}
+        {l.name && <TextAt t={l.name} className="name" />}
         <path d={l.path} fill={l.fill} stroke={l.stroke} strokeWidth={1} />
-        <Text t={l.nums} className="nums" />
+        <TextAt t={l.nums} className="nums" />
       </g>,
     ))
     const u = labels.unified
@@ -180,7 +172,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       parts.push(
         <g key="unified" className="pltly-hover-unified" transform={`translate(${u.x},${u.y})`}>
           <rect className="bg" x={u.bg.x} y={u.bg.y} width={u.bg.width} height={u.bg.height} fill={u.bg.fill} stroke={u.bg.stroke} strokeWidth={u.bg.strokeWidth} shapeRendering="crispEdges" />
-          {u.title && <Text t={u.title} className="title" />}
+          {u.title && <TextAt t={u.title} className="title" />}
           {u.items.map(it => {
             const { line, marker, bar } = it.symbol
             return (
@@ -190,7 +182,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
                   {bar && <rect x={bar.x} y={bar.y} width={bar.width} height={bar.height} fill={bar.fill} stroke={bar.stroke ?? undefined} strokeWidth={bar.stroke ? bar.strokeWidth : undefined} />}
                   {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} />}
                 </g>
-                <Text t={it.text} />
+                <TextAt t={it.text} />
               </g>
             )
           })}

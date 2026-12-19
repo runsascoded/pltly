@@ -204,6 +204,51 @@ export interface ShapeLayout {
   visible?: boolean
 }
 
+/** One of `layout.annotations`: a text box, optionally with a plain line to the point it labels. */
+export interface AnnotationLayout {
+  /** `<br>` and `<b>` (other pseudo-HTML isn't supported). */
+  text?: string
+  /** On the axes (default), or `'paper'`: fractions of the plot area, from its left / bottom. */
+  x?: AxisInput | null
+  y?: AxisInput | null
+  xref?: 'x' | 'paper'
+  yref?: 'y' | 'paper'
+  /** Which part of the box sits at the position. `'auto'`: the middle, or by thirds of the paper. */
+  xanchor?: 'auto' | 'left' | 'center' | 'right'
+  yanchor?: 'auto' | 'top' | 'middle' | 'bottom'
+  /** Pixels right / up. */
+  xshift?: number
+  yshift?: number
+  /** Line from the box to `(x, y)`. Default `true` (plotly's), which needs `arrowhead: 0`. */
+  showarrow?: boolean
+  /** Only `0`, no head. */
+  arrowhead?: 0
+  /** Where the box is: pixels right / down of `(x, y)` (default `-10`, `-30`), or with `axref: 'x'` /
+   *  `ayref: 'y'`, a position on the axis. */
+  ax?: AxisInput
+  ay?: AxisInput
+  axref?: 'pixel' | 'x'
+  ayref?: 'pixel' | 'y'
+  arrowcolor?: string
+  arrowwidth?: number
+  /** Only affects autorange padding (there's no arrowhead to size). */
+  arrowsize?: number
+  /** Gap in pixels between the line and `(x, y)`. */
+  standoff?: number
+  align?: 'left' | 'center' | 'right'
+  font?: { size?: number, color?: string, family?: string }
+  bgcolor?: string
+  bordercolor?: string
+  borderwidth?: number
+  borderpad?: number
+  opacity?: number
+  visible?: boolean
+  /** Shown in a label on hover. */
+  hovertext?: string
+  /** Emit click / hover events (default: with `hovertext`). */
+  captureevents?: boolean
+}
+
 export interface Layout {
   width?: number
   height?: number
@@ -228,6 +273,7 @@ export interface Layout {
   hoverlabel?: HoverLabel
   title?: string | TitleLayout
   shapes?: ShapeLayout[]
+  annotations?: AnnotationLayout[]
 }
 
 type Check = true | readonly unknown[] | ((v: unknown) => boolean)
@@ -420,6 +466,40 @@ const SHAPE_SPEC: SpecNode = {
   editable: [false],
 }
 
+const ANNOTATION_SPEC: SpecNode = {
+  text: (v: unknown) => isString(v) && isPlainHoverText(v as string),
+  x: isCoordinate,
+  y: isCoordinate,
+  xref: ['x', 'paper'],
+  yref: ['y', 'paper'],
+  xanchor: ['auto', 'left', 'center', 'right'],
+  yanchor: ['auto', 'top', 'middle', 'bottom'],
+  xshift: isNumber,
+  yshift: isNumber,
+  showarrow: [true, false],
+  // checked in `validate`, as far as it draws an arrow
+  arrowhead: true,
+  ax: isAxisInput,
+  ay: isAxisInput,
+  axref: ['pixel', 'x'],
+  ayref: ['pixel', 'y'],
+  arrowcolor: isString,
+  arrowwidth: isNonNegNumber,
+  arrowsize: isNonNegNumber,
+  standoff: isNonNegNumber,
+  align: ['left', 'center', 'right'],
+  font: isFont,
+  bgcolor: isString,
+  bordercolor: isString,
+  borderwidth: isNonNegNumber,
+  borderpad: isNonNegNumber,
+  opacity: isFraction,
+  visible: [true, false],
+  hovertext: (v: unknown) => isString(v) && isPlainHoverText(v as string),
+  captureevents: [true, false],
+  name: IGNORED,
+}
+
 export const LAYOUT_SPEC: SpecNode = {
   width: isNonNegNumber,
   height: isNonNegNumber,
@@ -443,6 +523,7 @@ export const LAYOUT_SPEC: SpecNode = {
   title: TITLE_SPEC,
   // items are checked one by one in `validate`
   shapes: (v: unknown) => Array.isArray(v),
+  annotations: (v: unknown) => Array.isArray(v),
   dragmode: IGNORED,
   uirevision: IGNORED,
   datarevision: IGNORED,
@@ -500,4 +581,12 @@ export function validate(
   })
   walk(layout as Record<string, unknown>, LAYOUT_SPEC, 'layout', report)
   layout.shapes?.forEach((s, i) => walk(s as Record<string, unknown>, SHAPE_SPEC, `layout.shapes[${i}]`, report))
+  layout.annotations?.forEach((a, i) => {
+    const path = `layout.annotations[${i}]`
+    walk(a as Record<string, unknown>, ANNOTATION_SPEC, path, report)
+    if (a.visible === false || a.showarrow === false) return
+    if (a.arrowhead !== 0) report(`${path}.arrowhead`, `${a.arrowhead === undefined ? 'default 1' : `value ${describe(a.arrowhead)}`}; only 0, a plain line, or \`showarrow: false\``)
+    if (a.axref === 'x' && a.xref === 'paper') report(`${path}.axref`, 'differs from xref')
+    if (a.ayref === 'y' && a.yref === 'paper') report(`${path}.ayref`, 'differs from yref')
+  })
 }

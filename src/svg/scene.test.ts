@@ -3,7 +3,7 @@ import { concatExtremes, findExtremes, getAutoRange } from './autorange'
 import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
 import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color'
 import { layoutScene, marksInOrder, type Scene } from './scene'
-import { UnsupportedFeatureError, type Datum, type Layout, type ShapeLayout, type Trace } from './schema'
+import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type ShapeLayout, type Trace } from './schema'
 import type { MeasureText } from './legend'
 
 const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
@@ -308,6 +308,103 @@ describe('shapes', () => {
       { type: 'circle' }, { type: 'path', path: 'M0,0' }, { yref: 'y2' }, { xref: 'x domain' }, { xsizemode: 'pixel' }, { label: { text: 'a' } }, { layer: 'between' }, { line: { shape: 'x' } },
     ].map(error)).toEqual([
       'layout.shapes[1].type', 'layout.shapes[1].type', 'layout.shapes[1].yref', 'layout.shapes[1].xref', 'layout.shapes[1].xsizemode', 'layout.shapes[1].label', 'layout.shapes[1].layer', 'layout.shapes[1].line.shape',
+    ])
+  })
+})
+
+describe('annotations', () => {
+  // the plot area spans x 50–450, y 50–250 (`LAYOUT`); text is 6px per char, 13px high
+  const xy: Layout = { xaxis: { range: [0, 10] }, yaxis: { range: [0, 5] } }
+  const annotate = (list: AnnotationLayout[], layout: Layout = xy) => scene([{ mode: 'lines', x: [0, 10], y: [0, 5] }], { ...layout, annotations: list })
+  const boxes = (list: AnnotationLayout[], layout?: Layout) => annotate(list, layout).annotations.map(a => [a.i, a.x, a.y])
+
+  it('centers a text box on its point, with defaults', () => {
+    expect(annotate([{ x: 5, y: 2.5, text: 'abcd', showarrow: false, font: { size: 10 } }]).annotations).toEqual([{
+      i: 0,
+      // 24 × 13 text + 2 × (1 border + 1 pad) per side → 28 × 17, around (250, 150)
+      x: 236,
+      y: 142,
+      opacity: 1,
+      bg: { x: 0.5, y: 0.5, width: 27, height: 16, fill: 'rgba(0,0,0,0)', stroke: 'rgba(0,0,0,0)', strokeWidth: 1 },
+      text: { lines: ['abcd'], x: 14, y: 12, anchor: 'middle', font: { size: 10, family: expect.any(String), color: expect.any(String) } },
+      arrow: null,
+      captureEvents: false,
+      hover: null,
+    }])
+  })
+
+  it('anchors, shifts, and picks `auto` anchors by thirds of the paper', () => {
+    const at = { text: 'abcd', showarrow: false, x: 5, y: 2.5 } as const
+    const paper = { text: 'abcd', showarrow: false, xref: 'paper', yref: 'paper' } as const
+    expect(boxes([
+      { ...at, xanchor: 'left', yanchor: 'bottom' },
+      { ...at, xanchor: 'right', yanchor: 'top' },
+      { ...at, xshift: 6, yshift: 10 },
+      { ...paper, x: 0, y: 0 },
+      { ...paper, x: 1, y: 1 },
+      { ...paper, x: 0, y: 1, xanchor: 'center' },
+    ])).toEqual([[0, 250, 133], [1, 222, 150], [2, 242, 132], [3, 50, 233], [4, 422, 50], [5, 36, 50]])
+  })
+
+  it('draws a line from the box edge to the point, short of it by `standoff`', () => {
+    const lines = (a: AnnotationLayout) => annotate([{ x: 5, y: 2.5, text: 'abcd', arrowhead: 0, ...a }]).annotations[0].arrow
+    const style = { color: 'var(--pltly-line, #444)', width: 2 }
+    expect([
+      lines({ ax: 0, ay: -50 }),
+      lines({ ax: 0, ay: -50, standoff: 4 }),
+      lines({ axref: 'x', ayref: 'y', ax: 5, ay: 5, arrowcolor: 'red', arrowwidth: 1 }),
+      // the point is under the box
+      lines({ ax: 2, ay: 2 }),
+    ]).toEqual([
+      { x1: 250, y1: 108, x2: 250, y2: 150, ...style },
+      { x1: 250, y1: 108, x2: 250, y2: 146, ...style },
+      { x1: 250, y1: 58, x2: 250, y2: 150, color: 'red', width: 1 },
+      null,
+    ])
+  })
+
+  it('drops annotations outside the ranges, hidden, or without a position', () => {
+    const at = { text: 'a', showarrow: false }
+    expect(boxes([{ ...at, x: 11, y: 1 }, { ...at, x: 1, y: 1, visible: false }, { ...at, x: 1 }, { ...at, x: 5, y: 2.5 }])).toEqual([[3, 245, 142]])
+  })
+
+  it('widens autorange to fit the text, on the axes it refers to', () => {
+    const ranges = (list: AnnotationLayout[]) => {
+      const s = annotate(list, {})
+      return [s.xaxis.range, s.yaxis.range]
+    }
+    const [x, y] = ranges([])
+    expect(ranges([{ xref: 'paper', yref: 'paper', x: 2, y: 2, text: 'abcd', showarrow: false }])).toEqual([x, y])
+    // 28px right of x = 10, with 400px for the axis
+    const [[x0, x1], y2] = ranges([{ x: 10, y: 1, yref: 'paper', text: 'abcd', showarrow: false, xanchor: 'left' }])
+    expect([x0, x1.toFixed(6), y2]).toEqual([0, (10 * 400 / 372).toFixed(6), y])
+  })
+
+  it('`hovertext` adds a label beside the box, and captures events by default', () => {
+    const at = { x: 5, y: 2.5, text: 'abcd', showarrow: false }
+    const { annotations } = annotate([{ ...at, hovertext: 'a<br>bc' }, { ...at, hovertext: 'a', captureevents: false }, { ...at, captureevents: true }])
+    expect(annotations.map(a => [a.captureEvents, a.hover && { x: a.hover.x, y: a.hover.y, fill: a.hover.fill, lines: a.hover.text.lines, anchor: a.hover.text.anchor }])).toEqual([
+      [true, { x: 263.5, y: 150.5, fill: 'rgb(68, 68, 68)', lines: ['a', 'bc'], anchor: 'start' }],
+      [false, { x: 263.5, y: 150.5, fill: 'rgb(68, 68, 68)', lines: ['a'], anchor: 'start' }],
+      [true, null],
+    ])
+  })
+
+  it('rejects what it cannot draw, naming the annotation', () => {
+    const at = { x: 1, y: 1, text: 'a' }
+    const error = (a: object) => {
+      try { annotate([{ ...at, showarrow: false }, { ...at, ...a } as AnnotationLayout]) } catch (e) { return e instanceof UnsupportedFeatureError ? e.message : e }
+    }
+    expect([
+      {}, { arrowhead: 2 }, { arrowhead: 2, showarrow: false }, { showarrow: false, textangle: 45 }, { showarrow: false, text: '<i>a</i>' }, { showarrow: false, yref: 'y2' }, { arrowhead: 0, xref: 'paper', axref: 'x' },
+    ].map(error)).toEqual([
+      'layout.annotations[1].arrowhead (default 1; only 0, a plain line, or `showarrow: false`)',
+      'layout.annotations[1].arrowhead (value 2; only 0, a plain line, or `showarrow: false`)',
+      undefined,
+      'layout.annotations[1].textangle',
+      'layout.annotations[1].text (value "<i>a</i>")',
+      'layout.annotations[1].yref (value "y2")',
+      'layout.annotations[1].axref (differs from xref)',
     ])
   })
 })

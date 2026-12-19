@@ -26,7 +26,7 @@
  *   (`LINE_SPACING` 1.3).
  */
 import { legendGroups, legendSymbol, type LegendItemScene, type MeasureText } from './legend'
-import { DEFAULT_LINE, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color'
+import { BACKGROUND, DEFAULT_LINE, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color'
 import { LINE_SPACING, plainText, splitLines, templateString, textBox, type TextBox } from './text'
 import { dashStyle } from './dash'
 import { eventPoint, type HoverAxis, type HoverModel, type HoverPoint, type HoverResult, type SpikePoint } from './hover'
@@ -71,6 +71,9 @@ export interface PointLabel {
   name: HoverText | null
   nameRect: { x: number, y: number, width: number, height: number, fill: string } | null
 }
+
+/** One label beside a box, not tied to a trace (annotation `hovertext`). */
+export type LoneLabel = Pick<PointLabel, 'x' | 'y' | 'path' | 'fill' | 'stroke'> & { text: HoverText }
 
 /** The `x` mode's common axis label (plotly `g.axistext`). Coordinates relative to `(x, y)`. */
 export interface CommonLabel {
@@ -330,12 +333,63 @@ function layoutUnified(result: HoverResult, model: HoverModel, measure: MeasureT
   }
 }
 
+type Anchor = 'start' | 'middle' | 'end'
+
+/** plotly: createHoverText — a label goes right of its target (`dx` wide, centered on `x`) if it fits
+ *  there, else left of it, else centered and kept within the width. */
+function anchorLabel(x: number, dx: number, labelWidth: number, outerWidth: number): { anchor: Anchor, x: number } {
+  const startOK = x + dx / 2 + labelWidth <= outerWidth
+  const endOK = x - dx / 2 - labelWidth >= 0
+  if (startOK) return { anchor: 'start', x: x + dx / 2 }
+  if (endOK) return { anchor: 'end', x: x - dx / 2 }
+  const half = labelWidth / 2
+  const overflowR = x + half - outerWidth
+  const overflowL = x - half
+  return { anchor: 'middle', x: x - max(overflowR, 0) - min(overflowL, 0) }
+}
+
+/** plotly: alignHoverText — the label's outline: a box, pointing at `(0, 0)` unless centered.
+ *  `nameWidth`: the secondary label's, beside it. */
+function labelPath(anchor: Anchor, bx: number, by: number, offsetY: number, nameWidth: number): string {
+  if (anchor === 'middle') return 'M-' + (bx / 2 + nameWidth / 2) + ',' + (offsetY - by / 2) + 'h' + bx + 'v' + by + 'h-' + bx + 'Z'
+  const sign = anchor === 'end' ? -1 : 1
+  return 'M0,0L' + sign * HOVERARROWSIZE + ',' + (HOVERARROWSIZE + offsetY) +
+    'v' + (by / 2 - HOVERARROWSIZE) + 'h' + (sign * bx) + 'v-' + by +
+    'H' + sign * HOVERARROWSIZE + 'V' + (offsetY - HOVERARROWSIZE) + 'Z'
+}
+
+/** plotly: fx/hover.ts#loneHover — a label for the box from `x0` to `x1`, centered on `y`. */
+export function loneLabel(
+  { x0, x1, y, text, fill, stroke, font }: { x0: number, x1: number, y: number, text: string, fill: string, stroke: string, font?: Partial<HoverFont> },
+  outerWidth: number,
+  measure: MeasureText,
+): LoneLabel {
+  const f: HoverFont = { family: font?.family || HOVERFONT, size: font?.size || HOVERFONTSIZE, color: font?.color || stroke }
+  const box = textBox(text, f, measure)
+  const { anchor, x } = anchorLabel((x0 + x1) / 2, abs(x1 - x0), box.width + HOVERARROWSIZE + HOVERTEXTPAD, outerWidth)
+  const by = box.height + 2 * HOVERTEXTPAD
+  return {
+    x,
+    y,
+    path: labelPath(anchor, box.width + 2 * HOVERTEXTPAD, by, 0, 0),
+    fill: combineStr(opacity(fill) ? fill : DEFAULT_LINE, BACKGROUND),
+    stroke,
+    text: {
+      x: { start: 1, middle: 0, end: -1 }[anchor] * (HOVERARROWSIZE + HOVERTEXTPAD),
+      y: box.ascent - by / 2 + HOVERTEXTPAD,
+      anchor,
+      lines: box.lines,
+      font: f,
+    },
+  }
+}
+
 interface LabelState {
   d: HoverPoint
   removed: boolean
   htx: number
   hty: number
-  anchor: 'start' | 'middle' | 'end'
+  anchor: Anchor
   bx: number
   by: number
   ty0: number
@@ -428,29 +482,12 @@ function layoutPointLabels(result: HoverResult, model: HoverModel, measure: Meas
       tx2width = nameBox.width + 2 * HOVERTEXTPAD
       tx2height = nameBox.height + 2 * HOVERTEXTPAD
     }
-    let htx = xa.offset + (d.x0 + d.x1) / 2
     const hty = ya.offset + (d.y0 + d.y1) / 2
     const dx = abs(d.x1 - d.x0)
     const bx = numsBox.width + 2 * HOVERTEXTPAD
     const by = max(numsBox.height + 2 * HOVERTEXTPAD, tx2height)
     const txTotalWidth = numsBox.width + HOVERARROWSIZE + HOVERTEXTPAD + tx2width
-    const anchorStartOK = htx + dx / 2 + txTotalWidth <= outerWidth
-    const anchorEndOK = htx - dx / 2 - txTotalWidth >= 0
-    let anchor: LabelState['anchor']
-    if (!anchorStartOK && anchorEndOK) {
-      htx -= dx / 2
-      anchor = 'end'
-    } else if (anchorStartOK) {
-      htx += dx / 2
-      anchor = 'start'
-    } else {
-      anchor = 'middle'
-      const half = txTotalWidth / 2
-      const overflowR = htx + half - outerWidth
-      const overflowL = htx - half
-      if (overflowR > 0) htx -= overflowR
-      if (overflowL < 0) htx += -overflowL
-    }
+    const { anchor, x: htx } = anchorLabel(xa.offset + (d.x0 + d.x1) / 2, dx, txTotalWidth, outerWidth)
     return {
       d, removed, htx, hty, anchor, bx, by, ty0: numsBox.ascent, txwidth: numsBox.width, tx2width,
       offset: 0, del: false, pos: hty, crossPos: htx, numsBox, nameBox, fill: numsColor, stroke: contrastColor, numsFont, nameFont,
@@ -464,7 +501,6 @@ function layoutPointLabels(result: HoverResult, model: HoverModel, measure: Meas
   for (const s of states) {
     if (s.del || s.removed) continue
     const { d, anchor, bx, by, offset } = s
-    const horzSign = anchor === 'end' ? -1 : 1
     const alignShift = anchor === 'start' ? 1 : anchor === 'end' ? -1 : 0
     let textShiftX = alignShift * (HOVERARROWSIZE + HOVERTEXTPAD)
     let text2ShiftX = textShiftX + alignShift * (s.txwidth + HOVERTEXTPAD)
@@ -473,15 +509,8 @@ function layoutPointLabels(result: HoverResult, model: HoverModel, measure: Meas
       textShiftX -= s.tx2width / 2
       text2ShiftX += s.txwidth / 2 + HOVERTEXTPAD
     }
-    const offsetX = 0
-    const offsetY = offset
-    const path = isMiddle
-      ? 'M-' + (bx / 2 + s.tx2width / 2) + ',' + (offsetY - by / 2) + 'h' + bx + 'v' + by + 'h-' + bx + 'Z'
-      : 'M0,0L' + (horzSign * HOVERARROWSIZE + offsetX) + ',' + (HOVERARROWSIZE + offsetY) +
-        'v' + (by / 2 - HOVERARROWSIZE) + 'h' + (horzSign * bx) + 'v-' + by +
-        'H' + (horzSign * HOVERARROWSIZE + offsetX) + 'V' + (offsetY - HOVERARROWSIZE) + 'Z'
-    let posX = offsetX + textShiftX
-    const posY = offsetY + s.ty0 - by / 2 + HOVERTEXTPAD
+    let posX = textShiftX
+    const posY = offset + s.ty0 - by / 2 + HOVERTEXTPAD
     let numsAnchor: HoverText['anchor'] = anchor
     if (d.textAlign !== 'auto') {
       if (d.textAlign === 'left' && anchor !== 'start') {
@@ -497,15 +526,15 @@ function layoutPointLabels(result: HoverResult, model: HoverModel, measure: Meas
       index: d.index,
       x: s.htx,
       y: s.hty,
-      path,
+      path: labelPath(anchor, bx, by, offset, s.tx2width),
       fill: s.fill,
       stroke: s.stroke,
       nums: { x: posX, y: posY, anchor: numsAnchor, lines: s.numsBox.lines, font: s.numsFont },
       name: s.nameBox && s.tx2width
-        ? { x: text2ShiftX + alignShift * HOVERTEXTPAD + offsetX, y: offsetY + s.ty0 - by / 2 + HOVERTEXTPAD, anchor, lines: s.nameBox.lines, font: s.nameFont }
+        ? { x: text2ShiftX + alignShift * HOVERTEXTPAD, y: posY, anchor, lines: s.nameBox.lines, font: s.nameFont }
         : null,
       nameRect: s.nameBox && s.tx2width
-        ? { x: text2ShiftX + (alignShift - 1) * s.tx2width / 2 + offsetX, y: offsetY - by / 2 - 1, width: s.tx2width, height: by + 2, fill: addOpacity(bgColor, 0.8) }
+        ? { x: text2ShiftX + (alignShift - 1) * s.tx2width / 2, y: offset - by / 2 - 1, width: s.tx2width, height: by + 2, fill: addOpacity(bgColor, 0.8) }
         : null,
     })
   }

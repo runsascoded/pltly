@@ -35,6 +35,7 @@ import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels,
 import { defaultMeasureText } from './measure'
 import { splitLines } from './text'
 import { barText, hasBarText, type BarText } from './barText'
+import { annotationExtremes, layoutAnnotations, resolveAnnotations, type AnnotationScene } from './annotations'
 import { layoutShapes, resolveShapes, shapeExtremes, type ShapeScene, type ToCalc } from './shapes'
 import { computeTicksWithState, dateInputToMs, dateToMs, hoverLabelText, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
 import type { HoverAxis, HoverBarTrace, HoverMode, HoverModel, HoverScatterTrace, HoverTrace, SpikeSettings, TraceHoverLabel } from './hover'
@@ -176,6 +177,8 @@ export interface Scene {
   scatters: ScatterMark[]
   /** `layout.shapes`: under the gridlines, and over the traces and axes. */
   shapes: { below: ShapeScene[], above: ShapeScene[] }
+  /** `layout.annotations`, over everything but the hover labels. */
+  annotations: AnnotationScene[]
   /** `null` when plotly wouldn't draw a legend. */
   legend: LegendScene | null
   /** `layout.title`, `null` without text. */
@@ -629,14 +632,17 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     if (e.x) extremes.x.push(e.x)
     if (e.y) extremes.y.push(e.y)
   }
-  const shapes = resolveShapes(layout.shapes ?? [], { x: axisPosition(xa), y: axisPosition(ya) }, themed('line', SHAPE_LINE))
+  const measure = opts.measureText ?? defaultMeasureText()
+  const positions = { x: axisPosition(xa), y: axisPosition(ya) }
+  const shapes = resolveShapes(layout.shapes ?? [], positions, themed('line', SHAPE_LINE))
+  const annotations = resolveAnnotations(layout.annotations ?? [], { toCalc: positions, font, dfltLineColor: themed('line', DEFAULT_LINE), measure })
   if (data.length) {
-    extremes.x.push(...shapeExtremes(shapes, 'x', xa.type))
-    extremes.y.push(...shapeExtremes(shapes, 'y', ya.type))
+    for (const ax of [xa, ya]) {
+      extremes[ax.letter].push(...annotationExtremes(annotations, ax.letter, ax.type), ...shapeExtremes(shapes, ax.letter, ax.type))
+    }
   }
   const hasBarsAlong = { x: resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === 'h'), y: resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === 'v') }
 
-  const measure = opts.measureText ?? defaultMeasureText()
   const passes = layoutPasses({
     margin,
     autoexpand,
@@ -694,6 +700,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     bars: barMarks,
     scatters: scatterMarks,
     shapes: layoutShapes(shapes, { x: X.abs, y: Y.abs }, passes.gs),
+    annotations: layoutAnnotations(annotations, { axes: { x: X, y: Y }, gs: passes.gs, size, hoverlabel: layout.hoverlabel, measure }),
     legend: passes.legend,
     title: mainTitle(layout, font, passes.gs, size),
     hover,

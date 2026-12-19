@@ -475,6 +475,102 @@ function shapeConfigs(): SvgConfig[] {
   ]
 }
 
+/** `layout.annotations`, as crashes, path, hbt and `useRepelLabels` use them. */
+function annotationConfigs(): SvgConfig[] {
+  const years = range(8, i => 2016 + i)
+  const totals = [512, 498, 555, 601, 640, 702, 688, 621]
+  const stacks = [0.5, 0.3, 0.2].map((f, k) => ({ type: 'bar' as const, name: 'abc'[k], x: years, y: totals.map(t => Math.round(t * f)) }))
+  const months = range(12, i => `2024-${String(i + 1).padStart(2, '0')}-01`)
+  const monthly = { type: 'scatter' as const, mode: 'lines' as const, x: months, y: range(12, i => 40 + ((i * 7) % 5) * 12) }
+  const line = { type: 'scatter' as const, mode: 'lines+markers' as const, x: years, y: totals }
+  const arrow = { showarrow: true, arrowhead: 0 as const }
+  return [
+    {
+      name: 'annotations: stack totals (crashes)',
+      note: '`yshift` above each stack; the labels push the y autorange up',
+      data: stacks,
+      layout: base({ barmode: 'stack', annotations: years.map((x, i) => ({ x, y: stacks.reduce((n, t) => n + t.y[i], 0), text: String(totals[i]), showarrow: false, yshift: 10, font: { size: 10, color: '#333' } })) }),
+    },
+    {
+      name: 'annotations: single-trace totals, anchored (crashes)',
+      note: "`yanchor: 'bottom'` + `yshift`, larger font; categories by name",
+      data: [{ type: 'bar', x: ['a', 'b', 'c', 'd'], y: [5, 9, 3, 7] }],
+      layout: base({ annotations: ['a', 'b', 'c', 'd'].map((x, i) => ({ x, y: [5, 9, 3, 7][i], text: `<b>${[5, 9, 3, 7][i]}k</b>`, showarrow: false, yshift: 6, yanchor: 'bottom' as const, font: { size: 13 } })) }),
+    },
+    {
+      name: 'annotations: icon in a shaded range (crashes)',
+      note: "`xref: 'x'`, `yref: 'paper'`, right / top anchors, `captureevents`",
+      data: stacks,
+      layout: base({
+        barmode: 'stack',
+        shapes: [{ type: 'rect', xref: 'x', yref: 'paper', x0: 2020.5, x1: 2023.5, y0: 0, y1: 1, fillcolor: 'rgba(216, 96, 96, 0.13)', line: { width: 0 }, layer: 'below' }],
+        annotations: [{ xref: 'x', yref: 'paper', x: 2023.35, y: 0.97, xanchor: 'right', yanchor: 'top', text: '⚠', font: { size: 20, color: '#d86060' }, showarrow: false, captureevents: true }],
+      }),
+    },
+    {
+      name: 'annotations: numbered notes with hovertext (path)',
+      note: 'bordered boxes at epoch-ms dates at the top of the plot; the last is too far right for its label',
+      data: [monthly],
+      layout: base({
+        annotations: [
+          [1, new Date(2024, 2, 10).getTime(), 'Short note (Mar 2024)'],
+          [12, new Date(2024, 10, 25).getTime(), 'A note long enough to need the left side<br>and a second line'],
+        ].map(([n, x, hovertext]) => ({ xref: 'x' as const, yref: 'paper' as const, x: x as number, y: 1, yanchor: 'top' as const, text: `${n}`, font: { size: 11, color: '#a67c1a' }, bordercolor: '#a67c1a', borderwidth: 1, borderpad: 2, showarrow: false, hovertext: hovertext as string, captureevents: true })),
+      }),
+    },
+    {
+      name: 'annotations: lines to points (hbt)',
+      note: '`showarrow` with `arrowhead: 0` and pixel `ax` / `ay`, two lines, a background; they widen both autoranges',
+      data: [line],
+      layout: base({
+        annotations: [
+          { x: 2021, y: 702, text: 'Peak: 702', ...arrow, ax: 30, ay: -25, font: { size: 11 } },
+          { x: 2017, y: 498, text: '2017: counts<br>lost on 9/11', ...arrow, arrowcolor: '#c33', ax: 0, ay: 40, font: { size: 10 }, bgcolor: 'rgba(255, 255, 255, 0.8)' },
+          { x: 2023, y: 621, text: '621 (88%)', ...arrow, ax: -12, ay: 35, xanchor: 'right', font: { size: 11 } },
+          { x: 2016, y: 512, text: 'first', ...arrow, ax: 20, ay: -30, xanchor: 'left' },
+        ],
+      }),
+    },
+    {
+      name: 'annotations: right-end labels (hbt Jobs)',
+      note: '`xanchor: left` + `xshift` past the last point widens the x autorange; one sits above the plot at `y: 1` paper',
+      data: [line],
+      layout: base({
+        annotations: [
+          { x: 2023, y: 621, text: 'Jobs: 112%', xanchor: 'left', showarrow: false, xshift: 6, font: { size: 11 } },
+          { x: 2019, y: 1, yref: 'paper', yanchor: 'bottom', showarrow: false, text: 'method changed', font: { size: 10 } },
+        ],
+      }),
+    },
+    {
+      name: 'annotations: repel connectors (useRepelLabels)',
+      note: "`axref: 'x'` / `ayref: 'y'`, `standoff: 4`; a text past the data widens the ranges",
+      data: [line],
+      layout: base({
+        annotations: [[2018, 555, 2018.6, 430], [2021, 702, 2022.5, 760], [2016, 512, 2015.2, 600]].map(([x, y, ax, ay]) => ({ x, y, ax, ay, xref: 'x' as const, yref: 'y' as const, axref: 'x' as const, ayref: 'y' as const, text: `${x}`, ...arrow, arrowsize: 1, standoff: 4, xanchor: 'center' as const, yanchor: 'middle' as const, font: { size: 11, color: '#246' }, arrowcolor: '#89a', arrowwidth: 1 })),
+      }),
+    },
+    {
+      name: 'annotations: paper positions, anchors by thirds',
+      note: 'paper-referenced `auto` anchors, `align`, borders, opacity, off-paper clamping, hidden and out-of-range ones',
+      data: [line],
+      layout: base({
+        xaxis: { range: [2016.5, 2022.5] },
+        annotations: [
+          ...[0, 0.5, 1].flatMap(x => [0, 0.5, 1].map(y => ({ xref: 'paper' as const, yref: 'paper' as const, x, y, text: `${x},${y}`, showarrow: false }))),
+          { xref: 'paper', yref: 'paper', x: 0.25, y: 0.75, text: 'left<br>aligned lines', align: 'left', showarrow: false, bordercolor: '#246', borderwidth: 3, borderpad: 5, bgcolor: '#def', opacity: 0.6 },
+          { xref: 'paper', yref: 'paper', x: 0.75, y: 0.25, text: 'right<br>aligned lines', align: 'right', showarrow: false, xshift: -7, yshift: -4 },
+          { xref: 'paper', yref: 'paper', x: 1, y: 0.7, text: 'kept on the paper', ...arrow, ax: 400, ay: 0 },
+          { xref: 'paper', yref: 'paper', x: 0.5, y: 0.62, text: 'covers its point', ...arrow, ax: 2, ay: 2 },
+          { x: 2016, y: 600, text: 'out of range', showarrow: false },
+          { x: 2019, y: 600, text: 'hidden', showarrow: false, visible: false },
+          { x: 2018, y: 640, ...arrow, ax: 0, ay: -20, bordercolor: '#c33', borderwidth: 2 },
+        ],
+      }),
+    },
+  ]
+}
+
 /** Bar labels: every `textposition` × fit case, in the shapes path and crashes use. */
 function barTextConfigs(): SvgConfig[] {
   const x8 = range(8, i => i + 1)
@@ -949,6 +1045,8 @@ export const CONFIGS: SvgConfig[] = [
   },
   // --- shapes --------------------------------------------------------------
   ...shapeConfigs(),
+  // --- annotations ---------------------------------------------------------
+  ...annotationConfigs(),
   // --- bar labels, zorder --------------------------------------------------
   ...barTextConfigs(),
   // --- legend --------------------------------------------------------------
