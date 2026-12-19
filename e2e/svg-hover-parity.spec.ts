@@ -18,6 +18,7 @@
  *
  * Tolerances (stated): `LABEL_PX_TOL` = 1px for label geometry, whose widths come from text
  * measurement (canvas `measureText` vs plotly's `getBoundingClientRect`); `SPIKE_PX_TOL` = 0.5px.
+ * On Linux, whose text measurements agree less closely, `LABEL_PX_TOL` = 1.5px.
  * The observed worst deviations are logged per fixture.
  *
  * Accepted divergences go in `EXPECTED_DIFFS_STOCK` (stock plotly 2.x only; the fork, 3.3.1, is the
@@ -30,7 +31,7 @@ import type { HoverLogEntry, HoverSnapshot } from '../demo/src/svg-hover'
 type Backend = 'plotly' | 'svg'
 type Pos = [number, number]
 
-const LABEL_PX_TOL = 1
+const LABEL_PX_TOL = process.platform === 'linux' ? 1.5 : 1
 const SPIKE_PX_TOL = 0.5
 const PLOTLY_HOVER_MS = 55
 

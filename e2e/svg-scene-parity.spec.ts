@@ -29,17 +29,22 @@
  *   `measureText`, which can differ sub-pixel and then propagate through the legend's `ceil`ed
  *   width. The observed max legend deviation is reported separately. Legend entry order, names,
  *   symbol kinds, colors, stroke widths, radii, opacities and font sizes are exact.
+ * - TEXT_SLOP = 1px, on Linux only: added to the above for coordinates that follow from text
+ *   measurement (label boxes, axis titles, and everything in `automargin` cases, whose rounded
+ *   margins move the plot area). In CI's Playwright image these come out up to 1.002px apart; on
+ *   macOS the tolerances above suffice.
  *
  * Accepted divergences go in `EXPECTED_DIFFS` (per case, a path pattern + reason); each is asserted
  * to still occur, so a fix surfaces as a failure prompting removal.
  */
 import { test, expect, type Page } from '@playwright/test'
-import { CONFIGS } from '../demo/src/svg-configs'
+import { CONFIGS, type SvgConfig } from '../demo/src/svg-configs'
 import type { Comparable } from '../demo/src/svg-compare'
 
 const PX_TOL = 0.5
 const LEGEND_PX_TOL = 1
 const TEXT_PX_TOL = 1
+const TEXT_SLOP = process.platform === 'linux' ? 1 : 0
 
 /** Paths whose numbers must match exactly (everything else numeric is a pixel coordinate). */
 const EXACT_PATH = /(^|\.)(range|tickValues|size|lineWidth|markerR|dash|fontSize|opacity|symbolOpacity|strokeWidth|angle)(\[|\.|$)|\.(tickMarks|grid|zeroline|line)\.width$|\.font\.size$|\.marker\.r$/
@@ -47,12 +52,14 @@ const isLegend = (path: string) => path.startsWith('legend.')
 /** Tick label bounding boxes: rotated text boxes from text measurement (canvas `measureText` vs
  *  plotly's `getBoundingClientRect`). */
 const isTextBox = (path: string) => /\.labels\[\d+\]\.box\./.test(path)
+const isTitle = (path: string) => /^[xy]\.title\./.test(path)
+const isAutomargin = ({ layout }: SvgConfig) => !!(layout.xaxis?.automargin || layout.yaxis?.automargin)
 
 interface Diff { path: string, ours: unknown, plotly: unknown }
 
 interface Dev { max: number, legend: number, text: number }
 
-function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[], dev: Dev): void {
+function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[], dev: Dev, automargin: boolean): void {
   if (typeof ours === 'number' && typeof plotly === 'number') {
     if (EXACT_PATH.test(path)) {
       if (ours !== plotly) out.push({ path, ours, plotly })
@@ -63,7 +70,8 @@ function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[
       if (legend) dev.legend = Math.max(dev.legend, d)
       else if (text) dev.text = Math.max(dev.text, d)
       else dev.max = Math.max(dev.max, d)
-      if (!(d <= (legend ? LEGEND_PX_TOL : text ? TEXT_PX_TOL : PX_TOL))) out.push({ path, ours, plotly })
+      const slop = text || automargin || isTitle(path) ? TEXT_SLOP : 0
+      if (!(d <= (legend ? LEGEND_PX_TOL : text ? TEXT_PX_TOL : PX_TOL) + slop)) out.push({ path, ours, plotly })
     }
     return
   }
@@ -72,13 +80,13 @@ function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[
       out.push({ path: `${path}.length`, ours: ours.length, plotly: plotly.length })
       return
     }
-    ours.forEach((v, i) => diffStructures(v, plotly[i], `${path}[${i}]`, out, dev))
+    ours.forEach((v, i) => diffStructures(v, plotly[i], `${path}[${i}]`, out, dev, automargin))
     return
   }
   if (ours && plotly && typeof ours === 'object' && typeof plotly === 'object') {
     const keys = new Set([...Object.keys(ours), ...Object.keys(plotly)])
     for (const k of keys) {
-      diffStructures((ours as Record<string, unknown>)[k], (plotly as Record<string, unknown>)[k], path ? `${path}.${k}` : k, out, dev)
+      diffStructures((ours as Record<string, unknown>)[k], (plotly as Record<string, unknown>)[k], path ? `${path}.${k}` : k, out, dev, automargin)
     }
     return
   }
@@ -138,7 +146,7 @@ for (const cfg of CONFIGS) {
     const { ours, plotly } = await page.evaluate(name => window.svgCompare(name), cfg.name) as { ours: Comparable, plotly: Comparable }
     const diffs: Diff[] = []
     const dev: Dev = { max: 0, legend: 0, text: 0 }
-    diffStructures(ours, plotly, '', diffs, dev)
+    diffStructures(ours, plotly, '', diffs, dev, isAutomargin(cfg))
     const isStock = plotlyVersion.startsWith('2.')
     const expectedDiff = EXPECTED_DIFFS[cfg.name] ?? (isStock ? EXPECTED_DIFFS_STOCK[cfg.name] : undefined)
     const accepted = expectedDiff ? diffs.filter(d => expectedDiff.paths.test(d.path)) : []
