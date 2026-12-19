@@ -7,7 +7,8 @@
  */
 
 /** Attribute overrides for active/inactive trace styling. Nested objects (e.g.
- *  `{ line: { width: 5 } }`) are allowed; `null`/`undefined` means no override. */
+ *  `{ line: { width: 5 } }`) and dot-path keys (`{ 'line.width': 5 }`, as `Plotly.restyle` takes
+ *  them) are equivalent; `null`/`undefined` means no override. */
 export type StyleOverride = Record<string, any> | null | undefined
 export type StyleFn = (trace: any, i: number) => StyleOverride
 
@@ -134,11 +135,14 @@ export function flattenStyle(obj: Record<string, any>, prefix = ''): Record<stri
 
 /** Deep-merge a style override into a trace (objects merged, everything else replaced), without
  *  mutating either. `null`/`undefined` override values delete the attribute (like a `restyle` to
- *  `null`, which resets to the default). */
+ *  `null`, which resets to the default). Dot-path keys (`'line.width'`) address nested attributes. */
 export function applyStyle<T extends object>(trace: T, style: StyleOverride): T {
   if (!style) return trace
   const out: any = { ...trace }
-  for (const [k, v] of Object.entries(style)) {
+  for (const [key, val] of Object.entries(style)) {
+    const dot = key.indexOf('.')
+    const k = dot < 0 ? key : key.slice(0, dot)
+    const v = dot < 0 ? val : { [key.slice(dot + 1)]: val }
     const cur = out[k]
     if (v === null || v === undefined) delete out[k]
     else if (typeof v === 'object' && !Array.isArray(v) && cur && typeof cur === 'object' && !Array.isArray(cur)) out[k] = applyStyle(cur, v)

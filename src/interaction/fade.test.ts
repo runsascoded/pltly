@@ -95,4 +95,12 @@ describe('soloVisibility / flattenStyle / applyStyle', () => {
     expect(t).toEqual({ name: 'A', line: { color: '#111', width: 2 }, opacity: 0.8 })
     expect(applyStyle(t, null)).toBe(t)
   })
+
+  it('takes dot-path keys, like `Plotly.restyle`', () => {
+    const t = { name: 'A', line: { color: '#111', width: 2 }, opacity: 0.8 }
+    expect(applyStyle(t, { 'line.width': 5, 'marker.line.width': 1, 'line.dash': 'dot' }))
+      .toEqual({ name: 'A', line: { color: '#111', width: 5, dash: 'dot' }, marker: { line: { width: 1 } }, opacity: 0.8 })
+    expect(applyStyle(t, { 'line.width': null })).toEqual({ name: 'A', line: { color: '#111' }, opacity: 0.8 })
+    expect(t).toEqual({ name: 'A', line: { color: '#111', width: 2 }, opacity: 0.8 })
+  })
 })
