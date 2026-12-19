@@ -161,6 +161,21 @@ export function dateToMs(s: string): number {
   return date.getTime() + S * ONESEC
 }
 
+/**
+ * A date as axis inputs give it → timezone-naive ms. Strings are wall-clock already; a `Date` or
+ * epoch ms becomes its *local* wall-clock, so `new Date(2024, 0, 1)` is Jan 1 in every timezone.
+ * Numbers that read as a date string (a bare year, `2012`) are taken as one.
+ * plotly: set_convert.ts#dt2ms, lib/dates.ts#dateTime2ms.
+ */
+export function dateInputToMs(v: number | string | Date): number {
+  if (typeof v === 'string') return dateToMs(v)
+  if (typeof v === 'number' && DATETIME_REGEXP.test(String(v))) return dateToMs(String(v))
+  const d = new Date(v)
+  const ms = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds())
+  if (!isFinite(ms)) throw new Error(`pltly/svg: invalid date ${String(v)}`)
+  return ms
+}
+
 function toLinear(v: AxisValue, type: AxisType, categories?: string[]): number {
   if (type === 'date' && typeof v === 'string') return dateToMs(v)
   if (type === 'category' && typeof v === 'string') {

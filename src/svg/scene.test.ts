@@ -3,7 +3,7 @@ import { concatExtremes, findExtremes, getAutoRange } from './autorange'
 import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
 import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color'
 import { layoutScene, marksInOrder, type Scene } from './scene'
-import { UnsupportedFeatureError, type Layout, type Trace } from './schema'
+import { UnsupportedFeatureError, type Datum, type Layout, type Trace } from './schema'
 import type { MeasureText } from './legend'
 
 const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
@@ -220,6 +220,33 @@ describe('layoutScene: category axes, tick angles, automargin, title', () => {
     const t = scene([{ type: 'scatter', x: [1, 2], y: [1, 2] }], { title: { text: 'T', x: 0, xref: 'paper', y: 1, yref: 'paper', yanchor: 'bottom', pad: { b: 4, l: 3 } } }).title!
     expect([t.x, t.y, t.dy, t.anchor]).toEqual([53, 46, 0, 'start'])
     expect(scene([{ type: 'scatter', x: [1, 2], y: [1, 2] }], { title: { text: '  ' } }).title).toBe(null)
+  })
+})
+
+describe('date inputs', () => {
+  const at = (x: Datum[], layout: Layout = {}) => {
+    const s = scene([{ mode: 'lines', x, y: [1, 2] }], layout)
+    return { range: s.xaxis.range, points: s.scatters[0].line!.segments.flat().map(([px]) => px) }
+  }
+  const utc = (m: number, d: number) => Date.UTC(2024, m, d)
+
+  it('`Date`s and epoch ms are their local wall-clock time, like the matching string', () => {
+    const layout: Layout = { xaxis: { type: 'date' } }
+    const expected = { range: [utc(0, 1), utc(1, 1)], points: [50, 450] }
+    expect([
+      at(['2024-01-01', '2024-02-01'], layout),
+      at([new Date(2024, 0, 1), new Date(2024, 1, 1)], layout),
+      at([new Date(2024, 0, 1).getTime(), new Date(2024, 1, 1).getTime()], layout),
+      at([new Date(2024, 0, 1), new Date(2024, 1, 1)]),
+    ]).toEqual([expected, expected, expected, expected])
+  })
+
+  it('in `range` too', () => {
+    const range = (a: Date | number, b: Date | number) => at(['2024-01-01', '2024-02-01'], { xaxis: { range: [a, b] } }).range
+    expect([
+      range(new Date(2024, 0, 10), new Date(2024, 0, 20)),
+      range(new Date(2024, 0, 10).getTime(), new Date(2024, 0, 20).getTime()),
+    ]).toEqual([[utc(0, 10), utc(0, 20)], [utc(0, 10), utc(0, 20)]])
   })
 })
 

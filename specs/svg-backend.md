@@ -595,6 +595,10 @@ What a hhvs migration would still hit or should check:
 - Stock 2.35.3 hides overflowing labels with `opacity: 0`, and they then still count toward overlap and automargin (not modeled; the fork's `display: none` is).
 - The keep-90° rule is exercised (`automargin x + auto angle 90`), but no fixture distinguishes it from re-checking.
 
+## Dates as `Date`s and epoch ms
+
+plotly reads a `Date` or an epoch-ms number on a date axis as its **local** wall-clock time (`set_convert.ts#dt2ms`), so `new Date(2024, 0, 1)` is Jan 1 in every timezone. `<SvgPlot>` read numbers as UTC, which moved points off their ticks by the timezone offset, and rejected `Date`s. `dateInputToMs` ([`ticks.ts`]) now handles both, in data, `range`, `tick0`, `tickvals` and templates. path passes `Date`s as `x`. Unlike plotly, `%{x|%b}` also formats epoch-ms numbers (plotly's template code can't parse them).
+
 ## crashes features, part 1: bar labels, `<b>`, `zorder`
 
 From [crashes-gaps.md](./crashes-gaps.md): the attributes blocking the most crashes charts.

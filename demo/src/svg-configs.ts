@@ -860,6 +860,22 @@ export const CONFIGS: SvgConfig[] = [
     ],
     layout: base({ barmode: 'group' }),
   },
+  // --- dates as `Date`s and epoch ms (local wall-clock, as in plotly) -------
+  {
+    name: 'dates as Date objects (path Rides)',
+    note: '`Date` x values, range, and tickvals: local midnight sits on the tick, whatever the timezone',
+    data: [{ type: 'scatter', mode: 'lines+markers', x: range(6, i => new Date(2024, i, 1)), y: [3, 5, 2, 6, 4, 7] }],
+    layout: base({ xaxis: { range: [new Date(2023, 11, 20), new Date(2024, 5, 10)], tickmode: 'array', tickvals: range(6, i => new Date(2024, i, 1)) } }),
+  },
+  {
+    name: 'dates as epoch ms',
+    note: "`type: 'date'` with numbers; DST starts inside the range",
+    data: [
+      { type: 'scatter', mode: 'markers', x: range(8, i => new Date(2024, 2, 6 + i).getTime()), y: [3, 5, 2, 6, 4, 7, 5, 3] },
+      { type: 'bar', x: range(8, i => new Date(2024, 2, 6 + i).getTime()), y: [2, 3, 1, 4, 2, 5, 3, 1] },
+    ],
+    layout: base({ xaxis: { type: 'date', tick0: new Date(2024, 2, 6).getTime(), dtick: 86400000 } }),
+  },
   // --- bar labels, zorder --------------------------------------------------
   ...barTextConfigs(),
   // --- legend --------------------------------------------------------------

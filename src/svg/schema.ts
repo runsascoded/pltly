@@ -23,7 +23,9 @@ export class UnsupportedFeatureError extends Error {
   }
 }
 
-export type Datum = number | string | null | undefined
+export type Datum = number | string | Date | null | undefined
+/** A position on an axis. On date axes, `Date`s and epoch ms are read as local time, as in plotly. */
+export type AxisInput = AxisValue | Date
 export type Visible = boolean | 'legendonly'
 export type Dash = 'solid' | 'dot' | 'dash' | 'longdash' | 'dashdot' | 'longdashdot'
 
@@ -108,15 +110,15 @@ export interface AxisLayout {
   autotickangles?: number[]
   /** Push the margins to fit the tick labels and title (plotly `automargin: true`). */
   automargin?: boolean
-  range?: [AxisValue, AxisValue]
+  range?: [AxisInput, AxisInput]
   autorange?: boolean
   rangemode?: RangeMode
   tickmode?: TickMode
   nticks?: number
   dtick?: number | string
-  tick0?: AxisValue
+  tick0?: AxisInput
   tickformat?: string
-  tickvals?: AxisValue[]
+  tickvals?: AxisInput[]
   ticktext?: string[]
   exponentformat?: ExponentFormat
   separatethousands?: boolean
@@ -214,7 +216,8 @@ interface SpecNode { [key: string]: Check | typeof IGNORED | SpecNode }
 const isNumber = (v: unknown) => typeof v === 'number' && isFinite(v)
 const isNonNegNumber = (v: unknown) => isNumber(v) && (v as number) >= 0
 const isString = (v: unknown) => typeof v === 'string'
-const isScalar = (v: unknown) => v === null || v === undefined || typeof v === 'number' || typeof v === 'string'
+const isScalar = (v: unknown) => v === null || v === undefined || typeof v === 'number' || typeof v === 'string' || v instanceof Date
+const isAxisInput = (v: unknown) => isNumber(v) || isString(v) || v instanceof Date
 const isDataArray = (v: unknown) => Array.isArray(v) && v.every(isScalar)
 const isNumOrNumArray = (v: unknown) => isNumber(v) || (Array.isArray(v) && v.every(x => x === null || isNumber(x)))
 const isStringOrStringArray = (v: unknown) => isString(v) || (Array.isArray(v) && v.every(isString))
@@ -295,13 +298,13 @@ const AXIS_SPEC: SpecNode = {
   categoryorder: ['trace'],
   tickangle: (v: unknown) => v === 'auto' || isAngle(v),
   autotickangles: (v: unknown) => Array.isArray(v) && v.length > 0 && v.every(isAngle),
-  range: (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(x => isNumber(x) || isString(x)),
+  range: (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isAxisInput),
   autorange: [true, false],
   rangemode: ['normal', 'tozero', 'nonnegative'],
   tickmode: ['auto', 'linear', 'array'],
   nticks: isNonNegNumber,
   dtick: (v: unknown) => isNumber(v) || isString(v),
-  tick0: (v: unknown) => isNumber(v) || isString(v),
+  tick0: isAxisInput,
   tickformat: isString,
   tickvals: isDataArray,
   ticktext: (v: unknown) => Array.isArray(v) && v.every(isString),

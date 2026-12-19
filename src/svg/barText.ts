@@ -61,7 +61,7 @@ export interface BarTextArgs {
 const at = <T>(v: T | T[] | undefined, i: number): T | undefined => Array.isArray(v) ? v[i] : v
 
 /** plotly: bar/helpers.ts#coerceString */
-const toText = (v: Datum) => typeof v === 'number' ? String(v) : v ?? ''
+const toText = (v: Datum) => typeof v === 'number' ? String(v) : typeof v === 'string' ? v : ''
 
 function labelText(t: BarTrace, { i, isHorizontal, labels, pos, size }: BarTextArgs): string {
   if (!t.texttemplate) return toText(at(t.text, i))

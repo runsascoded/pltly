@@ -27,7 +27,7 @@
 import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from './bars'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
 import { BACKGROUND, DEFAULT_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color'
-import { validate, UnsupportedFeatureError, type AxisLayout, type BarTrace, type Datum, type Layout, type Report, type ScatterTrace, type Trace } from './schema'
+import { validate, UnsupportedFeatureError, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type Report, type ScatterTrace, type Trace } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type PlotSize } from './margins'
@@ -35,7 +35,7 @@ import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels,
 import { defaultMeasureText } from './measure'
 import { splitLines } from './text'
 import { barText, hasBarText, type BarText } from './barText'
-import { computeTicksWithState, dateToMs, hoverLabelText, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
+import { computeTicksWithState, dateInputToMs, dateToMs, hoverLabelText, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
 import type { HoverAxis, HoverBarTrace, HoverMode, HoverModel, HoverScatterTrace, HoverTrace, SpikeSettings, TraceHoverLabel } from './hover'
 
 const { abs, ceil, floor, max, min, round } = Math
@@ -205,15 +205,16 @@ function isNum(v: unknown): v is number {
 function d2c(v: Datum, type: 'linear' | 'date'): number | undefined {
   if (v === null || v === undefined || v === '') return undefined
   if (type === 'date') {
-    if (typeof v === 'number') return isFinite(v) ? v : undefined
-    try { return dateToMs(v) } catch { return undefined }
+    try { return dateInputToMs(v) } catch { return undefined }
   }
+  if (v instanceof Date) return undefined
   const n = typeof v === 'number' ? v : Number(v.trim())
   return isFinite(n) ? n : undefined
 }
 
 /** plotly: lib/dates.ts#isDateTime (4-digit years only; numbers are tried as strings, as plotly does). */
 function isDateTime(v: Datum): boolean {
+  if (v instanceof Date) return isFinite(v.getTime())
   if (typeof v !== 'string' && typeof v !== 'number') return false
   try { dateToMs(String(v)); return true } catch { return false }
 }
@@ -870,8 +871,8 @@ function resolveBar(t: BarTrace, index: number, visible: boolean, dfltColor: str
 function resolveRange(ax: ResolvedAxis, ext: Extremes[], length: number): [number, number] {
   const { input, type } = ax
   // plotly `r2l`: date strings → ms; category axes: numbers as positions, names → their index
-  const toLin = (v: AxisValue) => type === 'date' && typeof v === 'string'
-    ? dateToMs(v)
+  const toLin = (v: AxisInput) => type === 'date'
+    ? dateInputToMs(v)
     : type === 'category' && typeof v === 'string' && !isNumeric(v) ? (ax.categories ?? []).indexOf(v) : Number(v)
   if (input.range && input.autorange !== true) return [toLin(input.range[0]), toLin(input.range[1])]
   const rangemode = type === 'linear' ? (input.rangemode ?? 'normal') : 'normal'
@@ -915,6 +916,7 @@ function axisScene(
   const ax = A.ax
   const isX = ax.letter === 'x'
   const input = ax.input
+  const tickInput = (v: AxisInput | undefined) => v !== undefined && ax.type === 'date' ? dateInputToMs(v) : v as AxisValue | undefined
   const { ticks, state: tickState } = computeTicksWithState({
     type: ax.type,
     length: A.length,
@@ -923,9 +925,9 @@ function axisScene(
     tickmode: input.tickmode,
     nticks: input.nticks,
     dtick: input.dtick,
-    tick0: input.tick0,
+    tick0: tickInput(input.tick0),
     tickformat: input.tickformat,
-    tickvals: input.tickvals as AxisValue[] | undefined,
+    tickvals: input.tickvals?.map(v => tickInput(v)!),
     ticktext: input.ticktext,
     exponentformat: input.exponentformat,
     separatethousands: input.separatethousands,

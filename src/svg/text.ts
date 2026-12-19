@@ -8,7 +8,7 @@
  *   `%{key|d3timeformat}`, the `*Label` fallback for unformatted keys, `xother`/`yother`, the fork's
  *   `hovertemplatefallback` / `texttemplatefallback` default `'-'`.
  */
-import { dateToMs, formatDateWith, templateNumberFormat } from './ticks'
+import { dateInputToMs, formatDateWith, templateNumberFormat } from './ticks'
 import type { MeasureText } from './legend'
 
 const { max } = Math
@@ -149,7 +149,7 @@ export function templateString(template: string, data: Record<string, unknown>, 
     if (value === undefined) return TEMPLATE_FALLBACK
     if (format) {
       if (format[0] === ':' && value !== '') value = templateNumberFormat(format.slice(1))(value as number)
-      if (format[0] === '|') value = formatDateWith(typeof value === 'number' ? value : dateToMs(String(value)), format.slice(1))
+      if (format[0] === '|') value = formatDateWith(dateInputToMs(value as number | string | Date), format.slice(1))
     } else if (Object.prototype.hasOwnProperty.call(labels, key + 'Label')) {
       value = labels[key + 'Label']
     }
