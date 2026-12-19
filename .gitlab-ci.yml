@@ -39,6 +39,10 @@ e2e:
 # Build dist branch automatically on main pushes
 build_dist:
   extends: .build-dist
+  variables:
+    # Full clone: the script looks for the last dist build's source commit among this commit's
+    # ancestors, which GitLab's default depth (20) hides after a larger push
+    GIT_DEPTH: "0"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
       when: always
