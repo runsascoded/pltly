@@ -60,15 +60,19 @@ Already runs **two renderers**: 3 charts on uPlot (`StationRidesChart`, `Station
 
 ### crashes (`~/c/hccs/crashes/www/src`)
 
+*(Updated 2026-12-17 from [crashes-gaps.md](./crashes-gaps.md); line numbers below are from the August audit and have moved.)*
+
 Shared `lib/plot-wrapper.tsx`: full pltly event surface incl. **`onClickAnnotation`/`onHoverAnnotation`/`onUnhoverAnnotation`** (`:101-103`), `fadeInactiveAxis`, `activeStyle`/`inactiveStyle`. Legends split native vs app-rendered (`useLegendPin` + `LegendItem`).
 
-- **FatalitiesPerYearPlot** (998 lines): stacked bars by victim type + **ghost-bar projected-remainder set** sharing `legendgroup` (`texttemplate '%{y}*'`); invisible scatter "total" hover trace; 12-mo line; population line on **`yaxis2`** (`overlaying`, `'~s'` ticks, `rangemode:'tozero'`); above-bar total annotations with **container-width-adaptive font**; `dragmode:false`; DOM reach-in to `.hoverlayer g.legend` (`:264`).
+- **FatalitiesPerYearPlot** (998 lines): stacked bars by victim type + **ghost-bar projected-remainder set** sharing `legendgroup` (`texttemplate '%{y}*'`); invisible scatter "total" hover trace; 12-mo line; population line on **`yaxis2`** (`overlaying`, `'~s'` ticks, `rangemode:'tozero'`); above-bar total annotations with **container-width-adaptive font**; `dragmode:false`; DOM reach-in to `.hoverlayer g.legend` (`:264`); `marker.pattern` hatching on projected bars; By-Month mode (date `M3`/`M6`/`M12`); the population line is on `yaxis2` in both modes.
 - **FatalitiesByMonthBarsPlot**: grouped bars per year, selectable colorscale, runtime legend-position switch (right↔bottom), `activeStyle` ≡ path's.
-- **HomicidesComparisonPlot**: grouped bars + ratio line on `yaxis2`; **`useAlignedDualAxes`** (matched gridlines — genuinely hard dual-axis requirement, `:168`); rect tint-band `shapes` + ⚠ annotations wired to annotation click/hover (`annotations/plot.ts:40-49`).
-- **YtdDeathsPlot**: ~25 year-lines on a shared reference-year date axis; dashed-future segments via `legendgroup` shadows; **spikes** (`spikemode:'toaxis+across'`, only use anywhere); dotted "today" vline shape; synthetic-wheel DOM hack to scroll plotly's native legend (`:535-556`); `activeStyle` by dotted-path key (`'line.width'`).
-- **CrashPlot** (1119 lines): stacked bars (barmode dropped to `undefined` when 1 trace so `textposition:'outside'` works — plotly bug); WCAG-luminance per-bar label contrast; manual above-bar annotations (same bug); **per-trace `uid` to defeat `Plotly.react` SVG reuse** (`:66, :884-886`).
+- **HomicidesComparisonPlot**: grouped bars + ratio line on `yaxis2`; **`useAlignedDualAxes`** (matched gridlines — genuinely hard dual-axis requirement, `:168`); rect tint-band `shapes` + ⚠ annotations wired to annotation click/hover (`annotations/plot.ts:40-49`); `xaxis.domain`, `yaxis.title.standoff`, inline active-trace text/width/`zorder`. Its `fadeInactiveAxis` is a no-op (no native legend, no active trace passed).
+- **YtdDeathsPlot**: ~25 year-lines on a shared reference-year date axis; dashed-future segments via `legendgroup` shadows; **spikes** (`spikemode:'toaxis+across'`, only use anywhere); dotted "today" vline shape; synthetic-wheel DOM hack to scroll plotly's native legend (`:535-556`); `activeStyle` by dotted-path key (`'line.width'`); trailing-365-days default mode; `hovermode:'x'` + `hoverdistance:-1` + `hoverinfo:'none'` with `useCustomHover` in every mode.
+- **CrashPlot** (1119 lines): stacked bars (barmode dropped to `undefined` when 1 trace so `textposition:'outside'` works — plotly bug); WCAG-luminance per-bar label contrast; manual above-bar annotations (same bug); **per-trace `uid` to defeat `Plotly.react` SVG reuse** (`:66, :884-886`); `barnorm:'percent'` in percent mode; `layout.revision`; annotation click/hover events.
 - **VictimSeverityPlot** (currently unmounted): only bubble chart (`marker.sizemode:'area'`), only `autorange:'reversed'`, only `hovermode:'closest'`.
-- **HarmonizationPage**: only **horizontal bars** (`orientation:'h'`) + **`hovermode:'y unified'`**; paper-ref dotted line shape.
+- **HarmonizationPage**: only **horizontal bars** (`orientation:'h'`) + **`hovermode:'y unified'`**; paper-ref dotted line shape. A second chart is a three-way stacked bar.
+- **`/njdot/portal`** (two charts): `line.shape:'hvh'`, a legend above the plot.
+- `<b>` in `hovertemplate` (4 charts).
 - Dead code: `lib/plot.tsx` (767 lines) has the only `dragmode:'zoom'` + relayout-capture path — unreachable (no caller passes `filter`). Don't port.
 
 ## Rolled-up punch list

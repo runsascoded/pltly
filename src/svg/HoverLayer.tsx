@@ -8,13 +8,14 @@
  * - touch: a tap on the plot area shows the hover at the tap point (without an `onHover` event,
  *   as plotly's tap-to-click path); a drag/scroll clears it, even when it ends on the plot; a tap
  *   off the plot clears it (`src/interaction/hoverDismiss.ts`, shared with the plotly backend).
+ * - a click or tap on the plot area emits `onClick` with the points it hovers (a drag doesn't).
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Scene } from './scene'
 import type { MeasureText } from './legend'
 import type { Trace } from './schema'
 import { defaultMeasureText } from './measure'
-import { eventPoint, hoverChanged, hoverPoints, type HoverEventPoint, type HoverResult } from './hover'
+import { hoverChanged, hoverPoints, placedEventPoint, type HoverResult, type PlacedEventPoint } from './hover'
 import { hoverLabels, type HoverText } from './hoverLabels'
 import { listenHoverDismiss } from '../interaction/hoverDismiss'
 import { movedBeyondTap, pointOf, type Point } from '../interaction/tap'
@@ -24,7 +25,7 @@ const LINE_SPACING = 1.3
 
 /** plotly `plotly_hover` / `plotly_unhover` event data (the fields consumers read). */
 export interface HoverEvent {
-  points: HoverEventPoint[]
+  points: PlacedEventPoint[]
   event?: Event
   /** Pointer position in data space (linear; ms on date axes), plotly `xvals` / `yvals`. */
   xvals?: number[]
@@ -38,6 +39,8 @@ export interface HoverLayerProps {
   measureText?: MeasureText
   onHover?: (e: HoverEvent) => void
   onUnhover?: (e: HoverEvent) => void
+  /** plotly `plotly_click`: a click/tap on the plot area that hits at least one point. */
+  onClick?: (e: HoverEvent) => void
   /** Keep the hover through outside taps and drags (`<Plot disableHoverDismiss>`). */
   disableDismiss?: boolean
 }
@@ -61,7 +64,7 @@ function Text({ t, className }: { t: HoverText, className?: string }) {
   )
 }
 
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, disableDismiss = false }: HoverLayerProps) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false }: HoverLayerProps) {
   const gRef = useRef<SVGGElement>(null)
   const [pointer, setPointer] = useState<PointerState | null>(null)
   const model = scene.hover
@@ -69,7 +72,11 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, disab
   const result = useMemo(() => pointer ? hoverPoints(model, pointer) : null, [model, pointer])
   const labels = useMemo(() => result ? hoverLabels(result, model, measure) : null, [result, model, measure])
 
-  // Pointer tracking + touch taps + dismissal
+  const toEvent = (r: HoverResult) => r.points.map(p => ({ ...placedEventPoint(p, model), data: data[p.trace.index] ?? p.trace.input }))
+  const handlers = useRef({ onHover, onUnhover, onClick, toEvent })
+  handlers.current = { onHover, onUnhover, onClick, toEvent }
+
+  // Pointer tracking + touch taps + clicks + dismissal
   const sceneRef = useRef(scene)
   sceneRef.current = scene
   useEffect(() => {
@@ -102,6 +109,17 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, disab
       touchStart = null
       if (start && !movedBeyondTap(start, pointOf(e))) setPointer({ ...local(start), silent: true, event: e })
     }
+    let mouseDown: Point | null = null
+    const onMouseDown = (e: MouseEvent) => { mouseDown = pointOf(e) }
+    const onPlotClick = (e: MouseEvent) => {
+      const p = { x: e.clientX, y: e.clientY }
+      const { onClick, toEvent } = handlers.current
+      if (!onClick || !onPlotArea(e.target as Element, p) || movedBeyondTap(mouseDown, p)) return
+      const r = hoverPoints(sceneRef.current.hover, local(p))
+      if (r?.points.length) onClick({ points: toEvent(r), event: e, xvals: [r.xval], yvals: [r.yval] })
+    }
+    svg.addEventListener('mousedown', onMouseDown)
+    svg.addEventListener('click', onPlotClick)
     svg.addEventListener('mousemove', onMove)
     svg.addEventListener('mouseleave', onLeave)
     svg.addEventListener('touchstart', onTouchStart, { passive: true })
@@ -111,6 +129,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, disab
       keep: (target, p) => onPlotArea(target, p),
     })
     return () => {
+      svg.removeEventListener('mousedown', onMouseDown)
+      svg.removeEventListener('click', onPlotClick)
       svg.removeEventListener('mousemove', onMove)
       svg.removeEventListener('mouseleave', onLeave)
       svg.removeEventListener('touchstart', onTouchStart)
@@ -121,11 +141,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, disab
 
   // Events (plotly `_hover`'s tail + `unhover.raw`)
   const emitted = useRef<HoverResult | null>(null)
-  const handlers = useRef({ onHover, onUnhover, data })
-  handlers.current = { onHover, onUnhover, data }
   useEffect(() => {
-    const { onHover, onUnhover, data } = handlers.current
-    const toEvent = (r: HoverResult) => r.points.map(p => ({ ...eventPoint(p), data: data[p.trace.index] ?? p.trace.input }))
+    const { onHover, onUnhover, toEvent } = handlers.current
     const prev = emitted.current
     const next = result && result.points.length ? result : null
     if (!next) {

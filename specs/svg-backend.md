@@ -262,7 +262,7 @@ Sizes: `scene.ts` ~640 code lines (of 815), `schema.ts` ~230, `SvgPlot.tsx` ~150
   - `'hide'`: `soloVisibility` plus the y-autorange override the plotly path uses.
   - Legend items take mouseover/mouseout/click/dblclick. Touch taps arrive as the same synthesized mouse events, exactly as on plotly's legend. The pinned entry is bold.
 - **`<Plot backend="svg">`**: `Plot` dispatches at the top (`SvgBackendPlot` / `PlotlyPlot`), so neither path's hooks are conditional. The SVG path uses the same theme → mobile-safe → user layering (`mergePlotLayouts`, now shared) and the provider `boldWeight`.
-  - Unsupported props throw `UnsupportedFeatureError: <Plot backend="svg"> <prop>`: `customHover`, `brush`/`onBrushChange`, `linkedTraces`, annotation events, `onRelayout`, `onDoubleClick`, `onHover`/`onUnhover`, `onTraceReorder`, `onLegendClick`/`onLegendDoubleClick`, `highlight`, `onInitialized`/`onUpdate`/`onAfterPlot`, `fadeInactiveAxis`, non-zero `legendLetterSpacing`, and `config` keys other than no-ops.
+  - Unsupported props throw `UnsupportedFeatureError: <Plot backend="svg"> <prop>`: `brush`/`onBrushChange`, `linkedTraces`, annotation events, `onRelayout`, `onDoubleClick`, `onHover`/`onUnhover`, `onTraceReorder`, `onLegendClick`/`onLegendDoubleClick`, `highlight`, `onInitialized`/`onUpdate`/`onAfterPlot`, `fadeInactiveAxis`, non-zero `legendLetterSpacing`, and `config` keys other than no-ops.
   - The default plotly path is unchanged (all pre-existing e2e green).
 - **Review pages**: `demo/svg.html` (scene parity, now 56 cases incl. 20 legend) and `demo/svg-interact.html` (10 fixtures, both backends side by side, with a live `onActiveTraceChange` log). The demo's fixture data moved to `demo/src/fixtures.ts`.
 
@@ -459,7 +459,7 @@ Sizes:
 - **`onHover` on touch**: a synthetic tap emits none on either backend (plotly's click path). Real devices also send compat mouse events, which emit on both.
 - **Event `fullData`** is a minimal `{ index, name, type }` (enough for `%{fullData.name}`); plotly's full trace isn't reproduced. `xaxis`/`yaxis`/`bbox` aren't provided.
 - **Not modeled**: per-point arrays for `hoverinfo` / `hovertemplate` / `hoverlabel.*`, `hoverlabel.showarrow: false`, `unifiedhovertitle`, `hoversubplots`, `hoveron: 'fills'`, period alignment, error bars, bubble marker sizes (`mrc` per point), `zorder` search order, `legendgrouptitle` rows, pseudo-HTML in hover text other than `<br>` (schema-rejected in templates/text; names pass through unrendered), multi-subplot hover. Named CSS colors in label color math (contrast/combine) are treated as black; hex/rgb/hsl are exact.
-- **`customHover`** still throws on `<Plot backend="svg">`. It suppresses native hover in favor of a React tooltip; the SVG equivalent is an `onHover`-driven custom layer, a separate design decision.
+- **`customHover`** works on `<Plot backend="svg">` since 2026-12-19 (it threw when this slice landed). As on the plotly backend, it forces `hovermode: 'x'`, suppresses the native labels, and wires the hook's hover / unhover / click handlers plus outside-touch dismissal. SVG event points carry `xpx` / `ypx`, the point's pixel position relative to the plot (unclamped), which `useCustomHover` uses for `position`: plotly's events carry live axis objects instead. `onClick` (plotly's `plotly_click`) is new on `<SvgPlot>`. [`custom-hover.spec.ts`] compares the hook's state across backends, wired via the prop and by hand via `onHover` / `onUnhover` (crashes' `YtdDeathsPlot`). Review page: `demo/custom-hover.html`.
 - `CLAUDE.md`'s project-structure list doesn't mention `hover.ts` / `hoverLabels.ts` / `HoverLayer.tsx` / `interaction/hoverDismiss.ts` yet.
 
 [`hover.ts`]: ../src/svg/hover.ts
@@ -467,6 +467,7 @@ Sizes:
 [`HoverLayer.tsx`]: ../src/svg/HoverLayer.tsx
 [`svg-hover-parity.spec.ts`]: ../e2e/svg-hover-parity.spec.ts
 [`svg-hover-dismiss.spec.ts`]: ../e2e/svg-hover-dismiss.spec.ts
+[`custom-hover.spec.ts`]: ../e2e/custom-hover.spec.ts
 
 ## Phase 1 progress: category axes, tick angles, automargin, title (slice 4)
 

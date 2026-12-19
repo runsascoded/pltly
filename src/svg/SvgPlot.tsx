@@ -77,6 +77,8 @@ export interface SvgPlotProps extends SvgInteractionProps {
   onHover?: (e: HoverEvent) => void
   /** plotly `plotly_unhover`: the previously hovered points. */
   onUnhover?: (e: HoverEvent) => void
+  /** plotly `plotly_click`: a click/tap on the plot area that hits at least one point. */
+  onClick?: (e: HoverEvent) => void
   /** Keep hover labels through outside taps/clicks and drags. */
   disableHoverDismiss?: boolean
 }
@@ -127,6 +129,7 @@ export function SvgPlot({
   onScene,
   onHover,
   onUnhover,
+  onClick,
   disableHoverDismiss = false,
   disableLegendHover = false,
   disableSoloTrace = false,
@@ -205,7 +208,7 @@ export function SvgPlot({
         <SceneSvg
           scene={scene}
           legend={legendOpts}
-          overlay={<HoverLayer scene={scene} data={data} measureText={measureText} onHover={onHover} onUnhover={onUnhover} disableDismiss={disableHoverDismiss} />}
+          overlay={<HoverLayer scene={scene} data={data} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={onClick} disableDismiss={disableHoverDismiss} />}
         />
       )}
     </div>

@@ -127,7 +127,7 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
       if (!isTouchRef.current) return
       if (!stateRef.current.isActive) return
       // Touches on the plot are handled by plotly_click → handleClick
-      if ((e.target as Element)?.closest('.js-plotly-plot')) return
+      if ((e.target as Element)?.closest('.js-plotly-plot, .pltly-svg')) return
       setState(EMPTY_STATE)
     }
     document.addEventListener('touchstart', onTouchStart, { passive: true })
@@ -175,7 +175,10 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
 
     const firstPt = points[0]
     let position: { x: number; y: number } | null = null
-    if (firstPt) {
+    if (firstPt?.xpx !== undefined) {
+      // SVG backend: events carry the point's pixel position
+      position = { x: firstPt.xpx, y: firstPt.ypx }
+    } else if (firstPt) {
       const bbox = (event.event?.target as Element)?.closest('.plotly')?.getBoundingClientRect()
       if (bbox && firstPt.xaxis && firstPt.yaxis) {
         const xLinear = firstPt.xaxis.d2l ? firstPt.xaxis.d2l(firstPt.x) : firstPt.x

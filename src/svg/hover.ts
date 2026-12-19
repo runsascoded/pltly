@@ -166,6 +166,10 @@ export interface HoverPoint {
   x1: number
   y0: number
   y1: number
+  /** Where the point is drawn (scatter: its center; bars: the position × the bar's end), pixels
+   *  relative to the axes' offsets; unlike the box, not clamped. */
+  xAnchor: number
+  yAnchor: number
   distance: number
   spikeDistance: number
   /** Spike position overrides (bars: the position, not the bar center). */
@@ -504,6 +508,8 @@ function cleanPoint(p: RawPoint, model: HoverModel): HoverPoint {
     x1: clamp(p.x1, 0, xa.length),
     y0: clamp(p.y0, 0, ya.length),
     y1: clamp(p.y1, 0, ya.length),
+    xAnchor: p.xSpike ?? (p.x0 + p.x1) / 2,
+    yAnchor: p.ySpike ?? (p.y0 + p.y1) / 2,
     distance: p.distance,
     spikeDistance: p.spikeDistance,
     xSpike: p.xSpike,
@@ -704,6 +710,18 @@ export interface HoverEventPoint {
   /** Bars: plotly's `label` (position) and `value` (size). */
   label?: number | string
   value?: number | string
+}
+
+/** An emitted event's point: `HoverEventPoint` + where it's drawn. Not a plotly field: plotly events
+ *  carry live axis objects (`xaxis.l2p`, `_offset`) to compute it from. */
+export interface PlacedEventPoint extends HoverEventPoint {
+  /** The point's pixel position, relative to the plot's top-left corner (bars: the bar's end). */
+  xpx: number
+  ypx: number
+}
+
+export function placedEventPoint(p: HoverPoint, { xaxis, yaxis }: HoverModel): PlacedEventPoint {
+  return { ...eventPoint(p), xpx: xaxis.offset + p.xAnchor, ypx: yaxis.offset + p.yAnchor }
 }
 
 export function eventPoint(p: HoverPoint): HoverEventPoint {

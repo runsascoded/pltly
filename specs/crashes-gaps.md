@@ -6,12 +6,16 @@ crashes is ready to move its charts onto the SVG backend one at a time, starting
 
 ## 0. Publish a build
 
+**Done 2026-12-19:** merged to `main`, rebased (so `2b68493` is now only in local clones' history; the branch is the same commits minus a worktree-port one).
+
 `svg` is local-only (no `r/svg`), so there's no `dist` commit for crashes to pin; it can only `pds l`. Push `svg` (or merge to `main`) so npm-dist builds one. Nothing crashes imports is missing on `svg`, and `svg` is not behind `main`.
 
 ## 1. Bugs
 
+**Both fixed 2026-12-19.** `useCustomHover` works via `onHover` / `onUnhover` and via `<Plot customHover>`, including tap-to-toggle; see `customHover` in [svg-backend.md](./svg-backend.md). `activeStyle` takes dot-path and nested keys alike on both backends.
+
 - **`useCustomHover` never shows on SVG.** It positions from `points[0].xaxis`/`yaxis` (`d2l`/`l2p`/`_offset`) or a `.plotly` ancestor of `event.target`; SVG hover events have neither (`svg/HoverLayer.tsx` `toEvent`), so `position` stays null. The touch-outside check also looks for `.js-plotly-plot`. crashes' `YtdDeathsPlot` uses it in every mode since `e8b71ab9e3` (plotly's "x unified" box outgrew a 450px plot at 25 traces and clipped its header). Suggest SVG events carry pixel coordinates (e.g. `bbox` / `xpx`, `ypx` per point, as plotly's do), and the hook uses them.
-- **`activeStyle` dotted keys.** `interaction/fade.ts#applyStyle` doesn't split `'line.width'`, so the literal key reaches the schema and throws as `scatter.line.width`, a misleading path. Split dots, as plotly's restyle does: crashes can't switch to `{ line: { width } }`, because on the plotly path that restyles the whole `line` object and drops its color.
+- **`activeStyle` dotted keys.** `interaction/fade.ts#applyStyle` doesn't split `'line.width'`, so the literal key reaches the schema and throws as `scatter.line.width`, a misleading path. Split dots, as plotly's restyle does. (`{ line: { width } }` also works on the plotly path: pltly flattens it to `line.width` before `Plotly.restyle`, so the color survives.)
 
 ## 2. Features, by how many crashes charts each blocks (of 9)
 
@@ -32,6 +36,8 @@ crashes is ready to move its charts onto the SVG backend one at a time, starting
 | `layout.revision`: add to `IGNORED`, like `datarevision` | 1 | trivial |
 
 ## 3. Corrections to `plotly-usage-inventory.md`'s crashes section
+
+Folded into the inventory 2026-12-19.
 
 - crashes uses `barnorm: 'percent'` (CrashPlot's percent mode), contrary to §c. Probably redundant (y is already normalized per period), but not provably: a stack mode that leaves rows out of every trace sums below 100. Support it, or crashes drops it when CrashPlot flips.
 - Missing: `marker.pattern` (FatalitiesPerYear projected bars); FatalitiesPerYear's By-Month mode (date `M3`/`M6`/`M12`) and its Pop line on `yaxis2` in both modes; YTD's trailing-365 default mode, `hovermode: 'x'` + `hoverdistance: -1`, `hoverinfo: 'none'` + `useCustomHover`; Homicides' `xaxis.domain`, `title.standoff` and inline active-trace text/width/`zorder`; CrashPlot's `layout.revision` and annotation events; `<b>` in hovertemplates (4 charts).

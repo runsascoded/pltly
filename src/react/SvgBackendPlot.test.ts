@@ -10,7 +10,6 @@ const msg = (props: Partial<PlotProps>, provider = {}) => {
 describe('checkSvgProps (<Plot backend="svg">)', () => {
   it('throws UnsupportedFeatureError naming unsupported props', () => {
     expect([
-      msg({ customHover: {} as PlotProps['customHover'] }),
       msg({ brush: true }),
       msg({ linkedTraces: () => [] }),
       msg({ onClickAnnotation: () => {} }),
@@ -20,7 +19,6 @@ describe('checkSvgProps (<Plot backend="svg">)', () => {
       msg({ config: { scrollZoom: true } }),
       msg({ config: { editable: true } }),
     ]).toEqual([
-      'UnsupportedFeatureError: <Plot backend="svg"> customHover',
       'UnsupportedFeatureError: <Plot backend="svg"> brush',
       'UnsupportedFeatureError: <Plot backend="svg"> linkedTraces',
       'UnsupportedFeatureError: <Plot backend="svg"> onClickAnnotation',
