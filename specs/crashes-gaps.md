@@ -1,0 +1,40 @@
+# What crashes needs from `<Plot backend="svg">`
+
+*(2026-12-17, from the crashes session. Plan on that side: `~/c/hccs/crashes/specs/plotly-to-svg.md`; prototype on crashes branch `svg-backend`, worktree `~/c/hccs/crashes/wt/svg-backend`, linked to this worktree with `pds l pltly`.)*
+
+crashes is ready to move its charts onto the SVG backend one at a time, starting now: its Harmonization stacked-bar chart already runs on `backend="svg"` and matches the plotly render, and a dev-only `?svg` flag renders all its home charts non-strict. Every attribute below was checked against `src/svg/schema.ts` and `react/SvgBackendPlot.tsx#checkSvgProps` at `2b68493`.
+
+## 0. Publish a build
+
+`svg` is local-only (no `r/svg`), so there's no `dist` commit for crashes to pin; it can only `pds l`. Push `svg` (or merge to `main`) so npm-dist builds one. Nothing crashes imports is missing on `svg`, and `svg` is not behind `main`.
+
+## 1. Bugs
+
+- **`useCustomHover` never shows on SVG.** It positions from `points[0].xaxis`/`yaxis` (`d2l`/`l2p`/`_offset`) or a `.plotly` ancestor of `event.target`; SVG hover events have neither (`svg/HoverLayer.tsx` `toEvent`), so `position` stays null. The touch-outside check also looks for `.js-plotly-plot`. crashes' `YtdDeathsPlot` uses it in every mode since `e8b71ab9e3` (plotly's "x unified" box outgrew a 450px plot at 25 traces and clipped its header). Suggest SVG events carry pixel coordinates (e.g. `bbox` / `xpx`, `ypx` per point, as plotly's do), and the hook uses them.
+- **`activeStyle` dotted keys.** `interaction/fade.ts#applyStyle` doesn't split `'line.width'`, so the literal key reaches the schema and throws as `scatter.line.width`, a misleading path. Split dots, as plotly's restyle does: crashes can't switch to `{ line: { width } }`, because on the plotly path that restyles the whole `line` object and drops its color.
+
+## 2. Features, by how many crashes charts each blocks (of 9)
+
+| Feature | Charts | Spec phase |
+|---|---|---|
+| Bar text: `text`, `texttemplate`, `textposition` (`inside`/`outside`/`auto`), `textfont` (incl. per-bar color arrays), `textangle`, `constraintext`, `cliponaxis` | 4 | Phase 1 |
+| `layout.shapes`: `line` and `rect`, `xref: 'x'` + `yref: 'paper'`, `layer: 'below'`, `opacity`, `line.dash` | 4 | Phase 2 |
+| `<b>…</b>` in `hovertemplate` (and in bar `text`) | 4 | unscheduled; a bold `tspan` |
+| `layout.annotations`: `showarrow: false`, `xshift`/`yshift`, `xanchor`/`yanchor`, `font`, `<br>`, `captureevents` | 3 | Phase 2 |
+| `onClickAnnotation` / `onHoverAnnotation` / `onUnhoverAnnotation` | 2 | Phase 2 |
+| `layout.yaxis2` (`overlaying: 'y'`, `side: 'right'`, title, `~s`, `rangemode: 'tozero'`, automargin) + `trace.yaxis: 'y2'` | 2 | Phase 2 |
+| `zorder` (bar and scatter) | 2 | Phase 2 |
+| A legend taller than the plot: `legend.maxheight` in px, drawn past the SVG's bottom (crashes' YTD legend, 26 entries, since `c783e0ad7f`; CSS `overflow: visible` on plotly's `.main-svg`); FBM's right legend may still need scrolling | 2 | unscheduled; today `svg/legend.ts` reports "legend needs scrolling" |
+| Unified hover box pinned to a fixed y (crashes rewrites plotly's `.hoverlayer` transform with a `MutationObserver` to do this) | 1 | unscheduled |
+| `bar.marker.pattern` (hatching for projected values) | 1 | not in `plotly-usage-inventory.md` |
+| `scatter.line.shape: 'hvh'` | 1 | slice-1 "not covered" |
+| `layout.xaxis.domain`, `yaxis.title.standoff`, `scatter.marker.opacity` | 1 each | crashes has substitutes for the first and last |
+| `layout.revision`: add to `IGNORED`, like `datarevision` | 1 | trivial |
+
+## 3. Corrections to `plotly-usage-inventory.md`'s crashes section
+
+- crashes uses `barnorm: 'percent'` (CrashPlot's percent mode), contrary to §c. Probably redundant (y is already normalized per period), but not provably: a stack mode that leaves rows out of every trace sums below 100. Support it, or crashes drops it when CrashPlot flips.
+- Missing: `marker.pattern` (FatalitiesPerYear projected bars); FatalitiesPerYear's By-Month mode (date `M3`/`M6`/`M12`) and its Pop line on `yaxis2` in both modes; YTD's trailing-365 default mode, `hovermode: 'x'` + `hoverdistance: -1`, `hoverinfo: 'none'` + `useCustomHover`; Homicides' `xaxis.domain`, `title.standoff` and inline active-trace text/width/`zorder`; CrashPlot's `layout.revision` and annotation events; `<b>` in hovertemplates (4 charts).
+- New consumers since: Harmonization has a second chart (three-way stacked bars), and `/njdot/portal` has two (`line.shape: 'hvh'`, a legend above the plot).
+- `fadeInactiveAxis` in Homicides is a no-op (no native legend, no active trace passed); crashes will drop it.
+- Line numbers have moved throughout (FatalitiesPerYear 998 → 1036 lines, CrashPlot 1119 → 1219).
