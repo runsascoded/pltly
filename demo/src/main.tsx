@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Plot, PlotlyProvider } from 'pltly/react'
 
@@ -70,6 +70,23 @@ function PlotCard({ id, title, desc, children }: { id: string; title: string; de
       <p>{desc}</p>
       <div className="plot">{children}</div>
     </section>
+  )
+}
+
+// `onTraceReorder` fixture: dragging a legend item reorders the traces (and so
+// the legend); reported orders are logged for `e2e/legend-drag-click.spec.ts`.
+function DragReorderPlot() {
+  const [order, setOrder] = useState(lineData.map(t => t.name as string))
+  return (
+    <Plot
+      data={order.map(name => lineData.find(t => t.name === name))}
+      layout={baseLayout}
+      onTraceReorder={next => {
+        const w = window as any
+        w.reorders = [...(w.reorders ?? []), next]
+        setOrder(next)
+      }}
+    />
   )
 }
 
@@ -224,6 +241,14 @@ function App() {
             } as any]
           }}
         />
+      </PlotCard>
+
+      <PlotCard
+        id="drag-reorder"
+        title="Drag-reorderable legend (onTraceReorder)"
+        desc="Drag a legend item to reorder the traces; a plain click still pins it. See e2e/legend-drag-click.spec.ts."
+      >
+        <DragReorderPlot />
       </PlotCard>
     </PlotlyProvider>
   )
