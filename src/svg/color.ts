@@ -14,6 +14,8 @@ export interface Rgba { r: number, g: number, b: number, a: number }
 
 /** plotly: src/components/color/attributes.ts */
 export const DEFAULT_LINE = '#444'
+/** plotly: components/shapes/defaults.ts sets no default `line.color`, which paints as black. */
+export const SHAPE_LINE = '#000'
 export const BACKGROUND = '#fff'
 export const LIGHT_FRACTION = 100 * (0xe - 0x4) / (0xf - 0x4)
 

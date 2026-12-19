@@ -6,7 +6,7 @@ crashes is ready to move its charts onto the SVG backend one at a time, starting
 
 ## 0. Publish a build
 
-**Done 2026-12-19:** merged to `main`, rebased (so `2b68493` is now only in local clones' history; the branch is the same commits minus a worktree-port one).
+**Done 2026-12-19:** merged to `main`, rebased (so `2b68493` is now only in local clones' history; the branch is the same commits minus a worktree-port one). First dist build with `pltly/svg`: `85ae37d`.
 
 `svg` is local-only (no `r/svg`), so there's no `dist` commit for crashes to pin; it can only `pds l`. Push `svg` (or merge to `main`) so npm-dist builds one. Nothing crashes imports is missing on `svg`, and `svg` is not behind `main`.
 
@@ -22,7 +22,7 @@ crashes is ready to move its charts onto the SVG backend one at a time, starting
 | Feature | Charts | Spec phase |
 |---|---|---|
 | ~~Bar text~~ **done 2026-12-19**: `text`, `texttemplate`, `textposition` (`inside`/`outside`/`auto`), `textfont` (incl. per-bar color arrays), `textangle`, `constraintext`, `cliponaxis` | 4 | Phase 1 |
-| `layout.shapes`: `line` and `rect`, `xref: 'x'` + `yref: 'paper'`, `layer: 'below'`, `opacity`, `line.dash` | 4 | Phase 2 |
+| ~~`layout.shapes`~~ **done 2026-12-19**: `line` and `rect`, `xref` / `yref` on the axes or `'paper'`, `layer` `'above'` / `'below'`, `opacity`, `line.dash` (`yref: 'y2'` comes with `yaxis2`) | 4 | Phase 2 |
 | ~~`<b>…</b>`~~ **done 2026-12-19**: in `hovertemplate`, bar `text`, and every other text (tick labels, titles, legend) | 4 | unscheduled; a bold `tspan` |
 | `layout.annotations`: `showarrow: false`, `xshift`/`yshift`, `xanchor`/`yanchor`, `font`, `<br>`, `captureevents` | 3 | Phase 2 |
 | `onClickAnnotation` / `onHoverAnnotation` / `onUnhoverAnnotation` | 2 | Phase 2 |

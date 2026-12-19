@@ -611,6 +611,20 @@ From [crashes-gaps.md](./crashes-gaps.md): the attributes blocking the most cras
 - **Stock 2.35.3 differs**: template numbers print a hyphen for minus there (d3-format 1.4), and U+2212 in the fork (d3-format 3) and here.
 - **Not covered**: `marker.cornerradius`, `uniformtext`, `insidetextfont` / `outsidetextfont`, per-bar `textposition` / `texttemplate`, other pseudo-HTML (`<i>`, `<a>`, `<sup>`, …), HTML entities.
 
+## crashes features, part 2: `layout.shapes`
+
+[`shapes.ts`], from plotly's `components/shapes/`: `type` `'line'` / `'rect'`, positioned on the axes or in `'paper'` fractions per coordinate, with `layer`, `opacity`, `fillcolor`, `line`, `visible`.
+
+- **Layers**: `'below'` is under the gridlines (paper-referenced shapes first, then the ones on both axes), `'above'` over the traces and axes.
+- **Clipping**: to the axes a shape refers to, so one on `x` + `paper` can run above and below the plot area but not past its sides.
+- **Autorange**: both coordinates count, padded by half the line width; paper coordinates don't.
+- **Category axes**: numbers are positions (`1.5` is between the second and third), names are their category's.
+- **Default line color** is black: plotly declares none, so it isn't the `#444` of axis lines. It follows `--pltly-line` when set.
+- **Differs from plotly**: a shape missing a coordinate (or naming an unknown category) isn't drawn; plotly puts it at 1/4 and 3/4 of the axis.
+- **Parity**: 6 scene fixtures in crashes', path's and hbt's shapes; path data, clip rects, paints, layers and the stretched ranges match on both builds.
+- **Not covered**: `circle`, `path`, `layer: 'between'`, `label`, pixel sizing, `'x domain'` refs, `xshift`s, legend entries, editing.
+
+[`shapes.ts`]: ../src/svg/shapes.ts
 [`axisLabels.ts`]: ../src/svg/axisLabels.ts
 [`barText.ts`]: ../src/svg/barText.ts
 [`text.ts`]: ../src/svg/text.ts

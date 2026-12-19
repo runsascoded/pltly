@@ -400,6 +400,23 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, over
   const zeroLayer = (axis: AxisScene) => axis.zeroline && (
     <SegmentLine s={axis.zeroline.segment} stroke={axis.zeroline.color} width={axis.zeroline.width} />
   )
+  const shapeClips = new Set([...scene.shapes.below, ...scene.shapes.above].map(s => s.clip))
+  const shapeLayer = (layer: 'below' | 'above') => scene.shapes[layer].length > 0 && (
+    <g className={`pltly-shapes-${layer}`} pointerEvents="none">
+      {scene.shapes[layer].map(s => (
+        <path
+          key={s.i}
+          d={s.d}
+          fill={s.fill}
+          stroke={s.stroke}
+          strokeWidth={s.strokeWidth}
+          strokeDasharray={s.dasharray || undefined}
+          opacity={s.opacity === 1 ? undefined : s.opacity}
+          clipPath={s.clip === null ? undefined : s.clip === 'xy' ? clip : `url(#${clipId}-${s.clip})`}
+        />
+      ))}
+    </g>
+  )
   return (
     <svg
       className="pltly-svg"
@@ -413,9 +430,12 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, over
         <clipPath id={clipId}>
           <rect x={plot.x} y={plot.y} width={plot.width} height={plot.height} />
         </clipPath>
+        {shapeClips.has('x') && <clipPath id={`${clipId}-x`}><rect x={plot.x} y={0} width={plot.width} height={scene.height} /></clipPath>}
+        {shapeClips.has('y') && <clipPath id={`${clipId}-y`}><rect x={0} y={plot.y} width={scene.width} height={plot.height} /></clipPath>}
       </defs>
       <rect className="pltly-paper" width={scene.width} height={scene.height} fill={scene.paperBg} />
       <rect className="pltly-plot-bg" x={plot.x} y={plot.y} width={plot.width} height={plot.height} fill={scene.plotBg} />
+      {shapeLayer('below')}
       {gridLayer(xaxis)}
       {gridLayer(yaxis)}
       {zeroLayer(xaxis)}
@@ -423,6 +443,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, over
       <g className="pltly-marks">{marks}</g>
       <AxisLayer axis={xaxis} />
       <AxisLayer axis={yaxis} />
+      {shapeLayer('above')}
       {scene.title && <MainTitle title={scene.title} />}
       {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}
       {overlay}

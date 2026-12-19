@@ -2,6 +2,7 @@
 // our `Scene` (`fromScene`) and from a rendered plotly graph div (`fromPlotly`), then compared in
 // `e2e/svg-scene-parity.spec.ts`. Runs in the browser (colors are normalized via computed styles).
 import { marksInOrder, type Scene } from '../../src/svg/scene'
+import type { ShapeScene } from '../../src/svg/shapes'
 import type { BarText } from '../../src/svg/barText'
 import { rotateBox } from '../../src/svg/axisLabels'
 import { canvasMeasureText } from '../../src/svg/measure'
@@ -110,6 +111,19 @@ export interface LegendC {
   items: LegendItemC[]
 }
 
+/** A `layout.shapes` path, with its clip rect. */
+export interface ShapeC {
+  /** Path commands and coordinates. */
+  commands: string
+  coords: number[]
+  clip: { x: number, y: number, width: number, height: number } | null
+  fill: string | null
+  stroke: string | null
+  strokeWidth: number
+  dash: number[]
+  opacity: number
+}
+
 export interface Comparable {
   size: { width: number, height: number }
   plot: { x: number, y: number, width: number, height: number }
@@ -121,6 +135,7 @@ export interface Comparable {
   order: number[]
   bars: BarsC[]
   scatters: ScatterC[]
+  shapes: { below: ShapeC[], above: ShapeC[] }
   legend: LegendC | null
   title: MainTitleC | null
 }
@@ -147,6 +162,15 @@ export const dashNums = (s: string | null | undefined) => !s || s === 'none' ? [
 // Ours
 
 export function fromScene(scene: Scene): Comparable {
+  const { plot } = scene
+  const shape = ({ clip, dasharray, ...s }: ShapeScene): ShapeC => shapeC({
+    ...s,
+    dash: dashNums(dasharray),
+    clip: clip && {
+      ...(clip === 'y' ? { x: 0, width: scene.width } : { x: plot.x, width: plot.width }),
+      ...(clip === 'x' ? { y: 0, height: scene.height } : { y: plot.y, height: plot.height }),
+    },
+  })
   const axis = (letter: 'x' | 'y'): AxisC => {
     const a = letter === 'x' ? scene.xaxis : scene.yaxis
     return {
@@ -195,6 +219,7 @@ export function fromScene(scene: Scene): Comparable {
       markerR: s.markers ? s.markers.r : null,
       markerColor: s.markers ? normColor(s.markers.color) : null,
     })),
+    shapes: { below: scene.shapes.below.map(shape), above: scene.shapes.above.map(shape) },
     title: scene.title && {
       lines: scene.title.lines,
       x: scene.title.x,
@@ -232,6 +257,20 @@ export function fromScene(scene: Scene): Comparable {
         hit: i.hit,
       })),
     },
+  }
+}
+
+/** `fill` / `stroke` aren't compared where they paint nothing (a line's fill, a 0-width outline). */
+function shapeC({ d, clip, fill, stroke, strokeWidth, dash, opacity }: { d: string, clip: ShapeC['clip'], fill: string, stroke: string, strokeWidth: number, dash: number[], opacity: number }): ShapeC {
+  return {
+    commands: d.replace(/[^A-Z]/g, ''),
+    coords: (d.match(/-?[\d.]+(e-?\d+)?/g) ?? []).map(Number),
+    clip,
+    fill: d.endsWith('Z') ? normColor(fill) : null,
+    stroke: strokeWidth ? normColor(stroke) : null,
+    strokeWidth,
+    dash,
+    opacity,
   }
 }
 
@@ -274,13 +313,13 @@ export function translateOf(el: Element | null): Pt {
   return [x, y]
 }
 
-/** plotly styles translucent fills as `fill: rgb(...)` + `fill-opacity`; fold them into one color. */
-export function fillOf(el: SVGElement): string {
-  const c = normColor(el.style.fill)
-  const op = el.style.fillOpacity
+/** plotly styles translucent paints as `fill: rgb(...)` + `fill-opacity`; fold them into one color. */
+export function fillOf(el: SVGElement, prop: 'fill' | 'stroke' = 'fill'): string {
+  const c = normColor(el.style[prop])
+  const op = el.style[`${prop}Opacity`]
   if (!op || +op === 1) return c
   const m = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(c)
-  if (!m) throw new Error(`unexpected fill ${c}`)
+  if (!m) throw new Error(`unexpected ${prop} ${c}`)
   return normColor(`rgba(${m[1]}, ${m[2]}, ${m[3]}, ${(m[4] === undefined ? 1 : +m[4]) * +op})`)
 }
 
@@ -495,8 +534,29 @@ export function fromPlotly(gd: any): Comparable {
     bars,
     scatters,
     legend: legendFromPlotly(gd),
+    shapes: shapesFromPlotly(root),
     title: mainTitleFromPlotly(root),
   }
+}
+
+/** plotly's shapes, in paint order: `layer-below` and the subplot's layer, then `layer-above`. */
+function shapesFromPlotly(root: Element): Comparable['shapes'] {
+  const num = (el: Element, attr: string) => parseFloat(el.getAttribute(attr)!)
+  const draw = (layer: string) => Array.from(root.querySelectorAll<SVGPathElement>(`${layer} > .shapelayer path[data-index]`), p => {
+    const clipId = /url\(["']?[^#]*#([^"')]+)/.exec(p.closest('.shape-group')!.getAttribute('clip-path') ?? '')?.[1]
+    const rect = clipId ? root.querySelector(`[id="${clipId}"] > rect`) : null
+    if (clipId && !rect) throw new Error(`no clip rect for ${clipId}`)
+    return shapeC({
+      d: p.getAttribute('d')!,
+      clip: rect && { x: num(rect, 'x'), y: num(rect, 'y'), width: num(rect, 'width'), height: num(rect, 'height') },
+      fill: fillOf(p),
+      stroke: fillOf(p, 'stroke'),
+      strokeWidth: px(p.style.strokeWidth),
+      dash: dashNums(p.style.strokeDasharray),
+      opacity: +p.style.opacity,
+    })
+  })
+  return { below: [...draw('.layer-below'), ...draw('.layer-subplot')], above: draw('.layer-above') }
 }
 
 /** plotly's `text.gtitle` (`drawMainTitle`). */

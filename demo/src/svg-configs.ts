@@ -404,6 +404,77 @@ function hhvsConfigs(): SvgConfig[] {
   }))
 }
 
+/** `layout.shapes`: lines and rects, in the shapes crashes, path and hbt use. */
+function shapeConfigs(): SvgConfig[] {
+  const x8 = range(8, i => i + 1)
+  const months = range(12, i => `2024-${String(i + 1).padStart(2, '0')}-01`)
+  const monthly = (name: string, k: number) => ({ type: 'scatter' as const, mode: 'lines' as const, name, x: months, y: range(12, i => 0.6 + k * 0.1 + ((i * 7 + k * 3) % 5) * 0.06) })
+  return [
+    {
+      name: 'shapes: today line (crashes YTD)',
+      note: 'dotted full-height line at a date, over the traces; default `xref`',
+      data: [monthly('a', 0), monthly('b', 1)],
+      layout: base({ shapes: [{ type: 'line', x0: '2024-08-17', x1: '2024-08-17', y0: 0, y1: 1, yref: 'paper', line: { color: '#333', width: 1, dash: 'dot' } }] }),
+    },
+    {
+      name: 'shapes: shaded years (crashes annotations)',
+      note: 'full-height rects without outline, under the gridlines and bars; they also widen the x autorange',
+      data: [{ type: 'bar', x: range(6, i => 2018 + i), y: [5, 7, 4, 8, 6, 3] }],
+      layout: base({
+        shapes: [
+          { type: 'rect', xref: 'x', yref: 'paper', x0: 2022.5, x1: 2025.5, y0: 0, y1: 1, fillcolor: 'rgba(216, 96, 96, 0.13)', line: { color: 'rgba(216, 96, 96, 0.4)', width: 0 }, layer: 'below' },
+          { type: 'rect', xref: 'x', yref: 'paper', x0: 2018.5, x1: 2019.5, y0: 0, y1: 1, fillcolor: 'rgba(96, 144, 216, 0.13)', line: { width: 0 }, layer: 'below' },
+        ],
+      }),
+    },
+    {
+      name: 'shapes: shaded months, epoch ms (path notes)',
+      note: 'rect edges as local epoch ms on a date axis, with an explicit range',
+      data: [monthly('a', 0)],
+      layout: base({
+        xaxis: { range: ['2023-12-15', '2024-12-15'] },
+        shapes: [{ type: 'rect', xref: 'x', yref: 'paper', x0: new Date(2024, 1, 16).getTime(), x1: new Date(2024, 4, 16).getTime(), y0: 0, y1: 1, fillcolor: 'rgba(200, 150, 40, 0.10)', line: { width: 0 }, layer: 'below' }],
+      }),
+    },
+    {
+      name: 'shapes: 100% line (path Rides, hbt Jobs)',
+      note: 'full-width line at a y value above the data, so it stretches the y autorange; a legend below moves the plot area',
+      data: [monthly('a', 0), monthly('b', 1)],
+      layout: base({ showlegend: true, legend: { orientation: 'h', y: -0.15 }, yaxis: { tickformat: ',.0%' }, shapes: [{ type: 'line', xref: 'paper', x0: 0, y0: 1.2, x1: 1, y1: 1.2, line: { color: '#777', width: 1 } }] }),
+    },
+    {
+      name: 'shapes: dividers on a category axis (path week)',
+      note: 'numbers between categories (`x0: 1.5`), and a category by name',
+      data: [{ type: 'bar', x: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], y: [3, 5, 2, 6, 4] }],
+      layout: base({
+        shapes: [
+          ...[1.5, 3.5].map(x => ({ type: 'line' as const, xref: 'x' as const, yref: 'paper' as const, x0: x, x1: x, y0: 0, y1: 1, line: { color: 'rgba(128, 128, 128, 0.6)', width: 1 } })),
+          { type: 'line', x0: 'Tue', x1: 'Thu', y0: 4, y1: 4, line: { width: 3, dash: 'dash' } },
+        ],
+      }),
+    },
+    {
+      name: 'shapes: on both axes, clipped, every default',
+      note: 'data-positioned shapes reaching out of the ranges; below ones under those in paper coordinates',
+      data: [{ type: 'scatter', mode: 'markers', x: x8, y: [5, 4, 6, 3, 7, 5, 4, 6] }],
+      layout: base({
+        xaxis: { range: [0, 9] },
+        yaxis: { range: [2, 8] },
+        shapes: [
+          { x0: 2, x1: 4, y0: 3, y1: 5 },
+          { type: 'rect', x0: 7, x1: 12, y0: 6, y1: 11, fillcolor: '#cde', line: { color: '#246', width: 4 }, opacity: 0.5 },
+          { type: 'rect', x0: -3, x1: 1, y0: 0, y1: 4, fillcolor: '#edc', layer: 'below' },
+          { type: 'line', x0: -1, y0: 1, x1: 10, y1: 9, line: { color: '#c33', dash: 'longdashdot' }, layer: 'below' },
+          { type: 'rect', xref: 'paper', yref: 'paper', x0: 0.4, x1: 0.6, y0: -0.1, y1: 1.05, fillcolor: 'rgba(0, 0, 0, 0.08)', line: { width: 1 }, layer: 'below' },
+          { type: 'line', xref: 'x', yref: 'paper', x0: 5, x1: 5, y0: -0.15, y1: 1.1, line: { width: 2 } },
+          { type: 'line', xref: 'paper', yref: 'y', x0: -0.1, x1: 1.1, y0: 7, y1: 7, line: { width: 2 }, visible: true },
+          { type: 'rect', x0: 1, x1: 2, y0: 1, y1: 2, visible: false },
+        ],
+      }),
+    },
+  ]
+}
+
 /** Bar labels: every `textposition` × fit case, in the shapes path and crashes use. */
 function barTextConfigs(): SvgConfig[] {
   const x8 = range(8, i => i + 1)
@@ -876,6 +947,8 @@ export const CONFIGS: SvgConfig[] = [
     ],
     layout: base({ xaxis: { type: 'date', tick0: new Date(2024, 2, 6).getTime(), dtick: 86400000 } }),
   },
+  // --- shapes --------------------------------------------------------------
+  ...shapeConfigs(),
   // --- bar labels, zorder --------------------------------------------------
   ...barTextConfigs(),
   // --- legend --------------------------------------------------------------

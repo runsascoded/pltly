@@ -26,7 +26,7 @@
  */
 import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from './bars'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
-import { BACKGROUND, DEFAULT_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color'
+import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color'
 import { validate, UnsupportedFeatureError, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type Report, type ScatterTrace, type Trace } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
@@ -35,6 +35,7 @@ import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels,
 import { defaultMeasureText } from './measure'
 import { splitLines } from './text'
 import { barText, hasBarText, type BarText } from './barText'
+import { layoutShapes, resolveShapes, shapeExtremes, type ShapeScene, type ToCalc } from './shapes'
 import { computeTicksWithState, dateInputToMs, dateToMs, hoverLabelText, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
 import type { HoverAxis, HoverBarTrace, HoverMode, HoverModel, HoverScatterTrace, HoverTrace, SpikeSettings, TraceHoverLabel } from './hover'
 
@@ -173,6 +174,8 @@ export interface Scene {
   /** Painted in `marksInOrder`. */
   bars: BarMark[]
   scatters: ScatterMark[]
+  /** `layout.shapes`: under the gridlines, and over the traces and axes. */
+  shapes: { below: ShapeScene[], above: ShapeScene[] }
   /** `null` when plotly wouldn't draw a legend. */
   legend: LegendScene | null
   /** `layout.title`, `null` without text. */
@@ -626,6 +629,11 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     if (e.x) extremes.x.push(e.x)
     if (e.y) extremes.y.push(e.y)
   }
+  const shapes = resolveShapes(layout.shapes ?? [], { x: axisPosition(xa), y: axisPosition(ya) }, themed('line', SHAPE_LINE))
+  if (data.length) {
+    extremes.x.push(...shapeExtremes(shapes, 'x', xa.type))
+    extremes.y.push(...shapeExtremes(shapes, 'y', ya.type))
+  }
   const hasBarsAlong = { x: resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === 'h'), y: resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === 'v') }
 
   const measure = opts.measureText ?? defaultMeasureText()
@@ -685,6 +693,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     yaxis,
     bars: barMarks,
     scatters: scatterMarks,
+    shapes: layoutShapes(shapes, { x: X.abs, y: Y.abs }, passes.gs),
     legend: passes.legend,
     title: mainTitle(layout, font, passes.gs, size),
     hover,
@@ -867,14 +876,30 @@ function resolveBar(t: BarTrace, index: number, visible: boolean, dfltColor: str
   }
 }
 
+/** plotly `r2l`, over layout positions (ranges, shapes): dates → ms; on category axes, numbers are
+ *  positions and names their category's. `undefined` for what isn't on the axis. */
+function axisPosition(ax: ResolvedAxis): ToCalc {
+  return v => {
+    if (v === null || v === undefined) return undefined
+    if (ax.type === 'category' && !isNumeric(v)) {
+      const i = (ax.categories ?? []).indexOf(String(v))
+      return i < 0 ? undefined : i
+    }
+    return d2c(v, ax.type === 'date' ? 'date' : 'linear')
+  }
+}
+
 /** Explicit range, or autorange (plotly: autorange.ts#doAutoRange / getAutoRange). */
 function resolveRange(ax: ResolvedAxis, ext: Extremes[], length: number): [number, number] {
   const { input, type } = ax
-  // plotly `r2l`: date strings → ms; category axes: numbers as positions, names → their index
-  const toLin = (v: AxisInput) => type === 'date'
-    ? dateInputToMs(v)
-    : type === 'category' && typeof v === 'string' && !isNumeric(v) ? (ax.categories ?? []).indexOf(v) : Number(v)
-  if (input.range && input.autorange !== true) return [toLin(input.range[0]), toLin(input.range[1])]
+  if (input.range && input.autorange !== true) {
+    const [r0, r1] = input.range.map(v => {
+      const n = axisPosition(ax)(v)
+      if (n === undefined && type !== 'category') throw new Error(`pltly/svg: invalid ${ax.letter} axis range value ${JSON.stringify(v)}`)
+      return n ?? -1
+    })
+    return [r0, r1]
+  }
   const rangemode = type === 'linear' ? (input.rangemode ?? 'normal') : 'normal'
   const r = getAutoRange(concatExtremes(ext), length, rangemode as RangeMode)
   // plotly: set_convert.ts `dfltRange` when nothing contributes extremes

@@ -184,6 +184,26 @@ export interface TitleLayout {
   automargin?: false
 }
 
+/** One of `layout.shapes`: a line or a rect. */
+export interface ShapeLayout {
+  /** Default `'rect'`. */
+  type?: 'line' | 'rect'
+  /** The axis (default), or `'paper'`: fractions of the plot area, from its left / bottom. */
+  xref?: 'x' | 'paper'
+  yref?: 'y' | 'paper'
+  x0?: AxisInput | null
+  x1?: AxisInput | null
+  y0?: AxisInput | null
+  y1?: AxisInput | null
+  /** `'below'`: under the gridlines. `'above'` (default): over the traces and axes. */
+  layer?: 'above' | 'below'
+  opacity?: number
+  fillcolor?: string
+  /** Default: 2px, solid, black. */
+  line?: { color?: string, width?: number, dash?: Dash }
+  visible?: boolean
+}
+
 export interface Layout {
   width?: number
   height?: number
@@ -207,6 +227,7 @@ export interface Layout {
   spikedistance?: number
   hoverlabel?: HoverLabel
   title?: string | TitleLayout
+  shapes?: ShapeLayout[]
 }
 
 type Check = true | readonly unknown[] | ((v: unknown) => boolean)
@@ -379,6 +400,26 @@ const LEGEND_SPEC: SpecNode = {
   uirevision: IGNORED,
 }
 
+const isCoordinate = (v: unknown) => v === null || isAxisInput(v)
+const isFraction = (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1
+
+const SHAPE_SPEC: SpecNode = {
+  type: ['line', 'rect'],
+  xref: ['x', 'paper'],
+  yref: ['y', 'paper'],
+  x0: isCoordinate,
+  x1: isCoordinate,
+  y0: isCoordinate,
+  y1: isCoordinate,
+  layer: ['above', 'below'],
+  opacity: isFraction,
+  fillcolor: isString,
+  line: { color: isString, width: isNonNegNumber, dash: DASHES },
+  visible: [true, false],
+  name: IGNORED,
+  editable: [false],
+}
+
 export const LAYOUT_SPEC: SpecNode = {
   width: isNonNegNumber,
   height: isNonNegNumber,
@@ -400,6 +441,8 @@ export const LAYOUT_SPEC: SpecNode = {
   hoverdistance: (v: unknown) => Number.isInteger(v) && (v as number) >= -1,
   spikedistance: (v: unknown) => Number.isInteger(v) && (v as number) >= -1,
   title: TITLE_SPEC,
+  // items are checked one by one in `validate`
+  shapes: (v: unknown) => Array.isArray(v),
   dragmode: IGNORED,
   uirevision: IGNORED,
   datarevision: IGNORED,
@@ -456,4 +499,5 @@ export function validate(
     else report(`${type}`, 'trace type')
   })
   walk(layout as Record<string, unknown>, LAYOUT_SPEC, 'layout', report)
+  layout.shapes?.forEach((s, i) => walk(s as Record<string, unknown>, SHAPE_SPEC, `layout.shapes[${i}]`, report))
 }

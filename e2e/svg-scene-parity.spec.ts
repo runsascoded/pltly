@@ -19,6 +19,7 @@
  *   (these survive simplification, and pin down gap splitting / `connectgaps`)
  * - markers: centers from painted `path.point` transforms, radius from their `d`, fill
  * - trace opacity: the `g.trace` style
+ * - shapes: painted `path` `d`, clip rect, styles, and layer
  * - legend: `g.legend` / `g.groups` / `g.traces` translates, `text.legendtext` x/y + lines, symbol
  *   paths (`g.legendlines path` `d` + stroke, `path.scatterpts` translate + radius, the bar square),
  *   `rect.legendtoggle`, `rect.bg`, and `_fullLayout.legend._width` / `_effHeight`
@@ -119,6 +120,7 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   'legend horizontal wrapping': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend grouped horizontal (shadow-multi)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend horizontal top centered': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'shapes: 100% line (path Rides, hbt Jobs)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend entrywidth': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'automargin + legend below (hhvs shape)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'hhvs pct': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },

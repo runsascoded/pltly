@@ -107,6 +107,7 @@ window.svgDomCounts = (name: string) => {
       legendItems: q('.pltly-legend-item'),
       legendSymbols: q('.pltly-legend-symbol > *'),
       title: q('.pltly-title'),
+      shapes: ['below', 'above'].map(l => q(`.pltly-shapes-${l} > path`)),
       order: Array.from(root.querySelectorAll('.pltly-marks > g'), g => Number(g.getAttribute('data-trace'))),
     },
     scene: {
@@ -118,6 +119,7 @@ window.svgDomCounts = (name: string) => {
       legendItems: scene.legend?.items.length ?? 0,
       legendSymbols: scene.legend?.items.reduce((n, i) => n + (i.line ? 1 : 0) + (i.marker ? 1 : 0) + (i.bar ? 1 : 0), 0) ?? 0,
       title: scene.title ? 1 : 0,
+      shapes: [scene.shapes.below.length, scene.shapes.above.length],
       order: marksInOrder(scene).map(m => m.trace),
     },
   }

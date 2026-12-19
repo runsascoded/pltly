@@ -3,7 +3,7 @@ import { concatExtremes, findExtremes, getAutoRange } from './autorange'
 import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
 import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color'
 import { layoutScene, marksInOrder, type Scene } from './scene'
-import { UnsupportedFeatureError, type Datum, type Layout, type Trace } from './schema'
+import { UnsupportedFeatureError, type Datum, type Layout, type ShapeLayout, type Trace } from './schema'
 import type { MeasureText } from './legend'
 
 const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
@@ -247,6 +247,68 @@ describe('date inputs', () => {
       range(new Date(2024, 0, 10), new Date(2024, 0, 20)),
       range(new Date(2024, 0, 10).getTime(), new Date(2024, 0, 20).getTime()),
     ]).toEqual([[utc(0, 10), utc(0, 20)], [utc(0, 10), utc(0, 20)]])
+  })
+})
+
+describe('shapes', () => {
+  // the plot area spans x 50–450, y 50–250 (`LAYOUT`)
+  const xy: Layout = { xaxis: { range: [0, 10] }, yaxis: { range: [0, 5] } }
+  const shapes = (list: ShapeLayout[], layout: Layout = xy) => scene([{ mode: 'lines', x: [0, 10], y: [0, 5] }], { ...layout, shapes: list }).shapes
+
+  it('draws lines and rects at axis and paper positions, with defaults', () => {
+    expect(shapes([
+      { type: 'line', x0: 5, x1: 5, y0: 0, y1: 1, yref: 'paper', line: { color: '#333', width: 1, dash: 'dot' } },
+      { x0: 0, x1: 5, y0: 0, y1: 5 },
+    ])).toEqual({
+      below: [],
+      above: [
+        { i: 0, d: 'M250,250L250,50', fill: 'none', stroke: '#333', strokeWidth: 1, dasharray: '3px,3px', opacity: 1, clip: 'x' },
+        { i: 1, d: 'M50,250H250V50H50Z', fill: 'rgba(0,0,0,0)', stroke: 'var(--pltly-line, #000)', strokeWidth: 2, dasharray: '', opacity: 1, clip: 'xy' },
+      ],
+    })
+  })
+
+  it('orders layers: below (paper-referenced first), then above', () => {
+    const at = { x0: 1, x1: 2, y0: 0, y1: 1 }
+    const { below, above } = shapes([
+      { ...at, layer: 'below' },
+      { ...at },
+      { ...at, layer: 'below', yref: 'paper' },
+      { ...at, layer: 'above', xref: 'paper', yref: 'paper' },
+    ])
+    expect([below, above].map(l => l.map(s => [s.i, s.clip]))).toEqual([[[2, 'x'], [0, 'xy']], [[1, 'xy'], [3, null]]])
+  })
+
+  it('widens autorange on the axes it refers to, padded by half the line', () => {
+    const ranges = (list: ShapeLayout[]) => {
+      const s = scene([{ mode: 'lines', x: [0, 10], y: [1, 5] }], { shapes: list })
+      return [s.xaxis.range, s.yaxis.range]
+    }
+    const [x, y] = ranges([])
+    expect(ranges([{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 20, y1: 20, line: { width: 0 } }])[0]).toEqual(x)
+    expect(ranges([{ type: 'line', yref: 'paper', x0: 20, x1: 20, y0: 0, y1: 1, line: { width: 0 } }])).toEqual([[0, 20], y])
+    expect(ranges([{ type: 'line', yref: 'paper', x0: 20, x1: 20, y0: 0, y1: 1, line: { width: 0 }, visible: false }])).toEqual([x, y])
+  })
+
+  it('on category axes, numbers are positions and names their category', () => {
+    const d = (x0: number | string) => scene([{ type: 'bar', x: ['a', 'b', 'c'], y: [1, 2, 3] }], { shapes: [{ type: 'line', x0, x1: x0, y0: 0, y1: 1, yref: 'paper' }] }).shapes.above[0]?.d
+    expect(d('b')).toEqual(d(1))
+    expect(d('nope')).toEqual(undefined)
+  })
+
+  it('skips a shape without a usable position', () => {
+    expect(shapes([{ type: 'line', x0: 1, x1: 2, y0: 1 }, { x0: 1, x1: null, y0: 0, y1: 1 }])).toEqual({ below: [], above: [] })
+  })
+
+  it('rejects what it cannot draw, naming the shape', () => {
+    const error = (s: object) => {
+      try { shapes([{ x0: 1, x1: 2, y0: 1, y1: 2 }, s as ShapeLayout]) } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }
+    }
+    expect([
+      { type: 'circle' }, { type: 'path', path: 'M0,0' }, { yref: 'y2' }, { xref: 'x domain' }, { xsizemode: 'pixel' }, { label: { text: 'a' } }, { layer: 'between' }, { line: { shape: 'x' } },
+    ].map(error)).toEqual([
+      'layout.shapes[1].type', 'layout.shapes[1].type', 'layout.shapes[1].yref', 'layout.shapes[1].xref', 'layout.shapes[1].xsizemode', 'layout.shapes[1].label', 'layout.shapes[1].layer', 'layout.shapes[1].line.shape',
+    ])
   })
 })
 

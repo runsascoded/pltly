@@ -60,6 +60,7 @@ src/
 │   ├── autorange.ts     # Multi-trace autorange (plotly extremes model)
 │   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve)
 │   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts
+│   ├── shapes.ts        # `layout.shapes`: lines and rects on axis or paper coordinates
 │   ├── color.ts         # Color parse/mix (default grid color, bar opacity)
 │   ├── dash.ts          # line.dash → stroke-dasharray (plotly dashStyle)
 │   ├── schema.ts        # Supported plotly-subset attributes; UnsupportedFeatureError
