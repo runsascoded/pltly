@@ -7,14 +7,12 @@ import { useCallback, useRef, useEffect } from 'react';
  * order via `onReorder` when a drag completes.
  */
 export function useLegendDragReorder(plotRef, traceNames, onReorder) {
-    const listenersRef = useRef([]);
+    const listenersRef = useRef(null);
     const isDraggingRef = useRef(false);
     const styleEl = useRef(null);
     const cleanup = useCallback(() => {
-        for (const { el, handler } of listenersRef.current) {
-            el.removeEventListener('pointerdown', handler);
-        }
-        listenersRef.current = [];
+        listenersRef.current?.abort();
+        listenersRef.current = null;
     }, []);
     useEffect(() => {
         return () => {
@@ -49,48 +47,54 @@ export function useLegendDragReorder(plotRef, traceNames, onReorder) {
             const name = textEl?.textContent?.trim() ?? '';
             legendNames.push(name);
         }
+        const listeners = new AbortController();
+        listenersRef.current = listeners;
+        const { signal } = listeners;
         for (let i = 0; i < legendTraces.length; i++) {
             const traceEl = legendTraces[i];
+            // Must not `preventDefault()`: canceling `pointerdown` suppresses the
+            // `mousedown`/`mouseup` that Plotly's legend toggles listen for, so
+            // clicks would do nothing.
             const onPointerDown = (startEvent) => {
-                startEvent.preventDefault();
-                const startPos = isHorizontal ? startEvent.clientX : startEvent.clientY;
+                if (startEvent.button !== 0)
+                    return;
                 let hasMoved = false;
                 let currentOrder = [...legendNames];
                 const dragIdx = i;
                 // Ghost: SVG clone in an absolutely positioned container
                 const ghost = document.createElement('div');
-                ghost.style.cssText = 'position:fixed;pointer-events:none;opacity:0.7;z-index:10000;';
-                const svgNs = 'http://www.w3.org/2000/svg';
-                const svg = document.createElementNS(svgNs, 'svg');
-                svg.setAttribute('width', String(rects[i].width));
-                svg.setAttribute('height', String(rects[i].height));
-                const clone = traceEl.cloneNode(true);
-                // Reset transform so the clone renders at (0,0) in its own SVG
-                const bbox = traceEl.getBBox?.();
-                if (bbox) {
-                    clone.setAttribute('transform', `translate(${-bbox.x},${-bbox.y})`);
-                }
-                svg.appendChild(clone);
-                ghost.appendChild(svg);
-                document.body.appendChild(ghost);
-                traceEl.style.opacity = '0.3';
                 // Drop indicator
                 const indicator = document.createElement('div');
-                const indicatorSize = isHorizontal ? '2px' : '2px';
-                if (isHorizontal) {
-                    indicator.style.cssText = `position:fixed;width:${indicatorSize};height:${rects[0].height}px;background:#888;pointer-events:none;z-index:10000;`;
-                }
-                else {
-                    indicator.style.cssText = `position:fixed;width:${rects[0].width}px;height:${indicatorSize};background:#888;pointer-events:none;z-index:10000;`;
-                }
-                document.body.appendChild(indicator);
+                const prevOpacity = traceEl.style.opacity;
+                // Deferred until the pointer moves, so a plain click has no visual side effects
+                const startDrag = () => {
+                    hasMoved = true;
+                    isDraggingRef.current = true;
+                    document.body.style.cursor = 'grabbing';
+                    ghost.style.cssText = 'position:fixed;pointer-events:none;opacity:0.7;z-index:10000;';
+                    const svgNs = 'http://www.w3.org/2000/svg';
+                    const svg = document.createElementNS(svgNs, 'svg');
+                    svg.setAttribute('width', String(rects[i].width));
+                    svg.setAttribute('height', String(rects[i].height));
+                    const clone = traceEl.cloneNode(true);
+                    // Reset transform so the clone renders at (0,0) in its own SVG
+                    const bbox = traceEl.getBBox?.();
+                    if (bbox) {
+                        clone.setAttribute('transform', `translate(${-bbox.x},${-bbox.y})`);
+                    }
+                    svg.appendChild(clone);
+                    ghost.appendChild(svg);
+                    document.body.appendChild(ghost);
+                    // Dim original
+                    traceEl.style.opacity = '0.3';
+                    const [width, height] = isHorizontal ? ['2px', `${rects[0].height}px`] : [`${rects[0].width}px`, '2px'];
+                    indicator.style.cssText = `position:fixed;width:${width};height:${height};background:#888;pointer-events:none;z-index:10000;`;
+                    document.body.appendChild(indicator);
+                };
                 const onPointerMove = (e) => {
                     const pos = isHorizontal ? e.clientX : e.clientY;
-                    if (!hasMoved && Math.abs(pos - startPos) > 5) {
-                        hasMoved = true;
-                        isDraggingRef.current = true;
-                        document.body.style.cursor = 'grabbing';
-                    }
+                    if (!hasMoved && Math.hypot(e.clientX - startEvent.clientX, e.clientY - startEvent.clientY) > 5)
+                        startDrag();
                     if (!hasMoved)
                         return;
                     // Position ghost
@@ -129,7 +133,6 @@ export function useLegendDragReorder(plotRef, traceNames, onReorder) {
                             indicator.style.top = `${r.bottom - 1}px`;
                         }
                     }
-                    indicator.style.display = 'block';
                     // Compute new order
                     const newOrder = [...legendNames];
                     const [moved] = newOrder.splice(dragIdx, 1);
@@ -137,14 +140,19 @@ export function useLegendDragReorder(plotRef, traceNames, onReorder) {
                     newOrder.splice(target, 0, moved);
                     currentOrder = newOrder;
                 };
-                const onPointerUp = () => {
+                // `pointercancel` (the browser took the touch over, e.g. to scroll)
+                // ends the gesture without reordering; no `pointerup` follows it.
+                const onPointerEnd = (e) => {
                     document.removeEventListener('pointermove', onPointerMove);
-                    document.removeEventListener('pointerup', onPointerUp);
+                    document.removeEventListener('pointerup', onPointerEnd);
+                    document.removeEventListener('pointercancel', onPointerEnd);
+                    if (!hasMoved)
+                        return;
                     ghost.remove();
                     indicator.remove();
-                    traceEl.style.opacity = '';
+                    traceEl.style.opacity = prevOpacity;
                     document.body.style.cursor = '';
-                    if (hasMoved) {
+                    if (e.type === 'pointerup') {
                         // Check if order actually changed
                         const changed = currentOrder.some((name, idx) => name !== legendNames[idx]);
                         if (changed) {
@@ -159,10 +167,31 @@ export function useLegendDragReorder(plotRef, traceNames, onReorder) {
                     setTimeout(() => { isDraggingRef.current = false; }, 0);
                 };
                 document.addEventListener('pointermove', onPointerMove);
-                document.addEventListener('pointerup', onPointerUp);
+                document.addEventListener('pointerup', onPointerEnd);
+                document.addEventListener('pointercancel', onPointerEnd);
             };
-            traceEl.addEventListener('pointerdown', onPointerDown);
-            listenersRef.current.push({ el: traceEl, handler: onPointerDown });
+            traceEl.addEventListener('pointerdown', onPointerDown, { signal });
+            // Touch: a swipe along the legend reorders, one across it scrolls the
+            // page. The first `touchmove` decides; leaving it uncanceled lets the
+            // browser scroll (and send `pointercancel`). `touch-action` can't do
+            // this: Chrome ignores it on elements inside an `<svg>`.
+            let touchStart = null;
+            let claimed = null;
+            traceEl.addEventListener('touchstart', e => {
+                touchStart = e.touches.length === 1 ? e.touches[0] : null;
+                claimed = null;
+            }, { signal, passive: true });
+            traceEl.addEventListener('touchmove', e => {
+                if (!touchStart)
+                    return;
+                if (claimed === null) {
+                    const dx = Math.abs(e.touches[0].clientX - touchStart.clientX);
+                    const dy = Math.abs(e.touches[0].clientY - touchStart.clientY);
+                    claimed = isHorizontal ? dx > dy : dy > dx;
+                }
+                if (claimed && e.cancelable)
+                    e.preventDefault();
+            }, { signal, passive: false });
         }
     }, [plotRef, traceNames, onReorder, cleanup]);
     return {
