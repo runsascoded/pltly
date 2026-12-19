@@ -97,6 +97,13 @@ function textC(el: SVGTextElement, [tx, ty]: Pt, style: 'css' | 'attr'): HoverTe
   }
 }
 
+/** DOM order isn't compared: plotly keeps a label's element (and its place) from one hover to the next,
+ *  so its order depends on where the pointer was before. */
+function byNameAndPosition(labels: PointLabelC[]): PointLabelC[] {
+  const name = (l: PointLabelC) => l.name?.lines.join() ?? ''
+  return [...labels].sort((a, b) => name(a).localeCompare(name(b)) || a.nums.y - b.nums.y || a.nums.x - b.nums.x)
+}
+
 // ---------------------------------------------------------------------------
 // plotly
 
@@ -173,7 +180,7 @@ export function hoverFromPlotly(gd: any): HoverC {
   const spikes: SpikeC[] = Array.from(layer.querySelectorAll(':scope > .spikeline')).map(el => el.tagName === 'circle'
     ? { kind: 'circle' as const, cx: num(el.getAttribute('cx')), cy: num(el.getAttribute('cy')), r: num(el.getAttribute('r')), fill: normColor(el.getAttribute('fill')) }
     : { kind: 'line' as const, x1: num(el.getAttribute('x1')), y1: num(el.getAttribute('y1')), x2: num(el.getAttribute('x2')), y2: num(el.getAttribute('y2')), stroke: normColor(el.getAttribute('stroke')), width: num(el.getAttribute('stroke-width')), dash: dashNums(el.getAttribute('stroke-dasharray')) })
-  return { labels, common, unified, spikes }
+  return { labels: byNameAndPosition(labels), common, unified, spikes }
 }
 
 // ---------------------------------------------------------------------------
@@ -233,5 +240,5 @@ export function hoverFromSvg(root: Element): HoverC {
   const spikes: SpikeC[] = Array.from(layer.querySelectorAll(':scope > .pltly-spikeline')).map(el => el.tagName === 'circle'
     ? { kind: 'circle' as const, cx: num(el.getAttribute('cx')), cy: num(el.getAttribute('cy')), r: num(el.getAttribute('r')), fill: normColor(el.getAttribute('fill')) }
     : { kind: 'line' as const, x1: num(el.getAttribute('x1')), y1: num(el.getAttribute('y1')), x2: num(el.getAttribute('x2')), y2: num(el.getAttribute('y2')), stroke: normColor(el.getAttribute('stroke')), width: num(el.getAttribute('stroke-width')), dash: dashNums(el.getAttribute('stroke-dasharray')) })
-  return { labels, common, unified, spikes }
+  return { labels: byNameAndPosition(labels), common, unified, spikes }
 }

@@ -101,3 +101,15 @@ export function opacity(c: string | undefined): number {
   const p = parseColor(c)
   return p ? p.a : 1
 }
+
+/** A color string's RGBA; unparseable (named) colors count as black. */
+export function rgbOf(c: string): Rgba {
+  return parseColor(c) ?? { r: 0, g: 0, b: 0, a: 1 }
+}
+
+/** plotly: color/index.ts#contrast (no lighten/darken amounts): white on dark (tinycolor `isDark`:
+ *  perceived brightness < 128), `#444` on light. */
+export function contrast(c: string): string {
+  const { r, g, b } = combine(rgbOf(c))
+  return (r * 299 + g * 587 + b * 114) / 1000 < 128 ? BACKGROUND : DEFAULT_LINE
+}

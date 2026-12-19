@@ -525,8 +525,8 @@ function numFormat(v: number, ax: Resolved, extraPrecision: boolean, hover = fal
 
 const templateFormatCache = new Map<string, (n: number) => string>()
 /**
- * d3-format as `hovertemplate` applies it (`%{y:,.0f}`): plotly `lib#numberFormat` — `adjustFormat`,
- * no U+2212 minus substitution (unlike tick labels).
+ * d3-format as templates apply it (`%{y:,.0f}`): plotly `lib#numberFormat` — `adjustFormat`, and the
+ * minus sign is d3's own: U+2212 in d3-format 3 (the fork, and here), a hyphen in 1.4 (stock 2.x).
  */
 export function templateNumberFormat(format: string): (n: number) => string {
   let f = templateFormatCache.get(format)

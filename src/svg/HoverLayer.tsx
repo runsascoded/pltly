@@ -17,11 +17,9 @@ import type { Trace } from './schema'
 import { defaultMeasureText } from './measure'
 import { hoverChanged, hoverPoints, placedEventPoint, type HoverResult, type PlacedEventPoint } from './hover'
 import { hoverLabels, type HoverText } from './hoverLabels'
+import { TextLines } from './TextLines'
 import { listenHoverDismiss } from '../interaction/hoverDismiss'
 import { movedBeyondTap, pointOf, type Point } from '../interaction/tap'
-
-// plotly: constants/alignment.ts
-const LINE_SPACING = 1.3
 
 /** plotly `plotly_hover` / `plotly_unhover` event data (the fields consumers read). */
 export interface HoverEvent {
@@ -57,9 +55,7 @@ function Text({ t, className }: { t: HoverText, className?: string }) {
   const { x, y, lines, font } = t
   return (
     <text className={className} x={x} y={y} textAnchor={t.anchor} fontFamily={font.family} fontSize={font.size} fill={font.color} style={{ whiteSpace: 'pre' }}>
-      {lines.length === 1
-        ? lines[0]
-        : lines.map((l, i) => <tspan key={i} className="line" x={x} y={y} dy={`${i * LINE_SPACING}em`}>{l}</tspan>)}
+      <TextLines lines={lines} x={x} y={y} />
     </text>
   )
 }

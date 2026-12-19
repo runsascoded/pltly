@@ -404,6 +404,161 @@ function hhvsConfigs(): SvgConfig[] {
   }))
 }
 
+/** Bar labels: every `textposition` × fit case, in the shapes path and crashes use. */
+function barTextConfigs(): SvgConfig[] {
+  const x8 = range(8, i => i + 1)
+  const YEARS = range(8, i => 2016 + i)
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']
+  const stacks = [[120, 95, 60, 20, 4, 1, 0, 30], [40, 60, 12, 80, 30, 2, 50, 5], [15, 3, 70, 10, 44, 25, 9, 61]]
+  return [
+    {
+      name: 'bar text default (auto)',
+      note: "`textposition` defaults to `'auto'`: inside where it fits (as is, shrunk, or turned), else outside",
+      data: [{ type: 'bar', x: x8, y: [50, 40, 30, 20, 10, 4, 1, 0], text: range(8, i => `label ${i}`) }],
+      layout: base(),
+    },
+    {
+      name: 'bar text auto, narrow bars turn',
+      note: '24 narrow bars: tall ones turn their label 90°, short ones go outside',
+      data: [{ type: 'bar', x: range(24, h => h), y: range(24, h => Math.round(300 + 280 * Math.sin((h - 6) / 3.8))), texttemplate: '%{y:,}' }],
+      layout: base(),
+    },
+    {
+      name: 'bar text stacked inside (crashes per-year)',
+      note: "FatalitiesPerYear: `texttemplate`, white, `'inside'`; thin segments shrink or drop their label",
+      data: stacks.map((y, k) => ({ type: 'bar' as const, name: `T${k}`, x: YEARS, y, texttemplate: '%{y:,d}', textfont: { color: '#ffffff' }, textposition: 'inside' as const })),
+      layout: base({ barmode: 'stack' }),
+    },
+    {
+      name: 'bar text stacked inside, upright 9px (crashes CrashPlot)',
+      note: '`textangle: 0`, `textfont.size` 9, contrast color per trace, text arrays with blanks',
+      data: stacks.map((y, k) => ({ type: 'bar' as const, name: `T${k}`, x: YEARS, y, text: y.map(v => v > 9 ? `${v}k` : ''), textposition: 'inside' as const, textangle: 0, textfont: { size: 9, color: ['#111', '#fff', '#eee'][k] } })),
+      layout: base({ barmode: 'stack' }),
+    },
+    {
+      name: 'bar text stacked outside / auto',
+      note: 'stacked: only the outmost bar labels outside; inner ones go inside',
+      data: [
+        { type: 'bar', x: x8, y: stacks[0], text: stacks[0].map(String), textposition: 'outside' },
+        { type: 'bar', x: x8, y: stacks[1], text: stacks[1].map(String), textposition: 'auto' },
+        { type: 'bar', x: x8, y: stacks[2], text: stacks[2].map(v => `n = ${v}`), textposition: 'outside' },
+      ],
+      layout: base({ barmode: 'stack' }),
+    },
+    {
+      name: 'bar text relative, negatives outside',
+      note: 'labels below negative bars',
+      data: [
+        { type: 'bar', x: x8, y: [5, -3, 8, -6, 2, -1, 4, -7], texttemplate: '%{y:+}', textposition: 'outside' },
+        { type: 'bar', x: x8, y: [2, -4, -2, 3, 1, -2, -5, 2], texttemplate: '%{y:+}', textposition: 'outside' },
+      ],
+      layout: base({ barmode: 'relative' }),
+    },
+    {
+      name: 'bar text outside, unconstrained, unclipped (path Hourly)',
+      note: "`constraintext: 'none'`, `cliponaxis: false`, `%{y:.2s}`; the tallest bar's label overflows the plot area",
+      data: [{ type: 'bar', x: range(12, h => h), y: range(12, h => 1200 + 950 * Math.sin(h / 2)), texttemplate: '%{y:.2s}', textposition: 'outside', textangle: 0, constraintext: 'none', cliponaxis: false, textfont: { size: 10 } }],
+      layout: base({ yaxis: { range: [0, 2150] } }),
+    },
+    {
+      name: 'bar text unclipped, some bars out of range',
+      note: "`cliponaxis: false` hides the labels of bars whose position or end is outside the axes' ranges",
+      data: [
+        { type: 'bar', x: x8, y: [5, 12, 7, 3, 9, 11, 2, 6], text: range(8, i => `a${i}`), textposition: 'outside', cliponaxis: false },
+        { type: 'bar', x: x8, y: [4, 6, 13, 8, 1, 7, 5, 3], text: range(8, i => `b${i}`), textposition: 'inside' },
+      ],
+      layout: base({ barmode: 'group', xaxis: { range: [1.8, 7.5] }, yaxis: { range: [0, 10] } }),
+    },
+    {
+      name: 'bar text outside, constrained',
+      note: 'labels wider than their bar shrink to its width',
+      data: [{ type: 'bar', x: x8, y: [5, 12, 7, 3, 9, 11, 2, 6], text: range(8, i => `${'wide '.repeat(1 + i % 4)}label`), textposition: 'outside' }],
+      layout: base(),
+    },
+    {
+      name: 'bar text bold, active trace (crashes by-month)',
+      note: 'FatalitiesByMonth with a trace active: `<b>` labels, `width: 0.25`, `zorder: 100`; the rest plain, with `textangle` etc. but no text',
+      data: range(4, k => ({
+        type: 'bar' as const,
+        name: `'${20 + k}`,
+        x: MONTHS,
+        y: range(6, i => 30 + ((i * 7 + k * 11) % 25)),
+        textangle: 0,
+        constraintext: 'none' as const,
+        cliponaxis: false,
+        ...(k === 1
+          ? { width: 0.25, zorder: 100, text: range(6, i => i === 2 ? '' : `<b>${30 + ((i * 7 + k * 11) % 25)}</b>`), textposition: 'outside' as const, textfont: { color: '#333', size: 14 } }
+          : {}),
+      })),
+      layout: base({ barmode: 'group' }),
+    },
+    {
+      name: 'bar text multi-line + mixed bold',
+      note: '`<br>` and a `<b>` spanning it; inside (contrast color on light and dark bars) and outside',
+      data: [
+        { type: 'bar', x: [1, 2, 3], y: [8, 5, 1], text: ['one<br>two', 'a <b>bold<br>pair</b> z', 'x<br>y<br>z'], marker: { color: ['#222', '#fd6', '#888'] } },
+      ],
+      layout: base(),
+    },
+    {
+      name: 'bar text horizontal',
+      note: "`orientation: 'h'`: inside at the bar's end, outside past it; `%{x}`, `%{y}`, `%{label}`, `%{value}`",
+      data: [
+        { type: 'bar', orientation: 'h', y: ['Ames', 'Bath', 'Cary', 'Dover'], x: [1234, 800, 90, 12], texttemplate: '%{y}: %{x}' },
+        { type: 'bar', orientation: 'h', y: ['Ames', 'Bath', 'Cary', 'Dover'], x: [600, 1500, 300, 40], texttemplate: '%{label} = %{value:.3s}', textposition: 'outside' },
+      ],
+      layout: base({ margin: { l: 80, r: 60, t: 20, b: 40 } }),
+    },
+    {
+      name: 'bar text horizontal stacked',
+      note: 'HarmonizationPage shape with labels',
+      data: stacks.map((x, k) => ({ type: 'bar' as const, orientation: 'h' as const, name: `T${k}`, y: YEARS, x, text: x.map(String), textposition: 'inside' as const })),
+      layout: base({ barmode: 'stack' }),
+    },
+    {
+      name: 'bar text anchors + fixed angle',
+      note: "`insidetextanchor: 'start'` / `'middle'`, `textangle` -90 and 30",
+      data: [
+        { type: 'bar', x: x8, y: range(8, i => 10 + i * 5), text: range(8, i => `s${i * 111}`), insidetextanchor: 'start', textposition: 'inside', textangle: -90 },
+        { type: 'bar', x: x8, y: range(8, i => 50 - i * 5), text: range(8, i => `m${i * 111}`), insidetextanchor: 'middle', textposition: 'inside' },
+        { type: 'bar', x: x8, y: range(8, i => 30 + (i % 3) * 8), text: range(8, i => `t${i}`), textposition: 'outside', textangle: 30 },
+      ],
+      layout: base({ barmode: 'group' }),
+    },
+    {
+      name: 'bar text per-bar font, customdata, dates',
+      note: '`textfont` color/size arrays (crashes highlights one year), `%{customdata[0]}`, `%{x|%b}`, null and zero bars',
+      data: [{
+        type: 'bar',
+        x: ['2023-01-01', '2023-02-01', '2023-03-01', '2023-04-01', '2023-05-01', '2023-06-01'],
+        y: [40, 55, 0, null, 47, 12],
+        customdata: [['a'], ['b'], ['c'], ['d'], ['e'], ['f']],
+        texttemplate: '%{x|%b}: %{customdata[0]}',
+        textposition: 'outside',
+        textfont: { color: ['#c00', '#0a0', '#00c', '#333', '#333', 'rgba(0, 0, 0, 0.4)'], size: [10, 12, 14, 12, 16, 12] },
+      }],
+      layout: base(),
+    },
+    {
+      name: 'bar text, outlined + translucent bars',
+      note: 'contrast color over a translucent fill; outlined zero-size bar',
+      data: [{ type: 'bar', x: [1, 2, 3, 4], y: [5, 0, 3, 4], text: ['five', 'zero', 'three', 'four'], marker: { color: ['rgba(0, 0, 0, 0.2)', '#333', 'rgba(0, 0, 80, 0.8)', '#1f77b4'], line: { color: '#e00', width: 2 } } }],
+      layout: base({ bargap: 0 }),
+    },
+    {
+      name: 'zorder across bars and lines',
+      note: 'a line under the bars (`zorder: -1`), one bar trace above everything',
+      data: [
+        { type: 'bar', name: 'top', x: x8, y: [5, 6, 7, 8, 7, 6, 5, 4], width: 0.3, zorder: 2 },
+        { type: 'bar', name: 'base', x: x8, y: [7, 8, 5, 6, 9, 8, 4, 6] },
+        { type: 'scatter', name: 'under', mode: 'lines', x: x8, y: [4, 5, 6, 5, 4, 5, 6, 5], zorder: -1, line: { width: 6 } },
+        { type: 'scatter', name: 'over', mode: 'lines', x: x8, y: [3, 4, 5, 4, 3, 4, 5, 4], line: { width: 6 } },
+      ],
+      layout: base({ barmode: 'overlay' }),
+    },
+  ]
+}
+
 export const CONFIGS: SvgConfig[] = [
   // --- scatter -------------------------------------------------------------
   {
@@ -705,6 +860,8 @@ export const CONFIGS: SvgConfig[] = [
     ],
     layout: base({ barmode: 'group' }),
   },
+  // --- bar labels, zorder --------------------------------------------------
+  ...barTextConfigs(),
   // --- legend --------------------------------------------------------------
   ...legendConfigs(),
   // --- category axes, tick angles, automargin, titles ----------------------

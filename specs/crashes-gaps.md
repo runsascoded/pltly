@@ -21,19 +21,19 @@ crashes is ready to move its charts onto the SVG backend one at a time, starting
 
 | Feature | Charts | Spec phase |
 |---|---|---|
-| Bar text: `text`, `texttemplate`, `textposition` (`inside`/`outside`/`auto`), `textfont` (incl. per-bar color arrays), `textangle`, `constraintext`, `cliponaxis` | 4 | Phase 1 |
+| ~~Bar text~~ **done 2026-12-19**: `text`, `texttemplate`, `textposition` (`inside`/`outside`/`auto`), `textfont` (incl. per-bar color arrays), `textangle`, `constraintext`, `cliponaxis` | 4 | Phase 1 |
 | `layout.shapes`: `line` and `rect`, `xref: 'x'` + `yref: 'paper'`, `layer: 'below'`, `opacity`, `line.dash` | 4 | Phase 2 |
-| `<b>…</b>` in `hovertemplate` (and in bar `text`) | 4 | unscheduled; a bold `tspan` |
+| ~~`<b>…</b>`~~ **done 2026-12-19**: in `hovertemplate`, bar `text`, and every other text (tick labels, titles, legend) | 4 | unscheduled; a bold `tspan` |
 | `layout.annotations`: `showarrow: false`, `xshift`/`yshift`, `xanchor`/`yanchor`, `font`, `<br>`, `captureevents` | 3 | Phase 2 |
 | `onClickAnnotation` / `onHoverAnnotation` / `onUnhoverAnnotation` | 2 | Phase 2 |
 | `layout.yaxis2` (`overlaying: 'y'`, `side: 'right'`, title, `~s`, `rangemode: 'tozero'`, automargin) + `trace.yaxis: 'y2'` | 2 | Phase 2 |
-| `zorder` (bar and scatter) | 2 | Phase 2 |
+| ~~`zorder`~~ **done 2026-12-19** (bar and scatter; painting and hover order) | 2 | Phase 2 |
 | A legend taller than the plot: `legend.maxheight` in px, drawn past the SVG's bottom (crashes' YTD legend, 26 entries, since `c783e0ad7f`; CSS `overflow: visible` on plotly's `.main-svg`); FBM's right legend may still need scrolling | 2 | unscheduled; today `svg/legend.ts` reports "legend needs scrolling" |
 | Unified hover box pinned to a fixed y (crashes rewrites plotly's `.hoverlayer` transform with a `MutationObserver` to do this) | 1 | unscheduled |
 | `bar.marker.pattern` (hatching for projected values) | 1 | not in `plotly-usage-inventory.md` |
 | `scatter.line.shape: 'hvh'` | 1 | slice-1 "not covered" |
 | `layout.xaxis.domain`, `yaxis.title.standoff`, `scatter.marker.opacity` | 1 each | crashes has substitutes for the first and last |
-| `layout.revision`: add to `IGNORED`, like `datarevision` | 1 | trivial |
+| ~~`layout.revision`~~ **done 2026-12-19**: in `IGNORED`, like `datarevision` | 1 | trivial |
 
 ## 3. Corrections to `plotly-usage-inventory.md`'s crashes section
 

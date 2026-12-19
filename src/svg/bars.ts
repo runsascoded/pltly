@@ -53,6 +53,8 @@ export interface BarDatum {
   b: number
   /** Bar center along the position axis (plotly `di[posLetter]` after `setBarCenterAndWidth`). */
   center: number
+  /** Nothing is stacked beyond this bar (plotly `_outmost`; always, unless stacking). */
+  outmost: boolean
 }
 
 export interface BarTraceResult {
@@ -122,6 +124,7 @@ interface Calc {
   b: number
   hasB: boolean
   w: number
+  outmost: boolean
 }
 
 interface TraceCalc {
@@ -167,6 +170,10 @@ class Sieve {
     return oldValue
   }
 
+  get(position: number, group: number, value: number): number {
+    return this.bins[this.getLabel(position, group, value)] || 0
+  }
+
   getLabel(position: number, group: number, value: number): string {
     const prefix = (value < 0 && this.sepNegVal) ? 'v' : '^'
     const label = this.overlapNoMerge ? position : round(position / this.binWidth)
@@ -193,7 +200,7 @@ export function barCrossTraceCalc(
   const traces: TraceCalc[] = inputs.map(input => {
     const n = min(input.pos.length, input.size.length)
     const cd: Calc[] = []
-    for (let i = 0; i < n; i++) cd.push({ i, p: input.pos[i], s: input.size[i], b: 0, hasB: false, w: 0 })
+    for (let i = 0; i < n; i++) cd.push({ i, p: input.pos[i], s: input.size[i], b: 0, hasB: false, w: 0, outmost: true })
     return { input, cd, t: { barwidth: 0, poffset: 0, offsetindex: 0, bardelta: 0, bargroupwidth: 0 } }
   })
 
@@ -226,7 +233,7 @@ export function barCrossTraceCalc(
     const { poffset } = tr.t
     const bars = tr.cd.map(di => {
       const p0 = di.p! + (Array.isArray(poffset) ? poffset[di.i] : poffset)
-      return { i: di.i, p: di.p, s: di.s, p0, p1: p0 + di.w, s0: di.b, s1: di.b + di.s!, w: di.w, b: di.b, center: p0 + di.w / 2 }
+      return { i: di.i, p: di.p, s: di.s, p0, p1: p0 + di.w, s0: di.b, s1: di.b + di.s!, w: di.w, b: di.b, center: p0 + di.w / 2, outmost: di.outmost }
     })
     return { bars, posExtremes: tr.posExtremes!, sizeExtremes: tr.sizeExtremes!, bardelta: tr.t.bardelta, bargroupwidth: tr.t.bargroupwidth }
   })
@@ -356,6 +363,12 @@ function stackBars(sieve: Sieve, sizeKind: AxisKind): void {
       pts.push(base + value)
     }
     tr.sizeExtremes = findExtremes(pts, { tozero: true, padded: true }, sizeKind)
+  }
+  // plotly: #setGroupPositionsInStackOrRelativeMode
+  for (const tr of sieve.traces) {
+    for (const bar of tr.cd) {
+      bar.outmost = isNum(bar.s) && bar.b + bar.s === sieve.get(bar.p as number, tr.t.offsetindex, bar.s)
+    }
   }
 }
 

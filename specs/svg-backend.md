@@ -173,7 +173,7 @@ Two traps that break exact parity in edge cases if "cleaned up": `Math.log10(100
 
 - **`layoutScene(data, layout, { width, height, strict? }) → Scene`** ([`scene.ts`]): pure layout pass, no DOM/React. `Scene` is plain data: plot area, per-axis range + ticks (value, pixel position, raw label, label anchor point / `text-anchor` / lines), tick-mark / gridline / zeroline / axis-line segments with stroke color + width, axis titles, bar rects (per trace, with fills and outline), scatter polylines (split at gaps) and marker centers/radius/color. Colors are resolved; ones the layout leaves unset are `var(--pltly-*, <plotly default>)` (`THEME_VARS`: paper/plot bg, text, grid, line, zeroline), explicit layout colors win.
 - **`<SvgPlot data layout width? height? strict? />`** ([`SvgPlot.tsx`]) renders a `Scene` 1:1 as plain SVG (also exported: `SceneSvg`). Size: props → `layout.width/height` → container via `ResizeObserver` (height falls back to plotly's 450). Multi-line labels/titles become `<tspan>`s with plotly's `x`/`y`/`dy = i·1.3em` scheme. Marks are clipped to the plot area.
-- **Schema + validation** ([`schema.ts`]): the supported attribute paths are explicit spec trees (`SCATTER_SPEC`, `BAR_SPEC`, `LAYOUT_SPEC`, incl. allowed values). Anything else throws `UnsupportedFeatureError` naming the path (`bar.textposition`, `scatter.line.shape`, `layout.xaxis.type (value "log")`, `heatmap (trace type)`); `strict={false}` warns and ignores. Non-visual attributes consumers already pass (hover, `name`, `legendgroup`, `fixedrange`, `uirevision`, …) are listed as `IGNORED`.
+- **Schema + validation** ([`schema.ts`]): the supported attribute paths are explicit spec trees (`SCATTER_SPEC`, `BAR_SPEC`, `LAYOUT_SPEC`, incl. allowed values). Anything else throws `UnsupportedFeatureError` naming the path (`bar.marker.pattern`, `scatter.line.shape`, `layout.xaxis.type (value "log")`, `heatmap (trace type)`); `strict={false}` warns and ignores. Non-visual attributes consumers already pass (hover, `name`, `legendgroup`, `fixedrange`, `uirevision`, …) are listed as `IGNORED`.
 - **Multi-extent autorange** ([`autorange.ts`]): plotly's extremes model — per-trace `{min, max}` lists of `{val, pad, extrapad}`, collapsed across traces, then the steepest-ratio pair. Covers marker-size `ppad`, bars' implicit `tozero`, stacked/relative extents, several competing traces. The spike's `autoRange` is now a wrapper over it (ticks tests unchanged).
 - **Bar positioning** ([`bars.ts`]): `cross_trace_calc` + `Sieve`, extracted. `computeTicks` gained `minDtick` (plotly's bar-driven forced tick spacing).
 - Feature scope as specified: scatter `lines`/`markers`/`lines+markers` (plus plotly's default mode by point count), `line.color/width/dash`, `marker.color/size` (circles), `null` gaps + `connectgaps`, `visible: false | 'legendonly'`; bars v/h, `barmode` group/stack/overlay/relative, `bargap`, `bargroupgap`, data-unit `width` (scalar/array, ms on date axes), `offset`, `marker.color` scalar/array, `marker.line.color/width`; layout `margin` (plotly defaults otherwise), axes with everything `computeTicks` supports plus grid/zeroline/line/ticks/`tickfont`/`showticklabels`/`title`, axis `color`, `paper_bgcolor`/`plot_bgcolor`, `font`, `colorway`.
@@ -223,7 +223,7 @@ Sizes: `scene.ts` ~640 code lines (of 815), `schema.ts` ~230, `SvgPlot.tsx` ~150
 - **`automargin`** rejected (only `false` accepted); margins are explicit or plotly's defaults.
 - **Axis `type` autodetection** is simplified (all-numeric → linear, all-date-strings → date, else throws as category). Explicit `type` recommended.
 - **Scatter line simplification** isn't reproduced (we keep every point); visually identical within plotly's own tolerance, and the harness compares at the calcdata level for exactly this reason.
-- **Not covered**: `base`, `offsetgroup`/`alignmentgroup`, `barnorm`, bar text, `cornerradius`, `marker.size` arrays (bubbles), marker symbols/lines/opacity, `line.shape`, `fill`, `zorder`, `autorange: 'reversed'`, ticks `inside`, `tickangle`, `yaxis2`, category/log axes, named CSS colors in computations (a default grid color needs hex/rgb/hsl `color` + backgrounds; named colors elsewhere pass through).
+- **Not covered**: `base`, `offsetgroup`/`alignmentgroup`, `barnorm`, `cornerradius`, `marker.size` arrays (bubbles), marker symbols/lines/opacity, `line.shape`, `fill`, `autorange: 'reversed'`, ticks `inside`, `tickangle`, `yaxis2`, category/log axes, named CSS colors in computations (a default grid color needs hex/rgb/hsl `color` + backgrounds; named colors elsewhere pass through).
 - The default grid color is only themeable (a CSS var) when the background is plotly's white; a custom `plot_bgcolor` makes it a concrete mixed color, as plotly computes it.
 - Test files under `src/` are emitted to `dist/` by `tsc` (pre-existing for all subpackages; now also `SvgPlot.test.js`). Vitest now also picks up `*.test.tsx`.
 
@@ -458,7 +458,7 @@ Sizes:
 - **No 50ms hover throttle** (plotly's `HOVERMINTIME`): the SVG backend recomputes per move (µs even at 100k points). Expected to improve.
 - **`onHover` on touch**: a synthetic tap emits none on either backend (plotly's click path). Real devices also send compat mouse events, which emit on both.
 - **Event `fullData`** is a minimal `{ index, name, type }` (enough for `%{fullData.name}`); plotly's full trace isn't reproduced. `xaxis`/`yaxis`/`bbox` aren't provided.
-- **Not modeled**: per-point arrays for `hoverinfo` / `hovertemplate` / `hoverlabel.*`, `hoverlabel.showarrow: false`, `unifiedhovertitle`, `hoversubplots`, `hoveron: 'fills'`, period alignment, error bars, bubble marker sizes (`mrc` per point), `zorder` search order, `legendgrouptitle` rows, pseudo-HTML in hover text other than `<br>` (schema-rejected in templates/text; names pass through unrendered), multi-subplot hover. Named CSS colors in label color math (contrast/combine) are treated as black; hex/rgb/hsl are exact.
+- **Not modeled**: per-point arrays for `hoverinfo` / `hovertemplate` / `hoverlabel.*`, `hoverlabel.showarrow: false`, `unifiedhovertitle`, `hoversubplots`, `hoveron: 'fills'`, period alignment, error bars, bubble marker sizes (`mrc` per point), `legendgrouptitle` rows, pseudo-HTML in hover text other than `<br>` and `<b>` (schema-rejected in templates/text; names pass through unrendered), multi-subplot hover. Named CSS colors in label color math (contrast/combine) are treated as black; hex/rgb/hsl are exact.
 - **`customHover`** works on `<Plot backend="svg">` since 2026-12-19 (it threw when this slice landed). As on the plotly backend, it forces `hovermode: 'x'`, suppresses the native labels, and wires the hook's hover / unhover / click handlers plus outside-touch dismissal. SVG event points carry `xpx` / `ypx`, the point's pixel position relative to the plot (unclamped), which `useCustomHover` uses for `position`: plotly's events carry live axis objects instead. `onClick` (plotly's `plotly_click`) is new on `<SvgPlot>`. [`custom-hover.spec.ts`] compares the hook's state across backends, wired via the prop and by hand via `onHover` / `onUnhover` (crashes' `YtdDeathsPlot`). Review page: `demo/custom-hover.html`.
 - `CLAUDE.md`'s project-structure list doesn't mention `hover.ts` / `hoverLabels.ts` / `HoverLayer.tsx` / `interaction/hoverDismiss.ts` yet.
 
@@ -591,10 +591,24 @@ What a hhvs migration would still hit or should check:
 
 - Outside labels on the default sides only: `side: 'top'/'right'`, `ticklabelposition`, `ticklabelshift`/`standoff`, `ticklabeloverflow`, `ticklabelstep`, `tickson: 'boundaries'`, `title.standoff`, `automargin` strings (`'left+right'` etc.) and `mirror` are all unsupported (schema errors).
 - `categoryorder` other than `'trace'`, `categoryarray`, multicategory: unsupported. Explicit `type: 'category'` over numbers keeps plotly's semantics (categories are the strings).
-- `title.automargin`, `title.subtitle`, and pseudo-HTML in titles beyond `<br>`: unsupported.
+- `title.automargin`, `title.subtitle`, and pseudo-HTML in titles beyond `<br>` and `<b>`: unsupported.
 - Stock 2.35.3 hides overflowing labels with `opacity: 0`, and they then still count toward overlap and automargin (not modeled; the fork's `display: none` is).
 - The keep-90° rule is exercised (`automargin x + auto angle 90`), but no fixture distinguishes it from re-checking.
 
+## crashes features, part 1: bar labels, `<b>`, `zorder`
+
+From [crashes-gaps.md](./crashes-gaps.md): the attributes blocking the most crashes charts.
+
+- **Bar labels** ([`barText.ts`], a port of `traces/bar/plot.ts#appendBarText` and the functions it calls): `text`, `texttemplate`, `textposition`, `textfont` (`size` / `color` per bar too), `textangle`, `constraintext`, `insidetextanchor`, `cliponaxis`. Each label is painted right after its bar, as in plotly, so later bars can cover it. Outside labels don't affect autorange (plotly's don't either), so they can be cut off at the plot's edge unless `cliponaxis: false`.
+- **`cliponaxis: false` on one bar trace** also hides, on every bar trace, the labels of bars whose position or end is outside the axes' ranges (plotly's `_hasClipOnAxisFalse`).
+- **`<b>`** works in all text ([`text.ts`]): bars, hover, tick labels, titles, legend. A `<b>` can span a `<br>`. Bold runs are measured with the bold font.
+- **`zorder`**: paints by ascending `zorder`, and within one, bars before scatters (`marksInOrder`). Hover searches in the same order.
+- **Parity**: 17 scene fixtures in path's and crashes' shapes, 5 hover fixtures. On the fork, every coordinate in the scene fixtures is within 0.05px of plotly's, except one fixture (date axis, per-bar font sizes) at 0.39px. Scene parity also compares paint order now.
+- **Stock 2.35.3 differs**: template numbers print a hyphen for minus there (d3-format 1.4), and U+2212 in the fork (d3-format 3) and here.
+- **Not covered**: `marker.cornerradius`, `uniformtext`, `insidetextfont` / `outsidetextfont`, per-bar `textposition` / `texttemplate`, other pseudo-HTML (`<i>`, `<a>`, `<sup>`, …), HTML entities.
+
 [`axisLabels.ts`]: ../src/svg/axisLabels.ts
+[`barText.ts`]: ../src/svg/barText.ts
+[`text.ts`]: ../src/svg/text.ts
 [`margins.ts`]: ../src/svg/margins.ts
 [`hhvs-fixtures.ts`]: ../demo/src/hhvs-fixtures.ts

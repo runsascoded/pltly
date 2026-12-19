@@ -1,7 +1,11 @@
 // Scene extraction for the scene-parity harness: the same "comparable" structure is built from
 // our `Scene` (`fromScene`) and from a rendered plotly graph div (`fromPlotly`), then compared in
 // `e2e/svg-scene-parity.spec.ts`. Runs in the browser (colors are normalized via computed styles).
-import type { Scene } from '../../src/svg/scene'
+import { marksInOrder, type Scene } from '../../src/svg/scene'
+import type { BarText } from '../../src/svg/barText'
+import { rotateBox } from '../../src/svg/axisLabels'
+import { canvasMeasureText } from '../../src/svg/measure'
+import { textBox } from '../../src/svg/text'
 
 export type Pt = [number, number]
 export interface Seg { x1: number, y1: number, x2: number, y2: number }
@@ -46,8 +50,21 @@ export interface MainTitleC {
   color: string
 }
 
+/** A bar label, as painted: its center, extent and angle, after its transform. */
+export interface BarTextC {
+  lines: string[]
+  x: number
+  y: number
+  width: number
+  height: number
+  angle: number
+  fontSize: number
+  color: string
+}
+
 export interface BarsC {
   opacity: number
+  texts: BarTextC[]
   rects: { x: number, y: number, width: number, height: number, fill: string }[]
   lineWidth: number
   /** Only compared when `lineWidth > 0`. */
@@ -100,6 +117,8 @@ export interface Comparable {
   plotBg: string
   x: AxisC
   y: AxisC
+  /** Trace indices in paint order. */
+  order: number[]
   bars: BarsC[]
   scatters: ScatterC[]
   legend: LegendC | null
@@ -149,6 +168,7 @@ export function fromScene(scene: Scene): Comparable {
       font: a.font ? { size: a.font.size, color: normColor(a.font.color) } : null,
     }
   }
+  const marks = marksInOrder(scene)
   return {
     size: { width: scene.width, height: scene.height },
     plot: scene.plot,
@@ -156,13 +176,15 @@ export function fromScene(scene: Scene): Comparable {
     plotBg: normColor(scene.plotBg),
     x: axis('x'),
     y: axis('y'),
-    bars: scene.bars.map(b => ({
+    order: marks.map(m => m.trace),
+    bars: marks.filter(m => m.kind === 'bar').map(b => ({
       opacity: b.opacity,
+      texts: b.texts.map(barTextC),
       rects: b.rects.map(r => ({ x: r.x, y: r.y, width: r.width, height: r.height, fill: normColor(r.fill) })),
       lineWidth: b.line.width,
       lineColor: b.line.width > 0 ? normColor(b.line.color) : null,
     })),
-    scatters: scene.scatters.map(s => ({
+    scatters: marks.filter(m => m.kind === 'scatter').map(s => ({
       opacity: s.opacity,
       linePoints: s.line ? s.line.segments.flat() : null,
       segmentEnds: s.line ? s.line.segments.map(seg => [seg[0], seg[seg.length - 1]] as [Pt, Pt]) : null,
@@ -210,6 +232,22 @@ export function fromScene(scene: Scene): Comparable {
         hit: i.hit,
       })),
     },
+  }
+}
+
+/** The painted box of a scene bar label: its own box, scaled and rotated about its center. */
+function barTextC(t: BarText): BarTextC {
+  const { width, height } = textBox(t.lines.join('<br>'), t.font, canvasMeasureText)
+  const box = rotateBox({ left: -width / 2, right: width / 2, top: t.cy - height / 2, bottom: t.cy + height / 2 }, { angle: t.angle, cx: t.cx, cy: t.cy })
+  return {
+    lines: t.lines,
+    x: t.x + t.scale * t.cx,
+    y: t.y + t.scale * t.cy,
+    width: t.scale * (box.right - box.left),
+    height: t.scale * (box.bottom - box.top),
+    angle: t.angle,
+    fontSize: t.font.size,
+    color: normColor(t.font.color),
   }
 }
 
@@ -277,9 +315,21 @@ function polyline(d: string): Pt[] {
 
 const BAR_RE = /^M([-\d.e]+),([-\d.e]+)V([-\d.e]+)H([-\d.e]+)V([-\d.e]+)Z$/
 
+/** A `<text>`'s lines, with bold runs as `<b>…</b>` (as `splitLines` gives them). */
 export function lines(text: Element): string[] {
+  const line = (el: Element) => {
+    let out = ''
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const s = walker.currentNode.textContent ?? ''
+      const tspan = walker.currentNode.parentElement?.closest('tspan')
+      const bold = tspan && (tspan.style.fontWeight === 'bold' || tspan.getAttribute('font-weight') === 'bold')
+      out += bold ? `<b>${s}</b>` : s
+    }
+    return out
+  }
   const tspans = text.querySelectorAll('tspan.line')
-  return tspans.length ? Array.from(tspans, t => t.textContent ?? '') : [text.textContent ?? '']
+  return tspans.length ? Array.from(tspans, line) : [line(text)]
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -350,7 +400,9 @@ export function fromPlotly(gd: any): Comparable {
     }
   }
 
-  const bars: BarsC[] = Array.from(root.querySelectorAll('.barlayer .trace.bars')).map(tr => {
+  // one layer per `zorder` and type, in paint order: `barlayer`, `scatterlayer`, `barlayer2`, …
+  const traceEls = Array.from(root.querySelectorAll('g.mlayer:not(.rangeplot)')).flatMap(l => Array.from(l.querySelectorAll('.trace.bars, .trace.scatter')))
+  const bars: BarsC[] = traceEls.filter(el => el.matches('.bars')).map(tr => {
     const paths = Array.from(tr.querySelectorAll('g.point > path')) as SVGPathElement[]
     const rects = paths.flatMap(p => {
       const d = p.getAttribute('d') ?? ''
@@ -370,15 +422,42 @@ export function fromPlotly(gd: any): Comparable {
     })
     const first = paths[0]
     const lineWidth = first ? px(first.style.strokeWidth) : 0
-    return { opacity: opacityOf(tr), rects, lineWidth, lineColor: lineWidth > 0 ? normColor(first.style.stroke) : null }
+    const texts = (Array.from(tr.querySelectorAll('g.point > text')) as SVGTextElement[])
+      .filter(t => t.style.display !== 'none' && t.getAttribute('display') !== 'none')
+      .map(t => {
+        // Chrome rounds the glyph height of scaled text, so measure without the transform, then apply it
+        const m = t.getScreenCTM()!
+        const transform = t.getAttribute('transform') ?? ''
+        t.removeAttribute('transform')
+        const b = t.getBBox()
+        t.setAttribute('transform', transform)
+        const corners = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]
+          .map(([x, y]) => new DOMPoint(x, y).matrixTransform(m))
+        const xs = corners.map(p => p.x)
+        const ys = corners.map(p => p.y)
+        const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+        const rot = /rotate\(\s*([-\d.e]+)/.exec(t.getAttribute('transform') ?? '')
+        return {
+          lines: lines(t),
+          x: (left + right) / 2 - svgRect.left,
+          y: (top + bottom) / 2 - svgRect.top,
+          width: right - left,
+          height: bottom - top,
+          angle: rot ? parseFloat(rot[1]) : 0,
+          fontSize: px(t.style.fontSize),
+          color: fillOf(t),
+        }
+      })
+    return { opacity: opacityOf(tr), texts, rects, lineWidth, lineColor: lineWidth > 0 ? normColor(first.style.stroke) : null }
   })
 
   // calcdata (for line points) by trace index, for the visible scatter traces in draw order
-  const scatterCd = (gd.calcdata as { trace: { type: string, visible: unknown, mode: string } }[][])
+  const scatterCd = (gd.calcdata as { trace: { type: string, visible: unknown, mode: string, zorder?: number } }[][])
     .filter(cd => cd[0].trace.type === 'scatter' && cd[0].trace.visible === true)
+    .sort((a, b) => (a[0].trace.zorder ?? 0) - (b[0].trace.zorder ?? 0))
   const xa = fl.xaxis
   const ya = fl.yaxis
-  const scatters: ScatterC[] = Array.from(root.querySelectorAll('.scatterlayer .trace.scatter')).map((tr, k) => {
+  const scatters: ScatterC[] = traceEls.filter(el => el.matches('.scatter')).map((tr, k) => {
     const trace = scatterCd[k][0].trace
     const hasLines = trace.mode.includes('lines')
     const hasMarkers = trace.mode.includes('markers')
@@ -411,6 +490,8 @@ export function fromPlotly(gd: any): Comparable {
     plotBg: normColor(fl.plot_bgcolor),
     x: axis('x'),
     y: axis('y'),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    order: traceEls.map(el => (el as any).__data__[0].trace.index),
     bars,
     scatters,
     legend: legendFromPlotly(gd),

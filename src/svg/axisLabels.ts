@@ -23,11 +23,11 @@
  */
 import type { MeasureText } from './legend'
 import type { MarginPush } from './margins'
+import { LINE_SPACING, measureLine } from './text'
 
 const { abs, cos, max, min, PI, sin, sqrt } = Math
 
 // plotly: src/constants/alignment.ts
-const LINE_SPACING = 1.3
 const MID_SHIFT = 0.35
 const CAP_SHIFT = 0.7
 /** plotly: plots/cartesian/layout_attributes.ts `autotickangles` default. */
@@ -100,7 +100,7 @@ export function textBox(lines: string[], x: number, y: number, anchor: 'start' |
   let ascent = 0.8 * font.size
   let descent = 0.2 * font.size
   lines.forEach((line, i) => {
-    const m = measure(line, font)
+    const m = measureLine(line, font, measure)
     if (i === 0) {
       ascent = m.ascent ?? ascent
       descent = m.descent ?? descent
@@ -203,7 +203,7 @@ export function placeTickLabels(input: PlaceLabelsInput, measure: MeasureText): 
     const maxLines = max(1, ...labels.map(l => l.lines.length))
     // unrotated widths (a hidden label measures 0: plotly measures its `display: none` clone)
     const lbb: Box[] = labels.map((l, i) => {
-      const w = placed[i].hidden ? 0 : max(...l.lines.map(line => measure(line, font).width))
+      const w = placed[i].hidden ? 0 : max(...l.lines.map(line => measureLine(line, font, measure).width))
       return { top: 0, bottom: 10, left: l.rel - w / 2, right: l.rel + w / 2 + 2 }
     })
     const n = labels.length

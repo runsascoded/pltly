@@ -14,7 +14,7 @@
  */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Layout, Trace } from './schema'
-import { layoutScene, type AxisScene, type MainTitleScene, type Scene, type Segment, type TickLabel } from './scene'
+import { layoutScene, marksInOrder, type AxisScene, type BarMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
 import type { LegendItemScene, LegendScene, MeasureText } from './legend'
 import { applyStyle, fadeTargets, soloVisibility, type StyleFn } from '../interaction/fade'
 import { useActiveTrace } from '../interaction/useActiveTrace'
@@ -22,9 +22,9 @@ import { useHoverTrace } from '../interaction/useHoverTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import type { LegendClickEvent } from '../react/useSoloTrace'
 import { HoverLayer, type HoverEvent } from './HoverLayer'
+import { TextLines } from './TextLines'
+import type { BarText } from './barText'
 
-// plotly: src/constants/alignment.ts
-const LINE_SPACING = 1.3
 /** plotly: plots/layout_attributes.ts default `height` (used when the container has no height). */
 const DEFAULT_HEIGHT = 450
 
@@ -233,9 +233,7 @@ function Label({ label, font }: { label: TickLabel, font: NonNullable<AxisScene[
       fontFamily={font.family}
       transform={rotate ? `rotate(${rotate.angle},${rotate.cx},${rotate.cy})` : undefined}
     >
-      {lines.length === 1
-        ? lines[0]
-        : lines.map((line, i) => <tspan key={i} x={x} y={y} dy={`${i * LINE_SPACING}em`}>{line}</tspan>)}
+      <TextLines lines={lines} x={x} y={y} />
     </text>
   )
 }
@@ -257,12 +255,24 @@ function AxisLayer({ axis }: { axis: AxisScene }) {
           fontFamily={title.font.family}
           transform={title.rotate ? `rotate(${title.rotate},${title.x},${title.y})` : undefined}
         >
-          {title.lines.length === 1
-            ? title.lines[0]
-            : title.lines.map((l, i) => <tspan key={i} x={title.x} y={title.y} dy={`${i * LINE_SPACING}em`}>{l}</tspan>)}
+          <TextLines lines={title.lines} x={title.x} y={title.y} />
         </text>
       )}
     </g>
+  )
+}
+
+function BarLabel({ t }: { t: BarText }) {
+  const { font, lines, x, y, scale, angle, cx, cy } = t
+  const transform = [
+    `translate(${x},${y})`,
+    ...(scale === 1 ? [] : [`scale(${scale})`]),
+    ...(angle ? [`rotate(${angle},${cx},${cy})`] : []),
+  ].join(' ')
+  return (
+    <text className={`pltly-bartext pltly-bartext-${t.position}`} textAnchor="middle" fontSize={font.size} fill={font.color} stroke="none" fontFamily={font.family} transform={transform} style={{ whiteSpace: 'pre' }}>
+      <TextLines lines={lines} x={0} y={0} />
+    </text>
   )
 }
 
@@ -271,9 +281,7 @@ function MainTitle({ title }: { title: MainTitleScene }) {
   const { x, y, dy, anchor, font, lines } = title
   return (
     <text className="pltly-title" x={x} y={y} dy={`${dy}em`} textAnchor={anchor} fontSize={font.size} fill={font.color} fontFamily={font.family} style={{ whiteSpace: 'pre' }}>
-      {lines.length === 1
-        ? lines[0]
-        : lines.map((l, i) => <tspan key={i} x={x} y={y} dy={`${i * LINE_SPACING}em`}>{l}</tspan>)}
+      <TextLines lines={lines} x={x} y={y} />
     </text>
   )
 }
@@ -312,9 +320,7 @@ function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendS
         {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} />}
       </g>
       <text x={text.x} y={text.y} textAnchor="start" fontSize={font.size} fill={font.color} fontFamily={font.family} fontWeight={weight} style={{ whiteSpace: 'pre' }}>
-        {text.lines.length === 1
-          ? text.lines[0]
-          : text.lines.map((l, i) => <tspan key={i} x={text.x} y={text.y} dy={`${i * LINE_SPACING}em`}>{l}</tspan>)}
+        <TextLines lines={text.lines} x={text.x} y={text.y} />
       </text>
       <rect className="pltly-legend-hit" x={hit.x} y={hit.y} width={hit.width} height={hit.height} fill="transparent" pointerEvents="all" style={{ cursor: 'pointer' }} />
     </g>
@@ -349,18 +355,27 @@ function LegendLayer({ legend, opts }: { legend: LegendScene, opts?: LegendRende
 export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, overlay }: { scene: Scene, legend?: LegendRenderOpts, overlay?: ReactNode }) {
   const clipId = `pltly-clip-${useId().replace(/:/g, '')}`
   const { plot, xaxis, yaxis } = scene
-  const marks: ReactNode[] = []
-  for (const bar of scene.bars) {
-    marks.push(
-      <g key={`b${bar.trace}`} className="pltly-bars" data-trace={bar.trace} opacity={bar.opacity === 1 ? undefined : bar.opacity} stroke={bar.line.width ? bar.line.color : undefined} strokeWidth={bar.line.width || undefined}>
-        {bar.rects.map(r => <rect key={r.i} x={r.x} y={r.y} width={r.width} height={r.height} fill={r.fill} />)}
-      </g>,
+  const clip = `url(#${clipId})`
+  const barNode = (bar: BarMark) => {
+    // unclipped labels: clip the bars one by one instead of the trace
+    const rectClip = bar.clipTexts ? undefined : clip
+    const texts = new Map(bar.texts.map(t => [t.i, t]))
+    const drawn = new Set(bar.rects.map(r => r.i))
+    const children = bar.rects.map(r => ({ i: r.i, nodes: [
+      <rect key={r.i} x={r.x} y={r.y} width={r.width} height={r.height} fill={r.fill} clipPath={rectClip} />,
+      texts.has(r.i) && <BarLabel key={`t${r.i}`} t={texts.get(r.i)!} />,
+    ] }))
+    for (const t of bar.texts) if (!drawn.has(t.i)) children.push({ i: t.i, nodes: [<BarLabel key={`t${t.i}`} t={t} />] })
+    return (
+      <g key={`b${bar.trace}`} className="pltly-bars" data-trace={bar.trace} opacity={bar.opacity === 1 ? undefined : bar.opacity} stroke={bar.line.width ? bar.line.color : undefined} strokeWidth={bar.line.width || undefined} clipPath={bar.clipTexts ? clip : undefined}>
+        {children.sort((a, b) => a.i - b.i).flatMap(c => c.nodes)}
+      </g>
     )
   }
-  for (const sc of scene.scatters) {
+  const scatterNode = (sc: ScatterMark) => {
     const { line, markers } = sc
-    marks.push(
-      <g key={`s${sc.trace}`} className="pltly-scatter" data-trace={sc.trace} opacity={sc.opacity === 1 ? undefined : sc.opacity}>
+    return (
+      <g key={`s${sc.trace}`} className="pltly-scatter" data-trace={sc.trace} opacity={sc.opacity === 1 ? undefined : sc.opacity} clipPath={clip}>
         {line && line.segments.map((seg, i) => (
           <polyline
             key={i}
@@ -373,9 +388,10 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, over
           />
         ))}
         {markers && markers.points.map(p => <circle key={p.i} cx={p.x} cy={p.y} r={markers.r} fill={markers.color} />)}
-      </g>,
+      </g>
     )
   }
+  const marks = marksInOrder(scene).map(m => m.kind === 'bar' ? barNode(m) : scatterNode(m))
   const gridLayer = (axis: AxisScene) => axis.grid && (
     <g className={`pltly-${axis.letter}grid`}>
       {axis.grid.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={axis.grid!.color} width={axis.grid!.width} />)}
@@ -404,7 +420,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, over
       {gridLayer(yaxis)}
       {zeroLayer(xaxis)}
       {zeroLayer(yaxis)}
-      <g clipPath={`url(#${clipId})`}>{marks}</g>
+      <g className="pltly-marks">{marks}</g>
       <AxisLayer axis={xaxis} />
       <AxisLayer axis={yaxis} />
       {scene.title && <MainTitle title={scene.title} />}

@@ -32,6 +32,12 @@ const hbarData = [
   { type: 'bar', orientation: 'h', name: 'Raw', y: [1, 2, 3, 4, 5], x: [25, 15, 20, 11, 9], marker: { color: '#ff7f0e' } },
 ]
 
+const zorderData = [
+  { type: 'bar', name: 'Top', x: [1, 2, 3, 4, 5], y: [5, 4, 3, 6, 5], width: 0.5, zorder: 2 },
+  { type: 'bar', name: 'Mid', x: [1, 2, 3, 4, 5], y: [7, 6, 8, 7, 9], width: 0.5 },
+  { type: 'scatter', mode: 'lines+markers', name: 'Line', x: [1, 2, 3, 4, 5], y: [5, 4, 3, 6, 5], zorder: -1 },
+]
+
 export const HOVER_FIXTURES: HoverFixture[] = [
   { id: 'x-unified-lines', title: "'x unified', lines", note: 'unified box: x header, one row per trace', props: { data: lineData, layout: layout({ hovermode: 'x unified' }) } },
   { id: 'x-unified-markers', title: "'x unified', lines+markers", note: 'marker symbols in rows', props: { data: markers(lineData), layout: layout({ hovermode: 'x unified' }) } },
@@ -279,6 +285,45 @@ export const HOVER_FIXTURES: HoverFixture[] = [
       data: [0, 1].map(k => ({ type: 'bar', name: `R${k}`, x: ['Union City', 'West New York', 'Mountain Lakes', 'West Windsor Township', 'Hoboken', 'Upper Saddle River'], y: [3, 5, 2, 6, 4, 7].map(v => v + k) })),
       layout: layout({ hovermode: 'x unified', barmode: 'stack', xaxis: { tickangle: -45, automargin: true } }),
     },
+  },
+  {
+    id: 'bar-text-x-unified',
+    title: "bar labels + bold, 'x unified'",
+    note: "bar `text` also shows in hover labels; `<b>%{y}</b>` in a hovertemplate (crashes' per-year Total)",
+    props: {
+      data: [
+        ...[0, 1].map(k => ({ type: 'bar' as const, name: `B${k}`, x: [1, 2, 3, 4, 5], y: [3, 5, 2, 6, 4].map(v => v + k), text: [0, 1, 2, 3, 4].map(i => `${'abcde'[i]}<br><b>${k}</b>`) })),
+        { type: 'scatter', mode: 'markers', name: 'Total', showlegend: false, x: [1, 2, 3, 4, 5], y: [7, 11, 5, 13, 9], marker: { size: 0 }, hovertemplate: '<b>%{y:.1f}</b><extra>Total</extra>' },
+      ],
+      layout: layout({ hovermode: 'x unified', barmode: 'stack' }),
+    },
+  },
+  {
+    id: 'bar-text-closest',
+    title: "bar labels + bold, 'closest'",
+    note: 'mixed bold / regular runs in a per-point label',
+    props: {
+      data: [{ type: 'bar', name: 'B', x: [1, 2, 3, 4, 5], y: [3, 5, 2, 6, 4], text: [0, 1, 2, 3, 4].map(i => `note ${i}`), hovertemplate: '<b>%{y}</b> crashes<br>%{text}, <b>wide bold run</b><extra></extra>' }],
+      layout: layout({ hovermode: 'closest' }),
+    },
+  },
+  {
+    id: 'zorder-closest',
+    title: "`zorder`, 'closest'",
+    note: 'overlapping bars and lines: the topmost one wins ties',
+    props: { data: zorderData, layout: layout({ hovermode: 'closest', barmode: 'overlay' }) },
+  },
+  {
+    id: 'zorder-x',
+    title: "`zorder`, 'x'",
+    note: 'event points in `zorder` order; labels by position',
+    props: { data: zorderData, layout: layout({ hovermode: 'x', barmode: 'overlay' }) },
+  },
+  {
+    id: 'zorder-x-unified',
+    title: "`zorder`, 'x unified'",
+    note: 'bars and a line under them in one box',
+    props: { data: zorderData, layout: layout({ hovermode: 'x unified', barmode: 'overlay' }) },
   },
   // --- household-vehicles ---
   ...HHVS_VIEWS.map(view => ({

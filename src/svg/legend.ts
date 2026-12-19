@@ -21,6 +21,7 @@
 import { dashStyle } from './dash'
 import type { MarginPush, PlotSize } from './margins'
 import type { Layout, LegendLayout, Trace } from './schema'
+import { LINE_SPACING, measureLine, splitLines } from './text'
 
 const { abs, ceil, max, min, round } = Math
 
@@ -28,14 +29,13 @@ const { abs, ceil, max, min, round } = Math
  *  sizes legend rows from the font size, not measured height.) Hover labels also need the font's
  *  `ascent`/`descent` (an SVG text box spans baseline − ascent to baseline + descent per line);
  *  without them, `0.8·size` / `0.2·size`. */
-export type MeasureText = (text: string, font: { family: string, size: number }) => { width: number, height: number, ascent?: number, descent?: number }
+export type MeasureText = (text: string, font: { family: string, size: number, weight?: 'bold' }) => { width: number, height: number, ascent?: number, descent?: number }
 
 // plotly: components/legend/constants.ts, attributes.ts, style.ts
 const ITEM_GAP = 5
 const ITEM_WIDTH = 30
 const TRACE_GROUP_GAP = 10
 const TITLE_PAD = 2
-const LINE_SPACING = 1.3
 const MAX_LINE_WIDTH = 10
 const MAX_MARKER_LINE_WIDTH = 5
 // plotly: constants/alignment.ts
@@ -235,11 +235,6 @@ export function resolveLegend(
   }
 }
 
-function splitLines(text: string): string[] {
-  return text.split(/<br\s*\/?>/i)
-}
-
-
 export interface LegendLayoutResult {
   scene: LegendScene
   push: MarginPush
@@ -271,7 +266,7 @@ export function layoutLegend(
   // computeTextDimensions
   const rows = L.groups.map(g => g.map(t => {
     const lines = splitLines(t.name)
-    const width = max(0, ...lines.map(l => measure(l, L.font).width))
+    const width = max(0, ...lines.map(l => measureLine(l, L.font, measure).width))
     return { t, lines, width, height: max(lineHeight * lines.length, 16) + 3 }
   }))
   type Row = typeof rows[number][number]

@@ -7,9 +7,6 @@
  * Provenance (tripwire rule; paths in the `runsascoded/plotly.js` fork's `src/`):
  * - `components/fx/hover.ts#getHoverLabelText`: common-label elision, `(x, y)` pairs, text lines,
  *   name truncation (`plainText` + `namelength`), `hovertemplate` + `<extra>` extraction.
- * - `lib/index.ts#templateFormatString` (`hovertemplateString`): `%{key}` lookup in the event data
- *   (nested `a.b[0]`), `%{key:d3format}`, `%{key|d3timeformat}`, the `*Label` fallback for unformatted
- *   keys, `xother`/`yother`, the fork's `hovertemplatefallback` default `'-'`.
  * - `components/fx/hover.ts#createHoverText`: unified box = the legend drawn as a hover (a mock
  *   legend: title = the common x/y label, font/bg/border from `hoverlabel`, `borderwidth` 1,
  *   `tracegroupgap` 7, the main legend's `traceorder`, entries sorted by trace index), its
@@ -28,9 +25,9 @@
  *   `components/legend/constants.ts` (`itemGap` 5, `titlePad` 2), `constants/alignment.ts`
  *   (`LINE_SPACING` 1.3).
  */
-import { formatDateWith, templateNumberFormat, dateToMs } from './ticks'
 import { legendGroups, legendSymbol, type LegendItemScene, type MeasureText } from './legend'
-import { BACKGROUND, DEFAULT_LINE, combine, parseColor, toRgbString, opacity } from './color'
+import { DEFAULT_LINE, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color'
+import { LINE_SPACING, plainText, splitLines, templateString, textBox, type TextBox } from './text'
 import { dashStyle } from './dash'
 import { eventPoint, type HoverAxis, type HoverModel, type HoverPoint, type HoverResult, type SpikePoint } from './hover'
 
@@ -42,7 +39,6 @@ const HOVERTEXTPAD = 3
 const HOVERFONTSIZE = 13
 const HOVERFONT = 'Arial, sans-serif'
 // plotly: constants/alignment.ts, components/legend/constants.ts, legend/attributes.ts
-const LINE_SPACING = 1.3
 const ITEM_GAP = 5
 const TITLE_PAD = 2
 const ITEM_WIDTH = 30
@@ -118,12 +114,6 @@ export interface HoverScene {
 // ---------------------------------------------------------------------------
 // Colors (plotly: components/color/index.ts, tinycolor2)
 
-type Rgb = { r: number, g: number, b: number, a: number }
-
-function rgbOf(c: string): Rgb {
-  return parseColor(c) ?? { r: 0, g: 0, b: 0, a: 1 }
-}
-
 /** `Color.combine` on strings: opaque `front` as-is (normalized), else over `back`. */
 function combineStr(front: string, back: string): string {
   return toRgbString(combine(rgbOf(front), parseColor(back) ?? undefined))
@@ -133,18 +123,6 @@ function combineStr(front: string, back: string): string {
 function addOpacity(c: string, op: number): string {
   const { r, g, b } = rgbOf(c)
   return `rgba(${round(r)}, ${round(g)}, ${round(b)}, ${op})`
-}
-
-/** tinycolor `isDark`: perceived brightness < 128. */
-function isDark(c: Rgb): boolean {
-  return (c.r * 299 + c.g * 587 + c.b * 114) / 1000 < 128
-}
-
-/** `Color.contrast` (no lighten/darken amounts): white on dark, `#444` on light. */
-function contrast(c: string): string {
-  let rgb = rgbOf(c)
-  if (rgb.a !== 1) rgb = combine(rgb, rgbOf(BACKGROUND))
-  return isDark(rgb) ? BACKGROUND : DEFAULT_LINE
 }
 
 /** tinycolor2 `readability` (WCAG contrast ratio). */
@@ -162,125 +140,7 @@ function readability(c1: string, c2: string): number {
 // ---------------------------------------------------------------------------
 // Text
 
-export function splitLines(text: string): string[] {
-  return text.split(/<br\s*\/?>/i)
-}
-
-interface TextBox { width: number, height: number, ascent: number, lines: string[] }
-
-/** SVG text bounding box of `text` (lines at `LINE_SPACING` em), from the injected measurement. */
-function textBox(text: string, font: { family: string, size: number }, measure: MeasureText): TextBox {
-  const lines = splitLines(text)
-  let width = 0
-  let ascent = 0.8 * font.size
-  let descent = 0.2 * font.size
-  lines.forEach((line, i) => {
-    const m = measure(line, font)
-    width = max(width, m.width)
-    if (i === 0 && m.ascent !== undefined && m.descent !== undefined) {
-      ascent = m.ascent
-      descent = m.descent
-    }
-  })
-  return { width, height: (lines.length - 1) * LINE_SPACING * font.size + ascent + descent, ascent, lines }
-}
-
-const TAG = /(<[^<>]*>)/
-const ONE_TAG = /<(\/?)([^ >]*)(\s+(.*))?>/i
-
-/** plotly: lib/svg_text_utils.ts#plainText — truncate to `len` visible chars (tags don't count). */
-export function plainText(str: string, len: number): string {
-  const limit = len !== undefined && len !== -1 ? len : Infinity
-  const allowed = ['br', 'sub', 'sup', 'b', 'i', 'em', 's', 'u']
-  const ellipsis = '...'
-  const parts = str.split(TAG)
-  const out: string[] = []
-  let prevTag = ''
-  let l = 0
-  for (const p of parts) {
-    const m = p.match(ONE_TAG)
-    const tagType = m && m[2].toLowerCase()
-    if (tagType) {
-      if (allowed.includes(tagType)) {
-        out.push(p)
-        prevTag = tagType
-      }
-    } else {
-      const pLen = p.length
-      if (l + pLen < limit) {
-        out.push(p)
-        l += pLen
-      } else if (l < limit) {
-        const pLen2 = limit - l
-        if (prevTag && (prevTag !== 'br' || pLen2 <= ellipsis.length || pLen <= ellipsis.length)) out.pop()
-        out.push(limit > ellipsis.length ? p.slice(0, max(0, pLen2 - ellipsis.length)) + ellipsis : p.slice(0, pLen2))
-        break
-      }
-      prevTag = ''
-    }
-  }
-  return out.join('')
-}
-
-// plotly: lib/index.ts
-const TEMPLATE_STRING_REGEX = /%{([^\s%{}:]*)([:|\|][^}]*)?}/g
-const SIMPLE_PROPERTY_REGEX = /^\w*$/
 const EXTRA_STRING_REGEX = /<extra>([\s\S]*)<\/extra>/
-/** The fork's `hovertemplatefallback` default (stock 2.x has none). */
-const TEMPLATE_FALLBACK = '-'
-
-/** plotly `nestedProperty(obj, 'a.b[0].c').get()` */
-function nestedGet(obj: unknown, path: string): unknown {
-  let cur: unknown = obj
-  for (const part of path.split('.')) {
-    const m = /^([^[\]]*)((?:\[\d+\])*)$/.exec(part)
-    if (!m) return undefined
-    if (m[1]) {
-      if (cur === null || typeof cur !== 'object') return undefined
-      cur = (cur as Record<string, unknown>)[m[1]]
-    }
-    for (const idx of m[2].matchAll(/\[(\d+)\]/g)) {
-      if (!Array.isArray(cur)) return undefined
-      cur = cur[Number(idx[1])]
-    }
-  }
-  return cur
-}
-
-/** plotly: lib/index.ts#templateFormatString, as `hovertemplateString` calls it. */
-export function hovertemplateString(template: string, data: Record<string, unknown>, labels: Record<string, unknown>): string {
-  return template.replace(TEMPLATE_STRING_REGEX, (match: string, key: string, format: string | undefined) => {
-    const isOther = ['xother', 'yother'].includes(key)
-    const isSpaceOther = ['_xother', '_yother'].includes(key)
-    const isSpaceOtherSpace = ['_xother_', '_yother_'].includes(key)
-    const isOtherSpace = ['xother_', 'yother_'].includes(key)
-    const hasOther = isOther || isSpaceOther || isOtherSpace || isSpaceOtherSpace
-    if (isSpaceOther || isSpaceOtherSpace) key = key.substring(1)
-    if (isOtherSpace || isSpaceOtherSpace) key = key.substring(0, key.length - 1)
-    let value: unknown
-    if (hasOther) {
-      if (labels[key] === undefined) return ''
-      value = labels[key]
-    } else if (Object.prototype.hasOwnProperty.call(data, key)) {
-      value = data[key]
-    } else if (!SIMPLE_PROPERTY_REGEX.test(key)) {
-      value = nestedGet(data, key)
-    }
-    if (value === undefined) return TEMPLATE_FALLBACK
-    if (format) {
-      if (format[0] === ':' && value !== '') value = templateNumberFormat(format.slice(1))(value as number)
-      if (format[0] === '|') value = formatDateWith(typeof value === 'number' ? value : dateToMs(String(value)), format.slice(1))
-    } else if (Object.prototype.hasOwnProperty.call(labels, key + 'Label')) {
-      value = labels[key + 'Label']
-    }
-    if (hasOther) {
-      value = '(' + value + ')'
-      if (isSpaceOther || isSpaceOtherSpace) value = ' ' + value
-      if (isOtherSpace || isSpaceOtherSpace) value = value + ' '
-    }
-    return String(value)
-  })
-}
 
 /**
  * plotly: fx/hover.ts#getHoverLabelText. `removeIfEmpty` is plotly's `g` argument (per-point
@@ -310,7 +170,7 @@ export function labelTexts(d: HoverPoint, showCommonLabel: boolean, mode: string
       labels[h0 + 'otherLabel'] = label(h0)
     }
     const ev = eventPoint(d) as unknown as Record<string, unknown>
-    text = hovertemplateString(d.hovertemplate, ev, labels)
+    text = templateString(d.hovertemplate, ev, labels)
     text = text.replace(EXTRA_STRING_REGEX, (_, extra: string) => {
       name = plainText(extra, d.nameLength)
       return ''

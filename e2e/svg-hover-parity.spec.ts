@@ -127,10 +127,12 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   ...Object.fromEntries([
     'x-unified-lines', 'x-unified-markers', 'x-unified-bars-group', 'y-unified-hbars', 'x-unified-relative-line', 'date-x-unified',
     'template-y-fmt', 'template-date', 'tickformat-pct', 'skip-shadows', 'legend-grouped', 'legend-fade', 'legend-hide', 'gaps',
-    'category-hbars-y-unified',
+    'category-hbars-y-unified', 'zorder-x-unified',
   ].map(id => [id, { paths: BG, reason: STOCK_UNIFIED_BG }])),
   ...Object.fromEntries(['x-unified-bars-stack', 'y-unified-hbars-stack', 'date-monthly-bars', 'category-x-unified-stack', 'category-rotated-automargin']
     .map(id => [id, { paths: BG_AND_ORDER, reason: `${STOCK_UNIFIED_BG}; ${STOCK_UNIFIED_ORDER}` }])),
+  // rows of different heights, so the order moves everything in them
+  'bar-text-x-unified': { paths: /^hover\.unified\.(bg\.fill$|items\[)/, reason: `${STOCK_UNIFIED_BG}; ${STOCK_UNIFIED_ORDER}` },
 }
 
 let plotlyVersion: string

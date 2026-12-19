@@ -8,7 +8,11 @@
  *   (`ax._offset + ax.l2p`), drawn label anchors/lines (`g.<ax>tick text` transform + x/y + tspans),
  *   tick marks / gridlines / zeroline (painted `path` `d` + transform), axis line (`path.<ax>lines-above`),
  *   title position, colors + widths from computed styles
+ * - paint order: trace indices over plotly's `g.mlayer`s (one per `zorder` and trace type)
  * - bars: rects parsed from painted `g.point > path` `d`s (blank `M0,0Z` bars skipped), fill, outline
+ * - bar labels: lines (bold runs marked), painted box (untransformed `getBBox` through the element's
+ *   matrix), angle,
+ *   font size, color
  * - scatter lines: every valid point from plotly's calcdata + `c2p` (the painted `path.js-line` is
  *   *simplified* by plotly — near-collinear points within ~0.75px are dropped — so it can't give the
  *   full point list), plus per-segment first/last points parsed from the painted `path.js-line` `d`s
@@ -30,7 +34,7 @@
  *   width. The observed max legend deviation is reported separately. Legend entry order, names,
  *   symbol kinds, colors, stroke widths, radii, opacities and font sizes are exact.
  * - TEXT_SLOP = 1px, on Linux only: added to the above for coordinates that follow from text
- *   measurement (label boxes, axis titles, and everything in `automargin` cases, whose rounded
+ *   measurement (label boxes, bar labels, axis titles, and everything in `automargin` cases, whose rounded
  *   margins move the plot area). In CI's Playwright image these come out up to 1.002px apart; on
  *   macOS the tolerances above suffice.
  *
@@ -47,12 +51,13 @@ const TEXT_PX_TOL = 1
 const TEXT_SLOP = process.platform === 'linux' ? 1 : 0
 
 /** Paths whose numbers must match exactly (everything else numeric is a pixel coordinate). */
-const EXACT_PATH = /(^|\.)(range|tickValues|size|lineWidth|markerR|dash|fontSize|opacity|symbolOpacity|strokeWidth|angle)(\[|\.|$)|\.(tickMarks|grid|zeroline|line)\.width$|\.font\.size$|\.marker\.r$/
+const EXACT_PATH = /(^|\.)(range|tickValues|size|lineWidth|markerR|dash|fontSize|opacity|symbolOpacity|strokeWidth|angle|order)(\[|\.|$)|\.(tickMarks|grid|zeroline|line)\.width$|\.font\.size$|\.marker\.r$/
 const isLegend = (path: string) => path.startsWith('legend.')
 /** Tick label bounding boxes: rotated text boxes from text measurement (canvas `measureText` vs
  *  plotly's `getBoundingClientRect`). */
 const isTextBox = (path: string) => /\.labels\[\d+\]\.box\./.test(path)
 const isTitle = (path: string) => /^[xy]\.title\./.test(path)
+const isBarText = (path: string) => /^bars\[\d+\]\.texts\[/.test(path)
 const isAutomargin = ({ layout }: SvgConfig) => !!(layout.xaxis?.automargin || layout.yaxis?.automargin)
 
 interface Diff { path: string, ours: unknown, plotly: unknown }
@@ -70,7 +75,7 @@ function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[
       if (legend) dev.legend = Math.max(dev.legend, d)
       else if (text) dev.text = Math.max(dev.text, d)
       else dev.max = Math.max(dev.max, d)
-      const slop = text || automargin || isTitle(path) ? TEXT_SLOP : 0
+      const slop = text || automargin || isTitle(path) || isBarText(path) ? TEXT_SLOP : 0
       if (!(d <= (legend ? LEGEND_PX_TOL : text ? TEXT_PX_TOL : PX_TOL) + slop)) out.push({ path, ours, plotly })
     }
     return
@@ -103,8 +108,10 @@ const EXPECTED_DIFFS: Record<string, { paths: RegExp, reason: string }> = {
  */
 const STOCK_MIN_DTICK = 'stock 2.35.3 only forces a min dtick for bars in group mode; the fork (3.3.1) also does in stack/relative mode (`cross_trace_calc.ts#setOffsetAndWidth`), which `pltly/svg` follows'
 const STOCK_TOGGLE = 'stock 2.35.3 pads horizontal legend toggle (hit) rects by `itemGap / 2`; the fork (3.3.1) by `itemGap` (`legend/draw.ts#computeLegendDimensions`), which `pltly/svg` follows'
+const STOCK_MINUS = 'stock 2.35.3 formats template numbers with d3-format 1.4 (hyphen minus); the fork (3.3.1) with d3-format 3 (U+2212, wider, so labels can also turn or move), which `pltly/svg` follows'
 const STOCK_HIT_WIDTH = /^legend\.items\[\d+\]\.hit\.width$/
 const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = {
+  'bar text relative, negatives outside': { paths: /^bars\[\d+\]\.texts\[/, reason: STOCK_MINUS },
   'bar horizontal stacked': { paths: /^y\.(tickValues|tickLabels|tickPos|labels|grid)\b/, reason: STOCK_MIN_DTICK },
   'bar stacked weekly date (min-dtick)': { paths: /^x\.(tickValues|tickLabels|tickPos|labels|grid|tickMarks)\b/, reason: STOCK_MIN_DTICK },
   'legend stacked bars (default reversed)': { paths: /^x\.(tickValues|tickLabels|tickPos|labels|grid|tickMarks)\b/, reason: STOCK_MIN_DTICK },

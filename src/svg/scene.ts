@@ -33,13 +33,14 @@ import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type PlotSize } from './margins'
 import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleScoot, type Box, type LabelRotation } from './axisLabels'
 import { defaultMeasureText } from './measure'
-import { computeTicksWithState, dateToMs, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
+import { splitLines } from './text'
+import { barText, hasBarText, type BarText } from './barText'
+import { computeTicksWithState, dateToMs, hoverLabelText, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
 import type { HoverAxis, HoverBarTrace, HoverMode, HoverModel, HoverScatterTrace, HoverTrace, SpikeSettings, TraceHoverLabel } from './hover'
 
 const { abs, ceil, floor, max, min, round } = Math
 
 // plotly: src/constants/alignment.ts
-const LINE_SPACING = 1.3
 const MID_SHIFT = 0.35
 const CAP_SHIFT = 0.7
 
@@ -137,9 +138,15 @@ export interface BarMark {
   /** Index into `data`. */
   trace: number
   rects: BarRect[]
+  /** Labels, by `i` (a zero-size bar can have an outside label without a rect). Each is drawn right
+   *  after its bar, so later bars can cover it. */
+  texts: BarText[]
+  /** `cliponaxis`: whether the labels are clipped to the plot area (the bars always are). */
+  clipTexts: boolean
   line: Stroke
   /** Trace `opacity` (plotly applies it to the trace group). */
   opacity: number
+  zorder: number
 }
 
 export interface ScatterMark {
@@ -150,6 +157,7 @@ export interface ScatterMark {
   markers: { points: { i: number, x: number, y: number }[], r: number, color: string } | null
   /** Trace `opacity` (plotly applies it to the trace group). */
   opacity: number
+  zorder: number
 }
 
 export interface Scene {
@@ -162,7 +170,7 @@ export interface Scene {
   font: { family: string, size: number, color: string }
   xaxis: AxisScene
   yaxis: AxisScene
-  /** Draw order: all bars (plotly's bar layer), then scatter traces. */
+  /** Painted in `marksInOrder`. */
   bars: BarMark[]
   scatters: ScatterMark[]
   /** `null` when plotly wouldn't draw a legend. */
@@ -299,10 +307,6 @@ function crispRound(lineWidth: number | undefined, dflt: number): number {
   if (!lineWidth || !isNum(lineWidth)) return dflt
   if (lineWidth < 1) return 1
   return round(lineWidth)
-}
-
-function splitLines(text: string): string[] {
-  return text.split(/<br\s*\/?>/i)
 }
 
 // ---------------------------------------------------------------------------
@@ -646,12 +650,15 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const xaxis = xAxis.scene
   const yaxis = yAxis.scene
 
+  // plotly: `_hasClipOnAxisFalse` — labels of out-of-range bars are hidden on every bar trace
+  const hideOutside = data.some((t, i) => t.type === 'bar' && resolved[i].visible && t.cliponaxis === false && t.textposition !== 'none')
+  const textArgs = { font, measure, hideOutside, xFormat: xAxis.tickState, yFormat: yAxis.tickState }
   const barMarks: BarMark[] = []
   const scatterMarks: ScatterMark[] = []
   for (const t of resolved) {
     if (!t.visible) continue
-    if (t.kind === 'bar') barMarks.push(barMark(t, barResults.get(t.index)!, X, Y, barOpts))
-    else scatterMarks.push(scatterMark(t, X, Y))
+    if (t.kind === 'bar') barMarks.push(barMark(t, data[t.index] as BarTrace, barResults.get(t.index)!, X, Y, barOpts, textArgs))
+    else scatterMarks.push(scatterMark(t, data[t.index].zorder ?? 0, X, Y))
   }
 
   const hover = hoverModel({
@@ -1090,18 +1097,37 @@ function tick0Of(forceTick0: number, type: AxisType): number {
  * plotly: bar/plot.ts — bars are snapped to whole pixels: `roundWithLine` when translucent or
  * outlined, else `expandToVisible` (thin bars grow to ≥1px). Rounding only applies with zero gaps.
  */
-function barMark(t: ResolvedBar, calc: ReturnType<typeof barCrossTraceCalc>[number], X: Mapped, Y: Mapped, opts: { gap: number, groupgap: number }): BarMark {
+/** The marks in paint order: by `zorder`, and within one, bars then scatters. */
+export function marksInOrder(scene: Pick<Scene, 'bars' | 'scatters'>): (BarMark | ScatterMark)[] {
+  return [...scene.bars, ...scene.scatters].sort((a, b) => a.zorder - b.zorder)
+}
+
+function barMark(
+  t: ResolvedBar,
+  input: BarTrace,
+  calc: ReturnType<typeof barCrossTraceCalc>[number],
+  X: Mapped,
+  Y: Mapped,
+  opts: { gap: number, groupgap: number },
+  textArgs: { font: Scene['font'], measure: MeasureText, hideOutside: boolean, xFormat: TickState, yFormat: TickState },
+): BarMark {
   const isH = t.orientation === 'h'
   const [P, S] = isH ? [Y, X] : [X, Y]
   const lw = t.lineWidth
   const rects: BarRect[] = []
+  const texts: BarText[] = []
+  const labeled = hasBarText(input)
+  const format = (A: Mapped, state: TickState, v: number | undefined) => isNum(v) ? hoverLabelText(state, v, A.ax.input.hoverformat) : ''
+  const inRange = ({ range: [a, b] }: Mapped, v: number) => min(a, b) <= v && v <= max(a, b)
   for (const di of calc.bars) {
     const fill = Array.isArray(t.color) ? t.color[di.i] : t.color
     const p0 = P.l2p(di.p0), p1 = P.l2p(di.p1)
-    const s0 = S.l2p(di.s0), s1 = S.l2p(di.s1)
-    if (![p0, p1, s0, s1].every(isNum)) continue
-    // empty bars (zero size) are blank unless outlined
-    if (s1 - s0 === 0 && !lw) continue
+    const s0 = S.l2p(di.s0)
+    let s1 = S.l2p(di.s1)
+    if (![p0, p1, s0].every(isNum)) continue
+    // missing and zero-size bars are blank (unless outlined, for zeros)
+    const isBlank = !isNum(s1) || (s1 === s0 && !lw)
+    if (isBlank) s1 = s0
     const roundWithLine = (v: number) => {
       const offset = round2((lw / 2) % 1)
       return opts.gap === 0 && opts.groupgap === 0 ? round2(round(v) - offset) : v
@@ -1118,6 +1144,24 @@ function barMark(t: ResolvedBar, calc: ReturnType<typeof barCrossTraceCalc>[numb
     x1 = fixpx(x1, x0, isH)
     y0 = fixpx(y0, y1, !isH)
     y1 = fixpx(y1, y0, !isH)
+    if (labeled && !(textArgs.hideOutside && !(inRange(P, di.center) && inRange(S, di.s1)))) {
+      const text = barText(input, {
+        i: di.i,
+        box: { x0: X.offset + x0, x1: X.offset + x1, y0: Y.offset + y0, y1: Y.offset + y1 },
+        isHorizontal: isH,
+        isBlank,
+        outmost: di.outmost,
+        barColor: fill,
+        labels: () => ({
+          pos: isH ? format(Y, textArgs.yFormat, di.p) : format(X, textArgs.xFormat, di.p),
+          size: isH ? format(X, textArgs.xFormat, di.s) : format(Y, textArgs.yFormat, di.s),
+        }),
+        pos: di.p,
+        size: di.s,
+      }, textArgs.font, textArgs.measure)
+      if (text) texts.push(text)
+    }
+    if (isBlank) continue
     rects.push({
       i: di.i,
       x: X.offset + min(x0, x1),
@@ -1127,7 +1171,16 @@ function barMark(t: ResolvedBar, calc: ReturnType<typeof barCrossTraceCalc>[numb
       fill,
     })
   }
-  return { kind: 'bar', trace: t.index, rects, line: { color: t.lineColor, width: lw }, opacity: t.opacity }
+  return {
+    kind: 'bar',
+    trace: t.index,
+    rects,
+    texts,
+    clipTexts: input.cliponaxis !== false,
+    line: { color: t.lineColor, width: lw },
+    opacity: t.opacity,
+    zorder: input.zorder ?? 0,
+  }
 }
 
 /**
@@ -1135,7 +1188,7 @@ function barMark(t: ResolvedBar, calc: ReturnType<typeof barCrossTraceCalc>[numb
  * (plotly additionally simplifies near-collinear points and clusters same-pixel points; we keep every
  * point, which renders identically within the simplification tolerance.)
  */
-function scatterMark(t: ResolvedScatter, X: Mapped, Y: Mapped): ScatterMark {
+function scatterMark(t: ResolvedScatter, zorder: number, X: Mapped, Y: Mapped): ScatterMark {
   const n = min(t.x.length, t.y.length)
   const valid = (i: number) => isNum(t.x[i]) && isNum(t.y[i])
   let line: ScatterMark['line'] = null
@@ -1160,7 +1213,7 @@ function scatterMark(t: ResolvedScatter, X: Mapped, Y: Mapped): ScatterMark {
     }
     markers = { points, r: t.markerSize / 2, color: t.markerColor }
   }
-  return { kind: 'scatter', trace: t.index, line, markers, opacity: t.opacity }
+  return { kind: 'scatter', trace: t.index, line, markers, opacity: t.opacity, zorder }
 }
 
 
@@ -1301,7 +1354,9 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
   const extents = { v: extentsFor('v'), h: extentsFor('h') }
 
   const traces: HoverTrace[] = []
-  for (const r of resolved) {
+  // plotly: fx/hover.ts searches (and labels) traces in `zorder` order
+  const zorder = (r: Resolved) => data[r.index].zorder ?? 0
+  for (const r of [...resolved].sort((a, b) => zorder(a) - zorder(b))) {
     if (!r.visible) continue
     const t = data[r.index]
     if (t.hoverinfo === 'skip') continue
@@ -1313,7 +1368,7 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
       hoverinfo: t.hoverinfo ?? (data.length === 1 ? 'x+y+z+text' : 'all'),
       hovertemplate: t.hovertemplate,
       hovertext: t.hovertext,
-      text: t.type === 'bar' ? undefined : (t as ScatterTrace).text,
+      text: t.text,
       customdata: t.customdata,
       hoverlabel: {
         bgcolor: thl.bgcolor ?? hoverlabel.bgcolor,

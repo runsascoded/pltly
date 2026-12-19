@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { concatExtremes, findExtremes, getAutoRange } from './autorange'
 import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
 import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color'
-import { layoutScene, type Scene } from './scene'
+import { layoutScene, marksInOrder, type Scene } from './scene'
 import { UnsupportedFeatureError, type Layout, type Trace } from './schema'
 import type { MeasureText } from './legend'
 
@@ -223,12 +223,44 @@ describe('layoutScene: category axes, tick angles, automargin, title', () => {
   })
 })
 
+describe('bar labels, zorder', () => {
+  it('stacked: only the top bar of each stack labels outside', () => {
+    const s = scene([
+      { type: 'bar', x: [1, 2], y: [5, 5], text: 'a', textposition: 'outside' },
+      { type: 'bar', x: [1, 2], y: [5, null], text: 'b', textposition: 'outside' },
+    ], { barmode: 'stack' })
+    expect(s.bars.map(b => b.texts.map(t => [t.i, t.lines[0], t.position]))).toEqual([
+      [[0, 'a', 'inside'], [1, 'a', 'outside']],
+      [[0, 'b', 'outside']],
+    ])
+  })
+
+  it('`cliponaxis: false` on any bar trace hides labels of out-of-range bars on all of them', () => {
+    const labels = (cliponaxis: boolean) => scene([
+      { type: 'bar', x: [1, 2, 3], y: [5, 12, 5], text: 'a', textposition: 'outside', cliponaxis },
+      { type: 'bar', x: [1, 2, 3], y: [12, 5, 5], text: 'b', textposition: 'outside' },
+    ], { yaxis: { range: [0, 10] } }).bars.map(b => [b.clipTexts, b.texts.map(t => t.i)])
+    expect(labels(false)).toEqual([[false, [0, 2]], [true, [1, 2]]])
+    expect(labels(true)).toEqual([[true, [0, 1, 2]], [true, [0, 1, 2]]])
+  })
+
+  it('`marksInOrder`: by `zorder`, then bars before scatters', () => {
+    const s = scene([
+      { x: [1, 2], y: [1, 2] },
+      { type: 'bar', x: [1, 2], y: [1, 2], zorder: 1 },
+      { type: 'bar', x: [1, 2], y: [1, 2] },
+      { x: [1, 2], y: [1, 2], zorder: -1 },
+    ])
+    expect(marksInOrder(s).map(m => m.trace)).toEqual([3, 2, 0, 1])
+  })
+})
+
 describe('unsupported attributes', () => {
   const msg = (fn: () => unknown) => {
     try { fn() } catch (e) { return `${(e as Error).name}: ${(e as Error).message}` }
     return 'no error'
   }
-  const bad: Trace[] = [{ type: 'bar', x: [1], y: [1], textposition: 'outside' } as Trace]
+  const bad: Trace[] = [{ type: 'bar', x: [1], y: [1], marker: { pattern: { shape: '/' } } } as Trace]
 
   it('throw, naming the attribute', () => {
     expect([
@@ -239,16 +271,16 @@ describe('unsupported attributes', () => {
       msg(() => scene([{ x: [1], y: [1] }], { showlegend: true, legend: { title: { text: 'T' } } as unknown as Layout['legend'] })),
       msg(() => scene([{ x: ['a'], y: [1] }], { xaxis: { categoryorder: 'category ascending' } as unknown as Layout['xaxis'] })),
       msg(() => scene([{ x: [1], y: [1] }], { title: { text: 'T', automargin: true } as unknown as Layout['title'] })),
-      msg(() => scene([{ x: [1], y: [1] }], { title: { text: '<b>T</b>' } })),
+      msg(() => scene([{ x: [1], y: [1] }], { title: { text: '<i>T</i>' } })),
     ]).toEqual([
-      'UnsupportedFeatureError: bar.textposition',
+      'UnsupportedFeatureError: bar.marker.pattern',
       'UnsupportedFeatureError: scatter.line.shape',
       'UnsupportedFeatureError: layout.xaxis.type (value "log")',
       'UnsupportedFeatureError: heatmap (trace type)',
       'UnsupportedFeatureError: layout.legend.title',
       'UnsupportedFeatureError: layout.xaxis.categoryorder (value "category ascending")',
       'UnsupportedFeatureError: layout.title.automargin (value true)',
-      'UnsupportedFeatureError: layout.title.text (value "<b>T</b>")',
+      'UnsupportedFeatureError: layout.title.text (value "<i>T</i>")',
     ])
     expect(() => scene(bad)).toThrow(UnsupportedFeatureError)
   })
@@ -256,7 +288,7 @@ describe('unsupported attributes', () => {
   it('warn instead with `strict: false`', () => {
     const warnings: string[] = []
     const s = layoutScene(bad, LAYOUT, { width: 500, height: 300, strict: false, warn: w => warnings.push(w), measureText })
-    expect(warnings).toEqual(['pltly/svg: ignoring unsupported bar.textposition'])
+    expect(warnings).toEqual(['pltly/svg: ignoring unsupported bar.marker.pattern'])
     expect(s.bars[0].rects.length).toBe(1)
   })
 })

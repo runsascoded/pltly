@@ -4,13 +4,13 @@
  * Inputs are the `data` / `layout` objects consumers already build for plotly (see
  * `specs/svg-backend.md` "API / migration posture"). Every attribute path the renderer understands is
  * listed explicitly below; anything else throws `UnsupportedFeatureError` naming the attribute (e.g.
- * `bar.textposition`), so each chart's migration surfaces its own gaps. `strict: false` downgrades
+ * `bar.marker.pattern`), so each chart's migration surfaces its own gaps. `strict: false` downgrades
  * those to `console.warn` (the attribute is then ignored).
  *
  * Attributes marked `IGNORED` are accepted but have no effect (legend bookkeeping, interaction
  * flags, revision keys); they're listed so a consumer's existing figure passes validation. Hover
  * attributes are validated like the rest: `hovermode` (not `'y'`), `hoverinfo` flags,
- * `hovertemplate` / `hovertext` / scatter `text` (only `<br>` and `<extra>` markup), `hoverlabel`,
+ * `hovertemplate` / `hovertext` / scatter `text` (only `<br>`, `<b>` and `<extra>` markup), `hoverlabel`,
  * axis `hoverformat` and spikes.
  */
 import type { AxisValue, ExponentFormat, TickMode } from './ticks'
@@ -48,10 +48,12 @@ interface TraceBase {
   opacity?: number
   /** `'all'`, `'none'`, `'skip'`, or `+`-joined `x`/`y`/`z`/`text`/`name`. */
   hoverinfo?: string
-  /** `%{x}`, `%{y:,.0f}`, `%{x|%b %Y}`, `%{customdata[0]}`, `%{fullData.name}`, `<br>`, `<extra>…</extra>`. */
+  /** `%{x}`, `%{y:,.0f}`, `%{x|%b %Y}`, `%{customdata[0]}`, `%{fullData.name}`, `<br>`, `<b>`, `<extra>…</extra>`. */
   hovertemplate?: string
   hovertext?: Datum | Datum[]
   customdata?: unknown[]
+  /** Draw order: higher on top, across trace types (within one: bars, then scatters). */
+  zorder?: number
   hoverlabel?: HoverLabel
   xhoverformat?: string
   yhoverformat?: string
@@ -75,6 +77,21 @@ export interface BarTrace extends TraceBase {
   width?: number | number[]
   offset?: number | number[]
   marker?: { color?: string | string[], line?: { color?: string, width?: number } }
+  /** Bar labels (also shown on hover, as in plotly). `<br>` and `<b>` markup. */
+  text?: Datum | Datum[]
+  /** Label template, over `text`: `%{y:.2s}`, `%{x}`, `%{text}`, `%{customdata[0]}`, `%{value}`, `%{label}`. */
+  texttemplate?: string
+  /** Default `'auto'`: inside if it fits (turned or shrunk if need be), else outside. */
+  textposition?: 'inside' | 'outside' | 'auto' | 'none'
+  /** Default color: inside, white or `#444` by contrast with the bar; outside, `layout.font.color`. */
+  textfont?: { size?: number | number[], color?: string | string[], family?: string }
+  /** Degrees, or `'auto'` (default): inside labels turn 90° if that fits better. */
+  textangle?: number | 'auto'
+  /** Which labels shrink to fit their bar (default `'both'`). */
+  constraintext?: 'inside' | 'outside' | 'both' | 'none'
+  insidetextanchor?: 'end' | 'middle' | 'start'
+  /** `false`: labels may overflow the plot area. */
+  cliponaxis?: boolean
 }
 
 export type Trace = ScatterTrace | BarTrace
@@ -151,7 +168,7 @@ export interface LegendLayout {
 
 /** `layout.title` (container- or paper-referenced; `automargin` isn't supported). */
 export interface TitleLayout {
-  /** `<br>` for line breaks (other pseudo-HTML isn't supported). */
+  /** `<br>` and `<b>` (other pseudo-HTML isn't supported). */
   text?: string
   font?: { size?: number, color?: string, family?: string }
   x?: number
@@ -200,14 +217,16 @@ const isString = (v: unknown) => typeof v === 'string'
 const isScalar = (v: unknown) => v === null || v === undefined || typeof v === 'number' || typeof v === 'string'
 const isDataArray = (v: unknown) => Array.isArray(v) && v.every(isScalar)
 const isNumOrNumArray = (v: unknown) => isNumber(v) || (Array.isArray(v) && v.every(x => x === null || isNumber(x)))
+const isStringOrStringArray = (v: unknown) => isString(v) || (Array.isArray(v) && v.every(isString))
 const isFont = { size: isNonNegNumber, color: isString, family: isString }
+const isAngle = (v: unknown) => isNumber(v)
 const HOVERINFO_FLAGS = ['x', 'y', 'z', 'text', 'name']
 const isHoverinfo = (v: unknown) => isString(v) && (['all', 'none', 'skip'].includes(v as string) || (v as string).split('+').every(f => HOVERINFO_FLAGS.includes(f)))
-/** Pseudo-HTML the hover text renders: line breaks, and `<extra>` (the secondary label). */
+/** Pseudo-HTML that renders: line breaks and bold, and in hovertemplates `<extra>` (the secondary label). */
 const HOVER_TAGS = /<(\/?)([a-z]+)[^>]*>/gi
-const isHovertemplate = (v: unknown) => isString(v) && [...(v as string).matchAll(HOVER_TAGS)].every(m => /^(br|extra)$/i.test(m[2]))
+const isHovertemplate = (v: unknown) => isString(v) && [...(v as string).matchAll(HOVER_TAGS)].every(m => /^(br|b|extra)$/i.test(m[2]))
 const isHoverText = (v: unknown) => (isScalar(v) && (typeof v !== 'string' || isPlainHoverText(v))) || (Array.isArray(v) && v.every(x => isScalar(x) && (typeof x !== 'string' || isPlainHoverText(x))))
-const isPlainHoverText = (v: string) => [...v.matchAll(HOVER_TAGS)].every(m => /^br$/i.test(m[2]))
+const isPlainHoverText = (v: string) => [...v.matchAll(HOVER_TAGS)].every(m => /^(br|b)$/i.test(m[2]))
 const isSpikemode = (v: unknown) => isString(v) && (v as string).split('+').every(f => ['toaxis', 'across', 'marker'].includes(f))
 const DASHES = ['solid', 'dot', 'dash', 'longdash', 'dashdot', 'longdashdot']
 const HOVERLABEL_SPEC = {
@@ -235,6 +254,7 @@ const TRACE_COMMON: SpecNode = {
   xhoverformat: isString,
   yhoverformat: isString,
   customdata: (v: unknown) => Array.isArray(v),
+  zorder: (v: unknown) => Number.isInteger(v),
   meta: IGNORED,
   uid: IGNORED,
 }
@@ -246,7 +266,7 @@ export const SCATTER_SPEC: SpecNode = {
   line: { color: isString, width: isNonNegNumber, dash: DASHES },
   marker: { color: isString, size: isNonNegNumber },
   connectgaps: [true, false],
-  // hover-only without a `text` mode (bars draw `text`, which isn't supported)
+  // hover-only without a `text` mode
   text: isHoverText,
 }
 
@@ -257,12 +277,19 @@ export const BAR_SPEC: SpecNode = {
   width: isNumOrNumArray,
   offset: isNumOrNumArray,
   marker: {
-    color: (v: unknown) => isString(v) || (Array.isArray(v) && v.every(isString)),
+    color: isStringOrStringArray,
     line: { color: isString, width: isNonNegNumber },
   },
+  text: isHoverText,
+  texttemplate: (v: unknown) => isString(v) && isPlainHoverText(v as string),
+  textposition: ['inside', 'outside', 'auto', 'none'],
+  textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString },
+  textangle: (v: unknown) => v === 'auto' || isAngle(v),
+  constraintext: ['inside', 'outside', 'both', 'none'],
+  insidetextanchor: ['end', 'middle', 'start'],
+  cliponaxis: [true, false],
 }
 
-const isAngle = (v: unknown) => isNumber(v)
 const AXIS_SPEC: SpecNode = {
   type: ['linear', 'date', 'category'],
   categoryorder: ['trace'],
@@ -373,6 +400,7 @@ export const LAYOUT_SPEC: SpecNode = {
   dragmode: IGNORED,
   uirevision: IGNORED,
   datarevision: IGNORED,
+  revision: IGNORED,
 }
 
 /** Special-cased values: the path is supported, but not with this value/shape. */
