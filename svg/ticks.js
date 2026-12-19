@@ -1,0 +1,709 @@
+/**
+ * Axis tick generation for the SVG backend: a plotly-subset axis config → tick values + labels.
+ *
+ * Pure (no DOM, no `gd`). Output is intended to equal plotly's `ax._vals` (values + label text) for
+ * the same config; see `e2e/svg-tick-parity.spec.ts`.
+ *
+ * Provenance (the svg-backend spec's "tripwire rule"): every algorithm below names its source.
+ * - d3 modules: `d3-format` (numeric `tickformat`), `d3-time-format` (`utcFormat`: date labels +
+ *   date→string).
+ * - plotly.js extractions, cited as `plotly: <file>#<function>`. Paths refer to the
+ *   `runsascoded/plotly.js` fork (`src/**.ts`); line numbers are from stock plotly.js 2.35.3's `.js`
+ *   (what the parity harness renders against), whose function bodies the fork's TS port mirrors.
+ *
+ * Category axes: values are category indices; labels are the category names (`formatCategory`), and
+ * auto ticks step by whole categories, thinned to fit `length / bigFont(tickfont.size)` labels
+ * (`prepTicks` / `autoTicks` category branches), never outside the category list (`tickFirst` /
+ * `calcTicks`).
+ *
+ * Date values are plotly "timezone-naive" milliseconds: the wall-clock components of a date string
+ * are read as if UTC (`Date.UTC(...)`), and all formatting uses d3's `utc*` variants, so output
+ * never depends on the host's timezone (cf. `specs/done/date-ticks-tz-mismatch.md`).
+ */
+import { format as d3Format } from 'd3-format';
+import { utcFormat } from 'd3-time-format';
+import { findExtremes, getAutoRange } from './autorange';
+const { abs, ceil, floor, log, max, min, pow, round, LN10 } = Math;
+// plotly: src/constants/numerical.ts
+const ONEAVGYEAR = 31557600000;
+const ONEAVGMONTH = 2629800000;
+const ONEWEEK = 604800000;
+const ONEDAY = 86400000;
+const ONEHOUR = 3600000;
+const ONEMIN = 60000;
+const ONESEC = 1000;
+const MINUS_SIGN = '\u2212';
+// plotly: src/lib/dates.ts#dateTick0 — '2000-01-01' (Saturday), '2000-01-02' (Sunday), +1 day (Monday)
+const DATE_TICK0 = Date.UTC(2000, 0, 1);
+const DATE_TICK0_SUNDAY = Date.UTC(2000, 0, 2);
+const DATE_TICK0_MONDAY = Date.UTC(2000, 0, 3);
+// plotly: src/locale-en.ts (`format.year` / `month` / `dayMonth` / `dayMonthYear`)
+const EXTRA_FORMAT = { year: '%Y', month: '%b %Y', dayMonth: '%b %-d', dayMonthYear: '%b %-d, %Y' };
+const SEPARATORS = '.,';
+const SIPREFIXES = ['f', 'p', 'n', 'μ', 'm', '', 'k', 'M', 'G', 'T'];
+// ---------------------------------------------------------------------------
+// Value conversion
+/**
+ * Date string → timezone-naive ms. Regex from plotly: src/lib/dates.ts `DATETIME_REGEXP` /
+ * `dateTime2ms` (:21, :140), gregorian only, 4-digit years only. Like plotly, a trailing TZ suffix
+ * is matched but ignored.
+ */
+const DATETIME_REGEXP = /^\s*(-?\d\d\d\d)(-(\d?\d)(-(\d?\d)([ Tt]([01]?\d|2[0-3])(:([0-5]\d)(:([0-5]\d(\.\d+)?))?(Z|z|[+\-]\d\d(:?\d\d)?)?)?)?)?)?\s*$/;
+export function dateToMs(s) {
+    const m = DATETIME_REGEXP.exec(s);
+    if (!m)
+        throw new Error(`pltly/svg: unparseable date ${JSON.stringify(s)}`);
+    const y = +m[1];
+    const mo = m[3] ? +m[3] - 1 : 0;
+    const d = m[5] ? +m[5] : 1;
+    const H = m[7] ? +m[7] : 0;
+    const M = m[9] ? +m[9] : 0;
+    const S = m[11] ? +m[11] : 0;
+    const date = new Date(Date.UTC(2000, mo, d, H, M));
+    date.setUTCFullYear(y);
+    if (date.getUTCMonth() !== mo || date.getUTCDate() !== d) {
+        throw new Error(`pltly/svg: invalid date ${JSON.stringify(s)}`);
+    }
+    return date.getTime() + S * ONESEC;
+}
+function toLinear(v, type, categories) {
+    if (type === 'date' && typeof v === 'string')
+        return dateToMs(v);
+    if (type === 'category' && typeof v === 'string') {
+        // plotly: set_convert.ts `getRangePosition` / `d2l_noadd` — a category name → its index
+        const i = (categories ?? []).indexOf(v);
+        if (i < 0)
+            throw new Error(`pltly/svg: unknown category ${JSON.stringify(v)}`);
+        return i;
+    }
+    const n = Number(v);
+    if (!isFinite(n))
+        throw new Error(`pltly/svg: non-numeric axis value ${JSON.stringify(v)}`);
+    return n;
+}
+function lpad(val, digits) {
+    return String(val + pow(10, digits)).substr(1);
+}
+/** plotly: src/lib/dates.ts#includeTime (:323) */
+function includeTime(dateStr, h, m, s, msec10) {
+    if (h || m || s || msec10) {
+        dateStr += ' ' + lpad(h, 2) + ':' + lpad(m, 2);
+        if (s || msec10) {
+            dateStr += ':' + lpad(s, 2);
+            if (msec10) {
+                let digits = 4;
+                while (msec10 % 10 === 0) {
+                    digits -= 1;
+                    msec10 /= 10;
+                }
+                dateStr += '.' + lpad(msec10, digits);
+            }
+        }
+    }
+    return dateStr;
+}
+const fmtYMD = utcFormat('%Y-%m-%d');
+/** ms → shortest plotly date string. plotly: src/lib/dates.ts#ms2DateTime (:251), `r = 0`, gregorian. */
+export function msToDate(ms) {
+    const msecTenths = floor(mod(ms + 0.05, 1) * 10);
+    const d = new Date(round(ms - msecTenths / 10));
+    return includeTime(fmtYMD(d), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds() * 10 + msecTenths);
+}
+/** plotly: src/lib/mod.ts#mod */
+function mod(v, d) {
+    const out = v % d;
+    return out < 0 ? out + d : out;
+}
+// ---------------------------------------------------------------------------
+// Autorange
+/**
+ * Range for a single `[min, max]` extent: `getAutoRange` (see `autorange.ts`) over one min + one max
+ * extreme with pad = `padded ? 5% of length : 0` (`makePadFn`'s `extrappad`).
+ */
+export function autoRange(extent, length, padded = true, rangemode = 'normal') {
+    return getAutoRange(findExtremes(extent, { padded }, 'linear'), length, rangemode);
+}
+// ---------------------------------------------------------------------------
+// Tick spacing (plotly: src/plots/cartesian/axes.ts)
+const roundBase10 = [2, 5, 10];
+const roundBase24 = [1, 2, 3, 6, 12];
+const roundBase60 = [1, 2, 5, 10, 15, 30];
+const roundDays = [1, 2, 3, 7, 14];
+/**
+ * Smallest element of sorted `arr` strictly greater than `val` (else the last element).
+ * plotly: src/lib/search.ts#roundUp (:105), non-reversed.
+ */
+function roundUp(val, arr) {
+    let low = 0;
+    let high = arr.length - 1;
+    let c = 0;
+    while (low < high && c++ < 100) {
+        const mid = floor((low + high) / 2);
+        if (arr[mid] <= val)
+            low = mid + 1;
+        else
+            high = mid;
+    }
+    return arr[low];
+}
+/** plotly: axes.ts#roundDTick (:1383) */
+function roundDTick(roughDTick, base, roundingSet) {
+    return base * roundUp(roughDTick / base, roundingSet);
+}
+/**
+ * NB: `log(x) / LN10`, not `Math.log10`: they disagree at exact powers of 10
+ * (`log(1000) / LN10 === 2.9999999999999996`), and plotly uses the former.
+ */
+function log10p(x) {
+    return log(x) / LN10;
+}
+/**
+ * "Nice" dtick + tick0 from a rough spacing. plotly: axes.ts#autoTicks (:1403-1508), linear + date
+ * branches (log / category / angular omitted).
+ */
+function autoTicks(type, roughDTick, tickformat) {
+    const getBase = (v) => pow(v, floor(log10p(roughDTick)));
+    if (type === 'date') {
+        const roughX2 = 2 * roughDTick;
+        if (roughX2 > ONEAVGYEAR) {
+            roughDTick /= ONEAVGYEAR;
+            return { dtick: 'M' + 12 * roundDTick(roughDTick, getBase(10), roundBase10), tick0: DATE_TICK0 };
+        }
+        if (roughX2 > ONEAVGMONTH) {
+            roughDTick /= ONEAVGMONTH;
+            return { dtick: 'M' + roundDTick(roughDTick, 1, roundBase24), tick0: DATE_TICK0 };
+        }
+        if (roughX2 > ONEDAY) {
+            // Week-ish ticks land on Sundays (Mondays if the format shows ISO/Monday-based weeks)
+            const tick0 = tickformat && /%[uVW]/.test(tickformat) ? DATE_TICK0_MONDAY : DATE_TICK0_SUNDAY;
+            return { dtick: roundDTick(roughDTick, ONEDAY, roundDays), tick0 };
+        }
+        let dtick;
+        if (roughX2 > ONEHOUR)
+            dtick = roundDTick(roughDTick, ONEHOUR, roundBase24);
+        else if (roughX2 > ONEMIN)
+            dtick = roundDTick(roughDTick, ONEMIN, roundBase60);
+        else if (roughX2 > ONESEC)
+            dtick = roundDTick(roughDTick, ONESEC, roundBase60);
+        else
+            dtick = roundDTick(roughDTick, getBase(10), roundBase10);
+        return { dtick, tick0: DATE_TICK0 };
+    }
+    // plotly: axes.ts#autoTicks category branch — whole-category steps, at least 1
+    if (type === 'category')
+        return { dtick: ceil(max(roughDTick, 1)), tick0: 0 };
+    const dtick = roundDTick(roughDTick, getBase(10), roundBase10);
+    return { dtick: dtick === 0 ? 1 : dtick, tick0: 0 };
+}
+function isSIFormat(f) {
+    return f === 'SI' || f === 'B';
+}
+function beyondSI(exponent) {
+    return exponent > 14 || exponent < -15;
+}
+/**
+ * Label precision for a given dtick. plotly: axes.ts#autoTickRound (:1510-1570).
+ * `tick0` is only consulted for date axes (a non-canonical tick0 forces more date precision).
+ */
+function autoTickRound(type, dtick, tick0, range, exponentformat, minexponent) {
+    if (type === 'category')
+        return { tickround: null, tickexponent: 0 };
+    if (type === 'date') {
+        const tick0str = msToDate(tick0).replace(/(^-|i)/g, '');
+        const tick0len = tick0str.length;
+        let tickround;
+        if (typeof dtick === 'string') {
+            if (tick0len > 10 || tick0str.substr(5) !== '01-01')
+                tickround = 'd';
+            else
+                tickround = (+dtick.substr(1) % 12 === 0) ? 'y' : 'm';
+        }
+        else if ((dtick >= ONEDAY && tick0len <= 10) || dtick >= ONEDAY * 15)
+            tickround = 'd';
+        else if ((dtick >= ONEMIN && tick0len <= 16) || dtick >= ONEHOUR)
+            tickround = 'M';
+        else if ((dtick >= ONESEC && tick0len <= 19) || dtick >= ONEMIN)
+            tickround = 'S';
+        else {
+            const tick1len = msToDate(tick0 + dtick).replace(/^-/, '').length;
+            tickround = max(tick0len, tick1len) - 20;
+            if (tickround < 0)
+                tickround = 4;
+        }
+        return { tickround, tickexponent: 0 };
+    }
+    const d = Number(dtick);
+    const tickround = 2 - floor(log10p(d) + 0.01);
+    const maxend = max(abs(range[0]), abs(range[1]));
+    const rangeexp = floor(log10p(maxend) + 0.01);
+    let tickexponent = 0;
+    if (abs(rangeexp) > minexponent) {
+        tickexponent = isSIFormat(exponentformat) && !beyondSI(rangeexp)
+            ? 3 * round((rangeexp - 1) / 3)
+            : rangeexp;
+    }
+    return { tickround, tickexponent };
+}
+/**
+ * Float-drift-resistant `x + delta`. plotly: src/lib/increment.ts (verbatim), kept so tick values
+ * are bit-identical to plotly's, not merely close.
+ */
+function increment(x, delta) {
+    if (!delta)
+        return x;
+    const scale = 1 / abs(delta);
+    let newX = scale > 1 ? (scale * x + scale * delta) / scale : x + delta;
+    const lenX1 = String(newX).length;
+    if (lenX1 > 16) {
+        const lenDt = String(delta).length;
+        const lenX0 = String(x).length;
+        if (lenX1 >= lenX0 + lenDt) {
+            const s = newX.toPrecision(12);
+            if (s.indexOf('e+') === -1)
+                newX = +s;
+        }
+    }
+    return newX;
+}
+const THREEDAYS = 3 * ONEDAY;
+/**
+ * Shift by whole months, keeping month-ends on month-ends (1/31 → 2/29 → 3/31) via plotly's
+ * shift-3-days-then-set-month trick. plotly: src/lib/dates.ts#incrementMonth (:514), gregorian.
+ * (d3-time's `utcMonth.offset` is plain `setUTCMonth`: 1/31 + 1 month → 3/2.)
+ */
+function incrementMonth(ms, dMonth) {
+    const timeMs = mod(ms, ONEDAY);
+    ms = round(ms - timeMs);
+    const y = new Date(ms + THREEDAYS);
+    return y.setUTCMonth(y.getUTCMonth() + dMonth) + timeMs - THREEDAYS;
+}
+function monthsOf(dtick) {
+    return Number(dtick.substr(1));
+}
+/** Step one tick. plotly: axes.ts#tickIncrement (:1577), numeric + `'M<n>'` branches. */
+function tickIncrement(x, dtick, axrev) {
+    const sign = axrev ? -1 : 1;
+    if (typeof dtick === 'number')
+        return increment(x, sign * dtick);
+    return incrementMonth(x, sign * monthsOf(dtick));
+}
+/** plotly: axes.ts#expandRange (:84) — pad by 1e-4 of the span so edge ticks survive rounding. */
+function expandRange([r0, r1]) {
+    const delta = (r1 - r0) * 0.0001;
+    return [r0 - delta, r1 + delta];
+}
+/**
+ * First tick at or inside `r0` (the expanded range start, in axis direction).
+ * plotly: axes.ts#tickFirst (:1608-1655), numeric + `'M<n>'` branches (the latter walks from tick0
+ * in growing month jumps until two steps straddle `r0`).
+ */
+function tickFirst(r0, dtick, tick0, axrev) {
+    if (typeof dtick === 'number') {
+        const sRound = axrev ? floor : ceil;
+        return sRound((r0 - tick0) / dtick) * dtick + tick0;
+    }
+    const dtNum = monthsOf(dtick);
+    let t0 = tick0;
+    for (let cnt = 0; cnt < 10; cnt++) {
+        const t1 = tickIncrement(t0, dtick, axrev);
+        if ((t1 - r0) * (t0 - r0) <= 0)
+            return axrev ? min(t0, t1) : max(t0, t1);
+        const mult = (r0 - (t0 + t1) / 2) / (t1 - t0);
+        const newDTick = 'M' + (abs(round(mult)) || 1) * dtNum;
+        t0 = tickIncrement(t0, newDTick, mult < 0 ? !axrev : axrev);
+    }
+    throw new Error('pltly/svg: tickFirst did not converge');
+}
+// ---------------------------------------------------------------------------
+// Label formatting
+/** plotly: src/lib/index.ts#adjustFormat (:15) — auto-`~` so e.g. `.1f`-less formats trim zeros. */
+function adjustFormat(formatStr) {
+    if (!formatStr || /^\d[.]\df/.test(formatStr) || /[.]\d%/.test(formatStr))
+        return formatStr;
+    if (formatStr === '0.f')
+        return '~f';
+    if (/^\d%/.test(formatStr))
+        return '~%';
+    if (/^\ds/.test(formatStr))
+        return '~s';
+    if (!(/^[~,.0$]/.test(formatStr)) && /[&fps]/.test(formatStr))
+        return '~' + formatStr;
+    return formatStr;
+}
+const numFormatCache = new Map();
+/** d3-format, with plotly's `adjustFormat` + `−` (U+2212) minus (axes.ts#numFormat :2090). */
+function d3NumFormat(tickformat) {
+    let f = numFormatCache.get(tickformat);
+    if (!f) {
+        const fmt = d3Format(adjustFormat(tickformat));
+        f = (n) => fmt(n).replace(/-/g, MINUS_SIGN);
+        numFormatCache.set(tickformat, f);
+    }
+    return f;
+}
+/** plotly: src/lib/index.ts#numSeparate (:1018), default `'.,'` separators. */
+function numSeparate(value, separatethousands) {
+    const thousandsRe = /(\d+)(\d{3})/;
+    const x = value.split('.');
+    let x1 = x[0];
+    const x2 = x.length > 1 ? SEPARATORS.charAt(0) + x[1] : '';
+    if (x.length > 1 || x1.length > 4 || separatethousands) {
+        while (thousandsRe.test(x1))
+            x1 = x1.replace(thousandsRe, '$1' + SEPARATORS.charAt(1) + '$2');
+    }
+    return x1 + x2;
+}
+/**
+ * Default (no `tickformat`) numeric label. plotly: axes.ts#numFormat (:2067-2165), minus `'power'`
+ * exponentformat and `showexponent` variants (all exponents shown, plotly's default).
+ * `extraPrecision` is plotly's `hover` rounding path, which array-mode ticks without `ticktext` also
+ * take; `hover` (hover labels proper) also prefers `hoverformat` and never hides the exponent.
+ */
+function numFormat(v, ax, extraPrecision, hover = false, hoverformat) {
+    const tickformat = (hover && hoverformat) || ax.tickformat;
+    if (tickformat)
+        return d3NumFormat(tickformat)(v);
+    let isNeg = v < 0;
+    let tickRound = ax.tickround;
+    let exponent = ax.tickexponent;
+    const exponentFormat = ax.exponentformat;
+    // plotly axes.ts#formatLinear (:1963): with `showexponent: 'all'`, zero never gets an exponent
+    // (hover labels never hide it: `hideexp = 'never'`)
+    const hideExp = !hover && abs(v / Number(ax.dtick)) < 1e-6;
+    if (extraPrecision) {
+        const ah = autoTickRound('linear', abs(v) || 1, 0, [0, v || 1], exponentFormat, ax.minexponent);
+        tickRound = (Number(ah.tickround) || 0) + 4;
+        exponent = ah.tickexponent;
+    }
+    const e = pow(10, -tickRound) / 2;
+    if (exponentFormat === 'none')
+        exponent = 0;
+    let x = abs(v);
+    let s;
+    if (x < e) {
+        s = '0';
+        isNeg = false;
+    }
+    else {
+        x += e;
+        if (exponent) {
+            x *= pow(10, -exponent);
+            tickRound += exponent;
+        }
+        if (tickRound === 0)
+            s = String(floor(x));
+        else if (tickRound < 0) {
+            s = String(round(x));
+            s = s.substr(0, s.length + tickRound);
+            for (let i = tickRound; i < 0; i++)
+                s += '0';
+        }
+        else {
+            s = String(x);
+            const dp = s.indexOf('.') + 1;
+            if (dp)
+                s = s.substr(0, dp + tickRound).replace(/\.?0+$/, '');
+        }
+        s = numSeparate(s, ax.separatethousands);
+    }
+    if (exponent && !hideExp) {
+        if (isSIFormat(exponentFormat) && beyondSI(exponent)) {
+            throw new Error(`pltly/svg: exponent ${exponent} needs exponentformat 'power' (unsupported)`);
+        }
+        const signed = exponent < 0 ? MINUS_SIGN + -exponent : '+' + exponent;
+        if (exponentFormat === 'e' || exponentFormat === 'E')
+            s += exponentFormat + signed;
+        else if (exponentFormat === 'B' && exponent === 9)
+            s += 'B';
+        else if (isSIFormat(exponentFormat))
+            s += SIPREFIXES[exponent / 3 + 5];
+    }
+    return isNeg ? MINUS_SIGN + s : s;
+}
+const templateFormatCache = new Map();
+/**
+ * d3-format as `hovertemplate` applies it (`%{y:,.0f}`): plotly `lib#numberFormat` — `adjustFormat`,
+ * no U+2212 minus substitution (unlike tick labels).
+ */
+export function templateNumberFormat(format) {
+    let f = templateFormatCache.get(format);
+    if (!f) {
+        f = d3Format(adjustFormat(format));
+        templateFormatCache.set(format, f);
+    }
+    return f;
+}
+/** A d3-time-format string (plus plotly's `%<n>f` / `%h`) applied to timezone-naive ms, as
+ *  `hovertemplate`'s `%{x|%b %Y}` does (plotly `lib/dates.ts#formatDate` with a format). */
+export function formatDateWith(ms, fmt) {
+    return modDateFormat(fmt, ms);
+}
+const timeFormatCache = new Map();
+function d3TimeFormat(fmt) {
+    let f = timeFormatCache.get(fmt);
+    if (!f) {
+        f = utcFormat(fmt);
+        timeFormatCache.set(fmt, f);
+    }
+    return f;
+}
+const quarterToHalfYear = { 1: '1', 2: '1', 3: '2', 4: '2' };
+/**
+ * d3-time-format `utcFormat`, plus plotly's `%<n>f` (fractional seconds) and `%h` (half-year)
+ * extensions. plotly: src/lib/dates.ts#modDateFormat (:386).
+ */
+function modDateFormat(fmt, x) {
+    fmt = fmt.replace(/%\d?f/g, match => {
+        const digits = min(+match.charAt(1) || 6, 6);
+        return ((x / 1000 % 1) + 2).toFixed(digits).substr(2).replace(/0+$/, '') || '0';
+    });
+    const d = new Date(floor(x + 0.05));
+    fmt = fmt.replace(/%h/g, () => quarterToHalfYear[d3TimeFormat('%q')(d)]);
+    return d3TimeFormat(fmt)(d);
+}
+const MAXSECONDS = [59, 59.9, 59.99, 59.999, 59.9999];
+/** plotly: src/lib/dates.ts#formatTime (:418) */
+function formatTime(x, tr) {
+    const timePart = mod(x + 0.05, ONEDAY);
+    let timeStr = lpad(floor(timePart / ONEHOUR), 2) + ':' + lpad(mod(floor(timePart / ONEMIN), 60), 2);
+    if (tr !== 'M') {
+        const digits = typeof tr === 'number' ? tr : 0;
+        const sec = min(mod(x / ONESEC, 60), MAXSECONDS[digits]);
+        let secStr = (100 + sec).toFixed(digits).substr(1);
+        if (digits > 0)
+            secStr = secStr.replace(/0+$/, '').replace(/[\.]$/, '');
+        timeStr += ':' + secStr;
+    }
+    return timeStr;
+}
+/** plotly: src/lib/dates.ts#formatDate (:471) — `head\ntail` split marks the de-dupable part. */
+function formatDateRaw(x, fmt, tr) {
+    if (!fmt) {
+        if (tr === 'y')
+            fmt = EXTRA_FORMAT.year;
+        else if (tr === 'm')
+            fmt = EXTRA_FORMAT.month;
+        else if (tr === 'd')
+            fmt = EXTRA_FORMAT.dayMonth + '\n' + EXTRA_FORMAT.year;
+        else
+            return formatTime(x, tr) + '\n' + modDateFormat(EXTRA_FORMAT.dayMonthYear, x);
+    }
+    return modDateFormat(fmt, x);
+}
+/**
+ * Date tick label, including the "show the head part only when it changes" logic.
+ * plotly: axes.ts#formatDate (:1809-1878) + the `_prevDateHead` bookkeeping in `calcTicks`
+ * (:1202-1262), bottom-side/outside labels only.
+ */
+function formatDateTick(x, ax, extraPrecision, state, hoverformat) {
+    let tr = ax.tickround;
+    const fmt = (!state && hoverformat) || ax.tickformat;
+    extraPrecision = !fmt && extraPrecision;
+    if (extraPrecision) {
+        if (typeof tr === 'number')
+            tr = 4;
+        else
+            tr = { y: 'm', m: 'd', d: 'M', M: 'S', S: 4 }[tr];
+    }
+    let dateStr = formatDateRaw(x, fmt, tr);
+    let headStr;
+    const splitIndex = dateStr.indexOf('\n');
+    if (splitIndex !== -1) {
+        headStr = dateStr.substr(splitIndex + 1);
+        dateStr = dateStr.substr(0, splitIndex);
+    }
+    if (extraPrecision) {
+        if (headStr !== undefined && (dateStr === '00:00:00' || dateStr === '00:00')) {
+            dateStr = headStr;
+            headStr = '';
+        }
+        else if (dateStr.length === 8) {
+            dateStr = dateStr.replace(/:00$/, '');
+        }
+    }
+    if (headStr) {
+        if (!state) {
+            // hover (`state === null`): all on one line, head first, except "Jan 1, 2000"-style days
+            if (tr === 'd')
+                dateStr += ', ' + headStr;
+            else
+                dateStr = headStr + (dateStr ? ', ' + dateStr : '');
+        }
+        else if (state.prevHead !== headStr) {
+            state.prevHead = headStr;
+            dateStr += '<br>' + headStr;
+        }
+    }
+    return dateStr;
+}
+/** plotly: axes.ts#formatCategory — the category at the rounded index, `''` off the list. */
+function formatCategory(x, ax) {
+    const c = (ax.categories ?? [])[round(x)];
+    return c === undefined ? '' : String(c);
+}
+function tickLabel(x, ax, extraPrecision, state) {
+    if (ax.type === 'category')
+        return formatCategory(x, ax);
+    if (ax.type === 'date')
+        return formatDateTick(x, ax, extraPrecision, state);
+    return numFormat(x, ax, extraPrecision);
+}
+/**
+ * Hover label text for linear value `v` (ms on date axes): the tick formatter with `hover = true`
+ * (extra precision, one-line dates, `hoverformat` over `tickformat`). plotly: axes.ts#hoverLabelText
+ * → `tickText(ax, v, 'hover')` → `formatDate` / `formatLinear` → `numFormat` (hover branch). In array
+ * tick mode, a value within 1/10000 of the range from a `tickval` shows its `ticktext`.
+ */
+export function hoverLabelText(ax, v, hoverformat) {
+    if (ax.tickmode === 'array' && ax.ticktext && ax.tickvals) {
+        const minDiff = abs(ax.range[1] - ax.range[0]) / 10000;
+        const i = ax.ticktext.findIndex((_, k) => abs(v - ax.tickvals[k]) < minDiff);
+        if (i >= 0)
+            return String(ax.ticktext[i]);
+    }
+    if (ax.type === 'category')
+        return formatCategory(v, ax);
+    if (ax.type === 'date')
+        return formatDateTick(v, ax, true, null, hoverformat);
+    return numFormat(v, ax, true, true, hoverformat);
+}
+// ---------------------------------------------------------------------------
+// Entry point
+function resolveRange(cfg, type) {
+    if (cfg.range)
+        return [toLinear(cfg.range[0], type, cfg.categories), toLinear(cfg.range[1], type, cfg.categories)];
+    if (cfg.extent) {
+        const extent = [toLinear(cfg.extent[0], type, cfg.categories), toLinear(cfg.extent[1], type, cfg.categories)];
+        const rangemode = type === 'linear' ? cfg.rangemode : 'normal';
+        return autoRange(extent, cfg.length, cfg.padded ?? true, rangemode);
+    }
+    throw new Error('pltly/svg: axis needs `range` or `extent`');
+}
+/**
+ * Explicit `dtick` validation/defaults. plotly: src/plots/cartesian/clean_ticks.ts#dtick/#tick0 —
+ * invalid → default (`1`, or one day for dates); date tick0 defaults to 2000-01-01, or the Sunday
+ * after it when dtick is a whole number of weeks.
+ */
+function cleanDtick(dtick, type) {
+    const dflt = type === 'date' ? ONEDAY : 1;
+    // (category axes: numeric dticks, in categories, as on linear axes)
+    if (!dtick)
+        return dflt;
+    if (typeof dtick === 'number' || /^-?[\d.]+(e[+-]?\d+)?$/i.test(dtick)) {
+        const n = Number(dtick);
+        if (!(n > 0))
+            return dflt;
+        return type === 'date' ? max(0.1, n) : n;
+    }
+    if (type === 'date' && /^M\d+$/.test(dtick) && monthsOf(dtick) > 0)
+        return dtick;
+    return dflt;
+}
+/**
+ * Compute tick values + labels for a plotly-style axis. Mirrors plotly's `prepTicks` → `calcTicks`
+ * (axes.ts :665-718, :908-1275) / `arrayTicks` (:1323) for linear + date axes, major ticks only.
+ */
+export function computeTicks(cfg) {
+    return computeTicksWithState(cfg).ticks;
+}
+/** `computeTicks`, plus the resolved `TickState` (for `hoverLabelText`). */
+export function computeTicksWithState(cfg) {
+    const type = cfg.type ?? 'linear';
+    const range = resolveRange(cfg, type);
+    const tickmode = cfg.tickmode ?? (cfg.tickvals ? 'array' : cfg.dtick ? 'linear' : 'auto');
+    const exponentformat = cfg.exponentformat ?? 'B';
+    const minexponent = cfg.minexponent ?? 3;
+    const axrev = range[1] < range[0];
+    // prepTicks: dtick / tick0
+    let dtick;
+    let tick0;
+    if (tickmode === 'linear') {
+        dtick = cleanDtick(cfg.dtick, type);
+        tick0 = cfg.tick0 !== undefined
+            ? toLinear(cfg.tick0, type)
+            : type === 'date'
+                ? (typeof dtick === 'number' && dtick % ONEWEEK === 0 ? DATE_TICK0_SUNDAY : DATE_TICK0)
+                : 0;
+    }
+    else {
+        let nt = cfg.nticks;
+        if (!nt) {
+            if (type === 'category') {
+                // plotly: axes.ts#prepTicks — one category label per `bigFont(tickfont.size)` px
+                nt = cfg.length / round(1.2 * (cfg.tickfontSize || 12));
+            }
+            else {
+                const minPx = (cfg.letter ?? 'x') === 'y' ? 40 : 80;
+                nt = min(max(cfg.length / minPx, 4), 9) + 1;
+            }
+        }
+        if (tickmode === 'array')
+            nt *= 100;
+        const auto = autoTicks(type, abs(range[1] - range[0]) / nt, cfg.tickformat);
+        dtick = auto.dtick;
+        tick0 = auto.tick0;
+        // plotly: axes.ts#prepTicks — "check for a forced minimum dtick"
+        const force = type === 'category' ? undefined : cfg.minDtick;
+        if (force && force.dtick > 0 && typeof dtick === 'number' && dtick < force.dtick * 2) {
+            dtick = force.dtick;
+            tick0 = force.tick0;
+        }
+    }
+    if (type === 'date' && typeof dtick === 'number' && dtick < 0.1)
+        dtick = 0.1;
+    const ax = {
+        type,
+        range,
+        dtick,
+        tick0,
+        ...autoTickRound(type, dtick, tick0, range, exponentformat, minexponent),
+        tickformat: cfg.tickformat,
+        exponentformat,
+        separatethousands: cfg.separatethousands ?? false,
+        minexponent,
+        tickmode,
+        tickvals: tickmode === 'array' ? (cfg.tickvals ?? []).map(v => toLinear(v, type, cfg.categories)) : undefined,
+        ticktext: tickmode === 'array' ? cfg.ticktext : undefined,
+        categories: type === 'category' ? (cfg.categories ?? []) : undefined,
+    };
+    const state = { prevHead: '' };
+    if (tickmode === 'array') {
+        const [e0, e1] = expandRange(range);
+        const tickMin = min(e0, e1);
+        const tickMax = max(e0, e1);
+        const tickvals = cfg.tickvals ?? [];
+        const ticktext = cfg.ticktext ?? [];
+        const values = [];
+        const labels = [];
+        tickvals.forEach((tv, i) => {
+            const v = toLinear(tv, type, cfg.categories);
+            if (v > tickMin && v < tickMax) {
+                values.push(v);
+                labels.push(i < ticktext.length ? String(ticktext[i]) : tickLabel(v, ax, true, state));
+            }
+        });
+        return { ticks: { values, labels, range, dtick: null }, state: ax };
+    }
+    const [startTick, endTickIn] = expandRange(range);
+    let endTick = endTickIn;
+    let x0 = tickFirst(startTick, dtick, tick0, axrev);
+    if (type === 'category') {
+        // plotly: axes.ts#tickFirst / #calcTicks — no ticks outside the category list
+        const nCat = ax.categories.length;
+        x0 = min(max(x0, 0), nCat - 1);
+        endTick = axrev ? max(-0.5, endTick) : min(nCat - 0.5, endTick);
+    }
+    const values = [];
+    if ((x0 < startTick) === axrev) {
+        const maxTicks = max(1000, cfg.length);
+        let prevX = null;
+        for (let x = x0; axrev ? x >= endTick : x <= endTick; x = tickIncrement(x, dtick, axrev)) {
+            if (values.length > maxTicks || x === prevX)
+                break;
+            prevX = x;
+            values.push(x);
+        }
+    }
+    const labels = values.map(v => tickLabel(v, ax, false, state));
+    return { ticks: { values, labels, range, dtick }, state: ax };
+}

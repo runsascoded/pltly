@@ -1,0 +1,105 @@
+/**
+ * The few color computations plotly performs on layout colors (default gridline color, bar pixel
+ * rounding by opacity). Source: plotly `src/components/color/index.ts` (`combine`, `opacity`) and
+ * `src/plots/cartesian/line_grid_defaults.ts` (grid color = `tinycolor.mix(axisColor, bgColor,
+ * lightFraction)`), with tinycolor2's `mix` / `toRgbString` semantics.
+ *
+ * Parses hex (`#rgb`, `#rrggbb`, `#rrggbbaa`), `rgb[a](...)`, `hsl[a](...)`, `transparent`. Other
+ * CSS color names are passed through to the SVG untouched, but can't be mixed/combined (callers
+ * throw `UnsupportedFeatureError` if one is needed for a computation).
+ */
+const { max, min, round } = Math;
+/** plotly: src/components/color/attributes.ts */
+export const DEFAULT_LINE = '#444';
+export const BACKGROUND = '#fff';
+export const LIGHT_FRACTION = 100 * (0xe - 0x4) / (0xf - 0x4);
+function hslToRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360 / 360;
+    if (s === 0)
+        return [l * 255, l * 255, l * 255];
+    const hue2rgb = (p, q, t) => {
+        if (t < 0)
+            t += 1;
+        if (t > 1)
+            t -= 1;
+        if (t < 1 / 6)
+            return p + (q - p) * 6 * t;
+        if (t < 1 / 2)
+            return q;
+        if (t < 2 / 3)
+            return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+    };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    return [hue2rgb(p, q, h + 1 / 3) * 255, hue2rgb(p, q, h) * 255, hue2rgb(p, q, h - 1 / 3) * 255];
+}
+export function parseColor(c) {
+    const s = c.trim().toLowerCase();
+    if (s === 'transparent')
+        return { r: 0, g: 0, b: 0, a: 0 };
+    let m = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(s);
+    if (m) {
+        let hex = m[1];
+        if (hex.length <= 4)
+            hex = hex.split('').map(ch => ch + ch).join('');
+        const n = (i) => parseInt(hex.substr(i, 2), 16);
+        return { r: n(0), g: n(2), b: n(4), a: hex.length === 8 ? n(6) / 255 : 1 };
+    }
+    const num = '\\s*(-?[\\d.]+%?)\\s*';
+    m = new RegExp(`^(rgb|hsl)a?\\(${num},${num},${num}(?:,${num})?\\)$`).exec(s);
+    if (m) {
+        const v = (x, scale) => x.endsWith('%') ? parseFloat(x) / 100 * scale : parseFloat(x);
+        const a = m[5] === undefined ? 1 : v(m[5], 1);
+        if (m[1] === 'rgb')
+            return { r: v(m[2], 255), g: v(m[3], 255), b: v(m[4], 255), a };
+        const [r, g, b] = hslToRgb(parseFloat(m[2]), v(m[3], 1) / (m[3].endsWith('%') ? 1 : 100), v(m[4], 1) / (m[4].endsWith('%') ? 1 : 100));
+        return { r, g, b, a };
+    }
+    return null;
+}
+/** tinycolor2 `toRgbString`. */
+export function toRgbString({ r, g, b, a }) {
+    const cl = (x) => round(min(255, max(0, x)));
+    const ra = round(a * 100) / 100;
+    return ra === 1
+        ? `rgb(${cl(r)}, ${cl(g)}, ${cl(b)})`
+        : `rgba(${cl(r)}, ${cl(g)}, ${cl(b)}, ${ra})`;
+}
+/** tinycolor2 `mix(c1, c2, amount)`: `amount`% of the way from `c1` to `c2`, alpha included. */
+export function mix(c1, c2, amount) {
+    const p = amount / 100;
+    return {
+        r: (c2.r - c1.r) * p + c1.r,
+        g: (c2.g - c1.g) * p + c1.g,
+        b: (c2.b - c1.b) * p + c1.b,
+        a: (c2.a - c1.a) * p + c1.a,
+    };
+}
+/**
+ * Apparent color of `front` over `back` (itself over white if translucent).
+ * plotly: src/components/color/index.ts#combine.
+ */
+export function combine(front, back = { r: 255, g: 255, b: 255, a: 1 }) {
+    if (front.a === 1)
+        return front;
+    const bc = back.a === 1 ? back : {
+        r: 255 * (1 - back.a) + back.r * back.a,
+        g: 255 * (1 - back.a) + back.g * back.a,
+        b: 255 * (1 - back.a) + back.b * back.a,
+        a: 1,
+    };
+    return {
+        r: bc.r * (1 - front.a) + front.r * front.a,
+        g: bc.g * (1 - front.a) + front.g * front.a,
+        b: bc.b * (1 - front.a) + front.b * front.a,
+        a: 1,
+    };
+}
+/** plotly: color/index.ts#opacity — alpha of a color string; unparseable (named) colors count as opaque. */
+export function opacity(c) {
+    if (!c)
+        return 0;
+    const p = parseColor(c);
+    return p ? p.a : 1;
+}

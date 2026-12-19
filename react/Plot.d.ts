@@ -1,10 +1,19 @@
 import React from 'react';
 import type { CSSProperties } from 'react';
 import type { Data, Layout, Config, PlotRelayoutEvent } from 'plotly.js';
+import { mergePlotLayouts } from './mergePlotLayouts';
 import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush';
 import type { UseTraceHighlightReturn } from './useTraceHighlight';
 import type { UseCustomHoverReturn } from './useCustomHover';
+import { type StyleFn, type StyleOverride } from '../interaction/fade';
 export interface PlotProps {
+    /** Renderer: `'plotly'` (default) or `'svg'` (`pltly/svg`'s `<SvgPlot>`, experimental; see
+     *  specs/svg-backend.md). Props the SVG backend doesn't support yet throw
+     *  `UnsupportedFeatureError` naming the prop. */
+    backend?: 'plotly' | 'svg';
+    /** SVG backend only: `false` downgrades unsupported `data`/`layout` attributes from throwing
+     *  `UnsupportedFeatureError` to warnings. Default `true`. */
+    strict?: boolean;
     data: Data[];
     layout?: Partial<Layout>;
     config?: Partial<Config>;
@@ -139,11 +148,12 @@ export interface PlotProps {
      *  `activeStyle`. Ignored under `soloMode: 'hide'`. */
     inactiveStyle?: StyleFn;
 }
-/** Plotly attribute overrides for active/inactive trace styling. Nested
- *  objects (e.g. `{ line: { width: 5 } }`) are flattened to dot-paths
- *  (`line.width`) for `Plotly.restyle`. Use `null`/undefined for no override. */
-export type StyleOverride = Record<string, any> | null | undefined;
-export type StyleFn = (trace: Data, i: number) => StyleOverride;
+export type { StyleOverride, StyleFn };
+export { mergePlotLayouts };
+/**
+ * `<Plot>`: dispatches on `backend` (split here so neither backend's hooks are conditional).
+ */
+export declare function Plot(props: PlotProps): import("react/jsx-runtime").JSX.Element;
 /**
  * Plotly `<Plot>` component that wires together:
  * - Mobile scroll fix (`dragmode: false` + `fixedrange`)
@@ -157,4 +167,4 @@ export type StyleFn = (trace: Data, i: number) => StyleOverride;
  *
  * All features can be individually disabled.
  */
-export declare function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, disableSoloDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, }: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix, disableTheme, disableLegendHover, disableSoloTrace, disableHoverDismiss, disableSoloDismiss, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode, customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, }: PlotProps): import("react/jsx-runtime").JSX.Element;

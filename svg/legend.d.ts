@@ -1,0 +1,192 @@
+import type { MarginPush, PlotSize } from './margins';
+import type { Layout, LegendLayout, Trace } from './schema';
+/** Text measurement: `width` of `text` (one line) in `font`. (`height` is informational; plotly
+ *  sizes legend rows from the font size, not measured height.) Hover labels also need the font's
+ *  `ascent`/`descent` (an SVG text box spans baseline − ascent to baseline + descent per line);
+ *  without them, `0.8·size` / `0.2·size`. */
+export type MeasureText = (text: string, font: {
+    family: string;
+    size: number;
+}) => {
+    width: number;
+    height: number;
+    ascent?: number;
+    descent?: number;
+};
+/** A trace's legend-relevant, already-resolved attributes. */
+export interface LegendTraceInput {
+    index: number;
+    name: string;
+    /** `true`, or `'legendonly'` (drawn at half opacity); `visible: false` traces aren't passed. */
+    visible: true | 'legendonly';
+    showlegend: boolean;
+    legendgroup: string;
+    legendrank: number;
+    opacity: number;
+    kind: 'scatter' | 'bar';
+    hasLines: boolean;
+    hasMarkers: boolean;
+    lineColor: string;
+    lineWidth: number;
+    dash: string;
+    markerColor: string;
+    markerSize: number;
+    barColor: string;
+    barLineColor: string;
+    barLineWidth: number;
+}
+export interface LegendItemScene {
+    /** Index into `data`. */
+    trace: number;
+    name: string;
+    /** Item origin (plotly's `g.traces` translate, absolute): the row's vertical center, left edge. */
+    x: number;
+    y: number;
+    /** Row height (plotly `d[0].height`). */
+    height: number;
+    /** `0.5` for `visible: 'legendonly'` entries, else `1` (plotly `g.traces` opacity). */
+    opacity: number;
+    /** The trace's `opacity`, applied to the symbol (plotly `g.layers` opacity). */
+    symbolOpacity: number;
+    /** Text anchor point (`text-anchor: start`), absolute. */
+    text: {
+        x: number;
+        y: number;
+        lines: string[];
+    };
+    line: {
+        x1: number;
+        x2: number;
+        y: number;
+        color: string;
+        width: number;
+        dasharray: string;
+    } | null;
+    marker: {
+        x: number;
+        y: number;
+        r: number;
+        color: string;
+    } | null;
+    bar: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        fill: string;
+        stroke: string | null;
+        strokeWidth: number;
+    } | null;
+    /** Hover/click target (plotly's `legendtoggle` rect), absolute. */
+    hit: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    };
+}
+export interface LegendScene {
+    /** Legend box: plotly `legend` translate + `_width` / `_effHeight`. */
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    bg: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        fill: string;
+        stroke: string;
+        strokeWidth: number;
+    };
+    font: {
+        family: string;
+        size: number;
+        color: string;
+    };
+    items: LegendItemScene[];
+}
+type XAnchor = 'left' | 'center' | 'right';
+type YAnchor = 'top' | 'middle' | 'bottom';
+export interface ResolvedLegend {
+    orientation: 'v' | 'h';
+    x: number;
+    y: number;
+    xanchor: XAnchor;
+    yanchor: YAnchor;
+    grouped: boolean;
+    font: {
+        family: string;
+        size: number;
+        color: string;
+    };
+    bgcolor: string;
+    bordercolor: string;
+    borderwidth: number;
+    entrywidth: number | undefined;
+    entrywidthmode: 'pixels' | 'fraction';
+    tracegroupgap: number;
+    /** Entries in draw order, grouped (plotly `legendData`). */
+    groups: LegendTraceInput[][];
+}
+/** plotly: plots.ts `supplyDataDefaults` — unnamed traces are called `trace <index>`. */
+export declare function traceName(name: string | undefined, index: number): string;
+/** Whether plotly draws a legend (defaults.ts#groupDefaults `showlegend` default). */
+export declare function showsLegend(data: readonly Trace[], layout: Layout): boolean;
+/** plotly: defaults.ts#groupDefaults — `traceorder`, defaulting to `reversed` for stacked bars and
+ *  `grouped` with any legendgroup. */
+export declare function legendTraceorder(inputs: readonly LegendTraceInput[], legend: LegendLayout, barmode: string): string;
+/**
+ * plotly: get_legend_data.ts — entries grouped by legendgroup (when `grouped`), groups sorted by
+ * their min `legendrank`, entries by `legendrank`, both reversed for `reversed`.
+ */
+export declare function legendGroups<T extends {
+    legendgroup: string;
+    legendrank: number;
+}>(entries: readonly T[], traceorder: string): T[][];
+/** plotly: defaults.ts#groupDefaults + get_legend_data.ts. */
+export declare function resolveLegend(inputs: readonly LegendTraceInput[], legend: LegendLayout, opts: {
+    font: {
+        family: string;
+        size: number;
+        color: string;
+    };
+    paperBg: string;
+    borderDefault: string;
+    barmode: string;
+}): ResolvedLegend;
+export interface LegendLayoutResult {
+    scene: LegendScene;
+    push: MarginPush;
+}
+/**
+ * Lay the legend out against plot size `gs` (plotly draws it with the margins current at draw time;
+ * see `layoutWithLegend`). Throws via `report` when the legend would need a scrollbar.
+ */
+export declare function layoutLegend(L: ResolvedLegend, gs: PlotSize, size: {
+    width: number;
+    height: number;
+}, autoexpand: boolean, measure: MeasureText, report: (attr: string, detail?: string) => void): LegendLayoutResult;
+/**
+ * A legend item's symbol, at item origin `(ox, oy)` (the row's left edge, vertical center).
+ * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), marker at `(itemwidth + textgap) / 2`
+ * (size clamped to 2–16), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides
+ * the bar fill (unified hover uses the hovered bar's color).
+ */
+export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'line' | 'marker' | 'bar'>;
+/** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
+export declare function legendInput(t: Trace, index: number, r: {
+    kind: 'scatter' | 'bar';
+    hasLines?: boolean;
+    hasMarkers?: boolean;
+    lineColor?: string;
+    lineWidth?: number;
+    dash?: string;
+    markerColor?: string;
+    markerSize?: number;
+    color?: string | string[];
+    barLineColor?: string;
+    barLineWidth?: number;
+}): LegendTraceInput | null;
+export {};

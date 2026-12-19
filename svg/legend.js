@@ -1,0 +1,384 @@
+/**
+ * Legend layout (pure): which traces get entries, their order, item geometry and symbols, the
+ * legend box position, and the margin push that shrinks the plot area (plotly's legend automargin).
+ *
+ * Provenance (tripwire rule; paths in the `runsascoded/plotly.js` fork's `src/`):
+ * - `components/legend/defaults.ts#groupDefaults`: `showlegend` default (≥2 legend traces, an explicit
+ *   `showlegend: true` counts twice), default `traceorder` (`reversed` for stacked bars, `grouped`
+ *   with any `legendgroup`), orientation-dependent `x`/`y`/`xanchor`/`yanchor` defaults.
+ * - `components/legend/get_legend_data.ts`: grouping, `legendrank` sort, reversal.
+ * - `components/legend/draw.ts`: `computeTextDimensions` (item height `max(lines·1.3·size, 16) + 3`,
+ *   text position), `computeLegendDimensions` (vertical stacking, horizontal rows/wrapping, grouped
+ *   columns, `entrywidth`, final `ceil`s, `_maxHeight`), `drawOne` (anchoring, `autoexpand`
+ *   constraint, bg rect), `expandMargin`, `setupTraceToggle` rect.
+ * - `components/legend/style.ts`: symbol geometry (`M5,0h30` line, marker at `(itemwidth +
+ *   textgap) / 2`, `M6,6H-6V-6H6Z` bar square) and width/size bounds.
+ * - `components/legend/constants.ts` (`itemGap` 5), `attributes.ts` (`itemwidth` 30,
+ *   `tracegroupgap` 10, `bordercolor`, `borderwidth`), `constants/alignment.ts` (`FROM_TL`/`FROM_BR`).
+ * - The push feeds `margins.ts` (plotly `autoMargin` / `doAutoMargin`); `scene.ts#layoutPasses` runs
+ *   `_doPlot`'s draw/push sequence.
+ */
+import { dashStyle } from './dash';
+const { abs, ceil, max, min, round } = Math;
+// plotly: components/legend/constants.ts, attributes.ts, style.ts
+const ITEM_GAP = 5;
+const ITEM_WIDTH = 30;
+const TRACE_GROUP_GAP = 10;
+const TITLE_PAD = 2;
+const LINE_SPACING = 1.3;
+const MAX_LINE_WIDTH = 10;
+const MAX_MARKER_LINE_WIDTH = 5;
+// plotly: constants/alignment.ts
+const FROM_TL = { left: 0, center: 0.5, right: 1, top: 0, middle: 0.5, bottom: 1 };
+const FROM_BR = { left: 1, center: 0.5, right: 0, top: 1, middle: 0.5, bottom: 0 };
+/** plotly: plots.ts `supplyDataDefaults` — unnamed traces are called `trace <index>`. */
+export function traceName(name, index) {
+    return name ?? `trace ${index}`;
+}
+/** Whether plotly draws a legend (defaults.ts#groupDefaults `showlegend` default). */
+export function showsLegend(data, layout) {
+    if (layout.showlegend !== undefined)
+        return layout.showlegend;
+    let count = 0;
+    let reallyHasATrace = false;
+    for (const t of data) {
+        if (t.visible === false || t.showlegend === false)
+            continue;
+        count++;
+        reallyHasATrace = true;
+        if (t.showlegend === true)
+            count++;
+    }
+    return reallyHasATrace && count > 1;
+}
+const isRightAnchor = (a, x) => a === 'right' || (a === 'auto' && x >= 2 / 3);
+const isCenterAnchor = (a, x) => a === 'center' || (a === 'auto' && x > 1 / 3 && x < 2 / 3);
+const isBottomAnchor = (a, y) => a === 'bottom' || (a === 'auto' && y <= 1 / 3);
+const isMiddleAnchor = (a, y) => a === 'middle' || (a === 'auto' && y > 1 / 3 && y < 2 / 3);
+/** plotly: defaults.ts#groupDefaults — `traceorder`, defaulting to `reversed` for stacked bars and
+ *  `grouped` with any legendgroup. */
+export function legendTraceorder(inputs, legend, barmode) {
+    let reversedDflt = false;
+    let groupedDflt = false;
+    for (const t of inputs) {
+        if (t.kind === 'bar' && barmode === 'stack')
+            reversedDflt = true;
+        if (t.legendgroup !== '')
+            groupedDflt = true;
+    }
+    return legend.traceorder ?? ([reversedDflt && 'reversed', groupedDflt && 'grouped'].filter(Boolean).join('+') || 'normal');
+}
+/**
+ * plotly: get_legend_data.ts — entries grouped by legendgroup (when `grouped`), groups sorted by
+ * their min `legendrank`, entries by `legendrank`, both reversed for `reversed`.
+ */
+export function legendGroups(entries, traceorder) {
+    const grouped = traceorder.includes('grouped');
+    const reversed = traceorder.includes('reversed');
+    const lgroups = [];
+    const byGroup = new Map();
+    let hasOneNonBlankGroup = false;
+    let unique = 0;
+    for (const t of entries) {
+        if (t.legendgroup === '' || !grouped) {
+            const key = `~~i${unique++}`;
+            lgroups.push(key);
+            byGroup.set(key, [t]);
+        }
+        else if (!byGroup.has(t.legendgroup)) {
+            lgroups.push(t.legendgroup);
+            hasOneNonBlankGroup = true;
+            byGroup.set(t.legendgroup, [t]);
+        }
+        else {
+            byGroup.get(t.legendgroup).push(t);
+        }
+    }
+    let groups = lgroups.map(g => byGroup.get(g));
+    if (!hasOneNonBlankGroup || !grouped)
+        groups = groups.length ? [groups.map(g => g[0])] : [];
+    const minRank = (g) => min(...g.map(t => t.legendrank));
+    groups = groups.map((g, k) => ({ g, k })).sort((a, b) => (minRank(a.g) - minRank(b.g)) || (a.k - b.k)).map(({ g }) => g);
+    if (reversed)
+        groups.reverse();
+    return groups.map(g => {
+        const sorted = g.map((t, k) => ({ t, k })).sort((a, b) => (a.t.legendrank - b.t.legendrank) || (a.k - b.k)).map(({ t }) => t);
+        return reversed ? sorted.reverse() : sorted;
+    });
+}
+/** plotly: defaults.ts#groupDefaults + get_legend_data.ts. */
+export function resolveLegend(inputs, legend, opts) {
+    const traceorder = legendTraceorder(inputs, legend, opts.barmode);
+    const grouped = traceorder.includes('grouped');
+    const orientation = legend.orientation ?? 'v';
+    const isH = orientation === 'h';
+    // paper-referenced defaults (xref/yref other than 'paper' are rejected by the schema)
+    const x = legend.x ?? (isH ? 0 : 1.02);
+    const y = legend.y ?? (isH ? -0.1 : 1);
+    const xanchorIn = legend.xanchor ?? 'left';
+    const yanchorIn = legend.yanchor ?? (isH ? 'top' : 'auto');
+    const xanchor = isRightAnchor(xanchorIn, x) ? 'right' : isCenterAnchor(xanchorIn, x) ? 'center' : 'left';
+    const yanchor = isBottomAnchor(yanchorIn, y) ? 'bottom' : isMiddleAnchor(yanchorIn, y) ? 'middle' : 'top';
+    // get_legend_data.ts: one entry per `showlegend` trace
+    const groups = legendGroups(inputs.filter(t => t.showlegend), traceorder);
+    const font = {
+        family: legend.font?.family ?? opts.font.family,
+        size: legend.font?.size ?? opts.font.size,
+        color: legend.font?.color ?? opts.font.color,
+    };
+    return {
+        orientation,
+        x,
+        y,
+        xanchor,
+        yanchor,
+        grouped,
+        font,
+        bgcolor: legend.bgcolor ?? opts.paperBg,
+        bordercolor: legend.bordercolor ?? opts.borderDefault,
+        borderwidth: legend.borderwidth ?? 0,
+        entrywidth: legend.entrywidth,
+        entrywidthmode: legend.entrywidthmode ?? 'pixels',
+        tracegroupgap: legend.tracegroupgap ?? TRACE_GROUP_GAP,
+        groups,
+    };
+}
+function splitLines(text) {
+    return text.split(/<br\s*\/?>/i);
+}
+/**
+ * Lay the legend out against plot size `gs` (plotly draws it with the margins current at draw time;
+ * see `layoutWithLegend`). Throws via `report` when the legend would need a scrollbar.
+ */
+export function layoutLegend(L, gs, size, autoexpand, measure, report) {
+    const isVertical = L.orientation !== 'h';
+    const isFraction = L.entrywidthmode === 'fraction';
+    const bw = L.borderwidth;
+    const bw2 = 2 * bw;
+    const itemGap = ITEM_GAP;
+    const symTextGap = itemGap * 2;
+    const textGap = ITEM_WIDTH + symTextGap;
+    const endPad = 2 * (bw + itemGap);
+    const fs = L.font.size;
+    const lineHeight = fs * LINE_SPACING;
+    // computeTextDimensions
+    const rows = L.groups.map(g => g.map(t => {
+        const lines = splitLines(t.name);
+        const width = max(0, ...lines.map(l => measure(l, L.font).width));
+        return { t, lines, width, height: max(lineHeight * lines.length, 16) + 3 };
+    }));
+    const traceWidth = (r) => {
+        const entry = L.entrywidth;
+        if (isFraction)
+            return legendMaxWidth * (entry ?? 0);
+        return textGap + (entry || r.width);
+    };
+    const isBelow = L.y < 0 || (L.y === 0 && L.yanchor === 'top');
+    const isAbove = L.y > 1 || (L.y === 1 && L.yanchor === 'bottom');
+    const useFullLayoutHeight = isBelow || isAbove || !isVertical;
+    const maxHeight = max((useFullLayoutHeight ? 0.5 : 1) * (useFullLayoutHeight ? size.height : gs.h), 30);
+    const isLeftOf = L.x < 0 || (L.x === 0 && L.xanchor === 'right');
+    const isRightOf = L.x > 1 || (L.x === 1 && L.xanchor === 'left');
+    const hw = size.width / 2;
+    const legendMaxWidth = max(isLeftOf ? ((isBelow || isAbove) && L.xanchor === 'left' ? gs.l + gs.w : hw)
+        : isRightOf ? ((isBelow || isAbove) && L.xanchor === 'right' ? gs.r + gs.w : hw)
+            : gs.w, 2 * textGap);
+    // Item translates, relative to the legend origin (group translate folded in)
+    const pos = new Map();
+    let width = 0;
+    let height = 0;
+    let toggleRectWidth = 0;
+    const groupWidths = new Map();
+    if (isVertical) {
+        rows.forEach((g, gi) => {
+            const gy = L.grouped ? gi * L.tracegroupgap : 0;
+            for (const r of g) {
+                pos.set(r, [bw, gy + bw + height + r.height / 2 + itemGap]);
+                height += r.height;
+                width = max(width, r.width);
+            }
+        });
+        toggleRectWidth = textGap + width;
+        width += itemGap + textGap + bw2;
+        height += endPad;
+        if (L.grouped)
+            height += (rows.length - 1) * L.tracegroupgap;
+    }
+    else if (L.grouped) {
+        let maxRowWidth = 0;
+        let maxGroupHeightInRow = 0;
+        let groupOffsetX = 0;
+        let groupOffsetY = 0;
+        for (const g of rows) {
+            let maxWidthInGroup = 0;
+            let offsetY = 0;
+            const local = [];
+            for (const r of g) {
+                local.push([r, bw + itemGap + r.height / 2 + offsetY]);
+                offsetY += r.height;
+                maxWidthInGroup = max(maxWidthInGroup, traceWidth(r));
+                groupWidths.set(r.t.legendgroup, maxWidthInGroup);
+            }
+            const next = maxWidthInGroup + itemGap;
+            if (groupOffsetX > 0 && next + bw + groupOffsetX > legendMaxWidth) {
+                maxRowWidth = max(maxRowWidth, groupOffsetX);
+                groupOffsetX = 0;
+                groupOffsetY += maxGroupHeightInRow + L.tracegroupgap;
+                maxGroupHeightInRow = offsetY;
+            }
+            else {
+                maxGroupHeightInRow = max(maxGroupHeightInRow, offsetY);
+            }
+            for (const [r, ly] of local)
+                pos.set(r, [groupOffsetX, groupOffsetY + ly]);
+            groupOffsetX += next;
+        }
+        width = max(maxRowWidth, groupOffsetX) + bw;
+        height = groupOffsetY + maxGroupHeightInRow + endPad;
+    }
+    else {
+        const all = rows.flat();
+        let maxItemWidth = 0;
+        let combined = 0;
+        for (const r of all) {
+            const w = traceWidth(r);
+            maxItemWidth = max(maxItemWidth, w);
+            combined += w;
+        }
+        const oneRow = combined + bw2 + (all.length - 1) * itemGap < legendMaxWidth;
+        let maxItemHeightInRow = 0;
+        let offsetX = 0;
+        let offsetY = 0;
+        let rowWidth = 0;
+        let maxRowWidth = 0;
+        for (const r of all) {
+            const w = traceWidth(r);
+            let next = oneRow ? w : maxItemWidth;
+            if (!isFraction)
+                next += itemGap;
+            if (next + bw + offsetX - itemGap >= legendMaxWidth) {
+                maxRowWidth = max(maxRowWidth, rowWidth);
+                offsetX = 0;
+                offsetY += maxItemHeightInRow;
+                height += maxItemHeightInRow;
+                maxItemHeightInRow = 0;
+            }
+            pos.set(r, [bw + offsetX, bw + offsetY + r.height / 2 + itemGap]);
+            rowWidth = offsetX + w + itemGap;
+            offsetX += next;
+            maxItemHeightInRow = max(maxItemHeightInRow, r.height);
+        }
+        if (oneRow) {
+            width = offsetX + bw2;
+            height = maxItemHeightInRow + endPad;
+        }
+        else {
+            width = max(maxRowWidth, rowWidth) + bw2;
+            height += maxItemHeightInRow + endPad;
+        }
+    }
+    width = ceil(max(width, 2 * (bw + TITLE_PAD)));
+    height = ceil(max(height, 2 * (bw + itemGap)));
+    if (height > maxHeight)
+        report('layout.legend', `legend needs scrolling (height ${height}px > max ${round(maxHeight)}px)`);
+    const effHeight = min(height, maxHeight);
+    // drawOne: anchoring (paper x/y), optional autoexpand constraint
+    let lx = gs.l + gs.w * L.x - FROM_TL[L.xanchor] * width;
+    let ly = gs.t + gs.h * (1 - L.y) - FROM_TL[L.yanchor] * effHeight;
+    if (autoexpand) {
+        lx = min(max(lx, 0), size.width - width);
+        ly = min(max(ly, 0), size.height - effHeight);
+    }
+    // setupTraceToggle / computeLegendDimensions toggle rects
+    const items = [];
+    for (const g of rows) {
+        for (const r of g) {
+            const [px, py] = pos.get(r);
+            const ox = lx + px;
+            const oy = ly + py;
+            const t = r.t;
+            let hitW = toggleRectWidth || (L.grouped && t.legendgroup !== '' && groupWidths.has(t.legendgroup) ? groupWidths.get(t.legendgroup) : traceWidth(r));
+            if (!isVertical && !isFraction)
+                hitW += itemGap;
+            items.push({
+                trace: t.index,
+                name: t.name,
+                x: ox,
+                y: oy,
+                height: r.height,
+                opacity: t.visible === 'legendonly' ? 0.5 : 1,
+                symbolOpacity: t.opacity,
+                text: { x: ox + textGap, y: oy - lineHeight * ((r.lines.length - 1) / 2 - 0.3), lines: r.lines },
+                ...legendSymbol(t, ox, oy),
+                hit: { x: ox, y: oy - r.height / 2, width: hitW, height: r.height },
+            });
+        }
+    }
+    const scene = {
+        x: lx,
+        y: ly,
+        width,
+        height: effHeight,
+        bg: { x: lx + bw / 2, y: ly + bw / 2, width: width - bw, height: effHeight - bw, fill: L.bgcolor, stroke: L.bordercolor, strokeWidth: bw },
+        font: L.font,
+        items,
+    };
+    // expandMargin (paper x and y)
+    const push = {
+        x: L.x,
+        y: L.y,
+        l: width * FROM_TL[L.xanchor],
+        r: width * FROM_BR[L.xanchor],
+        b: effHeight * FROM_BR[L.yanchor],
+        t: effHeight * FROM_TL[L.yanchor],
+    };
+    return { scene, push };
+}
+/**
+ * A legend item's symbol, at item origin `(ox, oy)` (the row's left edge, vertical center).
+ * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), marker at `(itemwidth + textgap) / 2`
+ * (size clamped to 2–16), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides
+ * the bar fill (unified hover uses the hovered bar's color).
+ */
+export function legendSymbol(t, ox, oy, barColor) {
+    const centerX = (ITEM_WIDTH + ITEM_GAP * 2) / 2;
+    const lw = min(t.lineWidth, MAX_LINE_WIDTH);
+    const barLw = t.barLineWidth > 0 ? min(t.barLineWidth, MAX_MARKER_LINE_WIDTH) : 0;
+    return {
+        line: t.kind === 'scatter' && t.hasLines
+            ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: oy, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
+            : null,
+        marker: t.kind === 'scatter' && t.hasMarkers
+            ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor }
+            : null,
+        bar: t.kind === 'bar'
+            ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: barColor ?? t.barColor, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
+            : null,
+    };
+}
+/** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
+export function legendInput(t, index, r) {
+    if (t.visible === false)
+        return null;
+    const firstColor = (c) => (Array.isArray(c) ? c[0] : c) ?? '';
+    return {
+        index,
+        name: traceName(t.name, index),
+        visible: t.visible === 'legendonly' ? 'legendonly' : true,
+        showlegend: t.showlegend ?? true,
+        legendgroup: t.legendgroup ?? '',
+        legendrank: t.legendrank ?? 1000,
+        opacity: t.opacity ?? 1,
+        kind: r.kind,
+        hasLines: !!r.hasLines,
+        hasMarkers: !!r.hasMarkers,
+        lineColor: r.lineColor ?? '',
+        lineWidth: r.lineWidth ?? 0,
+        dash: r.dash ?? 'solid',
+        markerColor: r.markerColor ?? '',
+        markerSize: r.markerSize ?? 6,
+        barColor: firstColor(r.color),
+        barLineColor: r.barLineColor ?? '',
+        barLineWidth: r.barLineWidth ?? 0,
+    };
+}

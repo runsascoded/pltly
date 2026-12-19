@@ -1,0 +1,273 @@
+/**
+ * Hover hit-testing (pure): which points a pointer position hovers, per plotly's rules, plus the
+ * spike points. `layoutScene` builds the `HoverModel` (`scene.hover`); `hoverPoints` runs per
+ * pointer move without touching the rest of the scene. Label text and geometry are
+ * `hoverLabels.ts`.
+ *
+ * Provenance (tripwire rule; paths in the `runsascoded/plotly.js` fork's `src/`):
+ * - `components/fx/hover.ts#_hover`: pointer → data values (`p2c`), trace search order
+ *   (`zorder`-sorted calcdata minus `hoverinfo: 'skip'`), per-trace distance cap
+ *   (`min(distance, hoverdistance)`), `closest` pruning, `sortHoverData` + `orderRangePoints` (bars
+ *   last), compare mode for `x`/unified (winning point, re-search at its coordinates, the `insert`
+ *   dedupe), spike point selection (`selectClosestPoint`, `fillSpikePoint`, `spikeOnWinning`), the
+ *   spike-only search when nothing hovers, `hoverChanged`.
+ * - `components/fx/hover.ts#cleanPoint`: per-point `hoverinfo`/`hoverlabel` fields, `posref`,
+ *   clamping to the plot area, axis hover labels (`Axes.hoverLabelText` → `ticks.ts#hoverLabelText`),
+ *   `hoverinfo` flag filtering.
+ * - `components/fx/helpers.ts`: `getClosest` (last index wins ties: `<=`), `inbox`, `quadrature`,
+ *   `getDistanceFunction`, `makeEventData`.
+ * - `traces/scatter/hover.ts#hoverPoints` (points only; no fills), `get_trace_color.ts`.
+ * - `traces/bar/hover.ts#hoverOnBars` + `getTraceColor`, `bar/event_data.ts`.
+ * - defaults: `components/fx/layout_attributes.ts` (`hoverdistance` 20, `spikedistance` -1),
+ *   `lib/coerce.ts#coerceHoverinfo` (a lone trace's default drops `name`).
+ *
+ * Efficiency: plotly's `getClosest` scans every point on every move. For scatter traces whose
+ * valid x values are non-decreasing, `x`/unified search is a binary search plus a scan over tied
+ * distances, and `closest` expands outward from the insertion point until `|dx| - radius` exceeds
+ * the best distance: same winner (including plotly's last-index tie-break), O(log n + k).
+ */
+import { type AxisType, type TickState } from './ticks';
+import type { Datum, Trace } from './schema';
+import type { LegendTraceInput } from './legend';
+export type HoverMode = 'x' | 'closest' | 'x unified' | 'y unified';
+export interface SpikeSettings {
+    /** `toaxis`, `across`, `marker`, `+`-joined. */
+    mode: string;
+    thickness: number;
+    color?: string;
+    dash: string;
+    snap: 'data' | 'cursor' | 'hovered data';
+}
+/** One axis, as hover sees it (plotly `ax` fields `_offset`, `_length`, `_m`, `_b`, ...). */
+export interface HoverAxis {
+    letter: 'x' | 'y';
+    type: AxisType;
+    offset: number;
+    length: number;
+    /** plotly `setScale`: `l2p(v) = round2(b + m·v)`, `p2l(px) = (px - b) / m`. */
+    m: number;
+    b: number;
+    range: [number, number];
+    ticks: TickState;
+    hoverformat?: string;
+    /** Absolute position of the axis line (plotly `_mainLinePosition`). */
+    mainLinePosition: number;
+    /** Axis-wide `color` (unified hover's default spike color). */
+    color: string;
+    spikes: SpikeSettings | null;
+}
+/** Trace-level `hoverlabel` (after plotly's defaults: layout `hoverlabel` inherited). */
+export interface TraceHoverLabel {
+    bgcolor?: string;
+    bordercolor?: string;
+    font: {
+        family?: string;
+        size?: number;
+        color?: string;
+    };
+    namelength: number;
+    align: 'left' | 'right' | 'auto';
+}
+interface HoverTraceBase {
+    index: number;
+    /** plotly `trace.name` (unnamed traces: `trace <i>`). */
+    name: string;
+    /** Resolved `hoverinfo` (`'all'`, `'none'`, or `+`-joined flags). */
+    hoverinfo: string;
+    hovertemplate?: string;
+    /** Per-point or scalar hover text: `hovertext`, else `text` (plotly `fillText`). */
+    hovertext?: Datum | Datum[];
+    text?: Datum | Datum[];
+    customdata?: readonly unknown[];
+    hoverlabel: TraceHoverLabel;
+    xhoverformat?: string;
+    yhoverformat?: string;
+    /** The trace as passed in (event `data`). */
+    input: Trace;
+    /** Legend inputs (unified hover rows are a legend: symbol, group, rank). */
+    legend: LegendTraceInput;
+}
+export interface HoverScatterTrace extends HoverTraceBase {
+    kind: 'scatter';
+    /** Linear-space values (ms on date axes); `undefined` where either coordinate is invalid. */
+    x: (number | undefined)[];
+    y: (number | undefined)[];
+    hasMarkers: boolean;
+    /** plotly `di.mrc` (drawn marker radius), `0` without markers. */
+    mrc: number;
+    /** `getTraceColor` result. */
+    color: string;
+    /** Valid x values are non-decreasing in data order (enables binary search). */
+    sortedX: boolean;
+}
+export interface HoverBar {
+    i: number;
+    /** Position (plotly `di.p`), center (`di[posLetter]`), width (`w`), base (`b`), size (`s`). */
+    p: number | undefined;
+    center: number;
+    w: number;
+    b: number;
+    s: number | undefined;
+}
+export interface HoverBarTrace extends HoverTraceBase {
+    kind: 'bar';
+    orientation: 'v' | 'h';
+    bars: HoverBar[];
+    /** plotly `t.bardelta`, `t.bargroupwidth`. */
+    bardelta: number;
+    bargroupwidth: number;
+    /** plotly `t.extents`: position key → `[p0, p1]` over every bar trace at that position. */
+    extents: Map<string, [number, number]>;
+    extentKey: (p: number) => string;
+    /** `marker.color` (per point for arrays), `marker.line`. */
+    color: string | string[];
+    lineColor: string;
+    lineWidth: number;
+}
+export type HoverTrace = HoverScatterTrace | HoverBarTrace;
+export interface HoverModel {
+    hovermode: HoverMode | false;
+    /** plotly `hoverdistance` / `spikedistance` (`-1` → `Infinity`). */
+    hoverdistance: number;
+    spikedistance: number;
+    xaxis: HoverAxis;
+    yaxis: HoverAxis;
+    /** Visible, non-`skip` traces, in search order. */
+    traces: HoverTrace[];
+    /** Layout `hoverlabel` (after defaults; see `hoverLabels.ts`). */
+    hoverlabel: {
+        bgcolor?: string;
+        bordercolor?: string;
+        font: {
+            family?: string;
+            size?: number;
+            color?: string;
+        };
+        namelength: number;
+        align: 'left' | 'right' | 'auto';
+    };
+    /** `combine(plot_bgcolor, paper_bgcolor)`, concrete (plotly's `bgColor` for labels/spikes). */
+    bgColor: string;
+    /** Paper size (plotly's `outerContainer` box). */
+    width: number;
+    height: number;
+    /** Unified hover's mock legend: traceorder, font/bg/border defaults (see `hoverLabels.ts`). */
+    legendTraceorder: string;
+    legendFont: {
+        family: string;
+        size: number;
+        color: string;
+    };
+    legendBgcolor: string;
+    legendBordercolor: string;
+}
+/** A hovered point (plotly's `hoverData` item after `cleanPoint`). */
+export interface HoverPoint {
+    trace: HoverTrace;
+    /** Point index in the trace's data (plotly `index` / `pointNumber`). */
+    index: number;
+    /** Label anchor box, pixels relative to the axes' offsets, clamped to the plot (plotly `x0`...). */
+    x0: number;
+    x1: number;
+    y0: number;
+    y1: number;
+    /** Where the point is drawn (scatter: its center; bars: the position × the bar's end), pixels
+     *  relative to the axes' offsets; unlike the box, not clamped. */
+    xAnchor: number;
+    yAnchor: number;
+    distance: number;
+    spikeDistance: number;
+    /** Spike position overrides (bars: the position, not the bar center). */
+    xSpike?: number;
+    ySpike?: number;
+    posref: number;
+    color: string | string[];
+    xLabelVal?: number;
+    yLabelVal?: number;
+    /** Axis hover texts; removed (`undefined`) when `hoverinfo` omits them. */
+    xLabel?: string;
+    yLabel?: string;
+    /** Data values as events report them (plotly `xVal` / `yVal`: `c2d`, date strings on date axes). */
+    xVal?: number | string;
+    yVal?: number | string;
+    name?: string;
+    text?: string;
+    hoverinfo: string;
+    hovertemplate?: string;
+    bgcolor?: string;
+    borderColor?: string;
+    fontFamily?: string;
+    fontSize?: number;
+    fontColor?: string;
+    nameLength: number;
+    textAlign: 'left' | 'right' | 'auto';
+}
+export interface SpikePoint {
+    axes: 'x' | 'y';
+    /** Pixel position relative to the axis offsets. */
+    x: number;
+    y: number;
+    spikeDistance: number;
+    curveNumber: number;
+    pointNumber: number;
+    color: string | string[];
+}
+export interface HoverResult {
+    mode: HoverMode;
+    /** Final `hoverData`, in plotly's order. Empty when only spikes show. */
+    points: HoverPoint[];
+    /** plotly `spikePoints`: `hLinePoint` (to the y axis) and `vLinePoint` (to the x axis). */
+    hLinePoint: SpikePoint | null;
+    vLinePoint: SpikePoint | null;
+    /** Pointer, absolute SVG pixels (plotly `evt.pointerX/Y`, for `spikesnap: 'cursor'`). */
+    pointer: {
+        x: number;
+        y: number;
+    };
+    xval: number;
+    yval: number;
+}
+/** plotly: set_convert.ts `_l2p` — rounded to 2 decimals. */
+export declare function l2p(ax: HoverAxis, v: number): number;
+/** plotly `ax.c2d`: linear values as numbers, dates as date strings, category indices as names. */
+export declare function c2d(ax: HoverAxis, v: number): number | string;
+/**
+ * Hover at `pointer` (absolute SVG pixels). `null` when the pointer is off the plot area or hover
+ * is disabled (plotly unhovers). Otherwise the hovered points (possibly none) and spike points.
+ */
+export declare function hoverPoints(model: HoverModel, pointer: {
+    x: number;
+    y: number;
+}): HoverResult | null;
+/** plotly: fx/hover.ts#hoverChanged — whether a new result should emit `onHover`. */
+export declare function hoverChanged(prev: HoverResult | null, next: HoverResult | null): boolean;
+/** Event data for a hovered point (plotly `makeEventData` + `appendArrayPointValue` subset). */
+export interface HoverEventPoint {
+    curveNumber: number;
+    pointNumber: number;
+    pointIndex: number;
+    x: number | string | undefined;
+    y: number | string | undefined;
+    data: Trace;
+    fullData: {
+        index: number;
+        name: string;
+        type: 'scatter' | 'bar';
+    };
+    customdata?: unknown;
+    text?: unknown;
+    hovertext?: unknown;
+    /** Bars: plotly's `label` (position) and `value` (size). */
+    label?: number | string;
+    value?: number | string;
+}
+/** An emitted event's point: `HoverEventPoint` + where it's drawn. Not a plotly field: plotly events
+ *  carry live axis objects (`xaxis.l2p`, `_offset`) to compute it from. */
+export interface PlacedEventPoint extends HoverEventPoint {
+    /** The point's pixel position, relative to the plot's top-left corner (bars: the bar's end). */
+    xpx: number;
+    ypx: number;
+}
+export declare function placedEventPoint(p: HoverPoint, { xaxis, yaxis }: HoverModel): PlacedEventPoint;
+export declare function eventPoint(p: HoverPoint): HoverEventPoint;
+export {};

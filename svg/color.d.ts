@@ -1,0 +1,22 @@
+export interface Rgba {
+    r: number;
+    g: number;
+    b: number;
+    a: number;
+}
+/** plotly: src/components/color/attributes.ts */
+export declare const DEFAULT_LINE = "#444";
+export declare const BACKGROUND = "#fff";
+export declare const LIGHT_FRACTION: number;
+export declare function parseColor(c: string): Rgba | null;
+/** tinycolor2 `toRgbString`. */
+export declare function toRgbString({ r, g, b, a }: Rgba): string;
+/** tinycolor2 `mix(c1, c2, amount)`: `amount`% of the way from `c1` to `c2`, alpha included. */
+export declare function mix(c1: Rgba, c2: Rgba, amount: number): Rgba;
+/**
+ * Apparent color of `front` over `back` (itself over white if translucent).
+ * plotly: src/components/color/index.ts#combine.
+ */
+export declare function combine(front: Rgba, back?: Rgba): Rgba;
+/** plotly: color/index.ts#opacity — alpha of a color string; unparseable (named) colors count as opaque. */
+export declare function opacity(c: string | undefined): number;

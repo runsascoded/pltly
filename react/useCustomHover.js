@@ -44,7 +44,7 @@ export function useCustomHover(options) {
             if (!stateRef.current.isActive)
                 return;
             // Touches on the plot are handled by plotly_click → handleClick
-            if (e.target?.closest('.js-plotly-plot'))
+            if (e.target?.closest('.js-plotly-plot, .pltly-svg'))
                 return;
             setState(EMPTY_STATE);
         };
@@ -91,7 +91,11 @@ export function useCustomHover(options) {
         }
         const firstPt = points[0];
         let position = null;
-        if (firstPt) {
+        if (firstPt?.xpx !== undefined) {
+            // SVG backend: events carry the point's pixel position
+            position = { x: firstPt.xpx, y: firstPt.ypx };
+        }
+        else if (firstPt) {
             const bbox = event.event?.target?.closest('.plotly')?.getBoundingClientRect();
             if (bbox && firstPt.xaxis && firstPt.yaxis) {
                 const xLinear = firstPt.xaxis.d2l ? firstPt.xaxis.d2l(firstPt.x) : firstPt.x;

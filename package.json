@@ -1,6 +1,6 @@
 {
   "name": "pltly",
-  "version": "0.1.0-dist.6ffd920",
+  "version": "0.1.0-dist.92f49ef",
   "description": "Plotly.js toolkit — mobile support, themes, legend interactions, label placement, aggregation",
   "type": "module",
   "main": "./index.js",
@@ -25,6 +25,14 @@
     "./mobile": {
       "import": "./mobile/index.js",
       "types": "./mobile/index.d.ts"
+    },
+    "./interaction": {
+      "import": "./interaction/index.js",
+      "types": "./interaction/index.d.ts"
+    },
+    "./svg": {
+      "import": "./svg/index.js",
+      "types": "./svg/index.d.ts"
     }
   },
   "peerDependencies": {
@@ -46,5 +54,9 @@
     "visualization",
     "react",
     "dark-mode"
-  ]
+  ],
+  "dependencies": {
+    "d3-format": "^3.1.2",
+    "d3-time-format": "^4.1.0"
+  }
 }

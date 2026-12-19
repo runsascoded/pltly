@@ -1,0 +1,198 @@
+import { type Layout, type Trace } from './schema';
+import { type LegendScene, type MeasureText } from './legend';
+import { type Box, type LabelRotation } from './axisLabels';
+import { type AxisType } from './ticks';
+import type { HoverModel } from './hover';
+/** plotly: src/components/color/attributes.ts `defaults` */
+export declare const DEFAULT_COLORWAY: string[];
+/** plotly: src/plots/font_attributes.ts / layout_attributes.ts */
+export declare const DEFAULT_FONT: {
+    family: string;
+    size: number;
+    color: string;
+};
+/** plotly: src/plots/layout_attributes.ts `margin` */
+export declare const DEFAULT_MARGIN: {
+    l: number;
+    r: number;
+    t: number;
+    b: number;
+};
+/**
+ * Theme hooks: colors the layout doesn't set explicitly render as `var(--pltly-*, <plotly default>)`,
+ * so CSS can re-theme them (light/dark) without a relayout. Explicit layout colors win.
+ */
+export declare const THEME_VARS: {
+    readonly paper: "--pltly-paper-bg";
+    readonly plot: "--pltly-plot-bg";
+    readonly text: "--pltly-text";
+    readonly grid: "--pltly-grid";
+    readonly line: "--pltly-line";
+    readonly zeroline: "--pltly-zeroline";
+};
+export interface Segment {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+}
+export interface Stroke {
+    color: string;
+    width: number;
+}
+export interface TickLabel {
+    /** Anchor point of the first line's baseline (SVG `x`/`y` of the `<text>`), before `rotate`. */
+    x: number;
+    y: number;
+    anchor: 'start' | 'middle' | 'end';
+    lines: string[];
+    /** SVG `rotate(angle, cx, cy)` on the text (`tickangle`, or plotly's auto angle), or `null`. */
+    rotate: LabelRotation | null;
+    /** The drawn text's axis-aligned bounding box. */
+    box: Box;
+}
+export interface SceneTick {
+    /** Tick value, linear space (ms for dates). */
+    value: number;
+    /** Pixel position along the axis (absolute SVG coordinate). */
+    pos: number;
+    /** Raw label (plotly `<br>` line breaks). */
+    text: string;
+    label: TickLabel | null;
+}
+export interface AxisScene {
+    letter: 'x' | 'y';
+    type: AxisType;
+    range: [number, number];
+    /** Category axes: category names by index (plotly `ax._categories`). */
+    categories: string[] | null;
+    /** Tick label angle as drawn (plotly `ax._tickAngles`; 0 when unrotated). */
+    tickAngle: number;
+    ticks: SceneTick[];
+    /** Tick label font (`null` when `showticklabels: false`). */
+    font: {
+        size: number;
+        color: string;
+        family: string;
+    } | null;
+    tickMarks: {
+        segments: Segment[];
+    } & Stroke | null;
+    grid: {
+        segments: Segment[];
+    } & Stroke | null;
+    zeroline: {
+        segment: Segment;
+    } & Stroke | null;
+    line: {
+        segment: Segment;
+    } & Stroke | null;
+    /** Axis title; `x`/`y` include plotly's nudge away from overlapping tick labels. */
+    title: {
+        text: string;
+        lines: string[];
+        x: number;
+        y: number;
+        rotate: number;
+        font: {
+            size: number;
+            color: string;
+            family: string;
+        };
+    } | null;
+}
+/** `layout.title` (plotly `drawMainTitle`): `<text x y dy text-anchor>`, lines as `<tspan>`s. */
+export interface MainTitleScene {
+    text: string;
+    lines: string[];
+    x: number;
+    y: number;
+    /** SVG `dy` of the `<text>` (em units; plotly's multi-line tspans override it on the first line). */
+    dy: number;
+    anchor: 'start' | 'middle' | 'end';
+    font: {
+        size: number;
+        color: string;
+        family: string;
+    };
+}
+export interface BarRect {
+    /** Index into the trace's data arrays. */
+    i: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    fill: string;
+}
+export interface BarMark {
+    kind: 'bar';
+    /** Index into `data`. */
+    trace: number;
+    rects: BarRect[];
+    line: Stroke;
+    /** Trace `opacity` (plotly applies it to the trace group). */
+    opacity: number;
+}
+export interface ScatterMark {
+    kind: 'scatter';
+    trace: number;
+    /** Polyline segments (split at gaps unless `connectgaps`), pixel `[x, y]` points. */
+    line: {
+        segments: [number, number][][];
+        dasharray: string;
+    } & Stroke | null;
+    markers: {
+        points: {
+            i: number;
+            x: number;
+            y: number;
+        }[];
+        r: number;
+        color: string;
+    } | null;
+    /** Trace `opacity` (plotly applies it to the trace group). */
+    opacity: number;
+}
+export interface Scene {
+    width: number;
+    height: number;
+    paperBg: string;
+    plotBg: string;
+    /** Plot area (plotly `_fullLayout._size`). */
+    plot: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    };
+    font: {
+        family: string;
+        size: number;
+        color: string;
+    };
+    xaxis: AxisScene;
+    yaxis: AxisScene;
+    /** Draw order: all bars (plotly's bar layer), then scatter traces. */
+    bars: BarMark[];
+    scatters: ScatterMark[];
+    /** `null` when plotly wouldn't draw a legend. */
+    legend: LegendScene | null;
+    /** `layout.title`, `null` without text. */
+    title: MainTitleScene | null;
+    /** Everything hover needs (`hover.ts#hoverPoints`, `hoverLabels.ts`), so a pointer move never
+     *  recomputes the scene. */
+    hover: HoverModel;
+}
+export interface LayoutSceneOpts {
+    width: number;
+    height: number;
+    /** Default `true`: unsupported attributes throw. `false`: warn and ignore them. */
+    strict?: boolean;
+    /** Receives warnings when `strict: false` (default `console.warn`). */
+    warn?: (msg: string) => void;
+    /** Text measurement for legend layout (default: canvas `measureText` in a browser). Injected so
+     *  `layoutScene` stays pure; tests pass a deterministic stub. */
+    measureText?: MeasureText;
+}
+export declare function layoutScene(data: readonly Trace[], layout: Layout, opts: LayoutSceneOpts): Scene;

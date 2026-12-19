@@ -1,0 +1,96 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+/**
+ * `<Plot backend="svg">`: the migration path in specs/svg-backend.md ("API / migration posture").
+ * Takes `<Plot>`'s props, applies the same theme → mobile-safe → user layout layering, and renders
+ * `<SvgPlot>` with the legend interaction props. Props the SVG backend doesn't support yet throw
+ * `UnsupportedFeatureError` naming the prop, so each chart's migration surfaces its own gaps.
+ */
+import { useEffect, useMemo, useRef } from 'react';
+import { mergePlotLayouts } from './mergePlotLayouts';
+import { useTheme } from './useTheme';
+import { useMatchMedia } from './useMatchMedia';
+import { usePlotlyConfig } from './PlotlyProvider';
+import { themedLayout } from '../plotly/theme';
+import { autoMobileLayout } from '../mobile/touch';
+import { SvgPlot } from '../svg/SvgPlot';
+import { UnsupportedFeatureError } from '../svg/schema';
+/** Same as the plotly backend's container. */
+const TOUCH_SAFE_STYLE = {
+    WebkitTouchCallout: 'none',
+    WebkitUserSelect: 'none',
+    userSelect: 'none',
+    WebkitTapHighlightColor: 'transparent',
+};
+const FILL_HEIGHT = { height: '100%' };
+/** `<Plot>` props with no SVG-backend implementation yet (any value throws). */
+export const SVG_UNSUPPORTED_PROPS = [
+    'highlight',
+    'brush',
+    'onBrushChange',
+    'linkedTraces',
+    'onClickAnnotation',
+    'onHoverAnnotation',
+    'onUnhoverAnnotation',
+    'onRelayout',
+    'onDoubleClick',
+    'onTraceReorder',
+    'onLegendClick',
+    'onLegendDoubleClick',
+    'onInitialized',
+    'onUpdate',
+    'onAfterPlot',
+];
+/** `config` keys that are no-ops for the SVG backend (no modebar, always responsive, no zoom). */
+const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', 'showTips', 'doubleClickDelay', 'deferAutoMargin']);
+/** Throw `UnsupportedFeatureError` for props the SVG backend can't honor. */
+export function checkSvgProps(props, provider = {}) {
+    for (const k of SVG_UNSUPPORTED_PROPS) {
+        if (props[k] !== undefined)
+            throw new UnsupportedFeatureError(`<Plot backend="svg"> ${k}`);
+    }
+    if (props.fadeInactiveAxis)
+        throw new UnsupportedFeatureError('<Plot backend="svg"> fadeInactiveAxis');
+    const letterSpacing = props.legendLetterSpacing ?? provider.legendLetterSpacing;
+    if (typeof letterSpacing === 'number' && letterSpacing !== 0) {
+        throw new UnsupportedFeatureError('<Plot backend="svg"> legendLetterSpacing');
+    }
+    for (const [k, v] of Object.entries(props.config ?? {})) {
+        if (v === undefined || IGNORED_CONFIG.has(k))
+            continue;
+        if (k === 'scrollZoom' && v === false)
+            continue;
+        throw new UnsupportedFeatureError(`<Plot backend="svg"> config.${k}`);
+    }
+}
+export function SvgBackendPlot(props) {
+    const providerConfig = usePlotlyConfig();
+    checkSvgProps(props, providerConfig);
+    const { data, layout: userLayout, style, strict, disableMobileFix = false, disableTheme = false, legendRow, boldWeight, customHover, } = props;
+    const { theme } = useTheme();
+    const isTouch = !useMatchMedia('(hover: hover)');
+    // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
+    const hasCustomHover = !!customHover;
+    const layout = useMemo(() => {
+        const merged = mergePlotLayouts(disableTheme ? {} : themedLayout(theme), disableMobileFix ? {} : autoMobileLayout(isTouch), userLayout ?? {});
+        return hasCustomHover ? { ...merged, hovermode: 'x' } : merged;
+    }, [disableTheme, disableMobileFix, theme, isTouch, userLayout, hasCustomHover]);
+    const plotData = useMemo(() => (hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none', hovertemplate: undefined })) : data), [data, hasCustomHover]);
+    const ref = useRef(null);
+    const dismissCustomHover = customHover?.dismiss;
+    useEffect(() => {
+        if (!dismissCustomHover)
+            return;
+        const onTouchOutside = (e) => {
+            const target = e.target;
+            if (ref.current?.contains(target) || target?.closest?.('[data-pltly-keep-pin]'))
+                return;
+            dismissCustomHover();
+        };
+        document.addEventListener('touchstart', onTouchOutside, { passive: true });
+        return () => document.removeEventListener('touchstart', onTouchOutside);
+    }, [dismissCustomHover]);
+    return (_jsxs("div", { ref: ref, onMouseLeave: customHover?.handleMouseLeave, style: { width: '100%', ...(disableMobileFix ? {} : TOUCH_SAFE_STYLE), ...style }, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), children: [_jsx(SvgPlot, { data: plotData, layout: layout, 
+                // fill the container, as the plotly backend's graph div does (`style={{ height: 540 }}`
+                // sizes the plot; with no container height, the default 450 applies)
+                style: FILL_HEIGHT, strict: strict, disableLegendHover: props.disableLegendHover, disableSoloTrace: props.disableSoloTrace, disableSoloDismiss: props.disableSoloDismiss, soloMode: props.soloMode, traceNames: props.traceNames, soloTrace: props.soloTrace, onSoloTraceChange: props.onSoloTraceChange, externalActiveTrace: props.externalActiveTrace, onActiveTraceChange: props.onActiveTraceChange, onHoverTraceChange: props.onHoverTraceChange, onResetSolo: props.onResetSolo, fadeOpacity: props.fadeOpacity, activeStyle: props.activeStyle, inactiveStyle: props.inactiveStyle, boldWeight: boldWeight ?? providerConfig.boldWeight ?? 600, onHover: customHover?.handleHover ?? props.onHover, onUnhover: customHover?.handleUnhover ?? props.onUnhover, onClick: customHover?.handleClick, disableHoverDismiss: props.disableHoverDismiss }), legendRow] }));
+}

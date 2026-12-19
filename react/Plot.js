@@ -4,7 +4,10 @@ import { useContainerWidth } from './useContainerWidth';
 import { useTheme } from './useTheme';
 import { useMatchMedia } from './useMatchMedia';
 import { useLegendHover } from './useLegendHover';
-import { useSoloTrace } from './useSoloTrace';
+import { useActiveTrace } from '../interaction/useActiveTrace';
+import { useOutsideDismiss } from '../interaction/useOutsideDismiss';
+import { SvgBackendPlot } from './SvgBackendPlot';
+import { mergePlotLayouts } from './mergePlotLayouts';
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss';
 import { usePlotlyBrush } from './usePlotlyBrush';
 import { useLegendDragReorder } from './useLegendDragReorder';
@@ -12,7 +15,7 @@ import { themedLayout } from '../plotly/theme';
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch';
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider';
 import { useAnnotationEvents } from './useAnnotationEvents';
-import { pointOf, movedBeyondTap } from './tap';
+import { fadeTargets, flattenStyle, soloVisibility } from '../interaction/fade';
 /** CSS that prevents unwanted mobile touch behaviors on the plot container */
 const TOUCH_SAFE_STYLE = {
     WebkitTouchCallout: 'none',
@@ -20,24 +23,24 @@ const TOUCH_SAFE_STYLE = {
     userSelect: 'none',
     WebkitTapHighlightColor: 'transparent',
 };
-/** Flatten a nested style object (`{ line: { width: 5 } }`) to dot-paths
- *  (`{ 'line.width': 5 }`) for `Plotly.restyle`. Arrays are leaf values. */
-function flattenStyle(obj, prefix = '') {
-    const out = {};
-    for (const k of Object.keys(obj)) {
-        const v = obj[k];
-        const path = prefix ? `${prefix}.${k}` : k;
-        if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
-            Object.assign(out, flattenStyle(v, path));
-        }
-        else {
-            out[path] = v;
-        }
-    }
-    return out;
-}
 /** Read a dot-path on a (possibly nested) trace object. Returns undefined
  *  if any segment is missing. */
+/** Copy a trace so pltly owns the objects it hands plotly: `Plotly.restyle`
+ *  (via `applyFadeSolo`) writes attrs and `_pltlyOrigs` into `gd.data[i]` in
+ *  place, which must not leak into the consumer's objects (and so into any
+ *  other `<Plot>` sharing them). Plain objects are copied recursively (restyle
+ *  writes nested paths like `line.width`); arrays are kept by reference
+ *  (restyle replaces them, never mutates). */
+function ownTrace(value) {
+    if (value === null || typeof value !== 'object' || Array.isArray(value))
+        return value;
+    if (Object.getPrototypeOf(value) !== Object.prototype)
+        return value;
+    const out = {};
+    for (const [k, v] of Object.entries(value))
+        out[k] = ownTrace(v);
+    return out;
+}
 function readDotPath(obj, path) {
     let cur = obj;
     for (const seg of path.split('.')) {
@@ -61,6 +64,13 @@ function writeDotPath(obj, path, value) {
     else
         cur[last] = value;
 }
+export { mergePlotLayouts };
+/**
+ * `<Plot>`: dispatches on `backend` (split here so neither backend's hooks are conditional).
+ */
+export function Plot(props) {
+    return props.backend === 'svg' ? _jsx(SvgBackendPlot, { ...props }) : _jsx(PlotlyPlot, { ...props });
+}
 /**
  * Plotly `<Plot>` component that wires together:
  * - Mobile scroll fix (`dragmode: false` + `fixedrange`)
@@ -74,7 +84,7 @@ function writeDotPath(obj, path, value) {
  *
  * All features can be individually disabled.
  */
-export function Plot({ data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, }) {
+export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const initializedRef = useRef(false);
@@ -99,19 +109,16 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     const names = useMemo(() => userTraceNames ?? data.map(d => d.name).filter((n) => !!n), [userTraceNames, data]);
     const { handlers: dragReorderHandlers, isDragging } = useLegendDragReorder(ref, names, onTraceReorder);
     const { hoverTrace, handlers: legendHandlers } = useLegendHover(ref, names);
-    const { activeTrace: localActiveTrace, soloTrace: localSoloTrace, previewTrace, onLegendClick, onLegendDoubleClick, resetSolo } = useSoloTrace(names, hoverTrace, {
-        controlledSolo: soloTraceProp,
-        onControlledSoloChange: onSoloTraceChange,
+    // Effective active trace for visuals: local `pinned ?? hovered`, else the
+    // external cross-plot signal (for bidirectional hover brushing). Reports
+    // LOCAL activity to consumers (shared with the SVG backend).
+    const { activeTrace, soloTrace, onLegendClick, onLegendDoubleClick, resetSolo } = useActiveTrace(names, hoverTrace, {
+        soloTrace: soloTraceProp,
+        onSoloTraceChange,
+        externalActiveTrace,
+        onActiveTraceChange,
+        onHoverTraceChange,
     });
-    // Effective active trace for visuals: if there's no local hover/pin, fall
-    // back to an external cross-plot signal (for bidirectional hover brushing).
-    // soloTrace (pin) is NOT extended — bold follows only real pins, not remote
-    // hovers. Remote pins already flow through `soloTrace` controlled prop.
-    const activeTrace = localActiveTrace ?? externalActiveTrace ?? null;
-    const soloTrace = localSoloTrace;
-    // Expose LOCAL activity to consumers; externalActiveTrace comes from them.
-    useEffect(() => { onActiveTraceChange?.(localActiveTrace); }, [localActiveTrace, onActiveTraceChange]);
-    useEffect(() => { onHoverTraceChange?.(hoverTrace); }, [hoverTrace, onHoverTraceChange]);
     const providerConfig = usePlotlyConfig();
     const boldWeight = boldWeightProp ?? providerConfig.boldWeight ?? 600;
     // Compute letter-spacing for non-bold legend items to reserve width for bold text.
@@ -207,22 +214,10 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     // making 'fade' mode's mergedLayout referentially stable across hovers.
     const hideActiveTrace = soloMode === 'hide' ? activeTrace : null;
     const mergedLayout = useMemo(() => {
-        // Layer order: theme → mobile-safe → user, deep-merging axis objects at
-        // each step so e.g. mobile's `xaxis: { fixedrange: true }` doesn't clobber
-        // theme's `xaxis: { gridcolor, linecolor, zerolinecolor }`.
+        // Layer order: theme → mobile-safe → user.
         const themed = disableTheme ? {} : themedLayout(theme);
         const mobile = disableMobileFix ? {} : autoMobileLayout(isTouch);
-        const AXIS_KEYS = ['xaxis', 'yaxis', 'xaxis2', 'yaxis2'];
-        const mergeLayer = (a, b) => {
-            const out = { ...a, ...b };
-            for (const k of AXIS_KEYS) {
-                if (a[k] && b[k]) {
-                    out[k] = { ...a[k], ...b[k] };
-                }
-            }
-            return out;
-        };
-        const merged = mergeLayer(mergeLayer(themed, mobile), userLayout ?? {});
+        const merged = mergePlotLayouts(themed, mobile, userLayout ?? {});
         if (customHover)
             merged.hovermode = 'x';
         // In `soloMode: 'hide'` with an active trace, override the consumer's
@@ -250,11 +245,15 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     }, [disableMobileFix, userConfig, deferAutoMargin, providerConfig.deferAutoMargin, isTouch]);
     // Trace data passes through without fade styling — fading is applied via
     // Plotly.restyle (below) for instant hover/pin without Plotly.react overhead.
+    // Copied once per `data` identity (`ownTrace`), so restyles mutate pltly's
+    // objects, not the consumer's; stable across hovers, which the in-place
+    // pre-react fade (e2e/fade-linked-atomic) relies on.
+    const ownedData = useMemo(() => data.map(ownTrace), [data]);
     const styledData = useMemo(() => {
         if (highlight)
-            return highlight.fadeTraces(data);
-        return data;
-    }, [data, highlight]);
+            return highlight.fadeTraces(ownedData);
+        return ownedData;
+    }, [ownedData, highlight]);
     // --- Restyle-based fade/solo ---
     // Apply opacity/visibility changes via Plotly.restyle instead of mutating
     // trace data. This avoids the React render → Plotly.react cycle on every
@@ -324,77 +323,12 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
                 targetAttrsByIndex.set(i, attrs = new Set());
             attrs.add(attr);
         };
-        // Map `showlegend:false` "shadow" traces (restart-segment lines, dashed gap
-        // bridges, faded "future" segments, lightened rolling-avg overlays, etc.)
-        // onto their visible sibling so they follow its fade state instead of being
-        // skipped + left at full opacity. Without this, a multi-segment line looks
-        // "not faded" when an unrelated trace is hovered, since only one segment
-        // carries `showlegend: true`.
-        //
-        // Matching is primarily by `legendgroup`. `line.color`/`marker.color` only
-        // disambiguates when a single group holds >1 visible member — e.g. tomat's
-        // `losses` group with TL (red) + VL (orange), where each metric's restart
-        // shadows share its color. When a group has exactly one visible member,
-        // color is IGNORED, so a shadow deliberately tinted differently from its
-        // sibling (crashes' `lightenColor` 12mo overlay / `fadeColor` future
-        // segment) still matches. See crashes/specs/legendgroup-shadow-fade.md for
-        // the contract both consumers signed off on.
-        //
-        // Traces with `hoverinfo === 'skip'` are exempt entirely — the
-        // caller-managed-opacity convention for ±σ band edges, where the app drives
-        // its own `Plotly.restyle`. (`hoverinfo: 'none'` is NOT exempt; it still
-        // participates in fade.)
-        const traceColor = (t) => t.line?.color ?? t.marker?.color ?? null;
-        const visibleByGroup = new Map();
-        if (active) {
-            for (let i = 0; i < traces.length; i++) {
-                const trace = traces[i];
-                if (trace.showlegend === false)
-                    continue;
-                const lg = trace.legendgroup;
-                if (lg == null)
-                    continue;
-                let members = visibleByGroup.get(lg);
-                if (!members)
-                    visibleByGroup.set(lg, members = []);
-                members.push({ active: trace.name === active, color: traceColor(trace) });
-            }
-        }
-        // Resolve a shadow trace's active state from its group's visible members.
-        const shadowIsActive = (trace) => {
-            const lg = trace.legendgroup;
-            const members = lg != null ? visibleByGroup.get(lg) : undefined;
-            // No visible sibling in this group → fall back to name equality (also
-            // covers groupless shadows that happen to share the active name).
-            if (!members || members.length === 0)
-                return trace.name === active;
-            // Single visible member: shadow follows it; color irrelevant.
-            if (members.length === 1)
-                return members[0].active;
-            // Multiple visible members: route by color, else "any member active".
-            const color = traceColor(trace);
-            const match = members.find(m => m.color === color);
-            return match ? match.active : members.some(m => m.active);
-        };
+        // Per-trace targets, incl. the legendgroup shadow-trace matching and the
+        // `hoverinfo: 'skip'` exemption (see `fadeTargets` / `traceActivity`).
+        const targets = fadeTargets(traces, active, { fadeOpacity: fop, activeStyle: aStyle, inactiveStyle: iStyle });
         for (let i = 0; i < traces.length; i++) {
             const trace = traces[i];
-            // Caller-managed opacity convention: `hoverinfo: 'skip'` on a
-            // `showlegend:false` trace means the application drives its own fade
-            // logic (e.g. ±σ band edges restyled directly). Don't touch.
-            if (trace.showlegend === false && trace.hoverinfo === 'skip')
-                continue;
-            let style;
-            if (!active) {
-                style = null;
-            }
-            else {
-                const isActive = trace.showlegend === false
-                    ? shadowIsActive(trace)
-                    : trace.name === active;
-                style = isActive
-                    ? aStyle?.(trace, i)
-                    : (iStyle ? iStyle(trace, i) : { opacity: fop ?? 0.3 });
-            }
+            const style = targets[i];
             if (style) {
                 const flat = flattenStyle(style);
                 for (const [attr, value] of Object.entries(flat)) {
@@ -537,12 +471,7 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     const dataWithSoloVisibility = useMemo(() => {
         if (highlight || soloMode !== 'hide' || !activeTrace)
             return finalData;
-        return finalData.map(t => {
-            if (t.showlegend === false)
-                return t;
-            const desired = t.name === activeTrace ? true : 'legendonly';
-            return { ...t, visible: desired };
-        });
+        return soloVisibility(finalData, activeTrace);
     }, [finalData, activeTrace, soloMode, highlight]);
     // Append linked traces to the visibility-baked data for Plotly.react.
     const plotData = useMemo(() => {
@@ -681,60 +610,15 @@ export function Plot({ data, layout: userLayout, config: userConfig, style, plot
     const bindEvents = useCallback((plotDiv) => {
         bindEventsImplRef.current(plotDiv);
     }, []);
-    // Outside-click dismiss: any document-level click outside legend items /
-    // trace data points / annotations / `[data-pltly-keep-pin]` regions resets
-    // solo state. Consumers can opt out specific controls by marking them (or
-    // any ancestor) with `data-pltly-keep-pin`. Only genuine taps/clicks
-    // dismiss: the `touchend` ending a page scroll (or the `mouseup` ending a
-    // drag) moved beyond the tap threshold (`./tap`) and is ignored.
-    useEffect(() => {
-        if (disableSoloDismiss)
-            return;
-        // Even with disableSoloTrace, the caller may still be tracking pin state
-        // via onActiveTraceChange and will want outside-click to unpin.
-        if (disableSoloTrace && !onActiveTraceChange)
-            return;
-        // Captured so a `stopPropagation` in plotly's drag cover can't leave a
-        // stale start point from an earlier gesture.
-        let down = null;
-        const onDown = (e) => { down = pointOf(e); };
-        const handler = (e) => {
-            const start = down;
-            down = null;
-            if (movedBeyondTap(start, pointOf(e)))
-                return;
-            const target = e.target;
-            if (!target)
-                return;
-            // Don't unpin if clicking on a legend item (handled by plotly_legendclick)
-            if (target.closest('.legend .traces'))
-                return;
-            // Don't unpin if clicking on a trace data point
-            if (target.closest('.trace'))
-                return;
-            // Don't unpin if clicking on an annotation (handled by plotly_clickannotation).
-            // Check both DOM (.annotation) and the ref flag — Plotly's drag cover
-            // intercepts mouseup so the DOM target may be the cover, not .annotation.
-            if (target.closest('.annotation') || annotationClickRef.current)
-                return;
-            // Consumer opt-out: any element marked `data-pltly-keep-pin` (or a
-            // descendant) is treated as sticky — clicks there don't dismiss.
-            if (target.closest('[data-pltly-keep-pin]'))
-                return;
-            resetSolo();
-            userOnResetSolo?.();
-        };
-        document.addEventListener('mousedown', onDown, { capture: true });
-        document.addEventListener('touchstart', onDown, { capture: true, passive: true });
-        document.addEventListener('mouseup', handler);
-        document.addEventListener('touchend', handler);
-        return () => {
-            document.removeEventListener('mousedown', onDown, { capture: true });
-            document.removeEventListener('touchstart', onDown, { capture: true });
-            document.removeEventListener('mouseup', handler);
-            document.removeEventListener('touchend', handler);
-        };
-    }, [disableSoloTrace, disableSoloDismiss, onActiveTraceChange, resetSolo, userOnResetSolo]);
+    // Outside-click dismiss (shared with the SVG backend): any document-level
+    // tap/click outside legend items / `[data-pltly-keep-pin]` regions resets
+    // solo state; drags/scrolls past the tap threshold don't. Plotly-specific
+    // keeps: trace data points, and annotations (checked via DOM and the ref
+    // flag — Plotly's drag cover intercepts mouseup so the DOM target may be
+    // the cover, not `.annotation`). Even with `disableSoloTrace`, the caller
+    // may still be tracking pin state via `onActiveTraceChange` and will want
+    // outside-click to unpin.
+    useOutsideDismiss(!disableSoloDismiss && !(disableSoloTrace && !onActiveTraceChange), () => { resetSolo(); userOnResetSolo?.(); }, target => !!target.closest('.trace') || !!target.closest('.annotation') || annotationClickRef.current);
     const providerLoader = usePlotlyLoader();
     const loadPlotly = useMemo(() => {
         if (typeof plotlyProp === 'function')
