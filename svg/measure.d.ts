@@ -4,7 +4,7 @@
  * canvas 2D context's `measureText` with the same font, which agrees with it to within sub-pixel
  * shaping/rounding differences.
  */
-import type { MeasureText } from './legend';
+import type { MeasureText } from './legend.js';
 /** Canvas `measureText` (browser only), cached by font + text. `height` is `size` (plotly sizes
  *  legend rows from the font size); `ascent`/`descent` are the font's (`fontBoundingBox*`), which is
  *  what an SVG `<text>`'s bounding box spans per line (plotly measures hover labels that way). */

@@ -1,5 +1,5 @@
 import type { Annotations } from 'plotly.js';
-import type { RepelPoint, RepelOptions, RepelPlacement, RepelLayout } from './repel-types';
+import type { RepelPoint, RepelOptions, RepelPlacement, RepelLayout } from './repel-types.js';
 export declare function repelLabels(points: RepelPoint[], options: RepelOptions): {
     placements: RepelPlacement[];
     annotations: Partial<Annotations>[];

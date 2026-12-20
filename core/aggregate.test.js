@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { aggregate } from './aggregate';
+import { aggregate } from './aggregate.js';
 const getX = (d) => d.x;
 const getValue = (d) => d.value;
 describe('aggregate', () => {

@@ -1,5 +1,5 @@
-import type { MeasureText } from './legend';
-import type { BarTrace, UniformText } from './schema';
+import type { MeasureText } from './legend.js';
+import type { BarTrace, UniformText } from './schema.js';
 export interface BarTextFont {
     family: string;
     size: number;

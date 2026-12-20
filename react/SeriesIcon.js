@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { ICON_COLORS, ICON_FADE, ICON_H, ICON_W, iconShapes, MONO_OPACITY } from '../core/series-icons';
+import { ICON_COLORS, ICON_FADE, ICON_H, ICON_W, iconShapes, MONO_OPACITY } from '../core/series-icons.js';
 const Icon = ({ className, children }) => _jsx("svg", { width: ICON_W, height: ICON_H, viewBox: `0 0 ${ICON_W} ${ICON_H}`, "aria-hidden": true, className: className, children: children });
 /** A small plot icon: stacked / grouped bars or lines. Decorative (`aria-hidden`): label its button. */
 export function SeriesIcon({ mode, show = 'all', colors = ICON_COLORS, className }) {

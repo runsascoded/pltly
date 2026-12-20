@@ -1,4 +1,4 @@
-import { type RangeMode } from './autorange';
+import { type RangeMode } from './autorange.js';
 export type { RangeMode };
 export type AxisType = 'linear' | 'date' | 'category';
 export type TickMode = 'auto' | 'linear' | 'array';

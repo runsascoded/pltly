@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rolling } from './rolling';
+import { rolling } from './rolling.js';
 const getX = (d) => d.x;
 const getValue = (d) => d.value;
 describe('rolling', () => {

@@ -1,5 +1,5 @@
-import type { LegendItemScene } from './legend';
-import type { PatternScene } from './pattern';
+import type { LegendItemScene } from './legend.js';
+import type { PatternScene } from './pattern.js';
 export declare function PatternDef({ id, pattern: { width, height, x, y, scale, bg, color, opacity, mark } }: {
     id: string;
     pattern: PatternScene;

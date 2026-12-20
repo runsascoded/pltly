@@ -4,7 +4,7 @@
  * Many consumers expect flat `{metric}_avg`, `{metric}_stddev` fields
  * rather than nested `metrics: { [metric]: { mean, stddev, ... } }`.
  */
-import type { AggregatedPoint } from './aggregate';
+import type { AggregatedPoint } from './aggregate.js';
 export interface FlatAggregatedPoint {
     /** Window start x-value */
     x: number;

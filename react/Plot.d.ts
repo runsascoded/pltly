@@ -1,11 +1,11 @@
 import React from 'react';
 import type { CSSProperties } from 'react';
 import type { Data, Layout, Config, PlotRelayoutEvent } from 'plotly.js';
-import { mergePlotLayouts } from './mergePlotLayouts';
-import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush';
-import type { UseTraceHighlightReturn } from './useTraceHighlight';
-import type { UseCustomHoverReturn } from './useCustomHover';
-import { type StyleFn, type StyleOverride } from '../interaction/fade';
+import { mergePlotLayouts } from './mergePlotLayouts.js';
+import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush.js';
+import type { UseTraceHighlightReturn } from './useTraceHighlight.js';
+import type { UseCustomHoverReturn } from './useCustomHover.js';
+import { type StyleFn, type StyleOverride } from '../interaction/fade.js';
 export interface PlotProps {
     /** Renderer: `'plotly'` (default) or `'svg'` (`pltly/svg`'s `<SvgPlot>`, experimental; see
      *  specs/svg-backend.md). Props the SVG backend doesn't support yet throw

@@ -9,8 +9,8 @@
  * 'pixel'`, `* domain` refs, category shifts, legend entries, editing. Unlike plotly, a shape with a
  * missing or unusable coordinate isn't drawn (plotly puts it at 1/4 and 3/4 of the axis).
  */
-import { findExtremes } from './autorange';
-import { dashStyle } from './dash';
+import { findExtremes } from './autorange.js';
+import { dashStyle } from './dash.js';
 /** A `'paper'` coordinate: a plot-area fraction. */
 export const paperPosition = v => {
     const n = v === null || v === undefined || v === '' ? NaN : Number(v);

@@ -11,7 +11,7 @@
  * Not covered (callers reject these attributes): `base`, `offsetgroup`/`alignmentgroup`,
  * category position axes, histogram/funnel/waterfall/barpolar, `cornerradius`.
  */
-import { type AxisKind, type Extremes } from './autorange';
+import { type AxisKind, type Extremes } from './autorange.js';
 export type BarMode = 'group' | 'stack' | 'overlay' | 'relative';
 export interface BarInput {
     orientation: 'v' | 'h';

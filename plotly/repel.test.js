@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { repelLabels, repelToAnnotations } from './repel';
+import { repelLabels, repelToAnnotations } from './repel.js';
 const baseOptions = {
     plotWidth: 800,
     plotHeight: 600,

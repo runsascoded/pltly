@@ -18,9 +18,9 @@
  * - The push feeds `margins.ts` (plotly `autoMargin` / `doAutoMargin`); `scene.ts#layoutPasses` runs
  *   `_doPlot`'s draw/push sequence.
  */
-import { dashStyle } from './dash';
-import { patternScene } from './pattern';
-import { LINE_SPACING, measureLine, splitLines } from './text';
+import { dashStyle } from './dash.js';
+import { patternScene } from './pattern.js';
+import { LINE_SPACING, measureLine, splitLines } from './text.js';
 const { abs, ceil, max, min } = Math;
 // plotly: components/legend/constants.ts, attributes.ts, style.ts
 const ITEM_GAP = 5;

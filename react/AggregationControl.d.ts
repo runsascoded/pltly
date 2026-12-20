@@ -3,7 +3,7 @@
  *
  * Reference: ~/c/awair/www/src/components/AggregationControl.tsx
  */
-import { WindowConfig } from '../core/windows';
+import { WindowConfig } from '../core/windows.js';
 export interface AggregationControlProps {
     /** Current window */
     window: WindowConfig;

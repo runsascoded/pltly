@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateDateTicks } from './date-ticks';
+import { generateDateTicks } from './date-ticks.js';
 describe('generateDateTicks', () => {
     it('generates ticks for a 24-hour range', () => {
         const start = new Date('2024-03-09T00:00:00Z');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { labelModes, labelParam, legendModeParam, modeParam, resolveLabels, resolveMode, valueParam } from './plot-modes';
+import { labelModes, labelParam, legendModeParam, modeParam, resolveLabels, resolveMode, valueParam } from './plot-modes.js';
 const codes = (param, values) => values.map(v => param.encode(v));
 describe('URL codecs', () => {
     it('encode to one letter; the default is absent', () => {

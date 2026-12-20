@@ -4,8 +4,8 @@
  * Reference: ~/c/awair/www/src/components/AwairChart.tsx (lines 617-974)
  */
 import type { PlotData } from 'plotly.js';
-import { AggregatedPoint } from '../core/aggregate';
-import { SmoothedPoint } from '../core/rolling';
+import { AggregatedPoint } from '../core/aggregate.js';
+import { SmoothedPoint } from '../core/rolling.js';
 export interface TraceConfig {
     /** Metric key */
     metric: string;

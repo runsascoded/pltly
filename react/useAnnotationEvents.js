@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react';
-import { movedBeyondTap, pointOf } from '../interaction/tap';
+import { movedBeyondTap, pointOf } from '../interaction/tap.js';
 /**
  * Wire native DOM events on Plotly annotation elements.
  *

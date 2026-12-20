@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { DARK_THEME, LIGHT_THEME } from '../plotly/theme';
+import { DARK_THEME, LIGHT_THEME } from '../plotly/theme.js';
 /**
  * Detect dark/light theme from `data-theme` attribute on `<html>` or
  * `prefers-color-scheme` media query. Re-renders on changes.

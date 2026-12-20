@@ -26,21 +26,21 @@
  * - `yaxis2`: `plots/plots.ts#linkSubplots` (an overlaying axis has the main one's `domain`),
  *   `plots/cartesian/index.ts#drawFramework` (paint order), `plots/cartesian/position_defaults.ts`.
  */
-import { barCrossTraceCalc } from './bars';
-import { concatExtremes, findExtremes, getAutoRange } from './autorange';
-import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color';
-import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError } from './schema';
-import { dashStyle } from './dash';
-import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName } from './legend';
-import { autoMargins, baseSize, didMarginChange } from './margins';
-import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot } from './axisLabels';
-import { defaultMeasureText } from './measure';
-import { patternScene } from './pattern';
-import { splitLines } from './text';
-import { barText, hasBarText, uniformBarTexts } from './barText';
-import { annotationExtremes, layoutAnnotations, resolveAnnotations } from './annotations';
-import { layoutShapes, resolveShapes, shapeExtremes } from './shapes';
-import { computeTicksWithState, dateInputToMs, dateToMs, hoverLabelText, msToDate } from './ticks';
+import { barCrossTraceCalc } from './bars.js';
+import { concatExtremes, findExtremes, getAutoRange } from './autorange.js';
+import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color.js';
+import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError } from './schema.js';
+import { dashStyle } from './dash.js';
+import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName } from './legend.js';
+import { autoMargins, baseSize, didMarginChange } from './margins.js';
+import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot } from './axisLabels.js';
+import { defaultMeasureText } from './measure.js';
+import { patternScene } from './pattern.js';
+import { splitLines } from './text.js';
+import { barText, hasBarText, uniformBarTexts } from './barText.js';
+import { annotationExtremes, layoutAnnotations, resolveAnnotations } from './annotations.js';
+import { layoutShapes, resolveShapes, shapeExtremes } from './shapes.js';
+import { computeTicksWithState, dateInputToMs, dateToMs, hoverLabelText, msToDate } from './ticks.js';
 const { abs, ceil, floor, max, min, round } = Math;
 // plotly: src/constants/alignment.ts
 const MID_SHIFT = 0.35;

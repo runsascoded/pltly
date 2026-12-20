@@ -26,10 +26,10 @@
  * distances, and `closest` expands outward from the insertion point until `|dx| - radius` exceeds
  * the best distance: same winner (including plotly's last-index tie-break), O(log n + k).
  */
-import { type AxisType, type TickState } from './ticks';
-import type { AxisSide } from './axisLabels';
-import type { Datum, Trace, YAxisId } from './schema';
-import type { LegendTraceInput } from './legend';
+import { type AxisType, type TickState } from './ticks.js';
+import type { AxisSide } from './axisLabels.js';
+import type { Datum, Trace, YAxisId } from './schema.js';
+import type { LegendTraceInput } from './legend.js';
 export type HoverMode = 'x' | 'closest' | 'x unified' | 'y unified';
 export interface SpikeSettings {
     /** `toaxis`, `across`, `marker`, `+`-joined. */

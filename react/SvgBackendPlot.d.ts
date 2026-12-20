@@ -1,4 +1,4 @@
-import type { PlotProps } from './Plot';
+import type { PlotProps } from './Plot.js';
 /** `<Plot>` props with no SVG-backend implementation yet (any value throws). */
 export declare const SVG_UNSUPPORTED_PROPS: readonly ["highlight", "brush", "onBrushChange", "linkedTraces", "onRelayout", "onDoubleClick", "onTraceReorder", "onLegendClick", "onLegendDoubleClick", "onInitialized", "onUpdate", "onAfterPlot"];
 /** Throw `UnsupportedFeatureError` for props the SVG backend can't honor. */

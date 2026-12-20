@@ -18,7 +18,7 @@ export declare function useActiveTrace(traceNames: string[], hoverTrace: string 
     localActiveTrace: string | null;
     soloTrace: string | null;
     previewTrace: string | null;
-    onLegendClick: (data: import("..").LegendClickEvent) => boolean;
+    onLegendClick: (data: import("../index.js").LegendClickEvent) => boolean;
     onLegendDoubleClick: () => boolean;
     resetSolo: () => void;
 };

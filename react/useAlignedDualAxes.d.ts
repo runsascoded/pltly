@@ -1,4 +1,4 @@
-import { type DualAxisAlignment, type TickDensity } from '../plotly/dual-axis';
+import { type DualAxisAlignment, type TickDensity } from '../plotly/dual-axis.js';
 export interface UseAlignedDualAxesOptions {
     /** Values for the left (y) axis */
     values1: number[];

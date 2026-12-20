@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { DARK_THEME, LIGHT_THEME, themedLayout } from './theme';
+import { DARK_THEME, LIGHT_THEME, themedLayout } from './theme.js';
 describe('PlotTheme', () => {
     it('DARK_THEME has dark background', () => {
         expect(DARK_THEME.bg).toBe('#1a1a2e');

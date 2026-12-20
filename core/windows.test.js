@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TIME_WINDOWS, generateStepWindows, generateLogWindows, findOptimalWindow, getValidWindows, } from './windows';
+import { TIME_WINDOWS, generateStepWindows, generateLogWindows, findOptimalWindow, getValidWindows, } from './windows.js';
 describe('TIME_WINDOWS', () => {
     it('contains expected time windows', () => {
         expect(TIME_WINDOWS.length).toBe(14);

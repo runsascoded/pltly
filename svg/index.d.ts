@@ -2,22 +2,22 @@
  * SVG backend (experimental; `specs/svg-backend.md`): plotly-parity axis ticks, and a static
  * cartesian renderer (`layoutScene` → `Scene` → `<SvgPlot>`).
  */
-export * from './ticks';
-export { findExtremes, concatExtremes, getAutoRange, type Extreme, type Extremes, type FindExtremesOpts } from './autorange';
-export { barText, type BarText, type BarTextArgs, type BarTextFont } from './barText';
-export { barCrossTraceCalc, type BarInput, type BarDatum, type BarMode } from './bars';
-export type { AnnotationScene } from './annotations';
-export type { AnnotationEvent, AnnotationHandlers } from './AnnotationLayer';
-export type { ShapeScene } from './shapes';
-export * from './schema';
-export * from './scene';
-export * from './SvgPlot';
-export * from './legend';
-export * from './margins';
-export * from './axisLabels';
-export * from './measure';
-export { LINE_SPACING, lineRuns, measureLine, plainText, splitLines, templateString, type TextRun } from './text';
-export * from './dash';
-export * from './hover';
-export * from './hoverLabels';
-export * from './HoverLayer';
+export * from './ticks.js';
+export { findExtremes, concatExtremes, getAutoRange, type Extreme, type Extremes, type FindExtremesOpts } from './autorange.js';
+export { barText, type BarText, type BarTextArgs, type BarTextFont } from './barText.js';
+export { barCrossTraceCalc, type BarInput, type BarDatum, type BarMode } from './bars.js';
+export type { AnnotationScene } from './annotations.js';
+export type { AnnotationEvent, AnnotationHandlers } from './AnnotationLayer.js';
+export type { ShapeScene } from './shapes.js';
+export * from './schema.js';
+export * from './scene.js';
+export * from './SvgPlot.js';
+export * from './legend.js';
+export * from './margins.js';
+export * from './axisLabels.js';
+export * from './measure.js';
+export { LINE_SPACING, lineRuns, measureLine, plainText, splitLines, templateString, type TextRun } from './text.js';
+export * from './dash.js';
+export * from './hover.js';
+export * from './hoverLabels.js';
+export * from './HoverLayer.js';

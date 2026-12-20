@@ -26,7 +26,7 @@
  * distances, and `closest` expands outward from the insertion point until `|dx| - radius` exceeds
  * the best distance: same winner (including plotly's last-index tie-break), O(log n + k).
  */
-import { dateToMs, hoverLabelText, msToDate } from './ticks';
+import { dateToMs, hoverLabelText, msToDate } from './ticks.js';
 const { abs, max, min, sqrt } = Math;
 /** The y axis a trace is on. */
 export const yAxisOf = (model, t) => t.yaxis === 'y2' ? model.yaxis2 : model.yaxis;

@@ -13,9 +13,9 @@
  * `hovertemplate` / `hovertext` / scatter `text` (only `<br>`, `<b>` and `<extra>` markup), `hoverlabel`,
  * axis `hoverformat` and spikes.
  */
-import type { AxisValue, ExponentFormat, TickMode } from './ticks';
-import type { RangeMode } from './autorange';
-import type { PatternLayout } from './pattern';
+import type { AxisValue, ExponentFormat, TickMode } from './ticks.js';
+import type { RangeMode } from './autorange.js';
+import type { PatternLayout } from './pattern.js';
 export declare class UnsupportedFeatureError extends Error {
     readonly attribute: string;
     constructor(attribute: string, detail?: string);

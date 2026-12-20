@@ -25,11 +25,11 @@
  *   `components/legend/constants.ts` (`itemGap` 5, `titlePad` 2), `constants/alignment.ts`
  *   (`LINE_SPACING` 1.3).
  */
-import { legendGroups, legendSymbol } from './legend';
-import { BACKGROUND, DEFAULT_LINE, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color';
-import { LINE_SPACING, plainText, splitLines, templateString, textBox } from './text';
-import { dashStyle } from './dash';
-import { eventPoint, yAxisOf } from './hover';
+import { legendGroups, legendSymbol } from './legend.js';
+import { BACKGROUND, DEFAULT_LINE, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color.js';
+import { LINE_SPACING, plainText, splitLines, templateString, textBox } from './text.js';
+import { dashStyle } from './dash.js';
+import { eventPoint, yAxisOf } from './hover.js';
 const { abs, ceil, max, min, round } = Math;
 // plotly: components/fx/constants.ts
 const HOVERARROWSIZE = 6;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ICON_H, ICON_W, iconShapes, iconSvg } from './series-icons';
+import { ICON_H, ICON_W, iconShapes, iconSvg } from './series-icons.js';
 const MODES = ['stack', 'group', 'lines'];
 const SHOWS = ['all', 'solo', 'highlight'];
 /** Series drawn, in paint order; faded ones in parentheses. */

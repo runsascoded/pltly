@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { patternScene } from './pattern';
+import { patternScene } from './pattern.js';
 const ORIGIN = { x: 50, y: 20 };
 const pattern = (p, { i = 0, color = '#00f', legend = false } = {}) => patternScene(p, i, color, ORIGIN, { legend });
 const paint = (...args) => {

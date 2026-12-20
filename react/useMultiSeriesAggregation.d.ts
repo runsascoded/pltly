@@ -6,8 +6,8 @@
  *
  * Reference: ~/c/awair/www/src/hooks/useMultiDeviceAggregation.ts
  */
-import { AggregatedPoint } from '../core/aggregate';
-import { WindowConfig } from '../core/windows';
+import { AggregatedPoint } from '../core/aggregate.js';
+import { WindowConfig } from '../core/windows.js';
 export interface SeriesData<T> {
     id: string | number;
     name: string;

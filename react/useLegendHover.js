@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { useHoverTrace } from '../interaction/useHoverTrace';
+import { useHoverTrace } from '../interaction/useHoverTrace.js';
 /**
  * Attach mouseover/mouseout to Plotly's `.legend .traces` DOM elements.
  * Extracts trace name from `.legendtext`. Hover state (incl. the 16ms

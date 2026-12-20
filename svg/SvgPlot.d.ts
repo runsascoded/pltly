@@ -13,13 +13,13 @@
  * relayout.
  */
 import { type CSSProperties, type ReactNode } from 'react';
-import { type AxisId, type Layout, type Trace } from './schema';
-import { type Scene } from './scene';
-import type { MeasureText } from './legend';
-import { type StyleFn } from '../interaction/fade';
-import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer';
-import { type HoverEvent } from './HoverLayer';
-import { type LegendRenderOpts } from './LegendLayer';
+import { type AxisId, type Layout, type Trace } from './schema.js';
+import { type Scene } from './scene.js';
+import type { MeasureText } from './legend.js';
+import { type StyleFn } from '../interaction/fade.js';
+import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
+import { type HoverEvent } from './HoverLayer.js';
+import { type LegendRenderOpts } from './LegendLayer.js';
 /** Legend interaction props, with `<Plot>`'s semantics (see `PlotProps`). */
 export interface SvgInteractionProps {
     /** Disable legend hover highlight. */

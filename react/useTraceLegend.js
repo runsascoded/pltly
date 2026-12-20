@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
-import { useLegendHover } from './useLegendHover';
+import { useLegendHover } from './useLegendHover.js';
 /**
  * Legend interaction hook for selection-based plots (stacked bars, multi-series).
  *

@@ -13,13 +13,13 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * - a click or tap on the plot area emits `onClick` with the points it hovers (a drag doesn't).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { defaultMeasureText } from './measure';
-import { hoverChanged, hoverPoints, placedEventPoint } from './hover';
-import { hoverLabels } from './hoverLabels';
-import { BarSwatch } from './PatternFill';
-import { TextAt } from './TextLines';
-import { listenHoverDismiss } from '../interaction/hoverDismiss';
-import { movedBeyondTap, pointOf } from '../interaction/tap';
+import { defaultMeasureText } from './measure.js';
+import { hoverChanged, hoverPoints, placedEventPoint } from './hover.js';
+import { hoverLabels } from './hoverLabels.js';
+import { BarSwatch } from './PatternFill.js';
+import { TextAt } from './TextLines.js';
+import { listenHoverDismiss } from '../interaction/hoverDismiss.js';
+import { movedBeyondTap, pointOf } from '../interaction/tap.js';
 export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY }) {
     const gRef = useRef(null);
     const [pointer, setPointer] = useState(null);

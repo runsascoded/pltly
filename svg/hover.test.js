@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { layoutScene } from './scene';
-import { hoverPoints } from './hover';
-import { hoverLabels } from './hoverLabels';
-import { plainText, templateString } from './text';
+import { layoutScene } from './scene.js';
+import { hoverPoints } from './hover.js';
+import { hoverLabels } from './hoverLabels.js';
+import { plainText, templateString } from './text.js';
 const { round } = Math;
 // plot area: x 50..450 (400px), y 50..250 (200px)
 const LAYOUT = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false };

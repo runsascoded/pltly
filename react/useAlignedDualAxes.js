@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { alignDualAxes } from '../plotly/dual-axis';
+import { alignDualAxes } from '../plotly/dual-axis.js';
 /**
  * React convenience hook wrapping `alignDualAxes`. Auto-computes ranges
  * from value arrays. Returns `null` if alignment can't be computed

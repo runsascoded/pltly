@@ -1,23 +1,23 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useMemo, useEffect, useRef, useCallback } from 'react';
-import { useContainerWidth } from './useContainerWidth';
-import { usePlotlyAutosize } from './usePlotlyAutosize';
-import { useTheme } from './useTheme';
-import { useMatchMedia } from './useMatchMedia';
-import { useLegendHover } from './useLegendHover';
-import { useActiveTrace } from '../interaction/useActiveTrace';
-import { useOutsideDismiss } from '../interaction/useOutsideDismiss';
-import { SvgBackendPlot } from './SvgBackendPlot';
-import { mergePlotLayouts } from './mergePlotLayouts';
-import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss';
-import { useUnifiedHoverY } from './useUnifiedHoverY';
-import { usePlotlyBrush } from './usePlotlyBrush';
-import { useLegendDragReorder } from './useLegendDragReorder';
-import { themedLayout } from '../plotly/theme';
-import { autoMobileLayout, autoMobileConfig } from '../mobile/touch';
-import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider';
-import { useAnnotationEvents } from './useAnnotationEvents';
-import { fadeTargets, flattenStyle, soloEmptiedYAxes, soloVisibility } from '../interaction/fade';
+import { useContainerWidth } from './useContainerWidth.js';
+import { usePlotlyAutosize } from './usePlotlyAutosize.js';
+import { useTheme } from './useTheme.js';
+import { useMatchMedia } from './useMatchMedia.js';
+import { useLegendHover } from './useLegendHover.js';
+import { useActiveTrace } from '../interaction/useActiveTrace.js';
+import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
+import { SvgBackendPlot } from './SvgBackendPlot.js';
+import { mergePlotLayouts } from './mergePlotLayouts.js';
+import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss.js';
+import { useUnifiedHoverY } from './useUnifiedHoverY.js';
+import { usePlotlyBrush } from './usePlotlyBrush.js';
+import { useLegendDragReorder } from './useLegendDragReorder.js';
+import { themedLayout } from '../plotly/theme.js';
+import { autoMobileLayout, autoMobileConfig } from '../mobile/touch.js';
+import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider.js';
+import { useAnnotationEvents } from './useAnnotationEvents.js';
+import { fadeTargets, flattenStyle, soloEmptiedYAxes, soloVisibility } from '../interaction/fade.js';
 /** CSS that prevents unwanted mobile touch behaviors on the plot container */
 const TOUCH_SAFE_STYLE = {
     WebkitTouchCallout: 'none',

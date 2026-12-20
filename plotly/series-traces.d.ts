@@ -1,5 +1,5 @@
 import type { Annotations, LayoutAxis, PlotData } from 'plotly.js';
-import type { LabelMode, PctOf, PlotMode, ValueMode } from '../core/plot-modes';
+import type { LabelMode, PctOf, PlotMode, ValueMode } from '../core/plot-modes.js';
 /** One series over a plot's x values; `null` where it has no value. */
 export interface PlotSeries {
     name: string;

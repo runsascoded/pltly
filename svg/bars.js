@@ -11,7 +11,7 @@
  * Not covered (callers reject these attributes): `base`, `offsetgroup`/`alignmentgroup`,
  * category position axes, histogram/funnel/waterfall/barpolar, `cornerradius`.
  */
-import { findExtremes } from './autorange';
+import { findExtremes } from './autorange.js';
 const { abs, min, round } = Math;
 /** plotly: axes.ts#minDtick (verbatim logic). */
 export function minDtick(ax, newDiff, newFirst, allow) {

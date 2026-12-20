@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { approxTitleDepth, axisMarginPush, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot } from './axisLabels';
+import { approxTitleDepth, axisMarginPush, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot } from './axisLabels.js';
 /** Deterministic text measurement: 6px per char, ascent 10, descent 3. */
 const measure = (text, font) => ({ width: text.length * 6, height: font.size, ascent: 10, descent: 3 });
 const font = { family: 'sans-serif', size: 12 };

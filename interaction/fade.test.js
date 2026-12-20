@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyStyle, fadeTargets, flattenStyle, soloEmptiedYAxes, soloVisibility, traceActivity } from './fade';
+import { applyStyle, fadeTargets, flattenStyle, soloEmptiedYAxes, soloVisibility, traceActivity } from './fade.js';
 const line = (name, color, extra = {}) => ({ name, line: { color }, ...extra });
 const FADED = { opacity: 0.3 };
 describe('traceActivity / fadeTargets: legendgroup shadow traces', () => {

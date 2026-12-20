@@ -3,9 +3,9 @@
  * "Architecture: three layers"): fade/solo targets, legend hover state, active/pinned state, and
  * outside-click dismiss, hover dismissal.
  */
-export * from './fade';
-export * from './tap';
-export * from './useHoverTrace';
-export * from './useActiveTrace';
-export * from './useOutsideDismiss';
-export * from './hoverDismiss';
+export * from './fade.js';
+export * from './tap.js';
+export * from './useHoverTrace.js';
+export * from './useActiveTrace.js';
+export * from './useOutsideDismiss.js';
+export * from './hoverDismiss.js';

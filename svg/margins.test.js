@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { autoMargins, baseSize, didMarginChange } from './margins';
+import { autoMargins, baseSize, didMarginChange } from './margins.js';
 describe('autoMargins (plotly autoMargin + doAutoMargin)', () => {
     const margin = { l: 60, r: 10, t: 40, b: 110 };
     const size = { width: 900, height: 540 };

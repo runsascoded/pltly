@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fadeColor, lightenColor } from './fade';
+import { fadeColor, lightenColor } from './fade.js';
 describe('fadeColor', () => {
     it('desaturates a vivid red', () => {
         const faded = fadeColor('#ff0000');

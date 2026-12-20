@@ -1,4 +1,4 @@
-import { type Point } from './tap';
+import { type Point } from './tap.js';
 export interface HoverDismissOpts {
     /** Remove the hover (labels, spikes). */
     clear: () => void;

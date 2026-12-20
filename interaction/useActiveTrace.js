@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useSoloTrace } from '../react/useSoloTrace';
+import { useSoloTrace } from '../react/useSoloTrace.js';
 /**
  * Active-trace state shared by both backends: `active = pinned ?? hovered` (with `useSoloTrace`'s
  * un-pin hover suppression), falling back to `externalActiveTrace`; reports local changes via

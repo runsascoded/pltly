@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getColorAt, getColors, lerpColor, INFERNO, VIRIDIS } from './colorscale';
+import { getColorAt, getColors, lerpColor, INFERNO, VIRIDIS } from './colorscale.js';
 describe('lerpColor', () => {
     it('returns first color at t=0', () => {
         expect(lerpColor('#000000', '#ffffff', 0)).toBe('#000000');

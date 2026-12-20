@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { concatExtremes, findExtremes, getAutoRange } from './autorange';
-import { barCrossTraceCalc } from './bars';
-import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color';
-import { layoutScene, marksInOrder } from './scene';
-import { UnsupportedFeatureError } from './schema';
+import { concatExtremes, findExtremes, getAutoRange } from './autorange.js';
+import { barCrossTraceCalc } from './bars.js';
+import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color.js';
+import { layoutScene, marksInOrder } from './scene.js';
+import { UnsupportedFeatureError } from './schema.js';
 const LAYOUT = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false };
 /** Deterministic text measurement: 6px per char, ascent 10, descent 3. */
 const measureText = (text, font) => ({ width: text.length * 6, height: font.size, ascent: 10, descent: 3 });

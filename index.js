@@ -22,49 +22,49 @@
  * ```
  */
 // Core algorithms
-export { aggregate, } from './core/aggregate';
-export { rolling, rollingRaw, } from './core/rolling';
-export { TIME_WINDOWS, generateStepWindows, findOptimalWindow, getValidWindows, } from './core/windows';
-export { detectGaps, splitAtGaps, } from './core/gaps';
-export { flattenPoint, flattenAll, flattenDatePoint, flattenDateAll, unflattenPoint, unflattenAll, } from './core/flatten';
-export { aggregateDate, aggregateLinear, rollingDate, rollingLinear, getDefaultWindows, } from './core/modes';
-export { modeParam, resolveMode, valueParam, labelParam, labelModes, resolveLabels, legendModeParam, FADE_OPACITY, } from './core/plot-modes';
-export { iconShapes, iconSvg, } from './core/series-icons';
-export { fmtNum, fmtPct, } from './core/fmt';
+export { aggregate, } from './core/aggregate.js';
+export { rolling, rollingRaw, } from './core/rolling.js';
+export { TIME_WINDOWS, generateStepWindows, findOptimalWindow, getValidWindows, } from './core/windows.js';
+export { detectGaps, splitAtGaps, } from './core/gaps.js';
+export { flattenPoint, flattenAll, flattenDatePoint, flattenDateAll, unflattenPoint, unflattenAll, } from './core/flatten.js';
+export { aggregateDate, aggregateLinear, rollingDate, rollingLinear, getDefaultWindows, } from './core/modes.js';
+export { modeParam, resolveMode, valueParam, labelParam, labelModes, resolveLabels, legendModeParam, FADE_OPACITY, } from './core/plot-modes.js';
+export { iconShapes, iconSvg, } from './core/series-icons.js';
+export { fmtNum, fmtPct, } from './core/fmt.js';
 // React hooks and components
-export { useAggregation, useDateAggregation, useLinearAggregation, } from './react/useAggregation';
-export { useMultiSeriesAggregation, } from './react/useMultiSeriesAggregation';
-export { AggregationControl, } from './react/AggregationControl';
+export { useAggregation, useDateAggregation, useLinearAggregation, } from './react/useAggregation.js';
+export { useMultiSeriesAggregation, } from './react/useMultiSeriesAggregation.js';
+export { AggregationControl, } from './react/AggregationControl.js';
 // Plotly utilities
-export { buildTraces, } from './plotly/traces';
-export { getResponsiveTicks, createLayout, } from './plotly/layout';
-export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive';
-export { fadeColor, lightenColor, } from './plotly/fade';
-export { themedLayout, DARK_THEME, LIGHT_THEME, } from './plotly/theme';
-export { repelLabels, repelToAnnotations, } from './plotly/repel';
-export { getSeriesLineProps, } from './plotly/series-style';
-export { generateDateTicks, } from './plotly/date-ticks';
-export { getColorAt, getColors, lerpColor, INFERNO, VIRIDIS, PLASMA, GRAYSCALE, BLUE_ORANGE, } from './plotly/colorscale';
-export { fitTicks, hourTicks, yearTicks, hourLabel, } from './plotly/fit-ticks';
-export { legendBelow, legendRows, } from './plotly/legend-below';
-export { seriesTraces, } from './plotly/series-traces';
+export { buildTraces, } from './plotly/traces.js';
+export { getResponsiveTicks, createLayout, } from './plotly/layout.js';
+export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive.js';
+export { fadeColor, lightenColor, } from './plotly/fade.js';
+export { themedLayout, DARK_THEME, LIGHT_THEME, } from './plotly/theme.js';
+export { repelLabels, repelToAnnotations, } from './plotly/repel.js';
+export { getSeriesLineProps, } from './plotly/series-style.js';
+export { generateDateTicks, } from './plotly/date-ticks.js';
+export { getColorAt, getColors, lerpColor, INFERNO, VIRIDIS, PLASMA, GRAYSCALE, BLUE_ORANGE, } from './plotly/colorscale.js';
+export { fitTicks, hourTicks, yearTicks, hourLabel, } from './plotly/fit-ticks.js';
+export { legendBelow, legendRows, } from './plotly/legend-below.js';
+export { seriesTraces, } from './plotly/series-traces.js';
 // React: container/breakpoint hooks
-export { usePlotAreaWidth, } from './react/usePlotAreaWidth';
-export { useContainerWidth, } from './react/useContainerWidth';
-export { useBreakpoints, } from './react/useBreakpoints';
+export { usePlotAreaWidth, } from './react/usePlotAreaWidth.js';
+export { useContainerWidth, } from './react/useContainerWidth.js';
+export { useBreakpoints, } from './react/useBreakpoints.js';
 // React: interaction hooks
-export { useLegendHover, } from './react/useLegendHover';
-export { useSoloTrace, } from './react/useSoloTrace';
-export { useTraceLegend, } from './react/useTraceLegend';
-export { usePinnedLegend, } from './react/usePinnedLegend';
-export { useTheme, } from './react/useTheme';
-export { usePlotlyHoverDismiss, } from './react/usePlotlyHoverDismiss';
-export { useCustomHover, } from './react/useCustomHover';
-export { HoverBox, } from './react/HoverBox';
-export { useRepelLabels, } from './react/useRepelLabels';
-export { useLegendDragReorder, } from './react/useLegendDragReorder';
-export { SeriesIcon, LabelIcon, } from './react/SeriesIcon';
-export { PlotlyProvider, } from './react/PlotlyProvider';
-export { Plot, } from './react/Plot';
+export { useLegendHover, } from './react/useLegendHover.js';
+export { useSoloTrace, } from './react/useSoloTrace.js';
+export { useTraceLegend, } from './react/useTraceLegend.js';
+export { usePinnedLegend, } from './react/usePinnedLegend.js';
+export { useTheme, } from './react/useTheme.js';
+export { usePlotlyHoverDismiss, } from './react/usePlotlyHoverDismiss.js';
+export { useCustomHover, } from './react/useCustomHover.js';
+export { HoverBox, } from './react/HoverBox.js';
+export { useRepelLabels, } from './react/useRepelLabels.js';
+export { useLegendDragReorder, } from './react/useLegendDragReorder.js';
+export { SeriesIcon, LabelIcon, } from './react/SeriesIcon.js';
+export { PlotlyProvider, } from './react/PlotlyProvider.js';
+export { Plot, } from './react/Plot.js';
 // Mobile utilities
-export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch';
+export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch.js';

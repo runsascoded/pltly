@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import { fadeColor } from '../plotly/fade';
+import { fadeColor } from '../plotly/fade.js';
 export function useTraceHighlight(traceNames, opts) {
     const debounceMs = opts?.debounceMs ?? 0;
     const [hoverTrace, setHoverTraceRaw] = useState(null);

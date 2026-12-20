@@ -1,17 +1,17 @@
 /**
  * Plotly trace builders and layout helpers.
  */
-export * from './traces';
-export * from './layout';
-export * from './responsive';
-export * from './fade';
-export * from './theme';
-export * from './repel-types';
-export * from './repel';
-export * from './series-style';
-export * from './date-ticks';
-export * from './colorscale';
-export * from './dual-axis';
-export * from './fit-ticks';
-export * from './legend-below';
-export * from './series-traces';
+export * from './traces.js';
+export * from './layout.js';
+export * from './responsive.js';
+export * from './fade.js';
+export * from './theme.js';
+export * from './repel-types.js';
+export * from './repel.js';
+export * from './series-style.js';
+export * from './date-ticks.js';
+export * from './colorscale.js';
+export * from './dual-axis.js';
+export * from './fit-ticks.js';
+export * from './legend-below.js';
+export * from './series-traces.js';

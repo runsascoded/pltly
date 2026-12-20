@@ -1,7 +1,7 @@
-import type { Scene } from './scene';
-import type { MeasureText } from './legend';
-import type { Trace } from './schema';
-import { type PlacedEventPoint } from './hover';
+import type { Scene } from './scene.js';
+import type { MeasureText } from './legend.js';
+import type { Trace } from './schema.js';
+import { type PlacedEventPoint } from './hover.js';
 /** plotly `plotly_hover` / `plotly_unhover` event data (the fields consumers read). */
 export interface HoverEvent {
     points: PlacedEventPoint[];

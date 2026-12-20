@@ -6,14 +6,14 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * `UnsupportedFeatureError` naming the prop, so each chart's migration surfaces its own gaps.
  */
 import { useEffect, useMemo, useRef } from 'react';
-import { mergePlotLayouts } from './mergePlotLayouts';
-import { useTheme } from './useTheme';
-import { useMatchMedia } from './useMatchMedia';
-import { usePlotlyConfig } from './PlotlyProvider';
-import { themedLayout } from '../plotly/theme';
-import { autoMobileLayout } from '../mobile/touch';
-import { SvgPlot } from '../svg/SvgPlot';
-import { UnsupportedFeatureError } from '../svg/schema';
+import { mergePlotLayouts } from './mergePlotLayouts.js';
+import { useTheme } from './useTheme.js';
+import { useMatchMedia } from './useMatchMedia.js';
+import { usePlotlyConfig } from './PlotlyProvider.js';
+import { themedLayout } from '../plotly/theme.js';
+import { autoMobileLayout } from '../mobile/touch.js';
+import { SvgPlot } from '../svg/SvgPlot.js';
+import { UnsupportedFeatureError } from '../svg/schema.js';
 /** Same as the plotly backend's container. */
 const TOUCH_SAFE_STYLE = {
     WebkitTouchCallout: 'none',

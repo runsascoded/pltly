@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { layoutScene } from '../svg/scene';
-import { legendBelow, legendRows } from './legend-below';
+import { layoutScene } from '../svg/scene.js';
+import { legendBelow, legendRows } from './legend-below.js';
 const MODES = ['Subway', 'Rail', 'Bus', 'Ferry', 'Tramway', 'Auto', 'Bicycle'];
 describe('legendRows', () => {
     it('fits one row when every item does, else equal columns of the widest', () => {

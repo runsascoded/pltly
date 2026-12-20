@@ -1,4 +1,4 @@
-import type { MeasureText } from './legend';
+import type { MeasureText } from './legend.js';
 /** plotly: constants/alignment.ts */
 export declare const LINE_SPACING = 1.3;
 /**

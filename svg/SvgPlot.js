@@ -14,17 +14,17 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * relayout.
  */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { yAxisIdOf } from './schema';
-import { layoutScene, marksInOrder } from './scene';
-import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility } from '../interaction/fade';
-import { useActiveTrace } from '../interaction/useActiveTrace';
-import { useHoverTrace } from '../interaction/useHoverTrace';
-import { useOutsideDismiss } from '../interaction/useOutsideDismiss';
-import { AnnotationLayer } from './AnnotationLayer';
-import { HoverLayer } from './HoverLayer';
-import { LegendLayer } from './LegendLayer';
-import { PatternDef } from './PatternFill';
-import { TextLines } from './TextLines';
+import { yAxisIdOf } from './schema.js';
+import { layoutScene, marksInOrder } from './scene.js';
+import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility } from '../interaction/fade.js';
+import { useActiveTrace } from '../interaction/useActiveTrace.js';
+import { useHoverTrace } from '../interaction/useHoverTrace.js';
+import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
+import { AnnotationLayer } from './AnnotationLayer.js';
+import { HoverLayer } from './HoverLayer.js';
+import { LegendLayer } from './LegendLayer.js';
+import { PatternDef } from './PatternFill.js';
+import { TextLines } from './TextLines.js';
 /** plotly: plots/layout_attributes.ts default `height` (used when the container has no height). */
 const DEFAULT_HEIGHT = 450;
 function useContainerSize(enabled) {

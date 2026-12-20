@@ -22,8 +22,8 @@
  *   text box (advance width × font ascent + descent, per line) through the label's transform, then
  *   axis-aligned (what Chrome's `getBoundingClientRect` gives; see `measure.ts`).
  */
-import type { MeasureText } from './legend';
-import type { MarginPush } from './margins';
+import type { MeasureText } from './legend.js';
+import type { MarginPush } from './margins.js';
 /** plotly: plots/cartesian/layout_attributes.ts `autotickangles` default. */
 export declare const DEFAULT_AUTOTICKANGLES: number[];
 export interface Box {

@@ -8,7 +8,7 @@
  *   `%{key|d3timeformat}`, the `*Label` fallback for unformatted keys, `xother`/`yother`, the fork's
  *   `hovertemplatefallback` / `texttemplatefallback` default `'-'`.
  */
-import { dateInputToMs, formatDateWith, templateNumberFormat } from './ticks';
+import { dateInputToMs, formatDateWith, templateNumberFormat } from './ticks.js';
 const { max } = Math;
 /** plotly: constants/alignment.ts */
 export const LINE_SPACING = 1.3;

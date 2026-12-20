@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { showsLegend } from './legend';
-import { autoMargins } from './margins';
-import { layoutScene } from './scene';
+import { showsLegend } from './legend.js';
+import { autoMargins } from './margins.js';
+import { layoutScene } from './scene.js';
 /** Deterministic stub: every character is half an em wide. */
 const measureText = (text, font) => ({ width: text.length * font.size / 2, height: font.size });
 const scene = (data, layout) => layoutScene(data, { width: 500, height: 300, ...layout }, { width: 500, height: 300, measureText });

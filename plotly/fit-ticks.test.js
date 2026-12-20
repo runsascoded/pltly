@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitTicks, HOUR_LABELS, hourLabel, hourTicks, yearTicks } from './fit-ticks';
+import { fitTicks, HOUR_LABELS, hourLabel, hourTicks, yearTicks } from './fit-ticks.js';
 const years = (first, last, width, span) => yearTicks(first, last, width, span).ticktext.join(' ');
 describe('fitTicks', () => {
     const options = [{ step: 1, label: (i) => `slot ${i}` }, { step: 2, start: 1, label: (i) => `${i}` }];

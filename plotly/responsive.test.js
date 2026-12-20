@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lerp, narrowYearTicks, responsiveMargins } from './responsive';
+import { lerp, narrowYearTicks, responsiveMargins } from './responsive.js';
 describe('lerp', () => {
     it('interpolates linearly between bounds', () => {
         expect(lerp(500, 400, 800, 10, 50)).toBe(20);

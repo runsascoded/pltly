@@ -1,7 +1,7 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SvgPlot } from './SvgPlot';
+import { SvgPlot } from './SvgPlot.js';
 /** Deterministic text measurement: 6px per char, ascent 10, descent 3. */
 const measureText = (text, font) => ({ width: text.length * 6, height: font.size, ascent: 10, descent: 3 });
 /** `<tag attr="…">` occurrences → their attributes, for exact structural assertions. */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useTraceLegend } from './useTraceLegend';
+import { useTraceLegend } from './useTraceLegend.js';
 const DEFAULT_UNPIN_EXCLUDE = '.legend .traces, .plot-toggles, .filter-badge, .baseline-controls';
 /**
  * High-level legend interaction hook with pin-to-select behavior.

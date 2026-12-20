@@ -11,14 +11,14 @@
  * `hoverlabel`, links, editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
  * (plotly centers it), and one with neither `text` nor a line is blank (plotly writes "new text").
  */
-import { type AxisKind, type Extremes } from './autorange';
-import { type LabelRotation } from './axisLabels';
-import { type LoneLabel } from './hoverLabels';
-import type { MeasureText } from './legend';
-import type { PlotSize } from './margins';
-import type { AnnotationLayout, AxisId, HoverLabel, YAxisId } from './schema';
-import { type PositionRef, type ToCalc } from './shapes';
-import { type TextBox } from './text';
+import { type AxisKind, type Extremes } from './autorange.js';
+import { type LabelRotation } from './axisLabels.js';
+import { type LoneLabel } from './hoverLabels.js';
+import type { MeasureText } from './legend.js';
+import type { PlotSize } from './margins.js';
+import type { AnnotationLayout, AxisId, HoverLabel, YAxisId } from './schema.js';
+import { type PositionRef, type ToCalc } from './shapes.js';
+import { type TextBox } from './text.js';
 interface Font {
     family: string;
     size: number;

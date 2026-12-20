@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { checkSvgProps } from './SvgBackendPlot';
+import { checkSvgProps } from './SvgBackendPlot.js';
 const msg = (props, provider = {}) => {
     try {
         checkSvgProps({ data: [], ...props }, provider);

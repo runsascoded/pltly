@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { detectGaps, splitAtGaps } from './gaps';
+import { detectGaps, splitAtGaps } from './gaps.js';
 const getX = (d) => d.x;
 describe('detectGaps', () => {
     it('returns empty for empty input', () => {

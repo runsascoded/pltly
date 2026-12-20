@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { pointOf, movedBeyondTap } from './tap';
+import { pointOf, movedBeyondTap } from './tap.js';
 /** Elements whose clicks never dismiss: either backend's legend items, and consumer opt-outs. */
 export const KEEP_PIN_SELECTOR = '.legend .traces, .pltly-legend-item, [data-pltly-keep-pin]';
 /**

@@ -1,4 +1,4 @@
-import type { LegendScene } from './legend';
+import type { LegendScene } from './legend.js';
 /** Legend item event hooks (interaction lives in `<SvgPlot>`; `SceneSvg` only forwards). */
 export interface LegendItemHandlers {
     onMouseOver?: (trace: number) => void;

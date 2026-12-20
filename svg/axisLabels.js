@@ -1,4 +1,4 @@
-import { LINE_SPACING, measureLine } from './text';
+import { LINE_SPACING, measureLine } from './text.js';
 const { abs, cos, max, min, PI, sin, sqrt } = Math;
 // plotly: src/constants/alignment.ts
 const MID_SHIFT = 0.35;

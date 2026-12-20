@@ -1,5 +1,5 @@
 import { useEffect, useCallback, useRef } from 'react';
-import { listenHoverDismiss } from '../interaction/hoverDismiss';
+import { listenHoverDismiss } from '../interaction/hoverDismiss.js';
 /** Plotly throttles hover redraws (`HOVERMINTIME`, 50ms), and on touch it
  *  draws a hover at the release point of a drag *after* our `touchend`
  *  handler runs. Clear again once that has landed. */

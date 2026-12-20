@@ -1,12 +1,12 @@
-import { type AxisId, type Layout, type Trace, type YAxisId } from './schema';
-import { type LegendScene, type MeasureText } from './legend';
-import { type AxisSide, type Box, type LabelRotation } from './axisLabels';
-import { type PatternScene } from './pattern';
-import { type BarText } from './barText';
-import { type AnnotationScene } from './annotations';
-import { type ShapeScene } from './shapes';
-import { type AxisType } from './ticks';
-import type { HoverModel } from './hover';
+import { type AxisId, type Layout, type Trace, type YAxisId } from './schema.js';
+import { type LegendScene, type MeasureText } from './legend.js';
+import { type AxisSide, type Box, type LabelRotation } from './axisLabels.js';
+import { type PatternScene } from './pattern.js';
+import { type BarText } from './barText.js';
+import { type AnnotationScene } from './annotations.js';
+import { type ShapeScene } from './shapes.js';
+import { type AxisType } from './ticks.js';
+import type { HoverModel } from './hover.js';
 /** plotly: src/components/color/attributes.ts `defaults` */
 export declare const DEFAULT_COLORWAY: string[];
 /** plotly: src/plots/font_attributes.ts / layout_attributes.ts */

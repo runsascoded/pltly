@@ -3,9 +3,9 @@
  *
  * Reference: ~/c/awair/www/src/hooks/useDataAggregation.ts
  */
-import { AggregatedPoint } from '../core/aggregate';
-import { SmoothedPoint, SmoothedMetric } from '../core/rolling';
-import { WindowConfig } from '../core/windows';
+import { AggregatedPoint } from '../core/aggregate.js';
+import { SmoothedPoint, SmoothedMetric } from '../core/rolling.js';
+import { WindowConfig } from '../core/windows.js';
 export interface UseAggregationOptions<T> {
     /** Raw data points */
     data: T[];

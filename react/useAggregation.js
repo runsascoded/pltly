@@ -4,9 +4,9 @@
  * Reference: ~/c/awair/www/src/hooks/useDataAggregation.ts
  */
 import { useMemo } from 'react';
-import { aggregate } from '../core/aggregate';
-import { rolling } from '../core/rolling';
-import { findOptimalWindow, getValidWindows, TIME_WINDOWS, generateStepWindows } from '../core/windows';
+import { aggregate } from '../core/aggregate.js';
+import { rolling } from '../core/rolling.js';
+import { findOptimalWindow, getValidWindows, TIME_WINDOWS, generateStepWindows } from '../core/windows.js';
 export function useAggregation(options) {
     const { data, getX, metrics, getValue, containerWidth, windows, targetPxPerPoint = 4, fixedWindowSize, smoothingWindowSize = 0, } = options;
     // Calculate data range

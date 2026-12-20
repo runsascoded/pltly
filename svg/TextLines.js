@@ -1,5 +1,5 @@
 import { Fragment as _Fragment, jsx as _jsx } from "react/jsx-runtime";
-import { LINE_SPACING, lineRuns } from './text';
+import { LINE_SPACING, lineRuns } from './text.js';
 function Runs({ line }) {
     if (!line.includes('<b>'))
         return _jsx(_Fragment, { children: line });

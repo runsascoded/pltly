@@ -9,9 +9,9 @@
  * 'pixel'`, `* domain` refs, category shifts, legend entries, editing. Unlike plotly, a shape with a
  * missing or unusable coordinate isn't drawn (plotly puts it at 1/4 and 3/4 of the axis).
  */
-import { type AxisKind, type Extremes } from './autorange';
-import type { PlotSize } from './margins';
-import type { AxisId, AxisInput, ShapeLayout, YAxisId } from './schema';
+import { type AxisKind, type Extremes } from './autorange.js';
+import type { PlotSize } from './margins.js';
+import type { AxisId, AxisInput, ShapeLayout, YAxisId } from './schema.js';
 /** Which axis positions a coordinate, or the plot area (`0`–`1`, up from the bottom). */
 export type PositionRef = AxisId | 'paper';
 interface ShapeCoords {

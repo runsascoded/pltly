@@ -1,4 +1,4 @@
-import type { PlotTheme } from '../plotly/theme';
+import type { PlotTheme } from '../plotly/theme.js';
 export interface UseThemeOptions {
     /** Map PlotTheme property names to CSS custom property names */
     cssVars?: Partial<Record<keyof PlotTheme, string>>;

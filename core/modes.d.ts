@@ -4,9 +4,9 @@
  * - 'date': X values are timestamps (Date objects or ms since epoch)
  * - 'linear': X values are numeric indices/steps
  */
-import { MetricStats } from './aggregate';
-import { RollingOptions, SmoothedPoint, SmoothedMetric } from './rolling';
-import { WindowConfig } from './windows';
+import { MetricStats } from './aggregate.js';
+import { RollingOptions, SmoothedPoint, SmoothedMetric } from './rolling.js';
+import { WindowConfig } from './windows.js';
 export type XAxisMode = 'date' | 'linear';
 export interface DateAggregateOptions<T> {
     /** Function to extract timestamp (Date or ms) */

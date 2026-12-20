@@ -7,10 +7,10 @@
  * Reference: ~/c/awair/www/src/hooks/useMultiDeviceAggregation.ts
  */
 import { useMemo } from 'react';
-import { aggregate } from '../core/aggregate';
-import { detectGaps } from '../core/gaps';
-import { rollingRaw } from '../core/rolling';
-import { findOptimalWindow, getValidWindows, TIME_WINDOWS } from '../core/windows';
+import { aggregate } from '../core/aggregate.js';
+import { detectGaps } from '../core/gaps.js';
+import { rollingRaw } from '../core/rolling.js';
+import { findOptimalWindow, getValidWindows, TIME_WINDOWS } from '../core/windows.js';
 /**
  * Aggregate multiple series using a shared window.
  * Window is selected based on combined data range across all series.

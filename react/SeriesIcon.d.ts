@@ -1,5 +1,5 @@
-import type { LabelMode, PlotMode } from '../core/plot-modes';
-import { type IconColors, type IconShow } from '../core/series-icons';
+import type { LabelMode, PlotMode } from '../core/plot-modes.js';
+import { type IconColors, type IconShow } from '../core/series-icons.js';
 export interface SeriesIconProps {
     mode: PlotMode;
     /** `'all'` (default): the mode's icon. `'solo'` / `'highlight'`: what a legend click does in that mode. */

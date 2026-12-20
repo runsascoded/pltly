@@ -22,7 +22,7 @@
  */
 import { format as d3Format } from 'd3-format';
 import { utcFormat } from 'd3-time-format';
-import { findExtremes, getAutoRange } from './autorange';
+import { findExtremes, getAutoRange } from './autorange.js';
 const { abs, ceil, floor, log, max, min, pow, round, LN10 } = Math;
 // plotly: src/constants/numerical.ts
 const ONEAVGYEAR = 31557600000;

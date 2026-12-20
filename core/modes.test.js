@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { aggregateDate, aggregateLinear, rollingDate, rollingLinear, getDefaultWindows, } from './modes';
-import { TIME_WINDOWS } from './windows';
+import { aggregateDate, aggregateLinear, rollingDate, rollingLinear, getDefaultWindows, } from './modes.js';
+import { TIME_WINDOWS } from './windows.js';
 describe('aggregateDate', () => {
     it('returns Date objects for timestamps', () => {
         const data = [

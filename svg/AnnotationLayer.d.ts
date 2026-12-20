@@ -1,5 +1,5 @@
-import { type AnnotationScene } from './annotations';
-import type { AnnotationLayout } from './schema';
+import { type AnnotationScene } from './annotations.js';
+import type { AnnotationLayout } from './schema.js';
 /** plotly `plotly_clickannotation` / `plotly_hoverannotation` / `plotly_unhoverannotation` data. */
 export interface AnnotationEvent {
     /** Index in `layout.annotations`. */

@@ -3,7 +3,7 @@
  * alone, or with the others faded). Plain data; `SeriesIcon` (`pltly/react`) draws them, `iconSvg` gives
  * markup for pages without React.
  */
-import type { PlotMode } from './plot-modes';
+import type { PlotMode } from './plot-modes.js';
 /** What it shows: every series (the mode's icon), series `a` alone, or `a` with the others faded. */
 export type IconShow = 'all' | 'solo' | 'highlight';
 /** `a` is the clicked series; `b`, `c` the others. */

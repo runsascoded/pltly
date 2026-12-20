@@ -11,12 +11,12 @@
  * `hoverlabel`, links, editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
  * (plotly centers it), and one with neither `text` nor a line is blank (plotly writes "new text").
  */
-import { findExtremes } from './autorange';
-import { rotateBox } from './axisLabels';
-import { contrast, DEFAULT_LINE, opacity } from './color';
-import { loneLabel } from './hoverLabels';
-import { paperPosition } from './shapes';
-import { textBox } from './text';
+import { findExtremes } from './autorange.js';
+import { rotateBox } from './axisLabels.js';
+import { contrast, DEFAULT_LINE, opacity } from './color.js';
+import { loneLabel } from './hoverLabels.js';
+import { paperPosition } from './shapes.js';
+import { textBox } from './text.js';
 const { PI, abs, cos, hypot, max, min, round, sin } = Math;
 /** plotly: draw.ts `shiftFraction` — `fraction` resolves an `'auto'` anchor. */
 function shiftFraction(fraction, anchor) {

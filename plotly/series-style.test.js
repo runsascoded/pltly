@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getSeriesLineProps } from './series-style';
+import { getSeriesLineProps } from './series-style.js';
 describe('getSeriesLineProps', () => {
     describe('none strategy', () => {
         it('returns base color unchanged', () => {

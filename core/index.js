@@ -2,12 +2,12 @@
  * Core algorithms for data aggregation.
  * Framework-agnostic - no React/Plotly dependencies.
  */
-export * from './aggregate';
-export * from './rolling';
-export * from './windows';
-export * from './gaps';
-export * from './modes';
-export * from './flatten';
-export * from './plot-modes';
-export * from './series-icons';
-export * from './fmt';
+export * from './aggregate.js';
+export * from './rolling.js';
+export * from './windows.js';
+export * from './gaps.js';
+export * from './modes.js';
+export * from './flatten.js';
+export * from './plot-modes.js';
+export * from './series-icons.js';
+export * from './fmt.js';

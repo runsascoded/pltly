@@ -1,4 +1,4 @@
-import { fmtNum, fmtPct } from '../core/fmt';
+import { fmtNum, fmtPct } from '../core/fmt.js';
 const { max } = Math;
 /** Value labels' font px, and the smallest plotly may shrink inside labels to before hiding them. */
 const LABEL_FONT = 11;

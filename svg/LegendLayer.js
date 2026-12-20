@@ -1,8 +1,8 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 /** Renders the legend, and scrolls it when it's taller than `maxheight`. */
 import { useEffect, useId, useRef, useState } from 'react';
-import { BarSwatch } from './PatternFill';
-import { TextLines } from './TextLines';
+import { BarSwatch } from './PatternFill.js';
+import { TextLines } from './TextLines.js';
 const { max, min } = Math;
 // plotly: components/legend/constants.ts
 const SCROLLBAR_COLOR = '#808BA4';

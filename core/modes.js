@@ -4,9 +4,9 @@
  * - 'date': X values are timestamps (Date objects or ms since epoch)
  * - 'linear': X values are numeric indices/steps
  */
-import { aggregate } from './aggregate';
-import { rolling } from './rolling';
-import { TIME_WINDOWS, generateStepWindows } from './windows';
+import { aggregate } from './aggregate.js';
+import { rolling } from './rolling.js';
+import { TIME_WINDOWS, generateStepWindows } from './windows.js';
 // ============================================================================
 // Date Mode Functions
 // ============================================================================

@@ -25,8 +25,8 @@
  *   `components/legend/constants.ts` (`itemGap` 5, `titlePad` 2), `constants/alignment.ts`
  *   (`LINE_SPACING` 1.3).
  */
-import { type LegendItemScene, type MeasureText } from './legend';
-import { type HoverModel, type HoverPoint, type HoverResult } from './hover';
+import { type LegendItemScene, type MeasureText } from './legend.js';
+import { type HoverModel, type HoverPoint, type HoverResult } from './hover.js';
 export interface HoverFont {
     family: string;
     size: number;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { alignDualAxes } from './dual-axis';
+import { alignDualAxes } from './dual-axis.js';
 /** Verify dtick is from the 1-2-2.5-5 × 10^k family */
 function isNice(d) {
     const pow = Math.floor(Math.log10(d));

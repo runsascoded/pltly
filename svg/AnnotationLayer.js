@@ -4,8 +4,8 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * labels, and click / hover events for the ones with `captureevents`.
  */
 import { useState } from 'react';
-import { ANNOTATION_DEFAULTS } from './annotations';
-import { TextAt } from './TextLines';
+import { ANNOTATION_DEFAULTS } from './annotations.js';
+import { TextAt } from './TextLines.js';
 export function AnnotationLayer({ annotations, inputs, handlers }) {
     const [hovered, setHovered] = useState(null);
     const emit = (handler, index, event) => {

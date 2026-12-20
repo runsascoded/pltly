@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seriesFractions, seriesTraces } from './series-traces';
+import { seriesFractions, seriesTraces } from './series-traces.js';
 const X = [2022, 2023, 2024];
 const SERIES = [
     { name: 'Rail', color: '#00f', values: [1000, 3000, null] },

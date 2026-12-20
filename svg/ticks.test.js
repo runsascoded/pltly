@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ticks as d3Ticks } from 'd3-array';
 import { utcMonth } from 'd3-time';
-import { autoRange, computeTicks, computeTicksWithState, dateToMs, hoverLabelText, msToDate } from './ticks';
+import { autoRange, computeTicks, computeTicksWithState, dateToMs, hoverLabelText, msToDate } from './ticks.js';
 /** Date-axis ticks with values rendered as plotly date strings, for readable expectations. */
 function dateTicks(cfg) {
     const { values, labels } = computeTicks({ ...cfg, type: 'date' });

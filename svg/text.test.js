@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lineRuns, measureLine, splitLines, textBox } from './text';
+import { lineRuns, measureLine, splitLines, textBox } from './text.js';
 /** 6px per char, 7px bold. */
 const measure = (text, font) => ({ width: text.length * (font.weight ? 7 : 6), height: font.size, ascent: 10, descent: 3 });
 const font = { family: 'Arial', size: 10 };

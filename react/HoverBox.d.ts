@@ -1,6 +1,6 @@
 import React from 'react';
 import type { CSSProperties } from 'react';
-import type { CustomHoverState, HoverGroup } from './useCustomHover';
+import type { CustomHoverState, HoverGroup } from './useCustomHover.js';
 export interface HoverBoxProps {
     state: CustomHoverState;
     children: (groups: HoverGroup[], x: string | number) => React.ReactNode;

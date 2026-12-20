@@ -1,4 +1,4 @@
-import { pointOf, movedBeyondTap } from './tap';
+import { pointOf, movedBeyondTap } from './tap.js';
 /**
  * Document-level hover dismissal, renderer-agnostic: a drag/scroll (pointer moved beyond the tap
  * threshold, `./tap`) clears the hover even when it ends on the plot; a genuine tap/click clears it

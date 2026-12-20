@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barText, uniformBarTexts } from './barText';
+import { barText, uniformBarTexts } from './barText.js';
 /** 6px per char; lines 10 up, 3 down. */
 const measure = text => ({ width: text.length * 6, height: 13, ascent: 10, descent: 3 });
 const font = { family: 'Arial', size: 10, color: '#444' };
