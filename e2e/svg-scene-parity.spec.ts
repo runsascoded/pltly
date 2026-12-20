@@ -36,9 +36,11 @@
  *   width. The observed max legend deviation is reported separately. Legend entry order, names,
  *   symbol kinds, colors, stroke widths, radii, opacities and font sizes are exact.
  * - TEXT_SLOP = 1px, on Linux only: added to the above for coordinates that follow from text
- *   measurement (label boxes, bar labels, axis titles, and everything in `automargin` cases, whose rounded
- *   margins move the plot area). In CI's Playwright image these come out up to 1.002px apart; on
- *   macOS the tolerances above suffice.
+ *   measurement (label boxes, bar labels, axis titles, and everything where text sets a margin, by
+ *   `automargin` or a legend beside the plot: rounded margins move the plot area). In CI's Playwright
+ *   image these come out up to 1.02px apart. A horizontal legend gets three times that: there, each
+ *   item's ⅓px adds to those before it in its row (3px after seven). On macOS the tolerances above
+ *   suffice.
  *
  * Accepted divergences go in `EXPECTED_DIFFS` (per case, a path pattern + reason); each is asserted
  * to still occur, so a fix surfaces as a failure prompting removal.
@@ -60,13 +62,22 @@ const isLegend = (path: string) => path.startsWith('legend.')
 const isTextBox = (path: string) => /\.labels\[\d+\]\.box\.|^annotations\[/.test(path)
 const isTitle = (path: string) => /^(x|y|y2)\.title\./.test(path)
 const isBarText = (path: string) => /^bars\[\d+\]\.texts\[/.test(path)
-const isAutomargin = ({ layout }: SvgConfig) => !!(layout.xaxis?.automargin || layout.yaxis?.automargin || layout.yaxis2?.automargin)
+
+/** Px added to the tolerances, for text measured differently: everywhere, or in the legend. */
+interface Slop { all: number, legend: number }
+
+function slopOf({ layout }: SvgConfig, hasLegend: boolean): Slop {
+  const horizontal = hasLegend && layout.legend?.orientation === 'h'
+  const textSetsMargin = layout.xaxis?.automargin || layout.yaxis?.automargin || layout.yaxis2?.automargin || (hasLegend && !horizontal)
+  const all = textSetsMargin ? TEXT_SLOP : 0
+  return { all, legend: horizontal ? 3 * TEXT_SLOP : all }
+}
 
 interface Diff { path: string, ours: unknown, plotly: unknown }
 
 interface Dev { max: number, legend: number, text: number }
 
-function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[], dev: Dev, automargin: boolean): void {
+function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[], dev: Dev, slops: Slop): void {
   if (typeof ours === 'number' && typeof plotly === 'number') {
     if (EXACT_PATH.test(path)) {
       if (ours !== plotly) out.push({ path, ours, plotly })
@@ -77,7 +88,7 @@ function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[
       if (legend) dev.legend = Math.max(dev.legend, d)
       else if (text) dev.text = Math.max(dev.text, d)
       else dev.max = Math.max(dev.max, d)
-      const slop = text || automargin || isTitle(path) || isBarText(path) ? TEXT_SLOP : 0
+      const slop = legend ? slops.legend : text || isTitle(path) || isBarText(path) ? TEXT_SLOP : slops.all
       if (!(d <= (legend ? LEGEND_PX_TOL : text ? TEXT_PX_TOL : PX_TOL) + slop)) out.push({ path, ours, plotly })
     }
     return
@@ -87,13 +98,13 @@ function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[
       out.push({ path: `${path}.length`, ours: ours.length, plotly: plotly.length })
       return
     }
-    ours.forEach((v, i) => diffStructures(v, plotly[i], `${path}[${i}]`, out, dev, automargin))
+    ours.forEach((v, i) => diffStructures(v, plotly[i], `${path}[${i}]`, out, dev, slops))
     return
   }
   if (ours && plotly && typeof ours === 'object' && typeof plotly === 'object') {
     const keys = new Set([...Object.keys(ours), ...Object.keys(plotly)])
     for (const k of keys) {
-      diffStructures((ours as Record<string, unknown>)[k], (plotly as Record<string, unknown>)[k], path ? `${path}.${k}` : k, out, dev, automargin)
+      diffStructures((ours as Record<string, unknown>)[k], (plotly as Record<string, unknown>)[k], path ? `${path}.${k}` : k, out, dev, slops)
     }
     return
   }
@@ -164,7 +175,7 @@ for (const cfg of CONFIGS) {
     const { ours, plotly } = await page.evaluate(name => window.svgCompare(name), cfg.name) as { ours: Comparable, plotly: Comparable }
     const diffs: Diff[] = []
     const dev: Dev = { max: 0, legend: 0, text: 0 }
-    diffStructures(ours, plotly, '', diffs, dev, isAutomargin(cfg))
+    diffStructures(ours, plotly, '', diffs, dev, slopOf(cfg, !!ours.legend))
     const isStock = plotlyVersion.startsWith('2.')
     const expectedDiff = EXPECTED_DIFFS[cfg.name] ?? (isStock ? EXPECTED_DIFFS_STOCK[cfg.name] : undefined)
     const accepted = expectedDiff ? diffs.filter(d => expectedDiff.paths.test(d.path)) : []
