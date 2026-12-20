@@ -120,6 +120,14 @@ For stacked bar charts, fading non-solo traces still takes up stack space. Use `
 />
 ```
 
+### Keep the unified hover box in place
+
+With `hovermode: 'x unified'`, plotly moves the box up and down with the hovered points. `unifiedHoverY` keeps its top at a fixed distance (px) from the figure's top:
+
+```tsx
+<Plot data={data} layout={{ hovermode: 'x unified' }} unifiedHoverY={24} />
+```
+
 ### Custom hover tooltips
 
 Replace Plotly's native tooltips with a React component:

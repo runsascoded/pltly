@@ -10,6 +10,7 @@ import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import { SvgBackendPlot } from './SvgBackendPlot'
 import { mergePlotLayouts } from './mergePlotLayouts'
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss'
+import { useUnifiedHoverY } from './useUnifiedHoverY'
 import { usePlotlyBrush } from './usePlotlyBrush'
 import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush'
 import { useLegendDragReorder } from './useLegendDragReorder'
@@ -96,6 +97,9 @@ export interface PlotProps {
   disableSoloTrace?: boolean
   /** Disable hover dismiss on outside click (default: false) */
   disableHoverDismiss?: boolean
+  /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
+   *  it moves up and down with the hovered points. */
+  unifiedHoverY?: number
   /** Disable solo/pin dismiss on outside click (default: false). When false,
    *  any document-level click outside the plot's legend items / data points
    *  / annotations / `[data-pltly-keep-pin]` regions resets the soloed
@@ -238,6 +242,7 @@ export function PlotlyPlot({
   disableLegendHover = false,
   disableSoloTrace = false,
   disableHoverDismiss = false,
+  unifiedHoverY,
   disableSoloDismiss = false,
   highlight,
   traceNames: userTraceNames,
@@ -432,6 +437,7 @@ export function PlotlyPlot({
     }
     return merged
   }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes])
+  useUnifiedHoverY(ref, mergedLayout.hovermode === 'x unified' ? unifiedHoverY : undefined)
 
   const mergedConfig = useMemo<Partial<Config>>(() => {
     const base: Partial<Config> = { responsive: true, displayModeBar: false }

@@ -136,6 +136,7 @@ export function SvgBackendPlot(props: PlotProps) {
         onHoverAnnotation={props.onHoverAnnotation}
         onUnhoverAnnotation={props.onUnhoverAnnotation}
         disableHoverDismiss={props.disableHoverDismiss}
+        unifiedHoverY={props.unifiedHoverY}
       />
       {legendRow}
     </div>

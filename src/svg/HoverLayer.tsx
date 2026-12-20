@@ -43,6 +43,9 @@ export interface HoverLayerProps {
   onClick?: (e: HoverEvent) => void
   /** Keep the hover through outside taps and drags (`<Plot disableHoverDismiss>`). */
   disableDismiss?: boolean
+  /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
+   *  it moves up and down with the hovered points. */
+  unifiedHoverY?: number
 }
 
 interface PointerState {
@@ -53,13 +56,13 @@ interface PointerState {
   event?: Event
 }
 
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false }: HoverLayerProps) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY }: HoverLayerProps) {
   const gRef = useRef<SVGGElement>(null)
   const [pointer, setPointer] = useState<PointerState | null>(null)
   const model = scene.hover
   const measure = useMemo(() => measureText ?? defaultMeasureText(), [measureText])
   const result = useMemo(() => pointer ? hoverPoints(model, pointer) : null, [model, pointer])
-  const labels = useMemo(() => result ? hoverLabels(result, model, measure) : null, [result, model, measure])
+  const labels = useMemo(() => result ? hoverLabels(result, model, measure, { unifiedHoverY }) : null, [result, model, measure, unifiedHoverY])
 
   const toEvent = (r: HoverResult) => r.points.map(p => ({ ...placedEventPoint(p, model), data: data[p.trace.index] ?? p.trace.input }))
   const handlers = useRef({ onHover, onUnhover, onClick, toEvent })

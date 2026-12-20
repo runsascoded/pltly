@@ -60,7 +60,7 @@ Already runs **two renderers**: 3 charts on uPlot (`StationRidesChart`, `Station
 
 ### crashes (`~/c/hccs/crashes/www/src`)
 
-*(Updated 2026-12-17 from [crashes-gaps.md](./crashes-gaps.md); line numbers below are from the August audit and have moved.)*
+*(Updated 2026-12-17 from [crashes-gaps.md](./done/crashes-gaps.md); line numbers below are from the August audit and have moved.)*
 
 Shared `lib/plot-wrapper.tsx`: full pltly event surface incl. **`onClickAnnotation`/`onHoverAnnotation`/`onUnhoverAnnotation`** (`:101-103`), `fadeInactiveAxis`, `activeStyle`/`inactiveStyle`. Legends split native vs app-rendered (`useLegendPin` + `LegendItem`).
 

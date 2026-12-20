@@ -800,7 +800,7 @@ function markStyleConfigs(): SvgConfig[] {
     },
     {
       name: 'barnorm percent (crashes CrashPlot)',
-      note: 'stacked to 100 at each x, labeled with the shares; x 2 and 5 miss a trace',
+      note: 'stacked to 100 at each x; x 2021 and 2024 miss a trace. `%{y}` in the labels is the raw value, as in plotly',
       data: deaths.map((y, k) => ({ type: 'bar', name: `T${k}`, x: years, y: y.map((v, i) => i === 2 + 3 * k ? null : v), texttemplate: '%{y:.0f}%', textposition: 'inside' })),
       layout: base({ barmode: 'stack', barnorm: 'percent', showlegend: true }),
     },

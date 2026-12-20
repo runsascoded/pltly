@@ -131,10 +131,12 @@ export function hoverFromPlotly(gd: any): HoverC {
     const path = ax.querySelector('path') as SVGPathElement
     common = { box: pathVertices(path.getAttribute('d')!, t), fill: normColor(path.style.fill), stroke: normColor(path.style.stroke), text: textC(ax.querySelector('text') as SVGTextElement, t, 'css') }
   }
-  const lg = layer.querySelector(':scope > g.legend')
+  const lg = layer.querySelector<SVGGElement>(':scope > g.legend')
   let unified: UnifiedC | null = null
   if (lg) {
-    const t = translateOf(lg)
+    // (`unifiedHoverY` moves it by CSS)
+    const css = lg.style.transform && new DOMMatrix(getComputedStyle(lg).transform)
+    const t: Pt = css ? [css.e, css.f] : translateOf(lg)
     const bg = lg.querySelector('rect.bg') as SVGRectElement
     const title = lg.querySelector('text.legendtitletext') as SVGTextElement | null
     const items = Array.from(lg.querySelectorAll('g.traces')).map(tr => {

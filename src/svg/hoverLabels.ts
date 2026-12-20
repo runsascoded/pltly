@@ -201,11 +201,16 @@ function pointFont(d: HoverPoint, color: string): HoverFont {
   return { family: d.fontFamily || HOVERFONT, size: d.fontSize || HOVERFONTSIZE, color: d.fontColor || color }
 }
 
+export interface HoverLabelOpts {
+  /** Top of the `'x unified'` box (not in plotly, which places it by the points). */
+  unifiedHoverY?: number
+}
+
 /**
  * Hover label layout for `result`. `measure` supplies text widths and font metrics (see
  * `measure.ts`).
  */
-export function hoverLabels(result: HoverResult, model: HoverModel, measure: MeasureText): HoverScene {
+export function hoverLabels(result: HoverResult, model: HoverModel, measure: MeasureText, opts: HoverLabelOpts = {}): HoverScene {
   const spikes = layoutSpikes(result, model)
   const hoverData = result.points
   if (!hoverData.length) return { unified: null, labels: [], common: null, spikes }
@@ -213,7 +218,11 @@ export function hoverLabels(result: HoverResult, model: HoverModel, measure: Mea
   const c0 = hoverData[0]
   const axLetter = mode.charAt(0) as 'x' | 'y'
   const t0 = axLetter === 'x' ? c0.xLabel : c0.yLabel
-  if (isUnified(mode)) return { unified: layoutUnified(result, model, measure, t0), labels: [], common: null, spikes }
+  if (isUnified(mode)) {
+    const unified = layoutUnified(result, model, measure, t0)
+    const y = axLetter === 'x' ? opts.unifiedHoverY : undefined
+    return { unified: unified && y !== undefined ? { ...unified, y } : unified, labels: [], common: null, spikes }
+  }
   const { labels, common } = layoutPointLabels(result, model, measure, t0)
   return { unified: null, labels, common, spikes }
 }

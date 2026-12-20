@@ -129,7 +129,7 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
     'template-y-fmt', 'template-date', 'tickformat-pct', 'skip-shadows', 'legend-grouped', 'legend-fade', 'legend-hide', 'gaps',
     'category-hbars-y-unified', 'zorder-x-unified', 'y2-x-unified', 'marker-opacity-x-unified',
   ].map(id => [id, { paths: BG, reason: STOCK_UNIFIED_BG }])),
-  ...Object.fromEntries(['x-unified-bars-stack', 'y-unified-hbars-stack', 'date-monthly-bars', 'category-x-unified-stack', 'category-rotated-automargin', 'barnorm-x-unified', 'pattern-x-unified']
+  ...Object.fromEntries(['x-unified-bars-stack', 'y-unified-hbars-stack', 'date-monthly-bars', 'category-x-unified-stack', 'category-rotated-automargin', 'barnorm-x-unified', 'pattern-x-unified', 'pinned-x-unified']
     .map(id => [id, { paths: BG_AND_ORDER, reason: `${STOCK_UNIFIED_BG}; ${STOCK_UNIFIED_ORDER}` }])),
   // rows of different heights, so the order moves everything in them
   'bar-text-x-unified': { paths: /^hover\.unified\.(bg\.fill$|items\[)/, reason: `${STOCK_UNIFIED_BG}; ${STOCK_UNIFIED_ORDER}` },
@@ -200,3 +200,30 @@ test('svg: pointer moves mutate only the hover layer (the scene is not re-render
   expect(drawn).toBeGreaterThan(0)
   expect(await page.evaluate(() => (window as unknown as { outside: number }).outside)).toBe(0)
 })
+
+for (const backend of ['plotly', 'svg'] as const) {
+  test(`\`unifiedHoverY\`: the box's top is there in every frame (${backend})`, async ({ page }) => {
+    const tops = async (id: string) => {
+      await open(page, id, backend)
+      await page.evaluate(() => {
+        const w = window as unknown as { tops: Set<number> }
+        w.tops = new Set()
+        const frame = () => {
+          const g = document.querySelector<SVGGElement>('.hoverlayer g.legend, g.pltly-hover-unified')
+          if (g) w.tops.add(Math.round(g.getCTM()!.f))
+          requestAnimationFrame(frame)
+        }
+        frame()
+      })
+      const box = (await page.locator(`[data-plot="${id}"] ${plotSelector(backend)}`).first().boundingBox())!
+      for (let k = 1; k < 20; k++) {
+        await page.mouse.move(box.x + box.width * k / 20, box.y + box.height * (k % 2 ? 0.3 : 0.7))
+        await page.waitForTimeout(40)
+      }
+      return page.evaluate(() => [...(window as unknown as { tops: Set<number> }).tops])
+    }
+    expect(await tops('pinned-x-unified')).toEqual([24])
+    // the same bars without it
+    expect((await tops('x-unified-bars-stack')).length).toBeGreaterThan(1)
+  })
+}

@@ -601,7 +601,7 @@ plotly reads a `Date` or an epoch-ms number on a date axis as its **local** wall
 
 ## crashes features, part 1: bar labels, `<b>`, `zorder`
 
-From [crashes-gaps.md](./crashes-gaps.md): the attributes blocking the most crashes charts.
+From [crashes-gaps.md](./done/crashes-gaps.md): the attributes blocking the most crashes charts.
 
 - **Bar labels** ([`barText.ts`], a port of `traces/bar/plot.ts#appendBarText` and the functions it calls): `text`, `texttemplate`, `textposition`, `textfont` (`size` / `color` per bar too), `textangle`, `constraintext`, `insidetextanchor`, `cliponaxis`. Each label is painted right after its bar, as in plotly, so later bars can cover it. Outside labels don't affect autorange (plotly's don't either), so they can be cut off at the plot's edge unless `cliponaxis: false`.
 - **`cliponaxis: false` on one bar trace** also hides, on every bar trace, the labels of bars whose position or end is outside the axes' ranges (plotly's `_hasClipOnAxisFalse`).
@@ -672,6 +672,14 @@ From [crashes-gaps.md](./crashes-gaps.md): the attributes blocking the most cras
 - **Fork bug found on the way**: in the plotly fork (3.3.1), clicking an entry of a scrolling legend does nothing: no `plotly_legendclick`, so no pin on `<Plot>`'s plotly backend. `legend/draw.ts`'s `scrollBoxTouchDrag` is meant for touch, but d3-drag 3 also takes over mouse gestures and swallows their `mouseup`. Stock 2.35.3 is fine. The fix belongs in the fork: `.filter(event => event.type === 'touchstart')` on that drag.
 - **Not covered**: keeping the scroll position when the entries change by more than fits, and scrolling on keyboard focus.
 
+## crashes features, part 7: a hover box that stays put
+
+`unifiedHoverY` on `<Plot>` and `<SvgPlot>`: with `hovermode: 'x unified'`, the box's top stays that many px from the figure's top, instead of bobbing with the hovered points. Its horizontal position is unchanged. plotly has no such option.
+
+- On the plotly backend, [`useUnifiedHoverY.ts`] overrides the box's `transform` with a CSS one whenever plotly moves it. A `MutationObserver` runs before paint, so the box never shows elsewhere: an e2e test samples every frame on both backends.
+- It's taken literally: a box too tall for the space below runs past the figure's bottom.
+
+[`useUnifiedHoverY.ts`]: ../src/react/useUnifiedHoverY.ts
 [`pattern.ts`]: ../src/svg/pattern.ts
 [`PatternFill.tsx`]: ../src/svg/PatternFill.tsx
 [`LegendLayer.tsx`]: ../src/svg/LegendLayer.tsx

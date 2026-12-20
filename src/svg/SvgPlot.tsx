@@ -87,6 +87,9 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   onClick?: (e: HoverEvent) => void
   /** Keep hover labels through outside taps/clicks and drags. */
   disableHoverDismiss?: boolean
+  /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
+   *  it moves up and down with the hovered points. */
+  unifiedHoverY?: number
 }
 
 function useContainerSize(enabled: boolean) {
@@ -141,6 +144,7 @@ export function SvgPlot({
   onHoverAnnotation,
   onUnhoverAnnotation,
   disableHoverDismiss = false,
+  unifiedHoverY,
   disableLegendHover = false,
   disableSoloTrace = false,
   disableSoloDismiss = false,
@@ -235,7 +239,7 @@ export function SvgPlot({
           legend={legendOpts}
           fadedAxis={fadedAxis}
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
-          overlay={<HoverLayer scene={scene} data={data} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={onClick} disableDismiss={disableHoverDismiss} />}
+          overlay={<HoverLayer scene={scene} data={data} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} />}
         />
       )}
     </div>

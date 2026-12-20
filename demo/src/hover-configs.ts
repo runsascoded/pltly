@@ -365,6 +365,8 @@ export const HOVER_FIXTURES: HoverFixture[] = [
       layout: layout({ hovermode: 'x unified', barmode: 'stack' }),
     },
   },
+  // --- `unifiedHoverY` ---
+  { id: 'pinned-x-unified', title: '`unifiedHoverY={24}`', note: 'the box keeps its top at 24px while the bars differ in height', props: { data: barData, layout: layout({ hovermode: 'x unified', barmode: 'stack' }), unifiedHoverY: 24 } },
   // --- household-vehicles ---
   ...HHVS_VIEWS.map(view => ({
     id: `hhvs-${view}`,

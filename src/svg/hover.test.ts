@@ -136,6 +136,17 @@ describe('hover labels', () => {
     ])
   })
 
+  it("`unifiedHoverY` sets the 'x unified' box's top only", () => {
+    const tops = (hovermode: 'x unified' | 'y unified') => {
+      const m = model(lines, { hovermode })
+      const r = hoverPoints(m, { x: 171, y: 110 })!
+      const [free, pinned] = [{}, { unifiedHoverY: 24 }].map(opts => hoverLabels(r, m, measure, opts).unified!)
+      return { pinned: pinned.y, rest: JSON.stringify({ ...pinned, y: free.y }) === JSON.stringify(free), moved: pinned.y !== free.y }
+    }
+    expect(tops('x unified')).toEqual({ pinned: 24, rest: true, moved: true })
+    expect(tops('y unified').moved).toBe(false)
+  })
+
   it("'x' mode: per-trace labels plus the common x label", () => {
     const m = model(lines, { hovermode: 'x' })
     const s = hoverLabels(hoverPoints(m, { x: 171, y: 110 })!, m, measure)

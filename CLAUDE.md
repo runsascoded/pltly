@@ -31,6 +31,7 @@ src/
 │   ├── useTraceHighlight.ts  # Decoupled highlight/solo for custom legends
 │   ├── usePlotlyBrush.ts     # Selection brushing via Plotly events
 │   ├── usePlotlyHoverDismiss.ts
+│   ├── useUnifiedHoverY.ts  # Plotly side of `unifiedHoverY` (fixed unified hover box)
 │   ├── useRepelLabels.ts
 │   └── index.ts
 ├── plotly/            # Plotly layout/trace helpers
