@@ -16,6 +16,7 @@ export * from './legend.js';
 export * from './margins.js';
 export * from './axisLabels.js';
 export * from './measure.js';
+export * from './fontMeasure.js';
 export { LINE_SPACING, lineRuns, measureLine, plainText, splitLines, templateString, type TextRun } from './text.js';
 export * from './dash.js';
 export * from './hover.js';

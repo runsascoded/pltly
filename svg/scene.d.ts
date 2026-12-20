@@ -24,7 +24,8 @@ export declare const DEFAULT_MARGIN: {
 };
 /**
  * Theme hooks: colors the layout doesn't set explicitly render as `var(--pltly-*, <plotly default>)`,
- * so CSS can re-theme them (light/dark) without a relayout. Explicit layout colors win.
+ * so CSS can re-theme them (light/dark) without a relayout. Explicit layout colors win. Where there's no CSS, see
+ * `LayoutSceneOpts`' `themeColors`.
  */
 export declare const THEME_VARS: {
     readonly paper: "--pltly-paper-bg";
@@ -34,6 +35,8 @@ export declare const THEME_VARS: {
     readonly line: "--pltly-line";
     readonly zeroline: "--pltly-zeroline";
 };
+/** Colors for what the layout leaves unset, by `THEME_VARS`' names. */
+export type ThemeColors = Partial<Record<keyof typeof THEME_VARS, string>>;
 export interface Segment {
     x1: number;
     y1: number;
@@ -223,6 +226,9 @@ export interface LayoutSceneOpts {
     /** Text measurement for legend layout (default: canvas `measureText` in a browser). Injected so
      *  `layoutScene` stays pure; tests pass a deterministic stub. */
     measureText?: MeasureText;
+    /** Colors the layout leaves unset come from here, else plotly's defaults, instead of the CSS hooks (`THEME_VARS`).
+     *  For drawing where there's no CSS, e.g. `{ paper: '#111', plot: '#111', text: '#ddd' }`, or `{}`. */
+    themeColors?: ThemeColors;
 }
 export declare function layoutScene(data: readonly Trace[], layout: Layout, opts: LayoutSceneOpts): Scene;
 /** The marks in paint order: by `zorder`, within one by axis (`yaxis2`'s on top), then bars before

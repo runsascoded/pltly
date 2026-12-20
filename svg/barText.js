@@ -26,7 +26,8 @@ function labelText(t, { i, isHorizontal, labels, pos, size }) {
     const [xLabel, yLabel] = isHorizontal ? [sizeLabel, posLabel] : [posLabel, sizeLabel];
     const text = at(t.text, i);
     const data = { label: pos, value: size, x: t.x ? t.x[i] : x, y: t.y ? t.y[i] : y };
-    if (text || text === 0)
+    // an array's elements as they are (`''`: no label); else `''` is missing, which the template fills with "-"
+    if (Array.isArray(t.text) ? text !== undefined : text || text === 0)
         data.text = text;
     if (t.customdata?.[i])
         data.customdata = t.customdata[i];

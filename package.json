@@ -1,6 +1,6 @@
 {
   "name": "pltly",
-  "version": "0.1.0-dist.cf53bb7",
+  "version": "0.1.0-dist.16b92a0",
   "description": "Plotly.js toolkit — mobile support, themes, legend interactions, label placement, aggregation",
   "type": "module",
   "main": "./index.js",
@@ -33,11 +33,16 @@
     "./svg": {
       "import": "./svg/index.js",
       "types": "./svg/index.d.ts"
+    },
+    "./svg/static": {
+      "import": "./svg/static.js",
+      "types": "./svg/static.d.ts"
     }
   },
   "peerDependencies": {
     "plotly.js": ">=2",
-    "react": ">=17"
+    "react": ">=17",
+    "react-dom": ">=17"
   },
   "repository": {
     "type": "git",
@@ -58,5 +63,10 @@
   "dependencies": {
     "d3-format": "^3.1.2",
     "d3-time-format": "^4.1.0"
+  },
+  "peerDependenciesMeta": {
+    "react-dom": {
+      "optional": true
+    }
   }
 }

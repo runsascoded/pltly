@@ -82,7 +82,7 @@ export declare function SvgPlot({ data, layout, width, height, strict, className
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render
- * the marks).
+ * the marks). `standalone` makes it an SVG document of its own, for a file or a rasterizer (see `sceneToSvg`).
  */
 export declare const SceneSvg: import("react").NamedExoticComponent<{
     scene: Scene;
@@ -90,4 +90,5 @@ export declare const SceneSvg: import("react").NamedExoticComponent<{
     fadedAxis?: AxisId | null;
     annotations?: Omit<AnnotationLayerProps, "annotations">;
     overlay?: ReactNode;
+    standalone?: boolean;
 }>;
