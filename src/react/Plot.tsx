@@ -2,6 +2,7 @@ import React, { useMemo, useEffect, useRef, useCallback } from 'react'
 import type { CSSProperties } from 'react'
 import type { Data, Layout, Config, PlotRelayoutEvent } from 'plotly.js'
 import { useContainerWidth } from './useContainerWidth'
+import { usePlotlyAutosize } from './usePlotlyAutosize'
 import { useTheme } from './useTheme'
 import { useMatchMedia } from './useMatchMedia'
 import { useLegendHover } from './useLegendHover'
@@ -437,6 +438,7 @@ export function PlotlyPlot({
     }
     return merged
   }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes])
+  const { remeasure, resizes } = usePlotlyAutosize(plotDivRef, mergedLayout, width > 0)
   useUnifiedHoverY(ref, mergedLayout.hovermode === 'x unified' ? unifiedHoverY : undefined)
 
   const mergedConfig = useMemo<Partial<Config>>(() => {
@@ -875,6 +877,7 @@ export function PlotlyPlot({
       // changes (new linked traces, new data) instead of un-fading then
       // re-fading via `afterRender`'s restyle.
       applyFadeSoloRef.current(plotData)
+      remeasure()
       P.react(plotDivRef.current, plotData, mergedLayout, mergedConfig).then(() => {
         if (!initializedRef.current) {
           initializedRef.current = true
@@ -890,7 +893,7 @@ export function PlotlyPlot({
     // StrictMode remount or dep change (Plotly.purge in the unmount effect
     // removes all event bindings, so they must be re-bound).
     return () => { initializedRef.current = false }
-  }, [plotData, mergedLayout, mergedConfig, width, afterRender, bindEvents, loadPlotly])
+  }, [plotData, mergedLayout, mergedConfig, width, resizes, remeasure, afterRender, bindEvents, loadPlotly])
 
   // (Removed: the prior `useEffect` that dispatched `Plotly.update` for
   // linked traces on `activeTrace` change. `linkedData` now depends on
