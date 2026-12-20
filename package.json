@@ -39,7 +39,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/esm-extensions.mjs",
+    "check-dist": "node scripts/check-dist.mjs",
     "clean": "rm -rf node_modules/.vite dist",
     "test": "vitest",
     "demo": "pnpm -C demo dev",

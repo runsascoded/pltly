@@ -111,5 +111,6 @@ import { fadeTargets, useOutsideDismiss } from 'pltly/interaction'
 ```bash
 pnpm install
 pnpm build
+pnpm check-dist  # after a build: every entry point loads in plain Node
 pnpm test
 ```
