@@ -305,10 +305,49 @@ describe('shapes', () => {
       try { shapes([{ x0: 1, x1: 2, y0: 1, y1: 2 }, s as ShapeLayout]) } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }
     }
     expect([
-      { type: 'circle' }, { type: 'path', path: 'M0,0' }, { yref: 'y2' }, { xref: 'x domain' }, { xsizemode: 'pixel' }, { label: { text: 'a' } }, { layer: 'between' }, { line: { shape: 'x' } },
+      { type: 'circle' }, { type: 'path', path: 'M0,0' }, { yref: 'y3' }, { xref: 'x domain' }, { xsizemode: 'pixel' }, { label: { text: 'a' } }, { layer: 'between' }, { line: { shape: 'x' } },
     ].map(error)).toEqual([
       'layout.shapes[1].type', 'layout.shapes[1].type', 'layout.shapes[1].yref', 'layout.shapes[1].xref', 'layout.shapes[1].xsizemode', 'layout.shapes[1].label', 'layout.shapes[1].layer', 'layout.shapes[1].line.shape',
     ])
+  })
+})
+
+describe('yaxis2', () => {
+  const line = (y: number[], yaxis?: 'y2') => ({ type: 'scatter' as const, mode: 'lines' as const, x: [0, 1], y, yaxis })
+  const right = { overlaying: 'y', side: 'right' } as const
+
+  it("shares `yaxis`'s plot area, on its own range and side", () => {
+    const s = scene([line([0, 10]), line([1000, 2000], 'y2')], { yaxis2: { ...right, range: [1000, 2000], dtick: 500 } })
+    expect(s.yaxis2 && { side: s.yaxis2.side, range: s.yaxis2.range, ticks: s.yaxis2.ticks.map(t => [t.text, t.pos, t.label?.anchor]) }).toEqual({
+      side: 'right',
+      range: [1000, 2000],
+      ticks: [['1000', 250, 'start'], ['1500', 150, 'start'], ['2000', 50, 'start']],
+    })
+    expect(s.scatters.map(m => m.line!.segments[0].map(p => p[1]))).toEqual([[240, 60], [250, 50]])
+  })
+
+  it('is drawn only when something is on it, as is `yaxis`', () => {
+    const drawn = (data: Trace[], layout: Layout = {}) => {
+      const s = scene(data, { yaxis2: right, ...layout })
+      return [s.yaxis.ticks.length > 0, !!s.yaxis2]
+    }
+    const shape = { type: 'line', x0: 0, x1: 1, y0: 1, y1: 1 } as const
+    expect([
+      drawn([line([0, 1])]),
+      drawn([line([0, 1], 'y2')]),
+      drawn([line([0, 1]), { ...line([0, 1], 'y2'), visible: 'legendonly' }]),
+      drawn([line([0, 1])], { shapes: [{ ...shape, yref: 'y2' }] }),
+      drawn([line([0, 1], 'y2')], { shapes: [shape] }),
+    ]).toEqual([[true, false], [false, true], [true, true], [true, true], [false, true]])
+  })
+
+  it('has to overlay `yaxis` when both are used', () => {
+    const error = (data: Trace[], layout: Layout) => {
+      try { scene(data, layout) } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }
+    }
+    const both = [line([0, 1]), line([0, 1], 'y2')]
+    expect([error(both, {}), error(both, { yaxis2: { side: 'right' } }), error(both.slice(1), {}), error(both, { yaxis2: { ...right, domain: [0, 0.5] } })])
+      .toEqual(['layout.yaxis2.overlaying', 'layout.yaxis2.overlaying', undefined, 'layout.yaxis2.domain'])
   })
 })
 
@@ -396,14 +435,14 @@ describe('annotations', () => {
       try { annotate([{ ...at, showarrow: false }, { ...at, ...a } as AnnotationLayout]) } catch (e) { return e instanceof UnsupportedFeatureError ? e.message : e }
     }
     expect([
-      {}, { arrowhead: 2 }, { arrowhead: 2, showarrow: false }, { showarrow: false, textangle: 45 }, { showarrow: false, text: '<i>a</i>' }, { showarrow: false, yref: 'y2' }, { arrowhead: 0, xref: 'paper', axref: 'x' },
+      {}, { arrowhead: 2 }, { arrowhead: 2, showarrow: false }, { showarrow: false, textangle: 45 }, { showarrow: false, text: '<i>a</i>' }, { showarrow: false, yref: 'y3' }, { arrowhead: 0, xref: 'paper', axref: 'x' },
     ].map(error)).toEqual([
       'layout.annotations[1].arrowhead (default 1; only 0, a plain line, or `showarrow: false`)',
       'layout.annotations[1].arrowhead (value 2; only 0, a plain line, or `showarrow: false`)',
       undefined,
       'layout.annotations[1].textangle',
       'layout.annotations[1].text (value "<i>a</i>")',
-      'layout.annotations[1].yref (value "y2")',
+      'layout.annotations[1].yref (value "y3")',
       'layout.annotations[1].axref (differs from xref)',
     ])
   })

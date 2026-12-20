@@ -252,6 +252,32 @@ test('svg pins axis ranges across a layout-affecting active style (bar-active-wi
   ])
 })
 
+for (const backend of ['plotly', 'svg'] as const) {
+  const hovers: Step[] = [0, 1, 2].map(item => ({ kind: 'hover', item }))
+  const FULL = [[0, 2, 4, 6, 8], [100, 200, 300, 400]].map(l => l.map(String))
+
+  test(`an axis that solo empties keeps its ticks; the others autorange (${backend})`, async ({ page }) => {
+    const steps = await run(page, 'dual-axis-hide', backend, hovers)
+    expect(steps.map(({ step, state }) => [step, state.y.labels, state.y2!.labels])).toEqual([
+      ['initial', ...FULL],
+      ['hover A', ...FULL],
+      ['hover B', ['3', '4', '5', '6', '7'], FULL[1]],
+      ['hover C', ...FULL],
+    ])
+  })
+
+  test(`\`fadeInactiveAxis\` dims the axis the active trace isn't on (${backend})`, async ({ page }) => {
+    const all = (v: number) => ({ labels: v, grid: v, title: v })
+    const steps = await run(page, 'dual-axis-fade', backend, hovers)
+    expect(steps.map(({ step, state }) => [step, state.y.opacity, state.y2!.opacity])).toEqual([
+      ['initial', all(1), all(1)],
+      ['hover A', all(1), all(0.2)],
+      ['hover B', all(1), all(0.2)],
+      ['hover C', all(0.2), all(1)],
+    ])
+  })
+}
+
 test.describe('touch', () => {
   test.use({ hasTouch: true })
 

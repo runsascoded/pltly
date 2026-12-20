@@ -72,7 +72,7 @@ src/
 │   ├── text.ts          # `<br>` / `<b>` line runs, text boxes, `%{…}` templates
 │   ├── TextLines.tsx    # Renders `text.ts` lines (bold runs) inside a `<text>`
 │   ├── measure.ts       # Canvas text measurement (injected into layoutScene)
-│   ├── scene.ts         # layoutScene: data + layout → Scene (pure; category axes, automargin passes, title)
+│   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / y / y2 axes, categories, automargin passes, title)
 │   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
 │   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene

@@ -68,10 +68,10 @@ window.hoverTargets = id => {
   const gd = rootOf(id, 'plotly').querySelector('.js-plotly-plot') as any
   const fl = gd._fullLayout
   const xa = fl.xaxis
-  const ya = fl.yaxis
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cd = (gd.calcdata as any[][]).find(c => c[0].trace.visible === true)!
   const trace = cd[0].trace
+  const ya = trace.yaxis === 'y2' ? fl.yaxis2 : fl.yaxis
   const isH = trace.type === 'bar' && trace.orientation === 'h'
   const pts: Pt[] = cd
     .filter(di => typeof di.x === 'number' && typeof di.y === 'number')

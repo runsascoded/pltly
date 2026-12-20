@@ -6,17 +6,18 @@
  *
  * Provenance (tripwire rule; paths in the `runsascoded/plotly.js` fork's `src/`):
  * - `plots/cartesian/axes.ts#makeLabelFns`: `xFn`/`yFn` (incl. the ±90° `ff`/`xQ` shifts, which follow
- *   the `tickangle` *attribute*, not an auto angle), `anchorFn`, `heightFn`; outside labels on the
- *   bottom (x) / left (y) side only.
+ *   the `tickangle` *attribute*, not an auto angle), `anchorFn`, `heightFn`; outside labels only, at
+ *   the bottom (x) or on either side (y).
  * - `axes.ts#drawLabels`: `positionLabels` (the `translate · rotate(angle, xFn, yFn − size/2) ·
  *   translate(0, anchorHeight)` transform), `fixLabelOverlaps` (auto angle: the first of
  *   `autotickangles` whose cosine fits the tick spacing, applied only if neighbours' unrotated boxes
  *   plus a 2px gap intersect), `_adjustTickLabelsOverflow` (`ticklabeloverflow: 'hide past div'`),
  *   and the redraw rule that keeps a 90° auto angle during automargin redraws.
  * - `axes.ts#calcLabelLevelBbox` (union of the visible labels' boxes), the automargin push in
- *   `axes.ts#drawOne` (`_depth`, the `l`/`r` or `t`/`b` label overhang), `approxTitleDepth`.
+ *   `axes.ts#drawOne` (`_depth`, the `l`/`r` or `t`/`b` label overhang), `approxTitleDepth`;
+ *   `axes.ts#drawTitle`'s distance from the axis (with or without `title.standoff`).
  * - `components/titles/index.ts#draw` `scootTitle`: an axis title moves away from labels it overlaps
- *   (2px pad), at most to the figure edge.
+ *   (2px pad, none with `title.standoff`), at most to the figure edge.
  * - `lib/index.ts#bBoxIntersect`; `components/drawing/index.ts#bBox` semantics: a label's box is its
  *   text box (advance width × font ascent + descent, per line) through the label's transform, then
  *   axis-aligned (what Chrome's `getBoundingClientRect` gives; see `measure.ts`).
@@ -62,10 +63,10 @@ export interface TickLabelInput {
 }
 
 export interface PlaceLabelsInput {
-  letter: 'x' | 'y'
+  side: AxisSide
   labels: TickLabelInput[]
   font: { family: string, size: number }
-  /** plotly `mainLinePositionShift`: the axis line's position (bottom x / left y). */
+  /** plotly `mainLinePositionShift`: the axis line's position. */
   mainLinePos: number
   /** plotly `makeLabelFns`' `labelStandoff`. */
   labelStandoff: number
@@ -125,14 +126,19 @@ export function rotateBox(b: Box, r: LabelRotation | null): Box {
   return { left: min(...xs), right: max(...xs), top: min(...ys), bottom: max(...ys) }
 }
 
+/** Where an axis's labels and title go: x axes at the bottom, y axes on either side. */
+export type AxisSide = 'bottom' | 'left' | 'right'
+
+const OPPOSITE = { bottom: 'top', left: 'right', right: 'left' } as const
+
 /**
- * plotly: axes.ts#makeLabelFns, outside labels on the axis's default side (x bottom, y left), no
- * `ticklabelposition` / `ticklabelshift` / `ticklabelstandoff`. `attrAngle` is the `tickangle`
- * attribute (the ±90° shifts key off it, even when an auto angle is applied).
+ * plotly: axes.ts#makeLabelFns, outside labels, no `ticklabelposition` / `ticklabelshift` /
+ * `ticklabelstandoff`. `attrAngle` is the `tickangle` attribute (the ±90° shifts key off it, even
+ * when an auto angle is applied).
  */
-function labelFns(letter: 'x' | 'y', shift: number, labelStandoff: number, attrAngle: number | 'auto') {
+function labelFns(side: AxisSide, shift: number, labelStandoff: number, attrAngle: number | 'auto') {
   const isNum = typeof attrAngle === 'number'
-  if (letter === 'x') {
+  if (side === 'bottom') {
     // endSide (bottom, outside): flipIt = 1
     const y0 = shift + labelStandoff
     let ff = 1
@@ -148,14 +154,14 @@ function labelFns(letter: 'x' | 'y', shift: number, labelStandoff: number, attrA
       heightFn: (a: number, h: number) => (a < -60 || a > 60) ? -0.5 * h : 0,
     }
   }
-  // left, outside: flipIt = 1
+  const flip = side === 'left' ? 1 : -1
   let ff = 0
-  if (isNum && abs(attrAngle) === 90) ff = attrAngle === -90 ? CAP_SHIFT : 0.5
+  if (isNum && abs(attrAngle) === 90) ff = attrAngle === -90 * flip ? CAP_SHIFT : 0.5
   return {
-    xFn: (fs: number) => shift - (labelStandoff + fs * ff),
+    xFn: (fs: number) => shift - (labelStandoff + fs * ff) * flip,
     yFn: (fs: number) => fs * MID_SHIFT,
-    anchorFn: (a: number): PlacedLabel['anchor'] => abs(a) === 90 ? 'middle' : 'end',
-    heightFn: (a: number, h: number) => a < -30 ? -h : a < 30 ? -0.5 * h : 0,
+    anchorFn: (a: number): PlacedLabel['anchor'] => abs(a) === 90 ? 'middle' : side === 'left' ? 'end' : 'start',
+    heightFn: (a: number, h: number) => a * flip < -30 ? -h : a * flip < 30 ? -0.5 * h : 0,
   }
 }
 
@@ -164,16 +170,17 @@ function labelFns(letter: 'x' | 'y', shift: number, labelStandoff: number, attrA
  * `_adjustTickLabelsOverflow`).
  */
 export function placeTickLabels(input: PlaceLabelsInput, measure: MeasureText): PlacedLabels {
-  const { letter, labels, font, tickangle, paper } = input
+  const { side, labels, font, tickangle, paper } = input
+  const isX = side === 'bottom'
   const fs = font.size
-  const fns = labelFns(letter, input.mainLinePos, input.labelStandoff, tickangle)
+  const fns = labelFns(side, input.mainLinePos, input.labelStandoff, tickangle)
 
   const position = (angle: number | 'auto'): PlacedLabel[] => {
     const a = typeof angle === 'number' ? angle : 0
     const anchor = fns.anchorFn(a)
     const placed = labels.map(l => {
       // plotly `transFn`: translate(pos, 0) (x) / translate(0, pos) (y)
-      const [tx, ty] = letter === 'x' ? [l.pos, 0] : [0, l.pos]
+      const [tx, ty] = isX ? [l.pos, 0] : [0, l.pos]
       const x = tx + fns.xFn(fs)
       const y0 = ty + fns.yFn(fs)
       const anchorHeight = fns.heightFn(a, (l.lines.length - 1) * LINE_SPACING * fs)
@@ -186,7 +193,7 @@ export function placeTickLabels(input: PlaceLabelsInput, measure: MeasureText): 
     if (input.overflow !== 'allow') {
       for (const p of placed) {
         const bb = p.box
-        p.hidden = letter === 'x'
+        p.hidden = isX
           ? bb.right > paper.width || bb.left < 0
           : bb.bottom > paper.height || bb.top + (tickangle !== 0 ? 0 : fs / 4) < 0
       }
@@ -231,7 +238,7 @@ export function placeTickLabels(input: PlaceLabelsInput, measure: MeasureText): 
 
 /** plotly: axes.ts#calcLabelLevelBbox — union of the visible labels' boxes; with none, the label
  *  anchor of a zero-size label (`labelFns` at font size 0). */
-export function labelLevelBox(placed: PlacedLabel[], letter: 'x' | 'y', mainLinePos: number, labelStandoff: number): Box & { width: number, height: number } {
+export function labelLevelBox(placed: PlacedLabel[], side: AxisSide, mainLinePos: number, labelStandoff: number): Box & { width: number, height: number } {
   const visible = placed.filter(p => !p.hidden)
   let b: Box
   if (visible.length) {
@@ -242,7 +249,7 @@ export function labelLevelBox(placed: PlacedLabel[], letter: 'x' | 'y', mainLine
       bottom: max(...visible.map(p => p.box.bottom)),
     }
   } else {
-    const fns = labelFns(letter, mainLinePos, labelStandoff, 'auto')
+    const fns = labelFns(side, mainLinePos, labelStandoff, 'auto')
     const x = fns.xFn(0)
     const y = fns.yFn(0)
     b = { left: x, right: x, top: y, bottom: y }
@@ -250,60 +257,75 @@ export function labelLevelBox(placed: PlacedLabel[], letter: 'x' | 'y', mainLine
   return { ...b, width: b.right - b.left, height: b.bottom - b.top }
 }
 
-/** plotly: axes.ts#approxTitleDepth (no `title.standoff`). */
-export function approxTitleDepth(text: string, fontSize: number): number {
-  const extraLines = (text.match(/<br\s*\/?>/gi) ?? []).length
+const extraLinesOf = (text: string) => (text.match(/<br\s*\/?>/gi) ?? []).length
+
+/** plotly: axes.ts#approxTitleDepth */
+export function approxTitleDepth(text: string, fontSize: number, hasStandoff = false): number {
+  const extraLines = extraLinesOf(text)
+  if (hasStandoff) return fontSize * (CAP_SHIFT + extraLines * LINE_SPACING)
   return extraLines ? fontSize * (extraLines + 1) * LINE_SPACING : fontSize
 }
 
 export interface AxisPushInput {
-  letter: 'x' | 'y'
+  side: AxisSide
   llbbox: Box & { width: number, height: number }
-  /** plotly `axes.getPxPosition`: the plot area's bottom edge (x) / left edge (y). */
+  /** plotly `axes.getPxPosition`: the plot area's edge on the axis's side. */
   pos: number
+  /** That edge, as a fraction of the area inside the margins (the counter axis's `domain`). */
+  edge: number
   offset: number
   length: number
   /** `ticklen` when `ticks: 'outside'`, else 0. */
   outsideTickLen: number
-  title: { text: string, fontSize: number } | null
+  title: { text: string, fontSize: number, standoff?: number } | null
 }
 
-/** The axis's margin push. plotly: axes.ts#drawOne (`ax.automargin`, bottom x / left y). */
+/** plotly `ax._titleStandoff` (axes.ts#drawTitle): how far from the axis's edge the title's baseline
+ *  is. `depth` is the tick labels' (`title.standoff` counts from there). */
+export function titleOffset(side: AxisSide, title: { text: string, fontSize: number, standoff?: number }, axis: { depth: number, linewidth: number | undefined, showticklabels: boolean }): number {
+  const { fontSize, standoff } = title
+  if (standoff !== undefined) {
+    return axis.depth + standoff + fontSize * (side === 'left' ? MID_SHIFT + extraLinesOf(title.text) * LINE_SPACING : CAP_SHIFT)
+  }
+  const [labeled, bare] = { bottom: [1.5, 0.5], left: [0.5, 0], right: [1, 0.5] }[side]
+  return 10 + 1.5 * fontSize + (axis.linewidth ? axis.linewidth - 1 : 0) + fontSize * (axis.showticklabels ? labeled : bare)
+}
+
+/** The axis's margin push. plotly: axes.ts#drawOne (`ax.automargin`). */
 export function axisMarginPush(a: AxisPushInput): MarginPush {
   const { llbbox, pos } = a
   const push: MarginPush = { x: 0, y: 0, l: 0, r: 0, t: 0, b: 0 }
-  if (a.letter === 'x') {
-    push.b = max(llbbox.width > 0 ? llbbox.bottom - pos : 0, a.outsideTickLen)
+  const titleDepth = a.title ? approxTitleDepth(a.title.text, a.title.fontSize, a.title.standoff !== undefined) + (a.title.standoff ?? 0) : 0
+  if (a.side === 'bottom') {
+    push.y = a.edge
+    push.b = max(llbbox.width > 0 ? llbbox.bottom - pos : 0, a.outsideTickLen) + titleDepth
     if (llbbox.width > 0) {
       const rExtra = llbbox.right - (a.offset + a.length)
       if (rExtra > 0) { push.xr = 1; push.r = rExtra }
       const lExtra = a.offset - llbbox.left
       if (lExtra > 0) { push.xl = 0; push.l = lExtra }
     }
-    if (a.title) push.b += approxTitleDepth(a.title.text, a.title.fontSize)
   } else {
-    push.l = max(llbbox.height > 0 ? pos - llbbox.left : 0, a.outsideTickLen)
+    push.x = a.edge
+    const labels = a.side === 'left' ? pos - llbbox.left : llbbox.right - pos
+    push[a.side === 'left' ? 'l' : 'r'] = max(llbbox.height > 0 ? labels : 0, a.outsideTickLen) + titleDepth
     if (llbbox.height > 0) {
       const bExtra = llbbox.bottom - (a.offset + a.length)
       if (bExtra > 0) { push.yb = 0; push.b = bExtra }
       const tExtra = a.offset - llbbox.top
       if (tExtra > 0) { push.yt = 1; push.t = tExtra }
     }
-    if (a.title) push.l += approxTitleDepth(a.title.text, a.title.fontSize)
   }
   return push
 }
 
 /**
  * The axis title's shift away from overlapping labels. plotly: titles/index.ts#draw `scootTitle`
- * (`avoid.side` bottom for x, left for y; pad 2; bounded by the figure edge). Returns the `[dx, dy]`
- * translate.
+ * (`avoid`; bounded by the figure edge). Returns the `[dx, dy]` translate.
  */
-export function titleScoot(letter: 'x' | 'y', titleBox: Box, labels: PlacedLabel[], paper: { width: number, height: number }): [number, number] {
-  const pad = 2
-  const side = letter === 'x' ? 'bottom' : 'left'
-  const backside = letter === 'x' ? 'top' : 'right'
-  const shiftSign = letter === 'x' ? 1 : -1
+export function titleScoot(side: AxisSide, titleBox: Box, labels: PlacedLabel[], paper: { width: number, height: number }, pad = 2): [number, number] {
+  const backside = OPPOSITE[side]
+  const shiftSign = side === 'left' ? -1 : 1
   const paperbb: Box = { left: 0, top: 0, right: paper.width, bottom: paper.height }
   const maxshift = shiftSign * (paperbb[side] - titleBox[side])
   let shift = 0
@@ -318,5 +340,5 @@ export function titleScoot(letter: 'x' | 'y', titleBox: Box, labels: PlacedLabel
     shift = min(maxshift, shift)
   }
   if (!(shift > 0 || maxshift < 0)) return [0, 0]
-  return letter === 'x' ? [0, shift] : [-shift, 0]
+  return side === 'bottom' ? [0, shift] : [shiftSign * shift, 0]
 }

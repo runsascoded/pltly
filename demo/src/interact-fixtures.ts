@@ -18,6 +18,21 @@ export interface InteractFixture {
  *  has no double-click timer (`config.doubleClickDelay` is a no-op there). */
 const config = { doubleClickDelay: 50 }
 
+/** Two traces on `y`, one on `y2`. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const dualAxisData: any[] = [
+  { type: 'bar', name: 'A', x: [1, 2, 3, 4, 5], y: [5, 7, 4, 8, 6] },
+  { type: 'scatter', mode: 'lines+markers', name: 'B', x: [1, 2, 3, 4, 5], y: [3, 4, 6, 5, 7] },
+  { type: 'scatter', mode: 'lines+markers', name: 'C', x: [1, 2, 3, 4, 5], y: [120, 310, 240, 405, 380], yaxis: 'y2' },
+]
+const dualAxisLayout = {
+  ...baseLayout,
+  margin: { l: 60, r: 130, t: 20, b: 40 },
+  legend: { x: 1.15 },
+  yaxis: { title: { text: 'Left' } },
+  yaxis2: { overlaying: 'y', side: 'right', title: { text: 'Right' } },
+} as const
+
 const FIXTURE_LIST: InteractFixture[] = [
   { id: 'default-fade', title: 'Default opacity fade', note: 'no styles: inactive traces fade to opacity 0.3', props: { data: lineData, layout: baseLayout } },
   {
@@ -65,6 +80,14 @@ const FIXTURE_LIST: InteractFixture[] = [
       },
     },
   },
+  { id: 'dual-axis-fade', title: '`fadeInactiveAxis`', note: "hover C: the left axis's labels, title and gridlines fade; A or B: the right one's", props: { data: dualAxisData, layout: dualAxisLayout, fadeInactiveAxis: true } },
+  {
+    id: 'dual-axis-emphasis',
+    title: 'Second y axis: large active markers',
+    note: "active lines' `marker.size: 40` would widen their axis's autorange; the axes stay put",
+    props: { data: dualAxisData, layout: dualAxisLayout, activeStyle: (t: { type?: string }) => t.type === 'scatter' ? { marker: { size: 40 } } : {} },
+  },
+  { id: 'dual-axis-hide', title: "Second y axis: `soloMode: 'hide'`", note: 'each axis autoranges over what is left on it', props: { data: dualAxisData, layout: dualAxisLayout, soloMode: 'hide' } },
   ...(['pct', 'count'] as const).map(view => ({
     id: `hhvs-${view}`,
     title: `household-vehicles Explorer, view \`${view}\``,

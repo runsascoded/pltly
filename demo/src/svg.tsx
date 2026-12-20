@@ -69,14 +69,14 @@ function App() {
     <>
       <h1>pltly/svg vs plotly</h1>
       <p className="intro">
-        Static cartesian renderer + legend (Phase 1 slices 1–2), category axes, tick angles, automargin and titles
+        Static cartesian renderer + legend , category axes, a second y axis, tick angles, automargin and titles
         (slice 4; household-vehicles' chart is the last three cases). Legend interactions are side by side on{' '}
         <a href="svg-interact.html">svg-interact.html</a>, hover on <a href="svg-hover.html">svg-hover.html</a>. Each case: plotly, then <code>&lt;SvgPlot&gt;</code>,
         for the same <code>{'{ data, layout }'}</code>. Structured parity is asserted by <code>e2e/svg-scene-parity.spec.ts</code>.
       </p>
       <p className="intro">
         Comparing against plotly <strong>{version ?? '…'}</strong>. Consumers run the <code>runsascoded/plotly.js</code> fork
-        (3.3.1); stock 2.35.3 differs visibly on 3 cases, plus invisible legend hit-rect widths on 5 (<code>EXPECTED_DIFFS_STOCK</code>). To review against the fork, start
+        (3.3.1); stock 2.35.3 differs on a few cases (<code>EXPECTED_DIFFS_STOCK</code>). To review against the fork, start
         the server with <code>PLOTLY_UNDER_TEST=&lt;fork&gt;/lib/index-basic.js</code>.
       </p>
       {CONFIGS.map(c => <Case key={c.name} cfg={c} />)}
@@ -103,7 +103,7 @@ window.svgDomCounts = (name: string) => {
       barTexts: q('.pltly-bars > text'),
       polylines: q('.pltly-scatter polyline'),
       circles: q('.pltly-scatter circle'),
-      labels: q('.pltly-xaxis > text, .pltly-yaxis > text'),
+      labels: q('.pltly-xaxis text, .pltly-yaxis text, .pltly-y2axis text'),
       legendItems: q('.pltly-legend-item'),
       legendSymbols: q('.pltly-legend-symbol > *'),
       title: q('.pltly-title'),
@@ -117,7 +117,7 @@ window.svgDomCounts = (name: string) => {
       barTexts: scene.bars.reduce((n, b) => n + b.texts.length, 0),
       polylines: scene.scatters.reduce((n, s) => n + (s.line?.segments.length ?? 0), 0),
       circles: scene.scatters.reduce((n, s) => n + (s.markers?.points.length ?? 0), 0),
-      labels: [scene.xaxis, scene.yaxis].reduce((n, a) => n + a.ticks.filter(t => t.label).length + (a.title ? 1 : 0), 0),
+      labels: [scene.xaxis, scene.yaxis, scene.yaxis2].reduce((n, a) => !a ? n : n + a.ticks.filter(t => t.label).length + (a.title ? 1 : 0), 0),
       legendItems: scene.legend?.items.length ?? 0,
       legendSymbols: scene.legend?.items.reduce((n, i) => n + (i.line ? 1 : 0) + (i.marker ? 1 : 0) + (i.bar ? 1 : 0), 0) ?? 0,
       title: scene.title ? 1 : 0,

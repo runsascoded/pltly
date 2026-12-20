@@ -12,10 +12,10 @@
 import { findExtremes, type AxisKind, type Extremes } from './autorange'
 import { dashStyle } from './dash'
 import type { PlotSize } from './margins'
-import type { AxisInput, ShapeLayout } from './schema'
+import type { AxisId, AxisInput, ShapeLayout, YAxisId } from './schema'
 
 /** Which axis positions a coordinate, or the plot area (`0`–`1`, up from the bottom). */
-export type PositionRef = 'paper' | 'x' | 'y'
+export type PositionRef = AxisId | 'paper'
 
 interface ShapeCoords { ref: PositionRef, v0: number, v1: number }
 
@@ -54,18 +54,18 @@ export const paperPosition: ToCalc = v => {
   return isFinite(n) ? n : undefined
 }
 
-export function resolveShapes(shapes: readonly ShapeLayout[], toCalc: { x: ToCalc, y: ToCalc }, dfltLineColor: string): ResolvedShape[] {
+export function resolveShapes(shapes: readonly ShapeLayout[], toCalc: Record<AxisId, ToCalc>, dfltYRef: YAxisId, dfltLineColor: string): ResolvedShape[] {
   return shapes.flatMap((s, i) => {
     const type = s.type ?? 'rect'
     if (s.visible === false || (type !== 'line' && type !== 'rect')) return []
-    const coords = (letter: 'x' | 'y', ref: string, v0: ShapeLayout['x0'], v1: ShapeLayout['x1']): ShapeCoords | null => {
-      if (ref !== letter && ref !== 'paper') return null
-      const convert = ref === 'paper' ? paperPosition : toCalc[letter]
+    const coords = (letter: 'x' | 'y', ref: AxisId | 'paper', v0: ShapeLayout['x0'], v1: ShapeLayout['x1']): ShapeCoords | null => {
+      if (ref !== 'paper' && ref.charAt(0) !== letter) return null
+      const convert = ref === 'paper' ? paperPosition : toCalc[ref]
       const [c0, c1] = [convert(v0), convert(v1)]
       return c0 === undefined || c1 === undefined ? null : { ref, v0: c0, v1: c1 }
     }
     const x = coords('x', s.xref ?? 'x', s.x0, s.x1)
-    const y = coords('y', s.yref ?? 'y', s.y0, s.y1)
+    const y = coords('y', s.yref ?? dfltYRef, s.y0, s.y1)
     if (!x || !y) return []
     return [{
       i,
@@ -80,21 +80,22 @@ export function resolveShapes(shapes: readonly ShapeLayout[], toCalc: { x: ToCal
   })
 }
 
-/** What the shapes on axis `letter` add to its autorange: both coordinates, padded by half the line. */
-export function shapeExtremes(shapes: readonly ResolvedShape[], letter: 'x' | 'y', kind: AxisKind): Extremes[] {
-  return shapes
-    .filter(s => s[letter].ref === letter)
-    .map(s => findExtremes([s[letter].v0, s[letter].v1], { ppad: s.line.width / 2 }, kind))
+/** What the shapes on axis `id` add to its autorange: both coordinates, padded by half the line. */
+export function shapeExtremes(shapes: readonly ResolvedShape[], id: AxisId, kind: AxisKind): Extremes[] {
+  return shapes.flatMap(s => {
+    const { ref, v0, v1 } = id === 'x' ? s.x : s.y
+    return ref === id ? [findExtremes([v0, v1], { ppad: s.line.width / 2 }, kind)] : []
+  })
 }
 
 /** Absolute pixel position on an axis (`Mapped.abs` in `scene.ts`). */
 type ToPx = (v: number) => number
 
-function shapeScene(s: ResolvedShape, abs: { x: ToPx, y: ToPx }, gs: PlotSize): ShapeScene {
+function shapeScene(s: ResolvedShape, abs: Record<AxisId, ToPx>, gs: PlotSize): ShapeScene {
   const px = ({ ref, v0, v1 }: ShapeCoords, paper: ToPx) => [v0, v1].map(ref === 'paper' ? paper : abs[ref])
   const [x0, x1] = px(s.x, v => gs.l + gs.w * v)
   const [y0, y1] = px(s.y, v => gs.t + gs.h * (1 - v))
-  const clip = `${s.x.ref}${s.y.ref}`.replace(/paper/g, '')
+  const clip = `${s.x.ref === 'paper' ? '' : 'x'}${s.y.ref === 'paper' ? '' : 'y'}`
   return {
     i: s.i,
     d: s.type === 'line' ? `M${x0},${y0}L${x1},${y1}` : `M${x0},${y0}H${x1}V${y1}H${x0}Z`,
@@ -109,7 +110,7 @@ function shapeScene(s: ResolvedShape, abs: { x: ToPx, y: ToPx }, gs: PlotSize): 
 
 /** Shapes by layer, in paint order: under the gridlines (those in paper coordinates first), or over
  *  the traces and axes. */
-export function layoutShapes(shapes: readonly ResolvedShape[], abs: { x: ToPx, y: ToPx }, gs: PlotSize): { below: ShapeScene[], above: ShapeScene[] } {
+export function layoutShapes(shapes: readonly ResolvedShape[], abs: Record<AxisId, ToPx>, gs: PlotSize): { below: ShapeScene[], above: ShapeScene[] } {
   const draw = (list: ResolvedShape[]) => list.map(s => shapeScene(s, abs, gs))
   const isPaper = (s: ResolvedShape) => s.x.ref === 'paper' || s.y.ref === 'paper'
   const below = shapes.filter(s => s.layer === 'below')

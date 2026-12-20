@@ -405,6 +405,175 @@ function hhvsConfigs(): SvgConfig[] {
 }
 
 /** `layout.shapes`: lines and rects, in the shapes crashes, path and hbt use. */
+function dualAxisConfigs(): SvgConfig[] {
+  const years = range(14, i => 2008 + i)
+  const deaths = [590, 584, 556, 627, 589, 542, 556, 562, 604, 624, 563, 558, 586, 697]
+  const homicides = [376, 320, 371, 379, 388, 402, 349, 353, 372, 324, 286, 264, 303, 305]
+  const population = years.map((_, i) => 8_711_090 + i * 41_230)
+  const bar = (name: string, y: number[], color: string): Trace => ({ type: 'bar', name, x: years, y, marker: { color } })
+  const line = (name: string, y: number[], extra: object = {}): Trace => ({ type: 'scatter', mode: 'lines', name, x: years, y, yaxis: 'y2', ...extra })
+  const right = { overlaying: 'y', side: 'right' } as const
+  const spikes = { showspikes: true, spikemode: 'across+marker' } as const
+  return [
+    {
+      name: 'yaxis2: population line (crashes FatalitiesPerYear)',
+      note: "stacked bars on `y`, dotted line on a right `yaxis2` (`~s`, from zero, no grid, automargin, colored title)",
+      data: [bar('Drivers', deaths, '#EF553B'), bar('Pedestrians', homicides, '#636EFA'), line('Population', population, { line: { color: '#888', width: 2, dash: 'dot' } })],
+      layout: base({
+        barmode: 'stack',
+        margin: { l: 0, r: 0, t: 10, b: 40 },
+        xaxis: { tickangle: -45, automargin: true },
+        yaxis: { automargin: true, rangemode: 'tozero' },
+        yaxis2: { ...right, showgrid: false, tickfont: { color: '#888' }, tickformat: '~s', rangemode: 'tozero', title: { text: 'population', font: { color: '#888' } }, automargin: true },
+      }),
+    },
+    {
+      name: 'yaxis2: ratio (crashes Homicides)',
+      note: 'grouped bars; `title.standoff` 10 / 5, `xaxis.domain: [0, 0.94]`, automargin from zero margins, explicit aligned ranges',
+      data: [bar('Car crash deaths', deaths, '#EF553B'), bar('Homicides', homicides, '#7f7fb0'), line('Ratio', deaths.map((d, i) => d / homicides[i]), { line: { color: '#333', width: 5 } })],
+      layout: base({
+        margin: { t: 0, b: 40, l: 0, r: 0 },
+        xaxis: { automargin: true, tickangle: -45, tickmode: 'array', tickvals: years, ticktext: years.map(y => `'${String(y).slice(2)}`), domain: [0, 0.94] },
+        yaxis: { automargin: true, range: [0, 800], dtick: 200, title: { text: 'Deaths', standoff: 10 } },
+        yaxis2: { ...right, automargin: true, range: [0, 4], dtick: 1, title: { text: 'Ratio', standoff: 5 } },
+      }),
+    },
+    {
+      name: 'yaxis2: defaults, both zero lines',
+      note: 'autorange on each axis, gridlines of both, negative values on `y2`, default-length title',
+      data: [
+        { type: 'scatter', mode: 'lines+markers', x: range(9, i => i), y: [3, 4, 2, 5, 6, 4, 7, 5, 8] },
+        { type: 'scatter', mode: 'lines+markers', x: range(9, i => i), y: [-20, -5, 10, 35, 20, 5, -15, 30, 55], yaxis: 'y2' },
+      ],
+      layout: base({ margin: { ...MARGIN, r: 80 }, yaxis: { title: { text: 'Left' } }, yaxis2: { ...right, title: { text: 'Right' } } }),
+    },
+    {
+      name: 'yaxis2: nothing on yaxis',
+      note: "with every trace on `y2`, plotly doesn't draw `yaxis` at all",
+      data: [{ type: 'bar', x: range(6, i => i), y: [2, 5, 3, 6, 4, 7], yaxis: 'y2' }, { type: 'scatter', mode: 'lines', x: range(6, i => i), y: [1, 2, 3, 4, 5, 6], yaxis: 'y2' }],
+      layout: base({ margin: { ...MARGIN, r: 60 }, yaxis: { title: { text: 'Unused' }, automargin: true, showline: true }, yaxis2: { ...right, title: { text: 'Used' } } }),
+    },
+    {
+      name: 'yaxis2: bars on both axes',
+      note: 'each pair of axes groups its own bars, so they overlap at full width; a line from `y` under `y2` bars',
+      data: [
+        { type: 'bar', x: range(5, i => i), y: [5, 7, 4, 8, 6] },
+        { type: 'bar', x: range(5, i => i), y: [3, 4, 6, 5, 7] },
+        { type: 'bar', x: range(5, i => i), y: [120, 80, 100, 60, 140], yaxis: 'y2', opacity: 0.5 },
+        { type: 'scatter', mode: 'lines+markers', x: range(5, i => i), y: [4, 6, 5, 7, 6] },
+      ],
+      layout: base({ margin: { ...MARGIN, r: 50 }, barmode: 'group', yaxis2: { ...right, showgrid: false } }),
+    },
+    {
+      name: 'yaxis2: zorder across axes',
+      note: "a `zorder` on a `y` line puts it above `y2`'s bars",
+      data: [
+        { type: 'scatter', mode: 'lines', x: range(5, i => i), y: [4, 6, 5, 7, 6], line: { width: 5 }, zorder: 1 },
+        { type: 'bar', x: range(5, i => i), y: [5, 7, 4, 8, 6] },
+        { type: 'bar', x: range(5, i => i), y: [120, 80, 100, 60, 140], yaxis: 'y2' },
+      ],
+      layout: base({ margin: { ...MARGIN, r: 50 }, yaxis2: { ...right } }),
+    },
+    {
+      name: 'yaxis2: stacked bars on both axes',
+      note: "`barmode: 'relative'` stacks each axis on its own; opposite signs, autoranged",
+      data: [
+        { type: 'bar', x: range(4, i => i), y: [5, 7, 4, 8] },
+        { type: 'bar', x: range(4, i => i), y: [2, 3, 2, 4] },
+        { type: 'bar', x: range(4, i => i), y: [-30, -20, -45, -10], yaxis: 'y2' },
+        { type: 'bar', x: range(4, i => i), y: [-12, -8, -5, -20], yaxis: 'y2' },
+      ],
+      layout: base({ margin: { ...MARGIN, r: 50 }, barmode: 'relative', yaxis2: { ...right, showgrid: false } }),
+    },
+    {
+      name: 'yaxis2: lines, ticks, two-line titles',
+      note: 'axis lines and outside ticks on both sides; the x line reaches over both; `<br>` titles',
+      data: [bar('a', deaths, '#EF553B'), line('b', population)],
+      layout: base({
+        margin: { l: 90, r: 110, t: 20, b: 60 },
+        xaxis: { showline: true, linewidth: 2, linecolor: '#333', ticks: 'outside', title: { text: 'Year', standoff: 15 } },
+        yaxis: { showline: true, linewidth: 3, linecolor: '#a33', ticks: 'outside', title: { text: 'Deaths<br>per year', standoff: 6 } },
+        yaxis2: { ...right, showline: true, linewidth: 4, linecolor: '#33a', ticks: 'outside', ticklen: 8, tickcolor: '#33a', title: { text: 'People<br>in millions', standoff: 6 } },
+      }),
+    },
+    {
+      name: 'yaxis2: turned labels and titles, automargin',
+      note: "`tickangle: 90` left, `-90` right; titles with and without `standoff` pushing the margins",
+      data: [bar('a', deaths, '#EF553B'), line('b', population)],
+      layout: base({
+        margin: { l: 0, r: 0, t: 10, b: 30 },
+        yaxis: { automargin: true, tickangle: 90, title: { text: 'Deaths' } },
+        yaxis2: { ...right, automargin: true, tickangle: -90, title: { text: 'People<br>(all)', standoff: 12 } },
+      }),
+    },
+    {
+      name: 'yaxis2: slanted right labels',
+      note: '`tickangle: 45` right, `-45` left',
+      data: [bar('a', deaths, '#EF553B'), line('b', population)],
+      layout: base({ margin: { l: 0, r: 0, t: 30, b: 30 }, yaxis: { automargin: true, tickangle: -45 }, yaxis2: { ...right, automargin: true, tickangle: 45, tickformat: ',.0f', title: { text: 'People' } } }),
+    },
+    {
+      name: 'yaxis2: sides swapped',
+      note: '`yaxis` on the right, `yaxis2` on the left',
+      data: [bar('a', deaths, '#EF553B'), line('b', population)],
+      layout: base({ yaxis: { side: 'right' }, yaxis2: { overlaying: 'y', side: 'left', tickformat: '.2s' }, margin: { l: 60, r: 60, t: 20, b: 50 } }),
+    },
+    {
+      name: 'yaxis2: shapes and annotations on it (crashes Portal)',
+      note: "a 100% line and a label placed by `yref: 'y2'`; they widen `y2`'s autorange",
+      data: [bar('a', deaths, '#EF553B'), line('share', years.map((_, i) => 0.4 + (i * 7 % 5) * 0.1), { mode: 'lines+markers' })],
+      layout: base({
+        margin: { ...MARGIN, r: 60 },
+        yaxis2: { ...right, tickformat: '.0%', rangemode: 'tozero', showgrid: false, zeroline: false },
+        shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, yref: 'y2', y0: 1, y1: 1, line: { dash: 'dot', width: 1, color: '#888' } }],
+        annotations: [
+          { x: 2010, yref: 'y2', y: 1.05, text: '100%', showarrow: false },
+          { x: 2014, yref: 'y2', y: 0.7, ayref: 'y2', ay: 0.2, ax: 0, text: 'here', showarrow: true, arrowhead: 0 },
+        ],
+      }),
+    },
+    {
+      name: 'yaxis2: hidden trace on it',
+      note: "`visible: 'legendonly'`: the axis is still drawn, with a default range",
+      data: [bar('a', deaths, '#EF553B'), line('b', population, { visible: 'legendonly' })],
+      layout: base({ margin: { ...MARGIN, r: 60 }, yaxis2: { ...right, title: { text: 'People' }, ...spikes } }),
+    },
+    {
+      name: 'yaxis2: categories, own per axis',
+      note: "horizontal bars on `y`, a category scatter on `y2`: each axis lists its own traces' names",
+      data: [
+        { type: 'bar', orientation: 'h', x: [3, 5, 2], y: ['ape', 'bee', 'cat'] },
+        { type: 'scatter', mode: 'markers', x: [1, 2, 4], y: ['dog', 'eel', 'ape'], yaxis: 'y2' },
+      ],
+      layout: base({ margin: { ...MARGIN, r: 60 }, yaxis2: { ...right } }),
+    },
+    {
+      name: 'domain: both axes',
+      note: "`xaxis.domain` / `yaxis.domain` (with `yaxis2` following `yaxis`), axis pushes from inside the paper, legend, paper shapes",
+      data: [bar('a', deaths, '#EF553B'), line('b', population)],
+      layout: base({
+        margin: { l: 10, r: 10, t: 10, b: 10 },
+        showlegend: true,
+        xaxis: { domain: [0.1, 0.8], automargin: true, title: { text: 'Year' } },
+        yaxis: { domain: [0.25, 0.9], automargin: true, title: { text: 'Deaths' } },
+        yaxis2: { ...right, automargin: true, title: { text: 'People' } },
+        shapes: [{ type: 'line', xref: 'paper', yref: 'paper', x0: 0, x1: 1, y0: 0.1, y1: 0.1, line: { width: 1 } }, { type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 300, y1: 300, line: { width: 1, color: 'blue' } }],
+        annotations: [{ xref: 'paper', yref: 'paper', x: 1, y: 0, text: 'source', showarrow: false, xanchor: 'right' }],
+      }),
+    },
+    {
+      name: 'title standoff',
+      note: '`title.standoff` with one y axis: from the labels, not the axis; automargin makes room',
+      data: [{ type: 'bar', x: ['a long name', 'another long one', 'yet another long name', 'short'], y: [12000, 30000, 22000, 8000] }],
+      layout: base({
+        margin: { l: 0, r: 10, t: 10, b: 0 },
+        xaxis: { automargin: true, tickangle: -45, title: { text: 'Name', standoff: 20 } },
+        yaxis: { automargin: true, title: { text: 'Count', standoff: 0 } },
+      }),
+    },
+  ]
+}
+
 function shapeConfigs(): SvgConfig[] {
   const x8 = range(8, i => i + 1)
   const months = range(12, i => `2024-${String(i + 1).padStart(2, '0')}-01`)
@@ -1047,6 +1216,8 @@ export const CONFIGS: SvgConfig[] = [
   ...shapeConfigs(),
   // --- annotations ---------------------------------------------------------
   ...annotationConfigs(),
+  // --- a second y axis, `title.standoff`, `domain` -------------------------
+  ...dualAxisConfigs(),
   // --- bar labels, zorder --------------------------------------------------
   ...barTextConfigs(),
   // --- legend --------------------------------------------------------------

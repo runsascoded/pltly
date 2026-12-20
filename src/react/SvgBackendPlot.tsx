@@ -50,7 +50,6 @@ export function checkSvgProps(props: PlotProps, provider: { legendLetterSpacing?
   for (const k of SVG_UNSUPPORTED_PROPS) {
     if (props[k] !== undefined) throw new UnsupportedFeatureError(`<Plot backend="svg"> ${k}`)
   }
-  if (props.fadeInactiveAxis) throw new UnsupportedFeatureError('<Plot backend="svg"> fadeInactiveAxis')
   const letterSpacing = props.legendLetterSpacing ?? provider.legendLetterSpacing
   if (typeof letterSpacing === 'number' && letterSpacing !== 0) {
     throw new UnsupportedFeatureError('<Plot backend="svg"> legendLetterSpacing')
@@ -128,6 +127,7 @@ export function SvgBackendPlot(props: PlotProps) {
         fadeOpacity={props.fadeOpacity}
         activeStyle={props.activeStyle}
         inactiveStyle={props.inactiveStyle}
+        fadeInactiveAxis={props.fadeInactiveAxis}
         boldWeight={boldWeight ?? providerConfig.boldWeight ?? 600}
         onHover={customHover?.handleHover ?? props.onHover}
         onUnhover={customHover?.handleUnhover ?? props.onUnhover}

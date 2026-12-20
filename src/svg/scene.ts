@@ -23,15 +23,17 @@
  * - margins: `plot_api/plot_api.ts#_doPlot`'s draw → push → `doAutoMargin` → redraw sequence
  *   (`layoutPasses`); tick labels / automargin / axis-title nudge in `axisLabels.ts`; `layout.title`
  *   from `plot_api/subroutines.ts#drawMainTitle`.
+ * - `yaxis2`: `plots/plots.ts#linkSubplots` (an overlaying axis has the main one's `domain`),
+ *   `plots/cartesian/index.ts#drawFramework` (paint order), `plots/cartesian/position_defaults.ts`.
  */
 import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from './bars'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color'
-import { validate, UnsupportedFeatureError, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type Report, type ScatterTrace, type Trace } from './schema'
+import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type Report, type ScatterTrace, type Trace, type YAxisId } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type PlotSize } from './margins'
-import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleScoot, type Box, type LabelRotation } from './axisLabels'
+import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot, type AxisSide, type Box, type LabelRotation } from './axisLabels'
 import { defaultMeasureText } from './measure'
 import { splitLines } from './text'
 import { barText, hasBarText, type BarText } from './barText'
@@ -95,7 +97,9 @@ export interface SceneTick {
 }
 
 export interface AxisScene {
+  id: AxisId
   letter: 'x' | 'y'
+  side: AxisSide
   type: AxisType
   range: [number, number]
   /** Category axes: category names by index (plotly `ax._categories`). */
@@ -149,6 +153,7 @@ export interface BarMark {
   /** Trace `opacity` (plotly applies it to the trace group). */
   opacity: number
   zorder: number
+  yaxis: YAxisId
 }
 
 export interface ScatterMark {
@@ -160,6 +165,7 @@ export interface ScatterMark {
   /** Trace `opacity` (plotly applies it to the trace group). */
   opacity: number
   zorder: number
+  yaxis: YAxisId
 }
 
 export interface Scene {
@@ -167,11 +173,14 @@ export interface Scene {
   height: number
   paperBg: string
   plotBg: string
-  /** Plot area (plotly `_fullLayout._size`). */
+  /** Plot area: what the axes span. */
   plot: { x: number, y: number, width: number, height: number }
   font: { family: string, size: number, color: string }
   xaxis: AxisScene
+  /** Without labels or lines when everything is on `yaxis2`. */
   yaxis: AxisScene
+  /** `null` when nothing is on it. */
+  yaxis2: AxisScene | null
   /** Painted in `marksInOrder`. */
   bars: BarMark[]
   scatters: ScatterMark[]
@@ -301,6 +310,11 @@ function registerCategories(data: readonly Trace[], letter: 'x' | 'y'): { catego
   return { categories, index }
 }
 
+const AXIS_KEY = { x: 'xaxis', y: 'yaxis', y2: 'yaxis2' } as const
+
+/** A value per axis. (`y2`'s goes unused when nothing is on it.) */
+const byAxis = <T>(f: (id: AxisId) => T): Record<AxisId, T> => ({ x: f('x'), y: f('y'), y2: f('y2') })
+
 /** Datum → calc value on one axis (plotly `ax.d2c`; category names → indices). */
 type Converter = (v: Datum) => number | undefined
 
@@ -322,6 +336,7 @@ function crispRound(lineWidth: number | undefined, dflt: number): number {
 interface ResolvedScatter {
   kind: 'scatter'
   index: number
+  yaxis: YAxisId
   visible: boolean
   opacity: number
   /** Raw `line.dash` (the legend recomputes the dash array at its own line width). */
@@ -342,6 +357,7 @@ interface ResolvedScatter {
 interface ResolvedBar {
   kind: 'bar'
   index: number
+  yaxis: YAxisId
   visible: boolean
   opacity: number
   orientation: 'v' | 'h'
@@ -357,7 +373,9 @@ interface ResolvedBar {
 type Resolved = ResolvedScatter | ResolvedBar
 
 interface ResolvedAxis {
+  id: AxisId
   letter: 'x' | 'y'
+  side: AxisSide
   input: AxisLayout
   type: AxisType
   color: string
@@ -376,7 +394,7 @@ interface ResolvedAxis {
   tickcolor: string
   showticklabels: boolean
   tickfont: { size: number, color: string, family: string }
-  title: { text: string, font: { size: number, color: string, family: string } } | null
+  title: { text: string, font: { size: number, color: string, family: string }, standoff: number | undefined } | null
   /** `tickangle` (plotly `angle` coercion, `modHalf(v, 360)`), or `'auto'`. */
   tickangle: number | 'auto'
   /** plotly coerces `autotickangles` for x axes with `tickangle: 'auto'` only. */
@@ -397,7 +415,7 @@ function given<T>(v: T | undefined | null): T | undefined {
 }
 
 function resolveAxis(
-  letter: 'x' | 'y',
+  id: AxisId,
   input: AxisLayout,
   type: AxisType,
   categories: string[] | null,
@@ -405,6 +423,7 @@ function resolveAxis(
   bgColor: string | null,
   showGridDflt: boolean,
 ): ResolvedAxis {
+  const letter = id === 'x' ? 'x' : 'y'
   // plotly: axis_defaults.ts — `color` defaults '#444'; font color falls back to layout font unless
   // `color` was changed
   const color = input.color ?? DEFAULT_LINE
@@ -420,7 +439,7 @@ function resolveAxis(
   if (gridcolor === undefined) {
     const c = parseColor(color)
     if (bgColor === null || !c) {
-      if (showgrid) throw new UnsupportedFeatureError(`layout.${letter}axis.gridcolor`, 'default grid color needs hex/rgb/hsl `color` and background colors; set `gridcolor` explicitly')
+      if (showgrid) throw new UnsupportedFeatureError(`layout.${AXIS_KEY[id]}.gridcolor`, 'default grid color needs hex/rgb/hsl `color` and background colors; set `gridcolor` explicitly')
       gridcolor = ''
     } else {
       gridcolor = toRgbString(mix(c, parseColor(bgColor)!, LIGHT_FRACTION))
@@ -442,7 +461,9 @@ function resolveAxis(
   // plotly: tick_label_defaults.ts — `tickangle` (default 'auto'); `autotickangles` for x only
   const tickangle = typeof input.tickangle === 'number' ? modHalf(input.tickangle, 360) : 'auto'
   return {
+    id,
     letter,
+    side: letter === 'x' ? 'bottom' : input.side === 'right' ? 'right' : 'left',
     input,
     type,
     categories,
@@ -478,6 +499,7 @@ function resolveAxis(
           color: titleIn?.font?.color ?? dfltFontColor,
           family: titleIn?.font?.family ?? font.family,
         },
+        standoff: given(titleIn?.standoff),
       }
       : null,
   }
@@ -499,7 +521,7 @@ interface Mapped {
   abs: (v: number) => number
 }
 
-/** plotly: set_convert.ts#setScale (no domain/overlaying) + `_l2p`. */
+/** plotly: set_convert.ts#setScale + `_l2p`; `offset` and `length` already follow the `domain`. */
 function mapAxis(ax: ResolvedAxis, range: [number, number], offset: number, length: number): Mapped {
   const [rl0, rl1] = range
   const m = ax.letter === 'y' ? length / (rl0 - rl1) : length / (rl1 - rl0)
@@ -528,15 +550,17 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const barmode: BarMode = layout.barmode ?? 'group'
 
   // Axis types + category lists (plotly: type_defaults.ts, set_convert.ts, doCalcdata)
-  const xType: AxisType = layout.xaxis?.type ?? autoType(firstAxisData(data, 'x'))
-  const yType: AxisType = layout.yaxis?.type ?? autoType(firstAxisData(data, 'y'))
-  const converter = (letter: 'x' | 'y', type: AxisType): { conv: Converter, categories: string[] | null } => {
-    if (type !== 'category') return { conv: v => d2c(v, type), categories: null }
-    const { categories, index } = registerCategories(data, letter)
-    return { conv: v => v === null || v === undefined ? undefined : index.get(String(v)), categories }
+  const used = usedYAxes(data, layout)
+  const axisIds: AxisId[] = used.has('y2') ? ['x', 'y', 'y2'] : ['x', 'y']
+  const converter = (id: AxisId): { type: AxisType, conv: Converter, categories: string[] | null } => {
+    const letter = id === 'x' ? 'x' : 'y'
+    const on = id === 'x' ? data : data.filter(t => yAxisIdOf(t) === id)
+    const type = layout[AXIS_KEY[id]]?.type ?? autoType(firstAxisData(on, letter))
+    if (type !== 'category') return { type, conv: v => d2c(v, type), categories: null }
+    const { categories, index } = registerCategories(on, letter)
+    return { type, conv: v => v === null || v === undefined ? undefined : index.get(String(v)), categories }
   }
-  const xc = converter('x', xType)
-  const yc = converter('y', yType)
+  const converters = byAxis(converter)
 
   // plotly: plots.ts#supplyDataDefaults — default colors skip traces with `visible: false`
   let colorCnt = 0
@@ -545,8 +569,9 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     const dfltColor = colorway[colorCnt % colorway.length]
     if (trace.visible !== false) colorCnt++
     const visible = trace.visible === undefined || trace.visible === true
-    if (typeOf(trace) === 'bar') return resolveBar(trace as BarTrace, index, visible, dfltColor, xc.conv, yc.conv)
-    return resolveScatter(trace as ScatterTrace, index, visible, dfltColor, xc.conv, yc.conv)
+    const convs = [converters.x.conv, converters[yAxisIdOf(trace)].conv] as const
+    if (typeOf(trace) === 'bar') return resolveBar(trace as BarTrace, index, visible, dfltColor, ...convs)
+    return resolveScatter(trace as ScatterTrace, index, visible, dfltColor, ...convs)
   })
 
   // Backgrounds (plotly: cartesian/layout_defaults.ts)
@@ -581,33 +606,35 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const paperRgba = parseColor(paperIn ?? BACKGROUND)
   const plotRgba = parseColor(plotIn ?? BACKGROUND)
   const bgColor = paperRgba && plotRgba ? toRgbString(combine(plotRgba, paperRgba)) : null
-  const noGrid = { x: false, y: false }
+  const noGrid = byAxis(() => false)
   for (const t of resolved) {
-    if (t.kind === 'bar') noGrid[t.orientation === 'h' ? 'y' : 'x'] = true
+    if (t.kind === 'bar') noGrid[t.orientation === 'h' ? t.yaxis : 'x'] = true
   }
-  const xa = resolveAxis('x', layout.xaxis ?? {}, xType, xc.categories, font, bgColor, !noGrid.x)
-  const ya = resolveAxis('y', layout.yaxis ?? {}, yType, yc.categories, font, bgColor, !noGrid.y)
+  const axes = byAxis(id => resolveAxis(id, layout[AXIS_KEY[id]] ?? {}, converters[id].type, converters[id].categories, font, bgColor, !noGrid[id]))
+  const xa = axes.x
 
   // Calc: per-trace extremes + bar geometry (data units)
-  const forcing: Record<'x' | 'y', TickForcing> = { x: {}, y: {} }
-  const extremes: Record<'x' | 'y', Extremes[]> = { x: [], y: [] }
+  const forcing = byAxis((): TickForcing => ({}))
+  const extremes = byAxis((): Extremes[] => [])
   const barResults = new Map<number, ReturnType<typeof barCrossTraceCalc>[number]>()
-  const traceExtremes = new Map<number, { x?: Extremes, y?: Extremes }>()
+  const traceExtremes = new Map<number, { x: Extremes, y: Extremes }>()
   for (const t of resolved) {
     if (t.kind !== 'scatter' || !t.visible) continue
     // plotly: scatter/calc.ts#calcAxisExpansion — cancels bars' min-dtick forcing on both axes
     forcing.x.minDtick = 0
-    forcing.y.minDtick = 0
+    forcing[t.yaxis].minDtick = 0
     const ppad = t.hasMarkers ? max(t.markerSize / 1.6, 3) : 0
     const xPadded = t.hasMarkers
     traceExtremes.set(t.index, {
       x: findExtremes(t.x, { padded: xPadded, ppad: xPadded ? ppad : 0 }, xa.type),
-      y: findExtremes(t.y, { padded: true, ppad }, ya.type),
+      y: findExtremes(t.y, { padded: true, ppad }, axes[t.yaxis].type),
     })
   }
   const barOpts = { mode: barmode, gap: layout.bargap ?? 0.2, groupgap: layout.bargroupgap ?? 0 }
-  for (const orientation of ['v', 'h'] as const) {
-    const bars = resolved.filter((t): t is ResolvedBar => t.kind === 'bar' && t.visible && t.orientation === orientation)
+  // plotly groups and stacks the bars of each pair of axes on their own
+  for (const [yaxis, orientation] of (['y', 'y2'] as const).flatMap(y => [[y, 'v'], [y, 'h']] as const)) {
+    const bars = resolved.filter((t): t is ResolvedBar => t.kind === 'bar' && t.visible && t.yaxis === yaxis && t.orientation === orientation)
+    const ya = axes[yaxis]
     const [pa, sa] = orientation === 'v' ? [xa, ya] : [ya, xa]
     const inputs: BarInput[] = bars.map(t => ({
       orientation,
@@ -616,64 +643,77 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
       width: t.width,
       offset: t.offset,
     }))
-    const results = barCrossTraceCalc(inputs, barOpts, pa.type, sa.type, forcing[pa.letter])
+    const results = barCrossTraceCalc(inputs, barOpts, pa.type, sa.type, forcing[pa.id])
     results.forEach((r, k) => {
       barResults.set(bars[k].index, r)
-      traceExtremes.set(bars[k].index, {
-        [pa.letter]: r.posExtremes,
-        [sa.letter]: r.sizeExtremes,
-      })
+      traceExtremes.set(bars[k].index, orientation === 'v'
+        ? { x: r.posExtremes, y: r.sizeExtremes }
+        : { x: r.sizeExtremes, y: r.posExtremes })
     })
   }
   // plotly: autorange.ts#concatExtremes iterates the axis's traces in data order
   for (const t of resolved) {
     const e = traceExtremes.get(t.index)
     if (!e) continue
-    if (e.x) extremes.x.push(e.x)
-    if (e.y) extremes.y.push(e.y)
+    extremes.x.push(e.x)
+    extremes[t.yaxis].push(e.y)
   }
   const measure = opts.measureText ?? defaultMeasureText()
-  const positions = { x: axisPosition(xa), y: axisPosition(ya) }
-  const shapes = resolveShapes(layout.shapes ?? [], positions, themed('line', SHAPE_LINE))
-  const annotations = resolveAnnotations(layout.annotations ?? [], { toCalc: positions, font, dfltLineColor: themed('line', DEFAULT_LINE), measure })
+  const positions = byAxis(id => axisPosition(axes[id]))
+  const shapes = resolveShapes(layout.shapes ?? [], positions, defaultYRef(used), themed('line', SHAPE_LINE))
+  const annotations = resolveAnnotations(layout.annotations ?? [], { toCalc: positions, dfltYRef: defaultYRef(used), font, dfltLineColor: themed('line', DEFAULT_LINE), measure })
   if (data.length) {
-    for (const ax of [xa, ya]) {
-      extremes[ax.letter].push(...annotationExtremes(annotations, ax.letter, ax.type), ...shapeExtremes(shapes, ax.letter, ax.type))
+    for (const id of axisIds) {
+      extremes[id].push(...annotationExtremes(annotations, id, axes[id].type), ...shapeExtremes(shapes, id, axes[id].type))
     }
   }
-  const hasBarsAlong = { x: resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === 'h'), y: resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === 'v') }
+  // plotly: axes.ts#hasBarsOrFill — over the axis's main subplot (for x, the one with the first y axis)
+  const hasBarsAlong = byAxis(id => resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === (id === 'x' ? 'h' : 'v') && t.yaxis === (id !== 'x' ? id : used.has('y') ? 'y' : 'y2')))
+  const domains = { x: layout.xaxis?.domain ?? [0, 1], y: (used.has('y') && layout.yaxis?.domain) || [0, 1] }
 
   const passes = layoutPasses({
     margin,
     autoexpand,
     size,
     legend: legendResolved,
-    axes: { x: xa, y: ya },
+    axes: axisIds.map(id => axes[id]),
     measure,
     report,
     drawAxes: (gs, prev) => {
-      const plot = { x: gs.l, y: gs.t, width: gs.w, height: gs.h }
-      const X = mapAxis(xa, resolveRange(xa, extremes.x, plot.width), plot.x, plot.width)
-      const Y = mapAxis(ya, resolveRange(ya, extremes.y, plot.height), plot.y, plot.height)
-      const paper = { width, height }
-      const xAxis = axisScene(X, Y, forcing.x, hasBarsAlong.x, measure, paper, prev.x)
-      const yAxis = axisScene(Y, X, forcing.y, hasBarsAlong.y, measure, paper, prev.y)
-      return { plot, X, Y, xAxis, yAxis }
+      const plot = {
+        x: gs.l + gs.w * domains.x[0],
+        y: gs.t + gs.h * (1 - domains.y[1]),
+        width: gs.w * (domains.x[1] - domains.x[0]),
+        height: gs.h * (domains.y[1] - domains.y[0]),
+      }
+      const mapped = byAxis(id => id === 'x'
+        ? mapAxis(xa, resolveRange(xa, extremes.x, plot.width), plot.x, plot.width)
+        : mapAxis(axes[id], resolveRange(axes[id], extremes[id], plot.height), plot.y, plot.height))
+      const ys = axisIds.filter((id): id is YAxisId => id !== 'x' && used.has(id)).map(id => mapped[id])
+      const results = byAxis(id => axisScene(mapped[id], {
+        counters: id === 'x' ? ys : [mapped.x],
+        edges: id === 'x' ? domains.y : domains.x,
+        forcing: forcing[id],
+        hasBarsAlong: hasBarsAlong[id],
+        measure,
+        paper: { width, height },
+        prev: prev[id],
+        drawn: id === 'x' || used.has(id),
+      }))
+      return { plot, mapped, results }
     },
   })
-  const { plot, X, Y, xAxis, yAxis } = passes.axes
-  const xaxis = xAxis.scene
-  const yaxis = yAxis.scene
+  const { plot, mapped, results } = passes.axes
 
   // plotly: `_hasClipOnAxisFalse` — labels of out-of-range bars are hidden on every bar trace
   const hideOutside = data.some((t, i) => t.type === 'bar' && resolved[i].visible && t.cliponaxis === false && t.textposition !== 'none')
-  const textArgs = { font, measure, hideOutside, xFormat: xAxis.tickState, yFormat: yAxis.tickState }
+  const textArgs = { font, measure, hideOutside }
   const barMarks: BarMark[] = []
   const scatterMarks: ScatterMark[] = []
   for (const t of resolved) {
     if (!t.visible) continue
-    if (t.kind === 'bar') barMarks.push(barMark(t, data[t.index] as BarTrace, barResults.get(t.index)!, X, Y, barOpts, textArgs))
-    else scatterMarks.push(scatterMark(t, data[t.index].zorder ?? 0, X, Y))
+    if (t.kind === 'bar') barMarks.push(barMark(t, data[t.index] as BarTrace, barResults.get(t.index)!, mapped.x, mapped[t.yaxis], barOpts, { ...textArgs, xFormat: results.x.tickState, yFormat: results[t.yaxis].tickState }))
+    else scatterMarks.push(scatterMark(t, data[t.index].zorder ?? 0, mapped.x, mapped[t.yaxis]))
   }
 
   const hover = hoverModel({
@@ -681,8 +721,8 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     layout,
     resolved,
     barResults,
-    X: { mapped: X, ...xAxis },
-    Y: { mapped: Y, ...yAxis },
+    axes: byAxis(id => ({ mapped: mapped[id], ...results[id] })),
+    hasY2: used.has('y2'),
     font,
     barmode,
     size: { width, height },
@@ -695,24 +735,23 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     plotBg,
     plot,
     font,
-    xaxis,
-    yaxis,
+    xaxis: results.x.scene,
+    yaxis: results.y.scene,
+    yaxis2: used.has('y2') ? results.y2.scene : null,
     bars: barMarks,
     scatters: scatterMarks,
-    shapes: layoutShapes(shapes, { x: X.abs, y: Y.abs }, passes.gs),
-    annotations: layoutAnnotations(annotations, { axes: { x: X, y: Y }, gs: passes.gs, size, hoverlabel: layout.hoverlabel, measure }),
+    shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),
+    annotations: layoutAnnotations(annotations, { axes: mapped, gs: passes.gs, size, hoverlabel: layout.hoverlabel, measure }),
     legend: passes.legend,
     title: mainTitle(layout, font, passes.gs, size),
     hover,
   }
 }
 
-type DrawnAxes = {
+interface DrawnAxes {
   plot: Scene['plot']
-  X: Mapped
-  Y: Mapped
-  xAxis: AxisResult
-  yAxis: AxisResult
+  mapped: Record<AxisId, Mapped>
+  results: Record<AxisId, AxisResult>
 }
 
 /**
@@ -732,20 +771,21 @@ function layoutPasses(args: {
   autoexpand: boolean
   size: { width: number, height: number }
   legend: ResolvedLegend | null
-  axes: { x: ResolvedAxis, y: ResolvedAxis }
+  axes: ResolvedAxis[]
   measure: MeasureText
   report: Report
-  drawAxes: (gs: PlotSize, prev: { x: AxisPrev, y: AxisPrev }) => DrawnAxes
+  drawAxes: (gs: PlotSize, prev: Record<AxisId, AxisPrev>) => DrawnAxes
 }): { gs: PlotSize, legend: LegendScene | null, axes: DrawnAxes } {
   const { margin, autoexpand, size, legend: L, axes, measure, report } = args
-  const pushes: { legend: MarginPush | null, x: MarginPush | null, y: MarginPush | null } = { legend: null, x: null, y: null }
-  const doAutoMargin = () => autoMargins(margin, size, autoexpand ? [pushes.legend, pushes.x, pushes.y].filter((p): p is MarginPush => !!p) : [])
+  let legendPush: MarginPush | null = null
+  let axisPushes: (MarginPush | null)[] = []
+  const doAutoMargin = () => autoMargins(margin, size, autoexpand ? [legendPush, ...axisPushes].filter((p): p is MarginPush => !!p) : [])
   // plotly `_pushmarginIds`: the legend (registered when it pushes) and every `automargin` axis
-  const nIds = (L && autoexpand ? 1 : 0) + (axes.x.automargin ? 1 : 0) + (axes.y.automargin ? 1 : 0)
+  const nIds = (L && autoexpand ? 1 : 0) + axes.filter(ax => ax.automargin).length
   const maxRedraws = 3 * (1 + nIds)
   let gs = baseSize(margin, size)
   let redraws = 0
-  let prev: { x: AxisPrev, y: AxisPrev } = { x: { angle: null, redraw: false }, y: { angle: null, redraw: false } }
+  let prev = byAxis((): AxisPrev => ({ angle: null, redraw: false }))
   for (;;) {
     const oldMargins = gs
     let legend: LegendScene | null = null
@@ -753,21 +793,18 @@ function layoutPasses(args: {
       if (L) {
         const r = layoutLegend(L, gs, size, autoexpand, measure, report)
         legend = r.scene
-        if (autoexpand) pushes.legend = r.push
+        if (autoexpand) legendPush = r.push
       }
       gs = doAutoMargin()
     }
     marginPushers()
     if (didMarginChange(oldMargins, gs)) marginPushers()
     const drawn = args.drawAxes(gs, prev)
-    if (autoexpand) {
-      pushes.x = drawn.xAxis.push
-      pushes.y = drawn.yAxis.push
-    }
+    if (autoexpand) axisPushes = axes.map(ax => drawn.results[ax.id].push)
     const gsNew = doAutoMargin()
     if (didMarginChange(gs, gsNew) && ++redraws < maxRedraws) {
       gs = gsNew
-      prev = { x: { angle: drawn.xAxis.scene.tickAngle, redraw: true }, y: { angle: drawn.yAxis.scene.tickAngle, redraw: true } }
+      prev = byAxis(id => ({ angle: drawn.results[id].scene.tickAngle, redraw: true }))
       continue
     }
     return { gs, legend, axes: drawn }
@@ -843,6 +880,7 @@ function resolveScatter(t: ScatterTrace, index: number, visible: boolean, dfltCo
   return {
     kind: 'scatter',
     index,
+    yaxis: yAxisIdOf(t),
     visible,
     opacity: t.opacity ?? 1,
     dashName: t.line?.dash ?? 'solid',
@@ -869,6 +907,7 @@ function resolveBar(t: BarTrace, index: number, visible: boolean, dfltColor: str
   return {
     kind: 'bar',
     index,
+    yaxis: yAxisIdOf(t),
     visible,
     opacity: t.opacity ?? 1,
     orientation,
@@ -902,15 +941,15 @@ function resolveRange(ax: ResolvedAxis, ext: Extremes[], length: number): [numbe
   if (input.range && input.autorange !== true) {
     const [r0, r1] = input.range.map(v => {
       const n = axisPosition(ax)(v)
-      if (n === undefined && type !== 'category') throw new Error(`pltly/svg: invalid ${ax.letter} axis range value ${JSON.stringify(v)}`)
+      if (n === undefined && type !== 'category') throw new Error(`pltly/svg: invalid ${ax.id} axis range value ${JSON.stringify(v)}`)
       return n ?? -1
     })
     return [r0, r1]
   }
   const rangemode = type === 'linear' ? (input.rangemode ?? 'normal') : 'normal'
   const r = getAutoRange(concatExtremes(ext), length, rangemode as RangeMode)
-  // plotly: set_convert.ts `dfltRange` when nothing contributes extremes
-  if (!r) return type === 'date' ? [dateToMs('2000-01-01'), dateToMs('2001-01-01')] : [-1, 6]
+  // plotly: set_convert.ts `cleanRange`'s defaults when nothing contributes extremes
+  if (!r) return type === 'date' ? [dateToMs('2000-01-01'), dateToMs('2001-01-01')] : ax.letter === 'x' ? [-1, 6] : [-1, 4]
   // plotly stores date ranges as strings (`l2r` → `ms2DateTime`, 0.1 ms precision) and re-parses them
   if (type === 'date') return [dateToMs(msToDate(r[0])), dateToMs(msToDate(r[1]))]
   return r
@@ -932,20 +971,26 @@ interface AxisResult {
 }
 
 /**
- * Ticks, labels, gridlines, zeroline, axis line and title for one axis (bottom x / left y).
+ * Ticks, labels, gridlines, zeroline, axis line and title for one axis (bottom x, left or right y).
  * plotly: axes.ts#drawOne and helpers; subroutines.ts#lsInner for line positions; tick label
  * placement, rotation, overflow, automargin push and title nudge in `axisLabels.ts`.
  */
-function axisScene(
-  A: Mapped,
-  C: Mapped,
-  forcing: TickForcing,
-  hasBarsAlong: boolean,
-  measure: MeasureText,
-  paper: { width: number, height: number },
-  prev: AxisPrev,
-): AxisResult {
+function axisScene(A: Mapped, { counters, edges, forcing, hasBarsAlong, measure, paper, prev, drawn }: {
+  /** The other letter's axes (all the same size). */
+  counters: Mapped[]
+  /** Their `domain`: where this axis's two possible sides are, for margin pushes. */
+  edges: readonly number[]
+  forcing: TickForcing
+  hasBarsAlong: boolean
+  measure: MeasureText
+  paper: { width: number, height: number }
+  prev: AxisPrev
+  /** `false`: nothing is on this axis, so it only maps coordinates. */
+  drawn: boolean
+}): AxisResult {
   const ax = A.ax
+  const C = counters[0]
+  const { side } = ax
   const isX = ax.letter === 'x'
   const input = ax.input
   const tickInput = (v: AxisInput | undefined) => v !== undefined && ax.type === 'date' ? dateInputToMs(v) : v as AxisValue | undefined
@@ -972,7 +1017,7 @@ function axisScene(
   // plotly: subroutines.ts#getLinePosition — `_lw` is the crisp-rounded line width (default 1)
   const lw = crispRound(ax.linewidth, 1)
   const lwHalf = lw / 2
-  const mainLinePos = isX ? C.offset + C.length + lwHalf : C.offset - lwHalf
+  const mainLinePos = side === 'left' ? C.offset - lwHalf : C.offset + C.length + lwHalf
   const fs = ax.tickfont.size
 
   // plotly: axes.ts#makeLabelFns (outside labels, no ticklabelposition/standoff)
@@ -986,7 +1031,7 @@ function axisScene(
     ? [{ k, value, pos: positions[k], rel: A.l2p(value), lines: splitLines(ticks.labels[k]) }]
     : [])
   const placed = placeTickLabels({
-    letter: ax.letter,
+    side,
     labels: withText,
     font: { family: ax.tickfont.family, size: fs },
     mainLinePos,
@@ -1010,9 +1055,9 @@ function axisScene(
   let tickMarks: AxisScene['tickMarks'] = null
   if (ax.ticks === 'outside') {
     const pad = (ax.linewidth || 1) / 2
-    const segments = sceneTicks.map(({ pos }) => isX
-      ? { x1: pos, y1: mainLinePos + pad, x2: pos, y2: mainLinePos + pad + ax.ticklen }
-      : { x1: mainLinePos - pad, y1: pos, x2: mainLinePos - pad - ax.ticklen, y2: pos })
+    const sign = side === 'left' ? -1 : 1
+    const [start, end] = [mainLinePos + sign * pad, mainLinePos + sign * (pad + ax.ticklen)]
+    const segments = sceneTicks.map(({ pos }) => isX ? { x1: pos, y1: start, x2: pos, y2: end } : { x1: start, y1: pos, x2: end, y2: pos })
     tickMarks = { segments, color: ax.tickcolor, width: ax.tickwidth }
   }
 
@@ -1023,11 +1068,11 @@ function axisScene(
   if (showZero && !clipEnds(0) && !hasBarsAlong) {
     // hidden when the counter axis's line sits at the zero end (`anyCounterAxLineAtZero`)
     const zeroPosition = A.offset + (((abs(r0) < abs(r1)) === isX) ? 0 : A.length)
-    const counter = C.ax
-    if (counter.showline && counter.linewidth) {
+    for (const { ax: counter } of counters) {
+      if (!counter.showline || !counter.linewidth) continue
       const tolerance = max((counter.linewidth + ax.zerolinewidth) / 2, 1)
       const counterLw = crispRound(counter.linewidth, 1)
-      const counterMainLinePos = counter.letter === 'x' ? A.offset + A.length + counterLw / 2 : A.offset - counterLw / 2
+      const counterMainLinePos = counter.side === 'left' ? A.offset - counterLw / 2 : A.offset + A.length + counterLw / 2
       if (abs(counterMainLinePos - zeroPosition) < tolerance) showZero = false
     }
   }
@@ -1053,69 +1098,66 @@ function axisScene(
     grid = { segments: gridTicks.map(t => across(t.pos)), color: ax.gridcolor, width: gw }
   }
 
-  // Axis line: plotly subroutines.ts#lsInner — x lines extend over the y line's width at the corner
+  // Axis line: plotly subroutines.ts#lsInner — x lines extend over the y lines' widths at the corners
   let line: AxisScene['line'] = null
   if (ax.showline) {
-    const counter = C.ax
-    const counterLw = counter.showline ? crispRound(counter.linewidth, 1) : 0
+    const counterLw = (at: AxisSide) => {
+      const counter = counters.find(c => c.ax.side === at && c.ax.showline)
+      return counter ? crispRound(counter.ax.linewidth, 1) : 0
+    }
     line = {
       segment: isX
-        ? { x1: A.offset - counterLw, y1: mainLinePos, x2: A.offset + A.length, y2: mainLinePos }
+        ? { x1: A.offset - counterLw('left'), y1: mainLinePos, x2: A.offset + A.length + counterLw('right'), y2: mainLinePos }
         : { x1: mainLinePos, y1: A.offset, x2: mainLinePos, y2: A.offset + A.length },
       color: ax.linecolor,
       width: lw,
     }
   }
 
-  // plotly: axes.ts#getPxPosition — the plot area's bottom (x) / left (y) edge
-  const pxPosition = isX ? C.offset + C.length : C.offset
+  // plotly: axes.ts#getPxPosition — the plot area's edge on the axis's side
+  const pxPosition = side === 'left' ? C.offset : C.offset + C.length
+  const llbbox = labelLevelBox(placed.labels, side, mainLinePos, labelStandoff)
 
-  // Title: plotly axes.ts#drawTitle (no `standoff`), then `Titles.draw`'s nudge away from the labels
+  // Title: plotly axes.ts#drawTitle, then `Titles.draw`'s nudge away from the labels
   let title: AxisScene['title'] = null
   if (ax.title) {
-    const tfs = ax.title.font.size
-    let titleStandoff = 10 + 1.5 * tfs + (ax.linewidth ? ax.linewidth - 1 : 0)
-    titleStandoff += isX ? tfs * (ax.showticklabels ? 1.5 : 0.5) : tfs * (ax.showticklabels ? 0.5 : 0)
-    const lines = splitLines(ax.title.text)
-    const tx = isX ? A.offset + A.length / 2 : pxPosition - titleStandoff
-    const ty = isX ? pxPosition + titleStandoff : A.offset + A.length / 2
+    const { text, font, standoff } = ax.title
+    const fromEdge = titleOffset(side, { text, fontSize: font.size, standoff }, {
+      depth: abs(llbbox[side] - mainLinePos),
+      linewidth: ax.linewidth,
+      showticklabels: ax.showticklabels,
+    })
+    const lines = splitLines(text)
+    const [middle, outward] = [A.offset + A.length / 2, pxPosition + (side === 'left' ? -fromEdge : fromEdge)]
+    const [tx, ty] = isX ? [middle, outward] : [outward, middle]
     const rotate = isX ? 0 : -90
     const box = rotateBox(
-      textBox(lines, tx, ty, 'middle', { family: ax.title.font.family, size: tfs }, measure),
+      textBox(lines, tx, ty, 'middle', { family: font.family, size: font.size }, measure),
       rotate ? { angle: rotate, cx: tx, cy: ty } : null,
     )
-    const [dx, dy] = titleScoot(ax.letter, box, placed.labels, paper)
-    title = { text: ax.title.text, lines, x: tx + dx, y: ty + dy, rotate, font: ax.title.font }
+    const [dx, dy] = titleScoot(side, box, placed.labels, paper, standoff === undefined ? 2 : 0)
+    title = { text, lines, x: tx + dx, y: ty + dy, rotate, font }
   }
 
   // Automargin: plotly axes.ts#drawOne's push (label depth/overhang + `approxTitleDepth`)
   let push: MarginPush | null = null
-  if (ax.automargin) {
+  if (ax.automargin && drawn) {
     push = axisMarginPush({
-      letter: ax.letter,
-      llbbox: labelLevelBox(placed.labels, ax.letter, mainLinePos, labelStandoff),
+      side,
+      llbbox,
       pos: pxPosition,
+      edge: side === 'right' ? edges[1] : edges[0],
       offset: A.offset,
       length: A.length,
       outsideTickLen: ax.ticks === 'outside' ? ax.ticklen : 0,
-      title: ax.title ? { text: ax.title.text, fontSize: ax.title.font.size } : null,
+      title: ax.title && { text: ax.title.text, fontSize: ax.title.font.size, standoff: ax.title.standoff },
     })
   }
 
-  const scene: AxisScene = {
-    letter: ax.letter,
-    type: ax.type,
-    range: A.range,
-    categories: ax.categories,
-    tickAngle: placed.angle,
-    ticks: sceneTicks,
-    font: ax.showticklabels ? ax.tickfont : null,
-    tickMarks,
-    grid,
-    zeroline,
-    line,
-    title,
-  }
+  const base = { id: ax.id, letter: ax.letter, side, type: ax.type, range: A.range, categories: ax.categories, tickAngle: placed.angle }
+  const scene: AxisScene = drawn
+    ? { ...base, ticks: sceneTicks, font: ax.showticklabels ? ax.tickfont : null, tickMarks, grid, zeroline, line, title }
+    : { ...base, ticks: [], font: null, tickMarks: null, grid: null, zeroline: null, line: null, title: null }
   return { scene, tickState, mainLinePosition: mainLinePos, push }
 }
 
@@ -1127,15 +1169,17 @@ function tick0Of(forceTick0: number, type: AxisType): number {
 // ---------------------------------------------------------------------------
 // Marks
 
+/** The marks in paint order: by `zorder`, within one by axis (`yaxis2`'s on top), then bars before
+ *  scatters. */
+export function marksInOrder(scene: Pick<Scene, 'bars' | 'scatters'>): (BarMark | ScatterMark)[] {
+  const onY2 = (m: BarMark | ScatterMark) => Number(m.yaxis === 'y2')
+  return [...scene.bars, ...scene.scatters].sort((a, b) => a.zorder - b.zorder || onY2(a) - onY2(b))
+}
+
 /**
  * plotly: bar/plot.ts — bars are snapped to whole pixels: `roundWithLine` when translucent or
  * outlined, else `expandToVisible` (thin bars grow to ≥1px). Rounding only applies with zero gaps.
  */
-/** The marks in paint order: by `zorder`, and within one, bars then scatters. */
-export function marksInOrder(scene: Pick<Scene, 'bars' | 'scatters'>): (BarMark | ScatterMark)[] {
-  return [...scene.bars, ...scene.scatters].sort((a, b) => a.zorder - b.zorder)
-}
-
 function barMark(
   t: ResolvedBar,
   input: BarTrace,
@@ -1214,6 +1258,7 @@ function barMark(
     line: { color: t.lineColor, width: lw },
     opacity: t.opacity,
     zorder: input.zorder ?? 0,
+    yaxis: t.yaxis,
   }
 }
 
@@ -1247,9 +1292,8 @@ function scatterMark(t: ResolvedScatter, zorder: number, X: Mapped, Y: Mapped): 
     }
     markers = { points, r: t.markerSize / 2, color: t.markerColor }
   }
-  return { kind: 'scatter', trace: t.index, line, markers, opacity: t.opacity, zorder }
+  return { kind: 'scatter', trace: t.index, line, markers, opacity: t.opacity, zorder, yaxis: t.yaxis }
 }
-
 
 // ---------------------------------------------------------------------------
 // Hover model (hit-testing and labels run over this; see `hover.ts`, `hoverLabels.ts`)
@@ -1305,8 +1349,8 @@ interface HoverModelArgs {
   layout: Layout
   resolved: Resolved[]
   barResults: Map<number, ReturnType<typeof barCrossTraceCalc>[number]>
-  X: { mapped: Mapped, tickState: TickState, mainLinePosition: number }
-  Y: { mapped: Mapped, tickState: TickState, mainLinePosition: number }
+  axes: Record<AxisId, { mapped: Mapped, tickState: TickState, mainLinePosition: number }>
+  hasY2: boolean
   font: { family: string, size: number, color: string }
   barmode: BarMode
   size: { width: number, height: number }
@@ -1319,7 +1363,7 @@ interface HoverModelArgs {
  * paper_bgcolor)` and border color), `fx/defaults.ts` (traces inherit the layout `hoverlabel`;
  * `namelength` -1 with a `hovertemplate`), `lib/coerce.ts#coerceHoverinfo`.
  */
-function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, size }: HoverModelArgs): HoverModel {
+function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, barmode, size }: HoverModelArgs): HoverModel {
   const hovermode: HoverMode | false = layout.hovermode === undefined ? 'closest' : layout.hovermode
   const unified = hovermode === 'x unified' || hovermode === 'y unified'
   const paper = layout.paper_bgcolor ?? BACKGROUND
@@ -1342,10 +1386,12 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
     align: hl.align ?? 'auto' as const,
   }
 
-  const axis = (A: HoverModelArgs['X']): HoverAxis => {
+  const axis = (id: AxisId): HoverAxis => {
+    const A = axes[id]
     const { ax, offset, length, m, b, range } = A.mapped
     return {
       letter: ax.letter,
+      side: ax.side,
       type: ax.type,
       offset,
       length,
@@ -1360,9 +1406,9 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
     }
   }
 
-  // plotly: bar/cross_trace_calc.ts#collectExtents — per position axis, over every bar trace on it
-  const extentsFor = (orientation: 'v' | 'h') => {
-    const bars = resolved.filter((r): r is ResolvedBar => r.kind === 'bar' && r.visible && r.orientation === orientation)
+  // plotly: bar/cross_trace_calc.ts#collectExtents — over the bar traces of one orientation and pair of axes
+  const extentsFor = (orientation: 'v' | 'h', yaxis: YAxisId) => {
+    const bars = resolved.filter((r): r is ResolvedBar => r.kind === 'bar' && r.visible && r.orientation === orientation && r.yaxis === yaxis)
     let pMin = Infinity
     let pMax = -Infinity
     for (const r of bars) {
@@ -1385,7 +1431,7 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
     }
     return { key, map }
   }
-  const extents = { v: extentsFor('v'), h: extentsFor('h') }
+  const extents = { y: { v: extentsFor('v', 'y'), h: extentsFor('h', 'y') }, y2: { v: extentsFor('v', 'y2'), h: extentsFor('h', 'y2') } }
 
   const traces: HoverTrace[] = []
   // plotly: fx/hover.ts searches (and labels) traces in `zorder` order
@@ -1397,6 +1443,7 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
     const thl = t.hoverlabel ?? {}
     const base = {
       index: r.index,
+      yaxis: r.yaxis,
       name: traceName(t.name, r.index),
       // plotly: coerceHoverinfo — a lone trace's default drops `name`
       hoverinfo: t.hoverinfo ?? (data.length === 1 ? 'x+y+z+text' : 'all'),
@@ -1449,7 +1496,7 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
       } satisfies HoverScatterTrace)
     } else {
       const res = barResults.get(r.index)!
-      const ext = extents[r.orientation]
+      const ext = extents[r.yaxis][r.orientation]
       traces.push({
         ...base,
         kind: 'bar',
@@ -1473,8 +1520,9 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
     hovermode,
     hoverdistance: layout.hoverdistance ?? 20,
     spikedistance: layout.spikedistance ?? -1,
-    xaxis: axis(X),
-    yaxis: axis(Y),
+    xaxis: axis('x'),
+    yaxis: axis('y'),
+    yaxis2: hasY2 ? axis('y2') : null,
     traces,
     hoverlabel,
     bgColor: combineColors(layout.plot_bgcolor ?? BACKGROUND, paper),

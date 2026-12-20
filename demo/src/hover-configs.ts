@@ -38,6 +38,19 @@ const zorderData = [
   { type: 'scatter', mode: 'lines+markers', name: 'Line', x: [1, 2, 3, 4, 5], y: [5, 4, 3, 6, 5], zorder: -1 },
 ]
 
+/** Bars on `y`, a line on a right `y2` a hundredth of their size. */
+const ratioData = [
+  { type: 'bar', name: 'Deaths', x: [1, 2, 3, 4, 5, 6], y: [590, 556, 589, 542, 604, 697] },
+  { type: 'bar', name: 'Homicides', x: [1, 2, 3, 4, 5, 6], y: [376, 371, 388, 402, 372, 305] },
+  { type: 'scatter', mode: 'lines+markers', name: 'Ratio', x: [1, 2, 3, 4, 5, 6], y: [1.57, 1.5, 1.52, 1.35, 1.62, 2.29], yaxis: 'y2', hovertemplate: '%{y:.2f}x<extra>Ratio</extra>' },
+]
+const twoAxisLines = [
+  { type: 'scatter', mode: 'lines+markers', name: 'Left', x, y: x.map(v => 3 + (v % 4)) },
+  { type: 'scatter', mode: 'lines+markers', name: 'Right', x, y: x.map(v => 1000 * (2 + (v % 3))), yaxis: 'y2' },
+]
+const y2Layout = (extra: Record<string, unknown> = {}, y2: Record<string, unknown> = {}) => layout({ margin: { l: 50, r: 60, t: 20, b: 40 }, yaxis2: { overlaying: 'y', side: 'right', ...y2 }, ...extra })
+const spiked = (spikesnap: string) => ({ showspikes: true, spikemode: 'toaxis+across+marker', spikesnap, spikethickness: 2 })
+
 export const HOVER_FIXTURES: HoverFixture[] = [
   { id: 'x-unified-lines', title: "'x unified', lines", note: 'unified box: x header, one row per trace', props: { data: lineData, layout: layout({ hovermode: 'x unified' }) } },
   { id: 'x-unified-markers', title: "'x unified', lines+markers", note: 'marker symbols in rows', props: { data: markers(lineData), layout: layout({ hovermode: 'x unified' }) } },
@@ -325,6 +338,15 @@ export const HOVER_FIXTURES: HoverFixture[] = [
     note: 'bars and a line under them in one box',
     props: { data: zorderData, layout: layout({ hovermode: 'x unified', barmode: 'overlay' }) },
   },
+  // --- a second y axis ---
+  { id: 'y2-x-unified', title: "`yaxis2`, 'x unified'", note: 'crashes Homicides shape: grouped bars, a ratio line on `y2`', props: { data: ratioData, layout: y2Layout({ hovermode: 'x unified' }) } },
+  { id: 'y2-x', title: "`yaxis2`, 'x'", note: 'labels of both axes kept apart', props: { data: ratioData, layout: y2Layout({ hovermode: 'x' }, { tickformat: '.1f' }) } },
+  { id: 'y2-closest', title: "`yaxis2`, 'closest', spikes to the data", note: "each point's spike goes to its own axis, left or right", props: { data: twoAxisLines, layout: y2Layout({ hovermode: 'closest', xaxis: spiked('hovered data'), yaxis: spiked('hovered data') }, { ...spiked('hovered data'), spikecolor: '#a33' }) } },
+  { id: 'y2-x-spikes', title: "`yaxis2`, 'x', spikes", note: "`spikesnap` 'data' left, 'cursor' right", props: { data: twoAxisLines, layout: y2Layout({ hovermode: 'x', xaxis: spiked('data'), yaxis: spiked('data') }, spiked('cursor')) } },
+  { id: 'y2-spikes-right-only', title: '`yaxis2` spikes only', note: 'nothing to the left axis', props: { data: twoAxisLines, layout: y2Layout({ hovermode: 'closest' }, spiked('data')) } },
+  { id: 'y2-bars', title: "`yaxis2`, bars on both axes, 'closest'", note: 'each axis has its own groups', props: { data: [{ type: 'bar', name: 'A', x: [1, 2, 3, 4], y: [5, 3, 6, 4] }, { type: 'bar', name: 'B', x: [1, 2, 3, 4], y: [2, 4, 3, 5] }, { type: 'bar', name: 'C', x: [1, 2, 3, 4], y: [10, 40, 20, 50], yaxis: 'y2', width: 0.3 }], layout: y2Layout({ hovermode: 'closest' }) } },
+  { id: 'y2-bars-x', title: "`yaxis2`, bars on both axes, 'x'", note: '', props: { data: [{ type: 'bar', name: 'A', x: [1, 2, 3, 4], y: [5, 3, 6, 4] }, { type: 'bar', name: 'C', x: [1, 2, 3, 4], y: [10, 40, 20, 50], yaxis: 'y2', width: 0.3 }], layout: y2Layout({ hovermode: 'x' }) } },
+  { id: 'y2-only', title: '`yaxis2` alone', note: 'nothing on `y`', props: { data: twoAxisLines.slice(1), layout: y2Layout({ hovermode: 'closest' }, spiked('data')) } },
   // --- household-vehicles ---
   ...HHVS_VIEWS.map(view => ({
     id: `hhvs-${view}`,

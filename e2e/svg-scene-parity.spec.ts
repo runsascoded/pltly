@@ -58,9 +58,9 @@ const isLegend = (path: string) => path.startsWith('legend.')
 /** Tick label bounding boxes and annotations: boxes from text measurement (canvas `measureText` vs
  *  plotly's `getBoundingClientRect`); plotly rounds an annotation's to whole pixels. */
 const isTextBox = (path: string) => /\.labels\[\d+\]\.box\.|^annotations\[/.test(path)
-const isTitle = (path: string) => /^[xy]\.title\./.test(path)
+const isTitle = (path: string) => /^(x|y|y2)\.title\./.test(path)
 const isBarText = (path: string) => /^bars\[\d+\]\.texts\[/.test(path)
-const isAutomargin = ({ layout }: SvgConfig) => !!(layout.xaxis?.automargin || layout.yaxis?.automargin)
+const isAutomargin = ({ layout }: SvgConfig) => !!(layout.xaxis?.automargin || layout.yaxis?.automargin || layout.yaxis2?.automargin)
 
 interface Diff { path: string, ours: unknown, plotly: unknown }
 
@@ -111,6 +111,7 @@ const EXPECTED_DIFFS: Record<string, { paths: RegExp, reason: string }> = {
 const STOCK_MIN_DTICK = 'stock 2.35.3 only forces a min dtick for bars in group mode; the fork (3.3.1) also does in stack/relative mode (`cross_trace_calc.ts#setOffsetAndWidth`), which `pltly/svg` follows'
 const STOCK_TOGGLE = 'stock 2.35.3 pads horizontal legend toggle (hit) rects by `itemGap / 2`; the fork (3.3.1) by `itemGap` (`legend/draw.ts#computeLegendDimensions`), which `pltly/svg` follows'
 const STOCK_MINUS = 'stock 2.35.3 formats template numbers with d3-format 1.4 (hyphen minus); the fork (3.3.1) with d3-format 3 (U+2212, wider, so labels can also turn or move), which `pltly/svg` follows'
+const STOCK_HIDDEN_LABELS = "stock 2.35.3 hides tick labels past the figure's edge with `opacity: 0` and still makes (auto)margin for them; the fork (3.3.1) uses `display: none` (`axes.ts#drawLabels`), which `pltly/svg` follows"
 const STOCK_HIT_WIDTH = /^legend\.items\[\d+\]\.hit\.width$/
 const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = {
   'bar text relative, negatives outside': { paths: /^bars\[\d+\]\.texts\[/, reason: STOCK_MINUS },
@@ -124,6 +125,8 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   'shapes: 100% line (path Rides, hbt Jobs)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend entrywidth': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'automargin + legend below (hhvs shape)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'yaxis2: ratio (crashes Homicides)': { paths: /^(plot\.|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
+  'yaxis2: slanted right labels': { paths: /^(plot\.|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
   'hhvs pct': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'hhvs count': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
 }

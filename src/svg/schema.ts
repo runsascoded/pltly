@@ -56,6 +56,9 @@ interface TraceBase {
   customdata?: unknown[]
   /** Draw order: higher on top, across trace types (within one: bars, then scatters). */
   zorder?: number
+  xaxis?: 'x'
+  /** Default `'y'`; `'y2'` needs `layout.yaxis2`. */
+  yaxis?: YAxisId
   hoverlabel?: HoverLabel
   xhoverformat?: string
   yhoverformat?: string
@@ -98,6 +101,13 @@ export interface BarTrace extends TraceBase {
 
 export type Trace = ScatterTrace | BarTrace
 
+/** The axes a plot can have. `y2` shares the plot area with `y` (`yaxis2: { overlaying: 'y' }`). */
+export type AxisId = 'x' | 'y' | 'y2'
+export type YAxisId = Exclude<AxisId, 'x'>
+
+/** The y axis a trace is on. */
+export const yAxisIdOf = (t: Trace): YAxisId => t.yaxis === 'y2' ? 'y2' : 'y'
+
 export interface AxisLayout {
   /** Autotyped when absent (plotly `axis_autotype`: mostly-date → date, mostly-text → category). */
   type?: 'linear' | 'date' | 'category'
@@ -138,7 +148,20 @@ export interface AxisLayout {
   tickcolor?: string
   tickfont?: { size?: number, color?: string, family?: string }
   showticklabels?: boolean
-  title?: string | { text?: string, font?: { size?: number, color?: string, family?: string } }
+  title?: string | {
+    text?: string
+    font?: { size?: number, color?: string, family?: string }
+    /** Pixels between the tick labels and the title (default: a fixed distance from the axis). */
+    standoff?: number
+  }
+  /** y axes: which side the labels and title go on (default `'left'`). */
+  side?: 'left' | 'right' | 'bottom'
+  anchor?: 'x' | 'y'
+  /** `yaxis2` only, where it's required: the same plot area as `y`, on its own scale. */
+  overlaying?: 'y' | false
+  /** Fraction of the area inside the margins that the axis spans (default `[0, 1]`). `yaxis2` has
+   *  `yaxis`'s. */
+  domain?: [number, number]
   /** Axis-wide default color (lines, ticks, labels), plotly `ax.color`. */
   color?: string
   /** d3 format for hover labels (default: `tickformat`, with hover precision). */
@@ -190,7 +213,7 @@ export interface ShapeLayout {
   type?: 'line' | 'rect'
   /** The axis (default), or `'paper'`: fractions of the plot area, from its left / bottom. */
   xref?: 'x' | 'paper'
-  yref?: 'y' | 'paper'
+  yref?: YAxisId | 'paper'
   x0?: AxisInput | null
   x1?: AxisInput | null
   y0?: AxisInput | null
@@ -212,7 +235,7 @@ export interface AnnotationLayout {
   x?: AxisInput | null
   y?: AxisInput | null
   xref?: 'x' | 'paper'
-  yref?: 'y' | 'paper'
+  yref?: YAxisId | 'paper'
   /** Which part of the box sits at the position. `'auto'`: the middle, or by thirds of the paper. */
   xanchor?: 'auto' | 'left' | 'center' | 'right'
   yanchor?: 'auto' | 'top' | 'middle' | 'bottom'
@@ -224,11 +247,11 @@ export interface AnnotationLayout {
   /** Only `0`, no head. */
   arrowhead?: 0
   /** Where the box is: pixels right / down of `(x, y)` (default `-10`, `-30`), or with `axref: 'x'` /
-   *  `ayref: 'y'`, a position on the axis. */
+   *  `ayref` the same as `yref`, a position on the axis. */
   ax?: AxisInput
   ay?: AxisInput
   axref?: 'pixel' | 'x'
-  ayref?: 'pixel' | 'y'
+  ayref?: 'pixel' | YAxisId
   arrowcolor?: string
   arrowwidth?: number
   /** Only affects autorange padding (there's no arrowhead to size). */
@@ -255,6 +278,8 @@ export interface Layout {
   margin?: { l?: number, r?: number, t?: number, b?: number, pad?: number, autoexpand?: boolean }
   xaxis?: AxisLayout
   yaxis?: AxisLayout
+  /** Drawn when a trace, shape or annotation is on it. */
+  yaxis2?: AxisLayout
   paper_bgcolor?: string
   plot_bgcolor?: string
   font?: { family?: string, size?: number, color?: string }
@@ -297,6 +322,7 @@ const HOVER_TAGS = /<(\/?)([a-z]+)[^>]*>/gi
 const isHovertemplate = (v: unknown) => isString(v) && [...(v as string).matchAll(HOVER_TAGS)].every(m => /^(br|b|extra)$/i.test(m[2]))
 const isHoverText = (v: unknown) => (isScalar(v) && (typeof v !== 'string' || isPlainHoverText(v))) || (Array.isArray(v) && v.every(x => isScalar(x) && (typeof x !== 'string' || isPlainHoverText(x))))
 const isPlainHoverText = (v: string) => [...v.matchAll(HOVER_TAGS)].every(m => /^(br|b)$/i.test(m[2]))
+const isFraction = (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1
 const isSpikemode = (v: unknown) => isString(v) && (v as string).split('+').every(f => ['toaxis', 'across', 'marker'].includes(f))
 const DASHES = ['solid', 'dot', 'dash', 'longdash', 'dashdot', 'longdashdot']
 const HOVERLABEL_SPEC = {
@@ -325,6 +351,8 @@ const TRACE_COMMON: SpecNode = {
   yhoverformat: isString,
   customdata: (v: unknown) => Array.isArray(v),
   zorder: (v: unknown) => Number.isInteger(v),
+  xaxis: ['x'],
+  yaxis: ['y', 'y2'],
   meta: IGNORED,
   uid: IGNORED,
 }
@@ -393,7 +421,7 @@ const AXIS_SPEC: SpecNode = {
   tickcolor: isString,
   tickfont: isFont,
   showticklabels: [true, false],
-  title: { text: isString, font: isFont },
+  title: { text: isString, font: isFont, standoff: isNonNegNumber },
   color: isString,
   fixedrange: IGNORED,
   hoverformat: isString,
@@ -406,6 +434,10 @@ const AXIS_SPEC: SpecNode = {
   automargin: [true, false],
   uirevision: IGNORED,
 }
+const isDomain = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isFraction) && v[0] < v[1]
+const X_AXIS_SPEC: SpecNode = { ...AXIS_SPEC, side: ['bottom'], anchor: ['y'], domain: isDomain }
+const Y_AXIS_SPEC: SpecNode = { ...AXIS_SPEC, side: ['left', 'right'], anchor: ['x'], overlaying: [false], domain: isDomain }
+const Y2_AXIS_SPEC: SpecNode = { ...AXIS_SPEC, side: ['left', 'right'], anchor: ['x'], overlaying: ['y'] }
 
 const TITLE_SPEC: SpecNode = {
   text: (v: unknown) => isString(v) && isPlainHoverText(v as string),
@@ -447,12 +479,11 @@ const LEGEND_SPEC: SpecNode = {
 }
 
 const isCoordinate = (v: unknown) => v === null || isAxisInput(v)
-const isFraction = (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1
 
 const SHAPE_SPEC: SpecNode = {
   type: ['line', 'rect'],
   xref: ['x', 'paper'],
-  yref: ['y', 'paper'],
+  yref: ['y', 'y2', 'paper'],
   x0: isCoordinate,
   x1: isCoordinate,
   y0: isCoordinate,
@@ -471,7 +502,7 @@ const ANNOTATION_SPEC: SpecNode = {
   x: isCoordinate,
   y: isCoordinate,
   xref: ['x', 'paper'],
-  yref: ['y', 'paper'],
+  yref: ['y', 'y2', 'paper'],
   xanchor: ['auto', 'left', 'center', 'right'],
   yanchor: ['auto', 'top', 'middle', 'bottom'],
   xshift: isNumber,
@@ -482,7 +513,7 @@ const ANNOTATION_SPEC: SpecNode = {
   ax: isAxisInput,
   ay: isAxisInput,
   axref: ['pixel', 'x'],
-  ayref: ['pixel', 'y'],
+  ayref: ['pixel', 'y', 'y2'],
   arrowcolor: isString,
   arrowwidth: isNonNegNumber,
   arrowsize: isNonNegNumber,
@@ -505,8 +536,9 @@ export const LAYOUT_SPEC: SpecNode = {
   height: isNonNegNumber,
   autosize: IGNORED,
   margin: { l: isNonNegNumber, r: isNonNegNumber, t: isNonNegNumber, b: isNonNegNumber, pad: [0], autoexpand: [true, false] },
-  xaxis: AXIS_SPEC,
-  yaxis: AXIS_SPEC,
+  xaxis: X_AXIS_SPEC,
+  yaxis: Y_AXIS_SPEC,
+  yaxis2: Y2_AXIS_SPEC,
   paper_bgcolor: isString,
   plot_bgcolor: isString,
   font: isFont,
@@ -564,6 +596,18 @@ function walk(obj: Record<string, unknown>, spec: SpecNode, path: string, report
   }
 }
 
+/** The y axes something is on (plotly draws no others). A hidden trace counts. */
+export function usedYAxes(data: readonly Trace[], layout: Layout): Set<YAxisId> {
+  const used = new Set<YAxisId>(data.map(yAxisIdOf))
+  for (const { yref } of [...layout.shapes ?? [], ...layout.annotations ?? []]) {
+    if (yref && yref !== 'paper') used.add(yref)
+  }
+  return used.size ? used : new Set(['y'])
+}
+
+/** A shape's or annotation's `yref` when not given: the first y axis in use. */
+export const defaultYRef = (used: ReadonlySet<YAxisId>): YAxisId => used.has('y') ? 'y' : 'y2'
+
 /**
  * Check `data` + `layout` against the supported subset. Reports each unsupported attribute via
  * `report` (default: throw `UnsupportedFeatureError`).
@@ -580,6 +624,7 @@ export function validate(
     else report(`${type}`, 'trace type')
   })
   walk(layout as Record<string, unknown>, LAYOUT_SPEC, 'layout', report)
+  const used = usedYAxes(data, layout)
   layout.shapes?.forEach((s, i) => walk(s as Record<string, unknown>, SHAPE_SPEC, `layout.shapes[${i}]`, report))
   layout.annotations?.forEach((a, i) => {
     const path = `layout.annotations[${i}]`
@@ -587,6 +632,10 @@ export function validate(
     if (a.visible === false || a.showarrow === false) return
     if (a.arrowhead !== 0) report(`${path}.arrowhead`, `${a.arrowhead === undefined ? 'default 1' : `value ${describe(a.arrowhead)}`}; only 0, a plain line, or \`showarrow: false\``)
     if (a.axref === 'x' && a.xref === 'paper') report(`${path}.axref`, 'differs from xref')
-    if (a.ayref === 'y' && a.yref === 'paper') report(`${path}.ayref`, 'differs from yref')
+    if (a.ayref !== undefined && a.ayref !== 'pixel' && a.ayref !== (a.yref ?? defaultYRef(used))) report(`${path}.ayref`, 'differs from yref')
   })
+  // (alone, plotly draws it as a main axis, whatever it's set to overlay)
+  if (used.size === 2 && layout.yaxis2?.overlaying !== 'y') {
+    report('layout.yaxis2.overlaying', "only `'y'`: the second y axis shares the first one's plot area")
+  }
 }

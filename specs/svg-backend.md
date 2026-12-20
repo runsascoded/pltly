@@ -637,6 +637,22 @@ From [crashes-gaps.md](./crashes-gaps.md): the attributes blocking the most cras
 - **Plotly backend bug found on the way**: `useAnnotationEvents` listened to `touchstart` and `mousedown`, so one tap clicked twice, and a scroll starting on an annotation clicked too. It uses pointer events now.
 - **Not covered**: arrowheads, `textangle`, fixed `width` / `height`, `clicktoshow`, per-annotation `hoverlabel`, `'x domain'` refs, editing. Also, text reaching past the paper's edge stays visible here; plotly cuts it off.
 
+## crashes features, part 4: a second y axis
+
+`layout.yaxis2` with `overlaying: 'y'`, for crashes' FatalitiesPerYear and Homicides.
+
+- **Two scales, one plot area**: `y2` takes every attribute `yaxis` does, and either axis can go on either `side`. A trace picks one with `yaxis: 'y2'`, a shape or annotation with `yref: 'y2'`. Without `overlaying: 'y'` it throws, so a second axis that isn't an overlay (hbt's stacked `domain`s) is still named as unsupported.
+- **Drawn when used**: an axis appears when a trace (even a hidden one), shape or annotation is on it. With everything on `y2`, `y` isn't drawn at all. `Scene.yaxis2` is `null` when unused.
+- **Per axis**: autorange, axis type, categories, tick formats and bar groups / stacks. Bars on `y` and bars on `y2` therefore overlap at full width, as in plotly. Within a `zorder`, `y2`'s traces are painted over `y`'s.
+- **Hover**: each trace is measured on its own axis, and its spike goes to that axis's side.
+- **`title.standoff`** on every axis, **`domain`** on `xaxis` and `yaxis` (`yaxis2` has `yaxis`'s).
+- **`fadeInactiveAxis`** works on `<Plot backend="svg">`: with an active trace, the other axis's labels, title and gridlines dim to 0.2.
+- **Parity**: 16 scene, 8 hover and 3 interaction fixtures, none with accepted differences on the fork. On stock, two scene fixtures differ, because stock reserves `automargin` room for tick labels it has hidden past the figure's edge.
+- **Two plotly-backend bugs found on the way**, both fixed:
+  - The fade pins axis ranges while it restyles, but only `xaxis` and `yaxis`. An `activeStyle` that changes the autorange (e.g. a larger `marker.size` on a `y2` trace) rescaled the right axis on hover.
+  - With `soloMode: 'hide'`, soloing a `y2` trace left `yaxis` empty, and pltly's forced autorange gave it plotly's default `[-1, 4]`. An axis that solo empties now keeps its range, on both backends (`soloEmptiedYAxes`).
+- **Not covered**: `visible: false` on an axis, `anchor: 'free'` / `position`, `matches`, `tickmode: 'sync'`, more than two y axes. `themedLayout` doesn't color `yaxis2` on either backend, so in the dark theme its gridlines are plotly's light default unless the layout sets `gridcolor` or `showgrid: false`.
+
 [`annotations.ts`]: ../src/svg/annotations.ts
 [`AnnotationLayer.tsx`]: ../src/svg/AnnotationLayer.tsx
 [`annotation-events.spec.ts`]: ../e2e/annotation-events.spec.ts

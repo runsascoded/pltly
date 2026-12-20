@@ -1,7 +1,7 @@
 // Scene extraction for the scene-parity harness: the same "comparable" structure is built from
 // our `Scene` (`fromScene`) and from a rendered plotly graph div (`fromPlotly`), then compared in
 // `e2e/svg-scene-parity.spec.ts`. Runs in the browser (colors are normalized via computed styles).
-import { marksInOrder, type Scene } from '../../src/svg/scene'
+import { marksInOrder, type AxisScene, type Scene } from '../../src/svg/scene'
 import type { ShapeScene } from '../../src/svg/shapes'
 import type { BarText } from '../../src/svg/barText'
 import { rotateBox } from '../../src/svg/axisLabels'
@@ -12,6 +12,7 @@ export type Pt = [number, number]
 export interface Seg { x1: number, y1: number, x2: number, y2: number }
 
 export interface AxisC {
+  side: string
   /** Resolved range, linear space. */
   range: [number, number]
   /** Tick values (linear space) and labels, from `ax._vals` / `computeTicks`. */
@@ -148,7 +149,9 @@ export interface Comparable {
   paperBg: string
   plotBg: string
   x: AxisC
-  y: AxisC
+  /** `null` when nothing is on it: plotly has no such axis, ours is blank. */
+  y: AxisC | null
+  y2: AxisC | null
   /** Trace indices in paint order. */
   order: number[]
   bars: BarsC[]
@@ -190,35 +193,34 @@ export function fromScene(scene: Scene): Comparable {
       ...(clip === 'x' ? { y: 0, height: scene.height } : { y: plot.y, height: plot.height }),
     },
   })
-  const axis = (letter: 'x' | 'y'): AxisC => {
-    const a = letter === 'x' ? scene.xaxis : scene.yaxis
-    return {
-      range: a.range,
-      tickValues: a.ticks.map(t => t.value),
-      tickLabels: a.ticks.map(t => t.text),
-      tickPos: a.ticks.map(t => t.pos),
-      labels: a.ticks.flatMap(t => {
-        const l = t.label
-        if (!l) return []
-        const [x, y] = l.rotate ? rotatePoint(l.x, l.y, l.rotate.angle, l.rotate.cx, l.rotate.cy) : [l.x, l.y]
-        return [{ x, y, angle: l.rotate?.angle ?? 0, anchor: l.anchor, lines: l.lines, box: l.box }]
-      }),
-      tickMarks: a.tickMarks && { segments: a.tickMarks.segments, color: normColor(a.tickMarks.color), width: a.tickMarks.width },
-      grid: a.grid && a.grid.segments.length ? { segments: a.grid.segments, color: normColor(a.grid.color), width: a.grid.width } : null,
-      zeroline: a.zeroline && { segment: a.zeroline.segment, color: normColor(a.zeroline.color), width: a.zeroline.width },
-      line: a.line && { segment: a.line.segment, color: normColor(a.line.color), width: a.line.width },
-      title: a.title && { lines: a.title.lines, x: a.title.x, y: a.title.y, fontSize: a.title.font.size },
-      font: a.font ? { size: a.font.size, color: normColor(a.font.color) } : null,
-    }
-  }
+  const axis = (a: AxisScene): AxisC => ({
+    side: a.side,
+    range: a.range,
+    tickValues: a.ticks.map(t => t.value),
+    tickLabels: a.ticks.map(t => t.text),
+    tickPos: a.ticks.map(t => t.pos),
+    labels: a.ticks.flatMap(t => {
+      const l = t.label
+      if (!l) return []
+      const [x, y] = l.rotate ? rotatePoint(l.x, l.y, l.rotate.angle, l.rotate.cx, l.rotate.cy) : [l.x, l.y]
+      return [{ x, y, angle: l.rotate?.angle ?? 0, anchor: l.anchor, lines: l.lines, box: l.box }]
+    }),
+    tickMarks: a.tickMarks && { segments: a.tickMarks.segments, color: normColor(a.tickMarks.color), width: a.tickMarks.width },
+    grid: a.grid && a.grid.segments.length ? { segments: a.grid.segments, color: normColor(a.grid.color), width: a.grid.width } : null,
+    zeroline: a.zeroline && { segment: a.zeroline.segment, color: normColor(a.zeroline.color), width: a.zeroline.width },
+    line: a.line && { segment: a.line.segment, color: normColor(a.line.color), width: a.line.width },
+    title: a.title && { lines: a.title.lines, x: a.title.x, y: a.title.y, fontSize: a.title.font.size },
+    font: a.font ? { size: a.font.size, color: normColor(a.font.color) } : null,
+  })
   const marks = marksInOrder(scene)
   return {
     size: { width: scene.width, height: scene.height },
     plot: scene.plot,
     paperBg: normColor(scene.paperBg),
     plotBg: normColor(scene.plotBg),
-    x: axis('x'),
-    y: axis('y'),
+    x: axis(scene.xaxis),
+    y: scene.yaxis.ticks.length ? axis(scene.yaxis) : null,
+    y2: scene.yaxis2 && axis(scene.yaxis2),
     order: marks.map(m => m.trace),
     bars: marks.filter(m => m.kind === 'bar').map(b => ({
       opacity: b.opacity,
@@ -408,26 +410,29 @@ export function lines(text: Element): string[] {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function fromPlotly(gd: any): Comparable {
   const fl = gd._fullLayout
+  const mainY = fl.yaxis ?? fl.yaxis2
   // The plot area the axes and traces were drawn with. (After an automargin redraw plotly's `_size`
   // can hold a ≤1px newer value that `doAutoMargin` deemed too small to redraw for.)
-  const gs = { l: fl.xaxis._offset, t: fl.yaxis._offset, w: fl.xaxis._length, h: fl.yaxis._length }
+  const gs = { l: fl.xaxis._offset, t: mainY._offset, w: fl.xaxis._length, h: mainY._length }
   const root: Element = gd
   const svgRect = root.querySelector('.main-svg')!.getBoundingClientRect()
-  const axis = (letter: 'x' | 'y'): AxisC => {
-    const ax = fl[`${letter}axis`]
+  const axis = (id: 'x' | 'y' | 'y2'): AxisC => {
+    const letter = id[0]
+    const ax = fl[`${letter}axis${id.slice(1)}`]
     const vals: { x: number, text: string }[] = ax._vals
-    const tickPaths = Array.from(root.querySelectorAll(`.${letter}axislayer-above path.${letter}tick`))
+    const tickPaths = Array.from(root.querySelectorAll(`path.${id}tick`))
     const tickFirst = tickPaths[0] as SVGPathElement | undefined
-    const gridPaths = Array.from(root.querySelectorAll(`.gridlayer .${letter} path.${letter}grid`))
-    const zl = root.querySelector(`.zerolinelayer path.${letter}zl`) as SVGPathElement | null
-    const lineEl = root.querySelector(`path.${letter}lines-above`) as SVGPathElement | null
+    const gridPaths = Array.from(root.querySelectorAll(`.gridlayer path.${id}grid`))
+    const zl = root.querySelector(`.zerolinelayer path.${id}zl`) as SVGPathElement | null
+    const lineEl = root.querySelector(id === 'y2' && fl.yaxis ? '.overlines-above path.xy2-y' : `path.${letter}lines-above`) as SVGPathElement | null
     const lineD = lineEl?.getAttribute('d') ?? ''
-    const titleEl = root.querySelector(`text.${letter}title`)
+    const titleEl = root.querySelector(`text.${id}title`)
     const [titleDx, titleDy] = translateOf(titleEl?.parentElement ?? null)
-    const labelEls = Array.from(root.querySelectorAll(`.${letter}axislayer-above g.${letter}tick text`) as NodeListOf<SVGTextElement>)
+    const labelEls = Array.from(root.querySelectorAll(`g.${id}tick text`) as NodeListOf<SVGTextElement>)
       // hidden by `ticklabeloverflow`: `display: none` in the fork (3.3.1), `opacity: 0` in stock 2.35.3
       .filter(t => t.style.display !== 'none' && t.style.opacity !== '0')
     return {
+      side: ax.side,
       range: [ax._rl[0], ax._rl[1]],
       tickValues: vals.map(v => v.x),
       tickLabels: vals.map(v => v.text),
@@ -525,13 +530,13 @@ export function fromPlotly(gd: any): Comparable {
   })
 
   // calcdata (for line points) by trace index, for the visible scatter traces in draw order
-  const scatterCd = (gd.calcdata as { trace: { type: string, visible: unknown, mode: string, zorder?: number } }[][])
+  const scatterCd = (gd.calcdata as { trace: { type: string, visible: unknown, mode: string, zorder?: number, yaxis: string } }[][])
     .filter(cd => cd[0].trace.type === 'scatter' && cd[0].trace.visible === true)
-    .sort((a, b) => (a[0].trace.zorder ?? 0) - (b[0].trace.zorder ?? 0))
+    .sort((a, b) => (a[0].trace.zorder ?? 0) - (b[0].trace.zorder ?? 0) || a[0].trace.yaxis.length - b[0].trace.yaxis.length)
   const xa = fl.xaxis
-  const ya = fl.yaxis
   const scatters: ScatterC[] = traceEls.filter(el => el.matches('.scatter')).map((tr, k) => {
     const trace = scatterCd[k][0].trace
+    const ya = trace.yaxis === 'y2' ? fl.yaxis2 : fl.yaxis
     const hasLines = trace.mode.includes('lines')
     const hasMarkers = trace.mode.includes('markers')
     const linePaths = Array.from(tr.querySelectorAll('path.js-line')) as SVGPathElement[]
@@ -562,7 +567,8 @@ export function fromPlotly(gd: any): Comparable {
     paperBg: normColor(fl.paper_bgcolor),
     plotBg: normColor(fl.plot_bgcolor),
     x: axis('x'),
-    y: axis('y'),
+    y: fl.yaxis ? axis('y') : null,
+    y2: fl.yaxis2 ? axis('y2') : null,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     order: traceEls.map(el => (el as any).__data__[0].trace.index),
     bars,

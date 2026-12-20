@@ -13,10 +13,10 @@
  * relayout.
  */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import type { Layout, Trace } from './schema'
+import { yAxisIdOf, type AxisId, type Layout, type Trace } from './schema'
 import { layoutScene, marksInOrder, type AxisScene, type BarMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
 import type { LegendItemScene, LegendScene, MeasureText } from './legend'
-import { applyStyle, fadeTargets, soloVisibility, type StyleFn } from '../interaction/fade'
+import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, type StyleFn } from '../interaction/fade'
 import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useHoverTrace } from '../interaction/useHoverTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
@@ -59,6 +59,8 @@ export interface SvgInteractionProps {
   inactiveStyle?: StyleFn
   /** Font weight of the pinned trace's legend text (default 600; `'normal'` disables). */
   boldWeight?: number | 'bold' | 'normal'
+  /** With two y axes, fade the labels, title and gridlines of the one the active trace isn't on. */
+  fadeInactiveAxis?: boolean
 }
 
 export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
@@ -115,6 +117,7 @@ function pinRanges(layout: Layout, scene: Scene): Layout {
     ...layout,
     xaxis: { ...layout.xaxis, range: scene.xaxis.range, autorange: false },
     yaxis: { ...layout.yaxis, range: scene.yaxis.range, autorange: false },
+    ...(scene.yaxis2 && { yaxis2: { ...layout.yaxis2, range: scene.yaxis2.range, autorange: false } }),
   }
 }
 
@@ -150,6 +153,7 @@ export function SvgPlot({
   activeStyle,
   inactiveStyle,
   boldWeight = 600,
+  fadeInactiveAxis = false,
 }: SvgPlotProps) {
   const fixedW = width ?? layout.width
   const fixedH = height ?? layout.height
@@ -184,10 +188,19 @@ export function SvgPlot({
   const scene = useMemo(() => {
     if (!w) return null
     const opts = { width: w, height: h, strict, measureText }
-    // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left
+    // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
     const hide = soloMode === 'hide' && !!activeTrace
     const baseData = hide ? soloVisibility(data, activeTrace) : data
-    const baseLayout = hide ? { ...layout, yaxis: { ...layout.yaxis, autorange: true, range: undefined } } : layout
+    let baseLayout = layout
+    if (hide) {
+      baseLayout = { ...layout, yaxis: { ...layout.yaxis, autorange: true, range: undefined } }
+      const emptied = soloEmptiedYAxes(data, activeTrace)
+      if (emptied.length) {
+        const { yaxis, yaxis2 } = pinRanges(layout, layoutScene(data, layout, opts))
+        if (emptied.includes('y')) baseLayout.yaxis = yaxis
+        if (emptied.includes('y2')) baseLayout.yaxis2 = yaxis2
+      }
+    }
     const base = layoutScene(baseData, baseLayout, opts)
     if (!fadeEnabled || soloMode === 'hide') return base
     const targets = fadeTargets(data, activeTrace, { fadeOpacity, activeStyle, inactiveStyle })
@@ -196,6 +209,9 @@ export function SvgPlot({
   }, [data, layout, w, h, strict, measureText, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
 
   useEffect(() => { if (scene) onScene?.(scene) }, [scene, onScene])
+
+  const activeInput = fadeInactiveAxis && activeTrace ? data.find(t => t.name === activeTrace) : undefined
+  const fadedAxis = activeInput ? (yAxisIdOf(activeInput) === 'y' ? 'y2' : 'y') : null
 
   const nameOf = useCallback((i: number) => data[i]?.name, [data])
   const legendOpts = useMemo(() => ({
@@ -214,6 +230,7 @@ export function SvgPlot({
         <SceneSvg
           scene={scene}
           legend={legendOpts}
+          fadedAxis={fadedAxis}
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
           overlay={<HoverLayer scene={scene} data={data} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={onClick} disableDismiss={disableHoverDismiss} />}
         />
@@ -245,26 +262,32 @@ function Label({ label, font }: { label: TickLabel, font: NonNullable<AxisScene[
   )
 }
 
-function AxisLayer({ axis }: { axis: AxisScene }) {
+/** The axis `fadeInactiveAxis` dims (the plotly backend's value). */
+const FADED_AXIS_OPACITY = 0.2
+
+function AxisLayer({ axis, opacity }: { axis: AxisScene, opacity?: number }) {
   const { tickMarks, line, title } = axis
   return (
-    <g className={`pltly-${axis.letter}axis`} data-range={axis.range.join(',')}>
+    <g className={`pltly-${axis.id}axis`} data-range={axis.range.join(',')}>
       {line && <SegmentLine s={line.segment} stroke={line.color} width={line.width} />}
-      {tickMarks && tickMarks.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={tickMarks.color} width={tickMarks.width} />)}
-      {axis.font && axis.ticks.map((t, i) => t.label && <Label key={i} label={t.label} font={axis.font!} />)}
-      {title && (
-        <text
-          x={title.x}
-          y={title.y}
-          textAnchor="middle"
-          fontSize={title.font.size}
-          fill={title.font.color}
-          fontFamily={title.font.family}
-          transform={title.rotate ? `rotate(${title.rotate},${title.x},${title.y})` : undefined}
-        >
-          <TextLines lines={title.lines} x={title.x} y={title.y} />
-        </text>
-      )}
+      <g className="pltly-axis-labels" opacity={opacity}>
+        {tickMarks && tickMarks.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={tickMarks.color} width={tickMarks.width} />)}
+        {axis.font && axis.ticks.map((t, i) => t.label && <Label key={i} label={t.label} font={axis.font!} />)}
+        {title && (
+          <text
+            className="pltly-axis-title"
+            x={title.x}
+            y={title.y}
+            textAnchor="middle"
+            fontSize={title.font.size}
+            fill={title.font.color}
+            fontFamily={title.font.family}
+            transform={title.rotate ? `rotate(${title.rotate},${title.x},${title.y})` : undefined}
+          >
+            <TextLines lines={title.lines} x={title.x} y={title.y} />
+          </text>
+        )}
+      </g>
     </g>
   )
 }
@@ -359,9 +382,11 @@ function LegendLayer({ legend, opts }: { legend: LegendScene, opts?: LegendRende
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render
  * the marks).
  */
-export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, annotations: annotationOpts, overlay }: { scene: Scene, legend?: LegendRenderOpts, annotations?: Omit<AnnotationLayerProps, 'annotations'>, overlay?: ReactNode }) {
+export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay }: { scene: Scene, legend?: LegendRenderOpts, fadedAxis?: AxisId | null, annotations?: Omit<AnnotationLayerProps, 'annotations'>, overlay?: ReactNode }) {
   const clipId = `pltly-clip-${useId().replace(/:/g, '')}`
-  const { plot, xaxis, yaxis } = scene
+  const { plot } = scene
+  const axes = [scene.xaxis, scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])]
+  const axisOpacity = (axis: AxisScene) => axis.id === fadedAxis ? FADED_AXIS_OPACITY : undefined
   const clip = `url(#${clipId})`
   const barNode = (bar: BarMark) => {
     // unclipped labels: clip the bars one by one instead of the trace
@@ -400,12 +425,12 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, anno
   }
   const marks = marksInOrder(scene).map(m => m.kind === 'bar' ? barNode(m) : scatterNode(m))
   const gridLayer = (axis: AxisScene) => axis.grid && (
-    <g className={`pltly-${axis.letter}grid`}>
+    <g key={axis.id} className={`pltly-${axis.id}grid`} opacity={axisOpacity(axis)}>
       {axis.grid.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={axis.grid!.color} width={axis.grid!.width} />)}
     </g>
   )
   const zeroLayer = (axis: AxisScene) => axis.zeroline && (
-    <SegmentLine s={axis.zeroline.segment} stroke={axis.zeroline.color} width={axis.zeroline.width} />
+    <SegmentLine key={axis.id} s={axis.zeroline.segment} stroke={axis.zeroline.color} width={axis.zeroline.width} />
   )
   const shapeClips = new Set([...scene.shapes.below, ...scene.shapes.above].map(s => s.clip))
   const shapeLayer = (layer: 'below' | 'above') => scene.shapes[layer].length > 0 && (
@@ -443,13 +468,10 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, anno
       <rect className="pltly-paper" width={scene.width} height={scene.height} fill={scene.paperBg} />
       <rect className="pltly-plot-bg" x={plot.x} y={plot.y} width={plot.width} height={plot.height} fill={scene.plotBg} />
       {shapeLayer('below')}
-      {gridLayer(xaxis)}
-      {gridLayer(yaxis)}
-      {zeroLayer(xaxis)}
-      {zeroLayer(yaxis)}
+      {axes.map(gridLayer)}
+      {axes.map(zeroLayer)}
       <g className="pltly-marks">{marks}</g>
-      <AxisLayer axis={xaxis} />
-      <AxisLayer axis={yaxis} />
+      {axes.map(axis => <AxisLayer key={axis.id} axis={axis} opacity={axisOpacity(axis)} />)}
       {shapeLayer('above')}
       {scene.title && <MainTitle title={scene.title} />}
       {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}

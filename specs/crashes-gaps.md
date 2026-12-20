@@ -22,17 +22,18 @@ crashes is ready to move its charts onto the SVG backend one at a time, starting
 | Feature | Charts | Spec phase |
 |---|---|---|
 | ~~Bar text~~ **done 2026-12-19**: `text`, `texttemplate`, `textposition` (`inside`/`outside`/`auto`), `textfont` (incl. per-bar color arrays), `textangle`, `constraintext`, `cliponaxis` | 4 | Phase 1 |
-| ~~`layout.shapes`~~ **done 2026-12-19**: `line` and `rect`, `xref` / `yref` on the axes or `'paper'`, `layer` `'above'` / `'below'`, `opacity`, `line.dash` (`yref: 'y2'` comes with `yaxis2`) | 4 | Phase 2 |
+| ~~`layout.shapes`~~ **done 2026-12-19**: `line` and `rect`, `xref` / `yref` on the axes or `'paper'`, `layer` `'above'` / `'below'`, `opacity`, `line.dash` | 4 | Phase 2 |
 | ~~`<b>…</b>`~~ **done 2026-12-19**: in `hovertemplate`, bar `text`, and every other text (tick labels, titles, legend) | 4 | unscheduled; a bold `tspan` |
 | ~~`layout.annotations`~~ **done 2026-12-19**: text boxes as used here, plus `hovertext`, and lines to points with `arrowhead: 0` (hbt, `useRepelLabels`) | 3 | Phase 2 |
 | ~~`onClickAnnotation` / `onHoverAnnotation` / `onUnhoverAnnotation`~~ **done 2026-12-19**. On the plotly backend, a tap used to call `onClickAnnotation` twice, so a toggle closed again at once; also fixed | 2 | Phase 2 |
-| `layout.yaxis2` (`overlaying: 'y'`, `side: 'right'`, title, `~s`, `rangemode: 'tozero'`, automargin) + `trace.yaxis: 'y2'` | 2 | Phase 2 |
+| ~~`layout.yaxis2`~~ **done 2026-12-19**: `overlaying: 'y'`, either `side`, every attribute `yaxis` takes, + `trace.yaxis: 'y2'`, `yref: 'y2'` on shapes and annotations, hover and spikes, and `fadeInactiveAxis`. `overlaying` is required: a second axis beside or below the first throws | 2 | Phase 2 |
 | ~~`zorder`~~ **done 2026-12-19** (bar and scatter; painting and hover order) | 2 | Phase 2 |
 | A legend taller than the plot: `legend.maxheight` in px, drawn past the SVG's bottom (crashes' YTD legend, 26 entries, since `c783e0ad7f`; CSS `overflow: visible` on plotly's `.main-svg`); FBM's right legend may still need scrolling | 2 | unscheduled; today `svg/legend.ts` reports "legend needs scrolling" |
 | Unified hover box pinned to a fixed y (crashes rewrites plotly's `.hoverlayer` transform with a `MutationObserver` to do this) | 1 | unscheduled |
 | `bar.marker.pattern` (hatching for projected values) | 1 | not in `plotly-usage-inventory.md` |
 | `scatter.line.shape: 'hvh'` | 1 | slice-1 "not covered" |
-| `layout.xaxis.domain`, `yaxis.title.standoff`, `scatter.marker.opacity` | 1 each | crashes has substitutes for the first and last |
+| ~~`layout.xaxis.domain`, `yaxis.title.standoff`~~ **done 2026-12-19** (`domain` on `yaxis` too, `standoff` on every axis) | 1 each | |
+| `scatter.marker.opacity` | 1 | crashes has a substitute |
 | ~~`layout.revision`~~ **done 2026-12-19**: in `IGNORED`, like `datarevision` | 1 | trivial |
 
 ## 3. Corrections to `plotly-usage-inventory.md`'s crashes section

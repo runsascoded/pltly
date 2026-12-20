@@ -38,10 +38,17 @@ export interface TraceState {
   barWidth: number | null
 }
 export interface LegendItemState { name: string, opacity: number, symbolOpacity: number, bold: boolean }
+export interface AxisState {
+  range: [number, number]
+  labels: string[]
+  /** What `fadeInactiveAxis` dims (tick labels, gridlines, title; 1 where there are none). */
+  opacity: { labels: number, grid: number, title: number }
+}
 export interface InteractState {
   traces: TraceState[]
   legend: LegendItemState[]
-  y: { range: [number, number], labels: string[] }
+  y: AxisState
+  y2: AxisState | null
 }
 
 const opacityOf = (el: Element | null | undefined, attr = false) => parseFloat((attr ? el?.getAttribute('opacity') : (el as SVGElement | null)?.style.opacity) || '1')
@@ -72,8 +79,15 @@ function plotlyState(root: Element, n: number): InteractState {
     const text = tr.querySelector('.legendtext') as SVGTextElement
     return { name: text.textContent ?? '', opacity: opacityOf(tr), symbolOpacity: opacityOf(tr.querySelector('g.layers')), bold: !!text.style.fontWeight && text.style.fontWeight !== 'normal' && text.style.fontWeight !== '400' }
   })
-  const ya = gd._fullLayout.yaxis
-  return { traces, legend, y: { range: [ya._rl[0], ya._rl[1]], labels: (ya._vals as { text: string }[]).map(v => v.text) } }
+  const axis = (id: 'y' | 'y2'): AxisState => {
+    const ya = gd._fullLayout[id === 'y' ? 'yaxis' : 'yaxis2']
+    return {
+      range: [ya._rl[0], ya._rl[1]],
+      labels: (ya._vals as { text: string }[]).map(v => v.text),
+      opacity: { labels: opacityOf(root.querySelector(`g.${id}tick`)), grid: opacityOf(root.querySelector(`path.${id}grid`)), title: opacityOf(root.querySelector(`.g-${id}title`)) },
+    }
+  }
+  return { traces, legend, y: axis('y'), y2: gd._fullLayout.yaxis2 ? axis('y2') : null }
 }
 
 function svgState(root: Element, n: number): InteractState {
@@ -96,10 +110,18 @@ function svgState(root: Element, n: number): InteractState {
     const w = text.getAttribute('font-weight')
     return { name: text.textContent ?? '', opacity: opacityOf(it, true), symbolOpacity: opacityOf(it.querySelector('.pltly-legend-symbol'), true), bold: !!w && w !== 'normal' && w !== '400' }
   })
-  const yg = root.querySelector('g.pltly-yaxis')!
-  const [r0, r1] = yg.getAttribute('data-range')!.split(',').map(Number)
-  const labels = Array.from(yg.querySelectorAll(':scope > text')).map(t => Array.from(t.childNodes).map(c => c.textContent).join('<br>'))
-  return { traces, legend, y: { range: [r0, r1], labels } }
+  const axis = (id: 'y' | 'y2'): AxisState => {
+    const g = root.querySelector(`g.pltly-${id}axis`)!
+    const [r0, r1] = g.getAttribute('data-range')!.split(',').map(Number)
+    const labels = Array.from(g.querySelectorAll('text:not(.pltly-axis-title)')).map(t => Array.from(t.childNodes).map(c => c.textContent).join('<br>'))
+    const faded = opacityOf(g.querySelector('.pltly-axis-labels'), true)
+    return {
+      range: [r0, r1],
+      labels,
+      opacity: { labels: labels.length ? faded : 1, grid: opacityOf(root.querySelector(`.pltly-${id}grid`), true), title: g.querySelector('.pltly-axis-title') ? faded : 1 },
+    }
+  }
+  return { traces, legend, y: axis('y'), y2: root.querySelector('g.pltly-y2axis') ? axis('y2') : null }
 }
 
 window.interactDataJson = id => {

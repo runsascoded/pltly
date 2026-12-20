@@ -16,7 +16,7 @@ import { contrast, DEFAULT_LINE, opacity } from './color'
 import { loneLabel, type LoneLabel } from './hoverLabels'
 import type { MeasureText } from './legend'
 import type { PlotSize } from './margins'
-import type { AnnotationLayout, HoverLabel } from './schema'
+import type { AnnotationLayout, AxisId, HoverLabel, YAxisId } from './schema'
 import { paperPosition, type PositionRef, type ToCalc } from './shapes'
 import { textBox, type TextBox } from './text'
 
@@ -90,7 +90,6 @@ export const ANNOTATION_DEFAULTS = {
   borderwidth: 1,
   showarrow: true,
   xref: 'x',
-  yref: 'y',
   xanchor: 'auto',
   yanchor: 'auto',
   xshift: 0,
@@ -98,15 +97,16 @@ export const ANNOTATION_DEFAULTS = {
 } as const
 
 export function resolveAnnotations(annotations: readonly AnnotationLayout[], opts: {
-  toCalc: { x: ToCalc, y: ToCalc }
+  toCalc: Record<AxisId, ToCalc>
+  dfltYRef: YAxisId
   font: Font
   dfltLineColor: string
   measure: MeasureText
 }): ResolvedAnnotation[] {
-  const { toCalc, font: layoutFont, dfltLineColor, measure } = opts
+  const { toCalc, dfltYRef, font: layoutFont, dfltLineColor, measure } = opts
   return annotations.flatMap((input, i) => {
     if (input.visible === false) return []
-    const a = { ...ANNOTATION_DEFAULTS, ...input }
+    const a = { ...ANNOTATION_DEFAULTS, yref: dfltYRef, ...input }
     const font = { ...layoutFont, ...a.font }
     // plotly's default text with a line is a space (a small, blank box)
     const text = input.text ?? (a.showarrow ? ' ' : '')
@@ -117,16 +117,17 @@ export function resolveAnnotations(annotations: readonly AnnotationLayout[], opt
     const place = (letter: Letter): Placement | null => {
       const isX = letter === 'x'
       const ref = isX ? a.xref : a.yref
-      if (ref !== letter && ref !== 'paper') return null
-      const v = (ref === 'paper' ? paperPosition : toCalc[letter])(isX ? a.x : a.y)
+      if (ref !== 'paper' && ref.charAt(0) !== letter) return null
+      const convert = ref === 'paper' ? paperPosition : toCalc[ref]
+      const v = convert(isX ? a.x : a.y)
       if (v === undefined) return null
       const size = round((isX ? box.width : box.height) + edge)
       const fraction = arrow || ref !== 'paper' ? 0.5 : isX ? v : 1 - v
       let tail: Placement['tail'] = null
       if (arrow) {
-        const onAxis = ref === letter && (isX ? a.axref : a.ayref) === letter
+        const onAxis = ref !== 'paper' && (isX ? a.axref : a.ayref) === ref
         const end = isX ? a.ax : a.ay
-        const t = onAxis ? toCalc[letter](end) : Number(end ?? (isX ? -10 : -30))
+        const t = onAxis ? convert(end) : Number(end ?? (isX ? -10 : -30))
         if (t === undefined || !isFinite(t)) return null
         tail = { ref: onAxis ? 'axis' : 'pixel', v: t }
       }
@@ -166,9 +167,10 @@ export function resolveAnnotations(annotations: readonly AnnotationLayout[], opt
   })
 }
 
-/** What the annotations on axis `letter` add to its autorange: their text boxes and line ends. */
-export function annotationExtremes(annotations: readonly ResolvedAnnotation[], letter: Letter, kind: AxisKind): Extremes[] {
-  return annotations.filter(a => a[letter].ref === letter).map(a => {
+/** What the annotations on axis `id` add to its autorange: their text boxes and line ends. */
+export function annotationExtremes(annotations: readonly ResolvedAnnotation[], id: AxisId, kind: AxisKind): Extremes[] {
+  const letter = id === 'x' ? 'x' : 'y'
+  return annotations.filter(a => a[letter].ref === id).map(a => {
     const { v, shift, size, textShift, tail } = a[letter]
     /** Pads for a point whose mark spans `half` px each way around `offset` px from it. */
     const pads = (spans: { offset: number, half: number }[]) => {
@@ -223,7 +225,7 @@ export interface DrawnAxis { abs: (v: number) => number, range: readonly [number
 const clamp = (v: number, lo: number, hi: number) => max(lo, min(hi, v))
 
 export function layoutAnnotations(annotations: readonly ResolvedAnnotation[], opts: {
-  axes: { x: DrawnAxis, y: DrawnAxis }
+  axes: Record<AxisId, DrawnAxis>
   gs: PlotSize
   size: { width: number, height: number }
   hoverlabel: HoverLabel | undefined
@@ -242,7 +244,7 @@ export function layoutAnnotations(annotations: readonly ResolvedAnnotation[], op
     const base = p.ref !== 'paper' ? axes[p.ref].abs(p.v) : letter === 'x' ? gs.l + gs.w * p.v : gs.t + gs.h * (1 - p.v)
     if (!p.tail) return { head: base, tail: base, text: base + p.textShift + p.shift }
     const head = p.ref === 'paper' ? clamp(base, 1, paperLength - 1) : base
-    let tail = p.tail.ref === 'axis' ? axes[letter].abs(p.tail.v) : base + p.tail.v
+    let tail = p.tail.ref === 'axis' && p.ref !== 'paper' ? axes[p.ref].abs(p.tail.v) : base + p.tail.v
     let text = tail + p.textShift
     if (p.tail.ref === 'pixel') {
       // plotly keeps a pixel-placed text at least partly on the paper
