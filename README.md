@@ -325,6 +325,25 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 | `useMultiSeriesAggregation(options)` | Multi-series with shared window |
 | `AggregationControl` | UI component for window/density/smoothing selection |
 
+### `pltly/svg`
+
+The SVG backend (experimental): `<Plot backend="svg">`, or `SvgPlot` on its own, draws bar and line charts from the same `data` and `layout`, without plotly. It also draws them where there's no browser, e.g. a link preview in a Worker:
+
+```ts
+import { fontMeasureText, layoutScene } from 'pltly/svg'
+import { sceneToSvg } from 'pltly/svg/static'  // needs `react-dom`
+
+const measureText = fontMeasureText([
+  { family: 'Inter', weight: 400, data: regularTtf },  // ArrayBuffer | Uint8Array, TTF or OTF
+  { family: 'Inter', weight: 600, data: semiboldTtf },
+])
+const scene = layoutScene(data, { ...layout, font: { family: 'Inter' } }, {
+  width: 800, height: 420, measureText,
+  themeColors: { paper: '#111', plot: '#111', text: '#ddd', grid: '#333' },  // where the layout sets none; `{}` for plotly's
+})
+const svg = sceneToSvg(scene)  // for a file, or a rasterizer like resvg with the same fonts
+```
+
 ### `pltly/core`
 
 Framework-agnostic: aggregation algorithms, and the options and formatting behind plot controls. No DOM or plotly, so a Worker can import it.

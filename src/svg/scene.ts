@@ -58,7 +58,8 @@ export const DEFAULT_MARGIN = { l: 80, r: 80, t: 100, b: 80 }
 
 /**
  * Theme hooks: colors the layout doesn't set explicitly render as `var(--pltly-*, <plotly default>)`,
- * so CSS can re-theme them (light/dark) without a relayout. Explicit layout colors win.
+ * so CSS can re-theme them (light/dark) without a relayout. Explicit layout colors win. Where there's no CSS, see
+ * `LayoutSceneOpts`' `themeColors`.
  */
 export const THEME_VARS = {
   paper: '--pltly-paper-bg',
@@ -69,7 +70,11 @@ export const THEME_VARS = {
   zeroline: '--pltly-zeroline',
 } as const
 
-const themed = (name: keyof typeof THEME_VARS, fallback: string) => `var(${THEME_VARS[name]}, ${fallback})`
+/** Colors for what the layout leaves unset, by `THEME_VARS`' names. */
+export type ThemeColors = Partial<Record<keyof typeof THEME_VARS, string>>
+
+/** An unset color: `THEME_VARS`' hook for it, or with `ThemeColors`, the one there (else `fallback`, plotly's). */
+type Themed = (name: keyof typeof THEME_VARS, fallback: string) => string
 
 export interface Segment { x1: number, y1: number, x2: number, y2: number }
 
@@ -211,6 +216,9 @@ export interface LayoutSceneOpts {
   /** Text measurement for legend layout (default: canvas `measureText` in a browser). Injected so
    *  `layoutScene` stays pure; tests pass a deterministic stub. */
   measureText?: MeasureText
+  /** Colors the layout leaves unset come from here, else plotly's defaults, instead of the CSS hooks (`THEME_VARS`).
+   *  For drawing where there's no CSS, e.g. `{ paper: '#111', plot: '#111', text: '#ddd' }`, or `{}`. */
+  themeColors?: ThemeColors
 }
 
 // ---------------------------------------------------------------------------
@@ -429,6 +437,8 @@ function resolveAxis(
   font: { family: string, size: number, color: string },
   bgColor: string | null,
   showGridDflt: boolean,
+  themed: Themed,
+  themeColors: ThemeColors | undefined,
 ): ResolvedAxis {
   const letter = id === 'x' ? 'x' : 'y'
   // plotly: axis_defaults.ts — `color` defaults '#444'; font color falls back to layout font unless
@@ -442,7 +452,7 @@ function resolveAxis(
   const gridColorIn = given(input.gridcolor)
   const gridWidthIn = given(input.gridwidth)
   const showgrid = input.showgrid ?? (showGridDflt || !!gridColorIn || !!gridWidthIn)
-  let gridcolor = gridColorIn
+  let gridcolor = gridColorIn ?? (input.color === undefined ? themeColors?.grid : undefined)
   if (gridcolor === undefined) {
     const c = parseColor(color)
     if (bgColor === null || !c) {
@@ -452,7 +462,7 @@ function resolveAxis(
       gridcolor = toRgbString(mix(c, parseColor(bgColor)!, LIGHT_FRACTION))
     }
     // default grid color is themeable; an explicit axis `color` / background makes it concrete
-    if (input.color === undefined && bgColor === 'rgb(255, 255, 255)') gridcolor = themed('grid', gridcolor)
+    if (!themeColors && input.color === undefined && bgColor === 'rgb(255, 255, 255)') gridcolor = themed('grid', gridcolor)
   }
   const zeroColorIn = given(input.zerolinecolor)
   const zeroWidthIn = given(input.zerolinewidth)
@@ -548,6 +558,8 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     : (attr, detail) => warn(`pltly/svg: ignoring unsupported ${attr}${detail ? ` (${detail})` : ''}`)
   validate(data, layout, report)
 
+  const { themeColors } = opts
+  const themed: Themed = (name, fallback) => themeColors ? themeColors[name] ?? fallback : `var(${THEME_VARS[name]}, ${fallback})`
   const font = {
     family: layout.font?.family ?? DEFAULT_FONT.family,
     size: layout.font?.size ?? DEFAULT_FONT.size,
@@ -610,14 +622,14 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   }
 
   // Axis defaults (plotly: cartesian/layout_defaults.ts)
-  const paperRgba = parseColor(paperIn ?? BACKGROUND)
-  const plotRgba = parseColor(plotIn ?? BACKGROUND)
+  const paperRgba = parseColor(paperIn ?? themeColors?.paper ?? BACKGROUND)
+  const plotRgba = parseColor(plotIn ?? themeColors?.plot ?? BACKGROUND)
   const bgColor = paperRgba && plotRgba ? toRgbString(combine(plotRgba, paperRgba)) : null
   const noGrid = byAxis(() => false)
   for (const t of resolved) {
     if (t.kind === 'bar') noGrid[t.orientation === 'h' ? t.yaxis : 'x'] = true
   }
-  const axes = byAxis(id => resolveAxis(id, layout[AXIS_KEY[id]] ?? {}, converters[id].type, converters[id].categories, font, bgColor, !noGrid[id]))
+  const axes = byAxis(id => resolveAxis(id, layout[AXIS_KEY[id]] ?? {}, converters[id].type, converters[id].categories, font, bgColor, !noGrid[id], themed, themeColors))
   const xa = axes.x
 
   // Calc: per-trace extremes + bar geometry (data units)

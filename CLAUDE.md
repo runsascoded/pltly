@@ -52,6 +52,7 @@ src/
 │   ├── date-ticks.ts    # Two-line date tick formatting
 │   ├── fit-ticks.ts     # fitTicks, yearTicks, hourTicks: as many labels as fit
 │   ├── series-traces.ts # seriesTraces: stack / group / lines, counts / %, value labels
+│   ├── label-fit.ts     # Where value labels fit: across / along a bar, or above those that stand clear
 │   ├── legend-below.ts  # legendBelow: fixed distance under the axis, and its margin
 │   ├── colorscale.ts    # Built-in colorscales + sampling utilities
 │   └── index.ts
@@ -85,6 +86,9 @@ src/
 │   ├── text.ts          # `<br>` / `<b>` line runs, text boxes, `%{…}` templates
 │   ├── TextLines.tsx    # Renders `text.ts` lines (bold runs) inside a `<text>`
 │   ├── measure.ts       # Canvas text measurement (injected into layoutScene)
+│   ├── fontMeasure.ts   # fontMeasureText: the same from TTF / OTF files, outside a browser
+│   ├── sfnt.ts          # Reads a font file's glyph widths, kerning, ascent / descent
+│   ├── static.ts        # `pltly/svg/static`: sceneToSvg, a Scene as an SVG document (react-dom/server)
 │   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / y / y2 axes, categories, automargin passes, title)
 │   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
@@ -111,6 +115,8 @@ import { fadeTargets, useOutsideDismiss } from 'pltly/interaction'
 ```bash
 pnpm install
 pnpm build
-pnpm check-dist  # after a build: every entry point loads in plain Node
+pnpm check-dist  # after a build: every entry point loads in plain Node, and no tests were built
+pnpm typecheck   # tests too (the build leaves them out)
+scripts/test-fonts.py <dir with Inter-{400,600}.ttf>  # rebuild `src/svg/fixtures`
 pnpm test
 ```

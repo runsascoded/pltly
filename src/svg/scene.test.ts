@@ -2,15 +2,15 @@ import { describe, it, expect } from 'vitest'
 import { concatExtremes, findExtremes, getAutoRange } from './autorange'
 import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
 import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color'
-import { layoutScene, marksInOrder, type Scene } from './scene'
+import { layoutScene, marksInOrder, type LayoutSceneOpts, type Scene } from './scene'
 import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type LineShape, type ShapeLayout, type Trace } from './schema'
 import type { MeasureText } from './legend'
 
 const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
 /** Deterministic text measurement: 6px per char, ascent 10, descent 3. */
 const measureText: MeasureText = (text, font) => ({ width: text.length * 6, height: font.size, ascent: 10, descent: 3 })
-const scene = (data: Trace[], layout: Layout = {}): Scene =>
-  layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300, measureText })
+const scene = (data: Trace[], layout: Layout = {}, opts: Partial<LayoutSceneOpts> = {}): Scene =>
+  layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300, measureText, ...opts })
 
 describe('findExtremes / getAutoRange (multi-extent autorange)', () => {
   it('keeps only non-superseded extremes', () => {
@@ -168,6 +168,20 @@ describe('layoutScene', () => {
     ])
     const explicit = scene([{ type: 'scatter', mode: 'lines', x: [0, 1], y: [0, 1] }], { paper_bgcolor: '#111', yaxis: { gridcolor: '#333' }, font: { color: '#ddd' } })
     expect([explicit.paperBg, explicit.yaxis.grid!.color, explicit.yaxis.font!.color]).toEqual(['#111', '#333', '#ddd'])
+  })
+
+  it('`themeColors` fill in unset colors, else plotly\'s defaults, instead of CSS hooks', () => {
+    const colors = (themeColors: LayoutSceneOpts['themeColors'], layout: Layout = {}) => {
+      const s = scene([{ type: 'scatter', mode: 'lines', x: [-1, 1], y: [0, 1] }], { yaxis: { showline: true, ticks: 'outside' }, ...layout }, { themeColors })
+      return [s.paperBg, s.plotBg, s.font.color, s.yaxis.font!.color, s.yaxis.grid!.color, s.yaxis.line!.color, s.yaxis.tickMarks!.color, s.xaxis.zeroline!.color]
+    }
+    expect(colors({})).toEqual(['#fff', '#fff', '#444', '#444', 'rgb(238, 238, 238)', '#444', '#444', '#444'])
+    expect(colors({ paper: '#111', plot: '#222', text: '#ddd', grid: '#333', line: '#555', zeroline: '#666' }))
+      .toEqual(['#111', '#222', '#ddd', '#ddd', '#333', '#555', '#555', '#666'])
+    // like plotly's, the default grid is the axis color, faint over the background
+    expect(colors({ paper: '#111', plot: '#222' })[4]).toBe(scene([{ type: 'scatter', y: [0, 1] }], { paper_bgcolor: '#111', plot_bgcolor: '#222' }).yaxis.grid!.color)
+    expect(colors({ paper: '#111', text: '#ddd', grid: '#333' }, { paper_bgcolor: '#eee', font: { color: 'red' }, yaxis: { gridcolor: 'blue', showline: true, ticks: 'outside' } }))
+      .toEqual(['#eee', '#fff', 'red', 'red', 'blue', '#444', '#444', '#444'])
   })
 })
 

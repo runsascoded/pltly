@@ -13,6 +13,7 @@ image: node:22
 ci:
   extends: .pnpm_setup
   script:
+    - pnpm typecheck
     - pnpm build
     - pnpm check-dist
     - pnpm test run

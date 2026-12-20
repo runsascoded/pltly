@@ -33,13 +33,17 @@
     "./svg": {
       "import": "./dist/svg/index.js",
       "types": "./dist/svg/index.d.ts"
+    },
+    "./svg/static": {
+      "import": "./dist/svg/static.js",
+      "types": "./dist/svg/static.d.ts"
     }
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "tsc && node scripts/esm-extensions.mjs",
+    "build": "tsc -p tsconfig.build.json && node scripts/esm-extensions.mjs",
     "check-dist": "node scripts/check-dist.mjs",
     "clean": "rm -rf node_modules/.vite dist",
     "test": "vitest",
@@ -47,11 +51,18 @@
     "demo:build": "pnpm -C demo build",
     "e2e": "playwright test",
     "e2e:install": "playwright install chromium",
+    "typecheck": "tsc --noEmit",
     "prepublishOnly": "pnpm run clean && pnpm run build"
   },
   "peerDependencies": {
     "plotly.js": ">=2",
-    "react": ">=17"
+    "react": ">=17",
+    "react-dom": ">=17"
+  },
+  "peerDependenciesMeta": {
+    "react-dom": {
+      "optional": true
+    }
   },
   "dependencies": {
     "d3-format": "^3.1.2",
@@ -59,6 +70,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",
+    "@resvg/resvg-js": "2.6.2",
     "@types/d3-array": "^3.2.2",
     "@types/d3-format": "^3.0.4",
     "@types/d3-time": "^3.0.4",

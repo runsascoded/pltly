@@ -1,0 +1,1 @@
+Test fonts, built by [`scripts/test-fonts.py`](../../../scripts/test-fonts.py). `Inter-400.ttf` and `Inter-600.ttf` are Latin subsets of Inter, by Rasmus Andersson, under the [SIL Open Font License 1.1](https://openfontlicense.org).
