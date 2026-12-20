@@ -20,7 +20,7 @@ import { fadeColor } from '../plotly/fade'
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch'
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider'
 import { useAnnotationEvents } from './useAnnotationEvents'
-import { fadeTargets, flattenStyle, soloVisibility, type StyleFn, type StyleOverride } from '../interaction/fade'
+import { fadeTargets, flattenStyle, soloEmptiedYAxes, soloVisibility, type StyleFn, type StyleOverride } from '../interaction/fade'
 
 /** CSS that prevents unwanted mobile touch behaviors on the plot container */
 const TOUCH_SAFE_STYLE: CSSProperties = {
@@ -46,6 +46,9 @@ function ownTrace<T>(value: T): T {
   for (const [k, v] of Object.entries(value)) out[k] = ownTrace(v)
   return out
 }
+
+/** Layout key of a y axis id: `'y2'` → `'yaxis2'`. */
+const yAxisName = (id: string) => `yaxis${id.slice(1)}`
 
 function readDotPath(obj: any, path: string): any {
   let cur = obj
@@ -402,7 +405,11 @@ export function PlotlyPlot({
   // Gating the dep on `'hide'` keeps the atomic 'hide'-mode update path
   // (single `Plotly.react` carries visibility + autorange together) while
   // making 'fade' mode's mergedLayout referentially stable across hovers.
-  const hideActiveTrace = soloMode === 'hide' ? activeTrace : null
+  const hideActiveTrace = soloMode === 'hide' && !highlight ? activeTrace : null
+  // Y axes that soloing leaves empty, joined (a string, so a new `data` array alone doesn't rebuild
+  // `mergedLayout`), and the ranges they had before it.
+  const emptiedYAxes = useMemo(() => soloEmptiedYAxes(data as any[], hideActiveTrace).join(), [data, hideActiveTrace])
+  const unsoloedRangesRef = useRef<Record<string, [number, number]>>({})
   const mergedLayout = useMemo<Partial<Layout>>(() => {
     // Layer order: theme → mobile-safe → user.
     const themed = disableTheme ? {} : themedLayout(theme)
@@ -416,11 +423,15 @@ export function PlotlyPlot({
     // be dispatched as a separate `Plotly.relayout({yaxis.autorange:true})`
     // by `applyFadeSolo` — folding it here keeps it atomic with the
     // visibility change in the single `Plotly.react` dispatch.
-    if (!highlight && hideActiveTrace) {
+    if (hideActiveTrace) {
       merged.yaxis = { ...(merged.yaxis ?? {}), autorange: true, range: undefined }
+      for (const id of emptiedYAxes.split(',')) {
+        const range = unsoloedRangesRef.current[id]
+        if (range) merged[yAxisName(id)] = { ...merged[yAxisName(id)], autorange: false, range }
+      }
     }
     return merged
-  }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, highlight])
+  }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes])
 
   const mergedConfig = useMemo<Partial<Config>>(() => {
     const base: Partial<Config> = { responsive: true, displayModeBar: false }
@@ -587,7 +598,7 @@ export function PlotlyPlot({
     // first, and the widened range got pinned and stuck after un-hover
     // (e2e/fade-restyle-side-effects). Axes already pinned need nothing.
     const layoutUpdate: any = {}
-    for (const ax of ['xaxis', 'yaxis'] as const) {
+    for (const ax of ['xaxis', 'yaxis', 'yaxis2'] as const) {
       const fax = plotDiv._fullLayout?.[ax]
       if (fax?.range && fax.autorange !== false) {
         layoutUpdate[`${ax}.range`] = fax.range.slice()
@@ -719,6 +730,13 @@ export function PlotlyPlot({
     if (!disableHoverDismiss) hoverDismiss()
     if (brushOpt) brushSetup()
     if (onTraceReorder) dragReorderHandlers.onUpdate()
+    if (soloMode === 'hide' && !activeTrace) {
+      const fullLayout = (plotDivRef.current as any)?._fullLayout
+      for (const id of new Set(data.map(t => (t as any).yaxis ?? 'y'))) {
+        const range = fullLayout?.[yAxisName(id)]?.range
+        if (range) unsoloedRangesRef.current[id] = range.slice()
+      }
+    }
     raiseActiveTrace()
     applyLegendBold()
     applyAxisFade()

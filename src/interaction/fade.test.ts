@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { applyStyle, fadeTargets, flattenStyle, soloVisibility, traceActivity, type FadeTrace } from './fade'
+import { applyStyle, fadeTargets, flattenStyle, soloEmptiedYAxes, soloVisibility, traceActivity, type FadeTrace } from './fade'
 
 const line = (name: string, color: string, extra: Partial<FadeTrace> = {}): FadeTrace => ({ name, line: { color }, ...extra })
 const FADED = { opacity: 0.3 }
@@ -82,6 +82,13 @@ describe('soloVisibility / flattenStyle / applyStyle', () => {
     const traces = [line('A', '#1'), line('B', '#2'), line('s', '#3', { showlegend: false })]
     expect(soloVisibility(traces, null)).toBe(traces)
     expect(soloVisibility(traces, 'B').map(t => (t as { visible?: unknown }).visible)).toEqual(['legendonly', true, undefined])
+  })
+
+  it('names the y axes that solo empties', () => {
+    const traces = [line('A', '#1'), line('B', '#2', { yaxis: 'y2' }), line('C', '#3', { yaxis: 'y3', visible: 'legendonly' })]
+    expect(['A', 'B', 'C', null].map(active => soloEmptiedYAxes(traces, active))).toEqual([['y2'], ['y'], ['y', 'y2'], []])
+    // a trace without a legend entry stays
+    expect(soloEmptiedYAxes([...traces, line('s', '#4', { showlegend: false })], 'B')).toEqual([])
   })
 
   it('flattens nested styles to dot-paths, keeping arrays as leaves', () => {
