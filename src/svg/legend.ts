@@ -20,6 +20,7 @@
  */
 import { dashStyle } from './dash'
 import type { MarginPush, PlotSize } from './margins'
+import { patternScene, type PatternLayout, type PatternScene } from './pattern'
 import type { Layout, LegendLayout, Trace } from './schema'
 import { LINE_SPACING, measureLine, splitLines } from './text'
 
@@ -60,7 +61,9 @@ export interface LegendTraceInput {
   dash: string
   markerColor: string
   markerSize: number
+  markerOpacity: number
   barColor: string
+  barPattern: PatternScene | null
   barLineColor: string
   barLineWidth: number
 }
@@ -81,8 +84,8 @@ export interface LegendItemScene {
   /** Text anchor point (`text-anchor: start`), absolute. */
   text: { x: number, y: number, lines: string[] }
   line: { x1: number, x2: number, y: number, color: string, width: number, dasharray: string } | null
-  marker: { x: number, y: number, r: number, color: string } | null
-  bar: { x: number, y: number, width: number, height: number, fill: string, stroke: string | null, strokeWidth: number } | null
+  marker: { x: number, y: number, r: number, color: string, opacity: number } | null
+  bar: { x: number, y: number, width: number, height: number, fill: string, pattern: PatternScene | null, stroke: string | null, strokeWidth: number } | null
   /** Hover/click target (plotly's `legendtoggle` rect), absolute. */
   hit: { x: number, y: number, width: number, height: number }
 }
@@ -440,7 +443,7 @@ export function layoutLegend(
 /**
  * A legend item's symbol, at item origin `(ox, oy)` (the row's left edge, vertical center).
  * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), marker at `(itemwidth + textgap) / 2`
- * (size clamped to 2–16), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides
+ * (size clamped to 2–16, opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides
  * the bar fill (unified hover uses the hovered bar's color).
  */
 export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'line' | 'marker' | 'bar'> {
@@ -452,10 +455,10 @@ export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barCol
       ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: oy, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
       : null,
     marker: t.kind === 'scatter' && t.hasMarkers
-      ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor }
+      ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor, opacity: max(t.markerOpacity, 0.2) }
       : null,
     bar: t.kind === 'bar'
-      ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: barColor ?? t.barColor, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
+      ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: barColor ?? t.barColor, pattern: t.barPattern && { ...t.barPattern, x: ox + centerX, y: oy }, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
       : null,
   }
 }
@@ -464,7 +467,7 @@ export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barCol
 export function legendInput(
   t: Trace,
   index: number,
-  r: { kind: 'scatter' | 'bar', hasLines?: boolean, hasMarkers?: boolean, lineColor?: string, lineWidth?: number, dash?: string, markerColor?: string, markerSize?: number, color?: string | string[], barLineColor?: string, barLineWidth?: number },
+  r: { kind: 'scatter' | 'bar', hasLines?: boolean, hasMarkers?: boolean, lineColor?: string, lineWidth?: number, dash?: string, markerColor?: string, markerSize?: number, markerOpacity?: number, color?: string | string[], pattern?: PatternLayout, barLineColor?: string, barLineWidth?: number },
 ): LegendTraceInput | null {
   if (t.visible === false) return null
   const firstColor = (c: string | string[] | undefined) => (Array.isArray(c) ? c[0] : c) ?? ''
@@ -484,7 +487,9 @@ export function legendInput(
     dash: r.dash ?? 'solid',
     markerColor: r.markerColor ?? '',
     markerSize: r.markerSize ?? 6,
+    markerOpacity: r.markerOpacity ?? 1,
     barColor: firstColor(r.color),
+    barPattern: patternScene(r.pattern, 0, r.color ?? '', { x: 0, y: 0 }, { legend: true }),
     barLineColor: r.barLineColor ?? '',
     barLineWidth: r.barLineWidth ?? 0,
   }

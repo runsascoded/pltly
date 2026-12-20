@@ -89,7 +89,7 @@ window.svgCompare = (name: string) => {
   if (!cfg) throw new Error(`no config ${name}`)
   const gd = document.getElementById(`plotly-${slug(name)}`)
   const scene = layoutScene(cfg.data, cfg.layout, { width: cfg.layout.width!, height: cfg.layout.height! })
-  return { ours: fromScene(scene), plotly: fromPlotly(gd) }
+  return { ours: fromScene(scene, cfg.data), plotly: fromPlotly(gd) }
 }
 
 window.svgDomCounts = (name: string) => {
@@ -100,12 +100,13 @@ window.svgDomCounts = (name: string) => {
   return {
     ours: {
       rects: q('.pltly-bars rect'),
+      patterns: Array.from(root.querySelectorAll('.pltly-bars rect')).filter(r => document.getElementById(/^url\(#(.+)\)$/.exec(r.getAttribute('fill')!)?.[1] ?? '')).length,
       barTexts: q('.pltly-bars > text'),
       polylines: q('.pltly-scatter polyline'),
       circles: q('.pltly-scatter circle'),
       labels: q('.pltly-xaxis text, .pltly-yaxis text, .pltly-y2axis text'),
       legendItems: q('.pltly-legend-item'),
-      legendSymbols: q('.pltly-legend-symbol > *'),
+      legendSymbols: q('.pltly-legend-symbol > :not(defs)'),
       title: q('.pltly-title'),
       shapes: ['below', 'above'].map(l => q(`.pltly-shapes-${l} > path`)),
       annotations: q('.pltly-annotation'),
@@ -114,6 +115,7 @@ window.svgDomCounts = (name: string) => {
     },
     scene: {
       rects: scene.bars.reduce((n, b) => n + b.rects.length, 0),
+      patterns: scene.bars.reduce((n, b) => n + b.rects.filter(r => r.pattern).length, 0),
       barTexts: scene.bars.reduce((n, b) => n + b.texts.length, 0),
       polylines: scene.scatters.reduce((n, s) => n + (s.line?.segments.length ?? 0), 0),
       circles: scene.scatters.reduce((n, s) => n + (s.markers?.points.length ?? 0), 0),

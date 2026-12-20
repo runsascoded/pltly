@@ -94,14 +94,14 @@ describe('layoutScene legend', () => {
 
   it('draws marker, line+marker and bar symbols with plotly bounds', () => {
     const s = scene([
-      { type: 'scatter', mode: 'markers', name: 'm', x: [1], y: [1], marker: { size: 30, color: '#f00' } },
+      { type: 'scatter', mode: 'markers', name: 'm', x: [1], y: [1], marker: { size: 30, color: '#f00', opacity: 0.1 } },
       { type: 'scatter', mode: 'lines+markers', name: 'lm', x: [1], y: [1], line: { width: 14, dash: 'dot' } },
       { type: 'bar', name: 'b', x: [1], y: [1], marker: { color: ['#0f0', '#00f'], line: { width: 7, color: '#000' } } },
     ], { margin })
     const [m, lm, b] = s.legend!.items
-    expect([m.line, { ...m.marker, x: m.marker!.x - m.x, y: m.marker!.y - m.y }]).toEqual([null, { x: 20, y: 0, r: 8, color: '#f00' }])
-    expect([lm.line!.width, lm.line!.dasharray, lm.marker!.r]).toEqual([10, '10px,10px', 3])
-    expect({ ...b.bar!, x: b.bar!.x - b.x, y: b.bar!.y - b.y }).toEqual({ x: 14, y: -6, width: 12, height: 12, fill: '#0f0', stroke: '#000', strokeWidth: 5 })
+    expect([m.line, { ...m.marker, x: m.marker!.x - m.x, y: m.marker!.y - m.y }]).toEqual([null, { x: 20, y: 0, r: 8, color: '#f00', opacity: 0.2 }])
+    expect([lm.line!.width, lm.line!.dasharray, lm.marker!.r, lm.marker!.opacity]).toEqual([10, '10px,10px', 3, 1])
+    expect({ ...b.bar!, x: b.bar!.x - b.x, y: b.bar!.y - b.y }).toEqual({ x: 14, y: -6, width: 12, height: 12, fill: '#0f0', pattern: null, stroke: '#000', strokeWidth: 5 })
   })
 
   it('names unnamed traces `trace <i>`', () => {

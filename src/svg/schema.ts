@@ -4,7 +4,7 @@
  * Inputs are the `data` / `layout` objects consumers already build for plotly (see
  * `specs/svg-backend.md` "API / migration posture"). Every attribute path the renderer understands is
  * listed explicitly below; anything else throws `UnsupportedFeatureError` naming the attribute (e.g.
- * `bar.marker.pattern`), so each chart's migration surfaces its own gaps. `strict: false` downgrades
+ * `scatter.fill`), so each chart's migration surfaces its own gaps. `strict: false` downgrades
  * those to `console.warn` (the attribute is then ignored).
  *
  * Attributes marked `IGNORED` are accepted but have no effect (legend bookkeeping, interaction
@@ -15,6 +15,7 @@
  */
 import type { AxisValue, ExponentFormat, TickMode } from './ticks'
 import type { RangeMode } from './autorange'
+import type { PatternLayout } from './pattern'
 
 export class UnsupportedFeatureError extends Error {
   constructor(readonly attribute: string, detail?: string) {
@@ -27,6 +28,9 @@ export type Datum = number | string | Date | null | undefined
 /** A position on an axis. On date axes, `Date`s and epoch ms are read as local time, as in plotly. */
 export type AxisInput = AxisValue | Date
 export type Visible = boolean | 'legendonly'
+/** Steps between points: `'hv'` goes across, then up; `'hvh'` across, up halfway, across. */
+export type LineShape = 'linear' | 'hv' | 'vh' | 'hvh' | 'vhv'
+
 export type Dash = 'solid' | 'dot' | 'dash' | 'longdash' | 'dashdot' | 'longdashdot'
 
 export interface HoverLabel {
@@ -68,8 +72,8 @@ export interface ScatterTrace extends TraceBase {
   type?: 'scatter'
   /** Default like plotly: `'lines+markers'` below 20 points, else `'lines'`. */
   mode?: 'lines' | 'markers' | 'lines+markers' | 'none'
-  line?: { color?: string, width?: number, dash?: Dash }
-  marker?: { color?: string, size?: number }
+  line?: { color?: string, width?: number, dash?: Dash, shape?: LineShape }
+  marker?: { color?: string, size?: number, opacity?: number }
   connectgaps?: boolean
   /** Hover text only (no `text` mode). */
   text?: Datum | Datum[]
@@ -81,7 +85,7 @@ export interface BarTrace extends TraceBase {
   /** Bar width in position-axis data units (ms on date axes). */
   width?: number | number[]
   offset?: number | number[]
-  marker?: { color?: string | string[], line?: { color?: string, width?: number } }
+  marker?: { color?: string | string[], line?: { color?: string, width?: number }, pattern?: PatternLayout }
   /** Bar labels (also shown on hover, as in plotly). `<br>` and `<b>` markup. */
   text?: Datum | Datum[]
   /** Label template, over `text`: `%{y:.2s}`, `%{x}`, `%{text}`, `%{customdata[0]}`, `%{value}`, `%{label}`. */
@@ -285,6 +289,8 @@ export interface Layout {
   font?: { family?: string, size?: number, color?: string }
   colorway?: string[]
   barmode?: 'group' | 'stack' | 'overlay' | 'relative'
+  /** Scale the bars at each position to add up to 1 or 100 (not with `barmode: 'overlay'`). */
+  barnorm?: '' | 'fraction' | 'percent'
   bargap?: number
   bargroupgap?: number
   showlegend?: boolean
@@ -322,6 +328,7 @@ const HOVER_TAGS = /<(\/?)([a-z]+)[^>]*>/gi
 const isHovertemplate = (v: unknown) => isString(v) && [...(v as string).matchAll(HOVER_TAGS)].every(m => /^(br|b|extra)$/i.test(m[2]))
 const isHoverText = (v: unknown) => (isScalar(v) && (typeof v !== 'string' || isPlainHoverText(v))) || (Array.isArray(v) && v.every(x => isScalar(x) && (typeof x !== 'string' || isPlainHoverText(x))))
 const isPlainHoverText = (v: string) => [...v.matchAll(HOVER_TAGS)].every(m => /^(br|b)$/i.test(m[2]))
+const oneOrEach = (check: (v: unknown) => boolean) => (v: unknown) => Array.isArray(v) ? v.every(check) : check(v)
 const isFraction = (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1
 const isSpikemode = (v: unknown) => isString(v) && (v as string).split('+').every(f => ['toaxis', 'across', 'marker'].includes(f))
 const DASHES = ['solid', 'dot', 'dash', 'longdash', 'dashdot', 'longdashdot']
@@ -342,7 +349,7 @@ const TRACE_COMMON: SpecNode = {
   showlegend: [true, false],
   legendgroup: isString,
   legendrank: isNumber,
-  opacity: (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1,
+  opacity: isFraction,
   hoverinfo: isHoverinfo,
   hovertemplate: isHovertemplate,
   hovertext: isHoverText,
@@ -361,8 +368,8 @@ export const SCATTER_SPEC: SpecNode = {
   ...TRACE_COMMON,
   type: ['scatter'],
   mode: ['lines', 'markers', 'lines+markers', 'none'],
-  line: { color: isString, width: isNonNegNumber, dash: DASHES },
-  marker: { color: isString, size: isNonNegNumber },
+  line: { color: isString, width: isNonNegNumber, dash: DASHES, shape: ['linear', 'hv', 'vh', 'hvh', 'vhv'] },
+  marker: { color: isString, size: isNonNegNumber, opacity: isFraction },
   connectgaps: [true, false],
   // hover-only without a `text` mode
   text: isHoverText,
@@ -377,6 +384,15 @@ export const BAR_SPEC: SpecNode = {
   marker: {
     color: isStringOrStringArray,
     line: { color: isString, width: isNonNegNumber },
+    pattern: {
+      shape: oneOrEach(v => ['', '/', '\\', 'x', '-', '|', '+', '.'].includes(v as string)),
+      size: oneOrEach(isNonNegNumber),
+      solidity: oneOrEach(isFraction),
+      fillmode: ['replace', 'overlay'],
+      fgcolor: isStringOrStringArray,
+      bgcolor: isStringOrStringArray,
+      fgopacity: isFraction,
+    },
   },
   text: isHoverText,
   texttemplate: (v: unknown) => isString(v) && isPlainHoverText(v as string),
@@ -544,8 +560,9 @@ export const LAYOUT_SPEC: SpecNode = {
   font: isFont,
   colorway: (v: unknown) => Array.isArray(v) && v.length > 0 && v.every(isString),
   barmode: ['group', 'stack', 'overlay', 'relative'],
-  bargap: (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1,
-  bargroupgap: (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1,
+  barnorm: ['', 'fraction', 'percent'],
+  bargap: isFraction,
+  bargroupgap: isFraction,
   showlegend: [true, false],
   legend: LEGEND_SPEC,
   hovermode: ['x', 'closest', 'x unified', 'y unified', false],

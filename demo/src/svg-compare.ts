@@ -3,7 +3,9 @@
 // `e2e/svg-scene-parity.spec.ts`. Runs in the browser (colors are normalized via computed styles).
 import { marksInOrder, type AxisScene, type Scene } from '../../src/svg/scene'
 import type { ShapeScene } from '../../src/svg/shapes'
+import type { PatternScene } from '../../src/svg/pattern'
 import type { BarText } from '../../src/svg/barText'
+import type { Trace } from '../../src/svg/schema'
 import { rotateBox } from '../../src/svg/axisLabels'
 import { canvasMeasureText } from '../../src/svg/measure'
 import { textBox } from '../../src/svg/text'
@@ -64,10 +66,25 @@ export interface BarTextC {
   color: string
 }
 
+/** A bar's `marker.pattern`: the tile, where one starts, and its marks. */
+export interface PatternC {
+  width: number
+  height: number
+  x: number
+  y: number
+  scale: number
+  bg: string | null
+  /** With every opacity folded in. */
+  color: string
+  /** Path coordinates, or a circle's `cx`, `cy`, `r`. */
+  mark: number[]
+  strokeWidth: number | null
+}
+
 export interface BarsC {
   opacity: number
   texts: BarTextC[]
-  rects: { x: number, y: number, width: number, height: number, fill: string }[]
+  rects: { x: number, y: number, width: number, height: number, fill: string, pattern: PatternC | null }[]
   lineWidth: number
   /** Only compared when `lineWidth > 0`. */
   lineColor: string | null
@@ -77,6 +94,8 @@ export interface ScatterC {
   opacity: number
   /** Line: all valid points in order (plotly: calcdata + `c2p`; see header note in the spec). */
   linePoints: Pt[] | null
+  /** Line with a `line.shape`: the painted vertices, per segment. */
+  steps: Pt[][] | null
   /** Line: per painted segment, first and last point (plotly: parsed `path.js-line` `d`). */
   segmentEnds: [Pt, Pt][] | null
   lineColor: string | null
@@ -85,6 +104,7 @@ export interface ScatterC {
   markers: Pt[] | null
   markerR: number | null
   markerColor: string | null
+  markerOpacity: number | null
 }
 
 export interface Box { x: number, y: number, width: number, height: number }
@@ -101,8 +121,8 @@ export interface LegendItemC {
   opacity: number
   symbolOpacity: number
   line: { x1: number, x2: number, y: number, color: string, width: number, dash: number[] } | null
-  marker: { x: number, y: number, r: number, color: string } | null
-  bar: Box & { fill: string, stroke: string | null, strokeWidth: number } | null
+  marker: { x: number, y: number, r: number, color: string, opacity: number } | null
+  bar: Box & { fill: string, pattern: PatternC | null, stroke: string | null, strokeWidth: number } | null
   hit: Box
 }
 
@@ -183,7 +203,7 @@ export const dashNums = (s: string | null | undefined) => !s || s === 'none' ? [
 // ---------------------------------------------------------------------------
 // Ours
 
-export function fromScene(scene: Scene): Comparable {
+export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
   const { plot } = scene
   const shape = ({ clip, dasharray, ...s }: ShapeScene): ShapeC => shapeC({
     ...s,
@@ -213,6 +233,7 @@ export function fromScene(scene: Scene): Comparable {
     font: a.font ? { size: a.font.size, color: normColor(a.font.color) } : null,
   })
   const marks = marksInOrder(scene)
+  const stepped = (trace: number) => isStepped(data[trace])
   return {
     size: { width: scene.width, height: scene.height },
     plot: scene.plot,
@@ -225,13 +246,14 @@ export function fromScene(scene: Scene): Comparable {
     bars: marks.filter(m => m.kind === 'bar').map(b => ({
       opacity: b.opacity,
       texts: b.texts.map(barTextC),
-      rects: b.rects.map(r => ({ x: r.x, y: r.y, width: r.width, height: r.height, fill: normColor(r.fill) })),
+      rects: b.rects.map(r => ({ x: r.x, y: r.y, width: r.width, height: r.height, ...fillC(r) })),
       lineWidth: b.line.width,
       lineColor: b.line.width > 0 ? normColor(b.line.color) : null,
     })),
     scatters: marks.filter(m => m.kind === 'scatter').map(s => ({
       opacity: s.opacity,
-      linePoints: s.line ? s.line.segments.flat() : null,
+      linePoints: s.line && !stepped(s.trace) ? s.line.segments.flat() : null,
+      steps: s.line && stepped(s.trace) ? s.line.segments.map(vertices) : null,
       segmentEnds: s.line ? s.line.segments.map(seg => [seg[0], seg[seg.length - 1]] as [Pt, Pt]) : null,
       lineColor: s.line ? normColor(s.line.color) : null,
       lineWidth: s.line ? s.line.width : null,
@@ -239,6 +261,7 @@ export function fromScene(scene: Scene): Comparable {
       markers: s.markers ? s.markers.points.map(p => [p.x, p.y] as Pt) : null,
       markerR: s.markers ? s.markers.r : null,
       markerColor: s.markers ? normColor(s.markers.color) : null,
+      markerOpacity: s.markers ? s.markers.opacity : null,
     })),
     shapes: { below: scene.shapes.below.map(shape), above: scene.shapes.above.map(shape) },
     annotations: scene.annotations.map(a => ({
@@ -288,10 +311,76 @@ export function fromScene(scene: Scene): Comparable {
         opacity: i.opacity,
         symbolOpacity: i.symbolOpacity,
         line: i.line && { x1: i.line.x1, x2: i.line.x2, y: i.line.y, color: normColor(i.line.color), width: i.line.width, dash: dashNums(i.line.dasharray) },
-        marker: i.marker && { x: i.marker.x, y: i.marker.y, r: i.marker.r, color: normColor(i.marker.color) },
-        bar: i.bar && { x: i.bar.x, y: i.bar.y, width: i.bar.width, height: i.bar.height, fill: normColor(i.bar.fill), stroke: i.bar.stroke ? normColor(i.bar.stroke) : null, strokeWidth: i.bar.strokeWidth },
+        marker: i.marker && { x: i.marker.x, y: i.marker.y, r: i.marker.r, color: normColor(i.marker.color), opacity: i.marker.opacity },
+        bar: i.bar && { x: i.bar.x, y: i.bar.y, width: i.bar.width, height: i.bar.height, ...fillC(i.bar), stroke: i.bar.stroke ? normColor(i.bar.stroke) : null, strokeWidth: i.bar.strokeWidth },
         hit: i.hit,
       })),
+    },
+  }
+}
+
+const isStepped = (t: object) => ((t as { line?: { shape?: string } }).line?.shape ?? 'linear') !== 'linear'
+
+/** A polyline's corners: without repeated points, or points along a horizontal or vertical run. */
+function vertices(pts: readonly Pt[]): Pt[] {
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.02
+  const out: Pt[] = []
+  for (const p of pts) {
+    const [a, b] = out.slice(-2)
+    if (b && [0, 1].some(k => near(a[k], b[k]) && near(b[k], p[k]))) out.pop()
+    else if (out.length && [0, 1].every(k => near(out[out.length - 1][k], p[k]))) out.pop()
+    out.push(p)
+  }
+  return out
+}
+
+/** A fill, or the pattern in its place. */
+function fillC({ fill, pattern }: { fill: string, pattern: PatternScene | null }): { fill: string, pattern: PatternC | null } {
+  if (!pattern) return { fill: normColor(fill), pattern: null }
+  const { bg, color, opacity, mark, ...tile } = pattern
+  return {
+    fill: 'pattern',
+    pattern: {
+      ...tile,
+      bg: bg && normColor(bg),
+      color: withOpacity(normColor(color), opacity),
+      mark: 'd' in mark ? coordinates(mark.d) : [mark.cx, mark.cy, mark.r],
+      strokeWidth: 'd' in mark ? mark.strokeWidth : null,
+    },
+  }
+}
+
+const coordinates = (d: string) => (d.match(/-?[\d.]+(e-?\d+)?/g) ?? []).map(Number)
+
+function withOpacity(color: string, opacity: number): string {
+  const m = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(color)
+  if (!m) throw new Error(`unexpected color ${color}`)
+  return normColor(`rgba(${m[1]}, ${m[2]}, ${m[3]}, ${(m[4] === undefined ? 1 : +m[4]) * opacity})`)
+}
+
+/** The same from the DOM (either backend's), for an element whose user space starts at `origin`. */
+export function fillFromDom(el: SVGElement, origin: Pt): { fill: string, pattern: PatternC | null } {
+  const id = /url\(["']?[^#]*#([^"')]+)/.exec(el.style.fill || el.getAttribute('fill') || '')?.[1]
+  if (!id) return { fill: el.style.fill ? fillOf(el) : normColor(el.getAttribute('fill')), pattern: null }
+  const pattern = document.getElementById(id) as unknown as SVGPatternElement | null
+  if (!pattern) throw new Error(`no pattern ${id}`)
+  const m = pattern.patternTransform.baseVal.consolidate()?.matrix ?? new DOMMatrix()
+  const bg = pattern.querySelector('rect')
+  const mark = pattern.querySelector('path, circle')!
+  const n = (e: Element, name: string) => px(e.getAttribute(name))
+  const path = mark.tagName === 'path'
+  return {
+    fill: 'pattern',
+    pattern: {
+      width: n(pattern, 'width'),
+      height: n(pattern, 'height'),
+      x: origin[0] + m.e,
+      y: origin[1] + m.f,
+      scale: m.a,
+      bg: bg && withOpacity(normColor(bg.getAttribute('fill')), bg.hasAttribute('fill-opacity') ? n(bg, 'fill-opacity') : 1),
+      color: withOpacity(normColor(mark.getAttribute(path ? 'stroke' : 'fill')), n(mark, 'opacity')),
+      mark: path ? coordinates(mark.getAttribute('d')!) : ['cx', 'cy', 'r'].map(a => n(mark, a)),
+      strokeWidth: path ? n(mark, 'stroke-width') : null,
     },
   }
 }
@@ -300,7 +389,7 @@ export function fromScene(scene: Scene): Comparable {
 function shapeC({ d, clip, fill, stroke, strokeWidth, dash, opacity }: { d: string, clip: ShapeC['clip'], fill: string, stroke: string, strokeWidth: number, dash: number[], opacity: number }): ShapeC {
   return {
     commands: d.replace(/[^A-Z]/g, ''),
-    coords: (d.match(/-?[\d.]+(e-?\d+)?/g) ?? []).map(Number),
+    coords: coordinates(d),
     clip,
     fill: d.endsWith('Z') ? normColor(fill) : null,
     stroke: strokeWidth ? normColor(stroke) : null,
@@ -379,13 +468,16 @@ function absSegment(d: string): Seg {
   return m[3] === 'V' ? { x1: x, y1: y, x2: x, y2: v } : { x1: x, y1: y, x2: v, y2: y }
 }
 
-/** `M x,y L x,y L ...` → points. */
+/** `M x,y L x,y H x V y ...` → points. */
 function polyline(d: string): Pt[] {
-  if (!/^M/.test(d)) throw new Error(`unexpected line path ${JSON.stringify(d)}`)
-  return d.slice(1).split('L').map(p => {
-    const [x, y] = p.split(',').map(parseFloat)
-    return [x, y]
-  })
+  if (!/^M[^A-Z]+([LHV][^A-Z]+)*$/.test(d)) throw new Error(`unexpected line path ${JSON.stringify(d)}`)
+  const pts: Pt[] = []
+  for (const [, command, args] of d.matchAll(/([MLHV])([^A-Z]+)/g)) {
+    const [a, b] = args.split(',').map(parseFloat)
+    const [x, y] = pts[pts.length - 1] ?? [a, b]
+    pts.push(command === 'H' ? [a, y] : command === 'V' ? [x, a] : [a, b])
+  }
+  return pts
 }
 
 const BAR_RE = /^M([-\d.e]+),([-\d.e]+)V([-\d.e]+)H([-\d.e]+)V([-\d.e]+)Z$/
@@ -495,7 +587,7 @@ export function fromPlotly(gd: any): Comparable {
         y: gs.t + Math.min(y0, y1),
         width: Math.abs(x1 - x0),
         height: Math.abs(y1 - y0),
-        fill: fillOf(p),
+        ...fillFromDom(p, [gs.l, gs.t]),
       }]
     })
     const first = paths[0]
@@ -550,7 +642,8 @@ export function fromPlotly(gd: any): Comparable {
     const firstPoint = pointPaths[0]
     return {
       opacity: opacityOf(tr),
-      linePoints: hasLines ? validPts : null,
+      linePoints: hasLines && !isStepped(trace) ? validPts : null,
+      steps: hasLines && isStepped(trace) ? segs.map(vertices) : null,
       segmentEnds: hasLines ? segs.map(s => [s[0], s[s.length - 1]] as [Pt, Pt]) : null,
       lineColor: hasLines && firstLine ? normColor(firstLine.style.stroke) : null,
       lineWidth: hasLines && firstLine ? px(firstLine.style.strokeWidth) : null,
@@ -558,6 +651,7 @@ export function fromPlotly(gd: any): Comparable {
       markers: hasMarkers ? pointPaths.map(p => { const [x, y] = translateOf(p); return [x + gs.l, y + gs.t] as Pt }) : null,
       markerR: hasMarkers && firstPoint ? parseFloat(/^M([\d.]+),0A/.exec(firstPoint.getAttribute('d')!)![1]) : null,
       markerColor: hasMarkers && firstPoint ? fillOf(firstPoint) : null,
+      markerOpacity: hasMarkers && firstPoint ? opacityOf(firstPoint) : null,
     }
   })
 
@@ -689,14 +783,14 @@ export function legendFromPlotly(gd: any): LegendC | null {
     let marker: LegendItemC['marker'] = null
     if (pt) {
       const [mx, my] = translateOf(pt)
-      marker = { x: ox + mx, y: oy + my, r: parseFloat(/^M([\d.]+),0A/.exec(pt.getAttribute('d')!)![1]), color: fillOf(pt) }
+      marker = { x: ox + mx, y: oy + my, r: parseFloat(/^M([\d.]+),0A/.exec(pt.getAttribute('d')!)![1]), color: fillOf(pt), opacity: opacityOf(pt) }
     }
     let bar: LegendItemC['bar'] = null
     if (barEl) {
       const [bx, by] = translateOf(barEl)
       if (barEl.getAttribute('d') !== 'M6,6H-6V-6H6Z') throw new Error(`unexpected legend bar ${barEl.getAttribute('d')}`)
       const sw = px(barEl.style.strokeWidth)
-      bar = { x: ox + bx - 6, y: oy + by - 6, width: 12, height: 12, fill: fillOf(barEl), stroke: sw ? normColor(barEl.style.stroke) : null, strokeWidth: sw }
+      bar = { x: ox + bx - 6, y: oy + by - 6, width: 12, height: 12, ...fillFromDom(barEl, [ox + bx, oy + by]), stroke: sw ? normColor(barEl.style.stroke) : null, strokeWidth: sw }
     }
     return {
       name: text.textContent ?? '',

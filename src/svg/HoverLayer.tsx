@@ -18,6 +18,7 @@ import type { Trace } from './schema'
 import { defaultMeasureText } from './measure'
 import { hoverChanged, hoverPoints, placedEventPoint, type HoverResult, type PlacedEventPoint } from './hover'
 import { hoverLabels } from './hoverLabels'
+import { BarSwatch } from './PatternFill'
 import { TextAt } from './TextLines'
 import { listenHoverDismiss } from '../interaction/hoverDismiss'
 import { movedBeyondTap, pointOf, type Point } from '../interaction/tap'
@@ -179,8 +180,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
               <g key={it.trace} className="pltly-hover-item" data-trace={it.trace} transform={`translate(${it.x},${it.y})`}>
                 <g className="symbol" opacity={it.symbolOpacity === 1 ? undefined : it.symbolOpacity}>
                   {line && <line x1={line.x1} y1={line.y} x2={line.x2} y2={line.y} stroke={line.color} strokeWidth={line.width} strokeDasharray={line.dasharray || undefined} />}
-                  {bar && <rect x={bar.x} y={bar.y} width={bar.width} height={bar.height} fill={bar.fill} stroke={bar.stroke ?? undefined} strokeWidth={bar.stroke ? bar.strokeWidth : undefined} />}
-                  {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} />}
+                  {bar && <BarSwatch bar={bar} />}
+                  {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} opacity={marker.opacity === 1 ? undefined : marker.opacity} />}
                 </g>
                 <TextAt t={it.text} />
               </g>

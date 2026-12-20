@@ -8,12 +8,12 @@
  * `src/lib/search.ts#distinctVals`, `src/plots/cartesian/axes.ts#minDtick`. Semantics follow the
  * `runsascoded/plotly.js` fork (3.3.1), which differs from stock 2.35.3 in one place noted inline.
  *
- * Not covered (callers reject these attributes): `base`, `offsetgroup`/`alignmentgroup`, `barnorm`,
+ * Not covered (callers reject these attributes): `base`, `offsetgroup`/`alignmentgroup`,
  * category position axes, histogram/funnel/waterfall/barpolar, `cornerradius`.
  */
 import { findExtremes, type AxisKind, type Extremes } from './autorange'
 
-const { min, round } = Math
+const { abs, min, round } = Math
 
 export type BarMode = 'group' | 'stack' | 'overlay' | 'relative'
 
@@ -33,6 +33,8 @@ export interface BarLayoutOpts {
   mode: BarMode
   gap: number
   groupgap: number
+  /** `barnorm`: the bars at each position add up to this. */
+  total?: 1 | 100
 }
 
 /** One bar after cross-trace calc (plotly calcdata item after `collectExtents`). */
@@ -213,10 +215,15 @@ export function barCrossTraceCalc(
       }
       break
     case 'group': {
-      const sieve = new Sieve(traces, { sepNegVal: false, overlapNoMerge: true, posKind })
+      const sieve = new Sieve(traces, { sepNegVal: false, overlapNoMerge: !opts.total, posKind })
       setOffsetAndWidth(sieve, opts, posKind, posForcing)
       unhideBarsWithinTrace(sieve, posKind)
-      setBaseAndTop(sieve, sizeKind)
+      if (opts.total) {
+        sieveBars(sieve)
+        normalizeBars(sieve, opts.total, opts.mode, sizeKind)
+      } else {
+        setBaseAndTop(sieve, sizeKind)
+      }
       break
     }
     case 'stack':
@@ -224,6 +231,7 @@ export function barCrossTraceCalc(
       const sieve = new Sieve(traces, { sepNegVal: opts.mode === 'relative', overlapNoMerge: false, posKind })
       setOffsetAndWidth(sieve, opts, posKind, posForcing)
       stackBars(sieve, sizeKind)
+      if (opts.total) normalizeBars(sieve, opts.total, opts.mode, sizeKind)
       break
     }
   }
@@ -369,6 +377,36 @@ function stackBars(sieve: Sieve, sizeKind: AxisKind): void {
     for (const bar of tr.cd) {
       bar.outmost = isNum(bar.s) && bar.b + bar.s === sieve.get(bar.p as number, tr.t.offsetindex, bar.s)
     }
+  }
+}
+
+/** plotly: cross_trace_calc.ts#sieveBars */
+function sieveBars(sieve: Sieve): void {
+  for (const tr of sieve.traces) {
+    for (const bar of tr.cd) if (isNum(bar.s)) sieve.put(bar.p as number, tr.t.offsetindex, bar.b + bar.s)
+  }
+}
+
+/** plotly: cross_trace_calc.ts#normalizeBars — bars as shares of their position's sum. The axis is
+ *  padded only past the full stack. */
+function normalizeBars(sieve: Sieve, total: number, mode: BarMode, sizeKind: AxisKind): void {
+  const tiny = total / 1e9
+  const most = mode === 'stack' ? total : 0
+  for (const tr of sieve.traces) {
+    const pts: number[] = []
+    let tozero = false
+    let padded = false
+    for (const bar of tr.cd) {
+      if (!isNum(bar.s)) continue
+      const scale = abs(total / sieve.get(bar.p as number, tr.t.offsetindex, bar.s))
+      bar.b *= scale
+      bar.s *= scale
+      const top = bar.b + bar.s
+      pts.push(top)
+      padded ||= isNum(top) && (top < -tiny || top > most + tiny)
+      if (!bar.hasB || !bar.b) tozero = true
+    }
+    tr.sizeExtremes = findExtremes(pts, { tozero, padded }, sizeKind)
   }
 }
 

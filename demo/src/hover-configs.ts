@@ -347,6 +347,24 @@ export const HOVER_FIXTURES: HoverFixture[] = [
   { id: 'y2-bars', title: "`yaxis2`, bars on both axes, 'closest'", note: 'each axis has its own groups', props: { data: [{ type: 'bar', name: 'A', x: [1, 2, 3, 4], y: [5, 3, 6, 4] }, { type: 'bar', name: 'B', x: [1, 2, 3, 4], y: [2, 4, 3, 5] }, { type: 'bar', name: 'C', x: [1, 2, 3, 4], y: [10, 40, 20, 50], yaxis: 'y2', width: 0.3 }], layout: y2Layout({ hovermode: 'closest' }) } },
   { id: 'y2-bars-x', title: "`yaxis2`, bars on both axes, 'x'", note: '', props: { data: [{ type: 'bar', name: 'A', x: [1, 2, 3, 4], y: [5, 3, 6, 4] }, { type: 'bar', name: 'C', x: [1, 2, 3, 4], y: [10, 40, 20, 50], yaxis: 'y2', width: 0.3 }], layout: y2Layout({ hovermode: 'x' }) } },
   { id: 'y2-only', title: '`yaxis2` alone', note: 'nothing on `y`', props: { data: twoAxisLines.slice(1), layout: y2Layout({ hovermode: 'closest' }, spiked('data')) } },
+  // --- step lines, marker opacity, patterns, `barnorm` ---
+  { id: 'steps-closest', title: "`line.shape: 'hvh'`, 'closest'", note: 'the points are hovered, not the steps', props: { data: lineData.map(t => ({ ...t, line: { ...(t as { line?: object }).line, shape: 'hvh' } })), layout: layout({ hovermode: 'closest' }) } },
+  { id: 'marker-opacity-x-unified', title: "`marker.opacity`, 'x unified'", note: 'also in the rows; at least 0.2', props: { data: markers(lineData).map((t, k) => ({ ...t, marker: { size: 10, opacity: k ? 0.5 : 0.1 } })), layout: layout({ hovermode: 'x unified' }) } },
+  { id: 'barnorm-x-unified', title: "`barnorm: 'percent'`, 'x unified'", note: 'the shares, as labels', props: { data: barData, layout: layout({ hovermode: 'x unified', barmode: 'stack', barnorm: 'percent', yaxis: { hoverformat: '.1f' } }) } },
+  { id: 'barnorm-closest', title: "`barnorm: 'fraction'`, 'closest'", note: '', props: { data: barData, layout: layout({ hovermode: 'closest', barmode: 'stack', barnorm: 'fraction' }) } },
+  {
+    id: 'pattern-x-unified',
+    title: "`marker.pattern`, 'x unified'",
+    note: 'hatched swatches; a transparent bar with a pattern',
+    props: {
+      data: [
+        { type: 'bar', name: 'Actual', x: [1, 2, 3, 4, 5], y: [3, 5, 2, 6, 4], marker: { color: '#EF553B' } },
+        { type: 'bar', name: 'Projected', x: [1, 2, 3, 4, 5], y: [1, 1, 2, 2, 3], marker: { color: 'transparent', pattern: { shape: '/', size: 6, solidity: 0.5, fgcolor: '#EF553B' } } },
+        { type: 'bar', name: 'Overlaid', x: [1, 2, 3, 4, 5], y: [2, 2, 1, 1, 2], marker: { color: '#636EFA', pattern: { shape: ['x', '', 'x', '', 'x'], fillmode: 'overlay' } } },
+      ],
+      layout: layout({ hovermode: 'x unified', barmode: 'stack' }),
+    },
+  },
   // --- household-vehicles ---
   ...HHVS_VIEWS.map(view => ({
     id: `hhvs-${view}`,

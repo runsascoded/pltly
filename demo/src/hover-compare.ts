@@ -1,7 +1,7 @@
 // Hover extraction for the hover-parity harness: the same "comparable" structure from plotly's
 // `.hoverlayer` and from `<SvgPlot>`'s `g.pltly-hover`, in absolute SVG pixels. Runs in the browser
 // (colors are normalized via computed styles). Compared in `e2e/svg-hover-parity.spec.ts`.
-import { dashNums, fillOf, lines, normColor, translateOf, type Pt } from './svg-compare'
+import { dashNums, fillFromDom, fillOf, lines, normColor, translateOf, type PatternC, type Pt } from './svg-compare'
 
 export interface HoverTextC {
   lines: string[]
@@ -36,8 +36,8 @@ export interface UnifiedItemC {
   text: HoverTextC
   symbolOpacity: number
   line: { x1: number, x2: number, y: number, color: string, width: number, dash: number[] } | null
-  marker: { x: number, y: number, r: number, color: string } | null
-  bar: { x: number, y: number, fill: string } | null
+  marker: { x: number, y: number, r: number, color: string, opacity: number } | null
+  bar: { x: number, y: number, fill: string, pattern: PatternC | null } | null
 }
 
 export interface UnifiedC {
@@ -154,12 +154,12 @@ export function hoverFromPlotly(gd: any): HoverC {
       let marker: UnifiedItemC['marker'] = null
       if (pt) {
         const [mx, my] = translateOf(pt)
-        marker = { x: o[0] + mx, y: o[1] + my, r: parseFloat(/^M([\d.]+),0A/.exec(pt.getAttribute('d')!)![1]), color: fillOf(pt) }
+        marker = { x: o[0] + mx, y: o[1] + my, r: parseFloat(/^M([\d.]+),0A/.exec(pt.getAttribute('d')!)![1]), color: fillOf(pt), opacity: parseFloat(pt.style.opacity || '1') }
       }
       let bar: UnifiedItemC['bar'] = null
       if (barEl) {
         const [bx, by] = translateOf(barEl)
-        bar = { x: o[0] + bx - 6, y: o[1] + by - 6, fill: fillOf(barEl) }
+        bar = { x: o[0] + bx - 6, y: o[1] + by - 6, ...fillFromDom(barEl, [o[0] + bx, o[1] + by]) }
       }
       return {
         x: o[0],
@@ -224,15 +224,15 @@ export function hoverFromSvg(root: Element): HoverC {
         const sym = it.querySelector('g.symbol')!
         const l = sym.querySelector('line')
         const c = sym.querySelector('circle')
-        const b = sym.querySelector('rect')
+        const b = sym.querySelector<SVGRectElement>(':scope > rect')
         return {
           x: o[0],
           y: o[1],
           text: textC(it.querySelector(':scope > text') as SVGTextElement, o, 'attr'),
           symbolOpacity: parseFloat(sym.getAttribute('opacity') || '1'),
           line: l && { x1: o[0] + num(l.getAttribute('x1')), x2: o[0] + num(l.getAttribute('x2')), y: o[1] + num(l.getAttribute('y1')), color: normColor(l.getAttribute('stroke')), width: num(l.getAttribute('stroke-width')), dash: dashNums(l.getAttribute('stroke-dasharray')) },
-          marker: c && { x: o[0] + num(c.getAttribute('cx')), y: o[1] + num(c.getAttribute('cy')), r: num(c.getAttribute('r')), color: normColor(c.getAttribute('fill')) },
-          bar: b && { x: o[0] + num(b.getAttribute('x')), y: o[1] + num(b.getAttribute('y')), fill: normColor(b.getAttribute('fill')) },
+          marker: c && { x: o[0] + num(c.getAttribute('cx')), y: o[1] + num(c.getAttribute('cy')), r: num(c.getAttribute('r')), color: normColor(c.getAttribute('fill')), opacity: num(c.getAttribute('opacity') ?? '1') },
+          bar: b && { x: o[0] + num(b.getAttribute('x')), y: o[1] + num(b.getAttribute('y')), ...fillFromDom(b, o) },
         }
       }),
     }

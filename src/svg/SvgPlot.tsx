@@ -23,8 +23,10 @@ import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import type { LegendClickEvent } from '../react/useSoloTrace'
 import { AnnotationLayer, type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer'
 import { HoverLayer, type HoverEvent } from './HoverLayer'
+import { BarSwatch, PatternDef } from './PatternFill'
 import { TextLines } from './TextLines'
 import type { BarText } from './barText'
+import type { PatternScene } from './pattern'
 
 /** plotly: plots/layout_attributes.ts default `height` (used when the container has no height). */
 const DEFAULT_HEIGHT = 450
@@ -346,8 +348,8 @@ function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendS
     >
       <g className="pltly-legend-symbol" opacity={item.symbolOpacity === 1 ? undefined : item.symbolOpacity}>
         {line && <line x1={line.x1} y1={line.y} x2={line.x2} y2={line.y} stroke={line.color} strokeWidth={line.width} strokeDasharray={line.dasharray || undefined} />}
-        {bar && <rect x={bar.x} y={bar.y} width={bar.width} height={bar.height} fill={bar.fill} stroke={bar.stroke ?? undefined} strokeWidth={bar.stroke ? bar.strokeWidth : undefined} />}
-        {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} />}
+        {bar && <BarSwatch bar={bar} />}
+        {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} opacity={marker.opacity === 1 ? undefined : marker.opacity} />}
       </g>
       <text x={text.x} y={text.y} textAnchor="start" fontSize={font.size} fill={font.color} fontFamily={font.family} fontWeight={weight} style={{ whiteSpace: 'pre' }}>
         <TextLines lines={text.lines} x={text.x} y={text.y} />
@@ -388,13 +390,16 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
   const axes = [scene.xaxis, scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])]
   const axisOpacity = (axis: AxisScene) => axis.id === fadedAxis ? FADED_AXIS_OPACITY : undefined
   const clip = `url(#${clipId})`
+  const patternKey = (p: PatternScene) => JSON.stringify(p)
+  const patterns = new Map(scene.bars.flatMap(b => b.rects).flatMap(r => r.pattern ? [[patternKey(r.pattern), r.pattern]] : []))
+  const patternIds = new Map([...patterns.keys()].map((key, i) => [key, `${clipId}-pattern${i}`]))
   const barNode = (bar: BarMark) => {
     // unclipped labels: clip the bars one by one instead of the trace
     const rectClip = bar.clipTexts ? undefined : clip
     const texts = new Map(bar.texts.map(t => [t.i, t]))
     const drawn = new Set(bar.rects.map(r => r.i))
     const children = bar.rects.map(r => ({ i: r.i, nodes: [
-      <rect key={r.i} x={r.x} y={r.y} width={r.width} height={r.height} fill={r.fill} clipPath={rectClip} />,
+      <rect key={r.i} x={r.x} y={r.y} width={r.width} height={r.height} fill={r.pattern ? `url(#${patternIds.get(patternKey(r.pattern))})` : r.fill} clipPath={rectClip} />,
       texts.has(r.i) && <BarLabel key={`t${r.i}`} t={texts.get(r.i)!} />,
     ] }))
     for (const t of bar.texts) if (!drawn.has(t.i)) children.push({ i: t.i, nodes: [<BarLabel key={`t${t.i}`} t={t} />] })
@@ -419,7 +424,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
             strokeLinejoin="round"
           />
         ))}
-        {markers && markers.points.map(p => <circle key={p.i} cx={p.x} cy={p.y} r={markers.r} fill={markers.color} />)}
+        {markers && markers.points.map(p => <circle key={p.i} cx={p.x} cy={p.y} r={markers.r} fill={markers.color} opacity={markers.opacity === 1 ? undefined : markers.opacity} />)}
       </g>
     )
   }
@@ -462,6 +467,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
         <clipPath id={clipId}>
           <rect x={plot.x} y={plot.y} width={plot.width} height={plot.height} />
         </clipPath>
+        {[...patterns].map(([key, p]) => <PatternDef key={key} id={patternIds.get(key)!} pattern={p} />)}
         {shapeClips.has('x') && <clipPath id={`${clipId}-x`}><rect x={plot.x} y={0} width={plot.width} height={scene.height} /></clipPath>}
         {shapeClips.has('y') && <clipPath id={`${clipId}-y`}><rect x={0} y={plot.y} width={scene.width} height={plot.height} /></clipPath>}
       </defs>

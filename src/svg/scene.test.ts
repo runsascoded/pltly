@@ -3,7 +3,7 @@ import { concatExtremes, findExtremes, getAutoRange } from './autorange'
 import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
 import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color'
 import { layoutScene, marksInOrder, type Scene } from './scene'
-import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type ShapeLayout, type Trace } from './schema'
+import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type LineShape, type ShapeLayout, type Trace } from './schema'
 import type { MeasureText } from './legend'
 
 const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
@@ -480,17 +480,48 @@ describe('bar labels, zorder', () => {
   })
 })
 
+describe('marks', () => {
+  it('`line.shape`: corners between the points, restarting after a gap', () => {
+    const segments = (shape: LineShape) => scene([{ mode: 'lines', x: [0, 2, 4, 6], y: [0, 4, null, 4], line: { shape } }], { xaxis: { range: [0, 10] }, yaxis: { range: [0, 10] } })
+      .scatters[0].line!.segments.map(s => s.map(([x, y]) => [(x - 50) / 40, (250 - y) / 20].map(v => Number(v.toFixed(3)))))
+    const { x, y, width, height } = scene([]).plot
+    expect([x, y, width, height]).toEqual([50, 50, 400, 200])
+    expect((['linear', 'hv', 'vh', 'hvh', 'vhv'] as const).map(segments)).toEqual([
+      [[[0, 0], [2, 4]], [[6, 4]]],
+      [[[0, 0], [2, 0], [2, 4]], [[6, 4]]],
+      [[[0, 0], [0, 4], [2, 4]], [[6, 4]]],
+      [[[0, 0], [1, 0], [1, 4], [2, 4]], [[6, 4]]],
+      [[[0, 0], [0, 2], [2, 2], [2, 4]], [[6, 4]]],
+    ])
+  })
+
+  it('`barnorm`: shares of the sum at each x', () => {
+    const shares = (barmode: 'stack' | 'relative' | 'group' | 'overlay', barnorm: 'percent' | 'fraction') => {
+      const s = scene([{ type: 'bar', x: [1, 2], y: [1, 30] }, { type: 'bar', x: [1, 2], y: [3, null] }], { barmode, barnorm })
+      const px = (v: number) => Number(((s.yaxis.range[1] - s.yaxis.range[0]) * v / s.plot.height).toFixed(2))
+      return { range: s.yaxis.range.map(v => Number(v.toFixed(2))), bars: s.bars.map(b => b.rects.map(r => [px(s.plot.y + s.plot.height - r.y - r.height), px(r.height)])) }
+    }
+    expect(shares('stack', 'percent')).toEqual({ range: [0, 100], bars: [[[0, 25], [0, 100]], [[25, 75]]] })
+    expect(shares('stack', 'fraction')).toEqual({ range: [0, 1], bars: [[[0, 0.25], [0, 1]], [[0.25, 0.75]]] })
+    // padded like bars: only a stack is known to end at the total
+    expect(shares('relative', 'fraction').range).toEqual([0, 1.05])
+    expect(shares('group', 'percent')).toEqual({ range: [0, 105.26], bars: [[[0, 25], [0, 100]], [[0, 75]]] })
+    // as in plotly
+    expect(shares('overlay', 'percent').bars).toEqual([[[0, 1], [0, 30]], [[0, 3]]])
+  })
+})
+
 describe('unsupported attributes', () => {
   const msg = (fn: () => unknown) => {
     try { fn() } catch (e) { return `${(e as Error).name}: ${(e as Error).message}` }
     return 'no error'
   }
-  const bad: Trace[] = [{ type: 'bar', x: [1], y: [1], marker: { pattern: { shape: '/' } } } as Trace]
+  const bad: Trace[] = [{ type: 'bar', x: [1], y: [1], base: 2 } as Trace]
 
   it('throw, naming the attribute', () => {
     expect([
       msg(() => scene(bad)),
-      msg(() => scene([{ type: 'scatter', x: [1], y: [1], line: { shape: 'hv' } } as Trace])),
+      msg(() => scene([{ type: 'scatter', x: [1], y: [1], line: { shape: 'spline' } } as unknown as Trace])),
       msg(() => scene([{ type: 'scatter', x: [1], y: [1] }], { xaxis: { type: 'log' } as unknown as Layout['xaxis'] })),
       msg(() => scene([{ type: 'heatmap' } as unknown as Trace])),
       msg(() => scene([{ x: [1], y: [1] }], { showlegend: true, legend: { title: { text: 'T' } } as unknown as Layout['legend'] })),
@@ -498,8 +529,8 @@ describe('unsupported attributes', () => {
       msg(() => scene([{ x: [1], y: [1] }], { title: { text: 'T', automargin: true } as unknown as Layout['title'] })),
       msg(() => scene([{ x: [1], y: [1] }], { title: { text: '<i>T</i>' } })),
     ]).toEqual([
-      'UnsupportedFeatureError: bar.marker.pattern',
-      'UnsupportedFeatureError: scatter.line.shape',
+      'UnsupportedFeatureError: bar.base',
+      'UnsupportedFeatureError: scatter.line.shape (value "spline")',
       'UnsupportedFeatureError: layout.xaxis.type (value "log")',
       'UnsupportedFeatureError: heatmap (trace type)',
       'UnsupportedFeatureError: layout.legend.title',
@@ -513,7 +544,7 @@ describe('unsupported attributes', () => {
   it('warn instead with `strict: false`', () => {
     const warnings: string[] = []
     const s = layoutScene(bad, LAYOUT, { width: 500, height: 300, strict: false, warn: w => warnings.push(w), measureText })
-    expect(warnings).toEqual(['pltly/svg: ignoring unsupported bar.marker.pattern'])
+    expect(warnings).toEqual(['pltly/svg: ignoring unsupported bar.base'])
     expect(s.bars[0].rects.length).toBe(1)
   })
 })

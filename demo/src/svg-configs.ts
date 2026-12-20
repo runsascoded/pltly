@@ -741,6 +741,99 @@ function annotationConfigs(): SvgConfig[] {
 }
 
 /** Bar labels: every `textposition` × fit case, in the shapes path and crashes use. */
+/** `line.shape`, `marker.opacity`, `marker.pattern`, `barnorm`. */
+function markStyleConfigs(): SvgConfig[] {
+  const x8 = range(8, i => i + 1)
+  const years = range(8, i => 2019 + i)
+  const weeks = days('2026-01-04', 20, 7)
+  const deaths = [[120, 95, 60, 20, 44, 71, 80, 30], [40, 60, 12, 80, 30, 22, 50, 25], [15, 3, 70, 10, 44, 25, 9, 61]]
+  const COLORS = ['#EF553B', '#636EFA', '#00CC96']
+  const stacked = (extra: (k: number) => object = () => ({})): Trace[] => deaths.map((y, k) => ({ type: 'bar', name: `T${k}`, x: years, y, marker: { color: COLORS[k] }, ...extra(k) }))
+  const SHAPES = ['/', '\\', 'x', '-', '|', '+', '.', ''] as const
+  return [
+    {
+      name: 'line shapes',
+      note: "`line.shape`: `'hv'`, `'vh'`, `'hvh'`, `'vhv'`, with a gap, markers, and a dash",
+      data: (['hv', 'vh', 'hvh', 'vhv'] as const).map((shape, k) => ({ type: 'scatter', mode: k % 2 ? 'lines' : 'lines+markers', name: shape, x: x8, y: [3, 5, 2, null, 6, 4, 7, 1].map(v => v === null ? null : v + 8 * k), line: { shape, dash: k === 3 ? 'dash' : 'solid' } })),
+      layout: base(),
+    },
+    {
+      name: 'line shape hvh over bars (crashes Portal)',
+      note: 'last year as a dotted step line over weekly bars',
+      data: [
+        { type: 'bar', x: weeks.slice(0, 14), y: range(14, i => 5000 + 700 * Math.sin(i)), marker: { color: '#4c78a8' } },
+        { type: 'scatter', mode: 'lines', x: weeks, y: range(20, i => 4800 + 900 * Math.cos(i / 2)), line: { color: '#333', width: 1.5, dash: 'dot', shape: 'hvh' } },
+      ],
+      layout: base({ barmode: 'overlay', bargap: 0.15, xaxis: { type: 'date', tickformat: '%b', dtick: 'M1' }, yaxis: { rangemode: 'tozero' } }),
+    },
+    {
+      name: 'marker opacity',
+      note: "per marker, so a line shows through; the legend's is at least 0.2",
+      data: [0.5, 0.05].map((opacity, k) => ({ type: 'scatter', mode: 'lines+markers', name: `${opacity}`, x: x8, y: x8.map(v => (v * (k + 2)) % 7), marker: { size: 14, opacity } })),
+      layout: base({ showlegend: true }),
+    },
+    {
+      name: 'barnorm percent (crashes CrashPlot)',
+      note: 'stacked to 100 at each x, labeled with the shares; x 2 and 5 miss a trace',
+      data: deaths.map((y, k) => ({ type: 'bar', name: `T${k}`, x: years, y: y.map((v, i) => i === 2 + 3 * k ? null : v), texttemplate: '%{y:.0f}%', textposition: 'inside' })),
+      layout: base({ barmode: 'stack', barnorm: 'percent', showlegend: true }),
+    },
+    {
+      name: 'barnorm fraction, relative',
+      note: 'negatives add up to -1 on their own',
+      data: [[3, 5, 2, 4], [1, 2, -6, 4], [-2, -3, -1, 0]].map(y => ({ type: 'bar', x: [1, 2, 3, 4], y })),
+      layout: base({ barmode: 'relative', barnorm: 'fraction' }),
+    },
+    {
+      name: 'barnorm percent, grouped',
+      note: "shares of each group's sum, side by side; zeros at x 4",
+      data: [[3, 5, 2, 0], [1, 2, 6, 0]].map(y => ({ type: 'bar', x: [1, 2, 3, 4], y })),
+      layout: base({ barnorm: 'percent' }),
+    },
+    {
+      name: 'pattern shapes',
+      note: "all seven, and `''` (plain)",
+      data: [{ type: 'bar', x: x8, y: x8.map(v => 9 - (v % 3)), marker: { color: '#2a7', pattern: { shape: [...SHAPES] } } }],
+      layout: base(),
+    },
+    {
+      name: 'pattern: projected part (crashes FatalitiesPerYear)',
+      note: 'a hatched, otherwise transparent bar stacked on the current year; white labels; its legend entry',
+      data: [
+        ...stacked(() => ({ texttemplate: '%{y}', textposition: 'inside', textfont: { color: '#ffffff' } })).flatMap((t, k): Trace[] => [t, {
+          type: 'bar', name: `T${k} (projected)`, legendgroup: `T${k}`, showlegend: false, x: [2026], y: [20 + 10 * k], marker: { color: 'transparent', pattern: { shape: '/', size: 6, solidity: 0.5, fgcolor: COLORS[k], fgopacity: 1 } },
+          texttemplate: '%{y}*', textposition: 'inside', textfont: { color: '#ffffff' }, textangle: 0,
+        }]),
+        { type: 'bar', name: '* projected', x: [2026], y: [0], marker: { color: 'transparent', pattern: { shape: '/', size: 6, solidity: 0.5, fgcolor: '#888' } } },
+      ],
+      layout: base({ barmode: 'stack', showlegend: true }),
+    },
+    {
+      name: 'pattern: hatched years (crashes Homicides)',
+      note: "`fillmode: 'overlay'` on the last two bars of each trace",
+      data: stacked(k => ({ marker: { color: COLORS[k], pattern: { shape: years.map(y => y > 2024 ? '/' as const : '' as const), fillmode: 'overlay', fgcolor: 'rgba(0, 0, 0, 0.5)', solidity: 0.35 } } })),
+      layout: base(),
+    },
+    {
+      name: 'pattern: per-bar options, outlines',
+      note: "sizes, solidities, colors; translucent bars; `'overlay'`'s default contrast; a dot pattern past touching",
+      data: [
+        { type: 'bar', x: x8, y: x8.map(() => 4), marker: { color: '#a2f', line: { width: 2, color: '#333' }, pattern: { shape: '.', size: range(8, i => 4 + 2 * i), solidity: range(8, i => (i + 1) / 8), fgcolor: range(8, i => ['#c00', '#0a0'][i % 2]), bgcolor: range(8, i => ['#fee', 'rgba(0, 160, 0, 0.2)'][i % 2]), fgopacity: 0.8 } } },
+        { type: 'bar', x: x8, y: x8.map(() => 3), marker: { color: 'rgba(200, 220, 40, 0.5)', pattern: { shape: '+', fillmode: 'overlay' } } },
+        { type: 'bar', x: x8, y: x8.map(() => 3), marker: { color: range(8, i => ['#124', '#fd5'][i % 2]), pattern: { shape: 'x', fillmode: 'overlay', solidity: 0.2 } } },
+        { type: 'bar', x: x8, y: x8.map(() => 3), marker: { color: range(8, i => ['#124', '#c80'][i % 2]), pattern: { shape: '|' } } },
+      ],
+      layout: base({ barmode: 'stack' }),
+    },
+    {
+      name: 'pattern legend',
+      note: 'swatches: 80% scale, sizes capped at 10, array sizes and solidities at 8 and 0.5, the first bar’s shape',
+      data: SHAPES.map((shape, k) => ({ type: 'bar', name: `shape ${shape || 'none'}`, x: [1, 2], y: [2, 3], marker: { pattern: { shape: k === 2 ? [shape, '/'] : shape, fillmode: k % 2 ? 'overlay' : 'replace', size: k === 0 ? 14 : k === 3 ? [4, 12] : 6, solidity: k === 3 ? [0.1, 0.9] : 0.4 } } })),
+      layout: base({ showlegend: true }),
+    },
+  ]
+}
+
 function barTextConfigs(): SvgConfig[] {
   const x8 = range(8, i => i + 1)
   const YEARS = range(8, i => 2016 + i)
@@ -1218,6 +1311,8 @@ export const CONFIGS: SvgConfig[] = [
   ...annotationConfigs(),
   // --- a second y axis, `title.standoff`, `domain` -------------------------
   ...dualAxisConfigs(),
+  // --- step lines, marker opacity, patterns, `barnorm` ----------------------
+  ...markStyleConfigs(),
   // --- bar labels, zorder --------------------------------------------------
   ...barTextConfigs(),
   // --- legend --------------------------------------------------------------

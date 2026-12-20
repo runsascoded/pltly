@@ -29,12 +29,13 @@
 import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from './bars'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color'
-import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type Report, type ScatterTrace, type Trace, type YAxisId } from './schema'
+import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type LineShape, type Report, type ScatterTrace, type Trace, type YAxisId } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type PlotSize } from './margins'
 import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot, type AxisSide, type Box, type LabelRotation } from './axisLabels'
 import { defaultMeasureText } from './measure'
+import { patternScene, type PatternLayout, type PatternScene } from './pattern'
 import { splitLines } from './text'
 import { barText, hasBarText, type BarText } from './barText'
 import { annotationExtremes, layoutAnnotations, resolveAnnotations, type AnnotationScene } from './annotations'
@@ -137,6 +138,8 @@ export interface BarRect {
   width: number
   height: number
   fill: string
+  /** `marker.pattern`, in place of `fill`. */
+  pattern: PatternScene | null
 }
 
 export interface BarMark {
@@ -159,9 +162,10 @@ export interface BarMark {
 export interface ScatterMark {
   kind: 'scatter'
   trace: number
-  /** Polyline segments (split at gaps unless `connectgaps`), pixel `[x, y]` points. */
+  /** Polyline segments (split at gaps unless `connectgaps`), pixel `[x, y]` points, with a
+   *  `line.shape`'s corners. */
   line: { segments: [number, number][][], dasharray: string } & Stroke | null
-  markers: { points: { i: number, x: number, y: number }[], r: number, color: string } | null
+  markers: { points: { i: number, x: number, y: number }[], r: number, color: string, opacity: number } | null
   /** Trace `opacity` (plotly applies it to the trace group). */
   opacity: number
   zorder: number
@@ -348,8 +352,10 @@ interface ResolvedScatter {
   lineColor: string
   lineWidth: number
   dash: string
+  shape: LineShape
   markerColor: string
   markerSize: number
+  markerOpacity: number
   connectgaps: boolean
   mode: string
 }
@@ -366,6 +372,7 @@ interface ResolvedBar {
   width?: number | number[]
   offset?: number | number[]
   color: string | string[]
+  pattern: PatternLayout | undefined
   lineColor: string
   lineWidth: number
 }
@@ -630,7 +637,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
       y: findExtremes(t.y, { padded: true, ppad }, axes[t.yaxis].type),
     })
   }
-  const barOpts = { mode: barmode, gap: layout.bargap ?? 0.2, groupgap: layout.bargroupgap ?? 0 }
+  const barOpts = { mode: barmode, gap: layout.bargap ?? 0.2, groupgap: layout.bargroupgap ?? 0, total: layout.barnorm === 'percent' ? 100 as const : layout.barnorm === 'fraction' ? 1 as const : undefined }
   // plotly groups and stacks the bars of each pair of axes on their own
   for (const [yaxis, orientation] of (['y', 'y2'] as const).flatMap(y => [[y, 'v'], [y, 'h']] as const)) {
     const bars = resolved.filter((t): t is ResolvedBar => t.kind === 'bar' && t.visible && t.yaxis === yaxis && t.orientation === orientation)
@@ -891,9 +898,11 @@ function resolveScatter(t: ScatterTrace, index: number, visible: boolean, dfltCo
     lineColor,
     lineWidth,
     dash: dashStyle(t.line?.dash ?? 'solid', lineWidth),
+    shape: t.line?.shape ?? 'linear',
     // plotly: scatter/marker_defaults.ts — marker color inherits an explicit line color
     markerColor: t.marker?.color ?? t.line?.color ?? dfltColor,
     markerSize: t.marker?.size ?? 6,
+    markerOpacity: t.marker?.opacity ?? 1,
     connectgaps: t.connectgaps ?? false,
     mode,
   }
@@ -916,6 +925,7 @@ function resolveBar(t: BarTrace, index: number, visible: boolean, dfltColor: str
     width: t.width,
     offset: t.offset,
     color: t.marker?.color ?? dfltColor,
+    pattern: t.marker?.pattern,
     // plotly: bar/style_defaults.ts
     lineColor: t.marker?.line?.color ?? DEFAULT_LINE,
     lineWidth: t.marker?.line?.width ?? 0,
@@ -1247,6 +1257,7 @@ function barMark(
       width: abs(x1 - x0),
       height: abs(y1 - y0),
       fill,
+      pattern: patternScene(t.pattern, di.i, t.color, { x: X.offset, y: Y.offset }),
     })
   }
   return {
@@ -1259,6 +1270,19 @@ function barMark(
     opacity: t.opacity,
     zorder: input.zorder ?? 0,
     yaxis: t.yaxis,
+  }
+}
+
+/** plotly: drawing/index.ts#steps — the points that take a line of this shape from `from` to `to`. */
+function stepTo(shape: LineShape, from: [number, number] | undefined, to: [number, number]): [number, number][] {
+  if (!from) return [to]
+  const [[x0, y0], [x1, y1]] = [from, to]
+  switch (shape) {
+    case 'linear': return [to]
+    case 'hv': return [[x1, y0], to]
+    case 'vh': return [[x0, y1], to]
+    case 'hvh': return [[(x0 + x1) / 2, y0], [(x0 + x1) / 2, y1], to]
+    case 'vhv': return [[x0, (y0 + y1) / 2], [x1, (y0 + y1) / 2], to]
   }
 }
 
@@ -1275,7 +1299,7 @@ function scatterMark(t: ResolvedScatter, zorder: number, X: Mapped, Y: Mapped): 
     const segments: [number, number][][] = []
     let cur: [number, number][] = []
     for (let i = 0; i < n; i++) {
-      if (valid(i)) cur.push([X.abs(t.x[i]!), Y.abs(t.y[i]!)])
+      if (valid(i)) cur.push(...stepTo(t.shape, cur[cur.length - 1], [X.abs(t.x[i]!), Y.abs(t.y[i]!)]))
       else if (!t.connectgaps && cur.length) {
         segments.push(cur)
         cur = []
@@ -1290,7 +1314,7 @@ function scatterMark(t: ResolvedScatter, zorder: number, X: Mapped, Y: Mapped): 
     for (let i = 0; i < n; i++) {
       if (valid(i)) points.push({ i, x: X.abs(t.x[i]!), y: Y.abs(t.y[i]!) })
     }
-    markers = { points, r: t.markerSize / 2, color: t.markerColor }
+    markers = { points, r: t.markerSize / 2, color: t.markerColor, opacity: t.markerOpacity }
   }
   return { kind: 'scatter', trace: t.index, line, markers, opacity: t.opacity, zorder, yaxis: t.yaxis }
 }
@@ -1537,6 +1561,6 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, bar
 
 function legendInputFor(t: Trace, r: Resolved): LegendTraceInput | null {
   return legendInput(t, r.index, r.kind === 'bar'
-    ? { kind: 'bar', color: r.color, barLineColor: r.lineColor, barLineWidth: r.lineWidth }
-    : { kind: 'scatter', hasLines: r.hasLines, hasMarkers: r.hasMarkers, lineColor: r.lineColor, lineWidth: r.lineWidth, dash: r.dashName, markerColor: r.markerColor, markerSize: r.markerSize })
+    ? { kind: 'bar', color: r.color, pattern: r.pattern, barLineColor: r.lineColor, barLineWidth: r.lineWidth }
+    : { kind: 'scatter', hasLines: r.hasLines, hasMarkers: r.hasMarkers, lineColor: r.lineColor, lineWidth: r.lineWidth, dash: r.dashName, markerColor: r.markerColor, markerSize: r.markerSize, markerOpacity: r.markerOpacity })
 }
