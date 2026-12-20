@@ -6,7 +6,7 @@
 """Build the fonts `src/svg/fontMeasure.test.ts` measures with.
 
 - `Inter-{400,600}.ttf`: Latin subsets of Inter's static TTFs, with their kerning.
-- `Tiny-kern.ttf`: a `kern` table, a `cmap` past U+FFFF, and `USE_TYPO_METRICS` (which Chrome ignores).
+- `Tiny-kern.ttf`: a `kern` table, a `cmap` past U+FFFF, and `USE_TYPO_METRICS`.
 - `Tiny-gpos.ttf`: GPOS pairs by glyph and by class, in an extension lookup.
 """
 from functools import partial

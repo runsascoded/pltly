@@ -21,6 +21,15 @@ const FONTS = [
 /** Each text's width at each size, and the line's ascent and descent at 100px. */
 interface Measured { widths: number[][], line: [number, number] }
 
+/** A font's line as Chrome gives it: in whole pixels, and on Linux with 1px of the ascent moved to a descent that was
+ *  rounded down (Blink's `FontMetrics::AscentDescentWithHacks`). */
+function chromeLine(ascent: number, descent: number): [number, number] {
+  const [a, d] = [Math.round(ascent), Math.round(descent)]
+  return process.platform === 'linux' && d < descent ? [a - 1, d + 1] : [a, d]
+}
+/** On macOS, Chrome ignores `USE_TYPO_METRICS`: `hhea`'s line, for the font that has both. */
+const MAC_LINES: Record<string, [number, number]> = process.platform === 'darwin' ? { 'Tiny-kern': [80, 20] } : {}
+
 const r3 = (x: number) => Math.round(x * 1000) / 1000
 
 const inChrome = (page: Page, data: Buffer, texts: string[]): Promise<Measured> => page.evaluate(async ({ data, texts, sizes }) => {
@@ -43,7 +52,6 @@ for (const { name, texts } of FONTS) {
     const { ascent, descent } = measure('A', { family: 'Measured', size: 100 })
     const chrome = await inChrome(page, data, texts)
     expect(texts.map((text, i) => [text, ...chrome.widths[i].map(r3)])).toEqual(texts.map(text => [text, ...SIZES.map(size => r3(measure(text, { family: 'Measured', size }).width))]))
-    // (Chrome rounds these)
-    expect(chrome.line).toEqual([ascent, descent].map(v => Math.round(v!)))
+    expect(chrome.line).toEqual(MAC_LINES[name] ?? chromeLine(ascent!, descent!))
   })
 }

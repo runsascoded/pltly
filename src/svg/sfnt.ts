@@ -161,6 +161,9 @@ function kernTable({ u16, i16, u32 }: Reader, at: number): SfntFont['kern'] {
   }, 0)
 }
 
+/** In `OS/2`'s `fsSelection`: the line is `sTypoAscender` / `sTypoDescender`, not `hhea`'s. */
+const USE_TYPO_METRICS = 1 << 7
+
 /** Parses a TTF or OTF file (not WOFF / WOFF2, nor a collection). */
 export function parseSfnt(data: ArrayBuffer | Uint8Array): SfntFont {
   const r = reader(data)
@@ -175,11 +178,13 @@ export function parseSfnt(data: ArrayBuffer | Uint8Array): SfntFont {
   }
   const [hhea, hmtx, gpos, kern] = [table('hhea'), table('hmtx'), tables.get('GPOS'), tables.get('kern')]
   const widths = u16(hhea + 34)
+  // Chrome honors `USE_TYPO_METRICS` on Linux and Android (Skia's FreeType port), not on macOS
+  const os2 = tables.get('OS/2')
+  const line = os2 !== undefined && u16(os2 + 62) & USE_TYPO_METRICS ? os2 + 68 : hhea + 4
   return {
     unitsPerEm: u16(table('head') + 18),
-    // (Chrome takes these from `hhea` even if `OS/2` says to `USE_TYPO_METRICS`)
-    ascent: i16(hhea + 4),
-    descent: -i16(hhea + 6),
+    ascent: i16(line),
+    descent: -i16(line + 2),
     glyph: glyphLookup(r, table('cmap')),
     // glyphs past the last width share it
     advance: glyph => u16(hmtx + 4 * Math.min(glyph, widths - 1)),

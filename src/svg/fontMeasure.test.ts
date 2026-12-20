@@ -46,9 +46,9 @@ describe('fontMeasureText', () => {
     expect(['AV', 'VA', 'To', 'Te', 'Vo', 'oT'].map(width)).toEqual([600 + 620 - 70, 620 + 600, 580 + 500 - 110, 580 + 510 - 90, 620 + 500 - 40, 500 + 580])
   })
 
-  it("the line is `hhea`'s, as in Chrome, whatever the typographic metrics", () => {
+  it("the line is `hhea`'s, or the typographic one if the font says to use it", () => {
     const line = (font: keyof typeof TINY) => { const { ascent, descent } = fontMeasureText([TINY[font]])('A', { family: 'Tiny', size: 1000 }); return [ascent, descent] }
-    expect([line('gpos'), line('kern')]).toEqual([[800, 200], [800, 200]])
+    expect([line('gpos'), line('kern')]).toEqual([[800, 200], [900, 300]])
   })
 
   it("the first of the text's families with a file, else the first file's", () => {

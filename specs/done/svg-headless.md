@@ -20,9 +20,9 @@ layoutScene(data, { ...layout, font: { family: 'Inter' } }, { width, height, mea
 
 - **Face choice**: the first family in `font.family`'s CSS stack with a file, else the first file's; then the weight CSS would match, as rasterizers do. For normal text, 400–500, then lighter, then heavier; for bold (700), heavier, then lighter. (The request had bold as the heaviest face ≥ 600; with 400 and 600 it's the same, but with a 900 too, resvg would draw the 700.)
 - **Width**: advance widths plus kerning. No ligatures or other substitutions.
-- **Ascent / descent**: `hhea`'s × size / unitsPerEm, unrounded (Chrome's canvas rounds them to whole px). Chrome ignores `OS/2`'s `USE_TYPO_METRICS` (checked on macOS, with a font whose typographic metrics differ), so this does too.
+- **Ascent / descent**: `hhea`'s × size / unitsPerEm, or `OS/2`'s typographic ones if the font sets `USE_TYPO_METRICS` (Inter does, but its two are the same). Chrome honors that flag on Linux and Android, and ignores it on macOS. Unrounded: Chrome's canvas rounds them to whole px, and on Linux then moves 1px from the ascent to a descent that was rounded down.
 - **Missing glyphs** are as wide as `.notdef`. resvg falls back to another loaded face, so cards should load faces that cover their text.
-- **Parsing**: a built-in reader, [`sfnt.ts`] (~190 lines, 4KB minified with the measurer, against opentype.js's ~240KB): `cmap` formats 4 and 12, `hhea`, `hmtx`, GPOS pair adjustment (formats 1 and 2, and extension lookups) for Latin, else the `kern` table's format 0. WOFF and WOFF2 are rejected.
+- **Parsing**: a built-in reader, [`sfnt.ts`] (~190 lines, 4KB minified with the measurer, against opentype.js's ~240KB): `cmap` formats 4 and 12, `hhea`, `OS/2`, `hmtx`, GPOS pair adjustment (formats 1 and 2, and extension lookups) for Latin, else the `kern` table's format 0. WOFF and WOFF2 are rejected.
 
 **Checked against Chrome's canvas**, with 3,000 random ASCII strings and 15 labels per font, at 100px: no difference over 0.1px in Arial, Verdana, Times New Roman and Georgia. In Inter, 5–8% of the random strings differ, all in its contextual alternates (`=>` becomes an arrow, `*` between letters moves), and no labels. In Trebuchet MS, Chrome doesn't kern across spaces (≤ 6px at 100px). opentype.js misses the `kern` table of fonts that have a GPOS without kerning (Verdana, Times, Trebuchet: "AVATAR" is 45px too wide at 100px), and some of Inter's pairs (`'J`). The values from ctbk's tests come out the same:
 
@@ -51,7 +51,7 @@ plotly puts a horizontal legend at `y: -0.1` (of the plot height, `yanchor: 'top
 
 ## Tests
 
-[`fontMeasure.test.ts`], [`static.test.ts`] (resvg draws the output; a dev dependency), [`scene.test.ts`], and [`font-measure.spec.ts`] (the same widths as Chrome's canvas, to 0.001px, and the same line). The fonts are built by [`test-fonts.py`]: Latin subsets of Inter (OFL), and two tiny ones for the tables Inter doesn't have.
+[`fontMeasure.test.ts`], [`static.test.ts`] (resvg draws the output; a dev dependency), [`scene.test.ts`], and [`font-measure.spec.ts`] (the same widths as Chrome's canvas, to 0.001px, and the same line, as each platform rounds it). The fonts are built by [`test-fonts.py`]: Latin subsets of Inter (OFL), and two tiny ones for the tables Inter doesn't have.
 
 ## Consumer
 
