@@ -106,11 +106,13 @@ async function run(page: Page, id: string, backend: Backend, steps: Step[]): Pro
       if (s.kind === 'tap') {
         const wait = (lastTapByPage.get(page) ?? -Infinity) + RETAP_GAP_MS - Date.now()
         if (wait > 0) await page.waitForTimeout(wait)
-        lastTapByPage.set(page, Date.now())
       }
       if (s.kind === 'hover') await items.nth(k).hover({ force: true })
       else if (s.kind === 'click') await items.nth(k).click({ force: true })
-      else if (s.kind === 'tap') await items.nth(k).tap({ force: true })
+      else if (s.kind === 'tap') {
+        await items.nth(k).tap({ force: true })
+        lastTapByPage.set(page, Date.now()) // not before: on a busy machine `tap` can take most of the gap
+      }
       else {
         const from = await items.nth(s.from % names.length).elementHandle()
         const to = await items.nth(k).elementHandle()
