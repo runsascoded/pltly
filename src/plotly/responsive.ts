@@ -7,7 +7,8 @@ export function lerp(width: number, minW: number, maxW: number, minV: number, ma
   return minV + t * (maxV - minV)
 }
 
-/** Abbreviated year ticks for narrow screens: 2024 → '24, at -45° */
+/** Abbreviated year ticks for narrow screens: 2024 → '24, at -45°.
+ *  @deprecated `yearTicks` shows as many years as fit, unrotated. */
 export function narrowYearTicks(years: number[]): Partial<Layout['xaxis']> {
   return {
     tickmode: 'array' as const,

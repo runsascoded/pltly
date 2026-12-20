@@ -609,7 +609,7 @@ From [crashes-gaps.md](./done/crashes-gaps.md): the attributes blocking the most
 - **`zorder`**: paints by ascending `zorder`, and within one, bars before scatters (`marksInOrder`). Hover searches in the same order.
 - **Parity**: 17 scene fixtures in path's and crashes' shapes, 5 hover fixtures. On the fork, every coordinate in the scene fixtures is within 0.05px of plotly's, except one fixture (date axis, per-bar font sizes) at 0.39px. Scene parity also compares paint order now.
 - **Stock 2.35.3 differs**: template numbers print a hyphen for minus there (d3-format 1.4), and U+2212 in the fork (d3-format 3) and here.
-- **Not covered**: `marker.cornerradius`, `uniformtext`, `insidetextfont` / `outsidetextfont`, per-bar `textposition` / `texttemplate`, other pseudo-HTML (`<i>`, `<a>`, `<sup>`, …), HTML entities.
+- **Not covered**: `marker.cornerradius`, `insidetextfont` / `outsidetextfont`, per-bar `textposition` / `texttemplate`, other pseudo-HTML (`<i>`, `<a>`, `<sup>`, …), HTML entities.
 
 ## crashes features, part 2: `layout.shapes`
 
@@ -635,7 +635,7 @@ From [crashes-gaps.md](./done/crashes-gaps.md): the attributes blocking the most
 - **`hovertext`** shows plotly's label beside the box, styled by `layout.hoverlabel`.
 - **Parity**: 8 scene fixtures (boxes, text, lines, stretched ranges) on both builds. [`annotation-events.spec.ts`] runs the same gestures on both backends and compares the `hovertext` labels.
 - **Plotly backend bug found on the way**: `useAnnotationEvents` listened to `touchstart` and `mousedown`, so one tap clicked twice, and a scroll starting on an annotation clicked too. It uses pointer events now.
-- **Not covered**: arrowheads, `textangle`, fixed `width` / `height`, `clicktoshow`, per-annotation `hoverlabel`, `'x domain'` refs, editing. Also, text reaching past the paper's edge stays visible here; plotly cuts it off.
+- **Not covered**: arrowheads, fixed `width` / `height`, `clicktoshow`, per-annotation `hoverlabel`, `'x domain'` refs, editing. Also, text reaching past the paper's edge stays visible here; plotly cuts it off.
 
 ## crashes features, part 4: a second y axis
 
@@ -678,6 +678,14 @@ From [crashes-gaps.md](./done/crashes-gaps.md): the attributes blocking the most
 
 - On the plotly backend, [`useUnifiedHoverY.ts`] overrides the box's `transform` with a CSS one whenever plotly moves it. A `MutationObserver` runs before paint, so the box never shows elsewhere: an e2e test samples every frame on both backends.
 - It's taken literally: a box too tall for the space below runs past the figure's bottom.
+
+## `uniformtext`, rotated annotations
+
+What `seriesTraces` ([plot-kit.md](plot-kit.md)) emits beyond the above. ctbk's `SmgByHour` uses `uniformtext` too.
+
+- **`layout.uniformtext`** ([`barText.ts`]`#uniformBarTexts`, from `traces/bar/uniform_text.ts`): bar labels all take the size of the one that shrinks most to fit. With `mode: 'hide'`, those that would be smaller than `minsize` are dropped and don't count; with `'show'`, they're drawn at the common size, past their bars. A label keeps its edge by the bar's end (or its center) in place as it shrinks. plotly computes the common size per subplot but applies the last one's to all; here, it's over all bar traces. That only shows with bars on both `y` and `y2`.
+- **Annotations' `textangle`**: the box turns about its center. Without a line, anchors and autorange use the turned box's extent; with one, the anchors are the unturned box's, as in plotly. `hovertext` labels sit beside the turned box.
+- **Parity**: 12 scene fixtures, 6 of them `seriesTraces` + `legendBelow` figures.
 
 [`useUnifiedHoverY.ts`]: ../src/react/useUnifiedHoverY.ts
 [`pattern.ts`]: ../src/svg/pattern.ts

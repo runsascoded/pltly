@@ -143,6 +143,7 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   'automargin + legend below (hhvs shape)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'yaxis2: ratio (crashes Homicides)': { paths: /^(plot\.|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
   'yaxis2: slanted right labels': { paths: /^(plot\.|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
+  ...Object.fromEntries(['stacked, labels inside', 'stacked %, narrow', 'stacked, totals above', 'stacked, totals above, narrow', 'grouped, labels above, rotated', 'lines'].map(name => [`seriesTraces: ${name}`, { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE }])),
   'hhvs pct': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'hhvs count': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
 }

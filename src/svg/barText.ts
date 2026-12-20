@@ -5,17 +5,17 @@
  * Source (tripwire rule): plotly `src/traces/bar/plot.ts` (`appendBarText`, `textfitsInsideBar`,
  * `toMoveInsideBar`, `toMoveOutsideBar`, `getRotatedTextSize`, `getText`, `calcTexttemplate`),
  * `src/traces/bar/style.ts` (`getInsideTextFont`, `getOutsideTextFont`),
- * `src/lib/index.ts#getTextTransform`.
+ * `src/traces/bar/uniform_text.ts`, `src/lib/index.ts` (`getTextTransform`, `ensureUniformFontSize`).
  *
- * Not covered (callers reject these attributes): `marker.cornerradius`, `uniformtext`,
- * `insidetextfont` / `outsidetextfont`, per-bar `textposition` / `texttemplate`, log axes.
+ * Not covered (callers reject these attributes): `marker.cornerradius`, `insidetextfont` /
+ * `outsidetextfont`, per-bar `textposition` / `texttemplate`, log axes.
  */
 import { contrast } from './color'
 import type { MeasureText } from './legend'
-import type { BarTrace, Datum } from './schema'
+import type { BarTrace, Datum, UniformText } from './schema'
 import { templateString, textBox } from './text'
 
-const { PI, abs, cos, min, sin } = Math
+const { PI, abs, cos, max, min, sin } = Math
 
 /** plotly: traces/bar/constants.ts */
 const TEXTPAD = 3
@@ -37,6 +37,9 @@ export interface BarText {
   /** The label's own center, before the transform. */
   cx: number
   cy: number
+  /** From the point the label keeps at any `scale` (by its bar's edge, or center) to its center, per unit of `scale`. */
+  dx: number
+  dy: number
 }
 
 /** A bar in pixels, as drawn: position-axis edges and size-axis base → end (`y1 < y0` for a vertical
@@ -92,7 +95,8 @@ function rotatedSize(w: number, h: number, angle: number): { x: number, y: numbe
 
 const dirSign = (a: number, b: number) => a < b ? 1 : -1
 
-interface Placement { targetX: number, targetY: number, scale: number, angle: number }
+/** The label's center is at `targetX + scale * dx`, `targetY + scale * dy`. */
+interface Placement { targetX: number, targetY: number, dx: number, dy: number, scale: number, angle: number }
 
 function placeInside({ x0, x1, y0, y1 }: BarBox, w: number, h: number, isHorizontal: boolean, constrained: boolean, textangle: number | 'auto', anchor: 'start' | 'middle' | 'end'): Placement {
   let lx = abs(x1 - x0)
@@ -106,13 +110,21 @@ function placeInside({ x0, x1, y0, y1 }: BarBox, w: number, h: number, isHorizon
   const scale = constrained ? min(1, lx / t.x, ly / t.y) : 1
   let targetX = (x0 + x1) / 2
   let targetY = (y0 + y1) / 2
+  let [dx, dy] = [0, 0]
   if (anchor !== 'middle') {
     // the label's near edge sits `pad` inside the bar's base (`start`) or end
     const toward = anchor === 'start' ? 1 : -1
-    if (isHorizontal) targetX = (toward === 1 ? x0 : x1) + toward * dirSign(x0, x1) * (pad + scale * t.x / 2)
-    else targetY = (toward === 1 ? y0 : y1) + toward * dirSign(y0, y1) * (pad + scale * t.y / 2)
+    if (isHorizontal) {
+      const dir = toward * dirSign(x0, x1)
+      targetX = (toward === 1 ? x0 : x1) + dir * pad
+      dx = dir * t.x / 2
+    } else {
+      const dir = toward * dirSign(y0, y1)
+      targetY = (toward === 1 ? y0 : y1) + dir * pad
+      dy = dir * t.y / 2
+    }
   }
-  return { targetX, targetY, scale, angle }
+  return { targetX, targetY, dx, dy, scale, angle }
 }
 
 function placeOutside({ x0, x1, y0, y1 }: BarBox, w: number, h: number, isHorizontal: boolean, constrained: boolean, textangle: number | 'auto'): Placement {
@@ -121,15 +133,17 @@ function placeOutside({ x0, x1, y0, y1 }: BarBox, w: number, h: number, isHorizo
   const scale = constrained ? min(1, thickness / (isHorizontal ? h : w)) : 1
   const angle = textangle === 'auto' ? 0 : textangle
   const t = rotatedSize(w, h, angle)
+  const [dirX, dirY] = [-dirSign(x1, x0), dirSign(y0, y1)]
   return isHorizontal
-    ? { targetX: x1 - dirSign(x1, x0) * (pad + scale * t.x / 2), targetY: (y0 + y1) / 2, scale, angle }
-    : { targetX: (x0 + x1) / 2, targetY: y1 + dirSign(y0, y1) * (pad + scale * t.y / 2), scale, angle }
+    ? { targetX: x1 + dirX * pad, targetY: (y0 + y1) / 2, dx: dirX * t.x / 2, dy: 0, scale, angle }
+    : { targetX: (x0 + x1) / 2, targetY: y1 + dirY * pad, dx: 0, dy: dirY * t.y / 2, scale, angle }
 }
 
 /** Whether `t` can have labels at all (plotly's default `textposition` is `'auto'`). */
 export const hasBarText = (t: BarTrace) => t.textposition !== 'none' && (!!t.texttemplate || (t.text !== undefined && t.text !== ''))
 
-export function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont, measure: MeasureText): BarText | null {
+/** `minSize`: at least this font size (`uniformtext.minsize`), before shrinking to fit. */
+export function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont, measure: MeasureText, minSize = 0): BarText | null {
   const { i, box, isHorizontal, isBlank, outmost, barColor } = args
   const wanted = t.textposition ?? 'auto'
   const { x0, x1, y0, y1 } = box
@@ -138,7 +152,7 @@ export function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont,
   if (!text) return null
 
   const family = t.textfont?.family ?? layoutFont.family
-  const size = at(t.textfont?.size, i) ?? layoutFont.size
+  const size = max(at(t.textfont?.size, i) ?? layoutFont.size, minSize)
   const { width, height, ascent, lines } = textBox(text, { family, size }, measure)
   if (!width) return null
 
@@ -150,7 +164,7 @@ export function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont,
   const constraintext = t.constraintext ?? 'both'
   const constrained = constraintext === 'both' || constraintext === position
   const textangle = t.textangle ?? 'auto'
-  const { targetX, targetY, scale, angle } = position === 'outside'
+  const { targetX, targetY, dx, dy, scale, angle } = position === 'outside'
     ? placeOutside(box, width, height, isHorizontal, constrained, textangle)
     : placeInside(box, width, height, isHorizontal, constrained, textangle, t.insidetextanchor ?? 'end')
   if (!(scale > 0)) return null
@@ -161,11 +175,27 @@ export function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont,
     position,
     lines,
     font: { family, size, color: at(t.textfont?.color, i) ?? (position === 'inside' ? contrast(barColor) : layoutFont.color) },
-    x: targetX,
-    y: targetY - scale * cy,
+    x: targetX + scale * dx,
+    y: targetY + scale * (dy - cy),
     scale,
     angle,
     cx: 0,
     cy,
+    dx,
+    dy,
   }
+}
+
+/**
+ * `layout.uniformtext`: every label (of all bar traces) at the size of the smallest. Labels that had to
+ * shrink below `minsize` to fit are dropped (`'hide'`), or drawn at the common size anyway (`'show'`).
+ */
+export function uniformBarTexts(traces: readonly BarText[][], { mode, minsize = 0 }: UniformText): BarText[][] {
+  const fits = (t: BarText) => t.scale * t.font.size >= minsize
+  const common = min(...traces.flat().filter(fits).map(t => t.scale * t.font.size))
+  return traces.map(texts => texts.filter(t => mode === 'show' || fits(t)).map(t => {
+    const scale = min(1, common / t.font.size)
+    const k = scale - t.scale
+    return { ...t, scale, x: t.x + k * t.dx, y: t.y + k * (t.dy - t.cy) }
+  }))
 }

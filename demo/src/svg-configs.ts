@@ -1,6 +1,8 @@
 // Figures rendered by both plotly and `<SvgPlot>` for the scene-parity harness
 // (`e2e/svg-scene-parity.spec.ts`) and the side-by-side review page (`demo/svg.html`).
 // Shapes are drawn from specs/plotly-usage-inventory.md §a (path / ctbk / crashes).
+import { legendBelow } from '../../src/plotly/legend-below'
+import { seriesTraces, type SeriesTracesOpts } from '../../src/plotly/series-traces'
 import type { Layout, Trace } from '../../src/svg/schema'
 import { HHVS_VIEWS, hhvsData, hhvsSceneLayout } from './hhvs-fixtures'
 
@@ -766,7 +768,6 @@ function annotationConfigs(): SvgConfig[] {
   ]
 }
 
-/** Bar labels: every `textposition` × fit case, in the shapes path and crashes use. */
 /** `line.shape`, `marker.opacity`, `marker.pattern`, `barnorm`. */
 function markStyleConfigs(): SvgConfig[] {
   const x8 = range(8, i => i + 1)
@@ -860,6 +861,64 @@ function markStyleConfigs(): SvgConfig[] {
   ]
 }
 
+/** `seriesTraces` + `legendBelow` figures, and the layout attributes they need: `uniformtext`, rotated annotations. */
+function plotKitConfigs(): SvgConfig[] {
+  const years = range(11, i => 2014 + i)
+  const SERIES = [
+    { name: 'Subway', color: '#4c78a8', values: range(11, i => 1_900_000 + 90_000 * ((i * 7) % 5) - (i === 6 ? 1_200_000 : 0)) },
+    { name: 'Rail', color: '#f58518', values: range(11, i => i === 3 ? null : 310_000 + 8_000 * ((i * 3) % 7)) },
+    { name: 'Bus', color: '#54a24b', values: range(11, i => 240_000 - 15_000 * i) },
+  ]
+  const kit = (name: string, note: string, opts: SeriesTracesOpts, width = W): SvgConfig => {
+    const [plotWidth, plotHeight] = [width - 80, 260]
+    const { traces, barmode, yaxis, uniformtext, annotations } = seriesTraces(years, SERIES, { plotWidth, plotHeight, ...opts })
+    const { legend, marginB } = legendBelow({ names: SERIES.map(s => s.name), plotWidth, plotHeight })
+    return {
+      name: `seriesTraces: ${name}`,
+      note,
+      data: traces as Trace[],
+      layout: { width, height: 10 + plotHeight + marginB, margin: { l: 60, r: 20, t: 10, b: marginB }, showlegend: true, barmode, yaxis, uniformtext, annotations, legend } as Layout,
+    }
+  }
+  const bars = range(6, i => i + 1)
+  const uniform = (name: string, note: string, uniformtext: Layout['uniformtext'], extra: Partial<Extract<Trace, { type: 'bar' }>> = {}): SvgConfig => ({
+    name: `uniformtext ${name}`,
+    note,
+    data: [
+      { type: 'bar', x: bars, y: [9, 1, 5, 0.4, 7, 3], text: ['9,000,000', '1', '5,000', '0.4', 'seven<br>lines', '3'], textfont: { size: 14 }, ...extra },
+      { type: 'bar', x: bars, y: [3, 6, 0.8, 5, 2, 8], text: ['a longer label', '6', '0.8', '5', '2', '8'], textfont: { size: [9, 10, 11, 12, 13, 20] }, ...extra },
+    ],
+    layout: base({ barmode: 'stack', uniformtext }),
+  })
+  return [
+    kit('stacked, labels inside', "`uniformtext: { mode: 'hide' }`: one size for all labels, those that don't fit at 8px hidden", { mode: 'stack', value: 'n', labels: 'in' }),
+    kit('stacked %, narrow', 'shares, in bars too narrow for some labels', { mode: 'stack', value: 'pct', labels: 'in' }, 330),
+    kit('stacked, totals above', 'one annotation per stack', { mode: 'stack', value: 'n', labels: 'out' }),
+    kit('stacked, totals above, narrow', 'rotated annotations, in the room the y range leaves', { mode: 'stack', value: 'n', labels: 'out' }, 330),
+    kit('grouped, labels above, rotated', 'outside labels turned to fit their bars', { mode: 'group', value: 'n', labels: 'out' }),
+    kit('lines', 'bridging a missing year', { mode: 'lines', value: 'pct', pctOf: 'peak' }),
+    uniform('hide', 'shrunk labels set the size of all; those under 8px are hidden', { mode: 'hide', minsize: 8 }, { textposition: 'inside' }),
+    uniform('hide, auto position', '…with labels outside the top bars', { mode: 'hide', minsize: 8 }),
+    uniform('show', 'labels under 8px are drawn at 8px, past their bars', { mode: 'show', minsize: 8 }, { textposition: 'inside' }),
+    uniform('hide, nothing fits', "`minsize` over every label's size: fonts grow to it", { mode: 'hide', minsize: 60 }, { textposition: 'inside' }),
+    uniform('without minsize', 'all as small as the smallest', { mode: 'hide' }, { textposition: 'inside' }),
+    {
+      name: 'annotations: textangle',
+      note: 'boxes rotate about their centers; without a line, anchors apply to the rotated box; with one, to the box before it turns',
+      data: [{ type: 'scatter', mode: 'lines+markers', x: years, y: SERIES[0].values }],
+      layout: base({
+        annotations: [
+          ...[-90, -45, 30, 90, 180].map((textangle, i) => ({ x: 2015 + 2 * i, y: 2_300_000, text: `turned ${textangle}°`, showarrow: false, textangle, yanchor: 'bottom' as const, yshift: 4, bordercolor: '#246', borderwidth: 1, borderpad: 3, bgcolor: '#def' })),
+          { xref: 'paper', yref: 'paper', x: 1, y: 0, text: 'two<br>lines, right', align: 'right', textangle: -90, showarrow: false },
+          { x: 2016, y: 1_990_000, text: 'left of it', textangle: 60, showarrow: true, arrowhead: 0, ax: 30, ay: 60, xanchor: 'left', bordercolor: '#c33' },
+          { x: 2020, y: 700_000, text: 'under it', textangle: -20, showarrow: true, arrowhead: 0, ax: -40, ay: -50, yanchor: 'top', standoff: 5, hovertext: 'a hover label' },
+        ],
+      }),
+    },
+  ]
+}
+
+/** Bar labels: every `textposition` × fit case, in the shapes path and crashes use. */
 function barTextConfigs(): SvgConfig[] {
   const x8 = range(8, i => i + 1)
   const YEARS = range(8, i => 2016 + i)
@@ -1341,6 +1400,9 @@ export const CONFIGS: SvgConfig[] = [
   ...markStyleConfigs(),
   // --- bar labels, zorder --------------------------------------------------
   ...barTextConfigs(),
+
+  // --- seriesTraces, legendBelow, uniformtext, rotated annotations -----------
+  ...plotKitConfigs(),
   // --- legend --------------------------------------------------------------
   ...legendConfigs(),
   // --- category axes, tick angles, automargin, titles ----------------------

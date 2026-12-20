@@ -37,7 +37,7 @@ import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels,
 import { defaultMeasureText } from './measure'
 import { patternScene, type PatternLayout, type PatternScene } from './pattern'
 import { splitLines } from './text'
-import { barText, hasBarText, type BarText } from './barText'
+import { barText, hasBarText, uniformBarTexts, type BarText } from './barText'
 import { annotationExtremes, layoutAnnotations, resolveAnnotations, type AnnotationScene } from './annotations'
 import { layoutShapes, resolveShapes, shapeExtremes, type ShapeScene, type ToCalc } from './shapes'
 import { computeTicksWithState, dateInputToMs, dateToMs, hoverLabelText, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
@@ -714,7 +714,8 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
 
   // plotly: `_hasClipOnAxisFalse` — labels of out-of-range bars are hidden on every bar trace
   const hideOutside = data.some((t, i) => t.type === 'bar' && resolved[i].visible && t.cliponaxis === false && t.textposition !== 'none')
-  const textArgs = { font, measure, hideOutside }
+  const { uniformtext } = layout
+  const textArgs = { font, measure, hideOutside, minSize: uniformtext?.mode ? uniformtext.minsize : undefined }
   const barMarks: BarMark[] = []
   const scatterMarks: ScatterMark[] = []
   for (const t of resolved) {
@@ -722,6 +723,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     if (t.kind === 'bar') barMarks.push(barMark(t, data[t.index] as BarTrace, barResults.get(t.index)!, mapped.x, mapped[t.yaxis], barOpts, { ...textArgs, xFormat: results.x.tickState, yFormat: results[t.yaxis].tickState }))
     else scatterMarks.push(scatterMark(t, data[t.index].zorder ?? 0, mapped.x, mapped[t.yaxis]))
   }
+  if (uniformtext?.mode) uniformBarTexts(barMarks.map(b => b.texts), uniformtext).forEach((texts, i) => { barMarks[i].texts = texts })
 
   const hover = hoverModel({
     data,
@@ -1197,7 +1199,7 @@ function barMark(
   X: Mapped,
   Y: Mapped,
   opts: { gap: number, groupgap: number },
-  textArgs: { font: Scene['font'], measure: MeasureText, hideOutside: boolean, xFormat: TickState, yFormat: TickState },
+  textArgs: { font: Scene['font'], measure: MeasureText, minSize: number | undefined, hideOutside: boolean, xFormat: TickState, yFormat: TickState },
 ): BarMark {
   const isH = t.orientation === 'h'
   const [P, S] = isH ? [Y, X] : [X, Y]
@@ -1246,7 +1248,7 @@ function barMark(
         }),
         pos: di.p,
         size: di.s,
-      }, textArgs.font, textArgs.measure)
+      }, textArgs.font, textArgs.measure, textArgs.minSize)
       if (text) texts.push(text)
     }
     if (isBlank) continue

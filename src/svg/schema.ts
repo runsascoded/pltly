@@ -199,6 +199,15 @@ export interface LegendLayout {
   borderwidth?: number
 }
 
+/** `layout.uniformtext`: bar labels take the size of the one that shrinks most to fit its bar. */
+export interface UniformText {
+  /** Labels that would shrink below `minsize`: `'hide'` drops them, `'show'` draws them past their bars.
+   *  Default `false`: each label has its own size. */
+  mode?: false | 'hide' | 'show'
+  /** Default 0. Labels with a smaller font start from this size. */
+  minsize?: number
+}
+
 /** `layout.title` (container- or paper-referenced; `automargin` isn't supported). */
 export interface TitleLayout {
   /** `<br>` and `<b>` (other pseudo-HTML isn't supported). */
@@ -267,6 +276,8 @@ export interface AnnotationLayout {
   /** Gap in pixels between the line and `(x, y)`. */
   standoff?: number
   align?: 'left' | 'center' | 'right'
+  /** Degrees the text box turns, clockwise, about its center. */
+  textangle?: number
   font?: { size?: number, color?: string, family?: string }
   bgcolor?: string
   bordercolor?: string
@@ -297,6 +308,8 @@ export interface Layout {
   barnorm?: '' | 'fraction' | 'percent'
   bargap?: number
   bargroupgap?: number
+  /** One size for all bar labels. */
+  uniformtext?: UniformText
   showlegend?: boolean
   legend?: LegendLayout
   /** Default `'closest'` (plotly's). `'y'` (rotated per-trace labels) is not supported. */
@@ -540,6 +553,7 @@ const ANNOTATION_SPEC: SpecNode = {
   arrowsize: isNonNegNumber,
   standoff: isNonNegNumber,
   align: ['left', 'center', 'right'],
+  textangle: isAngle,
   font: isFont,
   bgcolor: isString,
   bordercolor: isString,
@@ -568,6 +582,7 @@ export const LAYOUT_SPEC: SpecNode = {
   barnorm: ['', 'fraction', 'percent'],
   bargap: isFraction,
   bargroupgap: isFraction,
+  uniformtext: { mode: [false, 'hide', 'show'], minsize: isNonNegNumber },
   showlegend: [true, false],
   legend: LEGEND_SPEC,
   hovermode: ['x', 'closest', 'x unified', 'y unified', false],

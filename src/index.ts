@@ -80,6 +80,35 @@ export {
   type LinearSmoothedPoint,
 } from './core/modes'
 
+export {
+  modeParam,
+  resolveMode,
+  valueParam,
+  labelParam,
+  labelModes,
+  resolveLabels,
+  legendModeParam,
+  FADE_OPACITY,
+  type PlotMode,
+  type ValueMode,
+  type PctOf,
+  type LabelMode,
+  type LegendMode,
+  type UrlCodec,
+} from './core/plot-modes'
+
+export {
+  iconShapes,
+  iconSvg,
+  type IconColors,
+  type IconShow,
+} from './core/series-icons'
+
+export {
+  fmtNum,
+  fmtPct,
+} from './core/fmt'
+
 // React hooks and components
 export {
   useAggregation,
@@ -183,7 +212,34 @@ export {
   type ColorScale,
 } from './plotly/colorscale'
 
+export {
+  fitTicks,
+  hourTicks,
+  yearTicks,
+  hourLabel,
+  type TickOption,
+  type FittedTicks,
+  type FitTicksOpts,
+} from './plotly/fit-ticks'
+
+export {
+  legendBelow,
+  legendRows,
+  type LegendBelowOpts,
+} from './plotly/legend-below'
+
+export {
+  seriesTraces,
+  type PlotSeries,
+  type SeriesTraces,
+  type SeriesTracesOpts,
+} from './plotly/series-traces'
+
 // React: container/breakpoint hooks
+export {
+  usePlotAreaWidth,
+} from './react/usePlotAreaWidth'
+
 export {
   useContainerWidth,
 } from './react/useContainerWidth'
@@ -244,6 +300,12 @@ export {
 export {
   useLegendDragReorder,
 } from './react/useLegendDragReorder'
+
+export {
+  SeriesIcon,
+  LabelIcon,
+  type SeriesIconProps,
+} from './react/SeriesIcon'
 
 export {
   PlotlyProvider,

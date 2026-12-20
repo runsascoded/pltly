@@ -17,6 +17,9 @@ src/
 │   ├── gaps.ts          # Gap detection, segment splitting
 │   ├── modes.ts         # Date vs linear mode wrappers
 │   ├── flatten.ts       # Nested ↔ flat format conversion
+│   ├── plot-modes.ts    # Plot / value / label / legend-click modes, what each offers, URL codecs
+│   ├── series-icons.ts  # Plot mode icons, as shapes and SVG markup
+│   ├── fmt.ts           # fmtNum, fmtPct (short labels)
 │   └── index.ts
 ├── react/             # React hooks and components
 │   ├── Plot.tsx         # Composed <Plot> with all features wired together
@@ -31,6 +34,9 @@ src/
 │   ├── useTraceHighlight.ts  # Decoupled highlight/solo for custom legends
 │   ├── usePlotlyBrush.ts     # Selection brushing via Plotly events
 │   ├── usePlotlyHoverDismiss.ts
+│   ├── usePlotlyAutosize.ts # Keeps plotly's figure the size of its container
+│   ├── usePlotAreaWidth.ts  # Width between the axes, either backend
+│   ├── SeriesIcon.tsx       # SeriesIcon, LabelIcon
 │   ├── useUnifiedHoverY.ts  # Plotly side of `unifiedHoverY` (fixed unified hover box)
 │   ├── useRepelLabels.ts
 │   └── index.ts
@@ -44,6 +50,9 @@ src/
 │   ├── repel-types.ts   # RepelPoint, RepelObstacle, RepelLineObstacle, etc.
 │   ├── series-style.ts  # Per-series line styling (hsl-nudge, dash)
 │   ├── date-ticks.ts    # Two-line date tick formatting
+│   ├── fit-ticks.ts     # fitTicks, yearTicks, hourTicks: as many labels as fit
+│   ├── series-traces.ts # seriesTraces: stack / group / lines, counts / %, value labels
+│   ├── legend-below.ts  # legendBelow: fixed distance under the axis, and its margin
 │   ├── colorscale.ts    # Built-in colorscales + sampling utilities
 │   └── index.ts
 ├── mobile/            # Mobile-specific fixes

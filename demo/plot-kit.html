@@ -1,0 +1,24 @@
+<!doctype html>
+<html data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pltly: plot kit</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #fafafa; color: #222; }
+      h1 { font-size: 18px; margin: 0 0 4px; }
+      .intro { font-size: 13px; color: #666; margin: 0 0 12px; max-width: 1240px; }
+      .controls { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; align-items: center; }
+      .seg { display: inline-flex; gap: 2px; }
+      .seg button { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 8px; border: 1px solid #ccc; background: white; color: inherit; }
+      .seg button[aria-pressed="true"] { background: #dde6f5; border-color: #89a; }
+      .pair { display: flex; gap: 12px; flex-wrap: wrap; }
+      .panel { background: white; border: 1px solid #ddd; border-radius: 4px; padding: 4px; }
+      .panel .tag { font-size: 11px; color: #999; margin: 0 0 2px 4px; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/plot-kit.tsx"></script>
+  </body>
+</html>

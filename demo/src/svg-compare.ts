@@ -161,6 +161,8 @@ export interface AnnotationC {
   fontSize: number
   color: string
   captureEvents: boolean
+  /** The text box's turn, about a point. */
+  rotate: { angle: number, cx: number, cy: number } | null
   /** The visible part of the line. */
   line: { x1: number, y1: number, x2: number, y2: number, color: string, width: number } | null
 }
@@ -279,6 +281,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       fontSize: a.text.font.size,
       color: normColor(a.text.font.color),
       captureEvents: a.captureEvents,
+      rotate: a.rotate,
       line: a.arrow && { ...a.arrow, color: normColor(a.arrow.color) },
     })),
     title: scene.title && {
@@ -677,6 +680,12 @@ export function fromPlotly(gd: any): Comparable {
   }
 }
 
+/** `rotate(angle, cx, cy)`, or `null` for none. */
+function rotationOf(el: Element): AnnotationC['rotate'] {
+  const [angle, cx, cy] = coordinates(/^rotate\((.*)\)$/.exec(el.getAttribute('transform') ?? '')?.[1] ?? '0')
+  return angle ? { angle, cx, cy } : null
+}
+
 /** plotly's `g.annotation`s (out-of-range ones are left empty; skipped). */
 function annotationsFromPlotly(root: Element): AnnotationC[] {
   return Array.from(root.querySelectorAll<SVGGElement>('.infolayer g.annotation[data-index]')).flatMap(g => {
@@ -700,6 +709,7 @@ function annotationsFromPlotly(root: Element): AnnotationC[] {
       fontSize: px(text.style.fontSize),
       color: fillOf(text),
       captureEvents: inner.style.pointerEvents === 'all',
+      rotate: rotationOf(inner.parentNode as Element),
       line: annotationLine(g),
     }]
   })

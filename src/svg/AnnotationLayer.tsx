@@ -57,7 +57,7 @@ export function AnnotationLayer({ annotations, inputs, handlers }: AnnotationLay
         }
         return (
           <g key={i} className="pltly-annotation" data-index={i} opacity={a.opacity === 1 ? undefined : a.opacity} pointerEvents="none">
-            <g className="pltly-annotation-text" transform={`translate(${a.x},${a.y})`} {...events}>
+            <g className="pltly-annotation-text" transform={`${a.rotate ? `rotate(${a.rotate.angle},${a.rotate.cx},${a.rotate.cy}) ` : ''}translate(${a.x},${a.y})`} {...events}>
               <rect x={bg.x} y={bg.y} width={bg.width} height={bg.height} fill={bg.fill} stroke={bg.strokeWidth ? bg.stroke : undefined} strokeWidth={bg.strokeWidth || undefined} />
               <TextAt t={text} />
             </g>

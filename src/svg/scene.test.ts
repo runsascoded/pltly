@@ -363,6 +363,7 @@ describe('annotations', () => {
       // 24 × 13 text + 2 × (1 border + 1 pad) per side → 28 × 17, around (250, 150)
       x: 236,
       y: 142,
+      rotate: null,
       opacity: 1,
       bg: { x: 0.5, y: 0.5, width: 27, height: 16, fill: 'rgba(0,0,0,0)', stroke: 'rgba(0,0,0,0)', strokeWidth: 1 },
       text: { lines: ['abcd'], x: 14, y: 12, anchor: 'middle', font: { size: 10, family: expect.any(String), color: expect.any(String) } },
@@ -402,6 +403,26 @@ describe('annotations', () => {
     ])
   })
 
+  it('`textangle` turns the box about its center', () => {
+    const at = { x: 5, y: 2.5, text: 'abcd', arrowhead: 0, textangle: -90 } as const
+    const turned = (a: AnnotationLayout) => {
+      const [{ x, y, rotate, arrow }] = annotate([{ ...at, ...a }]).annotations
+      return { x, y, rotate, tip: arrow && [arrow.x1, arrow.y1].map(Math.round) }
+    }
+    expect([
+      // 28 × 17, so 17 wide and 28 high once turned: that box's bottom is at the point
+      turned({ showarrow: false, yanchor: 'bottom' }),
+      // with a line, `yanchor` is the unturned box's: its bottom edge, now on the right, is at the line's end
+      turned({ ax: 0, ay: -50, yanchor: 'bottom' }),
+      // the line starts at the turned box's edge
+      turned({ ax: 0, ay: -50 }),
+    ]).toEqual([
+      { x: 236, y: 128, rotate: { angle: -90, cx: 250, cy: 136 }, tip: null },
+      { x: 228, y: 92, rotate: { angle: -90, cx: 241.5, cy: 100 }, tip: [250, 100] },
+      { x: 236, y: 92, rotate: { angle: -90, cx: 250, cy: 100 }, tip: [250, 114] },
+    ])
+  })
+
   it('drops annotations outside the ranges, hidden, or without a position', () => {
     const at = { text: 'a', showarrow: false }
     expect(boxes([{ ...at, x: 11, y: 1 }, { ...at, x: 1, y: 1, visible: false }, { ...at, x: 1 }, { ...at, x: 5, y: 2.5 }])).toEqual([[3, 245, 142]])
@@ -435,12 +456,12 @@ describe('annotations', () => {
       try { annotate([{ ...at, showarrow: false }, { ...at, ...a } as AnnotationLayout]) } catch (e) { return e instanceof UnsupportedFeatureError ? e.message : e }
     }
     expect([
-      {}, { arrowhead: 2 }, { arrowhead: 2, showarrow: false }, { showarrow: false, textangle: 45 }, { showarrow: false, text: '<i>a</i>' }, { showarrow: false, yref: 'y3' }, { arrowhead: 0, xref: 'paper', axref: 'x' },
+      {}, { arrowhead: 2 }, { arrowhead: 2, showarrow: false }, { showarrow: false, width: 45 }, { showarrow: false, text: '<i>a</i>' }, { showarrow: false, yref: 'y3' }, { arrowhead: 0, xref: 'paper', axref: 'x' },
     ].map(error)).toEqual([
       'layout.annotations[1].arrowhead (default 1; only 0, a plain line, or `showarrow: false`)',
       'layout.annotations[1].arrowhead (value 2; only 0, a plain line, or `showarrow: false`)',
       undefined,
-      'layout.annotations[1].textangle',
+      'layout.annotations[1].width',
       'layout.annotations[1].text (value "<i>a</i>")',
       'layout.annotations[1].yref (value "y3")',
       'layout.annotations[1].axref (differs from xref)',
@@ -467,6 +488,22 @@ describe('bar labels, zorder', () => {
     ], { yaxis: { range: [0, 10] } }).bars.map(b => [b.clipTexts, b.texts.map(t => t.i)])
     expect(labels(false)).toEqual([[false, [0, 2]], [true, [1, 2]]])
     expect(labels(true)).toEqual([[true, [0, 1, 2]], [true, [0, 1, 2]]])
+  })
+
+  it('`uniformtext`: one size for the labels of all bar traces', () => {
+    // 6px per char at any font size; bars 160px wide, less 2 × 3px
+    const sizes = (uniformtext: Layout['uniformtext']) => scene([
+      { type: 'bar', x: [1, 2], y: [5, 5], text: ['a'.repeat(44), 'b'.repeat(77)], textposition: 'inside', textangle: 0, textfont: { size: 12 } },
+      { type: 'bar', x: [1, 2], y: [5, 5], text: 'c', textposition: 'inside', textfont: { size: 10 } },
+    ], { barmode: 'stack', uniformtext }).bars.map(b => b.texts.map(t => [t.i, t.font.size, +(t.font.size * t.scale).toFixed(6)]))
+    const shrunk = (n: number, size = 12) => +(size * 154 / (6 * n)).toFixed(6)
+    expect(sizes(undefined)).toEqual([[[0, 12, shrunk(44)], [1, 12, shrunk(77)]], [[0, 10, 10], [1, 10, 10]]])
+    expect(sizes({ mode: false, minsize: 11 })).toEqual(sizes(undefined))
+    expect(sizes({ mode: 'hide', minsize: 5 })).toEqual([[[0, 12, shrunk(44)]], [[0, 10, shrunk(44)], [1, 10, shrunk(44)]]])
+    expect(sizes({ mode: 'show', minsize: 5 })).toEqual([[[0, 12, shrunk(44)], [1, 12, shrunk(44)]], [[0, 10, shrunk(44)], [1, 10, shrunk(44)]]])
+    expect(sizes({ mode: 'hide' })).toEqual([[[0, 12, shrunk(77)], [1, 12, shrunk(77)]], [[0, 10, shrunk(77)], [1, 10, shrunk(77)]]])
+    // fonts start from `minsize`; nothing fits at it but the short labels
+    expect(sizes({ mode: 'hide', minsize: 11 })).toEqual([[], [[0, 11, 11], [1, 11, 11]]])
   })
 
   it('`marksInOrder`: by `zorder`, then bars before scatters', () => {

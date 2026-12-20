@@ -128,6 +128,36 @@ With `hovermode: 'x unified'`, plotly moves the box up and down with the hovered
 <Plot data={data} layout={{ hovermode: 'x unified' }} unifiedHoverY={24} />
 ```
 
+### Stacked, grouped or lines, with labels that fit
+
+`seriesTraces` draws the same series as stacked bars, grouped bars or lines, showing counts or percentages, with optional value labels. `yearTicks` / `hourTicks` pick as many tick labels as fit without rotating, and `legendBelow` puts the legend a fixed distance under the axis, with a bottom margin that holds it. All three size themselves to the plot area's width, from `usePlotAreaWidth`:
+
+```tsx
+const ref = useRef<HTMLDivElement>(null)
+const plotWidth = usePlotAreaWidth(ref)
+const plotHeight = 300
+
+const { traces, barmode, yaxis, uniformtext, annotations } = seriesTraces(years, series, {
+  mode: 'stack',   // 'stack' | 'group' | 'lines'
+  value: 'pct',    // 'n' | 'pct'
+  labels: 'in',    // 'in' | 'out' | 'off'
+  plotWidth, plotHeight,
+})
+const { legend, marginB } = legendBelow({ names: series.map(s => s.name), plotWidth, plotHeight })
+const layout = {
+  barmode, yaxis, annotations, legend,
+  ...uniformtext && { uniformtext },
+  xaxis: { tickmode: 'array', tickangle: 0, ...yearTicks(years[0], years.at(-1), plotWidth) },
+  margin: { t: 10, r: 10, l: 50, b: marginB },
+}
+
+<div ref={ref}>
+  <Plot data={traces} layout={layout} style={{ height: 10 + plotHeight + marginB }} />
+</div>
+```
+
+For controls, `pltly/core` has the options each plot mode offers (`resolveMode`, `labelModes`, `resolveLabels`) and one-letter URL codecs for them (`modeParam`, `valueParam`, `labelParam`, `legendModeParam`, which fit [use-prms]'s `Param`); `SeriesIcon` and `LabelIcon` are icons for their buttons. `demo/plot-kit.html` puts it all together, on both backends.
+
 ### Custom hover tooltips
 
 Replace Plotly's native tooltips with a React component:
@@ -250,7 +280,11 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 | `fadeColor(hex)` | Desaturate a hex color for inactive traces (HSL) |
 | `lightenColor(hex, amount)` | Blend a hex color toward white |
 | `lerp(width, minW, maxW, minV, maxV)` | Clamped linear interpolation |
-| `narrowYearTicks(years)` | Abbreviated year ticks for narrow screens (`2024` → `'24`) |
+| `yearTicks(first, last, width)` / `hourTicks(width)` | Year / hour-of-day tick labels, as many as fit unrotated |
+| `fitTicks(n, width, options)` | The first of several ways to label evenly spaced ticks that fits |
+| `seriesTraces(x, series, options)` | Stacked bars, grouped bars or lines; counts or %; value labels (see [above][series-traces]) |
+| `legendBelow(options)` | A legend a fixed distance below the axis, and the margin that holds it |
+| `narrowYearTicks(years)` | Abbreviated year ticks, rotated (deprecated: use `yearTicks`) |
 | `responsiveMargins(width, defaults, narrow?, threshold?)` | Width-adaptive margins |
 | `buildTraces(options)` | Build scatter traces with stddev bands, gap splitting, dual Y-axis |
 | `createLayout(options)` | Layout with responsive ticks, theme, margins, dual Y-axis |
@@ -268,6 +302,8 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 | `Plot` | Composed component (see [Quick Start]) |
 | `useTheme()` | `{ isDark, theme }` — detects `data-theme` or `prefers-color-scheme` |
 | `useContainerWidth()` | `{ ref, width }` — ResizeObserver-based |
+| `usePlotAreaWidth(ref)` | Width of the plot area (between the axes), on either backend |
+| `SeriesIcon` / `LabelIcon` | Icons for plot modes, legend click modes and value labels |
 | `useBreakpoints(width, config?)` | `{ narrow, wide }` — with hysteresis |
 | `useLegendHover(plotRef, traceNames)` | `{ hoverTrace, handlers }` — DOM legend listeners |
 | `useSoloTrace(traceNames, hoverTrace?)` | `{ soloTrace, activeTrace, onLegendClick, onLegendDoubleClick }` |
@@ -289,7 +325,7 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 
 ### `pltly/core`
 
-Framework-agnostic aggregation algorithms:
+Framework-agnostic: aggregation algorithms, and the options and formatting behind plot controls. No DOM or plotly, so a Worker can import it.
 
 | Export | Description |
 |--------|-------------|
@@ -300,6 +336,10 @@ Framework-agnostic aggregation algorithms:
 | `findOptimalWindow(windows, range, targetPoints)` | Log-space distance minimization |
 | `detectGaps(data, getX, threshold)` | Find gap indices in sorted data |
 | `splitAtGaps(data, gapIndices)` | Split array at gap positions |
+| `modeParam` / `valueParam` / `labelParam` / `legendModeParam` | URL codecs for plot modes, counts / %, value labels, and legend clicks |
+| `resolveMode(requested, allowed)` / `labelModes(mode, value)` / `resolveLabels(requested, allowed)` | What a plot offers, and its default |
+| `fmtNum(n)` / `fmtPct(f)` | Short labels: `17k`, `1.5M`; `40%`, `4.5%` |
+| `iconSvg(iconShapes(mode, show), color)` | `SeriesIcon` as markup, for pages without React |
 
 ## Bundle Size
 
@@ -321,4 +361,6 @@ MIT
 [#2844]: https://github.com/plotly/plotly.js/issues/2844
 [#3252]: https://github.com/plotly/plotly.js/issues/3252
 [Quick Start]: #quick-start
+[series-traces]: #stacked-grouped-or-lines-with-labels-that-fit
+[use-prms]: https://github.com/runsascoded/use-prms
 [`plotly.js-basic-dist`]: https://www.npmjs.com/package/plotly.js-basic-dist
