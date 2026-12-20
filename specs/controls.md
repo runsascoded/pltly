@@ -1,5 +1,7 @@
 # `pltly/controls`: reusable plot controls
 
+**On hold (2026-12-19): the home is under review; don't implement in pltly yet.** None of these controls is plot-specific, and a general toolkit repo of reusable packages (UI, pipelines, IaC) is being planned from njt (`~/c/hccs/njt/specs/harmonize-pipelines.md`; `hudcostreets`, proposed name `data-tools`). The split: `MultiSelect` and `Seg` in its `ui` package; the codec as `codesParam` options in use-prms (`~/c/js/use-prms/specs/codes-param-default-groups.md`); pltly's plot toggles ([`plot-kit.md`](plot-kit.md)) built on `ui`'s `Seg`.
+
 Status: requested (2026-09-27) from the ctbk.dev session; the user approved `pltly/controls` as the home for reusable multi-select and related plot controls.
 
 ## Why
@@ -27,7 +29,7 @@ A new entry point `pltly/controls` (`src/controls/`, added to `package.json` `ex
 
 ### `MultiSelect<T extends string>`
 
-Generalizes path's `StationDropdown`:
+Generalizes path's `StationDropdown`, as path's `src/MultiSelect.tsx` now does:
 
 ```ts
 interface Item<T> { value: T; label?: string; color?: string; href?: string }
@@ -56,10 +58,6 @@ interface MultiSelectProps<T> {
 
 Changes from the first draft, from path's five pickers: a plain plural `label` instead of `noun: { one, many }` (the one-item summary is that item's label, so `one` was never shown); `nestedGroups`, new; `hideSingletonGroupItems` dropped (no consumer has a one-item group; add it back if ctbk's port needs it).
 
-```ts
-// (types as above)
-```
-
 Behavior to keep from path:
 - A `<details>/<summary>` dropdown that closes on an outside click.
 - A tri-state group checkbox (`indeterminate` when partially selected); toggling a group adds or removes all of its values.
@@ -71,7 +69,7 @@ Behavior to keep from path:
 Improvements over path:
 - **Keyboard support:** Escape closes the dropdown, and focus stays visible.
 - **Theming via CSS variables** instead of path's global `.station-dropdown` SCSS. Match `THEME_VARS` conventions from the `svg` branch if they're settled.
-- **No project imports:** drop path's `displayName` and `StationPageLink` coupling.
+- **No project imports** (path's `MultiSelect.tsx` already has none; its `station-dropdown` / `station-list` class names are the last station-specific trace).
 - **Flip near the viewport edge** (from hbt's port): position the list with `@floating-ui` (`flip`, `shift`), so controls at the foot of a page open upward. Pass elements through `useFloating({ elements })` held in state: `ref={refs.setFloating}` trips eslint's `react-hooks/refs` rule.
 - **Never empty** (from hbt's port, optional): where an empty selection means "all", lock the last checked row and make "Select All" a one-way reset, so the UI can't produce a selection that silently means its opposite.
 

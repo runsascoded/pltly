@@ -32,10 +32,11 @@ Not yet shared: path's series order (`?ho` permutation params), legend drag-reor
 
 ## Beyond plots: sections and share cards
 
-path and hbt (and crashes before them) also share page plumbing that isn't pltly's, but should live somewhere common:
-- **Section spy**: `use-prms/sections` already holds `useSectionSpy` (`?p=` with one-letter codes), `jumpToSection` and `SectionLink`. Still copied per app: `useRevealAtSection(page)` (hold the page hidden until the linked section is scrolled to) and `index.html`'s inline script that hides `<html>` when the URL has `?p=` or a hash, with a 5s fallback. Both belong next to `useSectionSpy` in use-prms.
-- **dOGIs**: each app's Worker rewrites OG meta per page and section (HTMLRewriter), renders a card at a canonical URL (non-default params + a data version `v`), and caches it in `caches.default`. path and crashes draw hand-built SVG through resvg; hbt uses Satori (`workers-og`). The render, cache and meta-rewrite steps are the same in all three and could become one package, with apps supplying titles, params and a card renderer.
-
+Not pltly's. The page plumbing every HCCS data site repeats goes in the `site` package of the shared-libraries repo proposed in njt's [`specs/harmonize-pipelines.md`](https://github.com/hudcostreets/njt/blob/main/specs/harmonize-pipelines.md) (in the `hudcostreets` org; name still open). From hbt, as of 2026-12-19:
+- **Section spy:** `use-prms/sections` already holds `useSectionSpy`, `jumpToSection` and `SectionLink`. Still copied per app (njt's copies are byte-identical to hbt's): `SectionSpy.tsx`, `useRevealAtSection.ts`, and `index.html`'s inline script that hides `<html>` while a `?p=` or hash link scrolls into place. Those could move into use-prms instead, next to `useSectionSpy`.
+- **Legacy params:** `canonicalSearch` (`src/lib/canonical-search.ts`) rewrites old links' params on load and in the Worker's unfurls.
+- **Share cards:** each app's Worker rewrites OG meta per page and section (HTMLRewriter), renders a card at a canonical URL (non-default params + a data version `v`), and caches it in `caches.default`. path and crashes draw hand-built SVG through resvg; hbt and njt use Satori (`workers-og`).
+- **Tooltip, Toggle:** floating-ui wrappers, copied hbt → njt.
 
 ## Notes
 
