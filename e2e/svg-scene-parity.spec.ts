@@ -124,12 +124,14 @@ const EXPECTED_DIFFS: Record<string, { paths: RegExp, reason: string }> = {
 const STOCK_MIN_DTICK = 'stock 2.35.3 only forces a min dtick for bars in group mode; the fork (3.3.1) also does in stack/relative mode (`cross_trace_calc.ts#setOffsetAndWidth`), which `pltly/svg` follows'
 const STOCK_TOGGLE = 'stock 2.35.3 pads horizontal legend toggle (hit) rects by `itemGap / 2`; the fork (3.3.1) by `itemGap` (`legend/draw.ts#computeLegendDimensions`), which `pltly/svg` follows'
 const STOCK_MINUS = 'stock 2.35.3 formats template numbers with d3-format 1.4 (hyphen minus); the fork (3.3.1) with d3-format 3 (U+2212, wider, so labels can also turn or move), which `pltly/svg` follows'
+const STOCK_MISSING_TEXT = "stock 2.35.3 has no `texttemplatefallback`: past the end of a `text` array, `%{text}` is drawn as is; the fork (3.3.1) draws `-`, which `pltly/svg` follows"
 const STOCK_HIDDEN_LABELS = "stock 2.35.3 hides tick labels past the figure's edge with `opacity: 0` and still makes (auto)margin for them; the fork (3.3.1) uses `display: none` (`axes.ts#drawLabels`), which `pltly/svg` follows"
 const STOCK_HIT_WIDTH = /^legend\.items\[\d+\]\.hit\.width$/
 const STOCK_MAXHEIGHT = 'stock 2.35.3 has no `legend.maxheight`: the legend scrolls at the plot\'s height'
 
 const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = {
   'bar text relative, negatives outside': { paths: /^bars\[\d+\]\.texts\[/, reason: STOCK_MINUS },
+  'bar text from a template, empty texts': { paths: /^bars\[0\]\.texts\[5\]\./, reason: STOCK_MISSING_TEXT },
   'bar horizontal stacked': { paths: /^y\.(tickValues|tickLabels|tickPos|labels|grid)\b/, reason: STOCK_MIN_DTICK },
   'bar stacked weekly date (min-dtick)': { paths: /^x\.(tickValues|tickLabels|tickPos|labels|grid|tickMarks)\b/, reason: STOCK_MIN_DTICK },
   'legend stacked bars (default reversed)': { paths: /^x\.(tickValues|tickLabels|tickPos|labels|grid|tickMarks)\b/, reason: STOCK_MIN_DTICK },
@@ -145,7 +147,11 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   'automargin + legend below (hhvs shape)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'yaxis2: ratio (crashes Homicides)': { paths: /^(plot\.|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
   'yaxis2: slanted right labels': { paths: /^(plot\.|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
-  ...Object.fromEntries(['stacked, labels inside', 'stacked %, narrow', 'stacked, totals above', 'stacked, totals above, narrow', 'grouped, labels above, rotated', 'lines'].map(name => [`seriesTraces: ${name}`, { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE }])),
+  ...Object.fromEntries([
+    'stacked, labels inside', 'stacked, labels inside, narrow', 'stacked %, narrow',
+    'stacked, totals above', 'stacked, totals above, narrow', 'stacked, totals above, very narrow',
+    'grouped, labels above, narrow', 'grouped, labels above, rotated', 'lines',
+  ].map(name => [`seriesTraces: ${name}`, { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE }])),
   'hhvs pct': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'hhvs count': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
 }
