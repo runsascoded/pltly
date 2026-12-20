@@ -43,7 +43,7 @@ function pixels(svg: string, points: [number, number][]) {
 describe('sceneToSvg', () => {
   it('an SVG document, without the CSS for its place in a page', () => {
     const root = (svg: string) => svg.slice(0, svg.indexOf('>') + 1)
-    expect(root(sceneToSvg(sceneOf()))).toBe('<svg xmlns="http://www.w3.org/2000/svg" class="pltly-svg" width="500" height="300" viewBox="0 0 500 300" font-family="Inter">')
+    expect(root(sceneToSvg(sceneOf()))).toBe('<svg xmlns="http://www.w3.org/2000/svg" class="pltly-svg" width="500" height="300" viewBox="0 0 500 300" font-family="Inter" overflow="visible">')
     expect(root(renderToStaticMarkup(createElement(SceneSvg, { scene: sceneOf() })))).toBe('<svg class="pltly-svg" width="500" height="300" viewBox="0 0 500 300" font-family="Inter" style="display:block;overflow:visible">')
   })
 

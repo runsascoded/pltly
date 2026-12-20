@@ -36,7 +36,7 @@ layoutScene(data, { ...layout, font: { family: 'Inter' } }, { width, height, mea
 ## 2. A standalone SVG document from a `Scene`
 
 - **`layoutScene`'s `themeColors`** (`paper`, `plot`, `text`, `grid`, `line`, `zeroline`; all optional): when given (even `{}`), colors the layout leaves unset resolve to these, else to plotly's defaults, instead of `var(--pltly-*, …)`. The default grid color follows the backgrounds given, as plotly's does. Without it, nothing changes.
-- **`<SceneSvg standalone>`** adds `xmlns` and drops the root's CSS-only `style`. (Nothing uses `href`, so there's no `xmlns:xlink`.)
+- **`<SceneSvg standalone>`** adds `xmlns`, and has `overflow="visible"` in place of the root's `style`: inside another `<svg>`, like ctbk's card, labels past the chart's edge would be cut off without it. (Nothing uses `href`, so there's no `xmlns:xlink`.)
 - **`pltly/svg/static`** ([`static.ts`]): `sceneToSvg(scene, { idPrefix? })`, a string. Its own entry, so `pltly/svg` doesn't bring `react-dom/server` into pages. `react-dom` is now an optional peer dependency. `idPrefix` keeps the ids (clip paths, patterns) of several charts in one page apart.
 
 With `themeColors: {}`, the markup is what ctbk's regex gave, on all 169 parity fixtures, and resvg draws each of them.

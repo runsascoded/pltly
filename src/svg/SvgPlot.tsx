@@ -326,7 +326,8 @@ function MainTitle({ title }: { title: MainTitleScene }) {
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render
- * the marks). `standalone` makes it an SVG document of its own, for a file or a rasterizer (see `sceneToSvg`).
+ * the marks). `standalone` makes it an SVG document of its own, for a file or a rasterizer (see `sceneToSvg`),
+ * or to put inside another `<svg>`.
  */
 export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone }: { scene: Scene, legend?: LegendRenderOpts, fadedAxis?: AxisId | null, annotations?: Omit<AnnotationLayerProps, 'annotations'>, overlay?: ReactNode, standalone?: boolean }) {
   const clipId = `pltly-clip-${useId().replace(/:/g, '')}`
@@ -406,6 +407,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       height={scene.height}
       viewBox={`0 0 ${scene.width} ${scene.height}`}
       fontFamily={scene.font.family}
+      overflow={standalone ? 'visible' : undefined}
       style={standalone ? undefined : { display: 'block', overflow: 'visible' }}
     >
       <defs>
