@@ -103,14 +103,18 @@ test('the `hovertext` label looks the same on both', async ({ page }) => {
       const text = g.querySelector('text.nums')!
       const rel = (el: Element) => {
         const { left, right, top, bottom } = el.getBoundingClientRect()
-        return [left - origin.left, right - origin.left, top - origin.top, bottom - origin.top].map(Math.round)
+        return [left - origin.left, right - origin.left, top - origin.top, bottom - origin.top]
       }
       const { fill, stroke } = getComputedStyle(path)
       const { fontSize, fill: color } = getComputedStyle(text)
-      return { box: rel(path), text: rel(text), lines: Array.from(text.querySelectorAll('tspan.line'), t => t.textContent), fill, stroke, fontSize, color }
+      return { rects: [...rel(path), ...rel(text)], lines: Array.from(text.querySelectorAll('tspan.line'), t => t.textContent), fill, stroke, fontSize, color }
     }, [root(backend), SELECTORS[backend].label])
   }
-  const plotly = await label('plotly')
+  const { rects: plotlyRects, ...plotly } = await label('plotly')
+  const { rects, ...svg } = await label('svg')
   expect(plotly.lines).toEqual(['A note', 'on two lines'])
-  expect(await label('svg')).toEqual(plotly)
+  expect(svg).toEqual(plotly)
+  // text measures up to 1px apart on Linux (see `TEXT_SLOP` in `svg-scene-parity.spec.ts`)
+  const tolerance = process.platform === 'linux' ? 1.5 : 0.5
+  expect(rects.map((v, i) => Math.abs(v - plotlyRects[i]) <= tolerance ? plotlyRects[i] : v)).toEqual(plotlyRects)
 })
