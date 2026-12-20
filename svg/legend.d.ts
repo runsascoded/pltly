@@ -1,4 +1,5 @@
 import type { MarginPush, PlotSize } from './margins';
+import { type PatternLayout, type PatternScene } from './pattern';
 import type { Layout, LegendLayout, Trace } from './schema';
 /** Text measurement: `width` of `text` (one line) in `font`. (`height` is informational; plotly
  *  sizes legend rows from the font size, not measured height.) Hover labels also need the font's
@@ -32,7 +33,9 @@ export interface LegendTraceInput {
     dash: string;
     markerColor: string;
     markerSize: number;
+    markerOpacity: number;
     barColor: string;
+    barPattern: PatternScene | null;
     barLineColor: string;
     barLineWidth: number;
 }
@@ -68,6 +71,7 @@ export interface LegendItemScene {
         y: number;
         r: number;
         color: string;
+        opacity: number;
     } | null;
     bar: {
         x: number;
@@ -75,6 +79,7 @@ export interface LegendItemScene {
         width: number;
         height: number;
         fill: string;
+        pattern: PatternScene | null;
         stroke: string | null;
         strokeWidth: number;
     } | null;
@@ -107,6 +112,23 @@ export interface LegendScene {
         color: string;
     };
     items: LegendItemScene[];
+    /** When the items don't all fit (`maxheight`). */
+    scroll: LegendScroll | null;
+}
+interface Rect {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+export interface LegendScroll {
+    /** How far the items scroll, px. */
+    max: number;
+    /** The visible part. */
+    clip: Rect;
+    /** The scrollbar at the top, and how far it moves. */
+    bar: Rect;
+    barMax: number;
 }
 type XAnchor = 'left' | 'center' | 'right';
 type YAnchor = 'top' | 'middle' | 'bottom';
@@ -125,6 +147,7 @@ export interface ResolvedLegend {
     bgcolor: string;
     bordercolor: string;
     borderwidth: number;
+    maxheight: number | undefined;
     entrywidth: number | undefined;
     entrywidthmode: 'pixels' | 'fraction';
     tracegroupgap: number;
@@ -163,16 +186,16 @@ export interface LegendLayoutResult {
 }
 /**
  * Lay the legend out against plot size `gs` (plotly draws it with the margins current at draw time;
- * see `layoutWithLegend`). Throws via `report` when the legend would need a scrollbar.
+ * see `layoutWithLegend`).
  */
 export declare function layoutLegend(L: ResolvedLegend, gs: PlotSize, size: {
     width: number;
     height: number;
-}, autoexpand: boolean, measure: MeasureText, report: (attr: string, detail?: string) => void): LegendLayoutResult;
+}, autoexpand: boolean, measure: MeasureText): LegendLayoutResult;
 /**
  * A legend item's symbol, at item origin `(ox, oy)` (the row's left edge, vertical center).
  * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), marker at `(itemwidth + textgap) / 2`
- * (size clamped to 2–16), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides
+ * (size clamped to 2–16, opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides
  * the bar fill (unified hover uses the hovered bar's color).
  */
 export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'line' | 'marker' | 'bar'>;
@@ -186,7 +209,9 @@ export declare function legendInput(t: Trace, index: number, r: {
     dash?: string;
     markerColor?: string;
     markerSize?: number;
+    markerOpacity?: number;
     color?: string | string[];
+    pattern?: PatternLayout;
     barLineColor?: string;
     barLineWidth?: number;
 }): LegendTraceInput | null;

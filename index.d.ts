@@ -27,6 +27,9 @@ export { TIME_WINDOWS, generateStepWindows, findOptimalWindow, getValidWindows, 
 export { detectGaps, splitAtGaps, } from './core/gaps';
 export { flattenPoint, flattenAll, flattenDatePoint, flattenDateAll, unflattenPoint, unflattenAll, type FlatAggregatedPoint, type FlatDateAggregatedPoint, } from './core/flatten';
 export { aggregateDate, aggregateLinear, rollingDate, rollingLinear, getDefaultWindows, type XAxisMode, type DateAggregateOptions, type DateAggregatedPoint, type DateRollingOptions, type DateSmoothedPoint, type LinearAggregateOptions, type LinearAggregatedPoint, type LinearRollingOptions, type LinearSmoothedPoint, } from './core/modes';
+export { modeParam, resolveMode, valueParam, labelParam, labelModes, resolveLabels, legendModeParam, FADE_OPACITY, type PlotMode, type ValueMode, type PctOf, type LabelMode, type LegendMode, type UrlCodec, } from './core/plot-modes';
+export { iconShapes, iconSvg, type IconColors, type IconShow, } from './core/series-icons';
+export { fmtNum, fmtPct, } from './core/fmt';
 export { useAggregation, useDateAggregation, useLinearAggregation, type UseAggregationOptions, type UseAggregationResult, type UseDateAggregationOptions, type UseDateAggregationResult, type UseLinearAggregationOptions, type UseLinearAggregationResult, type DateAggregatedPoint as ReactDateAggregatedPoint, type DateSmoothedPoint as ReactDateSmoothedPoint, } from './react/useAggregation';
 export { useMultiSeriesAggregation, type SeriesData, type UseMultiSeriesAggregationOptions, type SeriesAggregatedData, type UseMultiSeriesAggregationResult, } from './react/useMultiSeriesAggregation';
 export { AggregationControl, type AggregationControlProps, } from './react/AggregationControl';
@@ -40,6 +43,10 @@ export { type RepelPoint, type RepelObstacle, type RepelOptions, type RepelOffse
 export { getSeriesLineProps, type SeriesStrategy, type HslConfig, type SeriesStyleConfig, type LineProps, } from './plotly/series-style';
 export { generateDateTicks, type GenerateDateTicksOptions, type DateTicksResult, } from './plotly/date-ticks';
 export { getColorAt, getColors, lerpColor, INFERNO, VIRIDIS, PLASMA, GRAYSCALE, BLUE_ORANGE, type ColorStop, type ColorScale, } from './plotly/colorscale';
+export { fitTicks, hourTicks, yearTicks, hourLabel, type TickOption, type FittedTicks, type FitTicksOpts, } from './plotly/fit-ticks';
+export { legendBelow, legendRows, type LegendBelowOpts, } from './plotly/legend-below';
+export { seriesTraces, type PlotSeries, type SeriesTraces, type SeriesTracesOpts, } from './plotly/series-traces';
+export { usePlotAreaWidth, } from './react/usePlotAreaWidth';
 export { useContainerWidth, } from './react/useContainerWidth';
 export { useBreakpoints, type BreakpointConfig, type Breakpoints, } from './react/useBreakpoints';
 export { useLegendHover, } from './react/useLegendHover';
@@ -52,6 +59,7 @@ export { useCustomHover, type HoverPoint, type HoverGroup, type CustomHoverState
 export { HoverBox, type HoverBoxProps, } from './react/HoverBox';
 export { useRepelLabels, } from './react/useRepelLabels';
 export { useLegendDragReorder, } from './react/useLegendDragReorder';
+export { SeriesIcon, LabelIcon, type SeriesIconProps, } from './react/SeriesIcon';
 export { PlotlyProvider, type PlotlyProviderProps, } from './react/PlotlyProvider';
 export { Plot, type PlotProps, } from './react/Plot';
 export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch';

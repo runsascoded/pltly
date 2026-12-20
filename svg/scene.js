@@ -35,8 +35,9 @@ import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend
 import { autoMargins, baseSize, didMarginChange } from './margins';
 import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot } from './axisLabels';
 import { defaultMeasureText } from './measure';
+import { patternScene } from './pattern';
 import { splitLines } from './text';
-import { barText, hasBarText } from './barText';
+import { barText, hasBarText, uniformBarTexts } from './barText';
 import { annotationExtremes, layoutAnnotations, resolveAnnotations } from './annotations';
 import { layoutShapes, resolveShapes, shapeExtremes } from './shapes';
 import { computeTicksWithState, dateInputToMs, dateToMs, hoverLabelText, msToDate } from './ticks';
@@ -399,7 +400,7 @@ export function layoutScene(data, layout, opts) {
             y: findExtremes(t.y, { padded: true, ppad }, axes[t.yaxis].type),
         });
     }
-    const barOpts = { mode: barmode, gap: layout.bargap ?? 0.2, groupgap: layout.bargroupgap ?? 0 };
+    const barOpts = { mode: barmode, gap: layout.bargap ?? 0.2, groupgap: layout.bargroupgap ?? 0, total: layout.barnorm === 'percent' ? 100 : layout.barnorm === 'fraction' ? 1 : undefined };
     // plotly groups and stacks the bars of each pair of axes on their own
     for (const [yaxis, orientation] of ['y', 'y2'].flatMap(y => [[y, 'v'], [y, 'h']])) {
         const bars = resolved.filter((t) => t.kind === 'bar' && t.visible && t.yaxis === yaxis && t.orientation === orientation);
@@ -475,7 +476,8 @@ export function layoutScene(data, layout, opts) {
     const { plot, mapped, results } = passes.axes;
     // plotly: `_hasClipOnAxisFalse` — labels of out-of-range bars are hidden on every bar trace
     const hideOutside = data.some((t, i) => t.type === 'bar' && resolved[i].visible && t.cliponaxis === false && t.textposition !== 'none');
-    const textArgs = { font, measure, hideOutside };
+    const { uniformtext } = layout;
+    const textArgs = { font, measure, hideOutside, minSize: uniformtext?.mode ? uniformtext.minsize : undefined };
     const barMarks = [];
     const scatterMarks = [];
     for (const t of resolved) {
@@ -486,6 +488,8 @@ export function layoutScene(data, layout, opts) {
         else
             scatterMarks.push(scatterMark(t, data[t.index].zorder ?? 0, mapped.x, mapped[t.yaxis]));
     }
+    if (uniformtext?.mode)
+        uniformBarTexts(barMarks.map(b => b.texts), uniformtext).forEach((texts, i) => { barMarks[i].texts = texts; });
     const hover = hoverModel({
         data,
         layout,
@@ -544,7 +548,7 @@ function layoutPasses(args) {
         let legend = null;
         const marginPushers = () => {
             if (L) {
-                const r = layoutLegend(L, gs, size, autoexpand, measure, report);
+                const r = layoutLegend(L, gs, size, autoexpand, measure);
                 legend = r.scene;
                 if (autoexpand)
                     legendPush = r.push;
@@ -647,9 +651,11 @@ function resolveScatter(t, index, visible, dfltColor, xConv, yConv) {
         lineColor,
         lineWidth,
         dash: dashStyle(t.line?.dash ?? 'solid', lineWidth),
+        shape: t.line?.shape ?? 'linear',
         // plotly: scatter/marker_defaults.ts — marker color inherits an explicit line color
         markerColor: t.marker?.color ?? t.line?.color ?? dfltColor,
         markerSize: t.marker?.size ?? 6,
+        markerOpacity: t.marker?.opacity ?? 1,
         connectgaps: t.connectgaps ?? false,
         mode,
     };
@@ -671,6 +677,7 @@ function resolveBar(t, index, visible, dfltColor, xConv, yConv) {
         width: t.width,
         offset: t.offset,
         color: t.marker?.color ?? dfltColor,
+        pattern: t.marker?.pattern,
         // plotly: bar/style_defaults.ts
         lineColor: t.marker?.line?.color ?? DEFAULT_LINE,
         lineWidth: t.marker?.line?.width ?? 0,
@@ -947,7 +954,7 @@ function barMark(t, input, calc, X, Y, opts, textArgs) {
                 }),
                 pos: di.p,
                 size: di.s,
-            }, textArgs.font, textArgs.measure);
+            }, textArgs.font, textArgs.measure, textArgs.minSize);
             if (text)
                 texts.push(text);
         }
@@ -960,6 +967,7 @@ function barMark(t, input, calc, X, Y, opts, textArgs) {
             width: abs(x1 - x0),
             height: abs(y1 - y0),
             fill,
+            pattern: patternScene(t.pattern, di.i, t.color, { x: X.offset, y: Y.offset }),
         });
     }
     return {
@@ -973,6 +981,19 @@ function barMark(t, input, calc, X, Y, opts, textArgs) {
         zorder: input.zorder ?? 0,
         yaxis: t.yaxis,
     };
+}
+/** plotly: drawing/index.ts#steps — the points that take a line of this shape from `from` to `to`. */
+function stepTo(shape, from, to) {
+    if (!from)
+        return [to];
+    const [[x0, y0], [x1, y1]] = [from, to];
+    switch (shape) {
+        case 'linear': return [to];
+        case 'hv': return [[x1, y0], to];
+        case 'vh': return [[x0, y1], to];
+        case 'hvh': return [[(x0 + x1) / 2, y0], [(x0 + x1) / 2, y1], to];
+        case 'vhv': return [[x0, (y0 + y1) / 2], [x1, (y0 + y1) / 2], to];
+    }
 }
 /**
  * plotly: scatter/line_points.ts — a missing point ends the current segment unless `connectgaps`.
@@ -988,7 +1009,7 @@ function scatterMark(t, zorder, X, Y) {
         let cur = [];
         for (let i = 0; i < n; i++) {
             if (valid(i))
-                cur.push([X.abs(t.x[i]), Y.abs(t.y[i])]);
+                cur.push(...stepTo(t.shape, cur[cur.length - 1], [X.abs(t.x[i]), Y.abs(t.y[i])]));
             else if (!t.connectgaps && cur.length) {
                 segments.push(cur);
                 cur = [];
@@ -1005,7 +1026,7 @@ function scatterMark(t, zorder, X, Y) {
             if (valid(i))
                 points.push({ i, x: X.abs(t.x[i]), y: Y.abs(t.y[i]) });
         }
-        markers = { points, r: t.markerSize / 2, color: t.markerColor };
+        markers = { points, r: t.markerSize / 2, color: t.markerColor, opacity: t.markerOpacity };
     }
     return { kind: 'scatter', trace: t.index, line, markers, opacity: t.opacity, zorder, yaxis: t.yaxis };
 }
@@ -1242,6 +1263,6 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, bar
 }
 function legendInputFor(t, r) {
     return legendInput(t, r.index, r.kind === 'bar'
-        ? { kind: 'bar', color: r.color, barLineColor: r.lineColor, barLineWidth: r.lineWidth }
-        : { kind: 'scatter', hasLines: r.hasLines, hasMarkers: r.hasMarkers, lineColor: r.lineColor, lineWidth: r.lineWidth, dash: r.dashName, markerColor: r.markerColor, markerSize: r.markerSize });
+        ? { kind: 'bar', color: r.color, pattern: r.pattern, barLineColor: r.lineColor, barLineWidth: r.lineWidth }
+        : { kind: 'scatter', hasLines: r.hasLines, hasMarkers: r.hasMarkers, lineColor: r.lineColor, lineWidth: r.lineWidth, dash: r.dashName, markerColor: r.markerColor, markerSize: r.markerSize, markerOpacity: r.markerOpacity });
 }

@@ -25,6 +25,7 @@ const HOVER_TAGS = /<(\/?)([a-z]+)[^>]*>/gi;
 const isHovertemplate = (v) => isString(v) && [...v.matchAll(HOVER_TAGS)].every(m => /^(br|b|extra)$/i.test(m[2]));
 const isHoverText = (v) => (isScalar(v) && (typeof v !== 'string' || isPlainHoverText(v))) || (Array.isArray(v) && v.every(x => isScalar(x) && (typeof x !== 'string' || isPlainHoverText(x))));
 const isPlainHoverText = (v) => [...v.matchAll(HOVER_TAGS)].every(m => /^(br|b)$/i.test(m[2]));
+const oneOrEach = (check) => (v) => Array.isArray(v) ? v.every(check) : check(v);
 const isFraction = (v) => isNumber(v) && v >= 0 && v <= 1;
 const isSpikemode = (v) => isString(v) && v.split('+').every(f => ['toaxis', 'across', 'marker'].includes(f));
 const DASHES = ['solid', 'dot', 'dash', 'longdash', 'dashdot', 'longdashdot'];
@@ -44,7 +45,7 @@ const TRACE_COMMON = {
     showlegend: [true, false],
     legendgroup: isString,
     legendrank: isNumber,
-    opacity: (v) => isNumber(v) && v >= 0 && v <= 1,
+    opacity: isFraction,
     hoverinfo: isHoverinfo,
     hovertemplate: isHovertemplate,
     hovertext: isHoverText,
@@ -62,8 +63,8 @@ export const SCATTER_SPEC = {
     ...TRACE_COMMON,
     type: ['scatter'],
     mode: ['lines', 'markers', 'lines+markers', 'none'],
-    line: { color: isString, width: isNonNegNumber, dash: DASHES },
-    marker: { color: isString, size: isNonNegNumber },
+    line: { color: isString, width: isNonNegNumber, dash: DASHES, shape: ['linear', 'hv', 'vh', 'hvh', 'vhv'] },
+    marker: { color: isString, size: isNonNegNumber, opacity: isFraction },
     connectgaps: [true, false],
     // hover-only without a `text` mode
     text: isHoverText,
@@ -77,6 +78,15 @@ export const BAR_SPEC = {
     marker: {
         color: isStringOrStringArray,
         line: { color: isString, width: isNonNegNumber },
+        pattern: {
+            shape: oneOrEach(v => ['', '/', '\\', 'x', '-', '|', '+', '.'].includes(v)),
+            size: oneOrEach(isNonNegNumber),
+            solidity: oneOrEach(isFraction),
+            fillmode: ['replace', 'overlay'],
+            fgcolor: isStringOrStringArray,
+            bgcolor: isStringOrStringArray,
+            fgopacity: isFraction,
+        },
     },
     text: isHoverText,
     texttemplate: (v) => isString(v) && isPlainHoverText(v),
@@ -150,7 +160,7 @@ const TITLE_SPEC = {
     automargin: [false],
 };
 /** Paper-referenced legends only (`xref`/`yref: 'container'` and titles, `itemwidth`, `itemgap`,
- *  `valign`, `indentation`, `itemsizing`, `maxheight` are not modeled). Click behavior attrs are
+ *  `valign`, `indentation`, `itemsizing` are not modeled). Click behavior attrs are
  *  ignored: legend clicks are pltly's (hover/pin/solo), not plotly's toggle. */
 const LEGEND_SPEC = {
     orientation: ['v', 'h'],
@@ -168,6 +178,7 @@ const LEGEND_SPEC = {
     bgcolor: isString,
     bordercolor: isString,
     borderwidth: isNonNegNumber,
+    maxheight: isNonNegNumber,
     visible: [true],
     itemclick: IGNORED,
     itemdoubleclick: IGNORED,
@@ -213,6 +224,7 @@ const ANNOTATION_SPEC = {
     arrowsize: isNonNegNumber,
     standoff: isNonNegNumber,
     align: ['left', 'center', 'right'],
+    textangle: isAngle,
     font: isFont,
     bgcolor: isString,
     bordercolor: isString,
@@ -237,8 +249,10 @@ export const LAYOUT_SPEC = {
     font: isFont,
     colorway: (v) => Array.isArray(v) && v.length > 0 && v.every(isString),
     barmode: ['group', 'stack', 'overlay', 'relative'],
-    bargap: (v) => isNumber(v) && v >= 0 && v <= 1,
-    bargroupgap: (v) => isNumber(v) && v >= 0 && v <= 1,
+    barnorm: ['', 'fraction', 'percent'],
+    bargap: isFraction,
+    bargroupgap: isFraction,
+    uniformtext: { mode: [false, 'hide', 'show'], minsize: isNonNegNumber },
     showlegend: [true, false],
     legend: LEGEND_SPEC,
     hovermode: ['x', 'closest', 'x unified', 'y unified', false],

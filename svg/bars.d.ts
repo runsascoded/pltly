@@ -8,7 +8,7 @@
  * `src/lib/search.ts#distinctVals`, `src/plots/cartesian/axes.ts#minDtick`. Semantics follow the
  * `runsascoded/plotly.js` fork (3.3.1), which differs from stock 2.35.3 in one place noted inline.
  *
- * Not covered (callers reject these attributes): `base`, `offsetgroup`/`alignmentgroup`, `barnorm`,
+ * Not covered (callers reject these attributes): `base`, `offsetgroup`/`alignmentgroup`,
  * category position axes, histogram/funnel/waterfall/barpolar, `cornerradius`.
  */
 import { type AxisKind, type Extremes } from './autorange';
@@ -28,6 +28,8 @@ export interface BarLayoutOpts {
     mode: BarMode;
     gap: number;
     groupgap: number;
+    /** `barnorm`: the bars at each position add up to this. */
+    total?: 1 | 100;
 }
 /** One bar after cross-trace calc (plotly calcdata item after `collectExtents`). */
 export interface BarDatum {

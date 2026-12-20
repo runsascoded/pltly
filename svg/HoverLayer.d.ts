@@ -21,5 +21,8 @@ export interface HoverLayerProps {
     onClick?: (e: HoverEvent) => void;
     /** Keep the hover through outside taps and drags (`<Plot disableHoverDismiss>`). */
     disableDismiss?: boolean;
+    /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
+     *  it moves up and down with the hovered points. */
+    unifiedHoverY?: number;
 }
-export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;
+export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss, unifiedHoverY }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;

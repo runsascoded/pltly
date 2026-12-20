@@ -19,6 +19,7 @@ import type { MeasureText } from './legend';
 import { type StyleFn } from '../interaction/fade';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer';
 import { type HoverEvent } from './HoverLayer';
+import { type LegendRenderOpts } from './LegendLayer';
 /** Legend interaction props, with `<Plot>`'s semantics (see `PlotProps`). */
 export interface SvgInteractionProps {
     /** Disable legend hover highlight. */
@@ -73,20 +74,11 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     onClick?: (e: HoverEvent) => void;
     /** Keep hover labels through outside taps/clicks and drags. */
     disableHoverDismiss?: boolean;
+    /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
+     *  it moves up and down with the hovered points. */
+    unifiedHoverY?: number;
 }
-export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
-/** Legend item event hooks (interaction lives in `<SvgPlot>`; `SceneSvg` only forwards). */
-export interface LegendItemHandlers {
-    onMouseOver?: (trace: number) => void;
-    onMouseOut?: (trace: number) => void;
-    onClick?: (trace: number) => void;
-    onDoubleClick?: (trace: number) => void;
-}
-export interface LegendRenderOpts {
-    handlers?: LegendItemHandlers;
-    /** Font weight per trace index (e.g. the pinned trace bold). */
-    fontWeight?: (trace: number) => string | number | undefined;
-}
+export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, unifiedHoverY, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render

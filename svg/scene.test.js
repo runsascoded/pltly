@@ -325,6 +325,7 @@ describe('annotations', () => {
                 // 24 × 13 text + 2 × (1 border + 1 pad) per side → 28 × 17, around (250, 150)
                 x: 236,
                 y: 142,
+                rotate: null,
                 opacity: 1,
                 bg: { x: 0.5, y: 0.5, width: 27, height: 16, fill: 'rgba(0,0,0,0)', stroke: 'rgba(0,0,0,0)', strokeWidth: 1 },
                 text: { lines: ['abcd'], x: 14, y: 12, anchor: 'middle', font: { size: 10, family: expect.any(String), color: expect.any(String) } },
@@ -359,6 +360,25 @@ describe('annotations', () => {
             { x1: 250, y1: 108, x2: 250, y2: 146, ...style },
             { x1: 250, y1: 58, x2: 250, y2: 150, color: 'red', width: 1 },
             null,
+        ]);
+    });
+    it('`textangle` turns the box about its center', () => {
+        const at = { x: 5, y: 2.5, text: 'abcd', arrowhead: 0, textangle: -90 };
+        const turned = (a) => {
+            const [{ x, y, rotate, arrow }] = annotate([{ ...at, ...a }]).annotations;
+            return { x, y, rotate, tip: arrow && [arrow.x1, arrow.y1].map(Math.round) };
+        };
+        expect([
+            // 28 × 17, so 17 wide and 28 high once turned: that box's bottom is at the point
+            turned({ showarrow: false, yanchor: 'bottom' }),
+            // with a line, `yanchor` is the unturned box's: its bottom edge, now on the right, is at the line's end
+            turned({ ax: 0, ay: -50, yanchor: 'bottom' }),
+            // the line starts at the turned box's edge
+            turned({ ax: 0, ay: -50 }),
+        ]).toEqual([
+            { x: 236, y: 128, rotate: { angle: -90, cx: 250, cy: 136 }, tip: null },
+            { x: 228, y: 92, rotate: { angle: -90, cx: 241.5, cy: 100 }, tip: [250, 100] },
+            { x: 236, y: 92, rotate: { angle: -90, cx: 250, cy: 100 }, tip: [250, 114] },
         ]);
     });
     it('drops annotations outside the ranges, hidden, or without a position', () => {
@@ -396,12 +416,12 @@ describe('annotations', () => {
             }
         };
         expect([
-            {}, { arrowhead: 2 }, { arrowhead: 2, showarrow: false }, { showarrow: false, textangle: 45 }, { showarrow: false, text: '<i>a</i>' }, { showarrow: false, yref: 'y3' }, { arrowhead: 0, xref: 'paper', axref: 'x' },
+            {}, { arrowhead: 2 }, { arrowhead: 2, showarrow: false }, { showarrow: false, width: 45 }, { showarrow: false, text: '<i>a</i>' }, { showarrow: false, yref: 'y3' }, { arrowhead: 0, xref: 'paper', axref: 'x' },
         ].map(error)).toEqual([
             'layout.annotations[1].arrowhead (default 1; only 0, a plain line, or `showarrow: false`)',
             'layout.annotations[1].arrowhead (value 2; only 0, a plain line, or `showarrow: false`)',
             undefined,
-            'layout.annotations[1].textangle',
+            'layout.annotations[1].width',
             'layout.annotations[1].text (value "<i>a</i>")',
             'layout.annotations[1].yref (value "y3")',
             'layout.annotations[1].axref (differs from xref)',
@@ -427,6 +447,21 @@ describe('bar labels, zorder', () => {
         expect(labels(false)).toEqual([[false, [0, 2]], [true, [1, 2]]]);
         expect(labels(true)).toEqual([[true, [0, 1, 2]], [true, [0, 1, 2]]]);
     });
+    it('`uniformtext`: one size for the labels of all bar traces', () => {
+        // 6px per char at any font size; bars 160px wide, less 2 × 3px
+        const sizes = (uniformtext) => scene([
+            { type: 'bar', x: [1, 2], y: [5, 5], text: ['a'.repeat(44), 'b'.repeat(77)], textposition: 'inside', textangle: 0, textfont: { size: 12 } },
+            { type: 'bar', x: [1, 2], y: [5, 5], text: 'c', textposition: 'inside', textfont: { size: 10 } },
+        ], { barmode: 'stack', uniformtext }).bars.map(b => b.texts.map(t => [t.i, t.font.size, +(t.font.size * t.scale).toFixed(6)]));
+        const shrunk = (n, size = 12) => +(size * 154 / (6 * n)).toFixed(6);
+        expect(sizes(undefined)).toEqual([[[0, 12, shrunk(44)], [1, 12, shrunk(77)]], [[0, 10, 10], [1, 10, 10]]]);
+        expect(sizes({ mode: false, minsize: 11 })).toEqual(sizes(undefined));
+        expect(sizes({ mode: 'hide', minsize: 5 })).toEqual([[[0, 12, shrunk(44)]], [[0, 10, shrunk(44)], [1, 10, shrunk(44)]]]);
+        expect(sizes({ mode: 'show', minsize: 5 })).toEqual([[[0, 12, shrunk(44)], [1, 12, shrunk(44)]], [[0, 10, shrunk(44)], [1, 10, shrunk(44)]]]);
+        expect(sizes({ mode: 'hide' })).toEqual([[[0, 12, shrunk(77)], [1, 12, shrunk(77)]], [[0, 10, shrunk(77)], [1, 10, shrunk(77)]]]);
+        // fonts start from `minsize`; nothing fits at it but the short labels
+        expect(sizes({ mode: 'hide', minsize: 11 })).toEqual([[], [[0, 11, 11], [1, 11, 11]]]);
+    });
     it('`marksInOrder`: by `zorder`, then bars before scatters', () => {
         const s = scene([
             { x: [1, 2], y: [1, 2] },
@@ -435,6 +470,35 @@ describe('bar labels, zorder', () => {
             { x: [1, 2], y: [1, 2], zorder: -1 },
         ]);
         expect(marksInOrder(s).map(m => m.trace)).toEqual([3, 2, 0, 1]);
+    });
+});
+describe('marks', () => {
+    it('`line.shape`: corners between the points, restarting after a gap', () => {
+        const segments = (shape) => scene([{ mode: 'lines', x: [0, 2, 4, 6], y: [0, 4, null, 4], line: { shape } }], { xaxis: { range: [0, 10] }, yaxis: { range: [0, 10] } })
+            .scatters[0].line.segments.map(s => s.map(([x, y]) => [(x - 50) / 40, (250 - y) / 20].map(v => Number(v.toFixed(3)))));
+        const { x, y, width, height } = scene([]).plot;
+        expect([x, y, width, height]).toEqual([50, 50, 400, 200]);
+        expect(['linear', 'hv', 'vh', 'hvh', 'vhv'].map(segments)).toEqual([
+            [[[0, 0], [2, 4]], [[6, 4]]],
+            [[[0, 0], [2, 0], [2, 4]], [[6, 4]]],
+            [[[0, 0], [0, 4], [2, 4]], [[6, 4]]],
+            [[[0, 0], [1, 0], [1, 4], [2, 4]], [[6, 4]]],
+            [[[0, 0], [0, 2], [2, 2], [2, 4]], [[6, 4]]],
+        ]);
+    });
+    it('`barnorm`: shares of the sum at each x', () => {
+        const shares = (barmode, barnorm) => {
+            const s = scene([{ type: 'bar', x: [1, 2], y: [1, 30] }, { type: 'bar', x: [1, 2], y: [3, null] }], { barmode, barnorm });
+            const px = (v) => Number(((s.yaxis.range[1] - s.yaxis.range[0]) * v / s.plot.height).toFixed(2));
+            return { range: s.yaxis.range.map(v => Number(v.toFixed(2))), bars: s.bars.map(b => b.rects.map(r => [px(s.plot.y + s.plot.height - r.y - r.height), px(r.height)])) };
+        };
+        expect(shares('stack', 'percent')).toEqual({ range: [0, 100], bars: [[[0, 25], [0, 100]], [[25, 75]]] });
+        expect(shares('stack', 'fraction')).toEqual({ range: [0, 1], bars: [[[0, 0.25], [0, 1]], [[0.25, 0.75]]] });
+        // padded like bars: only a stack is known to end at the total
+        expect(shares('relative', 'fraction').range).toEqual([0, 1.05]);
+        expect(shares('group', 'percent')).toEqual({ range: [0, 105.26], bars: [[[0, 25], [0, 100]], [[0, 75]]] });
+        // as in plotly
+        expect(shares('overlay', 'percent').bars).toEqual([[[0, 1], [0, 30]], [[0, 3]]]);
     });
 });
 describe('unsupported attributes', () => {
@@ -447,11 +511,11 @@ describe('unsupported attributes', () => {
         }
         return 'no error';
     };
-    const bad = [{ type: 'bar', x: [1], y: [1], marker: { pattern: { shape: '/' } } }];
+    const bad = [{ type: 'bar', x: [1], y: [1], base: 2 }];
     it('throw, naming the attribute', () => {
         expect([
             msg(() => scene(bad)),
-            msg(() => scene([{ type: 'scatter', x: [1], y: [1], line: { shape: 'hv' } }])),
+            msg(() => scene([{ type: 'scatter', x: [1], y: [1], line: { shape: 'spline' } }])),
             msg(() => scene([{ type: 'scatter', x: [1], y: [1] }], { xaxis: { type: 'log' } })),
             msg(() => scene([{ type: 'heatmap' }])),
             msg(() => scene([{ x: [1], y: [1] }], { showlegend: true, legend: { title: { text: 'T' } } })),
@@ -459,8 +523,8 @@ describe('unsupported attributes', () => {
             msg(() => scene([{ x: [1], y: [1] }], { title: { text: 'T', automargin: true } })),
             msg(() => scene([{ x: [1], y: [1] }], { title: { text: '<i>T</i>' } })),
         ]).toEqual([
-            'UnsupportedFeatureError: bar.marker.pattern',
-            'UnsupportedFeatureError: scatter.line.shape',
+            'UnsupportedFeatureError: bar.base',
+            'UnsupportedFeatureError: scatter.line.shape (value "spline")',
             'UnsupportedFeatureError: layout.xaxis.type (value "log")',
             'UnsupportedFeatureError: heatmap (trace type)',
             'UnsupportedFeatureError: layout.legend.title',
@@ -473,7 +537,7 @@ describe('unsupported attributes', () => {
     it('warn instead with `strict: false`', () => {
         const warnings = [];
         const s = layoutScene(bad, LAYOUT, { width: 500, height: 300, strict: false, warn: w => warnings.push(w), measureText });
-        expect(warnings).toEqual(['pltly/svg: ignoring unsupported bar.marker.pattern']);
+        expect(warnings).toEqual(['pltly/svg: ignoring unsupported bar.base']);
         expect(s.bars[0].rects.length).toBe(1);
     });
 });

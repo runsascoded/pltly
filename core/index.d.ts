@@ -8,3 +8,6 @@ export * from './windows';
 export * from './gaps';
 export * from './modes';
 export * from './flatten';
+export * from './plot-modes';
+export * from './series-icons';
+export * from './fmt';

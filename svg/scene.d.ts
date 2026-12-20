@@ -1,6 +1,7 @@
 import { type AxisId, type Layout, type Trace, type YAxisId } from './schema';
 import { type LegendScene, type MeasureText } from './legend';
 import { type AxisSide, type Box, type LabelRotation } from './axisLabels';
+import { type PatternScene } from './pattern';
 import { type BarText } from './barText';
 import { type AnnotationScene } from './annotations';
 import { type ShapeScene } from './shapes';
@@ -129,6 +130,8 @@ export interface BarRect {
     width: number;
     height: number;
     fill: string;
+    /** `marker.pattern`, in place of `fill`. */
+    pattern: PatternScene | null;
 }
 export interface BarMark {
     kind: 'bar';
@@ -149,7 +152,8 @@ export interface BarMark {
 export interface ScatterMark {
     kind: 'scatter';
     trace: number;
-    /** Polyline segments (split at gaps unless `connectgaps`), pixel `[x, y]` points. */
+    /** Polyline segments (split at gaps unless `connectgaps`), pixel `[x, y]` points, with a
+     *  `line.shape`'s corners. */
     line: {
         segments: [number, number][][];
         dasharray: string;
@@ -162,6 +166,7 @@ export interface ScatterMark {
         }[];
         r: number;
         color: string;
+        opacity: number;
     } | null;
     /** Trace `opacity` (plotly applies it to the trace group). */
     opacity: number;

@@ -129,7 +129,7 @@ function pointFont(d, color) {
  * Hover label layout for `result`. `measure` supplies text widths and font metrics (see
  * `measure.ts`).
  */
-export function hoverLabels(result, model, measure) {
+export function hoverLabels(result, model, measure, opts = {}) {
     const spikes = layoutSpikes(result, model);
     const hoverData = result.points;
     if (!hoverData.length)
@@ -138,8 +138,11 @@ export function hoverLabels(result, model, measure) {
     const c0 = hoverData[0];
     const axLetter = mode.charAt(0);
     const t0 = axLetter === 'x' ? c0.xLabel : c0.yLabel;
-    if (isUnified(mode))
-        return { unified: layoutUnified(result, model, measure, t0), labels: [], common: null, spikes };
+    if (isUnified(mode)) {
+        const unified = layoutUnified(result, model, measure, t0);
+        const y = axLetter === 'x' ? opts.unifiedHoverY : undefined;
+        return { unified: unified && y !== undefined ? { ...unified, y } : unified, labels: [], common: null, spikes };
+    }
     const { labels, common } = layoutPointLabels(result, model, measure, t0);
     return { unified: null, labels, common, spikes };
 }

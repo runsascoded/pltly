@@ -5,7 +5,8 @@ export function lerp(width, minW, maxW, minV, maxV) {
     const t = Math.max(0, Math.min(1, (width - minW) / (maxW - minW)));
     return minV + t * (maxV - minV);
 }
-/** Abbreviated year ticks for narrow screens: 2024 → '24, at -45° */
+/** Abbreviated year ticks for narrow screens: 2024 → '24, at -45°.
+ *  @deprecated `yearTicks` shows as many years as fit, unrotated. */
 export function narrowYearTicks(years) {
     return {
         tickmode: 'array',

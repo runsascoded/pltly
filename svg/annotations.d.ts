@@ -7,11 +7,12 @@
  * (`drawGraphicalElements`, `drawArrow`), `draw_arrow_head.ts` (`standoff`).
  *
  * Not covered (callers reject them): arrowheads (`arrowhead` other than 0), `arrowside` /
- * `startstandoff`, `textangle`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, per-annotation
+ * `startstandoff`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, per-annotation
  * `hoverlabel`, links, editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
  * (plotly centers it), and one with neither `text` nor a line is blank (plotly writes "new text").
  */
 import { type AxisKind, type Extremes } from './autorange';
+import { type LabelRotation } from './axisLabels';
 import { type LoneLabel } from './hoverLabels';
 import type { MeasureText } from './legend';
 import type { PlotSize } from './margins';
@@ -29,7 +30,7 @@ interface Placement {
     /** In calc units, or plot-area fraction for `'paper'`. */
     v: number;
     shift: number;
-    /** Outer size of the text box. */
+    /** Extent of the text box, as rotated. */
     size: number;
     /** From the position (or the line's far end) to the text box's center, without `shift`. */
     textShift: number;
@@ -46,6 +47,11 @@ export interface ResolvedAnnotation {
     y: Placement;
     opacity: number;
     box: TextBox;
+    /** Outer size of the text box, before rotation. */
+    width: number;
+    height: number;
+    /** Degrees, clockwise about the box's center. */
+    angle: number;
     align: 'left' | 'center' | 'right';
     font: Font;
     bg: string;
@@ -68,6 +74,8 @@ export interface AnnotationScene {
     /** The text box's top left corner; `bg` and `text` are relative to it. */
     x: number;
     y: number;
+    /** Turns the text box. */
+    rotate: LabelRotation | null;
     opacity: number;
     bg: {
         x: number;

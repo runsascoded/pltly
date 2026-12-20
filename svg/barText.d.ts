@@ -1,5 +1,5 @@
 import type { MeasureText } from './legend';
-import type { BarTrace } from './schema';
+import type { BarTrace, UniformText } from './schema';
 export interface BarTextFont {
     family: string;
     size: number;
@@ -20,6 +20,9 @@ export interface BarText {
     /** The label's own center, before the transform. */
     cx: number;
     cy: number;
+    /** From the point the label keeps at any `scale` (by its bar's edge, or center) to its center, per unit of `scale`. */
+    dx: number;
+    dy: number;
 }
 /** A bar in pixels, as drawn: position-axis edges and size-axis base → end (`y1 < y0` for a vertical
  *  bar pointing up). */
@@ -48,4 +51,10 @@ export interface BarTextArgs {
 }
 /** Whether `t` can have labels at all (plotly's default `textposition` is `'auto'`). */
 export declare const hasBarText: (t: BarTrace) => boolean;
-export declare function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont, measure: MeasureText): BarText | null;
+/** `minSize`: at least this font size (`uniformtext.minsize`), before shrinking to fit. */
+export declare function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont, measure: MeasureText, minSize?: number): BarText | null;
+/**
+ * `layout.uniformtext`: every label (of all bar traces) at the size of the smallest. Labels that had to
+ * shrink below `minsize` to fit are dropped (`'hide'`), or drawn at the common size anyway (`'show'`).
+ */
+export declare function uniformBarTexts(traces: readonly BarText[][], { mode, minsize }: UniformText): BarText[][];

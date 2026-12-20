@@ -4,7 +4,7 @@
  * Inputs are the `data` / `layout` objects consumers already build for plotly (see
  * `specs/svg-backend.md` "API / migration posture"). Every attribute path the renderer understands is
  * listed explicitly below; anything else throws `UnsupportedFeatureError` naming the attribute (e.g.
- * `bar.marker.pattern`), so each chart's migration surfaces its own gaps. `strict: false` downgrades
+ * `scatter.fill`), so each chart's migration surfaces its own gaps. `strict: false` downgrades
  * those to `console.warn` (the attribute is then ignored).
  *
  * Attributes marked `IGNORED` are accepted but have no effect (legend bookkeeping, interaction
@@ -15,6 +15,7 @@
  */
 import type { AxisValue, ExponentFormat, TickMode } from './ticks';
 import type { RangeMode } from './autorange';
+import type { PatternLayout } from './pattern';
 export declare class UnsupportedFeatureError extends Error {
     readonly attribute: string;
     constructor(attribute: string, detail?: string);
@@ -23,6 +24,8 @@ export type Datum = number | string | Date | null | undefined;
 /** A position on an axis. On date axes, `Date`s and epoch ms are read as local time, as in plotly. */
 export type AxisInput = AxisValue | Date;
 export type Visible = boolean | 'legendonly';
+/** Steps between points: `'hv'` goes across, then up; `'hvh'` across, up halfway, across. */
+export type LineShape = 'linear' | 'hv' | 'vh' | 'hvh' | 'vhv';
 export type Dash = 'solid' | 'dot' | 'dash' | 'longdash' | 'dashdot' | 'longdashdot';
 export interface HoverLabel {
     bgcolor?: string;
@@ -69,10 +72,12 @@ export interface ScatterTrace extends TraceBase {
         color?: string;
         width?: number;
         dash?: Dash;
+        shape?: LineShape;
     };
     marker?: {
         color?: string;
         size?: number;
+        opacity?: number;
     };
     connectgaps?: boolean;
     /** Hover text only (no `text` mode). */
@@ -90,6 +95,7 @@ export interface BarTrace extends TraceBase {
             color?: string;
             width?: number;
         };
+        pattern?: PatternLayout;
     };
     /** Bar labels (also shown on hover, as in plotly). `<br>` and `<b>` markup. */
     text?: Datum | Datum[];
@@ -197,6 +203,10 @@ export interface LegendLayout {
     y?: number;
     xanchor?: 'auto' | 'left' | 'center' | 'right';
     yanchor?: 'auto' | 'top' | 'middle' | 'bottom';
+    /** Height to scroll past: px, or up to 1 a share of the plot's height (the figure's, if horizontal or
+     *  above / below the plot). Default 1, or 0.5 for the figure's. A px value over the figure's height
+     *  lets the legend run past its bottom. */
+    maxheight?: number;
     traceorder?: 'normal' | 'reversed' | 'grouped' | 'reversed+grouped' | 'grouped+reversed';
     tracegroupgap?: number;
     entrywidth?: number;
@@ -209,6 +219,14 @@ export interface LegendLayout {
     bgcolor?: string;
     bordercolor?: string;
     borderwidth?: number;
+}
+/** `layout.uniformtext`: bar labels take the size of the one that shrinks most to fit its bar. */
+export interface UniformText {
+    /** Labels that would shrink below `minsize`: `'hide'` drops them, `'show'` draws them past their bars.
+     *  Default `false`: each label has its own size. */
+    mode?: false | 'hide' | 'show';
+    /** Default 0. Labels with a smaller font start from this size. */
+    minsize?: number;
 }
 /** `layout.title` (container- or paper-referenced; `automargin` isn't supported). */
 export interface TitleLayout {
@@ -289,6 +307,8 @@ export interface AnnotationLayout {
     /** Gap in pixels between the line and `(x, y)`. */
     standoff?: number;
     align?: 'left' | 'center' | 'right';
+    /** Degrees the text box turns, clockwise, about its center. */
+    textangle?: number;
     font?: {
         size?: number;
         color?: string;
@@ -329,8 +349,12 @@ export interface Layout {
     };
     colorway?: string[];
     barmode?: 'group' | 'stack' | 'overlay' | 'relative';
+    /** Scale the bars at each position to add up to 1 or 100 (not with `barmode: 'overlay'`). */
+    barnorm?: '' | 'fraction' | 'percent';
     bargap?: number;
     bargroupgap?: number;
+    /** One size for all bar labels. */
+    uniformtext?: UniformText;
     showlegend?: boolean;
     legend?: LegendLayout;
     /** Default `'closest'` (plotly's). `'y'` (rotated per-trace labels) is not supported. */

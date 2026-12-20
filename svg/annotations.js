@@ -7,16 +7,17 @@
  * (`drawGraphicalElements`, `drawArrow`), `draw_arrow_head.ts` (`standoff`).
  *
  * Not covered (callers reject them): arrowheads (`arrowhead` other than 0), `arrowside` /
- * `startstandoff`, `textangle`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, per-annotation
+ * `startstandoff`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, per-annotation
  * `hoverlabel`, links, editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
  * (plotly centers it), and one with neither `text` nor a line is blank (plotly writes "new text").
  */
 import { findExtremes } from './autorange';
+import { rotateBox } from './axisLabels';
 import { contrast, DEFAULT_LINE, opacity } from './color';
 import { loneLabel } from './hoverLabels';
 import { paperPosition } from './shapes';
 import { textBox } from './text';
-const { hypot, max, min, round } = Math;
+const { PI, abs, cos, hypot, max, min, round, sin } = Math;
 /** plotly: draw.ts `shiftFraction` — `fraction` resolves an `'auto'` anchor. */
 function shiftFraction(fraction, anchor) {
     const a = anchor !== 'auto' ? anchor : fraction < 1 / 3 ? 'left' : fraction > 2 / 3 ? 'right' : 'center';
@@ -53,6 +54,7 @@ export function resolveAnnotations(annotations, opts) {
         const border = { color: a.bordercolor, width: a.borderwidth, pad: a.borderpad };
         const edge = 2 * (border.width + border.pad);
         const arrow = a.showarrow;
+        const [width, height] = [round(box.width + edge), round(box.height + edge)];
         const place = (letter) => {
             const isX = letter === 'x';
             const ref = isX ? a.xref : a.yref;
@@ -62,7 +64,10 @@ export function resolveAnnotations(annotations, opts) {
             const v = convert(isX ? a.x : a.y);
             if (v === undefined)
                 return null;
-            const size = round((isX ? box.width : box.height) + edge);
+            // the box's width and height along this axis, signed
+            const theta = (a.textangle - (isX ? 0 : 90)) * PI / 180;
+            const [w, h] = a.textangle ? [width * cos(theta), height * sin(theta)] : isX ? [width, 0] : [0, -height];
+            const size = abs(w) + abs(h);
             const fraction = arrow || ref !== 'paper' ? 0.5 : isX ? v : 1 - v;
             let tail = null;
             if (arrow) {
@@ -78,7 +83,10 @@ export function resolveAnnotations(annotations, opts) {
                 v,
                 shift: isX ? a.xshift : -a.yshift,
                 size,
-                textShift: size * shiftFraction(fraction, isX ? a.xanchor : a.yanchor),
+                // with a line, the box turns about its anchor point; without, anchors are the turned box's
+                textShift: arrow
+                    ? w * shiftFraction(0.5, a.xanchor) - h * shiftFraction(0.5, a.yanchor)
+                    : size * shiftFraction(fraction, isX ? a.xanchor : a.yanchor),
                 tail,
             };
         };
@@ -92,6 +100,9 @@ export function resolveAnnotations(annotations, opts) {
                 y,
                 opacity: a.opacity,
                 box,
+                width,
+                height,
+                angle: a.textangle,
                 align: a.align,
                 font,
                 bg: a.bgcolor,
@@ -132,6 +143,14 @@ export function annotationExtremes(annotations, id, kind) {
         return findExtremes([v], pads([{ offset: toTail + textShift + shift, half: size / 2 }, head, { offset: toTail + shift, half: 0 }]), kind);
     });
 }
+/** The corners of a box `width` × `height` turned `angle` degrees about its center `c`, in order. */
+function corners(c, width, height, angle) {
+    const [s, k] = [sin(angle * PI / 180), cos(angle * PI / 180)];
+    return [[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([i, j]) => {
+        const [dx, dy] = [i * width / 2, j * height / 2];
+        return angle ? { x: c.x + dx * k - dy * s, y: c.y + dx * s + dy * k } : { x: c.x + dx, y: c.y + dy };
+    });
+}
 /** plotly: lib/geometry2d.ts#segmentsIntersect */
 function intersection(a, b, c, d) {
     const [abx, aby, acx, acy, cdx, cdy] = [b.x - a.x, b.y - a.y, c.x - a.x, c.y - a.y, d.x - c.x, d.y - c.y];
@@ -142,12 +161,10 @@ function intersection(a, b, c, d) {
     const u = (acx * aby - abx * acy) / det;
     return u < 0 || u > 1 || t < 0 || t > 1 ? null : { x: a.x + abx * t, y: a.y + aby * t };
 }
-/** plotly: draw.ts `drawArrow` — the line from the text box's edge to `head`, or `null` when `head` is
+/** plotly: draw.ts `drawArrow` — the line from the edge of the text box (its corners, in order) to `head`, or `null` when `head` is
  *  inside the box (or closer than `standoff`). */
-function arrowLine(head, tail, center, width, height, standoff) {
-    const [left, right, top, bottom] = [center.x - width / 2, center.x + width / 2, center.y - height / 2, center.y + height / 2];
-    const corners = [{ x: left, y: top }, { x: left, y: bottom }, { x: right, y: bottom }, { x: right, y: top }];
-    const edges = corners.map((c, i) => [c, corners[(i + 1) % 4]]);
+function arrowLine(head, tail, box, standoff) {
+    const edges = box.map((c, i) => [c, box[(i + 1) % 4]]);
     const far = { x: head.x + 1e6, y: head.y + 1e6 };
     if (edges.filter(([c, d]) => intersection(head, far, c, d)).length % 2)
         return null;
@@ -197,24 +214,27 @@ export function layoutAnnotations(annotations, opts) {
         const bg = {
             x: border.width / 2,
             y: border.width / 2,
-            width: a.x.size - border.width,
-            height: a.y.size - border.width,
+            width: a.width - border.width,
+            height: a.height - border.width,
             fill: a.bg,
             stroke: border.color,
             strokeWidth: border.width,
         };
-        const [x, y] = [round(px.text - a.x.size / 2), round(py.text - a.y.size / 2)];
+        const [x, y] = [round(px.text - a.width / 2), round(py.text - a.height / 2)];
+        const rotate = a.angle ? { angle: a.angle, cx: px.text, cy: py.text } : null;
         const inset = border.width + border.pad;
-        const line = a.arrow && arrowLine({ x: px.head, y: py.head }, { x: px.tail, y: py.tail }, { x: px.text, y: py.text }, bg.width, bg.height, a.arrow.standoff);
+        const line = a.arrow && arrowLine({ x: px.head, y: py.head }, { x: px.tail, y: py.tail }, corners({ x: px.text, y: py.text }, bg.width, bg.height, a.angle), a.arrow.standoff);
         let hover = null;
         if (a.hovertext) {
             // plotly: common_defaults.ts
             const fill = hoverlabel?.bgcolor ?? (opacity(a.bg) ? a.bg : DEFAULT_LINE);
             const stroke = hoverlabel?.bordercolor ?? contrast(fill);
+            const [left, top] = [x + bg.x, y + bg.y];
+            const painted = rotateBox({ left, right: left + bg.width, top, bottom: top + bg.height }, rotate);
             hover = loneLabel({
-                x0: x + bg.x,
-                x1: x + bg.x + bg.width,
-                y: y + bg.y + bg.height / 2,
+                x0: painted.left,
+                x1: painted.right,
+                y: (painted.top + painted.bottom) / 2,
                 text: a.hovertext,
                 fill,
                 stroke,
@@ -225,6 +245,7 @@ export function layoutAnnotations(annotations, opts) {
                 i: a.i,
                 x,
                 y,
+                rotate,
                 opacity: a.opacity,
                 bg,
                 text: {

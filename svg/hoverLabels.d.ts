@@ -129,11 +129,15 @@ export declare function labelTexts(d: HoverPoint, showCommonLabel: boolean, mode
     name: string;
     removed: boolean;
 };
+export interface HoverLabelOpts {
+    /** Top of the `'x unified'` box (not in plotly, which places it by the points). */
+    unifiedHoverY?: number;
+}
 /**
  * Hover label layout for `result`. `measure` supplies text widths and font metrics (see
  * `measure.ts`).
  */
-export declare function hoverLabels(result: HoverResult, model: HoverModel, measure: MeasureText): HoverScene;
+export declare function hoverLabels(result: HoverResult, model: HoverModel, measure: MeasureText, opts?: HoverLabelOpts): HoverScene;
 /** plotly: fx/hover.ts#loneHover — a label for the box from `x0` to `x1`, centered on `y`. */
 export declare function loneLabel({ x0, x1, y, text, fill, stroke, font }: {
     x0: number;

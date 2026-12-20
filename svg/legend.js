@@ -10,7 +10,7 @@
  * - `components/legend/draw.ts`: `computeTextDimensions` (item height `max(lines·1.3·size, 16) + 3`,
  *   text position), `computeLegendDimensions` (vertical stacking, horizontal rows/wrapping, grouped
  *   columns, `entrywidth`, final `ceil`s, `_maxHeight`), `drawOne` (anchoring, `autoexpand`
- *   constraint, bg rect), `expandMargin`, `setupTraceToggle` rect.
+ *   constraint, bg rect, scrollbar), `expandMargin`, `setupTraceToggle` rect.
  * - `components/legend/style.ts`: symbol geometry (`M5,0h30` line, marker at `(itemwidth +
  *   textgap) / 2`, `M6,6H-6V-6H6Z` bar square) and width/size bounds.
  * - `components/legend/constants.ts` (`itemGap` 5), `attributes.ts` (`itemwidth` 30,
@@ -19,13 +19,17 @@
  *   `_doPlot`'s draw/push sequence.
  */
 import { dashStyle } from './dash';
+import { patternScene } from './pattern';
 import { LINE_SPACING, measureLine, splitLines } from './text';
-const { abs, ceil, max, min, round } = Math;
+const { abs, ceil, max, min } = Math;
 // plotly: components/legend/constants.ts, attributes.ts, style.ts
 const ITEM_GAP = 5;
 const ITEM_WIDTH = 30;
 const TRACE_GROUP_GAP = 10;
 const TITLE_PAD = 2;
+const SCROLLBAR_WIDTH = 6;
+const SCROLLBAR_MARGIN = 4;
+const SCROLLBAR_MIN_HEIGHT = 20;
 const MAX_LINE_WIDTH = 10;
 const MAX_MARKER_LINE_WIDTH = 5;
 // plotly: constants/alignment.ts
@@ -137,17 +141,23 @@ export function resolveLegend(inputs, legend, opts) {
         bgcolor: legend.bgcolor ?? opts.paperBg,
         bordercolor: legend.bordercolor ?? opts.borderDefault,
         borderwidth: legend.borderwidth ?? 0,
+        maxheight: legend.maxheight,
         entrywidth: legend.entrywidth,
         entrywidthmode: legend.entrywidthmode ?? 'pixels',
         tracegroupgap: legend.tracegroupgap ?? TRACE_GROUP_GAP,
         groups,
     };
 }
+/** plotly: lib/index.ts#constrain — with the bounds swapped (a legend bigger than the figure), `v`
+ *  still lands between them. */
+function constrain(v, lo, hi) {
+    return lo > hi ? max(hi, min(lo, v)) : max(lo, min(hi, v));
+}
 /**
  * Lay the legend out against plot size `gs` (plotly draws it with the margins current at draw time;
- * see `layoutWithLegend`). Throws via `report` when the legend would need a scrollbar.
+ * see `layoutWithLegend`).
  */
-export function layoutLegend(L, gs, size, autoexpand, measure, report) {
+export function layoutLegend(L, gs, size, autoexpand, measure) {
     const isVertical = L.orientation !== 'h';
     const isFraction = L.entrywidthmode === 'fraction';
     const bw = L.borderwidth;
@@ -173,7 +183,8 @@ export function layoutLegend(L, gs, size, autoexpand, measure, report) {
     const isBelow = L.y < 0 || (L.y === 0 && L.yanchor === 'top');
     const isAbove = L.y > 1 || (L.y === 1 && L.yanchor === 'bottom');
     const useFullLayoutHeight = isBelow || isAbove || !isVertical;
-    const maxHeight = max((useFullLayoutHeight ? 0.5 : 1) * (useFullLayoutHeight ? size.height : gs.h), 30);
+    const maxheight = L.maxheight || (useFullLayoutHeight ? 0.5 : 1);
+    const maxHeight = max(maxheight > 1 ? maxheight : maxheight * (useFullLayoutHeight ? size.height : gs.h), 30);
     const isLeftOf = L.x < 0 || (L.x === 0 && L.xanchor === 'right');
     const isRightOf = L.x > 1 || (L.x === 1 && L.xanchor === 'left');
     const hw = size.width / 2;
@@ -276,15 +287,13 @@ export function layoutLegend(L, gs, size, autoexpand, measure, report) {
     }
     width = ceil(max(width, 2 * (bw + TITLE_PAD)));
     height = ceil(max(height, 2 * (bw + itemGap)));
-    if (height > maxHeight)
-        report('layout.legend', `legend needs scrolling (height ${height}px > max ${round(maxHeight)}px)`);
     const effHeight = min(height, maxHeight);
     // drawOne: anchoring (paper x/y), optional autoexpand constraint
     let lx = gs.l + gs.w * L.x - FROM_TL[L.xanchor] * width;
     let ly = gs.t + gs.h * (1 - L.y) - FROM_TL[L.yanchor] * effHeight;
     if (autoexpand) {
-        lx = min(max(lx, 0), size.width - width);
-        ly = min(max(ly, 0), size.height - effHeight);
+        lx = constrain(lx, 0, size.width - width);
+        ly = constrain(ly, 0, size.height - effHeight);
     }
     // setupTraceToggle / computeLegendDimensions toggle rects
     const items = [];
@@ -319,7 +328,19 @@ export function layoutLegend(L, gs, size, autoexpand, measure, report) {
         bg: { x: lx + bw / 2, y: ly + bw / 2, width: width - bw, height: effHeight - bw, fill: L.bgcolor, stroke: L.bordercolor, strokeWidth: bw },
         font: L.font,
         items,
+        scroll: null,
     };
+    if (height > maxHeight) {
+        // (the scrollbar is drawn past the legend's width, which the margins don't make room for)
+        scene.bg.width = width - bw2 + SCROLLBAR_WIDTH + SCROLLBAR_MARGIN;
+        const barHeight = max(SCROLLBAR_MIN_HEIGHT, effHeight * effHeight / height);
+        scene.scroll = {
+            max: height - effHeight,
+            clip: { x: lx + bw, y: ly + bw, width: scene.bg.width, height: effHeight - bw2 },
+            bar: { x: lx + width, y: ly + SCROLLBAR_MARGIN, width: SCROLLBAR_WIDTH, height: barHeight },
+            barMax: effHeight - barHeight - 2 * SCROLLBAR_MARGIN,
+        };
+    }
     // expandMargin (paper x and y)
     const push = {
         x: L.x,
@@ -334,7 +355,7 @@ export function layoutLegend(L, gs, size, autoexpand, measure, report) {
 /**
  * A legend item's symbol, at item origin `(ox, oy)` (the row's left edge, vertical center).
  * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), marker at `(itemwidth + textgap) / 2`
- * (size clamped to 2–16), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides
+ * (size clamped to 2–16, opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides
  * the bar fill (unified hover uses the hovered bar's color).
  */
 export function legendSymbol(t, ox, oy, barColor) {
@@ -346,10 +367,10 @@ export function legendSymbol(t, ox, oy, barColor) {
             ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: oy, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
             : null,
         marker: t.kind === 'scatter' && t.hasMarkers
-            ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor }
+            ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor, opacity: max(t.markerOpacity, 0.2) }
             : null,
         bar: t.kind === 'bar'
-            ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: barColor ?? t.barColor, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
+            ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: barColor ?? t.barColor, pattern: t.barPattern && { ...t.barPattern, x: ox + centerX, y: oy }, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
             : null,
     };
 }
@@ -374,7 +395,9 @@ export function legendInput(t, index, r) {
         dash: r.dash ?? 'solid',
         markerColor: r.markerColor ?? '',
         markerSize: r.markerSize ?? 6,
+        markerOpacity: r.markerOpacity ?? 1,
         barColor: firstColor(r.color),
+        barPattern: patternScene(r.pattern, 0, r.color ?? '', { x: 0, y: 0 }, { legend: true }),
         barLineColor: r.barLineColor ?? '',
         barLineWidth: r.barLineWidth ?? 0,
     };

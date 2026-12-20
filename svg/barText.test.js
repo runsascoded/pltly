@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barText } from './barText';
+import { barText, uniformBarTexts } from './barText';
 /** 6px per char; lines 10 up, 3 down. */
 const measure = text => ({ width: text.length * 6, height: 13, ascent: 10, descent: 3 });
 const font = { family: 'Arial', size: 10, color: '#444' };
@@ -39,6 +39,15 @@ describe('barText: placement', () => {
         expect(placed({ textposition: 'outside' })).toEqual({ position: 'outside', x: 120, y: 90.5, scale: 1, angle: 0 });
         expect(placed({ textposition: 'outside', text: 'abcdefghij' })?.scale).toBe(40 / 60);
         expect(placed({ textposition: 'outside' }, { box: { ...bar.box, y0: 100, y1: 200 } })?.y).toBe(209.5);
+    });
+    it('`uniformBarTexts` keeps the edge by the end of the bar in place, or the center', () => {
+        const edges = (t, side) => {
+            const before = label(t);
+            const [[after]] = uniformBarTexts([[before, { ...before, font: { ...before.font, size: 5 } }]], { mode: 'hide' });
+            const edge = (l) => l.y + l.scale * (l.cy + side * 13 / 2);
+            return [before.scale, after.scale * before.font.size, edge(after) - edge(before)];
+        };
+        expect([edges({}, -1), edges({ textposition: 'outside' }, 1), edges({ insidetextanchor: 'middle' }, 0)]).toEqual([[1, 5, 0], [1, 5, 0], [1, 5, 0]]);
     });
     it('horizontal bars', () => {
         const box = { x0: 100, x1: 200, y0: 60, y1: 40 };

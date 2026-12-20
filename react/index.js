@@ -26,4 +26,6 @@ export * from './legendStyles';
 export * from './LegendItem';
 export * from './LegendRow';
 export * from './PlotlyProvider';
+export * from './usePlotAreaWidth';
+export * from './SeriesIcon';
 export * from './Plot';

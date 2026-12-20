@@ -28,6 +28,9 @@ export { TIME_WINDOWS, generateStepWindows, findOptimalWindow, getValidWindows, 
 export { detectGaps, splitAtGaps, } from './core/gaps';
 export { flattenPoint, flattenAll, flattenDatePoint, flattenDateAll, unflattenPoint, unflattenAll, } from './core/flatten';
 export { aggregateDate, aggregateLinear, rollingDate, rollingLinear, getDefaultWindows, } from './core/modes';
+export { modeParam, resolveMode, valueParam, labelParam, labelModes, resolveLabels, legendModeParam, FADE_OPACITY, } from './core/plot-modes';
+export { iconShapes, iconSvg, } from './core/series-icons';
+export { fmtNum, fmtPct, } from './core/fmt';
 // React hooks and components
 export { useAggregation, useDateAggregation, useLinearAggregation, } from './react/useAggregation';
 export { useMultiSeriesAggregation, } from './react/useMultiSeriesAggregation';
@@ -42,7 +45,11 @@ export { repelLabels, repelToAnnotations, } from './plotly/repel';
 export { getSeriesLineProps, } from './plotly/series-style';
 export { generateDateTicks, } from './plotly/date-ticks';
 export { getColorAt, getColors, lerpColor, INFERNO, VIRIDIS, PLASMA, GRAYSCALE, BLUE_ORANGE, } from './plotly/colorscale';
+export { fitTicks, hourTicks, yearTicks, hourLabel, } from './plotly/fit-ticks';
+export { legendBelow, legendRows, } from './plotly/legend-below';
+export { seriesTraces, } from './plotly/series-traces';
 // React: container/breakpoint hooks
+export { usePlotAreaWidth, } from './react/usePlotAreaWidth';
 export { useContainerWidth, } from './react/useContainerWidth';
 export { useBreakpoints, } from './react/useBreakpoints';
 // React: interaction hooks
@@ -56,6 +63,7 @@ export { useCustomHover, } from './react/useCustomHover';
 export { HoverBox, } from './react/HoverBox';
 export { useRepelLabels, } from './react/useRepelLabels';
 export { useLegendDragReorder, } from './react/useLegendDragReorder';
+export { SeriesIcon, LabelIcon, } from './react/SeriesIcon';
 export { PlotlyProvider, } from './react/PlotlyProvider';
 export { Plot, } from './react/Plot';
 // Mobile utilities
