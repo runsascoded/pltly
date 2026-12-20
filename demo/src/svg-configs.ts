@@ -938,6 +938,12 @@ function barTextConfigs(): SvgConfig[] {
       layout: base(),
     },
     {
+      name: 'bar text from a template, empty texts',
+      note: "`texttemplate: '%{text}'`: no label for `''`, and \"-\" past the end of `text`",
+      data: [{ type: 'bar', x: x8, y: [50, 40, 30, 20, 10, 4, 1, 3], text: ['a', '', 'c', '', 'e', 0, 'g'], texttemplate: '%{text}', textposition: 'outside' }],
+      layout: base(),
+    },
+    {
       name: 'bar text stacked inside (crashes per-year)',
       note: "FatalitiesPerYear: `texttemplate`, white, `'inside'`; thin segments shrink or drop their label",
       data: stacks.map((y, k) => ({ type: 'bar' as const, name: `T${k}`, x: YEARS, y, texttemplate: '%{y:,d}', textfont: { color: '#ffffff' }, textposition: 'inside' as const })),

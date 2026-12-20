@@ -91,6 +91,12 @@ describe('barText: text and font', () => {
       .toEqual(['Jan 1,234 1.2k', 'Jan 1,234 T c'])
   })
 
+  it("`texttemplate` takes a `text` array's elements as they are, and falls back to \"-\" for a missing one or an empty string for all", () => {
+    const text = ['a', '', 0, null]
+    expect([0, 1, 2, 3, 4].map(i => lines({ texttemplate: '%{text}', text }, i))).toEqual([['a'], null, ['0'], ['null'], ['-']])
+    expect(lines({ texttemplate: '%{text}', text: '' })).toEqual(['-'])
+  })
+
   it('color: inside, by contrast with the bar; outside, the layout font; `textfont` over both', () => {
     const color = (t: Partial<BarTrace>, args = {}) => label(t, args)?.font.color
     expect([
