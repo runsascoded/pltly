@@ -1,7 +1,7 @@
 // The plot kit on both backends: `seriesTraces`, `legendBelow`, `yearTicks` / `hourTicks` sized by
 // `usePlotAreaWidth`, and the URL codecs and icons behind its controls. URL params: `x` (`years` |
 // `hours`), `m` / `v` / `t` / `lg` (the kit's codecs), `w` (panel px), `backend` (only that one).
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Layout } from 'plotly.js'
 import {
@@ -28,14 +28,19 @@ const series = (n: number): PlotSeries[] => [
 
 interface View { x: XKind, mode: PlotMode, value: ValueMode, labels: LabelMode, legend: LegendMode, width: number }
 
-function Panel({ backend, view }: { backend: Backend, view: View }) {
+/** The labels a panel drew, and those that can't fit in it. */
+interface Fit { labels: LabelMode, unfit: LabelMode[] }
+
+function Panel({ backend, view, onFit }: { backend: Backend, view: View, onFit: (fit: Fit) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const plotWidth = usePlotAreaWidth(ref)
   const { x, mode, value, labels, width } = view
   const xs = x === 'years' ? YEARS : HOUR_LABELS
   const data = series(xs.length)
   const plotHeight = 280
-  const { traces, barmode, yaxis, uniformtext, annotations } = seriesTraces(xs, data, { mode, value, labels, plotWidth, plotHeight })
+  const { traces, barmode, yaxis, uniformtext, annotations, ...fit } = seriesTraces(xs, data, { mode, value, labels, plotWidth, plotHeight })
+  const fitKey = JSON.stringify(fit)
+  useEffect(() => onFit(JSON.parse(fitKey)), [fitKey, onFit])
   const { legend, marginB } = legendBelow({ names: data.map(s => s.name), plotWidth, plotHeight })
   const margin = { t: 10, r: 10, l: 50, b: marginB }
   const hours = hourTicks(plotWidth)
@@ -77,10 +82,10 @@ function useUrlState<T>(key: string, { encode, decode }: UrlCodec<T>): [T, (v: T
   }]
 }
 
-function Seg<T extends string>({ name, options, value, onChange }: { name: string, options: [T, ReactNode][], value: T, onChange: (v: T) => void }) {
+function Seg<T extends string>({ name, options, value, onChange, disabled = [] }: { name: string, options: [T, ReactNode][], value: T, onChange: (v: T) => void, disabled?: T[] }) {
   return (
     <span className="seg" role="group" aria-label={name}>
-      {options.map(([v, label]) => <button key={v} type="button" aria-label={v} aria-pressed={v === value} onClick={() => onChange(v)}>{label}</button>)}
+      {options.map(([v, label]) => <button key={v} type="button" aria-label={v} aria-pressed={v === value} disabled={disabled.includes(v)} onClick={() => onChange(v)}>{label}</button>)}
     </span>
   )
 }
@@ -96,24 +101,25 @@ function App() {
   const labelOpts = labelModes(mode, value)
   const labels = resolveLabels(requestedLabels, labelOpts)
   const only = params.get('backend') as Backend | null
+  const [fit, setFit] = useState<Fit>({ labels, unfit: [] })
   const view = { x, mode, value, labels, legend, width }
   return (
     <PlotlyProvider loader={loadPlotly}>
       <h1>pltly: plot kit</h1>
       <p className="intro">
-        <code>seriesTraces</code>, <code>legendBelow</code> and fitted ticks, on both backends. Narrow the panels: labels and ticks thin out before they
-        rotate or overlap, and the legend stays the same distance below the axis.
+        <code>seriesTraces</code>, <code>legendBelow</code> and fitted ticks, on both backends. Narrow the panels: ticks thin out before they
+        overlap, value labels turn, then go only where they stand clear, and the legend stays the same distance below the axis.
       </p>
       <div className="controls">
         <Seg name="x axis" options={[['years', 'Years'], ['hours', 'Hours']]} value={x} onChange={setX} />
         <Seg name="mode" options={MODES.map(m => [m, <SeriesIcon mode={m} />])} value={mode} onChange={setMode} />
         <Seg name="values" options={[['n', '#'], ['pct', '%']]} value={value} onChange={setValue} />
-        {labelOpts.length > 0 && <Seg name="labels" options={labelOpts.map(l => [l, <LabelIcon mode={l} />])} value={labels} onChange={setLabels} />}
+        {labelOpts.length > 0 && <Seg name="labels" options={labelOpts.map(l => [l, <LabelIcon mode={l} />])} value={fit.labels} onChange={setLabels} disabled={fit.unfit} />}
         <Seg name="legend click" options={(['solo', 'highlight'] as const).map(l => [l, <SeriesIcon mode={mode} show={l} />])} value={legend} onChange={setLegend} />
         <label>Width <input type="range" min={260} max={900} step={10} value={width} onChange={e => setWidth(Number(e.target.value))} /> {width}px</label>
       </div>
       <div className="pair">
-        {(only ? [only] : ['plotly', 'svg'] as const).map(b => <Panel key={b} backend={b} view={view} />)}
+        {(only ? [only] : ['plotly', 'svg'] as const).map(b => <Panel key={b} backend={b} view={view} onFit={setFit} />)}
       </div>
     </PlotlyProvider>
   )

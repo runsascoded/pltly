@@ -1,7 +1,8 @@
 /**
  * The plot kit on both backends (`demo/plot-kit.html`): `usePlotAreaWidth` reports the drawn plot
  * area, the figure follows its container's height, and `legendBelow`'s margin holds the legend, so
- * the plot area keeps its height however many rows the legend takes.
+ * the plot area keeps its height however many rows the legend takes. `seriesTraces`' value labels fit
+ * narrow bars: turned, then only where they stand clear.
  */
 import { test, expect, type Page } from '@playwright/test'
 
@@ -56,5 +57,71 @@ for (const backend of ['plotly', 'svg'] as const) {
     await page.evaluate(b => { (document.querySelector(`[data-plot="${b}"]`)!.firstElementChild as HTMLElement).style.height = '457px' }, backend)
     // (`legend.y` is a share of the plot's height, so the legend moves 7px further down)
     await expect.poll(async () => { const { figure, area } = await drawn(page, backend); return [figure, area] }).toEqual([457, [540, 373]])
+  })
+}
+
+interface Labels {
+  /** Each drawn label's text, and its font px as drawn. */
+  labels: [string, number][]
+  /** Labels over another label, or over a bar they aren't centered on. */
+  overlaps: [string, string][]
+  /** The label buttons: the pressed one, and those disabled. */
+  pressed: string
+  disabled: string[]
+}
+
+const valueLabels = (page: Page, backend: Backend): Promise<Labels> => page.evaluate(b => {
+  const root = document.querySelector(`[data-plot="${b}"]`)!
+  const [texts, bars] = (b === 'plotly' ? ['.bartext, .annotation-text', '.bars .point > path'] : ['.pltly-bartext, .pltly-annotation-text text', '.pltly-bars path'])
+    .map(css => Array.from(root.querySelectorAll<SVGGraphicsElement>(css), el => ({ el, text: el.textContent!, box: el.getBoundingClientRect() })).filter(d => d.box.width > 0))
+  const overlap = ({ box: p }: typeof texts[0], { box: q }: typeof texts[0]) =>
+    Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.5
+  const centered = ({ box: p }: typeof texts[0], { box: q }: typeof texts[0]) => Math.abs(p.left + p.right - q.left - q.right) < 1
+  const buttons = Array.from(document.querySelectorAll('[aria-label="labels"] button')) as HTMLButtonElement[]
+  return {
+    labels: texts.map(({ el, text }) => { const { a, b } = el.getScreenCTM()!; return [text, Math.round(parseFloat(getComputedStyle(el).fontSize) * Math.hypot(a, b) * 10) / 10] }),
+    overlaps: texts.flatMap((t, i) => [
+      ...texts.slice(i + 1).filter(u => overlap(t, u)).map((u): [string, string] => [t.text, u.text]),
+      ...bars.filter(bar => !centered(t, bar) && overlap(t, bar)).map((): [string, string] => [t.text, 'bar']),
+    ]),
+    pressed: buttons.find(x => x.getAttribute('aria-pressed') === 'true')!.getAttribute('aria-label')!,
+    disabled: buttons.filter(x => x.disabled).map(x => x.getAttribute('aria-label')!),
+  }
+}, backend)
+
+/** The labels, all at their full 11px. */
+const fullSize = (texts: string): [string, number][] => texts.split(' ').map(t => [t, 11])
+
+for (const backend of ['plotly', 'svg'] as const) {
+  test(`${backend}: on bars too narrow for labels inside, the totals that stand clear`, async ({ page }) => {
+    await open(page, backend, 'x=hours&t=i&w=390')
+    await expect.poll(() => valueLabels(page, backend)).toEqual({
+      labels: fullSize('2.9M 2.8M 2.8M 2.8M 2.8M 2.7M 2.8M 2.7M 2.8M'),
+      overlaps: [],
+      pressed: 'out',
+      disabled: ['in'],
+    })
+  })
+
+  test(`${backend}: grouped bars' labels, turned at full size, then only those that stand clear`, async ({ page }) => {
+    await open(page, backend, 'm=g&t=o&w=900')
+    await expect.poll(() => valueLabels(page, backend)).toEqual({
+      labels: fullSize([
+        '1.9M 2.1M 2.3M 2M 2.2M 1.9M 880k 2.3M 2M 2.2M 1.9M',
+        '310k 334k 358k 350k 318k 342k 310k 334k 358k 326k',
+        '240k 231k 222k 213k 204k 195k 186k 177k 168k 159k 150k',
+        '30k 36k 42k 48k 54k 60k 66k 72k 78k 84k 90k',
+      ].join(' ')),
+      overlaps: [],
+      pressed: 'out',
+      disabled: ['in'],
+    })
+    await page.locator('input[type=range]').fill('500')
+    await expect.poll(() => valueLabels(page, backend)).toEqual({
+      labels: fullSize('1.9M 2.1M 2.3M 2M 2.2M 1.9M 880k 2.3M 2M 2.2M 1.9M'),
+      overlaps: [],
+      pressed: 'out',
+      disabled: ['in'],
+    })
   })
 }

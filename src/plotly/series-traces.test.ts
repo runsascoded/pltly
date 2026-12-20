@@ -31,6 +31,8 @@ describe('seriesTraces', () => {
       })),
       barmode: 'stack',
       yaxis: { tickformat: '~s', rangemode: 'tozero' },
+      labels: 'off',
+      unfit: [],
     })
   })
 
@@ -52,17 +54,23 @@ describe('seriesTraces', () => {
     ])
   })
 
-  it('labels inside: across stacked segments; along grouped bars too narrow for them', () => {
+  it('labels inside: across their bars, turned along ones too narrow for that, or none', () => {
     expect(traces({ mode: 'stack', value: 'n', labels: 'in' }).uniformtext).toEqual({ mode: 'hide', minsize: 8 })
     expect(labels({ mode: 'stack', value: 'pct', labels: 'in' })).toEqual([[['25%', '75%', ''], 'inside', 0], [['75%', '25%', '100%'], 'inside', 0]])
-    // bars are 40px wide, then 13.3, then 13.1; "3k" is 13.2px
-    expect([300, 100, 98].map(plotWidth => labels({ mode: 'group', value: 'n', labels: 'in', plotWidth })[0][2])).toEqual([0, 0, -90])
+    // "100%" is 23.9px at 8px, and 3px on each side; a line, 9.8 and 6
+    const at = (plotWidth: number) => {
+      const r = traces({ mode: 'stack', value: 'pct', labels: 'in', plotWidth, plotHeight: 200 })
+      return [r.labels, r.unfit, (r.traces as Record<string, unknown>[])[0].textangle]
+    }
+    expect([112, 111, 60, 59].map(at)).toEqual([['in', [], 0], ['in', [], -90], ['in', [], -90], ['off', ['in'], undefined]])
   })
 
   it('labels above grouped bars, with room over the tallest', () => {
     const { traces: ts, yaxis } = traces({ mode: 'group', value: 'n', labels: 'out', ...PLOT })
     expect(labels({ mode: 'group', value: 'n', labels: 'out', ...PLOT })).toEqual([[['1k', '3k', ''], 'outside', 0], [['3k', '1k', '2k'], 'outside', 0]])
     expect(ts.map(t => t.cliponaxis)).toEqual([false, false])
+    // plotly would shrink a label by its width before it's turned
+    expect(ts.map(t => t.constraintext)).toEqual(['none', 'none'])
     // 19px over a 3000-high bar, and 2%
     expect(yaxis.range).toEqual([0, 3000 * 200 / 181 * 1.02])
     expect(traces({ mode: 'group', value: 'n', labels: 'out' }).traces.map(t => t.textposition)).toEqual(['none', 'none'])
@@ -71,7 +79,67 @@ describe('seriesTraces', () => {
   it("stacks' totals, as annotations; `bargap` narrows the bars", () => {
     const totals = (opts: Partial<SeriesTracesOpts>) => traces({ mode: 'stack', value: 'n', labels: 'out', ...PLOT, ...opts }).annotations?.map(a => [a.x, a.y, a.text, a.textangle])
     expect(totals({})).toEqual([[2022, 4000, '4k', 0], [2023, 4000, '4k', 0], [2024, 2000, '2k', 0]])
-    // "4k" is 13.2px: the bars are 13.3px wide, then 12.5 (too narrow even for one line, rotated)
-    expect([totals({ plotWidth: 50 })?.[0][3], totals({ plotWidth: 50, bargap: 0.25 })]).toEqual([0, undefined])
+    // "4k" is 13.5px: the bars are 13.6px wide, then 13.3 (one line, rotated), then 12.5 (those that fit)
+    expect([{ plotWidth: 51 }, { plotWidth: 50 }, { plotWidth: 50, bargap: 0.25 }].map(o => totals(o)?.map(a => a[3]))).toEqual([[0, 0, 0], [-90, -90, -90], [0, 0, 0]])
+  })
+})
+
+describe('labels on narrow bars', () => {
+  // a morning peak and an evening shoulder, over 24 hours
+  const HOURS = Array.from({ length: 24 }, (_, h) => `${h}`)
+  const TOTALS = [28, 17, 14, 13, 27, 94, 237, 413, 620, 411, 215, 165, 152, 146, 157, 180, 193, 202, 169, 120, 89, 76, 68, 49]
+  const HOURLY: PlotSeries[] = [
+    { name: 'a', color: '#00f', values: TOTALS.map(v => v * 600) },
+    { name: 'b', color: '#f00', values: TOTALS.map(v => v * 400) },
+  ]
+  const hourly = (opts: Partial<SeriesTracesOpts>, series = HOURLY) => seriesTraces(HOURS, series, { mode: 'stack', value: 'n', plotHeight: 280, bargap: 0.15, ...opts })
+  /** The labels drawn above bars: each stack's annotation, or each trace's non-empty texts, by x. */
+  const above = ({ traces, annotations }: ReturnType<typeof seriesTraces>) => annotations
+    ? annotations.map(a => [a.x, a.text])
+    : traces.map(t => (t.text as string[]).flatMap((s, i) => s ? [[HOURS[i], s]] : []))
+
+  it('stacks: the totals that clear their neighbors, when a label inside cannot fit', () => {
+    const r = hourly({ labels: 'in', plotWidth: 330 })
+    expect([r.labels, r.unfit, r.uniformtext]).toEqual(['out', ['in'], undefined])
+    expect(above(r)).toEqual([['0', '28k'], ['2', '14k'], ['8', '620k'], ['17', '202k'], ['22', '68k']])
+    expect(r.yaxis.range).toEqual([0, 620_000 * 280 / 261 * 1.02])
+    expect(r.annotations!.map(a => a.textangle)).toEqual([0, 0, 0, 0, 0])
+  })
+
+  it("grouped: the bars' own texts, so they follow their trace", () => {
+    const r = hourly({ mode: 'group', labels: 'out', plotWidth: 330 })
+    expect([r.labels, r.unfit, r.annotations]).toEqual(['out', ['in'], undefined])
+    expect(above(r)).toEqual([
+      [['0', '17k'], ['4', '16k'], ['5', '56k'], ['8', '372k'], ['11', '99k'], ['14', '94k'], ['17', '121k'], ['19', '72k'], ['21', '46k'], ['23', '29k']],
+      [],
+    ])
+    expect(r.traces.map(t => [t.textposition, t.textangle, t.constraintext, t.cliponaxis])).toEqual([['outside', 0, 'none', false], ['outside', 0, 'none', false]])
+  })
+
+  it('100% stacks offer no totals: none', () => {
+    const r = hourly({ value: 'pct', labels: 'in', plotWidth: 330 })
+    expect([r.labels, r.unfit, r.annotations, r.traces.map(t => t.textposition)]).toEqual(['off', ['in'], undefined, ['none', 'none']])
+  })
+
+  it('reports what cannot fit whichever labels are asked for', () => {
+    expect((['off', 'in', 'out'] as const).map(l => { const r = hourly({ labels: l, plotWidth: 330 }); return [r.labels, r.unfit] })).toEqual([['off', ['in']], ['out', ['in']], ['out', ['in']]])
+    expect((['off', 'in', 'out'] as const).map(l => { const r = hourly({ labels: l, plotWidth: 1000 }); return [r.labels, r.unfit] })).toEqual([['off', []], ['in', []], ['out', []]])
+  })
+
+  it('above is unfit too when every label would leave the plot', () => {
+    // 24 hours in 50px: "620k" is 27.5px, and may pass the plot's edges by 1px
+    const one = [{ ...HOURLY[0], values: TOTALS.map((v, i) => i ? 0 : v * 1e6) }]
+    const r = hourly({ labels: 'out', plotWidth: 50 }, one)
+    expect([r.labels, r.unfit, r.annotations]).toEqual(['off', ['in', 'out'], undefined])
+  })
+
+  it('before the plot is measured, or with nothing to label, nothing is unfit', () => {
+    const summary = (r: ReturnType<typeof seriesTraces>) => [r.labels, r.unfit]
+    expect([
+      summary(hourly({ labels: 'in' })),
+      summary(hourly({ labels: 'in', plotWidth: 0 })),
+      summary(hourly({ labels: 'in', plotWidth: 100 }, [{ ...HOURLY[0], values: TOTALS.map(() => 0) }])),
+      summary(hourly({ labels: 'in', plotWidth: 100 }, [])),
+    ]).toEqual([['in', []], ['in', []], ['in', []], ['in', []]])
   })
 })

@@ -156,6 +156,8 @@ const layout = {
 </div>
 ```
 
+Labels get the most readable fit their bars allow. Inside a bar: across it, else turned 90°. Above bars: across, else turned, else only on the bars where a label clears the other bars and labels, tallest first. When none of the labels you ask for fit, you get the plot's next option that does: `seriesTraces` also returns the `labels` it drew, and the `unfit` options, to disable their buttons.
+
 For controls, `pltly/core` has the options each plot mode offers (`resolveMode`, `labelModes`, `resolveLabels`) and one-letter URL codecs for them (`modeParam`, `valueParam`, `labelParam`, `legendModeParam`, which fit [use-prms]'s `Param`); `SeriesIcon` and `LabelIcon` are icons for their buttons. `demo/plot-kit.html` puts it all together, on both backends.
 
 ### Custom hover tooltips
