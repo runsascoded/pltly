@@ -83,6 +83,13 @@ export interface TickState {
     categories?: string[];
 }
 export declare function dateToMs(s: string): number;
+/**
+ * A date as axis inputs give it → timezone-naive ms. Strings are wall-clock already; a `Date` or
+ * epoch ms becomes its *local* wall-clock, so `new Date(2024, 0, 1)` is Jan 1 in every timezone.
+ * Numbers that read as a date string (a bare year, `2012`) are taken as one.
+ * plotly: set_convert.ts#dt2ms, lib/dates.ts#dateTime2ms.
+ */
+export declare function dateInputToMs(v: number | string | Date): number;
 /** ms → shortest plotly date string. plotly: src/lib/dates.ts#ms2DateTime (:251), `r = 0`, gregorian. */
 export declare function msToDate(ms: number): string;
 /**
@@ -91,8 +98,8 @@ export declare function msToDate(ms: number): string;
  */
 export declare function autoRange(extent: [number, number], length: number, padded?: boolean, rangemode?: RangeMode): [number, number];
 /**
- * d3-format as `hovertemplate` applies it (`%{y:,.0f}`): plotly `lib#numberFormat` — `adjustFormat`,
- * no U+2212 minus substitution (unlike tick labels).
+ * d3-format as templates apply it (`%{y:,.0f}`): plotly `lib#numberFormat` — `adjustFormat`, and the
+ * minus sign is d3's own: U+2212 in d3-format 3 (the fork, and here), a hyphen in 1.4 (stock 2.x).
  */
 export declare function templateNumberFormat(format: string): (n: number) => string;
 /** A d3-time-format string (plus plotly's `%<n>f` / `%h`) applied to timezone-naive ms, as

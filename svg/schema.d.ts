@@ -4,13 +4,13 @@
  * Inputs are the `data` / `layout` objects consumers already build for plotly (see
  * `specs/svg-backend.md` "API / migration posture"). Every attribute path the renderer understands is
  * listed explicitly below; anything else throws `UnsupportedFeatureError` naming the attribute (e.g.
- * `bar.textposition`), so each chart's migration surfaces its own gaps. `strict: false` downgrades
+ * `bar.marker.pattern`), so each chart's migration surfaces its own gaps. `strict: false` downgrades
  * those to `console.warn` (the attribute is then ignored).
  *
  * Attributes marked `IGNORED` are accepted but have no effect (legend bookkeeping, interaction
  * flags, revision keys); they're listed so a consumer's existing figure passes validation. Hover
  * attributes are validated like the rest: `hovermode` (not `'y'`), `hoverinfo` flags,
- * `hovertemplate` / `hovertext` / scatter `text` (only `<br>` and `<extra>` markup), `hoverlabel`,
+ * `hovertemplate` / `hovertext` / scatter `text` (only `<br>`, `<b>` and `<extra>` markup), `hoverlabel`,
  * axis `hoverformat` and spikes.
  */
 import type { AxisValue, ExponentFormat, TickMode } from './ticks';
@@ -19,7 +19,9 @@ export declare class UnsupportedFeatureError extends Error {
     readonly attribute: string;
     constructor(attribute: string, detail?: string);
 }
-export type Datum = number | string | null | undefined;
+export type Datum = number | string | Date | null | undefined;
+/** A position on an axis. On date axes, `Date`s and epoch ms are read as local time, as in plotly. */
+export type AxisInput = AxisValue | Date;
 export type Visible = boolean | 'legendonly';
 export type Dash = 'solid' | 'dot' | 'dash' | 'longdash' | 'dashdot' | 'longdashdot';
 export interface HoverLabel {
@@ -46,10 +48,15 @@ interface TraceBase {
     opacity?: number;
     /** `'all'`, `'none'`, `'skip'`, or `+`-joined `x`/`y`/`z`/`text`/`name`. */
     hoverinfo?: string;
-    /** `%{x}`, `%{y:,.0f}`, `%{x|%b %Y}`, `%{customdata[0]}`, `%{fullData.name}`, `<br>`, `<extra>…</extra>`. */
+    /** `%{x}`, `%{y:,.0f}`, `%{x|%b %Y}`, `%{customdata[0]}`, `%{fullData.name}`, `<br>`, `<b>`, `<extra>…</extra>`. */
     hovertemplate?: string;
     hovertext?: Datum | Datum[];
     customdata?: unknown[];
+    /** Draw order: higher on top, across trace types (within one: bars, then scatters). */
+    zorder?: number;
+    xaxis?: 'x';
+    /** Default `'y'`; `'y2'` needs `layout.yaxis2`. */
+    yaxis?: YAxisId;
     hoverlabel?: HoverLabel;
     xhoverformat?: string;
     yhoverformat?: string;
@@ -84,8 +91,32 @@ export interface BarTrace extends TraceBase {
             width?: number;
         };
     };
+    /** Bar labels (also shown on hover, as in plotly). `<br>` and `<b>` markup. */
+    text?: Datum | Datum[];
+    /** Label template, over `text`: `%{y:.2s}`, `%{x}`, `%{text}`, `%{customdata[0]}`, `%{value}`, `%{label}`. */
+    texttemplate?: string;
+    /** Default `'auto'`: inside if it fits (turned or shrunk if need be), else outside. */
+    textposition?: 'inside' | 'outside' | 'auto' | 'none';
+    /** Default color: inside, white or `#444` by contrast with the bar; outside, `layout.font.color`. */
+    textfont?: {
+        size?: number | number[];
+        color?: string | string[];
+        family?: string;
+    };
+    /** Degrees, or `'auto'` (default): inside labels turn 90° if that fits better. */
+    textangle?: number | 'auto';
+    /** Which labels shrink to fit their bar (default `'both'`). */
+    constraintext?: 'inside' | 'outside' | 'both' | 'none';
+    insidetextanchor?: 'end' | 'middle' | 'start';
+    /** `false`: labels may overflow the plot area. */
+    cliponaxis?: boolean;
 }
 export type Trace = ScatterTrace | BarTrace;
+/** The axes a plot can have. `y2` shares the plot area with `y` (`yaxis2: { overlaying: 'y' }`). */
+export type AxisId = 'x' | 'y' | 'y2';
+export type YAxisId = Exclude<AxisId, 'x'>;
+/** The y axis a trace is on. */
+export declare const yAxisIdOf: (t: Trace) => YAxisId;
 export interface AxisLayout {
     /** Autotyped when absent (plotly `axis_autotype`: mostly-date → date, mostly-text → category). */
     type?: 'linear' | 'date' | 'category';
@@ -98,15 +129,15 @@ export interface AxisLayout {
     autotickangles?: number[];
     /** Push the margins to fit the tick labels and title (plotly `automargin: true`). */
     automargin?: boolean;
-    range?: [AxisValue, AxisValue];
+    range?: [AxisInput, AxisInput];
     autorange?: boolean;
     rangemode?: RangeMode;
     tickmode?: TickMode;
     nticks?: number;
     dtick?: number | string;
-    tick0?: AxisValue;
+    tick0?: AxisInput;
     tickformat?: string;
-    tickvals?: AxisValue[];
+    tickvals?: AxisInput[];
     ticktext?: string[];
     exponentformat?: ExponentFormat;
     separatethousands?: boolean;
@@ -137,7 +168,17 @@ export interface AxisLayout {
             color?: string;
             family?: string;
         };
+        /** Pixels between the tick labels and the title (default: a fixed distance from the axis). */
+        standoff?: number;
     };
+    /** y axes: which side the labels and title go on (default `'left'`). */
+    side?: 'left' | 'right' | 'bottom';
+    anchor?: 'x' | 'y';
+    /** `yaxis2` only, where it's required: the same plot area as `y`, on its own scale. */
+    overlaying?: 'y' | false;
+    /** Fraction of the area inside the margins that the axis spans (default `[0, 1]`). `yaxis2` has
+     *  `yaxis`'s. */
+    domain?: [number, number];
     /** Axis-wide default color (lines, ticks, labels), plotly `ax.color`. */
     color?: string;
     /** d3 format for hover labels (default: `tickformat`, with hover precision). */
@@ -171,7 +212,7 @@ export interface LegendLayout {
 }
 /** `layout.title` (container- or paper-referenced; `automargin` isn't supported). */
 export interface TitleLayout {
-    /** `<br>` for line breaks (other pseudo-HTML isn't supported). */
+    /** `<br>` and `<b>` (other pseudo-HTML isn't supported). */
     text?: string;
     font?: {
         size?: number;
@@ -193,6 +234,77 @@ export interface TitleLayout {
     };
     automargin?: false;
 }
+/** One of `layout.shapes`: a line or a rect. */
+export interface ShapeLayout {
+    /** Default `'rect'`. */
+    type?: 'line' | 'rect';
+    /** The axis (default), or `'paper'`: fractions of the plot area, from its left / bottom. */
+    xref?: 'x' | 'paper';
+    yref?: YAxisId | 'paper';
+    x0?: AxisInput | null;
+    x1?: AxisInput | null;
+    y0?: AxisInput | null;
+    y1?: AxisInput | null;
+    /** `'below'`: under the gridlines. `'above'` (default): over the traces and axes. */
+    layer?: 'above' | 'below';
+    opacity?: number;
+    fillcolor?: string;
+    /** Default: 2px, solid, black. */
+    line?: {
+        color?: string;
+        width?: number;
+        dash?: Dash;
+    };
+    visible?: boolean;
+}
+/** One of `layout.annotations`: a text box, optionally with a plain line to the point it labels. */
+export interface AnnotationLayout {
+    /** `<br>` and `<b>` (other pseudo-HTML isn't supported). */
+    text?: string;
+    /** On the axes (default), or `'paper'`: fractions of the plot area, from its left / bottom. */
+    x?: AxisInput | null;
+    y?: AxisInput | null;
+    xref?: 'x' | 'paper';
+    yref?: YAxisId | 'paper';
+    /** Which part of the box sits at the position. `'auto'`: the middle, or by thirds of the paper. */
+    xanchor?: 'auto' | 'left' | 'center' | 'right';
+    yanchor?: 'auto' | 'top' | 'middle' | 'bottom';
+    /** Pixels right / up. */
+    xshift?: number;
+    yshift?: number;
+    /** Line from the box to `(x, y)`. Default `true` (plotly's), which needs `arrowhead: 0`. */
+    showarrow?: boolean;
+    /** Only `0`, no head. */
+    arrowhead?: 0;
+    /** Where the box is: pixels right / down of `(x, y)` (default `-10`, `-30`), or with `axref: 'x'` /
+     *  `ayref` the same as `yref`, a position on the axis. */
+    ax?: AxisInput;
+    ay?: AxisInput;
+    axref?: 'pixel' | 'x';
+    ayref?: 'pixel' | YAxisId;
+    arrowcolor?: string;
+    arrowwidth?: number;
+    /** Only affects autorange padding (there's no arrowhead to size). */
+    arrowsize?: number;
+    /** Gap in pixels between the line and `(x, y)`. */
+    standoff?: number;
+    align?: 'left' | 'center' | 'right';
+    font?: {
+        size?: number;
+        color?: string;
+        family?: string;
+    };
+    bgcolor?: string;
+    bordercolor?: string;
+    borderwidth?: number;
+    borderpad?: number;
+    opacity?: number;
+    visible?: boolean;
+    /** Shown in a label on hover. */
+    hovertext?: string;
+    /** Emit click / hover events (default: with `hovertext`). */
+    captureevents?: boolean;
+}
 export interface Layout {
     width?: number;
     height?: number;
@@ -206,6 +318,8 @@ export interface Layout {
     };
     xaxis?: AxisLayout;
     yaxis?: AxisLayout;
+    /** Drawn when a trace, shape or annotation is on it. */
+    yaxis2?: AxisLayout;
     paper_bgcolor?: string;
     plot_bgcolor?: string;
     font?: {
@@ -227,6 +341,8 @@ export interface Layout {
     spikedistance?: number;
     hoverlabel?: HoverLabel;
     title?: string | TitleLayout;
+    shapes?: ShapeLayout[];
+    annotations?: AnnotationLayout[];
 }
 type Check = true | readonly unknown[] | ((v: unknown) => boolean);
 declare const IGNORED: "ignored";
@@ -237,6 +353,10 @@ export declare const SCATTER_SPEC: SpecNode;
 export declare const BAR_SPEC: SpecNode;
 export declare const LAYOUT_SPEC: SpecNode;
 export type Report = (attribute: string, detail?: string) => void;
+/** The y axes something is on (plotly draws no others). A hidden trace counts. */
+export declare function usedYAxes(data: readonly Trace[], layout: Layout): Set<YAxisId>;
+/** A shape's or annotation's `yref` when not given: the first y axis in use. */
+export declare const defaultYRef: (used: ReadonlySet<YAxisId>) => YAxisId;
 /**
  * Check `data` + `layout` against the supported subset. Reports each unsupported attribute via
  * `report` (default: throw `UnsupportedFeatureError`).

@@ -82,6 +82,9 @@ class Sieve {
         this.bins[label] = oldValue + value;
         return oldValue;
     }
+    get(position, group, value) {
+        return this.bins[this.getLabel(position, group, value)] || 0;
+    }
     getLabel(position, group, value) {
         const prefix = (value < 0 && this.sepNegVal) ? 'v' : '^';
         const label = this.overlapNoMerge ? position : round(position / this.binWidth);
@@ -102,7 +105,7 @@ export function barCrossTraceCalc(inputs, opts, posKind, sizeKind, posForcing) {
         const n = min(input.pos.length, input.size.length);
         const cd = [];
         for (let i = 0; i < n; i++)
-            cd.push({ i, p: input.pos[i], s: input.size[i], b: 0, hasB: false, w: 0 });
+            cd.push({ i, p: input.pos[i], s: input.size[i], b: 0, hasB: false, w: 0, outmost: true });
         return { input, cd, t: { barwidth: 0, poffset: 0, offsetindex: 0, bardelta: 0, bargroupwidth: 0 } };
     });
     switch (opts.mode) {
@@ -133,7 +136,7 @@ export function barCrossTraceCalc(inputs, opts, posKind, sizeKind, posForcing) {
         const { poffset } = tr.t;
         const bars = tr.cd.map(di => {
             const p0 = di.p + (Array.isArray(poffset) ? poffset[di.i] : poffset);
-            return { i: di.i, p: di.p, s: di.s, p0, p1: p0 + di.w, s0: di.b, s1: di.b + di.s, w: di.w, b: di.b, center: p0 + di.w / 2 };
+            return { i: di.i, p: di.p, s: di.s, p0, p1: p0 + di.w, s0: di.b, s1: di.b + di.s, w: di.w, b: di.b, center: p0 + di.w / 2, outmost: di.outmost };
         });
         return { bars, posExtremes: tr.posExtremes, sizeExtremes: tr.sizeExtremes, bardelta: tr.t.bardelta, bargroupwidth: tr.t.bargroupwidth };
     });
@@ -262,6 +265,12 @@ function stackBars(sieve, sizeKind) {
             pts.push(base + value);
         }
         tr.sizeExtremes = findExtremes(pts, { tozero: true, padded: true }, sizeKind);
+    }
+    // plotly: #setGroupPositionsInStackOrRelativeMode
+    for (const tr of sieve.traces) {
+        for (const bar of tr.cd) {
+            bar.outmost = isNum(bar.s) && bar.b + bar.s === sieve.get(bar.p, tr.t.offsetindex, bar.s);
+        }
     }
 }
 /**

@@ -7,9 +7,6 @@
  * Provenance (tripwire rule; paths in the `runsascoded/plotly.js` fork's `src/`):
  * - `components/fx/hover.ts#getHoverLabelText`: common-label elision, `(x, y)` pairs, text lines,
  *   name truncation (`plainText` + `namelength`), `hovertemplate` + `<extra>` extraction.
- * - `lib/index.ts#templateFormatString` (`hovertemplateString`): `%{key}` lookup in the event data
- *   (nested `a.b[0]`), `%{key:d3format}`, `%{key|d3timeformat}`, the `*Label` fallback for unformatted
- *   keys, `xother`/`yother`, the fork's `hovertemplatefallback` default `'-'`.
  * - `components/fx/hover.ts#createHoverText`: unified box = the legend drawn as a hover (a mock
  *   legend: title = the common x/y label, font/bg/border from `hoverlabel`, `borderwidth` 1,
  *   `tracegroupgap` 7, the main legend's `traceorder`, entries sorted by trace index), its
@@ -28,11 +25,11 @@
  *   `components/legend/constants.ts` (`itemGap` 5, `titlePad` 2), `constants/alignment.ts`
  *   (`LINE_SPACING` 1.3).
  */
-import { formatDateWith, templateNumberFormat, dateToMs } from './ticks';
 import { legendGroups, legendSymbol } from './legend';
-import { BACKGROUND, DEFAULT_LINE, combine, parseColor, toRgbString, opacity } from './color';
+import { BACKGROUND, DEFAULT_LINE, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color';
+import { LINE_SPACING, plainText, splitLines, templateString, textBox } from './text';
 import { dashStyle } from './dash';
-import { eventPoint } from './hover';
+import { eventPoint, yAxisOf } from './hover';
 const { abs, ceil, max, min, round } = Math;
 // plotly: components/fx/constants.ts
 const HOVERARROWSIZE = 6;
@@ -40,16 +37,14 @@ const HOVERTEXTPAD = 3;
 const HOVERFONTSIZE = 13;
 const HOVERFONT = 'Arial, sans-serif';
 // plotly: constants/alignment.ts, components/legend/constants.ts, legend/attributes.ts
-const LINE_SPACING = 1.3;
 const ITEM_GAP = 5;
 const TITLE_PAD = 2;
 const ITEM_WIDTH = 30;
 // plotly: fx/hover.ts `createHoverText` mock legend
 const UNIFIED_BORDER = 1;
 const UNIFIED_GROUP_GAP = 7;
-function rgbOf(c) {
-    return parseColor(c) ?? { r: 0, g: 0, b: 0, a: 1 };
-}
+// ---------------------------------------------------------------------------
+// Colors (plotly: components/color/index.ts, tinycolor2)
 /** `Color.combine` on strings: opaque `front` as-is (normalized), else over `back`. */
 function combineStr(front, back) {
     return toRgbString(combine(rgbOf(front), parseColor(back) ?? undefined));
@@ -58,17 +53,6 @@ function combineStr(front, back) {
 function addOpacity(c, op) {
     const { r, g, b } = rgbOf(c);
     return `rgba(${round(r)}, ${round(g)}, ${round(b)}, ${op})`;
-}
-/** tinycolor `isDark`: perceived brightness < 128. */
-function isDark(c) {
-    return (c.r * 299 + c.g * 587 + c.b * 114) / 1000 < 128;
-}
-/** `Color.contrast` (no lighten/darken amounts): white on dark, `#444` on light. */
-function contrast(c) {
-    let rgb = rgbOf(c);
-    if (rgb.a !== 1)
-        rgb = combine(rgb, rgbOf(BACKGROUND));
-    return isDark(rgb) ? BACKGROUND : DEFAULT_LINE;
 }
 /** tinycolor2 `readability` (WCAG contrast ratio). */
 function readability(c1, c2) {
@@ -83,134 +67,7 @@ function readability(c1, c2) {
 }
 // ---------------------------------------------------------------------------
 // Text
-export function splitLines(text) {
-    return text.split(/<br\s*\/?>/i);
-}
-/** SVG text bounding box of `text` (lines at `LINE_SPACING` em), from the injected measurement. */
-function textBox(text, font, measure) {
-    const lines = splitLines(text);
-    let width = 0;
-    let ascent = 0.8 * font.size;
-    let descent = 0.2 * font.size;
-    lines.forEach((line, i) => {
-        const m = measure(line, font);
-        width = max(width, m.width);
-        if (i === 0 && m.ascent !== undefined && m.descent !== undefined) {
-            ascent = m.ascent;
-            descent = m.descent;
-        }
-    });
-    return { width, height: (lines.length - 1) * LINE_SPACING * font.size + ascent + descent, ascent, lines };
-}
-const TAG = /(<[^<>]*>)/;
-const ONE_TAG = /<(\/?)([^ >]*)(\s+(.*))?>/i;
-/** plotly: lib/svg_text_utils.ts#plainText — truncate to `len` visible chars (tags don't count). */
-export function plainText(str, len) {
-    const limit = len !== undefined && len !== -1 ? len : Infinity;
-    const allowed = ['br', 'sub', 'sup', 'b', 'i', 'em', 's', 'u'];
-    const ellipsis = '...';
-    const parts = str.split(TAG);
-    const out = [];
-    let prevTag = '';
-    let l = 0;
-    for (const p of parts) {
-        const m = p.match(ONE_TAG);
-        const tagType = m && m[2].toLowerCase();
-        if (tagType) {
-            if (allowed.includes(tagType)) {
-                out.push(p);
-                prevTag = tagType;
-            }
-        }
-        else {
-            const pLen = p.length;
-            if (l + pLen < limit) {
-                out.push(p);
-                l += pLen;
-            }
-            else if (l < limit) {
-                const pLen2 = limit - l;
-                if (prevTag && (prevTag !== 'br' || pLen2 <= ellipsis.length || pLen <= ellipsis.length))
-                    out.pop();
-                out.push(limit > ellipsis.length ? p.slice(0, max(0, pLen2 - ellipsis.length)) + ellipsis : p.slice(0, pLen2));
-                break;
-            }
-            prevTag = '';
-        }
-    }
-    return out.join('');
-}
-// plotly: lib/index.ts
-const TEMPLATE_STRING_REGEX = /%{([^\s%{}:]*)([:|\|][^}]*)?}/g;
-const SIMPLE_PROPERTY_REGEX = /^\w*$/;
 const EXTRA_STRING_REGEX = /<extra>([\s\S]*)<\/extra>/;
-/** The fork's `hovertemplatefallback` default (stock 2.x has none). */
-const TEMPLATE_FALLBACK = '-';
-/** plotly `nestedProperty(obj, 'a.b[0].c').get()` */
-function nestedGet(obj, path) {
-    let cur = obj;
-    for (const part of path.split('.')) {
-        const m = /^([^[\]]*)((?:\[\d+\])*)$/.exec(part);
-        if (!m)
-            return undefined;
-        if (m[1]) {
-            if (cur === null || typeof cur !== 'object')
-                return undefined;
-            cur = cur[m[1]];
-        }
-        for (const idx of m[2].matchAll(/\[(\d+)\]/g)) {
-            if (!Array.isArray(cur))
-                return undefined;
-            cur = cur[Number(idx[1])];
-        }
-    }
-    return cur;
-}
-/** plotly: lib/index.ts#templateFormatString, as `hovertemplateString` calls it. */
-export function hovertemplateString(template, data, labels) {
-    return template.replace(TEMPLATE_STRING_REGEX, (match, key, format) => {
-        const isOther = ['xother', 'yother'].includes(key);
-        const isSpaceOther = ['_xother', '_yother'].includes(key);
-        const isSpaceOtherSpace = ['_xother_', '_yother_'].includes(key);
-        const isOtherSpace = ['xother_', 'yother_'].includes(key);
-        const hasOther = isOther || isSpaceOther || isOtherSpace || isSpaceOtherSpace;
-        if (isSpaceOther || isSpaceOtherSpace)
-            key = key.substring(1);
-        if (isOtherSpace || isSpaceOtherSpace)
-            key = key.substring(0, key.length - 1);
-        let value;
-        if (hasOther) {
-            if (labels[key] === undefined)
-                return '';
-            value = labels[key];
-        }
-        else if (Object.prototype.hasOwnProperty.call(data, key)) {
-            value = data[key];
-        }
-        else if (!SIMPLE_PROPERTY_REGEX.test(key)) {
-            value = nestedGet(data, key);
-        }
-        if (value === undefined)
-            return TEMPLATE_FALLBACK;
-        if (format) {
-            if (format[0] === ':' && value !== '')
-                value = templateNumberFormat(format.slice(1))(value);
-            if (format[0] === '|')
-                value = formatDateWith(typeof value === 'number' ? value : dateToMs(String(value)), format.slice(1));
-        }
-        else if (Object.prototype.hasOwnProperty.call(labels, key + 'Label')) {
-            value = labels[key + 'Label'];
-        }
-        if (hasOther) {
-            value = '(' + value + ')';
-            if (isSpaceOther || isSpaceOtherSpace)
-                value = ' ' + value;
-            if (isOtherSpace || isSpaceOtherSpace)
-                value = value + ' ';
-        }
-        return String(value);
-    });
-}
 /**
  * plotly: fx/hover.ts#getHoverLabelText. `removeIfEmpty` is plotly's `g` argument (per-point
  * labels): an empty text and name drop the label.
@@ -246,7 +103,7 @@ export function labelTexts(d, showCommonLabel, mode, t0, removeIfEmpty) {
             labels[h0 + 'otherLabel'] = label(h0);
         }
         const ev = eventPoint(d);
-        text = hovertemplateString(d.hovertemplate, ev, labels);
+        text = templateString(d.hovertemplate, ev, labels);
         text = text.replace(EXTRA_STRING_REGEX, (_, extra) => {
             name = plainText(extra, d.nameLength);
             return '';
@@ -260,9 +117,9 @@ const isUnified = (mode) => mode === 'x unified' || mode === 'y unified';
 function mean(xs) {
     return xs.reduce((a, b) => a + b, 0) / xs.length;
 }
-/** plotly: axes.ts#getPxPosition (bottom x axis / left y axis, anchored). */
+/** plotly: axes.ts#getPxPosition — the plot area's edge on the axis's side. */
 function pxPosition(ax, counter) {
-    return ax.letter === 'x' ? counter.offset + counter.length : counter.offset;
+    return ax.side === 'left' ? counter.offset : counter.offset + counter.length;
 }
 /** Resolve a hover label's font (point fields, else defaults). */
 function pointFont(d, color) {
@@ -410,6 +267,51 @@ function layoutUnified(result, model, measure, t0) {
         items,
     };
 }
+/** plotly: createHoverText — a label goes right of its target (`dx` wide, centered on `x`) if it fits
+ *  there, else left of it, else centered and kept within the width. */
+function anchorLabel(x, dx, labelWidth, outerWidth) {
+    const startOK = x + dx / 2 + labelWidth <= outerWidth;
+    const endOK = x - dx / 2 - labelWidth >= 0;
+    if (startOK)
+        return { anchor: 'start', x: x + dx / 2 };
+    if (endOK)
+        return { anchor: 'end', x: x - dx / 2 };
+    const half = labelWidth / 2;
+    const overflowR = x + half - outerWidth;
+    const overflowL = x - half;
+    return { anchor: 'middle', x: x - max(overflowR, 0) - min(overflowL, 0) };
+}
+/** plotly: alignHoverText — the label's outline: a box, pointing at `(0, 0)` unless centered.
+ *  `nameWidth`: the secondary label's, beside it. */
+function labelPath(anchor, bx, by, offsetY, nameWidth) {
+    if (anchor === 'middle')
+        return 'M-' + (bx / 2 + nameWidth / 2) + ',' + (offsetY - by / 2) + 'h' + bx + 'v' + by + 'h-' + bx + 'Z';
+    const sign = anchor === 'end' ? -1 : 1;
+    return 'M0,0L' + sign * HOVERARROWSIZE + ',' + (HOVERARROWSIZE + offsetY) +
+        'v' + (by / 2 - HOVERARROWSIZE) + 'h' + (sign * bx) + 'v-' + by +
+        'H' + sign * HOVERARROWSIZE + 'V' + (offsetY - HOVERARROWSIZE) + 'Z';
+}
+/** plotly: fx/hover.ts#loneHover — a label for the box from `x0` to `x1`, centered on `y`. */
+export function loneLabel({ x0, x1, y, text, fill, stroke, font }, outerWidth, measure) {
+    const f = { family: font?.family || HOVERFONT, size: font?.size || HOVERFONTSIZE, color: font?.color || stroke };
+    const box = textBox(text, f, measure);
+    const { anchor, x } = anchorLabel((x0 + x1) / 2, abs(x1 - x0), box.width + HOVERARROWSIZE + HOVERTEXTPAD, outerWidth);
+    const by = box.height + 2 * HOVERTEXTPAD;
+    return {
+        x,
+        y,
+        path: labelPath(anchor, box.width + 2 * HOVERTEXTPAD, by, 0, 0),
+        fill: combineStr(opacity(fill) ? fill : DEFAULT_LINE, BACKGROUND),
+        stroke,
+        text: {
+            x: { start: 1, middle: 0, end: -1 }[anchor] * (HOVERARROWSIZE + HOVERTEXTPAD),
+            y: box.ascent - by / 2 + HOVERTEXTPAD,
+            anchor,
+            lines: box.lines,
+            font: f,
+        },
+    };
+}
 function layoutPointLabels(result, model, measure, t0) {
     const mode = result.mode;
     const hoverData = result.points;
@@ -485,33 +387,12 @@ function layoutPointLabels(result, model, measure, t0) {
             tx2width = nameBox.width + 2 * HOVERTEXTPAD;
             tx2height = nameBox.height + 2 * HOVERTEXTPAD;
         }
-        let htx = xa.offset + (d.x0 + d.x1) / 2;
         const hty = ya.offset + (d.y0 + d.y1) / 2;
         const dx = abs(d.x1 - d.x0);
         const bx = numsBox.width + 2 * HOVERTEXTPAD;
         const by = max(numsBox.height + 2 * HOVERTEXTPAD, tx2height);
         const txTotalWidth = numsBox.width + HOVERARROWSIZE + HOVERTEXTPAD + tx2width;
-        const anchorStartOK = htx + dx / 2 + txTotalWidth <= outerWidth;
-        const anchorEndOK = htx - dx / 2 - txTotalWidth >= 0;
-        let anchor;
-        if (!anchorStartOK && anchorEndOK) {
-            htx -= dx / 2;
-            anchor = 'end';
-        }
-        else if (anchorStartOK) {
-            htx += dx / 2;
-            anchor = 'start';
-        }
-        else {
-            anchor = 'middle';
-            const half = txTotalWidth / 2;
-            const overflowR = htx + half - outerWidth;
-            const overflowL = htx - half;
-            if (overflowR > 0)
-                htx -= overflowR;
-            if (overflowL < 0)
-                htx += -overflowL;
-        }
+        const { anchor, x: htx } = anchorLabel(xa.offset + (d.x0 + d.x1) / 2, dx, txTotalWidth, outerWidth);
         return {
             d, removed, htx, hty, anchor, bx, by, ty0: numsBox.ascent, txwidth: numsBox.width, tx2width,
             offset: 0, del: false, pos: hty, crossPos: htx, numsBox, nameBox, fill: numsColor, stroke: contrastColor, numsFont, nameFont,
@@ -524,7 +405,6 @@ function layoutPointLabels(result, model, measure, t0) {
         if (s.del || s.removed)
             continue;
         const { d, anchor, bx, by, offset } = s;
-        const horzSign = anchor === 'end' ? -1 : 1;
         const alignShift = anchor === 'start' ? 1 : anchor === 'end' ? -1 : 0;
         let textShiftX = alignShift * (HOVERARROWSIZE + HOVERTEXTPAD);
         let text2ShiftX = textShiftX + alignShift * (s.txwidth + HOVERTEXTPAD);
@@ -533,15 +413,8 @@ function layoutPointLabels(result, model, measure, t0) {
             textShiftX -= s.tx2width / 2;
             text2ShiftX += s.txwidth / 2 + HOVERTEXTPAD;
         }
-        const offsetX = 0;
-        const offsetY = offset;
-        const path = isMiddle
-            ? 'M-' + (bx / 2 + s.tx2width / 2) + ',' + (offsetY - by / 2) + 'h' + bx + 'v' + by + 'h-' + bx + 'Z'
-            : 'M0,0L' + (horzSign * HOVERARROWSIZE + offsetX) + ',' + (HOVERARROWSIZE + offsetY) +
-                'v' + (by / 2 - HOVERARROWSIZE) + 'h' + (horzSign * bx) + 'v-' + by +
-                'H' + (horzSign * HOVERARROWSIZE + offsetX) + 'V' + (offsetY - HOVERARROWSIZE) + 'Z';
-        let posX = offsetX + textShiftX;
-        const posY = offsetY + s.ty0 - by / 2 + HOVERTEXTPAD;
+        let posX = textShiftX;
+        const posY = offset + s.ty0 - by / 2 + HOVERTEXTPAD;
         let numsAnchor = anchor;
         if (d.textAlign !== 'auto') {
             if (d.textAlign === 'left' && anchor !== 'start') {
@@ -558,15 +431,15 @@ function layoutPointLabels(result, model, measure, t0) {
             index: d.index,
             x: s.htx,
             y: s.hty,
-            path,
+            path: labelPath(anchor, bx, by, offset, s.tx2width),
             fill: s.fill,
             stroke: s.stroke,
             nums: { x: posX, y: posY, anchor: numsAnchor, lines: s.numsBox.lines, font: s.numsFont },
             name: s.nameBox && s.tx2width
-                ? { x: text2ShiftX + alignShift * HOVERTEXTPAD + offsetX, y: offsetY + s.ty0 - by / 2 + HOVERTEXTPAD, anchor, lines: s.nameBox.lines, font: s.nameFont }
+                ? { x: text2ShiftX + alignShift * HOVERTEXTPAD, y: posY, anchor, lines: s.nameBox.lines, font: s.nameFont }
                 : null,
             nameRect: s.nameBox && s.tx2width
-                ? { x: text2ShiftX + (alignShift - 1) * s.tx2width / 2 + offsetX, y: offsetY - by / 2 - 1, width: s.tx2width, height: by + 2, fill: addOpacity(bgColor, 0.8) }
+                ? { x: text2ShiftX + (alignShift - 1) * s.tx2width / 2, y: offset - by / 2 - 1, width: s.tx2width, height: by + 2, fill: addOpacity(bgColor, 0.8) }
                 : null,
         });
     }
@@ -578,7 +451,7 @@ function avoidOverlaps(states, model, commonRect, mode) {
     let axSign = 1;
     const xa = model.xaxis;
     const pointgroups = states.map((s, k) => {
-        const rng = model.yaxis.range;
+        const rng = yAxisOf(model, s.d.trace).range;
         // y is not the x axis: a non-reversed y (range[0] < range[1]) keeps axSign 1
         if (k === 0 && rng && (rng[0] > rng[1]) !== false)
             axSign = -1;
@@ -706,11 +579,12 @@ function layoutSpikes(result, model) {
         return readability(c, contrastColor) < 1.5 ? contrast(contrastColor) : c;
     };
     const h = result.hLinePoint;
-    if (h && ya.spikes) {
-        const sp = ya.spikes;
+    const hAxis = h && (h.yaxis === 'y2' ? model.yaxis2 : ya);
+    if (h && hAxis?.spikes) {
+        const sp = hAxis.spikes;
         const [px, py] = sp.snap === 'cursor' ? [result.pointer.x, result.pointer.y] : [xa.offset + h.x, ya.offset + h.y];
         const color = sp.color || dfltColor(h);
-        const xEdge = pxPosition(ya, xa);
+        const xEdge = pxPosition(hAxis, xa);
         const marks = [];
         if (sp.mode.includes('toaxis') || sp.mode.includes('across')) {
             let x1 = 0;
@@ -727,7 +601,7 @@ function layoutSpikes(result, model) {
             marks.push({ kind: 'line', x1, y1: py, x2, y2: py, stroke: contrastColor, width: sp.thickness + 2, dasharray: null });
         }
         if (sp.mode.includes('marker'))
-            marks.push({ kind: 'circle', cx: xEdge + sp.thickness, cy: py, r: sp.thickness, fill: color });
+            marks.push({ kind: 'circle', cx: xEdge + (hAxis.side === 'right' ? -sp.thickness : sp.thickness), cy: py, r: sp.thickness, fill: color });
         out.unshift(...marks.reverse());
     }
     const v = result.vLinePoint;

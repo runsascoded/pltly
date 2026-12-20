@@ -5,7 +5,8 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * layer (the `Scene`, marks and legend are untouched).
  *
  * Gestures, matching the plotly backend (`usePlotlyHoverDismiss` + plotly's own handlers):
- * - mouse: moving over the plot area hovers; leaving it (or moving onto the legend) unhovers.
+ * - mouse: moving over the plot area hovers; leaving it (or moving onto the legend, or an
+ *   annotation with `captureevents`) unhovers.
  * - touch: a tap on the plot area shows the hover at the tap point (without an `onHover` event,
  *   as plotly's tap-to-click path); a drag/scroll clears it, even when it ends on the plot; a tap
  *   off the plot clears it (`src/interaction/hoverDismiss.ts`, shared with the plotly backend).
@@ -15,16 +16,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { defaultMeasureText } from './measure';
 import { hoverChanged, hoverPoints, placedEventPoint } from './hover';
 import { hoverLabels } from './hoverLabels';
+import { TextAt } from './TextLines';
 import { listenHoverDismiss } from '../interaction/hoverDismiss';
 import { movedBeyondTap, pointOf } from '../interaction/tap';
-// plotly: constants/alignment.ts
-const LINE_SPACING = 1.3;
-function Text({ t, className }) {
-    const { x, y, lines, font } = t;
-    return (_jsx("text", { className: className, x: x, y: y, textAnchor: t.anchor, fontFamily: font.family, fontSize: font.size, fill: font.color, style: { whiteSpace: 'pre' }, children: lines.length === 1
-            ? lines[0]
-            : lines.map((l, i) => _jsx("tspan", { className: "line", x: x, y: y, dy: `${i * LINE_SPACING}em`, children: l }, i)) }));
-}
 export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false }) {
     const gRef = useRef(null);
     const [pointer, setPointer] = useState(null);
@@ -47,7 +41,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             return { x: p.x - r.left, y: p.y - r.top };
         };
         const onPlotArea = (target, p) => {
-            if (!p || !target || !svg.contains(target) || target.closest('.pltly-legend'))
+            if (!p || !target || !svg.contains(target) || target.closest('.pltly-legend, .pltly-annotation'))
                 return false;
             const { x, y } = local(p);
             const { plot } = sceneRef.current;
@@ -131,14 +125,14 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             : _jsx("circle", { className: "pltly-spikeline", cx: s.cx, cy: s.cy, r: s.r, fill: s.fill }, `s${i}`)));
         const c = labels.common;
         if (c) {
-            parts.push(_jsxs("g", { className: "pltly-hover-axis", transform: `translate(${c.x},${c.y})`, children: [_jsx("path", { d: c.path, fill: c.fill, stroke: c.stroke, strokeWidth: 1 }), _jsx(Text, { t: c.text })] }, "axis"));
+            parts.push(_jsxs("g", { className: "pltly-hover-axis", transform: `translate(${c.x},${c.y})`, children: [_jsx("path", { d: c.path, fill: c.fill, stroke: c.stroke, strokeWidth: 1 }), _jsx(TextAt, { t: c.text })] }, "axis"));
         }
-        labels.labels.forEach(l => parts.push(_jsxs("g", { className: "pltly-hover-label", "data-trace": l.trace, transform: `translate(${l.x},${l.y})`, children: [l.nameRect && _jsx("rect", { x: l.nameRect.x, y: l.nameRect.y, width: l.nameRect.width, height: l.nameRect.height, fill: l.nameRect.fill }), l.name && _jsx(Text, { t: l.name, className: "name" }), _jsx("path", { d: l.path, fill: l.fill, stroke: l.stroke, strokeWidth: 1 }), _jsx(Text, { t: l.nums, className: "nums" })] }, `l${l.trace}-${l.index}`)));
+        labels.labels.forEach(l => parts.push(_jsxs("g", { className: "pltly-hover-label", "data-trace": l.trace, transform: `translate(${l.x},${l.y})`, children: [l.nameRect && _jsx("rect", { x: l.nameRect.x, y: l.nameRect.y, width: l.nameRect.width, height: l.nameRect.height, fill: l.nameRect.fill }), l.name && _jsx(TextAt, { t: l.name, className: "name" }), _jsx("path", { d: l.path, fill: l.fill, stroke: l.stroke, strokeWidth: 1 }), _jsx(TextAt, { t: l.nums, className: "nums" })] }, `l${l.trace}-${l.index}`)));
         const u = labels.unified;
         if (u) {
-            parts.push(_jsxs("g", { className: "pltly-hover-unified", transform: `translate(${u.x},${u.y})`, children: [_jsx("rect", { className: "bg", x: u.bg.x, y: u.bg.y, width: u.bg.width, height: u.bg.height, fill: u.bg.fill, stroke: u.bg.stroke, strokeWidth: u.bg.strokeWidth, shapeRendering: "crispEdges" }), u.title && _jsx(Text, { t: u.title, className: "title" }), u.items.map(it => {
+            parts.push(_jsxs("g", { className: "pltly-hover-unified", transform: `translate(${u.x},${u.y})`, children: [_jsx("rect", { className: "bg", x: u.bg.x, y: u.bg.y, width: u.bg.width, height: u.bg.height, fill: u.bg.fill, stroke: u.bg.stroke, strokeWidth: u.bg.strokeWidth, shapeRendering: "crispEdges" }), u.title && _jsx(TextAt, { t: u.title, className: "title" }), u.items.map(it => {
                         const { line, marker, bar } = it.symbol;
-                        return (_jsxs("g", { className: "pltly-hover-item", "data-trace": it.trace, transform: `translate(${it.x},${it.y})`, children: [_jsxs("g", { className: "symbol", opacity: it.symbolOpacity === 1 ? undefined : it.symbolOpacity, children: [line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined }), bar && _jsx("rect", { x: bar.x, y: bar.y, width: bar.width, height: bar.height, fill: bar.fill, stroke: bar.stroke ?? undefined, strokeWidth: bar.stroke ? bar.strokeWidth : undefined }), marker && _jsx("circle", { cx: marker.x, cy: marker.y, r: marker.r, fill: marker.color })] }), _jsx(Text, { t: it.text })] }, it.trace));
+                        return (_jsxs("g", { className: "pltly-hover-item", "data-trace": it.trace, transform: `translate(${it.x},${it.y})`, children: [_jsxs("g", { className: "symbol", opacity: it.symbolOpacity === 1 ? undefined : it.symbolOpacity, children: [line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined }), bar && _jsx("rect", { x: bar.x, y: bar.y, width: bar.width, height: bar.height, fill: bar.fill, stroke: bar.stroke ?? undefined, strokeWidth: bar.stroke ? bar.strokeWidth : undefined }), marker && _jsx("circle", { cx: marker.x, cy: marker.y, r: marker.r, fill: marker.color })] }), _jsx(TextAt, { t: it.text })] }, it.trace));
                     })] }, "unified"));
         }
     }

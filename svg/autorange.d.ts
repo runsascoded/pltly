@@ -18,6 +18,10 @@ export interface FindExtremesOpts {
     tozero?: boolean;
     /** Pixel pad per point (scalar or per-point array). */
     ppad?: number | number[];
+    /** Pixel pads past the smallest / largest value, when they differ (instead of `ppad`; plotly
+     *  `ppadminus` / `ppadplus`, which it swaps on y axes). */
+    ppadMin?: number;
+    ppadMax?: number;
 }
 export type AxisKind = 'linear' | 'date' | 'category';
 export declare function collapseMin(array: Extreme[], val: number, pad: number, opts: {
@@ -29,8 +33,8 @@ export declare function collapseMax(array: Extreme[], val: number, pad: number, 
     extrapad: boolean;
 }): void;
 /**
- * Extremes of one trace's coordinates on one axis. plotly: autorange.ts#findExtremes, symmetric
- * `ppad` only (no `vpad*`, `ppadplus/minus`, log). `data` is already in linear space (ms for dates);
+ * Extremes of one trace's coordinates on one axis. plotly: autorange.ts#findExtremes (no
+ * `vpad*`, log). `data` is already in linear space (ms for dates);
  * non-finite entries (plotly's `BADNUM`) are skipped.
  */
 export declare function findExtremes(data: ArrayLike<number | undefined>, opts: FindExtremesOpts, kind: AxisKind): Extremes;

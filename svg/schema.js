@@ -5,21 +5,27 @@ export class UnsupportedFeatureError extends Error {
         this.name = 'UnsupportedFeatureError';
     }
 }
+/** The y axis a trace is on. */
+export const yAxisIdOf = (t) => t.yaxis === 'y2' ? 'y2' : 'y';
 const IGNORED = 'ignored';
 const isNumber = (v) => typeof v === 'number' && isFinite(v);
 const isNonNegNumber = (v) => isNumber(v) && v >= 0;
 const isString = (v) => typeof v === 'string';
-const isScalar = (v) => v === null || v === undefined || typeof v === 'number' || typeof v === 'string';
+const isScalar = (v) => v === null || v === undefined || typeof v === 'number' || typeof v === 'string' || v instanceof Date;
+const isAxisInput = (v) => isNumber(v) || isString(v) || v instanceof Date;
 const isDataArray = (v) => Array.isArray(v) && v.every(isScalar);
 const isNumOrNumArray = (v) => isNumber(v) || (Array.isArray(v) && v.every(x => x === null || isNumber(x)));
+const isStringOrStringArray = (v) => isString(v) || (Array.isArray(v) && v.every(isString));
 const isFont = { size: isNonNegNumber, color: isString, family: isString };
+const isAngle = (v) => isNumber(v);
 const HOVERINFO_FLAGS = ['x', 'y', 'z', 'text', 'name'];
 const isHoverinfo = (v) => isString(v) && (['all', 'none', 'skip'].includes(v) || v.split('+').every(f => HOVERINFO_FLAGS.includes(f)));
-/** Pseudo-HTML the hover text renders: line breaks, and `<extra>` (the secondary label). */
+/** Pseudo-HTML that renders: line breaks and bold, and in hovertemplates `<extra>` (the secondary label). */
 const HOVER_TAGS = /<(\/?)([a-z]+)[^>]*>/gi;
-const isHovertemplate = (v) => isString(v) && [...v.matchAll(HOVER_TAGS)].every(m => /^(br|extra)$/i.test(m[2]));
+const isHovertemplate = (v) => isString(v) && [...v.matchAll(HOVER_TAGS)].every(m => /^(br|b|extra)$/i.test(m[2]));
 const isHoverText = (v) => (isScalar(v) && (typeof v !== 'string' || isPlainHoverText(v))) || (Array.isArray(v) && v.every(x => isScalar(x) && (typeof x !== 'string' || isPlainHoverText(x))));
-const isPlainHoverText = (v) => [...v.matchAll(HOVER_TAGS)].every(m => /^br$/i.test(m[2]));
+const isPlainHoverText = (v) => [...v.matchAll(HOVER_TAGS)].every(m => /^(br|b)$/i.test(m[2]));
+const isFraction = (v) => isNumber(v) && v >= 0 && v <= 1;
 const isSpikemode = (v) => isString(v) && v.split('+').every(f => ['toaxis', 'across', 'marker'].includes(f));
 const DASHES = ['solid', 'dot', 'dash', 'longdash', 'dashdot', 'longdashdot'];
 const HOVERLABEL_SPEC = {
@@ -46,6 +52,9 @@ const TRACE_COMMON = {
     xhoverformat: isString,
     yhoverformat: isString,
     customdata: (v) => Array.isArray(v),
+    zorder: (v) => Number.isInteger(v),
+    xaxis: ['x'],
+    yaxis: ['y', 'y2'],
     meta: IGNORED,
     uid: IGNORED,
 };
@@ -56,7 +65,7 @@ export const SCATTER_SPEC = {
     line: { color: isString, width: isNonNegNumber, dash: DASHES },
     marker: { color: isString, size: isNonNegNumber },
     connectgaps: [true, false],
-    // hover-only without a `text` mode (bars draw `text`, which isn't supported)
+    // hover-only without a `text` mode
     text: isHoverText,
 };
 export const BAR_SPEC = {
@@ -66,23 +75,30 @@ export const BAR_SPEC = {
     width: isNumOrNumArray,
     offset: isNumOrNumArray,
     marker: {
-        color: (v) => isString(v) || (Array.isArray(v) && v.every(isString)),
+        color: isStringOrStringArray,
         line: { color: isString, width: isNonNegNumber },
     },
+    text: isHoverText,
+    texttemplate: (v) => isString(v) && isPlainHoverText(v),
+    textposition: ['inside', 'outside', 'auto', 'none'],
+    textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString },
+    textangle: (v) => v === 'auto' || isAngle(v),
+    constraintext: ['inside', 'outside', 'both', 'none'],
+    insidetextanchor: ['end', 'middle', 'start'],
+    cliponaxis: [true, false],
 };
-const isAngle = (v) => isNumber(v);
 const AXIS_SPEC = {
     type: ['linear', 'date', 'category'],
     categoryorder: ['trace'],
     tickangle: (v) => v === 'auto' || isAngle(v),
     autotickangles: (v) => Array.isArray(v) && v.length > 0 && v.every(isAngle),
-    range: (v) => Array.isArray(v) && v.length === 2 && v.every(x => isNumber(x) || isString(x)),
+    range: (v) => Array.isArray(v) && v.length === 2 && v.every(isAxisInput),
     autorange: [true, false],
     rangemode: ['normal', 'tozero', 'nonnegative'],
     tickmode: ['auto', 'linear', 'array'],
     nticks: isNonNegNumber,
     dtick: (v) => isNumber(v) || isString(v),
-    tick0: (v) => isNumber(v) || isString(v),
+    tick0: isAxisInput,
     tickformat: isString,
     tickvals: isDataArray,
     ticktext: (v) => Array.isArray(v) && v.every(isString),
@@ -104,7 +120,7 @@ const AXIS_SPEC = {
     tickcolor: isString,
     tickfont: isFont,
     showticklabels: [true, false],
-    title: { text: isString, font: isFont },
+    title: { text: isString, font: isFont, standoff: isNonNegNumber },
     color: isString,
     fixedrange: IGNORED,
     hoverformat: isString,
@@ -117,6 +133,10 @@ const AXIS_SPEC = {
     automargin: [true, false],
     uirevision: IGNORED,
 };
+const isDomain = (v) => Array.isArray(v) && v.length === 2 && v.every(isFraction) && v[0] < v[1];
+const X_AXIS_SPEC = { ...AXIS_SPEC, side: ['bottom'], anchor: ['y'], domain: isDomain };
+const Y_AXIS_SPEC = { ...AXIS_SPEC, side: ['left', 'right'], anchor: ['x'], overlaying: [false], domain: isDomain };
+const Y2_AXIS_SPEC = { ...AXIS_SPEC, side: ['left', 'right'], anchor: ['x'], overlaying: ['y'] };
 const TITLE_SPEC = {
     text: (v) => isString(v) && isPlainHoverText(v),
     font: isFont,
@@ -154,13 +174,64 @@ const LEGEND_SPEC = {
     groupclick: IGNORED,
     uirevision: IGNORED,
 };
+const isCoordinate = (v) => v === null || isAxisInput(v);
+const SHAPE_SPEC = {
+    type: ['line', 'rect'],
+    xref: ['x', 'paper'],
+    yref: ['y', 'y2', 'paper'],
+    x0: isCoordinate,
+    x1: isCoordinate,
+    y0: isCoordinate,
+    y1: isCoordinate,
+    layer: ['above', 'below'],
+    opacity: isFraction,
+    fillcolor: isString,
+    line: { color: isString, width: isNonNegNumber, dash: DASHES },
+    visible: [true, false],
+    name: IGNORED,
+    editable: [false],
+};
+const ANNOTATION_SPEC = {
+    text: (v) => isString(v) && isPlainHoverText(v),
+    x: isCoordinate,
+    y: isCoordinate,
+    xref: ['x', 'paper'],
+    yref: ['y', 'y2', 'paper'],
+    xanchor: ['auto', 'left', 'center', 'right'],
+    yanchor: ['auto', 'top', 'middle', 'bottom'],
+    xshift: isNumber,
+    yshift: isNumber,
+    showarrow: [true, false],
+    // checked in `validate`, as far as it draws an arrow
+    arrowhead: true,
+    ax: isAxisInput,
+    ay: isAxisInput,
+    axref: ['pixel', 'x'],
+    ayref: ['pixel', 'y', 'y2'],
+    arrowcolor: isString,
+    arrowwidth: isNonNegNumber,
+    arrowsize: isNonNegNumber,
+    standoff: isNonNegNumber,
+    align: ['left', 'center', 'right'],
+    font: isFont,
+    bgcolor: isString,
+    bordercolor: isString,
+    borderwidth: isNonNegNumber,
+    borderpad: isNonNegNumber,
+    opacity: isFraction,
+    visible: [true, false],
+    hovertext: (v) => isString(v) && isPlainHoverText(v),
+    captureevents: [true, false],
+    name: IGNORED,
+};
 export const LAYOUT_SPEC = {
     width: isNonNegNumber,
     height: isNonNegNumber,
     autosize: IGNORED,
     margin: { l: isNonNegNumber, r: isNonNegNumber, t: isNonNegNumber, b: isNonNegNumber, pad: [0], autoexpand: [true, false] },
-    xaxis: AXIS_SPEC,
-    yaxis: AXIS_SPEC,
+    xaxis: X_AXIS_SPEC,
+    yaxis: Y_AXIS_SPEC,
+    yaxis2: Y2_AXIS_SPEC,
     paper_bgcolor: isString,
     plot_bgcolor: isString,
     font: isFont,
@@ -175,9 +246,13 @@ export const LAYOUT_SPEC = {
     hoverdistance: (v) => Number.isInteger(v) && v >= -1,
     spikedistance: (v) => Number.isInteger(v) && v >= -1,
     title: TITLE_SPEC,
+    // items are checked one by one in `validate`
+    shapes: (v) => Array.isArray(v),
+    annotations: (v) => Array.isArray(v),
     dragmode: IGNORED,
     uirevision: IGNORED,
     datarevision: IGNORED,
+    revision: IGNORED,
 };
 /** Special-cased values: the path is supported, but not with this value/shape. */
 function describe(v) {
@@ -219,6 +294,17 @@ function walk(obj, spec, path, report) {
         }
     }
 }
+/** The y axes something is on (plotly draws no others). A hidden trace counts. */
+export function usedYAxes(data, layout) {
+    const used = new Set(data.map(yAxisIdOf));
+    for (const { yref } of [...layout.shapes ?? [], ...layout.annotations ?? []]) {
+        if (yref && yref !== 'paper')
+            used.add(yref);
+    }
+    return used.size ? used : new Set(['y']);
+}
+/** A shape's or annotation's `yref` when not given: the first y axis in use. */
+export const defaultYRef = (used) => used.has('y') ? 'y' : 'y2';
 /**
  * Check `data` + `layout` against the supported subset. Reports each unsupported attribute via
  * `report` (default: throw `UnsupportedFeatureError`).
@@ -234,4 +320,22 @@ export function validate(data, layout, report = (attr, detail) => { throw new Un
             report(`${type}`, 'trace type');
     });
     walk(layout, LAYOUT_SPEC, 'layout', report);
+    const used = usedYAxes(data, layout);
+    layout.shapes?.forEach((s, i) => walk(s, SHAPE_SPEC, `layout.shapes[${i}]`, report));
+    layout.annotations?.forEach((a, i) => {
+        const path = `layout.annotations[${i}]`;
+        walk(a, ANNOTATION_SPEC, path, report);
+        if (a.visible === false || a.showarrow === false)
+            return;
+        if (a.arrowhead !== 0)
+            report(`${path}.arrowhead`, `${a.arrowhead === undefined ? 'default 1' : `value ${describe(a.arrowhead)}`}; only 0, a plain line, or \`showarrow: false\``);
+        if (a.axref === 'x' && a.xref === 'paper')
+            report(`${path}.axref`, 'differs from xref');
+        if (a.ayref !== undefined && a.ayref !== 'pixel' && a.ayref !== (a.yref ?? defaultYRef(used)))
+            report(`${path}.ayref`, 'differs from yref');
+    });
+    // (alone, plotly draws it as a main axis, whatever it's set to overlay)
+    if (used.size === 2 && layout.yaxis2?.overlaying !== 'y') {
+        report('layout.yaxis2.overlaying', "only `'y'`: the second y axis shares the first one's plot area");
+    }
 }

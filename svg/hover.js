@@ -28,6 +28,8 @@
  */
 import { dateToMs, hoverLabelText, msToDate } from './ticks';
 const { abs, max, min, sqrt } = Math;
+/** The y axis a trace is on. */
+export const yAxisOf = (model, t) => t.yaxis === 'y2' ? model.yaxis2 : model.yaxis;
 // ---------------------------------------------------------------------------
 // Axis helpers
 /** plotly: set_convert.ts `_l2p` — rounded to 2 decimals. */
@@ -265,8 +267,8 @@ function clamp(v, lo, hi) {
 }
 /** plotly: fx/hover.ts#cleanPoint (our trace types: no error bars, no z). */
 function cleanPoint(p, model) {
-    const { xaxis: xa, yaxis: ya } = model;
     const t = p.trace;
+    const [xa, ya] = [model.xaxis, yAxisOf(model, t)];
     const hl = t.hoverlabel;
     const orientation = t.kind === 'bar' ? t.orientation : undefined;
     const posref = model.hovermode === 'closest' && orientation === 'h'
@@ -339,6 +341,7 @@ function fillSpikePoint(p, axes) {
         y: p.ySpike !== undefined ? p.ySpike : (p.y0 + p.y1) / 2,
         spikeDistance: p.spikeDistance,
         curveNumber: p.trace.index,
+        yaxis: p.trace.yaxis,
         color: p.color,
         pointNumber: p.index,
     };
@@ -369,7 +372,6 @@ export function hoverPoints(model, pointer) {
     if (xpx < 0 || xpx > xa.length || ypx < 0 || ypx > ya.length)
         return null;
     const xval = p2l(xa, xpx);
-    const yval = p2l(ya, ypx);
     const hoverdistance = model.hoverdistance === -1 ? Infinity : model.hoverdistance;
     const spikedistance = model.spikedistance === -1 ? Infinity : model.spikedistance;
     const mode1 = isUnified(hovermode) ? hovermode.charAt(0) : hovermode;
@@ -378,10 +380,11 @@ export function hoverPoints(model, pointer) {
     let vLinePoint = null;
     let hLinePoint = null;
     const hasSpikeSnap = (ax) => !!ax.spikes && ax.spikes.snap !== 'hovered data';
-    const search = (t, xv, yv, mode, pd, finiteRange) => t.kind === 'scatter' ? scatterHover(t, xa, ya, xv, yv, mode, pd) : barHover(t, xa, ya, xv, yv, mode, pd, finiteRange);
+    const search = (t, xv, yv, mode, pd, finiteRange) => t.kind === 'scatter' ? scatterHover(t, xa, yAxisOf(model, t), xv, yv, mode, pd) : barHover(t, xa, yAxisOf(model, t), xv, yv, mode, pd, finiteRange);
     const findHoverPoints = (custom) => {
         for (const t of model.traces) {
-            const [xv, yv] = custom ?? [xval, yval];
+            const traceYa = yAxisOf(model, t);
+            const [xv, yv] = custom ?? [xval, p2l(traceYa, ypx)];
             const before = hoverData.length;
             if (hoverdistance !== 0) {
                 const pd = { distance: min(distance, hoverdistance), maxHoverDistance: hoverdistance, maxSpikeDistance: spikedistance };
@@ -394,7 +397,7 @@ export function hoverPoints(model, pointer) {
                 distance = hoverData[0].distance;
             }
             // spikes for traces nothing hovers (only with `spikesnap` other than 'hovered data')
-            if (spikedistance !== 0 && hoverData.length === 0 && (hasSpikeSnap(xa) || hasSpikeSnap(ya))) {
+            if (spikedistance !== 0 && hoverData.length === 0 && (hasSpikeSnap(xa) || hasSpikeSnap(traceYa))) {
                 const pd = { distance: spikedistance, maxHoverDistance: hoverdistance, maxSpikeDistance: spikedistance };
                 // (plotly uses these points as `hoverPoints` returns them: no `cleanPoint` clamping)
                 const raw = search(t, xv, yv, 'closest', pd, false);
@@ -405,7 +408,7 @@ export function hoverPoints(model, pointer) {
                         if (!vLinePoint || vLinePoint.spikeDistance > v.spikeDistance)
                             vLinePoint = v;
                     }
-                    if (hasSpikeSnap(ya)) {
+                    if (hasSpikeSnap(traceYa)) {
                         const h = fillSpikePoint(cp, 'y');
                         if (!hLinePoint || hLinePoint.spikeDistance > h.spikeDistance)
                             hLinePoint = h;
@@ -418,7 +421,7 @@ export function hoverPoints(model, pointer) {
     hoverData = sortHoverData(hoverData);
     const spikeOnWinning = mode1 !== 'closest' && !!hoverData[0] && hoverData[0].trace.kind === 'scatter';
     if (spikedistance !== 0 && hoverData.length) {
-        hLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(() => !!ya.spikes), spikedistance, spikeOnWinning), 'y');
+        hLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(p => !!yAxisOf(model, p.trace).spikes), spikedistance, spikeOnWinning), 'y');
         vLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(() => !!xa.spikes), spikedistance, spikeOnWinning), 'x');
     }
     if (hoverData.length && mode1 !== 'closest') {
@@ -429,7 +432,7 @@ export function hoverPoints(model, pointer) {
         // plotly `getCoord`: the winner's `xVal`/`yVal` back to linear (dates round-trip a date string)
         const coord = (ax, v) => ax.type === 'date' ? dateToMs(msToDate(v)) : v;
         const winX = coord(xa, winning.xLabelVal);
-        const winY = coord(ya, winning.yLabelVal);
+        const winY = coord(yAxisOf(model, winning.trace), winning.yLabelVal);
         findHoverPoints([winX, winY]);
         const finalPoints = [];
         const seen = new Map();
@@ -452,7 +455,7 @@ export function hoverPoints(model, pointer) {
             insert(hoverData[k]);
         hoverData = sortHoverData(finalPoints);
     }
-    return { mode: hovermode, points: hoverData, hLinePoint, vLinePoint, pointer, xval, yval };
+    return { mode: hovermode, points: hoverData, hLinePoint, vLinePoint, pointer, xval, yval: p2l(ya, ypx) };
 }
 /** plotly: fx/hover.ts#hoverChanged — whether a new result should emit `onHover`. */
 export function hoverChanged(prev, next) {

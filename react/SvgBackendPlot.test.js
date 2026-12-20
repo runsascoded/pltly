@@ -14,18 +14,14 @@ describe('checkSvgProps (<Plot backend="svg">)', () => {
         expect([
             msg({ brush: true }),
             msg({ linkedTraces: () => [] }),
-            msg({ onClickAnnotation: () => { } }),
             msg({ onRelayout: () => { } }),
-            msg({ fadeInactiveAxis: true }),
             msg({}, { legendLetterSpacing: 1 }),
             msg({ config: { scrollZoom: true } }),
             msg({ config: { editable: true } }),
         ]).toEqual([
             'UnsupportedFeatureError: <Plot backend="svg"> brush',
             'UnsupportedFeatureError: <Plot backend="svg"> linkedTraces',
-            'UnsupportedFeatureError: <Plot backend="svg"> onClickAnnotation',
             'UnsupportedFeatureError: <Plot backend="svg"> onRelayout',
-            'UnsupportedFeatureError: <Plot backend="svg"> fadeInactiveAxis',
             'UnsupportedFeatureError: <Plot backend="svg"> legendLetterSpacing',
             'UnsupportedFeatureError: <Plot backend="svg"> config.scrollZoom',
             'UnsupportedFeatureError: <Plot backend="svg"> config.editable',
@@ -36,7 +32,8 @@ describe('checkSvgProps (<Plot backend="svg">)', () => {
             soloMode: 'hide',
             activeStyle: () => ({ opacity: 1 }),
             onActiveTraceChange: () => { },
-            fadeInactiveAxis: false,
+            onClickAnnotation: () => { },
+            fadeInactiveAxis: true,
             legendLetterSpacing: 0,
             config: { displayModeBar: false, responsive: true, scrollZoom: false },
         })).toBe('ok');

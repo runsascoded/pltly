@@ -4,7 +4,7 @@ let ctx = null;
  *  legend rows from the font size); `ascent`/`descent` are the font's (`fontBoundingBox*`), which is
  *  what an SVG `<text>`'s bounding box spans per line (plotly measures hover labels that way). */
 export const canvasMeasureText = (text, font) => {
-    const css = `normal normal 400 ${font.size}px ${font.family}`;
+    const css = `normal normal ${font.weight ?? 400} ${font.size}px ${font.family}`;
     const key = `${css}\u0000${text}`;
     let m = cache.get(key);
     if (!m) {

@@ -13,10 +13,11 @@
  * relayout.
  */
 import { type CSSProperties, type ReactNode } from 'react';
-import type { Layout, Trace } from './schema';
+import { type AxisId, type Layout, type Trace } from './schema';
 import { type Scene } from './scene';
 import type { MeasureText } from './legend';
 import { type StyleFn } from '../interaction/fade';
+import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer';
 import { type HoverEvent } from './HoverLayer';
 /** Legend interaction props, with `<Plot>`'s semantics (see `PlotProps`). */
 export interface SvgInteractionProps {
@@ -48,8 +49,10 @@ export interface SvgInteractionProps {
     inactiveStyle?: StyleFn;
     /** Font weight of the pinned trace's legend text (default 600; `'normal'` disables). */
     boldWeight?: number | 'bold' | 'normal';
+    /** With two y axes, fade the labels, title and gridlines of the one the active trace isn't on. */
+    fadeInactiveAxis?: boolean;
 }
-export interface SvgPlotProps extends SvgInteractionProps {
+export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     data: readonly Trace[];
     layout?: Layout;
     width?: number;
@@ -71,7 +74,7 @@ export interface SvgPlotProps extends SvgInteractionProps {
     /** Keep hover labels through outside taps/clicks and drags. */
     disableHoverDismiss?: boolean;
 }
-export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, onScene, onHover, onUnhover, onClick, disableHoverDismiss, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
 /** Legend item event hooks (interaction lives in `<SvgPlot>`; `SceneSvg` only forwards). */
 export interface LegendItemHandlers {
     onMouseOver?: (trace: number) => void;
@@ -92,5 +95,7 @@ export interface LegendRenderOpts {
 export declare const SceneSvg: import("react").NamedExoticComponent<{
     scene: Scene;
     legend?: LegendRenderOpts;
+    fadedAxis?: AxisId | null;
+    annotations?: Omit<AnnotationLayerProps, "annotations">;
     overlay?: ReactNode;
 }>;

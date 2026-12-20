@@ -6,17 +6,18 @@
  *
  * Provenance (tripwire rule; paths in the `runsascoded/plotly.js` fork's `src/`):
  * - `plots/cartesian/axes.ts#makeLabelFns`: `xFn`/`yFn` (incl. the ±90° `ff`/`xQ` shifts, which follow
- *   the `tickangle` *attribute*, not an auto angle), `anchorFn`, `heightFn`; outside labels on the
- *   bottom (x) / left (y) side only.
+ *   the `tickangle` *attribute*, not an auto angle), `anchorFn`, `heightFn`; outside labels only, at
+ *   the bottom (x) or on either side (y).
  * - `axes.ts#drawLabels`: `positionLabels` (the `translate · rotate(angle, xFn, yFn − size/2) ·
  *   translate(0, anchorHeight)` transform), `fixLabelOverlaps` (auto angle: the first of
  *   `autotickangles` whose cosine fits the tick spacing, applied only if neighbours' unrotated boxes
  *   plus a 2px gap intersect), `_adjustTickLabelsOverflow` (`ticklabeloverflow: 'hide past div'`),
  *   and the redraw rule that keeps a 90° auto angle during automargin redraws.
  * - `axes.ts#calcLabelLevelBbox` (union of the visible labels' boxes), the automargin push in
- *   `axes.ts#drawOne` (`_depth`, the `l`/`r` or `t`/`b` label overhang), `approxTitleDepth`.
+ *   `axes.ts#drawOne` (`_depth`, the `l`/`r` or `t`/`b` label overhang), `approxTitleDepth`;
+ *   `axes.ts#drawTitle`'s distance from the axis (with or without `title.standoff`).
  * - `components/titles/index.ts#draw` `scootTitle`: an axis title moves away from labels it overlaps
- *   (2px pad), at most to the figure edge.
+ *   (2px pad, none with `title.standoff`), at most to the figure edge.
  * - `lib/index.ts#bBoxIntersect`; `components/drawing/index.ts#bBox` semantics: a label's box is its
  *   text box (advance width × font ascent + descent, per line) through the label's transform, then
  *   axis-aligned (what Chrome's `getBoundingClientRect` gives; see `measure.ts`).
@@ -59,13 +60,13 @@ export interface TickLabelInput {
     lines: string[];
 }
 export interface PlaceLabelsInput {
-    letter: 'x' | 'y';
+    side: AxisSide;
     labels: TickLabelInput[];
     font: {
         family: string;
         size: number;
     };
-    /** plotly `mainLinePositionShift`: the axis line's position (bottom x / left y). */
+    /** plotly `mainLinePositionShift`: the axis line's position. */
     mainLinePos: number;
     /** plotly `makeLabelFns`' `labelStandoff`. */
     labelStandoff: number;
@@ -96,6 +97,8 @@ export declare function textBox(lines: string[], x: number, y: number, anchor: '
 }, measure: MeasureText): Box;
 /** Axis-aligned box of `b` rotated by `angle` degrees (SVG `rotate`, clockwise) about `(cx, cy)`. */
 export declare function rotateBox(b: Box, r: LabelRotation | null): Box;
+/** Where an axis's labels and title go: x axes at the bottom, y axes on either side. */
+export type AxisSide = 'bottom' | 'left' | 'right';
 /**
  * Place an axis's tick labels. plotly: axes.ts#drawLabels (`positionLabels`, `fixLabelOverlaps`,
  * `_adjustTickLabelsOverflow`).
@@ -103,20 +106,22 @@ export declare function rotateBox(b: Box, r: LabelRotation | null): Box;
 export declare function placeTickLabels(input: PlaceLabelsInput, measure: MeasureText): PlacedLabels;
 /** plotly: axes.ts#calcLabelLevelBbox — union of the visible labels' boxes; with none, the label
  *  anchor of a zero-size label (`labelFns` at font size 0). */
-export declare function labelLevelBox(placed: PlacedLabel[], letter: 'x' | 'y', mainLinePos: number, labelStandoff: number): Box & {
+export declare function labelLevelBox(placed: PlacedLabel[], side: AxisSide, mainLinePos: number, labelStandoff: number): Box & {
     width: number;
     height: number;
 };
-/** plotly: axes.ts#approxTitleDepth (no `title.standoff`). */
-export declare function approxTitleDepth(text: string, fontSize: number): number;
+/** plotly: axes.ts#approxTitleDepth */
+export declare function approxTitleDepth(text: string, fontSize: number, hasStandoff?: boolean): number;
 export interface AxisPushInput {
-    letter: 'x' | 'y';
+    side: AxisSide;
     llbbox: Box & {
         width: number;
         height: number;
     };
-    /** plotly `axes.getPxPosition`: the plot area's bottom edge (x) / left edge (y). */
+    /** plotly `axes.getPxPosition`: the plot area's edge on the axis's side. */
     pos: number;
+    /** That edge, as a fraction of the area inside the margins (the counter axis's `domain`). */
+    edge: number;
     offset: number;
     length: number;
     /** `ticklen` when `ticks: 'outside'`, else 0. */
@@ -124,16 +129,27 @@ export interface AxisPushInput {
     title: {
         text: string;
         fontSize: number;
+        standoff?: number;
     } | null;
 }
-/** The axis's margin push. plotly: axes.ts#drawOne (`ax.automargin`, bottom x / left y). */
+/** plotly `ax._titleStandoff` (axes.ts#drawTitle): how far from the axis's edge the title's baseline
+ *  is. `depth` is the tick labels' (`title.standoff` counts from there). */
+export declare function titleOffset(side: AxisSide, title: {
+    text: string;
+    fontSize: number;
+    standoff?: number;
+}, axis: {
+    depth: number;
+    linewidth: number | undefined;
+    showticklabels: boolean;
+}): number;
+/** The axis's margin push. plotly: axes.ts#drawOne (`ax.automargin`). */
 export declare function axisMarginPush(a: AxisPushInput): MarginPush;
 /**
  * The axis title's shift away from overlapping labels. plotly: titles/index.ts#draw `scootTitle`
- * (`avoid.side` bottom for x, left for y; pad 2; bounded by the figure edge). Returns the `[dx, dy]`
- * translate.
+ * (`avoid`; bounded by the figure edge). Returns the `[dx, dy]` translate.
  */
-export declare function titleScoot(letter: 'x' | 'y', titleBox: Box, labels: PlacedLabel[], paper: {
+export declare function titleScoot(side: AxisSide, titleBox: Box, labels: PlacedLabel[], paper: {
     width: number;
     height: number;
-}): [number, number];
+}, pad?: number): [number, number];

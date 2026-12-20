@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { layoutScene } from './scene';
 import { hoverPoints } from './hover';
-import { hoverLabels, hovertemplateString, plainText } from './hoverLabels';
+import { hoverLabels } from './hoverLabels';
+import { plainText, templateString } from './text';
 const { round } = Math;
 // plot area: x 50..450 (400px), y 50..250 (200px)
 const LAYOUT = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false };
@@ -128,7 +129,7 @@ describe('hover labels', () => {
     it('hovertemplate: d3 formats, customdata, fullData, <extra>, fallback', () => {
         const data = { y: 12500.4, x: '2024-03-05', customdata: ['st5', 0.25], fullData: { name: 'Rides' } };
         const labels = { yLabel: '12.5k' };
-        expect(hovertemplateString('%{y:,.0f} (%{y}) %{customdata[0]} %{customdata[1]:.1%} %{fullData.name} %{x|%b %-d} %{nope}', data, labels))
+        expect(templateString('%{y:,.0f} (%{y}) %{customdata[0]} %{customdata[1]:.1%} %{fullData.name} %{x|%b %-d} %{nope}', data, labels))
             .toEqual('12,500 (12.5k) st5 25.0% Rides Mar 5 -');
         const m = model([{ ...lines[0], hovertemplate: '%{y:.1f}<extra>%{fullData.name}</extra>' }, lines[1]], { hovermode: 'x' });
         const s = hoverLabels(hoverPoints(m, { x: 171, y: 110 }), m, measure);

@@ -27,7 +27,8 @@
  * the best distance: same winner (including plotly's last-index tie-break), O(log n + k).
  */
 import { type AxisType, type TickState } from './ticks';
-import type { Datum, Trace } from './schema';
+import type { AxisSide } from './axisLabels';
+import type { Datum, Trace, YAxisId } from './schema';
 import type { LegendTraceInput } from './legend';
 export type HoverMode = 'x' | 'closest' | 'x unified' | 'y unified';
 export interface SpikeSettings {
@@ -41,6 +42,7 @@ export interface SpikeSettings {
 /** One axis, as hover sees it (plotly `ax` fields `_offset`, `_length`, `_m`, `_b`, ...). */
 export interface HoverAxis {
     letter: 'x' | 'y';
+    side: AxisSide;
     type: AxisType;
     offset: number;
     length: number;
@@ -70,6 +72,7 @@ export interface TraceHoverLabel {
 }
 interface HoverTraceBase {
     index: number;
+    yaxis: YAxisId;
     /** plotly `trace.name` (unnamed traces: `trace <i>`). */
     name: string;
     /** Resolved `hoverinfo` (`'all'`, `'none'`, or `+`-joined flags). */
@@ -132,6 +135,8 @@ export interface HoverModel {
     spikedistance: number;
     xaxis: HoverAxis;
     yaxis: HoverAxis;
+    /** Same `offset` and `length` as `yaxis`. */
+    yaxis2: HoverAxis | null;
     /** Visible, non-`skip` traces, in search order. */
     traces: HoverTrace[];
     /** Layout `hoverlabel` (after defaults; see `hoverLabels.ts`). */
@@ -161,6 +166,8 @@ export interface HoverModel {
     legendBgcolor: string;
     legendBordercolor: string;
 }
+/** The y axis a trace is on. */
+export declare const yAxisOf: (model: HoverModel, t: HoverTrace) => HoverAxis;
 /** A hovered point (plotly's `hoverData` item after `cleanPoint`). */
 export interface HoverPoint {
     trace: HoverTrace;
@@ -209,6 +216,7 @@ export interface SpikePoint {
     y: number;
     spikeDistance: number;
     curveNumber: number;
+    yaxis: YAxisId;
     pointNumber: number;
     color: string | string[];
 }
@@ -225,6 +233,7 @@ export interface HoverResult {
         y: number;
     };
     xval: number;
+    /** On `yaxis`. */
     yval: number;
 }
 /** plotly: set_convert.ts `_l2p` — rounded to 2 decimals. */

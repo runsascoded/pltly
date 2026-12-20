@@ -1,0 +1,18 @@
+import { Fragment as _Fragment, jsx as _jsx } from "react/jsx-runtime";
+import { LINE_SPACING, lineRuns } from './text';
+function Runs({ line }) {
+    if (!line.includes('<b>'))
+        return _jsx(_Fragment, { children: line });
+    return _jsx(_Fragment, { children: lineRuns(line).map((r, i) => r.bold ? _jsx("tspan", { fontWeight: "bold", children: r.text }, i) : r.text) });
+}
+/** The contents of a `<text>` at `(x, y)`: `lines` from `splitLines`, bold runs as `<tspan>`s. */
+export function TextLines({ lines, x, y }) {
+    if (lines.length === 1)
+        return _jsx(Runs, { line: lines[0] });
+    return _jsx(_Fragment, { children: lines.map((l, i) => _jsx("tspan", { className: "line", x: x, y: y, dy: `${i * LINE_SPACING}em`, children: _jsx(Runs, { line: l }) }, i)) });
+}
+/** A `<text>` with its position, font and lines. */
+export function TextAt({ t, className }) {
+    const { x, y, lines, font } = t;
+    return (_jsx("text", { className: className, x: x, y: y, textAnchor: t.anchor, fontFamily: font.family, fontSize: font.size, fill: font.color, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: lines, x: x, y: y }) }));
+}

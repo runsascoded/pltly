@@ -1,6 +1,9 @@
-import { type Layout, type Trace } from './schema';
+import { type AxisId, type Layout, type Trace, type YAxisId } from './schema';
 import { type LegendScene, type MeasureText } from './legend';
-import { type Box, type LabelRotation } from './axisLabels';
+import { type AxisSide, type Box, type LabelRotation } from './axisLabels';
+import { type BarText } from './barText';
+import { type AnnotationScene } from './annotations';
+import { type ShapeScene } from './shapes';
 import { type AxisType } from './ticks';
 import type { HoverModel } from './hover';
 /** plotly: src/components/color/attributes.ts `defaults` */
@@ -61,7 +64,9 @@ export interface SceneTick {
     label: TickLabel | null;
 }
 export interface AxisScene {
+    id: AxisId;
     letter: 'x' | 'y';
+    side: AxisSide;
     type: AxisType;
     range: [number, number];
     /** Category axes: category names by index (plotly `ax._categories`). */
@@ -130,9 +135,16 @@ export interface BarMark {
     /** Index into `data`. */
     trace: number;
     rects: BarRect[];
+    /** Labels, by `i` (a zero-size bar can have an outside label without a rect). Each is drawn right
+     *  after its bar, so later bars can cover it. */
+    texts: BarText[];
+    /** `cliponaxis`: whether the labels are clipped to the plot area (the bars always are). */
+    clipTexts: boolean;
     line: Stroke;
     /** Trace `opacity` (plotly applies it to the trace group). */
     opacity: number;
+    zorder: number;
+    yaxis: YAxisId;
 }
 export interface ScatterMark {
     kind: 'scatter';
@@ -153,13 +165,15 @@ export interface ScatterMark {
     } | null;
     /** Trace `opacity` (plotly applies it to the trace group). */
     opacity: number;
+    zorder: number;
+    yaxis: YAxisId;
 }
 export interface Scene {
     width: number;
     height: number;
     paperBg: string;
     plotBg: string;
-    /** Plot area (plotly `_fullLayout._size`). */
+    /** Plot area: what the axes span. */
     plot: {
         x: number;
         y: number;
@@ -172,10 +186,20 @@ export interface Scene {
         color: string;
     };
     xaxis: AxisScene;
+    /** Without labels or lines when everything is on `yaxis2`. */
     yaxis: AxisScene;
-    /** Draw order: all bars (plotly's bar layer), then scatter traces. */
+    /** `null` when nothing is on it. */
+    yaxis2: AxisScene | null;
+    /** Painted in `marksInOrder`. */
     bars: BarMark[];
     scatters: ScatterMark[];
+    /** `layout.shapes`: under the gridlines, and over the traces and axes. */
+    shapes: {
+        below: ShapeScene[];
+        above: ShapeScene[];
+    };
+    /** `layout.annotations`, over everything but the hover labels. */
+    annotations: AnnotationScene[];
     /** `null` when plotly wouldn't draw a legend. */
     legend: LegendScene | null;
     /** `layout.title`, `null` without text. */
@@ -196,3 +220,6 @@ export interface LayoutSceneOpts {
     measureText?: MeasureText;
 }
 export declare function layoutScene(data: readonly Trace[], layout: Layout, opts: LayoutSceneOpts): Scene;
+/** The marks in paint order: by `zorder`, within one by axis (`yaxis2`'s on top), then bars before
+ *  scatters. */
+export declare function marksInOrder(scene: Pick<Scene, 'bars' | 'scatters'>): (BarMark | ScatterMark)[];

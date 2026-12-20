@@ -95,6 +95,13 @@ export function soloVisibility(traces, active) {
         return { ...t, visible: t.name === active ? true : 'legendonly' };
     });
 }
+const shownYAxes = (traces) => new Set(traces.filter(t => t.visible !== false && t.visible !== 'legendonly').map(t => t.yaxis ?? 'y'));
+/** The y axes (`'y'`, `'y2'`, …) that `soloVisibility` leaves nothing on. They keep their range: with
+ *  no data, autoranging would give them plotly's meaningless default. */
+export function soloEmptiedYAxes(traces, active) {
+    const left = shownYAxes(soloVisibility(traces, active));
+    return [...shownYAxes(traces)].filter(id => !left.has(id));
+}
 /** Flatten a nested style object (`{ line: { width: 5 } }`) to dot-paths (`{ 'line.width': 5 }`),
  *  as `Plotly.restyle` takes them. Arrays are leaf values. */
 export function flattenStyle(obj, prefix = '') {

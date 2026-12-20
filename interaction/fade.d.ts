@@ -31,6 +31,8 @@ export interface FadeTrace {
     marker?: {
         color?: unknown;
     };
+    visible?: unknown;
+    yaxis?: string;
 }
 /** Per-trace role while `active` is set: `null` when nothing is active. */
 export type TraceActivity = 'active' | 'inactive' | 'exempt';
@@ -63,6 +65,9 @@ export declare function fadeTargets(traces: readonly FadeTrace[], active: string
  * (`showlegend:false` traces are left alone). Returns `traces` itself when nothing is active.
  */
 export declare function soloVisibility<T extends FadeTrace>(traces: readonly T[], active: string | null): readonly T[];
+/** The y axes (`'y'`, `'y2'`, …) that `soloVisibility` leaves nothing on. They keep their range: with
+ *  no data, autoranging would give them plotly's meaningless default. */
+export declare function soloEmptiedYAxes(traces: readonly FadeTrace[], active: string | null): string[];
 /** Flatten a nested style object (`{ line: { width: 5 } }`) to dot-paths (`{ 'line.width': 5 }`),
  *  as `Plotly.restyle` takes them. Arrays are leaf values. */
 export declare function flattenStyle(obj: Record<string, any>, prefix?: string): Record<string, any>;

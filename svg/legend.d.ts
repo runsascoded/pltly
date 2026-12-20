@@ -7,6 +7,7 @@ import type { Layout, LegendLayout, Trace } from './schema';
 export type MeasureText = (text: string, font: {
     family: string;
     size: number;
+    weight?: 'bold';
 }) => {
     width: number;
     height: number;

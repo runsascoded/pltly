@@ -15,7 +15,7 @@ import { themedLayout } from '../plotly/theme';
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch';
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider';
 import { useAnnotationEvents } from './useAnnotationEvents';
-import { fadeTargets, flattenStyle, soloVisibility } from '../interaction/fade';
+import { fadeTargets, flattenStyle, soloEmptiedYAxes, soloVisibility } from '../interaction/fade';
 /** CSS that prevents unwanted mobile touch behaviors on the plot container */
 const TOUCH_SAFE_STYLE = {
     WebkitTouchCallout: 'none',
@@ -41,6 +41,8 @@ function ownTrace(value) {
         out[k] = ownTrace(v);
     return out;
 }
+/** Layout key of a y axis id: `'y2'` → `'yaxis2'`. */
+const yAxisName = (id) => `yaxis${id.slice(1)}`;
 function readDotPath(obj, path) {
     let cur = obj;
     for (const seg of path.split('.')) {
@@ -212,7 +214,11 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
     // Gating the dep on `'hide'` keeps the atomic 'hide'-mode update path
     // (single `Plotly.react` carries visibility + autorange together) while
     // making 'fade' mode's mergedLayout referentially stable across hovers.
-    const hideActiveTrace = soloMode === 'hide' ? activeTrace : null;
+    const hideActiveTrace = soloMode === 'hide' && !highlight ? activeTrace : null;
+    // Y axes that soloing leaves empty, joined (a string, so a new `data` array alone doesn't rebuild
+    // `mergedLayout`), and the ranges they had before it.
+    const emptiedYAxes = useMemo(() => soloEmptiedYAxes(data, hideActiveTrace).join(), [data, hideActiveTrace]);
+    const unsoloedRangesRef = useRef({});
     const mergedLayout = useMemo(() => {
         // Layer order: theme → mobile-safe → user.
         const themed = disableTheme ? {} : themedLayout(theme);
@@ -227,11 +233,16 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
         // be dispatched as a separate `Plotly.relayout({yaxis.autorange:true})`
         // by `applyFadeSolo` — folding it here keeps it atomic with the
         // visibility change in the single `Plotly.react` dispatch.
-        if (!highlight && hideActiveTrace) {
+        if (hideActiveTrace) {
             merged.yaxis = { ...(merged.yaxis ?? {}), autorange: true, range: undefined };
+            for (const id of emptiedYAxes.split(',')) {
+                const range = unsoloedRangesRef.current[id];
+                if (range)
+                    merged[yAxisName(id)] = { ...merged[yAxisName(id)], autorange: false, range };
+            }
         }
         return merged;
-    }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, highlight]);
+    }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes]);
     const mergedConfig = useMemo(() => {
         const base = { responsive: true, displayModeBar: false };
         if (!disableMobileFix)
@@ -391,7 +402,7 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
         // first, and the widened range got pinned and stuck after un-hover
         // (e2e/fade-restyle-side-effects). Axes already pinned need nothing.
         const layoutUpdate = {};
-        for (const ax of ['xaxis', 'yaxis']) {
+        for (const ax of ['xaxis', 'yaxis', 'yaxis2']) {
             const fax = plotDiv._fullLayout?.[ax];
             if (fax?.range && fax.autorange !== false) {
                 layoutUpdate[`${ax}.range`] = fax.range.slice();
@@ -526,6 +537,14 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
             brushSetup();
         if (onTraceReorder)
             dragReorderHandlers.onUpdate();
+        if (soloMode === 'hide' && !activeTrace) {
+            const fullLayout = plotDivRef.current?._fullLayout;
+            for (const id of new Set(data.map(t => t.yaxis ?? 'y'))) {
+                const range = fullLayout?.[yAxisName(id)]?.range;
+                if (range)
+                    unsoloedRangesRef.current[id] = range.slice();
+            }
+        }
         raiseActiveTrace();
         applyLegendBold();
         applyAxisFade();

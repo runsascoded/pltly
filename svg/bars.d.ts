@@ -47,6 +47,8 @@ export interface BarDatum {
     b: number;
     /** Bar center along the position axis (plotly `di[posLetter]` after `setBarCenterAndWidth`). */
     center: number;
+    /** Nothing is stacked beyond this bar (plotly `_outmost`; always, unless stacking). */
+    outmost: boolean;
 }
 export interface BarTraceResult {
     bars: BarDatum[];

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { concatExtremes, findExtremes, getAutoRange } from './autorange';
 import { barCrossTraceCalc } from './bars';
 import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color';
-import { layoutScene } from './scene';
+import { layoutScene, marksInOrder } from './scene';
 import { UnsupportedFeatureError } from './schema';
 const LAYOUT = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false };
 /** Deterministic text measurement: 6px per char, ascent 10, descent 3. */
@@ -190,6 +190,253 @@ describe('layoutScene: category axes, tick angles, automargin, title', () => {
         expect(scene([{ type: 'scatter', x: [1, 2], y: [1, 2] }], { title: { text: '  ' } }).title).toBe(null);
     });
 });
+describe('date inputs', () => {
+    const at = (x, layout = {}) => {
+        const s = scene([{ mode: 'lines', x, y: [1, 2] }], layout);
+        return { range: s.xaxis.range, points: s.scatters[0].line.segments.flat().map(([px]) => px) };
+    };
+    const utc = (m, d) => Date.UTC(2024, m, d);
+    it('`Date`s and epoch ms are their local wall-clock time, like the matching string', () => {
+        const layout = { xaxis: { type: 'date' } };
+        const expected = { range: [utc(0, 1), utc(1, 1)], points: [50, 450] };
+        expect([
+            at(['2024-01-01', '2024-02-01'], layout),
+            at([new Date(2024, 0, 1), new Date(2024, 1, 1)], layout),
+            at([new Date(2024, 0, 1).getTime(), new Date(2024, 1, 1).getTime()], layout),
+            at([new Date(2024, 0, 1), new Date(2024, 1, 1)]),
+        ]).toEqual([expected, expected, expected, expected]);
+    });
+    it('in `range` too', () => {
+        const range = (a, b) => at(['2024-01-01', '2024-02-01'], { xaxis: { range: [a, b] } }).range;
+        expect([
+            range(new Date(2024, 0, 10), new Date(2024, 0, 20)),
+            range(new Date(2024, 0, 10).getTime(), new Date(2024, 0, 20).getTime()),
+        ]).toEqual([[utc(0, 10), utc(0, 20)], [utc(0, 10), utc(0, 20)]]);
+    });
+});
+describe('shapes', () => {
+    // the plot area spans x 50–450, y 50–250 (`LAYOUT`)
+    const xy = { xaxis: { range: [0, 10] }, yaxis: { range: [0, 5] } };
+    const shapes = (list, layout = xy) => scene([{ mode: 'lines', x: [0, 10], y: [0, 5] }], { ...layout, shapes: list }).shapes;
+    it('draws lines and rects at axis and paper positions, with defaults', () => {
+        expect(shapes([
+            { type: 'line', x0: 5, x1: 5, y0: 0, y1: 1, yref: 'paper', line: { color: '#333', width: 1, dash: 'dot' } },
+            { x0: 0, x1: 5, y0: 0, y1: 5 },
+        ])).toEqual({
+            below: [],
+            above: [
+                { i: 0, d: 'M250,250L250,50', fill: 'none', stroke: '#333', strokeWidth: 1, dasharray: '3px,3px', opacity: 1, clip: 'x' },
+                { i: 1, d: 'M50,250H250V50H50Z', fill: 'rgba(0,0,0,0)', stroke: 'var(--pltly-line, #000)', strokeWidth: 2, dasharray: '', opacity: 1, clip: 'xy' },
+            ],
+        });
+    });
+    it('orders layers: below (paper-referenced first), then above', () => {
+        const at = { x0: 1, x1: 2, y0: 0, y1: 1 };
+        const { below, above } = shapes([
+            { ...at, layer: 'below' },
+            { ...at },
+            { ...at, layer: 'below', yref: 'paper' },
+            { ...at, layer: 'above', xref: 'paper', yref: 'paper' },
+        ]);
+        expect([below, above].map(l => l.map(s => [s.i, s.clip]))).toEqual([[[2, 'x'], [0, 'xy']], [[1, 'xy'], [3, null]]]);
+    });
+    it('widens autorange on the axes it refers to, padded by half the line', () => {
+        const ranges = (list) => {
+            const s = scene([{ mode: 'lines', x: [0, 10], y: [1, 5] }], { shapes: list });
+            return [s.xaxis.range, s.yaxis.range];
+        };
+        const [x, y] = ranges([]);
+        expect(ranges([{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 20, y1: 20, line: { width: 0 } }])[0]).toEqual(x);
+        expect(ranges([{ type: 'line', yref: 'paper', x0: 20, x1: 20, y0: 0, y1: 1, line: { width: 0 } }])).toEqual([[0, 20], y]);
+        expect(ranges([{ type: 'line', yref: 'paper', x0: 20, x1: 20, y0: 0, y1: 1, line: { width: 0 }, visible: false }])).toEqual([x, y]);
+    });
+    it('on category axes, numbers are positions and names their category', () => {
+        const d = (x0) => scene([{ type: 'bar', x: ['a', 'b', 'c'], y: [1, 2, 3] }], { shapes: [{ type: 'line', x0, x1: x0, y0: 0, y1: 1, yref: 'paper' }] }).shapes.above[0]?.d;
+        expect(d('b')).toEqual(d(1));
+        expect(d('nope')).toEqual(undefined);
+    });
+    it('skips a shape without a usable position', () => {
+        expect(shapes([{ type: 'line', x0: 1, x1: 2, y0: 1 }, { x0: 1, x1: null, y0: 0, y1: 1 }])).toEqual({ below: [], above: [] });
+    });
+    it('rejects what it cannot draw, naming the shape', () => {
+        const error = (s) => {
+            try {
+                shapes([{ x0: 1, x1: 2, y0: 1, y1: 2 }, s]);
+            }
+            catch (e) {
+                return e instanceof UnsupportedFeatureError ? e.attribute : e;
+            }
+        };
+        expect([
+            { type: 'circle' }, { type: 'path', path: 'M0,0' }, { yref: 'y3' }, { xref: 'x domain' }, { xsizemode: 'pixel' }, { label: { text: 'a' } }, { layer: 'between' }, { line: { shape: 'x' } },
+        ].map(error)).toEqual([
+            'layout.shapes[1].type', 'layout.shapes[1].type', 'layout.shapes[1].yref', 'layout.shapes[1].xref', 'layout.shapes[1].xsizemode', 'layout.shapes[1].label', 'layout.shapes[1].layer', 'layout.shapes[1].line.shape',
+        ]);
+    });
+});
+describe('yaxis2', () => {
+    const line = (y, yaxis) => ({ type: 'scatter', mode: 'lines', x: [0, 1], y, yaxis });
+    const right = { overlaying: 'y', side: 'right' };
+    it("shares `yaxis`'s plot area, on its own range and side", () => {
+        const s = scene([line([0, 10]), line([1000, 2000], 'y2')], { yaxis2: { ...right, range: [1000, 2000], dtick: 500 } });
+        expect(s.yaxis2 && { side: s.yaxis2.side, range: s.yaxis2.range, ticks: s.yaxis2.ticks.map(t => [t.text, t.pos, t.label?.anchor]) }).toEqual({
+            side: 'right',
+            range: [1000, 2000],
+            ticks: [['1000', 250, 'start'], ['1500', 150, 'start'], ['2000', 50, 'start']],
+        });
+        expect(s.scatters.map(m => m.line.segments[0].map(p => p[1]))).toEqual([[240, 60], [250, 50]]);
+    });
+    it('is drawn only when something is on it, as is `yaxis`', () => {
+        const drawn = (data, layout = {}) => {
+            const s = scene(data, { yaxis2: right, ...layout });
+            return [s.yaxis.ticks.length > 0, !!s.yaxis2];
+        };
+        const shape = { type: 'line', x0: 0, x1: 1, y0: 1, y1: 1 };
+        expect([
+            drawn([line([0, 1])]),
+            drawn([line([0, 1], 'y2')]),
+            drawn([line([0, 1]), { ...line([0, 1], 'y2'), visible: 'legendonly' }]),
+            drawn([line([0, 1])], { shapes: [{ ...shape, yref: 'y2' }] }),
+            drawn([line([0, 1], 'y2')], { shapes: [shape] }),
+        ]).toEqual([[true, false], [false, true], [true, true], [true, true], [false, true]]);
+    });
+    it('has to overlay `yaxis` when both are used', () => {
+        const error = (data, layout) => {
+            try {
+                scene(data, layout);
+            }
+            catch (e) {
+                return e instanceof UnsupportedFeatureError ? e.attribute : e;
+            }
+        };
+        const both = [line([0, 1]), line([0, 1], 'y2')];
+        expect([error(both, {}), error(both, { yaxis2: { side: 'right' } }), error(both.slice(1), {}), error(both, { yaxis2: { ...right, domain: [0, 0.5] } })])
+            .toEqual(['layout.yaxis2.overlaying', 'layout.yaxis2.overlaying', undefined, 'layout.yaxis2.domain']);
+    });
+});
+describe('annotations', () => {
+    // the plot area spans x 50–450, y 50–250 (`LAYOUT`); text is 6px per char, 13px high
+    const xy = { xaxis: { range: [0, 10] }, yaxis: { range: [0, 5] } };
+    const annotate = (list, layout = xy) => scene([{ mode: 'lines', x: [0, 10], y: [0, 5] }], { ...layout, annotations: list });
+    const boxes = (list, layout) => annotate(list, layout).annotations.map(a => [a.i, a.x, a.y]);
+    it('centers a text box on its point, with defaults', () => {
+        expect(annotate([{ x: 5, y: 2.5, text: 'abcd', showarrow: false, font: { size: 10 } }]).annotations).toEqual([{
+                i: 0,
+                // 24 × 13 text + 2 × (1 border + 1 pad) per side → 28 × 17, around (250, 150)
+                x: 236,
+                y: 142,
+                opacity: 1,
+                bg: { x: 0.5, y: 0.5, width: 27, height: 16, fill: 'rgba(0,0,0,0)', stroke: 'rgba(0,0,0,0)', strokeWidth: 1 },
+                text: { lines: ['abcd'], x: 14, y: 12, anchor: 'middle', font: { size: 10, family: expect.any(String), color: expect.any(String) } },
+                arrow: null,
+                captureEvents: false,
+                hover: null,
+            }]);
+    });
+    it('anchors, shifts, and picks `auto` anchors by thirds of the paper', () => {
+        const at = { text: 'abcd', showarrow: false, x: 5, y: 2.5 };
+        const paper = { text: 'abcd', showarrow: false, xref: 'paper', yref: 'paper' };
+        expect(boxes([
+            { ...at, xanchor: 'left', yanchor: 'bottom' },
+            { ...at, xanchor: 'right', yanchor: 'top' },
+            { ...at, xshift: 6, yshift: 10 },
+            { ...paper, x: 0, y: 0 },
+            { ...paper, x: 1, y: 1 },
+            { ...paper, x: 0, y: 1, xanchor: 'center' },
+        ])).toEqual([[0, 250, 133], [1, 222, 150], [2, 242, 132], [3, 50, 233], [4, 422, 50], [5, 36, 50]]);
+    });
+    it('draws a line from the box edge to the point, short of it by `standoff`', () => {
+        const lines = (a) => annotate([{ x: 5, y: 2.5, text: 'abcd', arrowhead: 0, ...a }]).annotations[0].arrow;
+        const style = { color: 'var(--pltly-line, #444)', width: 2 };
+        expect([
+            lines({ ax: 0, ay: -50 }),
+            lines({ ax: 0, ay: -50, standoff: 4 }),
+            lines({ axref: 'x', ayref: 'y', ax: 5, ay: 5, arrowcolor: 'red', arrowwidth: 1 }),
+            // the point is under the box
+            lines({ ax: 2, ay: 2 }),
+        ]).toEqual([
+            { x1: 250, y1: 108, x2: 250, y2: 150, ...style },
+            { x1: 250, y1: 108, x2: 250, y2: 146, ...style },
+            { x1: 250, y1: 58, x2: 250, y2: 150, color: 'red', width: 1 },
+            null,
+        ]);
+    });
+    it('drops annotations outside the ranges, hidden, or without a position', () => {
+        const at = { text: 'a', showarrow: false };
+        expect(boxes([{ ...at, x: 11, y: 1 }, { ...at, x: 1, y: 1, visible: false }, { ...at, x: 1 }, { ...at, x: 5, y: 2.5 }])).toEqual([[3, 245, 142]]);
+    });
+    it('widens autorange to fit the text, on the axes it refers to', () => {
+        const ranges = (list) => {
+            const s = annotate(list, {});
+            return [s.xaxis.range, s.yaxis.range];
+        };
+        const [x, y] = ranges([]);
+        expect(ranges([{ xref: 'paper', yref: 'paper', x: 2, y: 2, text: 'abcd', showarrow: false }])).toEqual([x, y]);
+        // 28px right of x = 10, with 400px for the axis
+        const [[x0, x1], y2] = ranges([{ x: 10, y: 1, yref: 'paper', text: 'abcd', showarrow: false, xanchor: 'left' }]);
+        expect([x0, x1.toFixed(6), y2]).toEqual([0, (10 * 400 / 372).toFixed(6), y]);
+    });
+    it('`hovertext` adds a label beside the box, and captures events by default', () => {
+        const at = { x: 5, y: 2.5, text: 'abcd', showarrow: false };
+        const { annotations } = annotate([{ ...at, hovertext: 'a<br>bc' }, { ...at, hovertext: 'a', captureevents: false }, { ...at, captureevents: true }]);
+        expect(annotations.map(a => [a.captureEvents, a.hover && { x: a.hover.x, y: a.hover.y, fill: a.hover.fill, lines: a.hover.text.lines, anchor: a.hover.text.anchor }])).toEqual([
+            [true, { x: 263.5, y: 150.5, fill: 'rgb(68, 68, 68)', lines: ['a', 'bc'], anchor: 'start' }],
+            [false, { x: 263.5, y: 150.5, fill: 'rgb(68, 68, 68)', lines: ['a'], anchor: 'start' }],
+            [true, null],
+        ]);
+    });
+    it('rejects what it cannot draw, naming the annotation', () => {
+        const at = { x: 1, y: 1, text: 'a' };
+        const error = (a) => {
+            try {
+                annotate([{ ...at, showarrow: false }, { ...at, ...a }]);
+            }
+            catch (e) {
+                return e instanceof UnsupportedFeatureError ? e.message : e;
+            }
+        };
+        expect([
+            {}, { arrowhead: 2 }, { arrowhead: 2, showarrow: false }, { showarrow: false, textangle: 45 }, { showarrow: false, text: '<i>a</i>' }, { showarrow: false, yref: 'y3' }, { arrowhead: 0, xref: 'paper', axref: 'x' },
+        ].map(error)).toEqual([
+            'layout.annotations[1].arrowhead (default 1; only 0, a plain line, or `showarrow: false`)',
+            'layout.annotations[1].arrowhead (value 2; only 0, a plain line, or `showarrow: false`)',
+            undefined,
+            'layout.annotations[1].textangle',
+            'layout.annotations[1].text (value "<i>a</i>")',
+            'layout.annotations[1].yref (value "y3")',
+            'layout.annotations[1].axref (differs from xref)',
+        ]);
+    });
+});
+describe('bar labels, zorder', () => {
+    it('stacked: only the top bar of each stack labels outside', () => {
+        const s = scene([
+            { type: 'bar', x: [1, 2], y: [5, 5], text: 'a', textposition: 'outside' },
+            { type: 'bar', x: [1, 2], y: [5, null], text: 'b', textposition: 'outside' },
+        ], { barmode: 'stack' });
+        expect(s.bars.map(b => b.texts.map(t => [t.i, t.lines[0], t.position]))).toEqual([
+            [[0, 'a', 'inside'], [1, 'a', 'outside']],
+            [[0, 'b', 'outside']],
+        ]);
+    });
+    it('`cliponaxis: false` on any bar trace hides labels of out-of-range bars on all of them', () => {
+        const labels = (cliponaxis) => scene([
+            { type: 'bar', x: [1, 2, 3], y: [5, 12, 5], text: 'a', textposition: 'outside', cliponaxis },
+            { type: 'bar', x: [1, 2, 3], y: [12, 5, 5], text: 'b', textposition: 'outside' },
+        ], { yaxis: { range: [0, 10] } }).bars.map(b => [b.clipTexts, b.texts.map(t => t.i)]);
+        expect(labels(false)).toEqual([[false, [0, 2]], [true, [1, 2]]]);
+        expect(labels(true)).toEqual([[true, [0, 1, 2]], [true, [0, 1, 2]]]);
+    });
+    it('`marksInOrder`: by `zorder`, then bars before scatters', () => {
+        const s = scene([
+            { x: [1, 2], y: [1, 2] },
+            { type: 'bar', x: [1, 2], y: [1, 2], zorder: 1 },
+            { type: 'bar', x: [1, 2], y: [1, 2] },
+            { x: [1, 2], y: [1, 2], zorder: -1 },
+        ]);
+        expect(marksInOrder(s).map(m => m.trace)).toEqual([3, 2, 0, 1]);
+    });
+});
 describe('unsupported attributes', () => {
     const msg = (fn) => {
         try {
@@ -200,7 +447,7 @@ describe('unsupported attributes', () => {
         }
         return 'no error';
     };
-    const bad = [{ type: 'bar', x: [1], y: [1], textposition: 'outside' }];
+    const bad = [{ type: 'bar', x: [1], y: [1], marker: { pattern: { shape: '/' } } }];
     it('throw, naming the attribute', () => {
         expect([
             msg(() => scene(bad)),
@@ -210,23 +457,23 @@ describe('unsupported attributes', () => {
             msg(() => scene([{ x: [1], y: [1] }], { showlegend: true, legend: { title: { text: 'T' } } })),
             msg(() => scene([{ x: ['a'], y: [1] }], { xaxis: { categoryorder: 'category ascending' } })),
             msg(() => scene([{ x: [1], y: [1] }], { title: { text: 'T', automargin: true } })),
-            msg(() => scene([{ x: [1], y: [1] }], { title: { text: '<b>T</b>' } })),
+            msg(() => scene([{ x: [1], y: [1] }], { title: { text: '<i>T</i>' } })),
         ]).toEqual([
-            'UnsupportedFeatureError: bar.textposition',
+            'UnsupportedFeatureError: bar.marker.pattern',
             'UnsupportedFeatureError: scatter.line.shape',
             'UnsupportedFeatureError: layout.xaxis.type (value "log")',
             'UnsupportedFeatureError: heatmap (trace type)',
             'UnsupportedFeatureError: layout.legend.title',
             'UnsupportedFeatureError: layout.xaxis.categoryorder (value "category ascending")',
             'UnsupportedFeatureError: layout.title.automargin (value true)',
-            'UnsupportedFeatureError: layout.title.text (value "<b>T</b>")',
+            'UnsupportedFeatureError: layout.title.text (value "<i>T</i>")',
         ]);
         expect(() => scene(bad)).toThrow(UnsupportedFeatureError);
     });
     it('warn instead with `strict: false`', () => {
         const warnings = [];
         const s = layoutScene(bad, LAYOUT, { width: 500, height: 300, strict: false, warn: w => warnings.push(w), measureText });
-        expect(warnings).toEqual(['pltly/svg: ignoring unsupported bar.textposition']);
+        expect(warnings).toEqual(['pltly/svg: ignoring unsupported bar.marker.pattern']);
         expect(s.bars[0].rects.length).toBe(1);
     });
 });

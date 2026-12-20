@@ -1,4 +1,5 @@
 import { useCallback, useRef } from 'react';
+import { movedBeyondTap, pointOf } from '../interaction/tap';
 /**
  * Wire native DOM events on Plotly annotation elements.
  *
@@ -9,11 +10,14 @@ import { useCallback, useRef } from 'react';
  *
  * Call `setup()` from `afterRender` (after each Plotly.react). It finds all
  * `g.annotation[data-index]` elements, overrides `pointer-events` to ensure
- * they're clickable, and attaches `mousedown`/`touchstart` (click) and
- * `mouseenter`/`mouseleave` (hover) handlers.
+ * they're clickable, and attaches pointer (click) and `mouseenter`/`mouseleave`
+ * (hover) handlers.
  *
- * Uses `mousedown` instead of `click` because Plotly's drag system creates a
- * `dragcover` overlay on `mousedown` that intercepts subsequent events.
+ * A mouse clicks on `pointerdown` instead of `click` because Plotly's drag
+ * system creates a `dragcover` overlay on `mousedown` that intercepts
+ * subsequent events. A touch clicks when it ends as a tap (not a scroll).
+ * Pointer events, unlike `mousedown` + `touchstart`, fire once per tap: the
+ * browser's emulated mouse events after a touch have no `pointerdown`.
  */
 export function useAnnotationEvents(containerRef, plotDivRef, opts) {
     const cleanupRef = useRef(null);
@@ -61,19 +65,30 @@ export function useAnnotationEvents(containerRef, plotDivRef, opts) {
                 annotation: layoutAnnotations?.[index] ?? {},
                 fullAnnotation: fullAnn ?? {},
             });
-            // Click: use mousedown (fires before Plotly's dragcover is created)
             if (onClickRef.current) {
-                const onMousedown = (e) => {
-                    // Only primary button
-                    if (e instanceof MouseEvent && e.button !== 0)
+                let touchStart = null;
+                const onPointerDown = (e) => {
+                    const { button, isPrimary, pointerType } = e;
+                    touchStart = null;
+                    if (button !== 0 || !isPrimary)
                         return;
-                    onClickRef.current?.(makeEvent());
+                    if (pointerType === 'touch')
+                        touchStart = pointOf(e);
+                    else
+                        onClickRef.current?.(makeEvent());
                 };
-                target.addEventListener('mousedown', onMousedown);
-                target.addEventListener('touchstart', onMousedown, { passive: true });
+                // (a touch the browser takes over to scroll ends in `pointercancel` instead)
+                const onPointerUp = (e) => {
+                    const start = touchStart;
+                    touchStart = null;
+                    if (start && !movedBeyondTap(start, pointOf(e)))
+                        onClickRef.current?.(makeEvent());
+                };
+                target.addEventListener('pointerdown', onPointerDown);
+                target.addEventListener('pointerup', onPointerUp);
                 cleanups.push(() => {
-                    target.removeEventListener('mousedown', onMousedown);
-                    target.removeEventListener('touchstart', onMousedown);
+                    target.removeEventListener('pointerdown', onPointerDown);
+                    target.removeEventListener('pointerup', onPointerUp);
                 });
             }
             // Hover

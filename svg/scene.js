@@ -23,20 +23,25 @@
  * - margins: `plot_api/plot_api.ts#_doPlot`'s draw → push → `doAutoMargin` → redraw sequence
  *   (`layoutPasses`); tick labels / automargin / axis-title nudge in `axisLabels.ts`; `layout.title`
  *   from `plot_api/subroutines.ts#drawMainTitle`.
+ * - `yaxis2`: `plots/plots.ts#linkSubplots` (an overlaying axis has the main one's `domain`),
+ *   `plots/cartesian/index.ts#drawFramework` (paint order), `plots/cartesian/position_defaults.ts`.
  */
 import { barCrossTraceCalc } from './bars';
 import { concatExtremes, findExtremes, getAutoRange } from './autorange';
-import { BACKGROUND, DEFAULT_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color';
-import { validate, UnsupportedFeatureError } from './schema';
+import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color';
+import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError } from './schema';
 import { dashStyle } from './dash';
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName } from './legend';
 import { autoMargins, baseSize, didMarginChange } from './margins';
-import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleScoot } from './axisLabels';
+import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot } from './axisLabels';
 import { defaultMeasureText } from './measure';
-import { computeTicksWithState, dateToMs, msToDate } from './ticks';
+import { splitLines } from './text';
+import { barText, hasBarText } from './barText';
+import { annotationExtremes, layoutAnnotations, resolveAnnotations } from './annotations';
+import { layoutShapes, resolveShapes, shapeExtremes } from './shapes';
+import { computeTicksWithState, dateInputToMs, dateToMs, hoverLabelText, msToDate } from './ticks';
 const { abs, ceil, floor, max, min, round } = Math;
 // plotly: src/constants/alignment.ts
-const LINE_SPACING = 1.3;
 const MID_SHIFT = 0.35;
 const CAP_SHIFT = 0.7;
 /** plotly: src/components/color/attributes.ts `defaults` */
@@ -68,20 +73,22 @@ function d2c(v, type) {
     if (v === null || v === undefined || v === '')
         return undefined;
     if (type === 'date') {
-        if (typeof v === 'number')
-            return isFinite(v) ? v : undefined;
         try {
-            return dateToMs(v);
+            return dateInputToMs(v);
         }
         catch {
             return undefined;
         }
     }
+    if (v instanceof Date)
+        return undefined;
     const n = typeof v === 'number' ? v : Number(v.trim());
     return isFinite(n) ? n : undefined;
 }
 /** plotly: lib/dates.ts#isDateTime (4-digit years only; numbers are tried as strings, as plotly does). */
 function isDateTime(v) {
+    if (v instanceof Date)
+        return isFinite(v.getTime());
     if (typeof v !== 'string' && typeof v !== 'number')
         return false;
     try {
@@ -178,6 +185,9 @@ function registerCategories(data, letter) {
     }
     return { categories, index };
 }
+const AXIS_KEY = { x: 'xaxis', y: 'yaxis', y2: 'yaxis2' };
+/** A value per axis. (`y2`'s goes unused when nothing is on it.) */
+const byAxis = (f) => ({ x: f('x'), y: f('y'), y2: f('y2') });
 /** plotly: set_convert.ts `_l2p` — pixel positions are rounded to 2 decimals. */
 function round2(x) {
     return round(x * 100) / 100;
@@ -190,9 +200,6 @@ function crispRound(lineWidth, dflt) {
         return 1;
     return round(lineWidth);
 }
-function splitLines(text) {
-    return text.split(/<br\s*\/?>/i);
-}
 /** plotly: lib/index.ts#modHalf — angles into (-180, 180]. */
 function modHalf(v, d) {
     return abs(v) > d / 2 ? v - round(v / d) * d : v;
@@ -201,7 +208,8 @@ function modHalf(v, d) {
 function given(v) {
     return v === undefined || v === null ? undefined : v;
 }
-function resolveAxis(letter, input, type, categories, font, bgColor, showGridDflt) {
+function resolveAxis(id, input, type, categories, font, bgColor, showGridDflt) {
+    const letter = id === 'x' ? 'x' : 'y';
     // plotly: axis_defaults.ts — `color` defaults '#444'; font color falls back to layout font unless
     // `color` was changed
     const color = input.color ?? DEFAULT_LINE;
@@ -218,7 +226,7 @@ function resolveAxis(letter, input, type, categories, font, bgColor, showGridDfl
         const c = parseColor(color);
         if (bgColor === null || !c) {
             if (showgrid)
-                throw new UnsupportedFeatureError(`layout.${letter}axis.gridcolor`, 'default grid color needs hex/rgb/hsl `color` and background colors; set `gridcolor` explicitly');
+                throw new UnsupportedFeatureError(`layout.${AXIS_KEY[id]}.gridcolor`, 'default grid color needs hex/rgb/hsl `color` and background colors; set `gridcolor` explicitly');
             gridcolor = '';
         }
         else {
@@ -242,7 +250,9 @@ function resolveAxis(letter, input, type, categories, font, bgColor, showGridDfl
     // plotly: tick_label_defaults.ts — `tickangle` (default 'auto'); `autotickangles` for x only
     const tickangle = typeof input.tickangle === 'number' ? modHalf(input.tickangle, 360) : 'auto';
     return {
+        id,
         letter,
+        side: letter === 'x' ? 'bottom' : input.side === 'right' ? 'right' : 'left',
         input,
         type,
         categories,
@@ -278,11 +288,12 @@ function resolveAxis(letter, input, type, categories, font, bgColor, showGridDfl
                     color: titleIn?.font?.color ?? dfltFontColor,
                     family: titleIn?.font?.family ?? font.family,
                 },
+                standoff: given(titleIn?.standoff),
             }
             : null,
     };
 }
-/** plotly: set_convert.ts#setScale (no domain/overlaying) + `_l2p`. */
+/** plotly: set_convert.ts#setScale + `_l2p`; `offset` and `length` already follow the `domain`. */
 function mapAxis(ax, range, offset, length) {
     const [rl0, rl1] = range;
     const m = ax.letter === 'y' ? length / (rl0 - rl1) : length / (rl1 - rl0);
@@ -307,16 +318,18 @@ export function layoutScene(data, layout, opts) {
     const colorway = layout.colorway ?? DEFAULT_COLORWAY;
     const barmode = layout.barmode ?? 'group';
     // Axis types + category lists (plotly: type_defaults.ts, set_convert.ts, doCalcdata)
-    const xType = layout.xaxis?.type ?? autoType(firstAxisData(data, 'x'));
-    const yType = layout.yaxis?.type ?? autoType(firstAxisData(data, 'y'));
-    const converter = (letter, type) => {
+    const used = usedYAxes(data, layout);
+    const axisIds = used.has('y2') ? ['x', 'y', 'y2'] : ['x', 'y'];
+    const converter = (id) => {
+        const letter = id === 'x' ? 'x' : 'y';
+        const on = id === 'x' ? data : data.filter(t => yAxisIdOf(t) === id);
+        const type = layout[AXIS_KEY[id]]?.type ?? autoType(firstAxisData(on, letter));
         if (type !== 'category')
-            return { conv: v => d2c(v, type), categories: null };
-        const { categories, index } = registerCategories(data, letter);
-        return { conv: v => v === null || v === undefined ? undefined : index.get(String(v)), categories };
+            return { type, conv: v => d2c(v, type), categories: null };
+        const { categories, index } = registerCategories(on, letter);
+        return { type, conv: v => v === null || v === undefined ? undefined : index.get(String(v)), categories };
     };
-    const xc = converter('x', xType);
-    const yc = converter('y', yType);
+    const converters = byAxis(converter);
     // plotly: plots.ts#supplyDataDefaults — default colors skip traces with `visible: false`
     let colorCnt = 0;
     const typeOf = (t) => t.type ?? 'scatter';
@@ -325,9 +338,10 @@ export function layoutScene(data, layout, opts) {
         if (trace.visible !== false)
             colorCnt++;
         const visible = trace.visible === undefined || trace.visible === true;
+        const convs = [converters.x.conv, converters[yAxisIdOf(trace)].conv];
         if (typeOf(trace) === 'bar')
-            return resolveBar(trace, index, visible, dfltColor, xc.conv, yc.conv);
-        return resolveScatter(trace, index, visible, dfltColor, xc.conv, yc.conv);
+            return resolveBar(trace, index, visible, dfltColor, ...convs);
+        return resolveScatter(trace, index, visible, dfltColor, ...convs);
     });
     // Backgrounds (plotly: cartesian/layout_defaults.ts)
     const paperIn = layout.paper_bgcolor;
@@ -360,16 +374,16 @@ export function layoutScene(data, layout, opts) {
     const paperRgba = parseColor(paperIn ?? BACKGROUND);
     const plotRgba = parseColor(plotIn ?? BACKGROUND);
     const bgColor = paperRgba && plotRgba ? toRgbString(combine(plotRgba, paperRgba)) : null;
-    const noGrid = { x: false, y: false };
+    const noGrid = byAxis(() => false);
     for (const t of resolved) {
         if (t.kind === 'bar')
-            noGrid[t.orientation === 'h' ? 'y' : 'x'] = true;
+            noGrid[t.orientation === 'h' ? t.yaxis : 'x'] = true;
     }
-    const xa = resolveAxis('x', layout.xaxis ?? {}, xType, xc.categories, font, bgColor, !noGrid.x);
-    const ya = resolveAxis('y', layout.yaxis ?? {}, yType, yc.categories, font, bgColor, !noGrid.y);
+    const axes = byAxis(id => resolveAxis(id, layout[AXIS_KEY[id]] ?? {}, converters[id].type, converters[id].categories, font, bgColor, !noGrid[id]));
+    const xa = axes.x;
     // Calc: per-trace extremes + bar geometry (data units)
-    const forcing = { x: {}, y: {} };
-    const extremes = { x: [], y: [] };
+    const forcing = byAxis(() => ({}));
+    const extremes = byAxis(() => []);
     const barResults = new Map();
     const traceExtremes = new Map();
     for (const t of resolved) {
@@ -377,17 +391,19 @@ export function layoutScene(data, layout, opts) {
             continue;
         // plotly: scatter/calc.ts#calcAxisExpansion — cancels bars' min-dtick forcing on both axes
         forcing.x.minDtick = 0;
-        forcing.y.minDtick = 0;
+        forcing[t.yaxis].minDtick = 0;
         const ppad = t.hasMarkers ? max(t.markerSize / 1.6, 3) : 0;
         const xPadded = t.hasMarkers;
         traceExtremes.set(t.index, {
             x: findExtremes(t.x, { padded: xPadded, ppad: xPadded ? ppad : 0 }, xa.type),
-            y: findExtremes(t.y, { padded: true, ppad }, ya.type),
+            y: findExtremes(t.y, { padded: true, ppad }, axes[t.yaxis].type),
         });
     }
     const barOpts = { mode: barmode, gap: layout.bargap ?? 0.2, groupgap: layout.bargroupgap ?? 0 };
-    for (const orientation of ['v', 'h']) {
-        const bars = resolved.filter((t) => t.kind === 'bar' && t.visible && t.orientation === orientation);
+    // plotly groups and stacks the bars of each pair of axes on their own
+    for (const [yaxis, orientation] of ['y', 'y2'].flatMap(y => [[y, 'v'], [y, 'h']])) {
+        const bars = resolved.filter((t) => t.kind === 'bar' && t.visible && t.yaxis === yaxis && t.orientation === orientation);
+        const ya = axes[yaxis];
         const [pa, sa] = orientation === 'v' ? [xa, ya] : [ya, xa];
         const inputs = bars.map(t => ({
             orientation,
@@ -396,13 +412,12 @@ export function layoutScene(data, layout, opts) {
             width: t.width,
             offset: t.offset,
         }));
-        const results = barCrossTraceCalc(inputs, barOpts, pa.type, sa.type, forcing[pa.letter]);
+        const results = barCrossTraceCalc(inputs, barOpts, pa.type, sa.type, forcing[pa.id]);
         results.forEach((r, k) => {
             barResults.set(bars[k].index, r);
-            traceExtremes.set(bars[k].index, {
-                [pa.letter]: r.posExtremes,
-                [sa.letter]: r.sizeExtremes,
-            });
+            traceExtremes.set(bars[k].index, orientation === 'v'
+                ? { x: r.posExtremes, y: r.sizeExtremes }
+                : { x: r.sizeExtremes, y: r.posExtremes });
         });
     }
     // plotly: autorange.ts#concatExtremes iterates the axis's traces in data order
@@ -410,51 +425,74 @@ export function layoutScene(data, layout, opts) {
         const e = traceExtremes.get(t.index);
         if (!e)
             continue;
-        if (e.x)
-            extremes.x.push(e.x);
-        if (e.y)
-            extremes.y.push(e.y);
+        extremes.x.push(e.x);
+        extremes[t.yaxis].push(e.y);
     }
-    const hasBarsAlong = { x: resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === 'h'), y: resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === 'v') };
     const measure = opts.measureText ?? defaultMeasureText();
+    const positions = byAxis(id => axisPosition(axes[id]));
+    const shapes = resolveShapes(layout.shapes ?? [], positions, defaultYRef(used), themed('line', SHAPE_LINE));
+    const annotations = resolveAnnotations(layout.annotations ?? [], { toCalc: positions, dfltYRef: defaultYRef(used), font, dfltLineColor: themed('line', DEFAULT_LINE), measure });
+    if (data.length) {
+        for (const id of axisIds) {
+            extremes[id].push(...annotationExtremes(annotations, id, axes[id].type), ...shapeExtremes(shapes, id, axes[id].type));
+        }
+    }
+    // plotly: axes.ts#hasBarsOrFill — over the axis's main subplot (for x, the one with the first y axis)
+    const hasBarsAlong = byAxis(id => resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === (id === 'x' ? 'h' : 'v') && t.yaxis === (id !== 'x' ? id : used.has('y') ? 'y' : 'y2')));
+    const domains = { x: layout.xaxis?.domain ?? [0, 1], y: (used.has('y') && layout.yaxis?.domain) || [0, 1] };
     const passes = layoutPasses({
         margin,
         autoexpand,
         size,
         legend: legendResolved,
-        axes: { x: xa, y: ya },
+        axes: axisIds.map(id => axes[id]),
         measure,
         report,
         drawAxes: (gs, prev) => {
-            const plot = { x: gs.l, y: gs.t, width: gs.w, height: gs.h };
-            const X = mapAxis(xa, resolveRange(xa, extremes.x, plot.width), plot.x, plot.width);
-            const Y = mapAxis(ya, resolveRange(ya, extremes.y, plot.height), plot.y, plot.height);
-            const paper = { width, height };
-            const xAxis = axisScene(X, Y, forcing.x, hasBarsAlong.x, measure, paper, prev.x);
-            const yAxis = axisScene(Y, X, forcing.y, hasBarsAlong.y, measure, paper, prev.y);
-            return { plot, X, Y, xAxis, yAxis };
+            const plot = {
+                x: gs.l + gs.w * domains.x[0],
+                y: gs.t + gs.h * (1 - domains.y[1]),
+                width: gs.w * (domains.x[1] - domains.x[0]),
+                height: gs.h * (domains.y[1] - domains.y[0]),
+            };
+            const mapped = byAxis(id => id === 'x'
+                ? mapAxis(xa, resolveRange(xa, extremes.x, plot.width), plot.x, plot.width)
+                : mapAxis(axes[id], resolveRange(axes[id], extremes[id], plot.height), plot.y, plot.height));
+            const ys = axisIds.filter((id) => id !== 'x' && used.has(id)).map(id => mapped[id]);
+            const results = byAxis(id => axisScene(mapped[id], {
+                counters: id === 'x' ? ys : [mapped.x],
+                edges: id === 'x' ? domains.y : domains.x,
+                forcing: forcing[id],
+                hasBarsAlong: hasBarsAlong[id],
+                measure,
+                paper: { width, height },
+                prev: prev[id],
+                drawn: id === 'x' || used.has(id),
+            }));
+            return { plot, mapped, results };
         },
     });
-    const { plot, X, Y, xAxis, yAxis } = passes.axes;
-    const xaxis = xAxis.scene;
-    const yaxis = yAxis.scene;
+    const { plot, mapped, results } = passes.axes;
+    // plotly: `_hasClipOnAxisFalse` — labels of out-of-range bars are hidden on every bar trace
+    const hideOutside = data.some((t, i) => t.type === 'bar' && resolved[i].visible && t.cliponaxis === false && t.textposition !== 'none');
+    const textArgs = { font, measure, hideOutside };
     const barMarks = [];
     const scatterMarks = [];
     for (const t of resolved) {
         if (!t.visible)
             continue;
         if (t.kind === 'bar')
-            barMarks.push(barMark(t, barResults.get(t.index), X, Y, barOpts));
+            barMarks.push(barMark(t, data[t.index], barResults.get(t.index), mapped.x, mapped[t.yaxis], barOpts, { ...textArgs, xFormat: results.x.tickState, yFormat: results[t.yaxis].tickState }));
         else
-            scatterMarks.push(scatterMark(t, X, Y));
+            scatterMarks.push(scatterMark(t, data[t.index].zorder ?? 0, mapped.x, mapped[t.yaxis]));
     }
     const hover = hoverModel({
         data,
         layout,
         resolved,
         barResults,
-        X: { mapped: X, ...xAxis },
-        Y: { mapped: Y, ...yAxis },
+        axes: byAxis(id => ({ mapped: mapped[id], ...results[id] })),
+        hasY2: used.has('y2'),
         font,
         barmode,
         size: { width, height },
@@ -466,10 +504,13 @@ export function layoutScene(data, layout, opts) {
         plotBg,
         plot,
         font,
-        xaxis,
-        yaxis,
+        xaxis: results.x.scene,
+        yaxis: results.y.scene,
+        yaxis2: used.has('y2') ? results.y2.scene : null,
         bars: barMarks,
         scatters: scatterMarks,
+        shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),
+        annotations: layoutAnnotations(annotations, { axes: mapped, gs: passes.gs, size, hoverlabel: layout.hoverlabel, measure }),
         legend: passes.legend,
         title: mainTitle(layout, font, passes.gs, size),
         hover,
@@ -489,14 +530,15 @@ export function layoutScene(data, layout, opts) {
  */
 function layoutPasses(args) {
     const { margin, autoexpand, size, legend: L, axes, measure, report } = args;
-    const pushes = { legend: null, x: null, y: null };
-    const doAutoMargin = () => autoMargins(margin, size, autoexpand ? [pushes.legend, pushes.x, pushes.y].filter((p) => !!p) : []);
+    let legendPush = null;
+    let axisPushes = [];
+    const doAutoMargin = () => autoMargins(margin, size, autoexpand ? [legendPush, ...axisPushes].filter((p) => !!p) : []);
     // plotly `_pushmarginIds`: the legend (registered when it pushes) and every `automargin` axis
-    const nIds = (L && autoexpand ? 1 : 0) + (axes.x.automargin ? 1 : 0) + (axes.y.automargin ? 1 : 0);
+    const nIds = (L && autoexpand ? 1 : 0) + axes.filter(ax => ax.automargin).length;
     const maxRedraws = 3 * (1 + nIds);
     let gs = baseSize(margin, size);
     let redraws = 0;
-    let prev = { x: { angle: null, redraw: false }, y: { angle: null, redraw: false } };
+    let prev = byAxis(() => ({ angle: null, redraw: false }));
     for (;;) {
         const oldMargins = gs;
         let legend = null;
@@ -505,7 +547,7 @@ function layoutPasses(args) {
                 const r = layoutLegend(L, gs, size, autoexpand, measure, report);
                 legend = r.scene;
                 if (autoexpand)
-                    pushes.legend = r.push;
+                    legendPush = r.push;
             }
             gs = doAutoMargin();
         };
@@ -513,14 +555,12 @@ function layoutPasses(args) {
         if (didMarginChange(oldMargins, gs))
             marginPushers();
         const drawn = args.drawAxes(gs, prev);
-        if (autoexpand) {
-            pushes.x = drawn.xAxis.push;
-            pushes.y = drawn.yAxis.push;
-        }
+        if (autoexpand)
+            axisPushes = axes.map(ax => drawn.results[ax.id].push);
         const gsNew = doAutoMargin();
         if (didMarginChange(gs, gsNew) && ++redraws < maxRedraws) {
             gs = gsNew;
-            prev = { x: { angle: drawn.xAxis.scene.tickAngle, redraw: true }, y: { angle: drawn.yAxis.scene.tickAngle, redraw: true } };
+            prev = byAxis(id => ({ angle: drawn.results[id].scene.tickAngle, redraw: true }));
             continue;
         }
         return { gs, legend, axes: drawn };
@@ -596,6 +636,7 @@ function resolveScatter(t, index, visible, dfltColor, xConv, yConv) {
     return {
         kind: 'scatter',
         index,
+        yaxis: yAxisIdOf(t),
         visible,
         opacity: t.opacity ?? 1,
         dashName: t.line?.dash ?? 'solid',
@@ -621,6 +662,7 @@ function resolveBar(t, index, visible, dfltColor, xConv, yConv) {
     return {
         kind: 'bar',
         index,
+        yaxis: yAxisIdOf(t),
         visible,
         opacity: t.opacity ?? 1,
         orientation,
@@ -634,34 +676,53 @@ function resolveBar(t, index, visible, dfltColor, xConv, yConv) {
         lineWidth: t.marker?.line?.width ?? 0,
     };
 }
+/** plotly `r2l`, over layout positions (ranges, shapes): dates → ms; on category axes, numbers are
+ *  positions and names their category's. `undefined` for what isn't on the axis. */
+function axisPosition(ax) {
+    return v => {
+        if (v === null || v === undefined)
+            return undefined;
+        if (ax.type === 'category' && !isNumeric(v)) {
+            const i = (ax.categories ?? []).indexOf(String(v));
+            return i < 0 ? undefined : i;
+        }
+        return d2c(v, ax.type === 'date' ? 'date' : 'linear');
+    };
+}
 /** Explicit range, or autorange (plotly: autorange.ts#doAutoRange / getAutoRange). */
 function resolveRange(ax, ext, length) {
     const { input, type } = ax;
-    // plotly `r2l`: date strings → ms; category axes: numbers as positions, names → their index
-    const toLin = (v) => type === 'date' && typeof v === 'string'
-        ? dateToMs(v)
-        : type === 'category' && typeof v === 'string' && !isNumeric(v) ? (ax.categories ?? []).indexOf(v) : Number(v);
-    if (input.range && input.autorange !== true)
-        return [toLin(input.range[0]), toLin(input.range[1])];
+    if (input.range && input.autorange !== true) {
+        const [r0, r1] = input.range.map(v => {
+            const n = axisPosition(ax)(v);
+            if (n === undefined && type !== 'category')
+                throw new Error(`pltly/svg: invalid ${ax.id} axis range value ${JSON.stringify(v)}`);
+            return n ?? -1;
+        });
+        return [r0, r1];
+    }
     const rangemode = type === 'linear' ? (input.rangemode ?? 'normal') : 'normal';
     const r = getAutoRange(concatExtremes(ext), length, rangemode);
-    // plotly: set_convert.ts `dfltRange` when nothing contributes extremes
+    // plotly: set_convert.ts `cleanRange`'s defaults when nothing contributes extremes
     if (!r)
-        return type === 'date' ? [dateToMs('2000-01-01'), dateToMs('2001-01-01')] : [-1, 6];
+        return type === 'date' ? [dateToMs('2000-01-01'), dateToMs('2001-01-01')] : ax.letter === 'x' ? [-1, 6] : [-1, 4];
     // plotly stores date ranges as strings (`l2r` → `ms2DateTime`, 0.1 ms precision) and re-parses them
     if (type === 'date')
         return [dateToMs(msToDate(r[0])), dateToMs(msToDate(r[1]))];
     return r;
 }
 /**
- * Ticks, labels, gridlines, zeroline, axis line and title for one axis (bottom x / left y).
+ * Ticks, labels, gridlines, zeroline, axis line and title for one axis (bottom x, left or right y).
  * plotly: axes.ts#drawOne and helpers; subroutines.ts#lsInner for line positions; tick label
  * placement, rotation, overflow, automargin push and title nudge in `axisLabels.ts`.
  */
-function axisScene(A, C, forcing, hasBarsAlong, measure, paper, prev) {
+function axisScene(A, { counters, edges, forcing, hasBarsAlong, measure, paper, prev, drawn }) {
     const ax = A.ax;
+    const C = counters[0];
+    const { side } = ax;
     const isX = ax.letter === 'x';
     const input = ax.input;
+    const tickInput = (v) => v !== undefined && ax.type === 'date' ? dateInputToMs(v) : v;
     const { ticks, state: tickState } = computeTicksWithState({
         type: ax.type,
         length: A.length,
@@ -670,9 +731,9 @@ function axisScene(A, C, forcing, hasBarsAlong, measure, paper, prev) {
         tickmode: input.tickmode,
         nticks: input.nticks,
         dtick: input.dtick,
-        tick0: input.tick0,
+        tick0: tickInput(input.tick0),
         tickformat: input.tickformat,
-        tickvals: input.tickvals,
+        tickvals: input.tickvals?.map(v => tickInput(v)),
         ticktext: input.ticktext,
         exponentformat: input.exponentformat,
         separatethousands: input.separatethousands,
@@ -684,7 +745,7 @@ function axisScene(A, C, forcing, hasBarsAlong, measure, paper, prev) {
     // plotly: subroutines.ts#getLinePosition — `_lw` is the crisp-rounded line width (default 1)
     const lw = crispRound(ax.linewidth, 1);
     const lwHalf = lw / 2;
-    const mainLinePos = isX ? C.offset + C.length + lwHalf : C.offset - lwHalf;
+    const mainLinePos = side === 'left' ? C.offset - lwHalf : C.offset + C.length + lwHalf;
     const fs = ax.tickfont.size;
     // plotly: axes.ts#makeLabelFns (outside labels, no ticklabelposition/standoff)
     const labelsOverTicks = ax.ticks === 'outside';
@@ -697,7 +758,7 @@ function axisScene(A, C, forcing, hasBarsAlong, measure, paper, prev) {
         ? [{ k, value, pos: positions[k], rel: A.l2p(value), lines: splitLines(ticks.labels[k]) }]
         : []);
     const placed = placeTickLabels({
-        letter: ax.letter,
+        side,
         labels: withText,
         font: { family: ax.tickfont.family, size: fs },
         mainLinePos,
@@ -720,9 +781,9 @@ function axisScene(A, C, forcing, hasBarsAlong, measure, paper, prev) {
     let tickMarks = null;
     if (ax.ticks === 'outside') {
         const pad = (ax.linewidth || 1) / 2;
-        const segments = sceneTicks.map(({ pos }) => isX
-            ? { x1: pos, y1: mainLinePos + pad, x2: pos, y2: mainLinePos + pad + ax.ticklen }
-            : { x1: mainLinePos - pad, y1: pos, x2: mainLinePos - pad - ax.ticklen, y2: pos });
+        const sign = side === 'left' ? -1 : 1;
+        const [start, end] = [mainLinePos + sign * pad, mainLinePos + sign * (pad + ax.ticklen)];
+        const segments = sceneTicks.map(({ pos }) => isX ? { x1: pos, y1: start, x2: pos, y2: end } : { x1: start, y1: pos, x2: end, y2: pos });
         tickMarks = { segments, color: ax.tickcolor, width: ax.tickwidth };
     }
     // Zeroline: plotly axes.ts#shouldShowZeroLine
@@ -732,11 +793,12 @@ function axisScene(A, C, forcing, hasBarsAlong, measure, paper, prev) {
     if (showZero && !clipEnds(0) && !hasBarsAlong) {
         // hidden when the counter axis's line sits at the zero end (`anyCounterAxLineAtZero`)
         const zeroPosition = A.offset + (((abs(r0) < abs(r1)) === isX) ? 0 : A.length);
-        const counter = C.ax;
-        if (counter.showline && counter.linewidth) {
+        for (const { ax: counter } of counters) {
+            if (!counter.showline || !counter.linewidth)
+                continue;
             const tolerance = max((counter.linewidth + ax.zerolinewidth) / 2, 1);
             const counterLw = crispRound(counter.linewidth, 1);
-            const counterMainLinePos = counter.letter === 'x' ? A.offset + A.length + counterLw / 2 : A.offset - counterLw / 2;
+            const counterMainLinePos = counter.side === 'left' ? A.offset - counterLw / 2 : A.offset + A.length + counterLw / 2;
             if (abs(counterMainLinePos - zeroPosition) < tolerance)
                 showZero = false;
         }
@@ -763,62 +825,59 @@ function axisScene(A, C, forcing, hasBarsAlong, measure, paper, prev) {
         }
         grid = { segments: gridTicks.map(t => across(t.pos)), color: ax.gridcolor, width: gw };
     }
-    // Axis line: plotly subroutines.ts#lsInner — x lines extend over the y line's width at the corner
+    // Axis line: plotly subroutines.ts#lsInner — x lines extend over the y lines' widths at the corners
     let line = null;
     if (ax.showline) {
-        const counter = C.ax;
-        const counterLw = counter.showline ? crispRound(counter.linewidth, 1) : 0;
+        const counterLw = (at) => {
+            const counter = counters.find(c => c.ax.side === at && c.ax.showline);
+            return counter ? crispRound(counter.ax.linewidth, 1) : 0;
+        };
         line = {
             segment: isX
-                ? { x1: A.offset - counterLw, y1: mainLinePos, x2: A.offset + A.length, y2: mainLinePos }
+                ? { x1: A.offset - counterLw('left'), y1: mainLinePos, x2: A.offset + A.length + counterLw('right'), y2: mainLinePos }
                 : { x1: mainLinePos, y1: A.offset, x2: mainLinePos, y2: A.offset + A.length },
             color: ax.linecolor,
             width: lw,
         };
     }
-    // plotly: axes.ts#getPxPosition — the plot area's bottom (x) / left (y) edge
-    const pxPosition = isX ? C.offset + C.length : C.offset;
-    // Title: plotly axes.ts#drawTitle (no `standoff`), then `Titles.draw`'s nudge away from the labels
+    // plotly: axes.ts#getPxPosition — the plot area's edge on the axis's side
+    const pxPosition = side === 'left' ? C.offset : C.offset + C.length;
+    const llbbox = labelLevelBox(placed.labels, side, mainLinePos, labelStandoff);
+    // Title: plotly axes.ts#drawTitle, then `Titles.draw`'s nudge away from the labels
     let title = null;
     if (ax.title) {
-        const tfs = ax.title.font.size;
-        let titleStandoff = 10 + 1.5 * tfs + (ax.linewidth ? ax.linewidth - 1 : 0);
-        titleStandoff += isX ? tfs * (ax.showticklabels ? 1.5 : 0.5) : tfs * (ax.showticklabels ? 0.5 : 0);
-        const lines = splitLines(ax.title.text);
-        const tx = isX ? A.offset + A.length / 2 : pxPosition - titleStandoff;
-        const ty = isX ? pxPosition + titleStandoff : A.offset + A.length / 2;
+        const { text, font, standoff } = ax.title;
+        const fromEdge = titleOffset(side, { text, fontSize: font.size, standoff }, {
+            depth: abs(llbbox[side] - mainLinePos),
+            linewidth: ax.linewidth,
+            showticklabels: ax.showticklabels,
+        });
+        const lines = splitLines(text);
+        const [middle, outward] = [A.offset + A.length / 2, pxPosition + (side === 'left' ? -fromEdge : fromEdge)];
+        const [tx, ty] = isX ? [middle, outward] : [outward, middle];
         const rotate = isX ? 0 : -90;
-        const box = rotateBox(textBox(lines, tx, ty, 'middle', { family: ax.title.font.family, size: tfs }, measure), rotate ? { angle: rotate, cx: tx, cy: ty } : null);
-        const [dx, dy] = titleScoot(ax.letter, box, placed.labels, paper);
-        title = { text: ax.title.text, lines, x: tx + dx, y: ty + dy, rotate, font: ax.title.font };
+        const box = rotateBox(textBox(lines, tx, ty, 'middle', { family: font.family, size: font.size }, measure), rotate ? { angle: rotate, cx: tx, cy: ty } : null);
+        const [dx, dy] = titleScoot(side, box, placed.labels, paper, standoff === undefined ? 2 : 0);
+        title = { text, lines, x: tx + dx, y: ty + dy, rotate, font };
     }
     // Automargin: plotly axes.ts#drawOne's push (label depth/overhang + `approxTitleDepth`)
     let push = null;
-    if (ax.automargin) {
+    if (ax.automargin && drawn) {
         push = axisMarginPush({
-            letter: ax.letter,
-            llbbox: labelLevelBox(placed.labels, ax.letter, mainLinePos, labelStandoff),
+            side,
+            llbbox,
             pos: pxPosition,
+            edge: side === 'right' ? edges[1] : edges[0],
             offset: A.offset,
             length: A.length,
             outsideTickLen: ax.ticks === 'outside' ? ax.ticklen : 0,
-            title: ax.title ? { text: ax.title.text, fontSize: ax.title.font.size } : null,
+            title: ax.title && { text: ax.title.text, fontSize: ax.title.font.size, standoff: ax.title.standoff },
         });
     }
-    const scene = {
-        letter: ax.letter,
-        type: ax.type,
-        range: A.range,
-        categories: ax.categories,
-        tickAngle: placed.angle,
-        ticks: sceneTicks,
-        font: ax.showticklabels ? ax.tickfont : null,
-        tickMarks,
-        grid,
-        zeroline,
-        line,
-        title,
-    };
+    const base = { id: ax.id, letter: ax.letter, side, type: ax.type, range: A.range, categories: ax.categories, tickAngle: placed.angle };
+    const scene = drawn
+        ? { ...base, ticks: sceneTicks, font: ax.showticklabels ? ax.tickfont : null, tickMarks, grid, zeroline, line, title }
+        : { ...base, ticks: [], font: null, tickMarks: null, grid: null, zeroline: null, line: null, title: null };
     return { scene, tickState, mainLinePosition: mainLinePos, push };
 }
 function tick0Of(forceTick0, type) {
@@ -827,24 +886,36 @@ function tick0Of(forceTick0, type) {
 }
 // ---------------------------------------------------------------------------
 // Marks
+/** The marks in paint order: by `zorder`, within one by axis (`yaxis2`'s on top), then bars before
+ *  scatters. */
+export function marksInOrder(scene) {
+    const onY2 = (m) => Number(m.yaxis === 'y2');
+    return [...scene.bars, ...scene.scatters].sort((a, b) => a.zorder - b.zorder || onY2(a) - onY2(b));
+}
 /**
  * plotly: bar/plot.ts — bars are snapped to whole pixels: `roundWithLine` when translucent or
  * outlined, else `expandToVisible` (thin bars grow to ≥1px). Rounding only applies with zero gaps.
  */
-function barMark(t, calc, X, Y, opts) {
+function barMark(t, input, calc, X, Y, opts, textArgs) {
     const isH = t.orientation === 'h';
     const [P, S] = isH ? [Y, X] : [X, Y];
     const lw = t.lineWidth;
     const rects = [];
+    const texts = [];
+    const labeled = hasBarText(input);
+    const format = (A, state, v) => isNum(v) ? hoverLabelText(state, v, A.ax.input.hoverformat) : '';
+    const inRange = ({ range: [a, b] }, v) => min(a, b) <= v && v <= max(a, b);
     for (const di of calc.bars) {
         const fill = Array.isArray(t.color) ? t.color[di.i] : t.color;
         const p0 = P.l2p(di.p0), p1 = P.l2p(di.p1);
-        const s0 = S.l2p(di.s0), s1 = S.l2p(di.s1);
-        if (![p0, p1, s0, s1].every(isNum))
+        const s0 = S.l2p(di.s0);
+        let s1 = S.l2p(di.s1);
+        if (![p0, p1, s0].every(isNum))
             continue;
-        // empty bars (zero size) are blank unless outlined
-        if (s1 - s0 === 0 && !lw)
-            continue;
+        // missing and zero-size bars are blank (unless outlined, for zeros)
+        const isBlank = !isNum(s1) || (s1 === s0 && !lw);
+        if (isBlank)
+            s1 = s0;
         const roundWithLine = (v) => {
             const offset = round2((lw / 2) % 1);
             return opts.gap === 0 && opts.groupgap === 0 ? round2(round(v) - offset) : v;
@@ -862,6 +933,26 @@ function barMark(t, calc, X, Y, opts) {
         x1 = fixpx(x1, x0, isH);
         y0 = fixpx(y0, y1, !isH);
         y1 = fixpx(y1, y0, !isH);
+        if (labeled && !(textArgs.hideOutside && !(inRange(P, di.center) && inRange(S, di.s1)))) {
+            const text = barText(input, {
+                i: di.i,
+                box: { x0: X.offset + x0, x1: X.offset + x1, y0: Y.offset + y0, y1: Y.offset + y1 },
+                isHorizontal: isH,
+                isBlank,
+                outmost: di.outmost,
+                barColor: fill,
+                labels: () => ({
+                    pos: isH ? format(Y, textArgs.yFormat, di.p) : format(X, textArgs.xFormat, di.p),
+                    size: isH ? format(X, textArgs.xFormat, di.s) : format(Y, textArgs.yFormat, di.s),
+                }),
+                pos: di.p,
+                size: di.s,
+            }, textArgs.font, textArgs.measure);
+            if (text)
+                texts.push(text);
+        }
+        if (isBlank)
+            continue;
         rects.push({
             i: di.i,
             x: X.offset + min(x0, x1),
@@ -871,14 +962,24 @@ function barMark(t, calc, X, Y, opts) {
             fill,
         });
     }
-    return { kind: 'bar', trace: t.index, rects, line: { color: t.lineColor, width: lw }, opacity: t.opacity };
+    return {
+        kind: 'bar',
+        trace: t.index,
+        rects,
+        texts,
+        clipTexts: input.cliponaxis !== false,
+        line: { color: t.lineColor, width: lw },
+        opacity: t.opacity,
+        zorder: input.zorder ?? 0,
+        yaxis: t.yaxis,
+    };
 }
 /**
  * plotly: scatter/line_points.ts — a missing point ends the current segment unless `connectgaps`.
  * (plotly additionally simplifies near-collinear points and clusters same-pixel points; we keep every
  * point, which renders identically within the simplification tolerance.)
  */
-function scatterMark(t, X, Y) {
+function scatterMark(t, zorder, X, Y) {
     const n = min(t.x.length, t.y.length);
     const valid = (i) => isNum(t.x[i]) && isNum(t.y[i]);
     let line = null;
@@ -906,7 +1007,7 @@ function scatterMark(t, X, Y) {
         }
         markers = { points, r: t.markerSize / 2, color: t.markerColor };
     }
-    return { kind: 'scatter', trace: t.index, line, markers, opacity: t.opacity };
+    return { kind: 'scatter', trace: t.index, line, markers, opacity: t.opacity, zorder, yaxis: t.yaxis };
 }
 // ---------------------------------------------------------------------------
 // Hover model (hit-testing and labels run over this; see `hover.ts`, `hoverLabels.ts`)
@@ -964,7 +1065,7 @@ function spikeSettings(input, letter, hovermode, axisColor) {
  * paper_bgcolor)` and border color), `fx/defaults.ts` (traces inherit the layout `hoverlabel`;
  * `namelength` -1 with a `hovertemplate`), `lib/coerce.ts#coerceHoverinfo`.
  */
-function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, size }) {
+function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, barmode, size }) {
     const hovermode = layout.hovermode === undefined ? 'closest' : layout.hovermode;
     const unified = hovermode === 'x unified' || hovermode === 'y unified';
     const paper = layout.paper_bgcolor ?? BACKGROUND;
@@ -986,10 +1087,12 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
         namelength: hl.namelength ?? 15,
         align: hl.align ?? 'auto',
     };
-    const axis = (A) => {
+    const axis = (id) => {
+        const A = axes[id];
         const { ax, offset, length, m, b, range } = A.mapped;
         return {
             letter: ax.letter,
+            side: ax.side,
             type: ax.type,
             offset,
             length,
@@ -1003,9 +1106,9 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
             spikes: spikeSettings(ax.input, ax.letter, hovermode, ax.color),
         };
     };
-    // plotly: bar/cross_trace_calc.ts#collectExtents — per position axis, over every bar trace on it
-    const extentsFor = (orientation) => {
-        const bars = resolved.filter((r) => r.kind === 'bar' && r.visible && r.orientation === orientation);
+    // plotly: bar/cross_trace_calc.ts#collectExtents — over the bar traces of one orientation and pair of axes
+    const extentsFor = (orientation, yaxis) => {
+        const bars = resolved.filter((r) => r.kind === 'bar' && r.visible && r.orientation === orientation && r.yaxis === yaxis);
         let pMin = Infinity;
         let pMax = -Infinity;
         for (const r of bars) {
@@ -1032,9 +1135,11 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
         }
         return { key, map };
     };
-    const extents = { v: extentsFor('v'), h: extentsFor('h') };
+    const extents = { y: { v: extentsFor('v', 'y'), h: extentsFor('h', 'y') }, y2: { v: extentsFor('v', 'y2'), h: extentsFor('h', 'y2') } };
     const traces = [];
-    for (const r of resolved) {
+    // plotly: fx/hover.ts searches (and labels) traces in `zorder` order
+    const zorder = (r) => data[r.index].zorder ?? 0;
+    for (const r of [...resolved].sort((a, b) => zorder(a) - zorder(b))) {
         if (!r.visible)
             continue;
         const t = data[r.index];
@@ -1043,12 +1148,13 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
         const thl = t.hoverlabel ?? {};
         const base = {
             index: r.index,
+            yaxis: r.yaxis,
             name: traceName(t.name, r.index),
             // plotly: coerceHoverinfo — a lone trace's default drops `name`
             hoverinfo: t.hoverinfo ?? (data.length === 1 ? 'x+y+z+text' : 'all'),
             hovertemplate: t.hovertemplate,
             hovertext: t.hovertext,
-            text: t.type === 'bar' ? undefined : t.text,
+            text: t.text,
             customdata: t.customdata,
             hoverlabel: {
                 bgcolor: thl.bgcolor ?? hoverlabel.bgcolor,
@@ -1097,7 +1203,7 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
         }
         else {
             const res = barResults.get(r.index);
-            const ext = extents[r.orientation];
+            const ext = extents[r.yaxis][r.orientation];
             traces.push({
                 ...base,
                 kind: 'bar',
@@ -1120,8 +1226,9 @@ function hoverModel({ data, layout, resolved, barResults, X, Y, font, barmode, s
         hovermode,
         hoverdistance: layout.hoverdistance ?? 20,
         spikedistance: layout.spikedistance ?? -1,
-        xaxis: axis(X),
-        yaxis: axis(Y),
+        xaxis: axis('x'),
+        yaxis: axis('y'),
+        yaxis2: hasY2 ? axis('y2') : null,
         traces,
         hoverlabel,
         bgColor: combineColors(layout.plot_bgcolor ?? BACKGROUND, paper),

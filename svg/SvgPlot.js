@@ -14,14 +14,15 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * relayout.
  */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { layoutScene } from './scene';
-import { applyStyle, fadeTargets, soloVisibility } from '../interaction/fade';
+import { yAxisIdOf } from './schema';
+import { layoutScene, marksInOrder } from './scene';
+import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility } from '../interaction/fade';
 import { useActiveTrace } from '../interaction/useActiveTrace';
 import { useHoverTrace } from '../interaction/useHoverTrace';
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss';
+import { AnnotationLayer } from './AnnotationLayer';
 import { HoverLayer } from './HoverLayer';
-// plotly: src/constants/alignment.ts
-const LINE_SPACING = 1.3;
+import { TextLines } from './TextLines';
 /** plotly: plots/layout_attributes.ts default `height` (used when the container has no height). */
 const DEFAULT_HEIGHT = 450;
 function useContainerSize(enabled) {
@@ -54,9 +55,10 @@ function pinRanges(layout, scene) {
         ...layout,
         xaxis: { ...layout.xaxis, range: scene.xaxis.range, autorange: false },
         yaxis: { ...layout.yaxis, range: scene.yaxis.range, autorange: false },
+        ...(scene.yaxis2 && { yaxis2: { ...layout.yaxis2, range: scene.yaxis2.range, autorange: false } }),
     };
 }
-export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, onScene, onHover, onUnhover, onClick, disableHoverDismiss = false, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, }) {
+export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, fadeInactiveAxis = false, }) {
     const fixedW = width ?? layout.width;
     const fixedH = height ?? layout.height;
     const { ref, size } = useContainerSize(fixedW === undefined || fixedH === undefined);
@@ -76,15 +78,28 @@ export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = t
     const clickEnabled = !disableSoloTrace || !!onActiveTraceChange;
     const fadeEnabled = !(disableLegendHover && disableSoloTrace);
     const boldEnabled = !(disableLegendHover && disableSoloTrace && !onActiveTraceChange && !onHoverTraceChange);
-    useOutsideDismiss(!disableSoloDismiss && !(disableSoloTrace && !onActiveTraceChange), () => { resetSolo(); onResetSolo?.(); });
+    useOutsideDismiss(!disableSoloDismiss && !(disableSoloTrace && !onActiveTraceChange), () => { resetSolo(); onResetSolo?.(); }, 
+    // as on the plotly backend, clicking an annotation isn't a click outside
+    target => !!target.closest('.pltly-annotation'));
     const scene = useMemo(() => {
         if (!w)
             return null;
         const opts = { width: w, height: h, strict, measureText };
-        // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left
+        // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
         const hide = soloMode === 'hide' && !!activeTrace;
         const baseData = hide ? soloVisibility(data, activeTrace) : data;
-        const baseLayout = hide ? { ...layout, yaxis: { ...layout.yaxis, autorange: true, range: undefined } } : layout;
+        let baseLayout = layout;
+        if (hide) {
+            baseLayout = { ...layout, yaxis: { ...layout.yaxis, autorange: true, range: undefined } };
+            const emptied = soloEmptiedYAxes(data, activeTrace);
+            if (emptied.length) {
+                const { yaxis, yaxis2 } = pinRanges(layout, layoutScene(data, layout, opts));
+                if (emptied.includes('y'))
+                    baseLayout.yaxis = yaxis;
+                if (emptied.includes('y2'))
+                    baseLayout.yaxis2 = yaxis2;
+            }
+        }
         const base = layoutScene(baseData, baseLayout, opts);
         if (!fadeEnabled || soloMode === 'hide')
             return base;
@@ -95,6 +110,8 @@ export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = t
     }, [data, layout, w, h, strict, measureText, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle]);
     useEffect(() => { if (scene)
         onScene?.(scene); }, [scene, onScene]);
+    const activeInput = fadeInactiveAxis && activeTrace ? data.find(t => t.name === activeTrace) : undefined;
+    const fadedAxis = activeInput ? (yAxisIdOf(activeInput) === 'y' ? 'y2' : 'y') : null;
     const nameOf = useCallback((i) => data[i]?.name, [data]);
     const legendOpts = useMemo(() => ({
         handlers: {
@@ -107,7 +124,7 @@ export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = t
         },
         fontWeight: (i) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
     }), [hoverEnabled, clickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, data]);
-    return (_jsx("div", { ref: ref, className: className, style: { width: fixedW ?? '100%', ...style }, children: scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, overlay: _jsx(HoverLayer, { scene: scene, data: data, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: onClick, disableDismiss: disableHoverDismiss }) })) }));
+    return (_jsx("div", { ref: ref, className: className, style: { width: fixedW ?? '100%', ...style }, children: scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsx(HoverLayer, { scene: scene, data: data, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: onClick, disableDismiss: disableHoverDismiss }) })) }));
 }
 const crisp = { shapeRendering: 'crispEdges' };
 function SegmentLine({ s, stroke, width, dasharray }) {
@@ -115,30 +132,33 @@ function SegmentLine({ s, stroke, width, dasharray }) {
 }
 function Label({ label, font }) {
     const { x, y, anchor, lines, rotate } = label;
-    return (_jsx("text", { x: x, y: y, textAnchor: anchor, fontSize: font.size, fill: font.color, fontFamily: font.family, transform: rotate ? `rotate(${rotate.angle},${rotate.cx},${rotate.cy})` : undefined, children: lines.length === 1
-            ? lines[0]
-            : lines.map((line, i) => _jsx("tspan", { x: x, y: y, dy: `${i * LINE_SPACING}em`, children: line }, i)) }));
+    return (_jsx("text", { x: x, y: y, textAnchor: anchor, fontSize: font.size, fill: font.color, fontFamily: font.family, transform: rotate ? `rotate(${rotate.angle},${rotate.cx},${rotate.cy})` : undefined, children: _jsx(TextLines, { lines: lines, x: x, y: y }) }));
 }
-function AxisLayer({ axis }) {
+/** The axis `fadeInactiveAxis` dims (the plotly backend's value). */
+const FADED_AXIS_OPACITY = 0.2;
+function AxisLayer({ axis, opacity }) {
     const { tickMarks, line, title } = axis;
-    return (_jsxs("g", { className: `pltly-${axis.letter}axis`, "data-range": axis.range.join(','), children: [line && _jsx(SegmentLine, { s: line.segment, stroke: line.color, width: line.width }), tickMarks && tickMarks.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: tickMarks.color, width: tickMarks.width }, i)), axis.font && axis.ticks.map((t, i) => t.label && _jsx(Label, { label: t.label, font: axis.font }, i)), title && (_jsx("text", { x: title.x, y: title.y, textAnchor: "middle", fontSize: title.font.size, fill: title.font.color, fontFamily: title.font.family, transform: title.rotate ? `rotate(${title.rotate},${title.x},${title.y})` : undefined, children: title.lines.length === 1
-                    ? title.lines[0]
-                    : title.lines.map((l, i) => _jsx("tspan", { x: title.x, y: title.y, dy: `${i * LINE_SPACING}em`, children: l }, i)) }))] }));
+    return (_jsxs("g", { className: `pltly-${axis.id}axis`, "data-range": axis.range.join(','), children: [line && _jsx(SegmentLine, { s: line.segment, stroke: line.color, width: line.width }), _jsxs("g", { className: "pltly-axis-labels", opacity: opacity, children: [tickMarks && tickMarks.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: tickMarks.color, width: tickMarks.width }, i)), axis.font && axis.ticks.map((t, i) => t.label && _jsx(Label, { label: t.label, font: axis.font }, i)), title && (_jsx("text", { className: "pltly-axis-title", x: title.x, y: title.y, textAnchor: "middle", fontSize: title.font.size, fill: title.font.color, fontFamily: title.font.family, transform: title.rotate ? `rotate(${title.rotate},${title.x},${title.y})` : undefined, children: _jsx(TextLines, { lines: title.lines, x: title.x, y: title.y }) }))] })] }));
+}
+function BarLabel({ t }) {
+    const { font, lines, x, y, scale, angle, cx, cy } = t;
+    const transform = [
+        `translate(${x},${y})`,
+        ...(scale === 1 ? [] : [`scale(${scale})`]),
+        ...(angle ? [`rotate(${angle},${cx},${cy})`] : []),
+    ].join(' ');
+    return (_jsx("text", { className: `pltly-bartext pltly-bartext-${t.position}`, textAnchor: "middle", fontSize: font.size, fill: font.color, stroke: "none", fontFamily: font.family, transform: transform, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: lines, x: 0, y: 0 }) }));
 }
 /** `layout.title`: plotly's `<text dy>`; multi-line titles as `<tspan>`s (their `dy` wins on line 1). */
 function MainTitle({ title }) {
     const { x, y, dy, anchor, font, lines } = title;
-    return (_jsx("text", { className: "pltly-title", x: x, y: y, dy: `${dy}em`, textAnchor: anchor, fontSize: font.size, fill: font.color, fontFamily: font.family, style: { whiteSpace: 'pre' }, children: lines.length === 1
-            ? lines[0]
-            : lines.map((l, i) => _jsx("tspan", { x: x, y: y, dy: `${i * LINE_SPACING}em`, children: l }, i)) }));
+    return (_jsx("text", { className: "pltly-title", x: x, y: y, dy: `${dy}em`, textAnchor: anchor, fontSize: font.size, fill: font.color, fontFamily: font.family, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: lines, x: x, y: y }) }));
 }
 function LegendItem({ item, font, opts }) {
     const { line, marker, bar, text, hit } = item;
     const h = opts?.handlers;
     const weight = opts?.fontWeight?.(item.trace);
-    return (_jsxs("g", { className: "pltly-legend-item", "data-trace": item.trace, opacity: item.opacity === 1 ? undefined : item.opacity, onMouseOver: h?.onMouseOver && (() => h.onMouseOver(item.trace)), onMouseOut: h?.onMouseOut && (() => h.onMouseOut(item.trace)), onClick: h?.onClick && (() => h.onClick(item.trace)), onDoubleClick: h?.onDoubleClick && (() => h.onDoubleClick(item.trace)), children: [_jsxs("g", { className: "pltly-legend-symbol", opacity: item.symbolOpacity === 1 ? undefined : item.symbolOpacity, children: [line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined }), bar && _jsx("rect", { x: bar.x, y: bar.y, width: bar.width, height: bar.height, fill: bar.fill, stroke: bar.stroke ?? undefined, strokeWidth: bar.stroke ? bar.strokeWidth : undefined }), marker && _jsx("circle", { cx: marker.x, cy: marker.y, r: marker.r, fill: marker.color })] }), _jsx("text", { x: text.x, y: text.y, textAnchor: "start", fontSize: font.size, fill: font.color, fontFamily: font.family, fontWeight: weight, style: { whiteSpace: 'pre' }, children: text.lines.length === 1
-                    ? text.lines[0]
-                    : text.lines.map((l, i) => _jsx("tspan", { x: text.x, y: text.y, dy: `${i * LINE_SPACING}em`, children: l }, i)) }), _jsx("rect", { className: "pltly-legend-hit", x: hit.x, y: hit.y, width: hit.width, height: hit.height, fill: "transparent", pointerEvents: "all", style: { cursor: 'pointer' } })] }));
+    return (_jsxs("g", { className: "pltly-legend-item", "data-trace": item.trace, opacity: item.opacity === 1 ? undefined : item.opacity, onMouseOver: h?.onMouseOver && (() => h.onMouseOver(item.trace)), onMouseOut: h?.onMouseOut && (() => h.onMouseOut(item.trace)), onClick: h?.onClick && (() => h.onClick(item.trace)), onDoubleClick: h?.onDoubleClick && (() => h.onDoubleClick(item.trace)), children: [_jsxs("g", { className: "pltly-legend-symbol", opacity: item.symbolOpacity === 1 ? undefined : item.symbolOpacity, children: [line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined }), bar && _jsx("rect", { x: bar.x, y: bar.y, width: bar.width, height: bar.height, fill: bar.fill, stroke: bar.stroke ?? undefined, strokeWidth: bar.stroke ? bar.strokeWidth : undefined }), marker && _jsx("circle", { cx: marker.x, cy: marker.y, r: marker.r, fill: marker.color })] }), _jsx("text", { x: text.x, y: text.y, textAnchor: "start", fontSize: font.size, fill: font.color, fontFamily: font.family, fontWeight: weight, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: text.lines, x: text.x, y: text.y }) }), _jsx("rect", { className: "pltly-legend-hit", x: hit.x, y: hit.y, width: hit.width, height: hit.height, fill: "transparent", pointerEvents: "all", style: { cursor: 'pointer' } })] }));
 }
 function LegendLayer({ legend, opts }) {
     const { bg } = legend;
@@ -149,18 +169,34 @@ function LegendLayer({ legend, opts }) {
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render
  * the marks).
  */
-export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, overlay }) {
+export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay }) {
     const clipId = `pltly-clip-${useId().replace(/:/g, '')}`;
-    const { plot, xaxis, yaxis } = scene;
-    const marks = [];
-    for (const bar of scene.bars) {
-        marks.push(_jsx("g", { className: "pltly-bars", "data-trace": bar.trace, opacity: bar.opacity === 1 ? undefined : bar.opacity, stroke: bar.line.width ? bar.line.color : undefined, strokeWidth: bar.line.width || undefined, children: bar.rects.map(r => _jsx("rect", { x: r.x, y: r.y, width: r.width, height: r.height, fill: r.fill }, r.i)) }, `b${bar.trace}`));
-    }
-    for (const sc of scene.scatters) {
+    const { plot } = scene;
+    const axes = [scene.xaxis, scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])];
+    const axisOpacity = (axis) => axis.id === fadedAxis ? FADED_AXIS_OPACITY : undefined;
+    const clip = `url(#${clipId})`;
+    const barNode = (bar) => {
+        // unclipped labels: clip the bars one by one instead of the trace
+        const rectClip = bar.clipTexts ? undefined : clip;
+        const texts = new Map(bar.texts.map(t => [t.i, t]));
+        const drawn = new Set(bar.rects.map(r => r.i));
+        const children = bar.rects.map(r => ({ i: r.i, nodes: [
+                _jsx("rect", { x: r.x, y: r.y, width: r.width, height: r.height, fill: r.fill, clipPath: rectClip }, r.i),
+                texts.has(r.i) && _jsx(BarLabel, { t: texts.get(r.i) }, `t${r.i}`),
+            ] }));
+        for (const t of bar.texts)
+            if (!drawn.has(t.i))
+                children.push({ i: t.i, nodes: [_jsx(BarLabel, { t: t }, `t${t.i}`)] });
+        return (_jsx("g", { className: "pltly-bars", "data-trace": bar.trace, opacity: bar.opacity === 1 ? undefined : bar.opacity, stroke: bar.line.width ? bar.line.color : undefined, strokeWidth: bar.line.width || undefined, clipPath: bar.clipTexts ? clip : undefined, children: children.sort((a, b) => a.i - b.i).flatMap(c => c.nodes) }, `b${bar.trace}`));
+    };
+    const scatterNode = (sc) => {
         const { line, markers } = sc;
-        marks.push(_jsxs("g", { className: "pltly-scatter", "data-trace": sc.trace, opacity: sc.opacity === 1 ? undefined : sc.opacity, children: [line && line.segments.map((seg, i) => (_jsx("polyline", { points: seg.map(([x, y]) => `${x},${y}`).join(' '), fill: "none", stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined, strokeLinejoin: "round" }, i))), markers && markers.points.map(p => _jsx("circle", { cx: p.x, cy: p.y, r: markers.r, fill: markers.color }, p.i))] }, `s${sc.trace}`));
-    }
-    const gridLayer = (axis) => axis.grid && (_jsx("g", { className: `pltly-${axis.letter}grid`, children: axis.grid.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: axis.grid.color, width: axis.grid.width }, i)) }));
-    const zeroLayer = (axis) => axis.zeroline && (_jsx(SegmentLine, { s: axis.zeroline.segment, stroke: axis.zeroline.color, width: axis.zeroline.width }));
-    return (_jsxs("svg", { className: "pltly-svg", width: scene.width, height: scene.height, viewBox: `0 0 ${scene.width} ${scene.height}`, fontFamily: scene.font.family, style: { display: 'block', overflow: 'visible' }, children: [_jsx("defs", { children: _jsx("clipPath", { id: clipId, children: _jsx("rect", { x: plot.x, y: plot.y, width: plot.width, height: plot.height }) }) }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), _jsx("rect", { className: "pltly-plot-bg", x: plot.x, y: plot.y, width: plot.width, height: plot.height, fill: scene.plotBg }), gridLayer(xaxis), gridLayer(yaxis), zeroLayer(xaxis), zeroLayer(yaxis), _jsx("g", { clipPath: `url(#${clipId})`, children: marks }), _jsx(AxisLayer, { axis: xaxis }), _jsx(AxisLayer, { axis: yaxis }), scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), overlay] }));
+        return (_jsxs("g", { className: "pltly-scatter", "data-trace": sc.trace, opacity: sc.opacity === 1 ? undefined : sc.opacity, clipPath: clip, children: [line && line.segments.map((seg, i) => (_jsx("polyline", { points: seg.map(([x, y]) => `${x},${y}`).join(' '), fill: "none", stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined, strokeLinejoin: "round" }, i))), markers && markers.points.map(p => _jsx("circle", { cx: p.x, cy: p.y, r: markers.r, fill: markers.color }, p.i))] }, `s${sc.trace}`));
+    };
+    const marks = marksInOrder(scene).map(m => m.kind === 'bar' ? barNode(m) : scatterNode(m));
+    const gridLayer = (axis) => axis.grid && (_jsx("g", { className: `pltly-${axis.id}grid`, opacity: axisOpacity(axis), children: axis.grid.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: axis.grid.color, width: axis.grid.width }, i)) }, axis.id));
+    const zeroLayer = (axis) => axis.zeroline && (_jsx(SegmentLine, { s: axis.zeroline.segment, stroke: axis.zeroline.color, width: axis.zeroline.width }, axis.id));
+    const shapeClips = new Set([...scene.shapes.below, ...scene.shapes.above].map(s => s.clip));
+    const shapeLayer = (layer) => scene.shapes[layer].length > 0 && (_jsx("g", { className: `pltly-shapes-${layer}`, pointerEvents: "none", children: scene.shapes[layer].map(s => (_jsx("path", { d: s.d, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth, strokeDasharray: s.dasharray || undefined, opacity: s.opacity === 1 ? undefined : s.opacity, clipPath: s.clip === null ? undefined : s.clip === 'xy' ? clip : `url(#${clipId}-${s.clip})` }, s.i))) }));
+    return (_jsxs("svg", { className: "pltly-svg", width: scene.width, height: scene.height, viewBox: `0 0 ${scene.width} ${scene.height}`, fontFamily: scene.font.family, style: { display: 'block', overflow: 'visible' }, children: [_jsxs("defs", { children: [_jsx("clipPath", { id: clipId, children: _jsx("rect", { x: plot.x, y: plot.y, width: plot.width, height: plot.height }) }), shapeClips.has('x') && _jsx("clipPath", { id: `${clipId}-x`, children: _jsx("rect", { x: plot.x, y: 0, width: plot.width, height: scene.height }) }), shapeClips.has('y') && _jsx("clipPath", { id: `${clipId}-y`, children: _jsx("rect", { x: 0, y: plot.y, width: scene.width, height: plot.height }) })] }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), _jsx("rect", { className: "pltly-plot-bg", x: plot.x, y: plot.y, width: plot.width, height: plot.height, fill: scene.plotBg }), shapeLayer('below'), axes.map(gridLayer), axes.map(zeroLayer), _jsx("g", { className: "pltly-marks", children: marks }), axes.map(axis => _jsx(AxisLayer, { axis: axis, opacity: axisOpacity(axis) }, axis.id)), shapeLayer('above'), scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), scene.annotations.length > 0 && _jsx(AnnotationLayer, { annotations: scene.annotations, ...annotationOpts }), overlay] }));
 });

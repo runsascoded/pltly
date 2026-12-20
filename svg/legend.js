@@ -19,13 +19,13 @@
  *   `_doPlot`'s draw/push sequence.
  */
 import { dashStyle } from './dash';
+import { LINE_SPACING, measureLine, splitLines } from './text';
 const { abs, ceil, max, min, round } = Math;
 // plotly: components/legend/constants.ts, attributes.ts, style.ts
 const ITEM_GAP = 5;
 const ITEM_WIDTH = 30;
 const TRACE_GROUP_GAP = 10;
 const TITLE_PAD = 2;
-const LINE_SPACING = 1.3;
 const MAX_LINE_WIDTH = 10;
 const MAX_MARKER_LINE_WIDTH = 5;
 // plotly: constants/alignment.ts
@@ -143,9 +143,6 @@ export function resolveLegend(inputs, legend, opts) {
         groups,
     };
 }
-function splitLines(text) {
-    return text.split(/<br\s*\/?>/i);
-}
 /**
  * Lay the legend out against plot size `gs` (plotly draws it with the margins current at draw time;
  * see `layoutWithLegend`). Throws via `report` when the legend would need a scrollbar.
@@ -164,7 +161,7 @@ export function layoutLegend(L, gs, size, autoexpand, measure, report) {
     // computeTextDimensions
     const rows = L.groups.map(g => g.map(t => {
         const lines = splitLines(t.name);
-        const width = max(0, ...lines.map(l => measure(l, L.font).width));
+        const width = max(0, ...lines.map(l => measureLine(l, L.font, measure).width));
         return { t, lines, width, height: max(lineHeight * lines.length, 16) + 3 };
     }));
     const traceWidth = (r) => {

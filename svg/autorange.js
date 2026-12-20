@@ -48,8 +48,8 @@ export function collapseMax(array, val, pad, opts) {
     collapseArray(array, val, pad, opts, greaterOrEqual);
 }
 /**
- * Extremes of one trace's coordinates on one axis. plotly: autorange.ts#findExtremes, symmetric
- * `ppad` only (no `vpad*`, `ppadplus/minus`, log). `data` is already in linear space (ms for dates);
+ * Extremes of one trace's coordinates on one axis. plotly: autorange.ts#findExtremes (no
+ * `vpad*`, log). `data` is already in linear space (ms for dates);
  * non-finite entries (plotly's `BADNUM`) are skipped.
  */
 export function findExtremes(data, opts, kind) {
@@ -59,9 +59,11 @@ export function findExtremes(data, opts, kind) {
     const tozero = !!opts.tozero && kind === 'linear';
     const ppad = opts.ppad ?? 0;
     const hasArrayOption = Array.isArray(ppad);
-    const ppadAt = hasArrayOption
-        ? (i) => max(Number(ppad[i] || 0), 0)
-        : (() => { const v = max(Number(ppad || 0), 0); return () => v; })();
+    const padAccessor = (pad) => Array.isArray(pad)
+        ? (i) => max(Number(pad[i] || 0), 0)
+        : (() => { const v = max(Number(pad || 0), 0); return () => v; })();
+    const ppadMinAt = padAccessor(opts.ppadMin ?? ppad);
+    const ppadMaxAt = padAccessor(opts.ppadMax ?? ppad);
     let pts = data;
     if (!hasArrayOption) {
         // Only the extreme data points matter when pads are uniform
@@ -82,7 +84,6 @@ export function findExtremes(data, opts, kind) {
         const di = pts[i];
         if (typeof di !== 'number' || !isFinite(di))
             return;
-        const pad = ppadAt(i);
         let dmin = di;
         let dmax = di;
         if (tozero) {
@@ -90,9 +91,9 @@ export function findExtremes(data, opts, kind) {
             dmax = max(0, dmax);
         }
         if (goodNumber(dmin))
-            collapseMin(minArray, dmin, pad, collapseOpts);
+            collapseMin(minArray, dmin, ppadMinAt(i), collapseOpts);
         if (goodNumber(dmax))
-            collapseMax(maxArray, dmax, pad, collapseOpts);
+            collapseMax(maxArray, dmax, ppadMaxAt(i), collapseOpts);
     };
     // plotly visits a few points at each end first (order affects which of two equal points survives)
     const iMax = min(6, len);

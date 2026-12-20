@@ -19,11 +19,14 @@ export interface UseAnnotationEventsOptions {
  *
  * Call `setup()` from `afterRender` (after each Plotly.react). It finds all
  * `g.annotation[data-index]` elements, overrides `pointer-events` to ensure
- * they're clickable, and attaches `mousedown`/`touchstart` (click) and
- * `mouseenter`/`mouseleave` (hover) handlers.
+ * they're clickable, and attaches pointer (click) and `mouseenter`/`mouseleave`
+ * (hover) handlers.
  *
- * Uses `mousedown` instead of `click` because Plotly's drag system creates a
- * `dragcover` overlay on `mousedown` that intercepts subsequent events.
+ * A mouse clicks on `pointerdown` instead of `click` because Plotly's drag
+ * system creates a `dragcover` overlay on `mousedown` that intercepts
+ * subsequent events. A touch clicks when it ends as a tap (not a scroll).
+ * Pointer events, unlike `mousedown` + `touchstart`, fire once per tap: the
+ * browser's emulated mouse events after a touch have no `pointerdown`.
  */
 export declare function useAnnotationEvents(containerRef: React.RefObject<HTMLDivElement>, plotDivRef: React.RefObject<HTMLDivElement>, opts: UseAnnotationEventsOptions): {
     setup: () => void;

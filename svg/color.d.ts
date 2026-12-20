@@ -6,6 +6,8 @@ export interface Rgba {
 }
 /** plotly: src/components/color/attributes.ts */
 export declare const DEFAULT_LINE = "#444";
+/** plotly: components/shapes/defaults.ts sets no default `line.color`, which paints as black. */
+export declare const SHAPE_LINE = "#000";
 export declare const BACKGROUND = "#fff";
 export declare const LIGHT_FRACTION: number;
 export declare function parseColor(c: string): Rgba | null;
@@ -20,3 +22,8 @@ export declare function mix(c1: Rgba, c2: Rgba, amount: number): Rgba;
 export declare function combine(front: Rgba, back?: Rgba): Rgba;
 /** plotly: color/index.ts#opacity — alpha of a color string; unparseable (named) colors count as opaque. */
 export declare function opacity(c: string | undefined): number;
+/** A color string's RGBA; unparseable (named) colors count as black. */
+export declare function rgbOf(c: string): Rgba;
+/** plotly: color/index.ts#contrast (no lighten/darken amounts): white on dark (tinycolor `isDark`:
+ *  perceived brightness < 128), `#444` on light. */
+export declare function contrast(c: string): string;
