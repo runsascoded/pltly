@@ -40,6 +40,32 @@ describe('autoMargins (plotly doAutoMargin)', () => {
   })
 })
 
+describe('a legend taller than `maxheight`', () => {
+  // entries are 19px; with 5px above and below, 12 of them need 238. The plot is 200px high
+  const tall = (legend: Layout['legend']) => {
+    const { plot, legend: l } = scene(Array.from({ length: 12 }, (_, i) => line(`${i}`)), { margin: { l: 50, r: 100, t: 50, b: 50 }, legend })
+    const { y, height, scroll } = l!
+    return { plot: plot.height, y, height, scroll: scroll && { max: scroll.max, clip: [scroll.clip.y, scroll.clip.height], bar: [scroll.bar.y, scroll.bar.height], barMax: scroll.barMax } }
+  }
+  it('scrolls past the plot height, or a share of it, or a px height', () => {
+    expect([tall({}), tall({ maxheight: 0.5 }), tall({ maxheight: 150, borderwidth: 2 })]).toEqual([
+      { plot: 200, y: 50, height: 200, scroll: { max: 38, clip: [50, 200], bar: [54, 200 * 200 / 238], barMax: 192 - 200 * 200 / 238 } },
+      { plot: 200, y: 50, height: 100, scroll: { max: 138, clip: [50, 100], bar: [54, 100 * 100 / 238], barMax: 92 - 100 * 100 / 238 } },
+      { plot: 200, y: 50, height: 150, scroll: { max: 242 - 150, clip: [52, 146], bar: [54, 150 * 150 / 242], barMax: 142 - 150 * 150 / 242 } },
+    ])
+  })
+  it('fits: moves up to stay in the figure; taller than the figure, starts at its top', () => {
+    const fit = (n: number) => {
+      const l = scene(Array.from({ length: n }, (_, i) => line(`${i}`)), { margin: { l: 50, r: 100, t: 50, b: 50 }, legend: { maxheight: 2000 } }).legend!
+      return [l.y, l.height, l.scroll]
+    }
+    expect([fit(12), fit(14), fit(26)]).toEqual([[50, 238, null], [300 - 276, 276, null], [0, 504, null]])
+  })
+  it('at least 30px; half the figure when horizontal', () => {
+    expect([tall({ maxheight: 5 }).height, tall({ orientation: 'h', entrywidth: 400, y: -0.1 }).height]).toEqual([30, 150])
+  })
+})
+
 describe('layoutScene legend', () => {
   const margin = { l: 80, r: 10, t: 100, b: 80 }
 

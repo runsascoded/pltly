@@ -185,6 +185,10 @@ export interface LegendLayout {
   y?: number
   xanchor?: 'auto' | 'left' | 'center' | 'right'
   yanchor?: 'auto' | 'top' | 'middle' | 'bottom'
+  /** Height to scroll past: px, or up to 1 a share of the plot's height (the figure's, if horizontal or
+   *  above / below the plot). Default 1, or 0.5 for the figure's. A px value over the figure's height
+   *  lets the legend run past its bottom. */
+  maxheight?: number
   traceorder?: 'normal' | 'reversed' | 'grouped' | 'reversed+grouped' | 'grouped+reversed'
   tracegroupgap?: number
   entrywidth?: number
@@ -469,7 +473,7 @@ const TITLE_SPEC: SpecNode = {
 }
 
 /** Paper-referenced legends only (`xref`/`yref: 'container'` and titles, `itemwidth`, `itemgap`,
- *  `valign`, `indentation`, `itemsizing`, `maxheight` are not modeled). Click behavior attrs are
+ *  `valign`, `indentation`, `itemsizing` are not modeled). Click behavior attrs are
  *  ignored: legend clicks are pltly's (hover/pin/solo), not plotly's toggle. */
 const LEGEND_SPEC: SpecNode = {
   orientation: ['v', 'h'],
@@ -487,6 +491,7 @@ const LEGEND_SPEC: SpecNode = {
   bgcolor: isString,
   bordercolor: isString,
   borderwidth: isNonNegNumber,
+  maxheight: isNonNegNumber,
   visible: [true],
   itemclick: IGNORED,
   itemdoubleclick: IGNORED,

@@ -798,7 +798,7 @@ function layoutPasses(args: {
     let legend: LegendScene | null = null
     const marginPushers = () => {
       if (L) {
-        const r = layoutLegend(L, gs, size, autoexpand, measure, report)
+        const r = layoutLegend(L, gs, size, autoexpand, measure)
         legend = r.scene
         if (autoexpand) legendPush = r.push
       }

@@ -10,7 +10,7 @@
  * - `components/legend/draw.ts`: `computeTextDimensions` (item height `max(lines·1.3·size, 16) + 3`,
  *   text position), `computeLegendDimensions` (vertical stacking, horizontal rows/wrapping, grouped
  *   columns, `entrywidth`, final `ceil`s, `_maxHeight`), `drawOne` (anchoring, `autoexpand`
- *   constraint, bg rect), `expandMargin`, `setupTraceToggle` rect.
+ *   constraint, bg rect, scrollbar), `expandMargin`, `setupTraceToggle` rect.
  * - `components/legend/style.ts`: symbol geometry (`M5,0h30` line, marker at `(itemwidth +
  *   textgap) / 2`, `M6,6H-6V-6H6Z` bar square) and width/size bounds.
  * - `components/legend/constants.ts` (`itemGap` 5), `attributes.ts` (`itemwidth` 30,
@@ -24,7 +24,7 @@ import { patternScene, type PatternLayout, type PatternScene } from './pattern'
 import type { Layout, LegendLayout, Trace } from './schema'
 import { LINE_SPACING, measureLine, splitLines } from './text'
 
-const { abs, ceil, max, min, round } = Math
+const { abs, ceil, max, min } = Math
 
 /** Text measurement: `width` of `text` (one line) in `font`. (`height` is informational; plotly
  *  sizes legend rows from the font size, not measured height.) Hover labels also need the font's
@@ -37,6 +37,9 @@ const ITEM_GAP = 5
 const ITEM_WIDTH = 30
 const TRACE_GROUP_GAP = 10
 const TITLE_PAD = 2
+const SCROLLBAR_WIDTH = 6
+const SCROLLBAR_MARGIN = 4
+const SCROLLBAR_MIN_HEIGHT = 20
 const MAX_LINE_WIDTH = 10
 const MAX_MARKER_LINE_WIDTH = 5
 // plotly: constants/alignment.ts
@@ -99,6 +102,20 @@ export interface LegendScene {
   bg: { x: number, y: number, width: number, height: number, fill: string, stroke: string, strokeWidth: number }
   font: { family: string, size: number, color: string }
   items: LegendItemScene[]
+  /** When the items don't all fit (`maxheight`). */
+  scroll: LegendScroll | null
+}
+
+interface Rect { x: number, y: number, width: number, height: number }
+
+export interface LegendScroll {
+  /** How far the items scroll, px. */
+  max: number
+  /** The visible part. */
+  clip: Rect
+  /** The scrollbar at the top, and how far it moves. */
+  bar: Rect
+  barMax: number
 }
 
 type XAnchor = 'left' | 'center' | 'right'
@@ -115,6 +132,7 @@ export interface ResolvedLegend {
   bgcolor: string
   bordercolor: string
   borderwidth: number
+  maxheight: number | undefined
   entrywidth: number | undefined
   entrywidthmode: 'pixels' | 'fraction'
   tracegroupgap: number
@@ -231,6 +249,7 @@ export function resolveLegend(
     bgcolor: legend.bgcolor ?? opts.paperBg,
     bordercolor: legend.bordercolor ?? opts.borderDefault,
     borderwidth: legend.borderwidth ?? 0,
+    maxheight: legend.maxheight,
     entrywidth: legend.entrywidth,
     entrywidthmode: legend.entrywidthmode ?? 'pixels',
     tracegroupgap: legend.tracegroupgap ?? TRACE_GROUP_GAP,
@@ -243,9 +262,15 @@ export interface LegendLayoutResult {
   push: MarginPush
 }
 
+/** plotly: lib/index.ts#constrain — with the bounds swapped (a legend bigger than the figure), `v`
+ *  still lands between them. */
+function constrain(v: number, lo: number, hi: number): number {
+  return lo > hi ? max(hi, min(lo, v)) : max(lo, min(hi, v))
+}
+
 /**
  * Lay the legend out against plot size `gs` (plotly draws it with the margins current at draw time;
- * see `layoutWithLegend`). Throws via `report` when the legend would need a scrollbar.
+ * see `layoutWithLegend`).
  */
 export function layoutLegend(
   L: ResolvedLegend,
@@ -253,7 +278,6 @@ export function layoutLegend(
   size: { width: number, height: number },
   autoexpand: boolean,
   measure: MeasureText,
-  report: (attr: string, detail?: string) => void,
 ): LegendLayoutResult {
   const isVertical = L.orientation !== 'h'
   const isFraction = L.entrywidthmode === 'fraction'
@@ -282,7 +306,8 @@ export function layoutLegend(
   const isBelow = L.y < 0 || (L.y === 0 && L.yanchor === 'top')
   const isAbove = L.y > 1 || (L.y === 1 && L.yanchor === 'bottom')
   const useFullLayoutHeight = isBelow || isAbove || !isVertical
-  const maxHeight = max((useFullLayoutHeight ? 0.5 : 1) * (useFullLayoutHeight ? size.height : gs.h), 30)
+  const maxheight = L.maxheight || (useFullLayoutHeight ? 0.5 : 1)
+  const maxHeight = max(maxheight > 1 ? maxheight : maxheight * (useFullLayoutHeight ? size.height : gs.h), 30)
 
   const isLeftOf = L.x < 0 || (L.x === 0 && L.xanchor === 'right')
   const isRightOf = L.x > 1 || (L.x === 1 && L.xanchor === 'left')
@@ -383,15 +408,14 @@ export function layoutLegend(
   }
   width = ceil(max(width, 2 * (bw + TITLE_PAD)))
   height = ceil(max(height, 2 * (bw + itemGap)))
-  if (height > maxHeight) report('layout.legend', `legend needs scrolling (height ${height}px > max ${round(maxHeight)}px)`)
   const effHeight = min(height, maxHeight)
 
   // drawOne: anchoring (paper x/y), optional autoexpand constraint
   let lx = gs.l + gs.w * L.x - FROM_TL[L.xanchor] * width
   let ly = gs.t + gs.h * (1 - L.y) - FROM_TL[L.yanchor] * effHeight
   if (autoexpand) {
-    lx = min(max(lx, 0), size.width - width)
-    ly = min(max(ly, 0), size.height - effHeight)
+    lx = constrain(lx, 0, size.width - width)
+    ly = constrain(ly, 0, size.height - effHeight)
   }
 
   // setupTraceToggle / computeLegendDimensions toggle rects
@@ -427,6 +451,18 @@ export function layoutLegend(
     bg: { x: lx + bw / 2, y: ly + bw / 2, width: width - bw, height: effHeight - bw, fill: L.bgcolor, stroke: L.bordercolor, strokeWidth: bw },
     font: L.font,
     items,
+    scroll: null,
+  }
+  if (height > maxHeight) {
+    // (the scrollbar is drawn past the legend's width, which the margins don't make room for)
+    scene.bg.width = width - bw2 + SCROLLBAR_WIDTH + SCROLLBAR_MARGIN
+    const barHeight = max(SCROLLBAR_MIN_HEIGHT, effHeight * effHeight / height)
+    scene.scroll = {
+      max: height - effHeight,
+      clip: { x: lx + bw, y: ly + bw, width: scene.bg.width, height: effHeight - bw2 },
+      bar: { x: lx + width, y: ly + SCROLLBAR_MARGIN, width: SCROLLBAR_WIDTH, height: barHeight },
+      barMax: effHeight - barHeight - 2 * SCROLLBAR_MARGIN,
+    }
   }
   // expandMargin (paper x and y)
   const push: MarginPush = {

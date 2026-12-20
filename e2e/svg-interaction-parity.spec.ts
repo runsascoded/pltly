@@ -207,6 +207,7 @@ test('plotly build under test', async () => {
 test.describe('mouse', () => {
   for (const fx of FIXTURES) {
     test(`interaction parity (mouse): ${fx.id}`, async ({ page }) => {
+      test.skip(fx.id === 'tall-legend' && plotlyVersion === '3.3.1', "the fork's scrolling legends can't be clicked (see `legend-scroll.spec.ts`)")
       const plotly = await run(page, fx.id, 'plotly', MOUSE)
       const svg = await run(page, fx.id, 'svg', MOUSE)
       expectParity(plotly, svg, fx.id)

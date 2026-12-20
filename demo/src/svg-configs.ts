@@ -50,6 +50,8 @@ const lines3 = (extra: Partial<Trace>[] = [{}, {}, {}], names = ['Alpha', 'Beta'
 const DEMO_LAYOUT: Layout = { width: W, height: 220, margin: { l: 36, r: 16, t: 8, b: 28 }, legend: { orientation: 'h', y: -0.2 } }
 const withLegend = (layout: Layout = {}): Layout => ({ width: W, height: H, margin: MARGIN, ...layout })
 
+const yearLines = (n = 26): Trace[] => range(n, i => ({ type: 'scatter', mode: 'lines', name: `${2001 + i}`, x: x10, y: x10.map(v => v + i) }))
+
 function legendConfigs(): SvgConfig[] {
   return [
     {
@@ -74,6 +76,30 @@ function legendConfigs(): SvgConfig[] {
       name: 'legend horizontal wrapping',
       note: 'too wide for one row: fixed-width slots (widest item), wrapped rows',
       data: range(9, i => ({ type: 'scatter', mode: 'lines', name: `series number ${i + 1}`, x: x10, y: x10.map(v => v + i) } as Trace)),
+      layout: { ...DEMO_LAYOUT, height: 300 },
+    },
+    {
+      name: 'legend scrolls (26 entries)',
+      note: 'taller than the plot: cut off at its height, with a scrollbar (wheel, drag, or swipe)',
+      data: yearLines(),
+      layout: withLegend({ legend: { bordercolor: '#999', borderwidth: 2 } }),
+    },
+    {
+      name: 'legend maxheight, past the bottom (crashes YTD)',
+      note: '`maxheight: 2000`: no scrolling, every entry drawn, below the figure if need be',
+      data: yearLines(),
+      layout: withLegend({ margin: { t: 0, b: 40, l: 35, r: 5 }, legend: { maxheight: 2000, traceorder: 'normal', orientation: 'v', x: 1.02, xanchor: 'left', y: 1, yanchor: 'top' } }),
+    },
+    {
+      name: 'legend maxheight 0.4, from the bottom',
+      note: "a share of the plot's height; `yanchor: 'bottom'`",
+      data: yearLines(),
+      layout: withLegend({ legend: { maxheight: 0.4, y: 0, yanchor: 'bottom' } }),
+    },
+    {
+      name: 'legend horizontal scrolls',
+      note: "below the plot: cut off at half the figure's height, which the bottom margin makes room for",
+      data: yearLines(60),
       layout: { ...DEMO_LAYOUT, height: 300 },
     },
     {

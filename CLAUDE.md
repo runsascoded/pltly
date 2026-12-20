@@ -59,6 +59,8 @@ src/
 │   ├── ticks.ts         # Axis ticks: plotly-parity values/labels via d3-format/d3-time-format
 │   ├── autorange.ts     # Multi-trace autorange (plotly extremes model)
 │   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve)
+│   ├── pattern.ts       # `marker.pattern`: tile geometry and colors
+│   ├── PatternFill.tsx  # Renders patterns, and bar swatches for legend / unified hover
 │   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts
 │   ├── shapes.ts        # `layout.shapes`: lines and rects on axis or paper coordinates
 │   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels
@@ -67,6 +69,7 @@ src/
 │   ├── dash.ts          # line.dash → stroke-dasharray (plotly dashStyle)
 │   ├── schema.ts        # Supported plotly-subset attributes; UnsupportedFeatureError
 │   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port)
+│   ├── LegendLayer.tsx  # Renders the legend; scrolls it when taller than `maxheight`
 │   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes → plot area
 │   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge
 │   ├── text.ts          # `<br>` / `<b>` line runs, text boxes, `%{…}` templates

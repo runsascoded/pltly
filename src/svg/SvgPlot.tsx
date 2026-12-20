@@ -15,7 +15,7 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { yAxisIdOf, type AxisId, type Layout, type Trace } from './schema'
 import { layoutScene, marksInOrder, type AxisScene, type BarMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
-import type { LegendItemScene, LegendScene, MeasureText } from './legend'
+import type { MeasureText } from './legend'
 import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, type StyleFn } from '../interaction/fade'
 import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useHoverTrace } from '../interaction/useHoverTrace'
@@ -23,7 +23,8 @@ import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import type { LegendClickEvent } from '../react/useSoloTrace'
 import { AnnotationLayer, type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer'
 import { HoverLayer, type HoverEvent } from './HoverLayer'
-import { BarSwatch, PatternDef } from './PatternFill'
+import { LegendLayer, type LegendRenderOpts } from './LegendLayer'
+import { PatternDef } from './PatternFill'
 import { TextLines } from './TextLines'
 import type { BarText } from './barText'
 import type { PatternScene } from './pattern'
@@ -315,67 +316,6 @@ function MainTitle({ title }: { title: MainTitleScene }) {
     <text className="pltly-title" x={x} y={y} dy={`${dy}em`} textAnchor={anchor} fontSize={font.size} fill={font.color} fontFamily={font.family} style={{ whiteSpace: 'pre' }}>
       <TextLines lines={lines} x={x} y={y} />
     </text>
-  )
-}
-
-/** Legend item event hooks (interaction lives in `<SvgPlot>`; `SceneSvg` only forwards). */
-export interface LegendItemHandlers {
-  onMouseOver?: (trace: number) => void
-  onMouseOut?: (trace: number) => void
-  onClick?: (trace: number) => void
-  onDoubleClick?: (trace: number) => void
-}
-
-export interface LegendRenderOpts {
-  handlers?: LegendItemHandlers
-  /** Font weight per trace index (e.g. the pinned trace bold). */
-  fontWeight?: (trace: number) => string | number | undefined
-}
-
-function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendScene['font'], opts?: LegendRenderOpts }) {
-  const { line, marker, bar, text, hit } = item
-  const h = opts?.handlers
-  const weight = opts?.fontWeight?.(item.trace)
-  return (
-    <g
-      className="pltly-legend-item"
-      data-trace={item.trace}
-      opacity={item.opacity === 1 ? undefined : item.opacity}
-      onMouseOver={h?.onMouseOver && (() => h.onMouseOver!(item.trace))}
-      onMouseOut={h?.onMouseOut && (() => h.onMouseOut!(item.trace))}
-      onClick={h?.onClick && (() => h.onClick!(item.trace))}
-      onDoubleClick={h?.onDoubleClick && (() => h.onDoubleClick!(item.trace))}
-    >
-      <g className="pltly-legend-symbol" opacity={item.symbolOpacity === 1 ? undefined : item.symbolOpacity}>
-        {line && <line x1={line.x1} y1={line.y} x2={line.x2} y2={line.y} stroke={line.color} strokeWidth={line.width} strokeDasharray={line.dasharray || undefined} />}
-        {bar && <BarSwatch bar={bar} />}
-        {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} opacity={marker.opacity === 1 ? undefined : marker.opacity} />}
-      </g>
-      <text x={text.x} y={text.y} textAnchor="start" fontSize={font.size} fill={font.color} fontFamily={font.family} fontWeight={weight} style={{ whiteSpace: 'pre' }}>
-        <TextLines lines={text.lines} x={text.x} y={text.y} />
-      </text>
-      <rect className="pltly-legend-hit" x={hit.x} y={hit.y} width={hit.width} height={hit.height} fill="transparent" pointerEvents="all" style={{ cursor: 'pointer' }} />
-    </g>
-  )
-}
-
-function LegendLayer({ legend, opts }: { legend: LegendScene, opts?: LegendRenderOpts }) {
-  const { bg } = legend
-  return (
-    <g className="pltly-legend">
-      <rect
-        className="pltly-legend-bg"
-        x={bg.x}
-        y={bg.y}
-        width={bg.width}
-        height={bg.height}
-        fill={bg.fill}
-        stroke={bg.strokeWidth ? bg.stroke : undefined}
-        strokeWidth={bg.strokeWidth || undefined}
-        style={crisp}
-      />
-      {legend.items.map(item => <LegendItem key={item.trace} item={item} font={legend.font} opts={opts} />)}
-    </g>
   )
 }
 

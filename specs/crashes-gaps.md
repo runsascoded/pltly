@@ -28,19 +28,19 @@ crashes is ready to move its charts onto the SVG backend one at a time, starting
 | ~~`onClickAnnotation` / `onHoverAnnotation` / `onUnhoverAnnotation`~~ **done 2026-12-19**. On the plotly backend, a tap used to call `onClickAnnotation` twice, so a toggle closed again at once; also fixed | 2 | Phase 2 |
 | ~~`layout.yaxis2`~~ **done 2026-12-19**: `overlaying: 'y'`, either `side`, every attribute `yaxis` takes, + `trace.yaxis: 'y2'`, `yref: 'y2'` on shapes and annotations, hover and spikes, and `fadeInactiveAxis`. `overlaying` is required: a second axis beside or below the first throws | 2 | Phase 2 |
 | ~~`zorder`~~ **done 2026-12-19** (bar and scatter; painting and hover order) | 2 | Phase 2 |
-| A legend taller than the plot: `legend.maxheight` in px, drawn past the SVG's bottom (crashes' YTD legend, 26 entries, since `c783e0ad7f`; CSS `overflow: visible` on plotly's `.main-svg`); FBM's right legend may still need scrolling | 2 | unscheduled; today `svg/legend.ts` reports "legend needs scrolling" |
+| ~~A legend taller than the plot~~ **done 2026-12-19**: `legend.maxheight` (crashes' `2000` draws all 26 YTD entries, past the bottom; no CSS needed), and otherwise a scrollbar, by wheel, swipe or drag (FBM) | 2 | unscheduled |
 | Unified hover box pinned to a fixed y (crashes rewrites plotly's `.hoverlayer` transform with a `MutationObserver` to do this) | 1 | unscheduled |
-| `bar.marker.pattern` (hatching for projected values) | 1 | not in `plotly-usage-inventory.md` |
-| `scatter.line.shape: 'hvh'` | 1 | slice-1 "not covered" |
+| ~~`bar.marker.pattern`~~ **done 2026-12-19**: all shapes and options, also in legend and unified-hover swatches | 1 | not in `plotly-usage-inventory.md` |
+| ~~`scatter.line.shape: 'hvh'`~~ **done 2026-12-19**, with `'hv'`, `'vh'`, `'vhv'` | 1 | slice-1 "not covered" |
 | ~~`layout.xaxis.domain`, `yaxis.title.standoff`~~ **done 2026-12-19** (`domain` on `yaxis` too, `standoff` on every axis) | 1 each | |
-| `scatter.marker.opacity` | 1 | crashes has a substitute |
+| ~~`scatter.marker.opacity`~~ **done 2026-12-19** (one value per trace) | 1 | crashes has a substitute |
 | ~~`layout.revision`~~ **done 2026-12-19**: in `IGNORED`, like `datarevision` | 1 | trivial |
 
 ## 3. Corrections to `plotly-usage-inventory.md`'s crashes section
 
 Folded into the inventory 2026-12-19.
 
-- crashes uses `barnorm: 'percent'` (CrashPlot's percent mode), contrary to §c. Probably redundant (y is already normalized per period), but not provably: a stack mode that leaves rows out of every trace sums below 100. Support it, or crashes drops it when CrashPlot flips.
+- crashes uses `barnorm: 'percent'` (CrashPlot's percent mode), contrary to §c. Probably redundant (y is already normalized per period), but not provably: a stack mode that leaves rows out of every trace sums below 100. **Supported since 2026-12-19.**
 - Missing: `marker.pattern` (FatalitiesPerYear projected bars); FatalitiesPerYear's By-Month mode (date `M3`/`M6`/`M12`) and its Pop line on `yaxis2` in both modes; YTD's trailing-365 default mode, `hovermode: 'x'` + `hoverdistance: -1`, `hoverinfo: 'none'` + `useCustomHover`; Homicides' `xaxis.domain`, `title.standoff` and inline active-trace text/width/`zorder`; CrashPlot's `layout.revision` and annotation events; `<b>` in hovertemplates (4 charts).
 - New consumers since: Harmonization has a second chart (three-way stacked bars), and `/njdot/portal` has two (`line.shape: 'hvh'`, a legend above the plot).
 - `fadeInactiveAxis` in Homicides is a no-op (no native legend, no active trace passed); crashes will drop it.

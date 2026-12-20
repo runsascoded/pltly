@@ -130,6 +130,8 @@ export interface LegendC {
   box: Box
   bg: Box & { fill: string, stroke: string | null, strokeWidth: number }
   items: LegendItemC[]
+  /** With a scrollbar: where it is, and the visible part of the items. */
+  scroll: { bar: Box, clip: Box } | null
 }
 
 /** A `layout.shapes` path, with its clip rect. */
@@ -315,6 +317,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
         bar: i.bar && { x: i.bar.x, y: i.bar.y, width: i.bar.width, height: i.bar.height, ...fillC(i.bar), stroke: i.bar.stroke ? normColor(i.bar.stroke) : null, strokeWidth: i.bar.strokeWidth },
         hit: i.hit,
       })),
+      scroll: scene.legend.scroll && { bar: scene.legend.scroll.bar, clip: scene.legend.scroll.clip },
     },
   }
 }
@@ -755,6 +758,14 @@ const attr = (el: Element | null, name: string) => px(el?.getAttribute(name))
  *  text + symbol attributes, `rect.legendtoggle` / `rect.bg`, and `_fullLayout.legend._width` /
  *  `_effHeight` for the box. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+function legendScroll(gd: any, lg: Element, [x, y]: Pt): LegendC['scroll'] {
+  const box = (r: Element): Box => ({ x: x + attr(r, 'x'), y: y + attr(r, 'y'), width: attr(r, 'width'), height: attr(r, 'height') })
+  const bar = box(lg.querySelector('rect.scrollbar')!)
+  if (!bar.height) return null
+  return { bar, clip: box((gd as Element).querySelector(`[id="legend${gd._fullLayout._uid}"] > rect`)!) }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function legendFromPlotly(gd: any): LegendC | null {
   const root: Element = gd
   const lg = root.querySelector('.infolayer g.legend')
@@ -820,5 +831,6 @@ export function legendFromPlotly(gd: any): LegendC | null {
       strokeWidth: bgW,
     },
     items,
+    scroll: legendScroll(gd, lg, [lx, ly]),
   }
 }

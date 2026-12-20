@@ -88,6 +88,12 @@ const FIXTURE_LIST: InteractFixture[] = [
     props: { data: dualAxisData, layout: dualAxisLayout, activeStyle: (t: { type?: string }) => t.type === 'scatter' ? { marker: { size: 40 } } : {} },
   },
   { id: 'dual-axis-hide', title: "Second y axis: `soloMode: 'hide'`", note: 'each axis autoranges over what is left on it', props: { data: dualAxisData, layout: dualAxisLayout, soloMode: 'hide' } },
+  {
+    id: 'tall-legend',
+    title: 'A legend taller than the plot',
+    note: 'scrolls by wheel, swipe, or its scrollbar; entries keep hovering and pinning. At either end, the page scrolls',
+    props: { data: Array.from({ length: 26 }, (_, i) => ({ type: 'scatter', mode: 'lines', name: `${2001 + i}`, x: [1, 2, 3], y: [i, i + 3, i + 1] })), layout: { ...baseLayout, legend: {} } },
+  },
   ...(['pct', 'count'] as const).map(view => ({
     id: `hhvs-${view}`,
     title: `household-vehicles Explorer, view \`${view}\``,

@@ -255,7 +255,7 @@ Sizes: `scene.ts` ~640 code lines (of 815), `schema.ts` ~230, `SvgPlot.tsx` ~150
   - The trace's `opacity` fades its legend symbol, as plotly's `g.layers` does. Traces gained `opacity` generally, applied to marks and legend.
   - **Legend automargin**: the legend's push feeds ports of `autoMargin`/`doAutoMargin`, following `_doPlot`'s `marginPushers` → `marginPushersAgain` two-pass sequence (the legend keeps the position of its last draw; the plot area comes from the last `doAutoMargin`).
   - Text width comes from an injected `measureText(text, font)` ([`measure.ts`]): canvas `measureText` with plotly's font stack in the browser, and a deterministic stub in vitest (`layoutScene` stays pure).
-  - A legend that would need a scrollbar reports `UnsupportedFeatureError: layout.legend`.
+  - A legend too tall for the plot scrolls (added later; see [part 6](#crashes-features-part-6-tall-legends)).
 - **`<SvgPlot>` interaction**: the same interaction props as `<Plot>` (`disableLegendHover`/`disableSoloTrace`/`disableSoloDismiss`, `soloMode`, `traceNames`, controlled `soloTrace`, `externalActiveTrace`, `onActiveTraceChange`/`onHoverTraceChange`, `onResetSolo`, `fadeOpacity`, `activeStyle`/`inactiveStyle`, `boldWeight`), with the same enable-flag logic.
   - Styling is **declarative**: `fadeTargets` overrides are merged into the data before `layoutScene`, so each state change is one render and one paint.
   - Axis ranges are pinned to the unstyled scene's, as `applyFadeSolo` pins them (before the restyle, since `51e014e`).
@@ -653,6 +653,29 @@ From [crashes-gaps.md](./crashes-gaps.md): the attributes blocking the most cras
   - With `soloMode: 'hide'`, soloing a `y2` trace left `yaxis` empty, and pltly's forced autorange gave it plotly's default `[-1, 4]`. An axis that solo empties now keeps its range, on both backends (`soloEmptiedYAxes`).
 - **Not covered**: `visible: false` on an axis, `anchor: 'free'` / `position`, `matches`, `tickmode: 'sync'`, more than two y axes. `themedLayout` doesn't color `yaxis2` on either backend, so in the dark theme its gridlines are plotly's light default unless the layout sets `gridcolor` or `showgrid: false`.
 
+## crashes features, part 5: hatching, steps, marker opacity, `barnorm`
+
+- **`bar.marker.pattern`** ([`pattern.ts`], from plotly's `drawing#pattern` and `coercePattern`; drawn by [`PatternFill.tsx`]): all seven shapes, `size`, `solidity`, `fillmode`, `fgcolor`, `bgcolor`, `fgopacity`, each per bar too (except `fillmode` and `fgopacity`). Legend and unified-hover swatches are hatched as well. Bars with the same pattern share one `<pattern>` element.
+- **plotly rule worth knowing**: when `marker.color` is an array, it wins over `fgcolor` / `bgcolor`.
+- **`scatter.line.shape`**: `'hv'`, `'vh'`, `'hvh'`, `'vhv'` (not `'spline'`). Hover still goes to the points.
+- **`scatter.marker.opacity`**: one value per trace. In the legend it's at least 0.2, as in plotly.
+- **`layout.barnorm`**: `'percent'` / `'fraction'`, for every `barmode` but `'overlay'`. Hover shows the shares. As in plotly, `%{y}` in a bar's `texttemplate` is still the raw value.
+- **Parity**: 11 scene and 5 hover fixtures, none with accepted differences on the fork.
+- **Not covered**: `marker.opacity` arrays and per-bar opacity, `marker.cornerradius`, `pattern.path`, `line.smoothing`, `line.simplify` (points are never dropped).
+
+## crashes features, part 6: tall legends
+
+- **`legend.maxheight`**: px, or up to 1 a share of the plot's height (the figure's, for a horizontal legend or one above / below the plot). A value over the figure's height, like crashes' `2000`, shows every entry, running past the figure's bottom. The `<svg>` has `overflow: visible`, so no CSS is needed for that.
+- **Scrolling** ([`LegendLayer.tsx`]): an entry list taller than that is cut off and gets plotly's scrollbar. It scrolls by wheel, swipe, or dragging the bar. A swipe doesn't click, so it neither pins nor dismisses.
+- **Differs from plotly**: entries follow the wheel and finger 1:1 (plotly scales the distance by the scrollbar's travel, so long legends move slowly). At either end, a new wheel or swipe scrolls the page.
+- **Parity**: 4 scene fixtures at rest. [`legend-scroll.spec.ts`] checks on both backends that the last entries can be reached by wheel and by dragging the bar, and on SVG the swipes and the hand-over to the page.
+- **Fork bug found on the way**: in the plotly fork (3.3.1), clicking an entry of a scrolling legend does nothing: no `plotly_legendclick`, so no pin on `<Plot>`'s plotly backend. `legend/draw.ts`'s `scrollBoxTouchDrag` is meant for touch, but d3-drag 3 also takes over mouse gestures and swallows their `mouseup`. Stock 2.35.3 is fine. The fix belongs in the fork: `.filter(event => event.type === 'touchstart')` on that drag.
+- **Not covered**: keeping the scroll position when the entries change by more than fits, and scrolling on keyboard focus.
+
+[`pattern.ts`]: ../src/svg/pattern.ts
+[`PatternFill.tsx`]: ../src/svg/PatternFill.tsx
+[`LegendLayer.tsx`]: ../src/svg/LegendLayer.tsx
+[`legend-scroll.spec.ts`]: ../e2e/legend-scroll.spec.ts
 [`annotations.ts`]: ../src/svg/annotations.ts
 [`AnnotationLayer.tsx`]: ../src/svg/AnnotationLayer.tsx
 [`annotation-events.spec.ts`]: ../e2e/annotation-events.spec.ts
