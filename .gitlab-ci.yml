@@ -46,5 +46,6 @@ build_dist:
     # ancestors, which GitLab's default depth (20) hides after a larger push
     GIT_DEPTH: "0"
   rules:
+    # only once `ci` and `e2e` pass, so consumers never pin a dist whose tests failed
     - if: '$CI_COMMIT_BRANCH == "main"'
-      when: always
+      when: on_success
