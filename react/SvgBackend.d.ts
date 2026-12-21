@@ -5,4 +5,4 @@ export declare const SVG_UNSUPPORTED_PROPS: readonly ["highlight", "brush", "onB
 export declare function checkSvgProps(props: PlotProps, provider?: {
     legendLetterSpacing?: number | 'auto';
 }): void;
-export declare function SvgBackendPlot(props: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function SvgBackend(props: PlotProps): import("react/jsx-runtime").JSX.Element;

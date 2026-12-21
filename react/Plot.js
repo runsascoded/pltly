@@ -7,7 +7,6 @@ import { useMatchMedia } from './useMatchMedia.js';
 import { useLegendHover } from './useLegendHover.js';
 import { useActiveTrace } from '../interaction/useActiveTrace.js';
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
-import { SvgBackendPlot } from './SvgBackendPlot.js';
 import { mergePlotLayouts } from './mergePlotLayouts.js';
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss.js';
 import { useUnifiedHoverY } from './useUnifiedHoverY.js';
@@ -73,7 +72,13 @@ export { mergePlotLayouts };
  * `<Plot>`: dispatches on `backend` (split here so neither backend's hooks are conditional).
  */
 export function Plot(props) {
-    return props.backend === 'svg' ? _jsx(SvgBackendPlot, { ...props }) : _jsx(PlotlyPlot, { ...props });
+    const { backend: Backend = 'plotly' } = props;
+    if (Backend === 'plotly')
+        return _jsx(PlotlyPlot, { ...props });
+    if (typeof Backend === 'string') {
+        throw new Error(`<Plot backend="${Backend}">: pass the backend component, e.g. \`backend={SvgBackend}\` from 'pltly/react/svg'`);
+    }
+    return _jsx(Backend, { ...props });
 }
 /**
  * Plotly `<Plot>` component that wires together:

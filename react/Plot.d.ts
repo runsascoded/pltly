@@ -1,16 +1,19 @@
 import React from 'react';
-import type { CSSProperties } from 'react';
+import type { ComponentType, CSSProperties } from 'react';
 import type { Data, Layout, Config, PlotRelayoutEvent } from 'plotly.js';
 import { mergePlotLayouts } from './mergePlotLayouts.js';
 import type { UsePlotlyBrushOptions, BrushSelection } from './usePlotlyBrush.js';
 import type { UseTraceHighlightReturn } from './useTraceHighlight.js';
 import type { UseCustomHoverReturn } from './useCustomHover.js';
 import { type StyleFn, type StyleOverride } from '../interaction/fade.js';
+/** A `<Plot>` renderer other than plotly: gets all of `<Plot>`'s props. */
+export type PlotBackend = ComponentType<PlotProps>;
 export interface PlotProps {
-    /** Renderer: `'plotly'` (default) or `'svg'` (`pltly/svg`'s `<SvgPlot>`, experimental; see
-     *  specs/svg-backend.md). Props the SVG backend doesn't support yet throw
-     *  `UnsupportedFeatureError` naming the prop. */
-    backend?: 'plotly' | 'svg';
+    /** Renderer: `'plotly'` (default), or a component taking these props, e.g. `SvgBackend` from
+     *  `pltly/react/svg` (`pltly/svg`'s `<SvgPlot>`, experimental; see specs/svg-backend.md), which throws
+     *  `UnsupportedFeatureError` naming any prop it doesn't support yet. Passed in rather than named, so
+     *  apps that only use plotly don't bundle the SVG backend. */
+    backend?: 'plotly' | PlotBackend;
     /** SVG backend only: `false` downgrades unsupported `data`/`layout` attributes from throwing
      *  `UnsupportedFeatureError` to warnings. Default `true`. */
     strict?: boolean;

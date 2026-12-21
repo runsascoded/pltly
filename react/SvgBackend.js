@@ -1,6 +1,8 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 /**
- * `<Plot backend="svg">`: the migration path in specs/svg-backend.md ("API / migration posture").
+ * `<SvgBackend>`: the migration path in specs/svg-backend.md ("API / migration posture"), from
+ * `pltly/react/svg`. Pass it to `<Plot backend={SvgBackend}>` to move one chart, or render it directly
+ * (same props) where nothing needs plotly. `<Plot>` doesn't import it, so plotly apps don't bundle it.
  * Takes `<Plot>`'s props, applies the same theme → mobile-safe → user layout layering, and renders
  * `<SvgPlot>` with the legend interaction props. Props the SVG backend doesn't support yet throw
  * `UnsupportedFeatureError` naming the prop, so each chart's migration surfaces its own gaps.
@@ -43,21 +45,21 @@ const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', '
 export function checkSvgProps(props, provider = {}) {
     for (const k of SVG_UNSUPPORTED_PROPS) {
         if (props[k] !== undefined)
-            throw new UnsupportedFeatureError(`<Plot backend="svg"> ${k}`);
+            throw new UnsupportedFeatureError(`<SvgBackend> ${k}`);
     }
     const letterSpacing = props.legendLetterSpacing ?? provider.legendLetterSpacing;
     if (typeof letterSpacing === 'number' && letterSpacing !== 0) {
-        throw new UnsupportedFeatureError('<Plot backend="svg"> legendLetterSpacing');
+        throw new UnsupportedFeatureError('<SvgBackend> legendLetterSpacing');
     }
     for (const [k, v] of Object.entries(props.config ?? {})) {
         if (v === undefined || IGNORED_CONFIG.has(k))
             continue;
         if (k === 'scrollZoom' && v === false)
             continue;
-        throw new UnsupportedFeatureError(`<Plot backend="svg"> config.${k}`);
+        throw new UnsupportedFeatureError(`<SvgBackend> config.${k}`);
     }
 }
-export function SvgBackendPlot(props) {
+export function SvgBackend(props) {
     const providerConfig = usePlotlyConfig();
     checkSvgProps(props, providerConfig);
     const { data, layout: userLayout, style, strict, disableMobileFix = false, disableTheme = false, legendRow, boldWeight, customHover, } = props;

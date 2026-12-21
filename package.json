@@ -1,6 +1,6 @@
 {
   "name": "pltly",
-  "version": "0.1.0-dist.7b4a3fb",
+  "version": "0.1.0-dist.f28521e",
   "description": "Plotly.js toolkit — mobile support, themes, legend interactions, label placement, aggregation",
   "type": "module",
   "main": "./index.js",
@@ -17,6 +17,10 @@
     "./react": {
       "import": "./react/index.js",
       "types": "./react/index.d.ts"
+    },
+    "./react/svg": {
+      "import": "./react/svg.js",
+      "types": "./react/svg.d.ts"
     },
     "./plotly": {
       "import": "./plotly/index.js",
