@@ -11,7 +11,7 @@ import {
 import { HOUR_LABELS, hourTicks, legendBelow, seriesTraces, yearTicks, type PlotSeries } from 'pltly/plotly'
 import { LabelIcon, Plot, PlotlyProvider, SeriesIcon, usePlotAreaWidth } from 'pltly/react'
 
-type Backend = 'plotly' | 'svg'
+import { BACKENDS, type Backend } from './backends'
 type XKind = 'years' | 'hours'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -63,7 +63,7 @@ function Panel({ backend, view, onFit }: { backend: Backend, view: View, onFit: 
     <div className="panel">
       <p className="tag">{backend}: plot area <output data-width={backend}>{plotWidth}</output>px</p>
       <div ref={ref} data-plot={backend} style={{ width }}>
-        <Plot backend={backend} soloMode={view.legend === 'solo' ? 'hide' : 'fade'} fadeOpacity={FADE_OPACITY} data={traces} layout={layout} style={{ height: margin.t + plotHeight + marginB }} />
+        <Plot backend={BACKENDS[backend]} soloMode={view.legend === 'solo' ? 'hide' : 'fade'} fadeOpacity={FADE_OPACITY} data={traces} layout={layout} style={{ height: margin.t + plotHeight + marginB }} />
       </div>
     </div>
   )

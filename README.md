@@ -327,7 +327,17 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 
 ### `pltly/svg`
 
-The SVG backend (experimental): `<Plot backend="svg">`, or `SvgPlot` on its own, draws bar and line charts from the same `data` and `layout`, without plotly. It also draws them where there's no browser, e.g. a link preview in a Worker:
+The SVG backend (experimental) draws bar and line charts from the same `data` and `layout`, without plotly. Move a chart onto it by passing it to `<Plot>`, or render it directly where nothing needs plotly:
+
+```tsx
+import { Plot } from 'pltly/react'
+import { SvgBackend } from 'pltly/react/svg'
+
+<Plot backend={SvgBackend} data={data} layout={layout} />
+<SvgBackend data={data} layout={layout} />  // same props, without `<Plot>`'s plotly path
+```
+
+`pltly/react` doesn't import it, so apps that only use plotly don't bundle it. `SvgPlot` (from `pltly/svg`) is the renderer underneath, without `<Plot>`'s theme and mobile layers. The SVG backend also draws charts where there's no browser, e.g. a link preview in a Worker:
 
 ```ts
 import { fontMeasureText, layoutScene } from 'pltly/svg'

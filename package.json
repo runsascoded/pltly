@@ -18,6 +18,10 @@
       "import": "./dist/react/index.js",
       "types": "./dist/react/index.d.ts"
     },
+    "./react/svg": {
+      "import": "./dist/react/svg.js",
+      "types": "./dist/react/svg.d.ts"
+    },
     "./plotly": {
       "import": "./dist/plotly/index.js",
       "types": "./dist/plotly/index.d.ts"

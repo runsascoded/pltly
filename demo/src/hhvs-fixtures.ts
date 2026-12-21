@@ -1,5 +1,5 @@
 // household-vehicles' chart (`~/c/hccs/household-vehicles/www/src/components/Explorer.tsx`), the
-// first real consumer to migrate to `<Plot backend="svg">`: the traces and layout it builds for each
+// first real consumer to migrate to the SVG backend: the traces and layout it builds for each
 // of its three views, over realistic data (the top 30 NJ municipalities by car-free share / per-capita
 // vehicles, with long and short names). Used by the scene, hover and interaction parity harnesses.
 import type { PlotProps } from 'pltly/react'

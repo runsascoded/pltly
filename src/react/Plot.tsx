@@ -1,5 +1,5 @@
 import React, { useMemo, useEffect, useRef, useCallback } from 'react'
-import type { CSSProperties } from 'react'
+import type { ComponentType, CSSProperties } from 'react'
 import type { Data, Layout, Config, PlotRelayoutEvent } from 'plotly.js'
 import { useContainerWidth } from './useContainerWidth'
 import { usePlotlyAutosize } from './usePlotlyAutosize'
@@ -8,7 +8,6 @@ import { useMatchMedia } from './useMatchMedia'
 import { useLegendHover } from './useLegendHover'
 import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
-import { SvgBackendPlot } from './SvgBackendPlot'
 import { mergePlotLayouts } from './mergePlotLayouts'
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss'
 import { useUnifiedHoverY } from './useUnifiedHoverY'
@@ -73,11 +72,15 @@ function writeDotPath(obj: any, path: string, value: any): void {
   else cur[last] = value
 }
 
+/** A `<Plot>` renderer other than plotly: gets all of `<Plot>`'s props. */
+export type PlotBackend = ComponentType<PlotProps>
+
 export interface PlotProps {
-  /** Renderer: `'plotly'` (default) or `'svg'` (`pltly/svg`'s `<SvgPlot>`, experimental; see
-   *  specs/svg-backend.md). Props the SVG backend doesn't support yet throw
-   *  `UnsupportedFeatureError` naming the prop. */
-  backend?: 'plotly' | 'svg'
+  /** Renderer: `'plotly'` (default), or a component taking these props, e.g. `SvgBackend` from
+   *  `pltly/react/svg` (`pltly/svg`'s `<SvgPlot>`, experimental; see specs/svg-backend.md), which throws
+   *  `UnsupportedFeatureError` naming any prop it doesn't support yet. Passed in rather than named, so
+   *  apps that only use plotly don't bundle the SVG backend. */
+  backend?: 'plotly' | PlotBackend
   /** SVG backend only: `false` downgrades unsupported `data`/`layout` attributes from throwing
    *  `UnsupportedFeatureError` to warnings. Default `true`. */
   strict?: boolean
@@ -214,7 +217,12 @@ export { mergePlotLayouts }
  * `<Plot>`: dispatches on `backend` (split here so neither backend's hooks are conditional).
  */
 export function Plot(props: PlotProps) {
-  return props.backend === 'svg' ? <SvgBackendPlot {...props} /> : <PlotlyPlot {...props} />
+  const { backend: Backend = 'plotly' } = props
+  if (Backend === 'plotly') return <PlotlyPlot {...props} />
+  if (typeof Backend === 'string') {
+    throw new Error(`<Plot backend="${Backend}">: pass the backend component, e.g. \`backend={SvgBackend}\` from 'pltly/react/svg'`)
+  }
+  return <Backend {...props} />
 }
 
 /**

@@ -11,6 +11,7 @@
     "resolveJsonModule": true,
     "noEmit": true,
     "paths": {
+      "pltly/react/svg": ["../src/react/svg.ts"],
       "pltly/react": ["../src/react/index.ts"],
       "pltly/plotly": ["../src/plotly/index.ts"],
       "pltly/core": ["../src/core/index.ts"],

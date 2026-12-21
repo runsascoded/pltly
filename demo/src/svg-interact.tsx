@@ -1,5 +1,5 @@
 // Backend interaction parity: the same `<Plot>` props rendered by the plotly backend and by
-// `<Plot backend="svg">`. With `?fixture=<id>&backend=<plotly|svg>` only that plot renders (what
+// `<Plot backend={SvgBackend}>`. With `?fixture=<id>&backend=<plotly|svg>` only that plot renders (what
 // `e2e/svg-interaction-parity.spec.ts` drives); otherwise every fixture renders side by side for
 // hovering/clicking by hand. Exposes `window.interactState(id, backend)` and
 // `window.interactLogs` (`onActiveTraceChange` calls per `<id>:<backend>`) and
@@ -10,7 +10,7 @@ import { Plot, PlotlyProvider } from 'pltly/react'
 import { FIXTURES, type InteractFixture } from './interact-fixtures'
 import { normColor } from './svg-compare'
 
-type Backend = 'plotly' | 'svg'
+import { BACKENDS, type Backend } from './backends'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const loadPlotly = () => import('plotly-under-test' as string).then((m: any) => m.default ?? m)
@@ -157,9 +157,9 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
   }, [fx, key])
   return (
     <div className="panel">
-      <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend="svg"'}</div>
+      <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
-        <Plot {...fx.props} backend={backend} onActiveTraceChange={onActiveTraceChange} {...annotationHandlers} />
+        <Plot {...fx.props} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} {...annotationHandlers} />
       </div>
       {annotationHandlers && <div className="log">annotations: {annotationLog.join(' → ')}</div>}
       <div className="log">onActiveTraceChange: {log.map(v => v ?? 'null').join(' → ')}</div>
@@ -177,7 +177,7 @@ function App() {
   const backends: Backend[] = onlyBackend ? [onlyBackend] : ['plotly', 'svg']
   return (
     <PlotlyProvider loader={loadPlotly}>
-      <h1>pltly: plotly backend vs <code>backend="svg"</code>, legend interactions</h1>
+      <h1>pltly: plotly backend vs <code>{'backend={SvgBackend}'}</code>, legend interactions</h1>
       <p className="intro">
         Each case renders the same <code>&lt;Plot&gt;</code> props twice. Hover, click (pin), click elsewhere (dismiss) on
         either side; the <code>onActiveTraceChange</code> log and the trace styling should match. Parity is asserted by

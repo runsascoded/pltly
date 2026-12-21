@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { checkSvgProps } from './SvgBackendPlot'
+import { checkSvgProps } from './SvgBackend'
 import type { PlotProps } from './Plot'
 
 const msg = (props: Partial<PlotProps>, provider = {}) => {
@@ -7,7 +7,7 @@ const msg = (props: Partial<PlotProps>, provider = {}) => {
   return 'ok'
 }
 
-describe('checkSvgProps (<Plot backend="svg">)', () => {
+describe('checkSvgProps', () => {
   it('throws UnsupportedFeatureError naming unsupported props', () => {
     expect([
       msg({ brush: true }),
@@ -17,12 +17,12 @@ describe('checkSvgProps (<Plot backend="svg">)', () => {
       msg({ config: { scrollZoom: true } }),
       msg({ config: { editable: true } }),
     ]).toEqual([
-      'UnsupportedFeatureError: <Plot backend="svg"> brush',
-      'UnsupportedFeatureError: <Plot backend="svg"> linkedTraces',
-      'UnsupportedFeatureError: <Plot backend="svg"> onRelayout',
-      'UnsupportedFeatureError: <Plot backend="svg"> legendLetterSpacing',
-      'UnsupportedFeatureError: <Plot backend="svg"> config.scrollZoom',
-      'UnsupportedFeatureError: <Plot backend="svg"> config.editable',
+      'UnsupportedFeatureError: <SvgBackend> brush',
+      'UnsupportedFeatureError: <SvgBackend> linkedTraces',
+      'UnsupportedFeatureError: <SvgBackend> onRelayout',
+      'UnsupportedFeatureError: <SvgBackend> legendLetterSpacing',
+      'UnsupportedFeatureError: <SvgBackend> config.scrollZoom',
+      'UnsupportedFeatureError: <SvgBackend> config.editable',
     ])
   })
 

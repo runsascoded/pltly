@@ -1,5 +1,5 @@
 // `useCustomHover` on both backends: the same data and hook, rendered by the plotly backend and by
-// `<Plot backend="svg">`, wired either through `<Plot customHover>` (hbt) or by hand through
+// `<Plot backend={SvgBackend}>`, wired either through `<Plot customHover>` (hbt) or by hand through
 // `onHover` / `onUnhover` (crashes' `YtdDeathsPlot`). `?fixture=<id>&backend=<plotly|svg>&wiring=<prop|events>`
 // renders one plot (what `e2e/custom-hover.spec.ts` drives); otherwise all of them, for hovering by
 // hand. `window.customHover[<id>:<backend>:<wiring>]` is the hook's latest state.
@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { Plot, PlotlyProvider, useCustomHover } from 'pltly/react'
 import { CUSTOM_HOVER_FIXTURES, type CustomHoverFixture } from './custom-hover-configs'
 
-type Backend = 'plotly' | 'svg'
+import { BACKENDS, type Backend } from './backends'
 type Wiring = 'prop' | 'events'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -46,11 +46,11 @@ function Panel({ fx, backend, wiring }: { fx: CustomHoverFixture, backend: Backe
       <div className="tag">{backend} · {wiring}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: 600, position: 'relative' }}>
         {wiring === 'prop'
-          ? <Plot data={fx.data} layout={fx.layout} backend={backend} customHover={hover} />
+          ? <Plot data={fx.data} layout={fx.layout} backend={BACKENDS[backend]} customHover={hover} />
           : <Plot
               data={fx.data.map(t => ({ ...t, hoverinfo: 'none' }) as typeof t)}
               layout={{ ...fx.layout, hovermode: 'x' }}
-              backend={backend}
+              backend={BACKENDS[backend]}
               onHover={hover.handleHover}
               onUnhover={hover.handleUnhover}
             />}

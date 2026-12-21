@@ -22,7 +22,9 @@ src/
 │   ├── fmt.ts           # fmtNum, fmtPct (short labels)
 │   └── index.ts
 ├── react/             # React hooks and components
-│   ├── Plot.tsx         # Composed <Plot> with all features wired together
+│   ├── Plot.tsx         # Composed <Plot> with all features wired together; `backend` takes another renderer
+│   ├── SvgBackend.tsx   # <SvgBackend>: <Plot>'s props on the SVG renderer (`pltly/react/svg`, not in `pltly/react`)
+│   ├── svg.ts           # `pltly/react/svg` entry
 │   ├── useAggregation.ts
 │   ├── useMultiSeriesAggregation.ts
 │   ├── AggregationControl.tsx
@@ -107,7 +109,9 @@ import { buildTraces } from 'pltly/plotly'
 import { autoMobileLayout } from 'pltly/mobile'
 import { SvgPlot, computeTicks } from 'pltly/svg'
 import { fadeTargets, useOutsideDismiss } from 'pltly/interaction'
-// <Plot backend="svg" …> renders <SvgPlot> from <Plot>'s props
+import { SvgBackend } from 'pltly/react/svg'
+// <Plot backend={SvgBackend} …> renders <SvgPlot> from <Plot>'s props. `pltly/react` never imports
+// `svg/` (nor `pltly/react/svg` the plotly <Plot>): `pnpm check-dist` checks both
 ```
 
 ## Commands
@@ -115,7 +119,7 @@ import { fadeTargets, useOutsideDismiss } from 'pltly/interaction'
 ```bash
 pnpm install
 pnpm build
-pnpm check-dist  # after a build: every entry point loads in plain Node, and no tests were built
+pnpm check-dist  # after a build: every entry point loads in plain Node, no tests were built, and no entry imports the other backend
 pnpm typecheck   # tests too (the build leaves them out)
 scripts/test-fonts.py <dir with Inter-{400,600}.ttf>  # rebuild `src/svg/fixtures`
 pnpm test

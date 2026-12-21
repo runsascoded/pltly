@@ -26,7 +26,7 @@ Controlled-component pattern: `xDomain` (and optionally `yDomain`) as a **contro
 
 ### API / migration posture
 
-The renderer accepts the **plotly-subset schema the apps already produce** (the inventory's punch list *is* the schema): `data: Trace[]` + `layout` subset + pltly props, exposed as the same `<Plot>` with a `backend: 'plotly' | 'svg'` prop (or `<SvgPlot>` alias). Rationale: consumers migrate per-chart by flipping a prop, diffing pixels, and deleting workarounds — no codemod, no big-bang. A cleaner native API can grow later behind the same renderer; don't block migration on API design. Unsupported-in-svg features throw loudly (dev) rather than silently no-op, so each chart's migration surfaces its own gaps.
+The renderer accepts the **plotly-subset schema the apps already produce** (the inventory's punch list *is* the schema): `data: Trace[]` + `layout` subset + pltly props, exposed as the same `<Plot>` with a `backend` prop: `'plotly'`, or `SvgBackend` from `pltly/react/svg` (the component itself, so plotly apps don't bundle it; [lazy-svg-backend.md](./done/lazy-svg-backend.md)), which also renders on its own with `<Plot>`'s props. Rationale: consumers migrate per-chart by flipping a prop, diffing pixels, and deleting workarounds — no codemod, no big-bang. A cleaner native API can grow later behind the same renderer; don't block migration on API design. Unsupported-in-svg features throw loudly (dev) rather than silently no-op, so each chart's migration surfaces its own gaps.
 
 ### Reuse posture: borrow the math, write only the React
 
@@ -261,7 +261,7 @@ Sizes: `scene.ts` ~640 code lines (of 815), `schema.ts` ~230, `SvgPlot.tsx` ~150
   - Axis ranges are pinned to the unstyled scene's, as `applyFadeSolo` pins them (before the restyle, since `51e014e`).
   - `'hide'`: `soloVisibility` plus the y-autorange override the plotly path uses.
   - Legend items take mouseover/mouseout/click/dblclick. Touch taps arrive as the same synthesized mouse events, exactly as on plotly's legend. The pinned entry is bold.
-- **`<Plot backend="svg">`**: `Plot` dispatches at the top (`SvgBackendPlot` / `PlotlyPlot`), so neither path's hooks are conditional. The SVG path uses the same theme → mobile-safe → user layering (`mergePlotLayouts`, now shared) and the provider `boldWeight`.
+- **`<Plot backend="svg">`** (since 2026-12-20 `<Plot backend={SvgBackend}>`): `Plot` dispatches at the top (`SvgBackend` / `PlotlyPlot`), so neither path's hooks are conditional. The SVG path uses the same theme → mobile-safe → user layering (`mergePlotLayouts`, now shared) and the provider `boldWeight`.
   - Unsupported props throw `UnsupportedFeatureError: <Plot backend="svg"> <prop>`: `brush`/`onBrushChange`, `linkedTraces`, annotation events, `onRelayout`, `onDoubleClick`, `onHover`/`onUnhover`, `onTraceReorder`, `onLegendClick`/`onLegendDoubleClick`, `highlight`, `onInitialized`/`onUpdate`/`onAfterPlot`, `fadeInactiveAxis`, non-zero `legendLetterSpacing`, and `config` keys other than no-ops.
   - The default plotly path is unchanged (all pre-existing e2e green).
 - **Review pages**: `demo/svg.html` (scene parity, now 56 cases incl. 20 legend) and `demo/svg-interact.html` (10 fixtures, both backends side by side, with a live `onActiveTraceChange` log). The demo's fixture data moved to `demo/src/fixtures.ts`.

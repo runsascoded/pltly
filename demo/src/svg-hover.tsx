@@ -1,5 +1,5 @@
 // Backend hover parity: the same `<Plot>` props rendered by the plotly backend and by
-// `<Plot backend="svg">`. With `?fixture=<id>&backend=<plotly|svg>` only that plot renders (what
+// `<Plot backend={SvgBackend}>`. With `?fixture=<id>&backend=<plotly|svg>` only that plot renders (what
 // `e2e/svg-hover-parity.spec.ts` drives); otherwise every fixture renders side by side for hovering
 // by hand. Exposes `window.hoverSnapshot(id, backend)`, `window.hoverTargets(id)` (plotly side) and
 // `window.hoverLogs` (`onHover` / `onUnhover` calls per `<id>:<backend>`).
@@ -10,7 +10,7 @@ import { HOVER_FIXTURES, type HoverFixture } from './hover-configs'
 import { hoverFromPlotly, hoverFromSvg, type HoverC } from './hover-compare'
 import type { Pt } from './svg-compare'
 
-type Backend = 'plotly' | 'svg'
+import { BACKENDS, type Backend } from './backends'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const loadPlotly = () => import('plotly-under-test' as string).then((m: any) => m.default ?? m)
@@ -101,9 +101,9 @@ function Panel({ fx, backend }: { fx: HoverFixture, backend: Backend }) {
   }, [key])
   return (
     <div className="panel">
-      <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend="svg"'}</div>
+      <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
-        <Plot {...fx.props} backend={backend} onHover={onHover} onUnhover={onUnhover} />
+        <Plot {...fx.props} backend={BACKENDS[backend]} onHover={onHover} onUnhover={onUnhover} />
       </div>
       <div className="log">onHover: {last || '—'}</div>
     </div>
@@ -120,7 +120,7 @@ function App() {
   const backends: Backend[] = onlyBackend ? [onlyBackend] : ['plotly', 'svg']
   return (
     <PlotlyProvider loader={loadPlotly}>
-      <h1>pltly: plotly backend vs <code>backend="svg"</code>, hover labels + spikes</h1>
+      <h1>pltly: plotly backend vs <code>{'backend={SvgBackend}'}</code>, hover labels + spikes</h1>
       <p className="intro">
         Each case renders the same <code>&lt;Plot&gt;</code> props twice; hover either side and compare the labels,
         unified boxes and spikes. Parity is asserted by <code>e2e/svg-hover-parity.spec.ts</code>. Comparing against

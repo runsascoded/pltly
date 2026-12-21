@@ -20,6 +20,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      'pltly/react/svg': path.resolve(__dirname, '../src/react/svg.ts'),
       'pltly/react': path.resolve(__dirname, '../src/react/index.ts'),
       'pltly/plotly': path.resolve(__dirname, '../src/plotly/index.ts'),
       'pltly/core': path.resolve(__dirname, '../src/core/index.ts'),
