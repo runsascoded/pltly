@@ -46,10 +46,24 @@ async function state(page: Page, b: Backend): Promise<State> {
 
 const IDLE: State = { legend: ['A', 'B', 'C'], bold: [], reorders: [], selection: '', overlays: 0, opacities: ['1'] }
 
-/** Center of a legend item's click target, in viewport coordinates. */
+/** Wait until the page stops growing: the demo's plots render one by one, and on a slow machine (CI) the ones above
+ *  a card can push it down after it's been scrolled into view, so mouse input at measured coordinates misses. */
+async function settleLayout(page: Page) {
+  let [prev, same] = [-1, 0]
+  while (same < 3) {
+    const h = await page.evaluate(() => document.documentElement.scrollHeight)
+    same = h === prev ? same + 1 : 0
+    prev = h
+    await page.waitForTimeout(100)
+  }
+}
+
+/** Center of a legend item's click target, in viewport coordinates (scrolled into view). */
 async function itemCenter(page: Page, b: Backend, name: string): Promise<{ x: number; y: number }> {
   const { item, hit } = BACKENDS[b]
-  const box = await card(page, b).locator(item, { hasText: new RegExp(`^${name}$`) }).locator(hit).boundingBox()
+  const target = card(page, b).locator(item, { hasText: new RegExp(`^${name}$`) }).locator(hit)
+  await target.scrollIntoViewIfNeeded()
+  const box = await target.boundingBox()
   return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 }
 }
 
@@ -73,6 +87,7 @@ for (const b of ['plotly', 'svg'] as const) test.describe(b, () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
     await page.waitForSelector(`[data-plot="${BACKENDS[b].id}"] ${BACKENDS[b].item}`)
+    await settleLayout(page)
     await card(page, b).scrollIntoViewIfNeeded()
   })
 
