@@ -55,6 +55,36 @@ export function labelModes(mode: PlotMode, value: ValueMode, pctOf: PctOf = 'tot
   return value === 'pct' && pctOf === 'total' ? ['in', 'off'] : ['in', 'out', 'off']
 }
 
+/** Why a plot can't draw a label mode: lines have none, every stack is 100% (no total to show above), or its bars are too
+ *  narrow for them (`seriesTraces`' `unfit`). */
+export type LabelOff = 'lines' | 'total' | 'narrow'
+
+/** A label toggle's option: `off` says why it's disabled, if it is. */
+export interface LabelOption { mode: LabelMode, off?: LabelOff }
+
+/** Label modes in a toggle's order. */
+export const LABEL_MODES: readonly LabelMode[] = ['off', 'in', 'out']
+
+/**
+ * A label toggle's options: always all three, in `LABEL_MODES` order, each the plot can't draw saying why. A toggle
+ * should disable those (with a tooltip from `off`) rather than drop them, so its width doesn't change with the plot's
+ * mode or value. `unfit`: the modes that don't fit at this size (`seriesTraces`' `unfit`; it returns these options too,
+ * as `labelOptions`).
+ */
+export function labelOptions(mode: PlotMode, value: ValueMode, pctOf: PctOf = 'total', unfit: readonly LabelMode[] = []): LabelOption[] {
+  const offered = labelModes(mode, value, pctOf)
+  const off = (m: LabelMode): LabelOff | undefined =>
+    m === 'off' ? undefined
+      : mode === 'lines' ? 'lines'
+        : !offered.includes(m) ? 'total'
+          : unfit.includes(m) ? 'narrow'
+            : undefined
+  return LABEL_MODES.map(m => {
+    const why = off(m)
+    return why ? { mode: m, off: why } : { mode: m }
+  })
+}
+
 /** The requested labels if the plot offers them, else its default; `'off'` if it offers none. */
 export const resolveLabels = (requested: LabelMode | null, allowed: readonly LabelMode[]): LabelMode =>
   allowed.length ? resolve(requested, allowed) : 'off'

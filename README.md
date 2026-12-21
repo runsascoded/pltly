@@ -156,9 +156,9 @@ const layout = {
 </div>
 ```
 
-Labels get the most readable fit their bars allow. Inside a bar: across it, else turned 90°. Above bars: across, else turned, else only on the bars where a label clears the other bars and labels, tallest first. When none of the labels you ask for fit, you get the plot's next option that does: `seriesTraces` also returns the `labels` it drew, and the `unfit` options, to disable their buttons.
+Labels get the most readable fit their bars allow. Inside a bar: across it, else turned 90°. Above bars: across, else turned, else only on the bars where a label clears the other bars and labels, tallest first. When none of the labels you ask for fit, you get the plot's next option that does: `seriesTraces` also returns the `labels` it drew, and `labelOptions` for a label toggle: all three modes, each the plot can't draw saying why (`'lines'`, `'total'` when every stack is 100%, `'narrow'` when its bars are too narrow). Disable those buttons, with a tooltip saying why, rather than dropping them, so the toggle row keeps its width as the plot's mode or value changes.
 
-For controls, `pltly/core` has the options each plot mode offers (`resolveMode`, `labelModes`, `resolveLabels`) and one-letter URL codecs for them (`modeParam`, `valueParam`, `labelParam`, `legendModeParam`, which fit [use-prms]'s `Param`); `SeriesIcon` and `LabelIcon` are icons for their buttons. `demo/plot-kit.html` puts it all together, on both backends.
+For controls, `pltly/core` has the options each plot mode offers (`resolveMode`, `labelModes`, `labelOptions`, `resolveLabels`) and one-letter URL codecs for them (`modeParam`, `valueParam`, `labelParam`, `legendModeParam`, which fit [use-prms]'s `Param`); `SeriesIcon` and `LabelIcon` are icons for their buttons. `demo/plot-kit.html` puts it all together, on both backends.
 
 ### Custom hover tooltips
 
@@ -369,6 +369,7 @@ Framework-agnostic: aggregation algorithms, and the options and formatting behin
 | `splitAtGaps(data, gapIndices)` | Split array at gap positions |
 | `modeParam` / `valueParam` / `labelParam` / `legendModeParam` | URL codecs for plot modes, counts / %, value labels, and legend clicks |
 | `resolveMode(requested, allowed)` / `labelModes(mode, value)` / `resolveLabels(requested, allowed)` | What a plot offers, and its default |
+| `labelOptions(mode, value, pctOf, unfit)` | A label toggle's buttons: all three, each the plot can't draw saying why |
 | `fmtNum(n)` / `fmtPct(f)` | Short labels: `17k`, `1.5M`; `40%`, `4.5%` |
 | `iconSvg(iconShapes(mode, show), color)` | `SeriesIcon` as markup, for pages without React |
 

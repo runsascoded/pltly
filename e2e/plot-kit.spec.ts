@@ -125,3 +125,24 @@ for (const backend of ['plotly', 'svg'] as const) {
     })
   })
 }
+
+/** The label buttons (`[mode, disabled]`), why those disabled are, and where the next control group starts. */
+const labelButtons = (page: Page) => page.evaluate(() => ({
+  buttons: Array.from(document.querySelectorAll<HTMLButtonElement>('[aria-label="labels"] button'), b => [b.getAttribute('aria-label'), b.disabled]),
+  off: document.querySelector('[aria-label="labels off"]')!.textContent,
+  nextX: Math.round(document.querySelector('[aria-label="legend click"]')!.getBoundingClientRect().left),
+}))
+
+test("label buttons stay put: those a plot can't draw are disabled, saying why", async ({ page }) => {
+  await open(page, 'plotly', 'w=900')
+  const { nextX } = await labelButtons(page)
+  await expect.poll(() => labelButtons(page)).toEqual({ buttons: [['off', false], ['in', false], ['out', false]], off: '', nextX })
+  await page.locator('[aria-label="values"] button[aria-label="pct"]').click()
+  await expect.poll(() => labelButtons(page)).toEqual({ buttons: [['off', false], ['in', false], ['out', true]], off: 'Above: every stack is 100%', nextX })
+  await page.locator('[aria-label="mode"] button[aria-label="lines"]').click()
+  await expect.poll(() => labelButtons(page)).toEqual({
+    buttons: [['off', false], ['in', true], ['out', true]],
+    off: 'Inside: lines have no value labels; Above: lines have no value labels',
+    nextX,
+  })
+})

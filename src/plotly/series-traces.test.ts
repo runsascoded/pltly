@@ -33,6 +33,7 @@ describe('seriesTraces', () => {
       yaxis: { tickformat: '~s', rangemode: 'tozero' },
       labels: 'off',
       unfit: [],
+      labelOptions: [{ mode: 'off' }, { mode: 'in', off: 'lines' }, { mode: 'out', off: 'lines' }],
     })
   })
 
@@ -119,6 +120,19 @@ describe('labels on narrow bars', () => {
   it('100% stacks offer no totals: none', () => {
     const r = hourly({ value: 'pct', labels: 'in', plotWidth: 330 })
     expect([r.labels, r.unfit, r.annotations, r.traces.map(t => t.textposition)]).toEqual(['off', ['in'], undefined, ['none', 'none']])
+    expect(r.labelOptions).toEqual([{ mode: 'off' }, { mode: 'in', off: 'narrow' }, { mode: 'out', off: 'total' }])
+  })
+
+  it('label options: all three, with why each unavailable one is', () => {
+    expect([
+      hourly({ labels: 'in', plotWidth: 330 }).labelOptions,
+      hourly({ labels: 'in', plotWidth: 1000 }).labelOptions,
+      hourly({ mode: 'lines', plotWidth: 1000 }).labelOptions,
+    ]).toEqual([
+      [{ mode: 'off' }, { mode: 'in', off: 'narrow' }, { mode: 'out' }],
+      [{ mode: 'off' }, { mode: 'in' }, { mode: 'out' }],
+      [{ mode: 'off' }, { mode: 'in', off: 'lines' }, { mode: 'out', off: 'lines' }],
+    ])
   })
 
   it('reports what cannot fit whichever labels are asked for', () => {

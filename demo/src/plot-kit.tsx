@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Layout } from 'plotly.js'
 import {
-  FADE_OPACITY, labelModes, labelParam, legendModeParam, modeParam, resolveLabels, resolveMode, valueParam,
-  type LabelMode, type LegendMode, type PlotMode, type UrlCodec, type ValueMode,
+  FADE_OPACITY, labelModes, labelOptions, labelParam, legendModeParam, modeParam, resolveLabels, resolveMode, valueParam,
+  type LabelMode, type LabelOff, type LabelOption, type LegendMode, type PlotMode, type UrlCodec, type ValueMode,
 } from 'pltly/core'
 import { HOUR_LABELS, hourTicks, legendBelow, seriesTraces, yearTicks, type PlotSeries } from 'pltly/plotly'
 import { LabelIcon, Plot, PlotlyProvider, SeriesIcon, usePlotAreaWidth } from 'pltly/react'
@@ -28,8 +28,15 @@ const series = (n: number): PlotSeries[] => [
 
 interface View { x: XKind, mode: PlotMode, value: ValueMode, labels: LabelMode, legend: LegendMode, width: number }
 
-/** The labels a panel drew, and those that can't fit in it. */
-interface Fit { labels: LabelMode, unfit: LabelMode[] }
+/** The labels a panel drew, and the label buttons: all three, each it can't draw saying why. */
+interface Fit { labels: LabelMode, labelOptions: LabelOption[] }
+
+const LABEL_NAMES: Record<LabelMode, string> = { off: 'None', in: 'Inside', out: 'Above' }
+const LABEL_OFF: Record<LabelOff, string> = {
+  lines: 'lines have no value labels',
+  total: 'every stack is 100%',
+  narrow: 'the bars are too narrow here',
+}
 
 function Panel({ backend, view, onFit }: { backend: Backend, view: View, onFit: (fit: Fit) => void }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -38,8 +45,8 @@ function Panel({ backend, view, onFit }: { backend: Backend, view: View, onFit: 
   const xs = x === 'years' ? YEARS : HOUR_LABELS
   const data = series(xs.length)
   const plotHeight = 280
-  const { traces, barmode, yaxis, uniformtext, annotations, ...fit } = seriesTraces(xs, data, { mode, value, labels, plotWidth, plotHeight })
-  const fitKey = JSON.stringify(fit)
+  const { traces, barmode, yaxis, uniformtext, annotations, labels: drawn, labelOptions } = seriesTraces(xs, data, { mode, value, labels, plotWidth, plotHeight })
+  const fitKey = JSON.stringify({ labels: drawn, labelOptions })
   useEffect(() => onFit(JSON.parse(fitKey)), [fitKey, onFit])
   const { legend, marginB } = legendBelow({ names: data.map(s => s.name), plotWidth, plotHeight })
   const margin = { t: 10, r: 10, l: 50, b: marginB }
@@ -98,10 +105,10 @@ function App() {
   const [requestedLabels, setLabels] = useUrlState('t', labelParam)
   const [legend, setLegend] = useUrlState('lg', legendModeParam)
   const mode = resolveMode(requestedMode, MODES)
-  const labelOpts = labelModes(mode, value)
-  const labels = resolveLabels(requestedLabels, labelOpts)
+  const labels = resolveLabels(requestedLabels, labelModes(mode, value))
   const only = params.get('backend') as Backend | null
-  const [fit, setFit] = useState<Fit>({ labels, unfit: [] })
+  const [fit, setFit] = useState<Fit>({ labels, labelOptions: labelOptions(mode, value) })
+  const labelsOff = fit.labelOptions.flatMap(({ mode: m, off }) => off ? [`${LABEL_NAMES[m]}: ${LABEL_OFF[off]}`] : [])
   const view = { x, mode, value, labels, legend, width }
   return (
     <PlotlyProvider loader={loadPlotly}>
@@ -114,10 +121,17 @@ function App() {
         <Seg name="x axis" options={[['years', 'Years'], ['hours', 'Hours']]} value={x} onChange={setX} />
         <Seg name="mode" options={MODES.map(m => [m, <SeriesIcon mode={m} />])} value={mode} onChange={setMode} />
         <Seg name="values" options={[['n', '#'], ['pct', '%']]} value={value} onChange={setValue} />
-        {labelOpts.length > 0 && <Seg name="labels" options={labelOpts.map(l => [l, <LabelIcon mode={l} />])} value={fit.labels} onChange={setLabels} disabled={fit.unfit} />}
+        <Seg
+          name="labels"
+          options={fit.labelOptions.map(({ mode: l }) => [l, <LabelIcon mode={l} />])}
+          value={fit.labels}
+          onChange={setLabels}
+          disabled={fit.labelOptions.flatMap(({ mode: l, off }) => off ? [l] : [])}
+        />
         <Seg name="legend click" options={(['solo', 'highlight'] as const).map(l => [l, <SeriesIcon mode={mode} show={l} />])} value={legend} onChange={setLegend} />
         <label>Width <input type="range" min={260} max={900} step={10} value={width} onChange={e => setWidth(Number(e.target.value))} /> {width}px</label>
       </div>
+      <p className="labels-off" aria-label="labels off">{labelsOff.join('; ')}</p>
       <div className="pair">
         {(only ? [only] : ['plotly', 'svg'] as const).map(b => <Panel key={b} backend={b} view={view} onFit={setFit} />)}
       </div>

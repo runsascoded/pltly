@@ -86,6 +86,8 @@ export {
   valueParam,
   labelParam,
   labelModes,
+  labelOptions,
+  LABEL_MODES,
   resolveLabels,
   legendModeParam,
   FADE_OPACITY,
@@ -93,6 +95,8 @@ export {
   type ValueMode,
   type PctOf,
   type LabelMode,
+  type LabelOff,
+  type LabelOption,
   type LegendMode,
   type UrlCodec,
 } from './core/plot-modes'

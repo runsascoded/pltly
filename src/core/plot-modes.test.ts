@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { labelModes, labelParam, legendModeParam, modeParam, resolveLabels, resolveMode, valueParam, type UrlCodec } from './plot-modes'
+import { labelModes, labelOptions, labelParam, legendModeParam, modeParam, resolveLabels, resolveMode, valueParam, type UrlCodec } from './plot-modes'
 
 const codes = <T>(param: UrlCodec<T>, values: NoInfer<T>[]) => values.map(v => param.encode(v))
 
@@ -27,5 +27,22 @@ describe('what a plot offers', () => {
       .toEqual([[], ['out', 'in', 'off'], ['in', 'out', 'off'], ['in', 'off'], ['in', 'out', 'off']])
     expect([resolveLabels('out', []), resolveLabels('out', ['in', 'off']), resolveLabels(null, ['out', 'in', 'off']), resolveLabels('off', ['out', 'in', 'off'])])
       .toEqual(['off', 'in', 'out', 'off'])
+  })
+  it('label options: always all three, each unavailable one saying why', () => {
+    expect([
+      labelOptions('stack', 'n'),
+      labelOptions('lines', 'n'),
+      labelOptions('stack', 'pct'),
+      labelOptions('stack', 'pct', 'peak'),
+      labelOptions('group', 'n', 'total', ['in', 'out']),
+      labelOptions('stack', 'pct', 'total', ['in']),
+    ]).toEqual([
+      [{ mode: 'off' }, { mode: 'in' }, { mode: 'out' }],
+      [{ mode: 'off' }, { mode: 'in', off: 'lines' }, { mode: 'out', off: 'lines' }],
+      [{ mode: 'off' }, { mode: 'in' }, { mode: 'out', off: 'total' }],
+      [{ mode: 'off' }, { mode: 'in' }, { mode: 'out' }],
+      [{ mode: 'off' }, { mode: 'in', off: 'narrow' }, { mode: 'out', off: 'narrow' }],
+      [{ mode: 'off' }, { mode: 'in', off: 'narrow' }, { mode: 'out', off: 'total' }],
+    ])
   })
 })

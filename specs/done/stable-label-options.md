@@ -27,3 +27,21 @@ The exact API is up to you. hbt is the only consumer of `labelModes` and `unfit`
 ## hbt, once it lands
 
 Replace `labelOff` in `PlotToggles.tsx` with `labelOptions` (or `seriesTraces`' result), mapping each reason to its tooltip text: "lines have no value labels", "every stack is 100%", "the bars are too narrow here". Tell the hbt session, or leave a spec in `~/c/hccs/hbt/specs/`.
+
+## As built (2026-12-21)
+
+As proposed, in `pltly/core` (`src/core/plot-modes.ts`):
+
+```ts
+type LabelOff = 'lines' | 'total' | 'narrow'
+interface LabelOption { mode: LabelMode, off?: LabelOff }
+const LABEL_MODES: readonly LabelMode[]  // ['off', 'in', 'out']
+function labelOptions(mode: PlotMode, value: ValueMode, pctOf?: PctOf, unfit?: readonly LabelMode[]): LabelOption[]
+```
+
+- `'off'` is never disabled. Of the others, the first reason that applies wins: `'lines'`, then `'total'` (the plot doesn't offer the mode: above, when every stack is 100%), then `'narrow'` (in `unfit`).
+- `seriesTraces` returns it as `labelOptions`, beside `labels` and `unfit` (kept, since `labelModes` / `unfit` still describe what was drawn).
+- The rule is in `plot-modes`' `labelOptions` docstring, the README, and `specs/plot-kit.md` (the `LabelToggle` row, and a "Toggles keep a fixed set of options" note).
+- Demo: `demo/plot-kit.html`'s label buttons are always all three; those disabled show why in a caption under the controls. [`plot-kit.spec.ts`] checks that `%` and lines disable the right buttons, with their reasons, and that the next control group doesn't move.
+
+[`plot-kit.spec.ts`]: ../../e2e/plot-kit.spec.ts

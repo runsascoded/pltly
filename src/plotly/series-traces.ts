@@ -1,6 +1,6 @@
 import type { Annotations, LayoutAxis, PlotData } from 'plotly.js'
 import { fmtNum, fmtPct } from '../core/fmt'
-import { labelModes, type LabelMode, type PctOf, type PlotMode, type ValueMode } from '../core/plot-modes'
+import { labelModes, labelOptions, type LabelMode, type LabelOption, type PctOf, type PlotMode, type ValueMode } from '../core/plot-modes'
 import { insideFit, LABEL_FONT, LABEL_MIN_FONT, labelPx, placeAbove, TEXTPAD } from './label-fit'
 
 const { max } = Math
@@ -44,8 +44,10 @@ export interface SeriesTraces {
   /** The labels drawn: those asked for, or where none of those fit, the plot's next option that does (see
    *  `labelModes`). `'off'` for lines. */
   labels: LabelMode
-  /** The plot's options that can't show a label at this size, e.g. to disable their buttons. */
+  /** The plot's options that can't show a label at this size. */
   unfit: LabelMode[]
+  /** A label toggle's options: all three, each this plot can't draw saying why (see `labelOptions`). */
+  labelOptions: LabelOption[]
 }
 
 /** Each value as a fraction of its base (`pctOf`). `null` stays `null`; a zero base gives 0. */
@@ -95,7 +97,8 @@ const rangeOver = (top: number, px: number, plotHeight: number) => top * plotHei
 /**
  * Traces for `series` over `x`, as stacked / grouped bars or lines, showing counts or %; hover labels show
  * both. Spread `yaxis` into the layout's, and pass it `barmode` and, for value labels, `uniformtext` and
- * `annotations`. `labels` and `unfit` say which labels were drawn, and which couldn't be.
+ * `annotations`. `labels` and `unfit` say which labels were drawn, and which couldn't be; `labelOptions`, a label
+ * toggle's buttons.
  */
 export function seriesTraces(x: (number | string)[], series: readonly PlotSeries[], {
   mode, value, pctOf = 'total', unit = '', labels: requested = 'off', plotWidth, plotHeight, bargap = 0.2,
@@ -129,6 +132,7 @@ export function seriesTraces(x: (number | string)[], series: readonly PlotSeries
   const fits = (m: LabelMode) => m === 'off' || (m === 'in' ? inside : above) !== null
   const labels = mode === 'lines' ? 'off' : fits(requested) ? requested : options.find(fits) ?? 'off'
   const out = labels === 'out' ? above : undefined
+  const unfit = options.filter(m => !fits(m))
 
   const traces = series.map(({ name, color, values }, k) => {
     const common = {
@@ -183,6 +187,7 @@ export function seriesTraces(x: (number | string)[], series: readonly PlotSeries
     ...labels === 'in' && { uniformtext: { mode: 'hide' as const, minsize: LABEL_MIN_FONT } },
     ...annotations && { annotations },
     labels,
-    unfit: options.filter(m => !fits(m)),
+    unfit,
+    labelOptions: labelOptions(mode, value, pctOf, unfit),
   }
 }
