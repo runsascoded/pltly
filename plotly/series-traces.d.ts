@@ -1,5 +1,5 @@
 import type { Annotations, LayoutAxis, PlotData } from 'plotly.js';
-import { type LabelMode, type PctOf, type PlotMode, type ValueMode } from '../core/plot-modes.js';
+import { type LabelMode, type LabelOption, type PctOf, type PlotMode, type ValueMode } from '../core/plot-modes.js';
 /** One series over a plot's x values; `null` where it has no value. */
 export interface PlotSeries {
     name: string;
@@ -37,14 +37,17 @@ export interface SeriesTraces {
     /** The labels drawn: those asked for, or where none of those fit, the plot's next option that does (see
      *  `labelModes`). `'off'` for lines. */
     labels: LabelMode;
-    /** The plot's options that can't show a label at this size, e.g. to disable their buttons. */
+    /** The plot's options that can't show a label at this size. */
     unfit: LabelMode[];
+    /** A label toggle's options: all three, each this plot can't draw saying why (see `labelOptions`). */
+    labelOptions: LabelOption[];
 }
 /** Each value as a fraction of its base (`pctOf`). `null` stays `null`; a zero base gives 0. */
 export declare function seriesFractions(series: readonly PlotSeries[], pctOf: PctOf): (number | null)[][];
 /**
  * Traces for `series` over `x`, as stacked / grouped bars or lines, showing counts or %; hover labels show
  * both. Spread `yaxis` into the layout's, and pass it `barmode` and, for value labels, `uniformtext` and
- * `annotations`. `labels` and `unfit` say which labels were drawn, and which couldn't be.
+ * `annotations`. `labels` and `unfit` say which labels were drawn, and which couldn't be; `labelOptions`, a label
+ * toggle's buttons.
  */
 export declare function seriesTraces(x: (number | string)[], series: readonly PlotSeries[], { mode, value, pctOf, unit, labels: requested, plotWidth, plotHeight, bargap, }: SeriesTracesOpts): SeriesTraces;

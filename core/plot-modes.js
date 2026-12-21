@@ -30,6 +30,26 @@ export function labelModes(mode, value, pctOf = 'total') {
         return ['out', 'in', 'off'];
     return value === 'pct' && pctOf === 'total' ? ['in', 'off'] : ['in', 'out', 'off'];
 }
+/** Label modes in a toggle's order. */
+export const LABEL_MODES = ['off', 'in', 'out'];
+/**
+ * A label toggle's options: always all three, in `LABEL_MODES` order, each the plot can't draw saying why. A toggle
+ * should disable those (with a tooltip from `off`) rather than drop them, so its width doesn't change with the plot's
+ * mode or value. `unfit`: the modes that don't fit at this size (`seriesTraces`' `unfit`; it returns these options too,
+ * as `labelOptions`).
+ */
+export function labelOptions(mode, value, pctOf = 'total', unfit = []) {
+    const offered = labelModes(mode, value, pctOf);
+    const off = (m) => m === 'off' ? undefined
+        : mode === 'lines' ? 'lines'
+            : !offered.includes(m) ? 'total'
+                : unfit.includes(m) ? 'narrow'
+                    : undefined;
+    return LABEL_MODES.map(m => {
+        const why = off(m);
+        return why ? { mode: m, off: why } : { mode: m };
+    });
+}
 /** The requested labels if the plot offers them, else its default; `'off'` if it offers none. */
 export const resolveLabels = (requested, allowed) => allowed.length ? resolve(requested, allowed) : 'off';
 /** `h` for highlight; absent: solo. */

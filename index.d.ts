@@ -27,7 +27,7 @@ export { TIME_WINDOWS, generateStepWindows, findOptimalWindow, getValidWindows, 
 export { detectGaps, splitAtGaps, } from './core/gaps.js';
 export { flattenPoint, flattenAll, flattenDatePoint, flattenDateAll, unflattenPoint, unflattenAll, type FlatAggregatedPoint, type FlatDateAggregatedPoint, } from './core/flatten.js';
 export { aggregateDate, aggregateLinear, rollingDate, rollingLinear, getDefaultWindows, type XAxisMode, type DateAggregateOptions, type DateAggregatedPoint, type DateRollingOptions, type DateSmoothedPoint, type LinearAggregateOptions, type LinearAggregatedPoint, type LinearRollingOptions, type LinearSmoothedPoint, } from './core/modes.js';
-export { modeParam, resolveMode, valueParam, labelParam, labelModes, resolveLabels, legendModeParam, FADE_OPACITY, type PlotMode, type ValueMode, type PctOf, type LabelMode, type LegendMode, type UrlCodec, } from './core/plot-modes.js';
+export { modeParam, resolveMode, valueParam, labelParam, labelModes, labelOptions, LABEL_MODES, resolveLabels, legendModeParam, FADE_OPACITY, type PlotMode, type ValueMode, type PctOf, type LabelMode, type LabelOff, type LabelOption, type LegendMode, type UrlCodec, } from './core/plot-modes.js';
 export { iconShapes, iconSvg, type IconColors, type IconShow, } from './core/series-icons.js';
 export { fmtNum, fmtPct, } from './core/fmt.js';
 export { useAggregation, useDateAggregation, useLinearAggregation, type UseAggregationOptions, type UseAggregationResult, type UseDateAggregationOptions, type UseDateAggregationResult, type UseLinearAggregationOptions, type UseLinearAggregationResult, type DateAggregatedPoint as ReactDateAggregatedPoint, type DateSmoothedPoint as ReactDateSmoothedPoint, } from './react/useAggregation.js';

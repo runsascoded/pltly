@@ -304,6 +304,11 @@ function mapAxis(ax, range, offset, length) {
 }
 // ---------------------------------------------------------------------------
 // Entry point
+/** An axis's range as `layout` input: on date axes plotly's date strings (`msToDate`), since a number there reads as
+ *  local time (plotly's `dt2ms`), not ms since the epoch; on others, the numbers. */
+export function layoutRange({ range, type }) {
+    return type === 'date' ? [msToDate(range[0]), msToDate(range[1])] : [range[0], range[1]];
+}
 export function layoutScene(data, layout, opts) {
     const strict = opts.strict ?? true;
     const warn = opts.warn ?? ((msg) => console.warn(msg));

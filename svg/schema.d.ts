@@ -136,6 +136,10 @@ export interface AxisLayout {
     /** Push the margins to fit the tick labels and title (plotly `automargin: true`). */
     automargin?: boolean;
     range?: [AxisInput, AxisInput];
+    /** With `layout.dragmode: 'pan'`, a drag doesn't move this axis. */
+    fixedrange?: boolean;
+    /** A pan's ranges stay until this (or `layout.uirevision`) or the axis's `range` changes. */
+    uirevision?: unknown;
     autorange?: boolean;
     rangemode?: RangeMode;
     tickmode?: TickMode;
@@ -367,6 +371,11 @@ export interface Layout {
     title?: string | TitleLayout;
     shapes?: ShapeLayout[];
     annotations?: AnnotationLayout[];
+    /** `'pan'`: dragging the plot area pans the axes without `fixedrange` (`<SvgPlot>`'s `onRelayout` gets the new
+     *  ranges). The others (plotly's default `'zoom'`, `'select'`, …) do nothing. */
+    dragmode?: 'pan' | 'zoom' | 'select' | 'lasso' | false;
+    /** A pan's ranges stay until this or an axis's `range` changes. */
+    uirevision?: unknown;
 }
 type Check = true | readonly unknown[] | ((v: unknown) => boolean);
 declare const IGNORED: "ignored";

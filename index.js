@@ -28,7 +28,7 @@ export { TIME_WINDOWS, generateStepWindows, findOptimalWindow, getValidWindows, 
 export { detectGaps, splitAtGaps, } from './core/gaps.js';
 export { flattenPoint, flattenAll, flattenDatePoint, flattenDateAll, unflattenPoint, unflattenAll, } from './core/flatten.js';
 export { aggregateDate, aggregateLinear, rollingDate, rollingLinear, getDefaultWindows, } from './core/modes.js';
-export { modeParam, resolveMode, valueParam, labelParam, labelModes, resolveLabels, legendModeParam, FADE_OPACITY, } from './core/plot-modes.js';
+export { modeParam, resolveMode, valueParam, labelParam, labelModes, labelOptions, LABEL_MODES, resolveLabels, legendModeParam, FADE_OPACITY, } from './core/plot-modes.js';
 export { iconShapes, iconSvg, } from './core/series-icons.js';
 export { fmtNum, fmtPct, } from './core/fmt.js';
 // React hooks and components

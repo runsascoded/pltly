@@ -1,6 +1,6 @@
 {
   "name": "pltly",
-  "version": "0.1.0-dist.f28521e",
+  "version": "0.1.0-dist.6c024e4",
   "description": "Plotly.js toolkit — mobile support, themes, legend interactions, label placement, aggregation",
   "type": "module",
   "main": "./index.js",
@@ -50,7 +50,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://gitlab.com/runsascoded/js/pltly"
+    "url": "https://github.com/runsascoded/pltly"
   },
   "author": "Ryan Williams",
   "license": "MIT",

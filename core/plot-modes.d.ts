@@ -28,6 +28,23 @@ export declare const labelParam: UrlCodec<LabelMode | null>;
  * Stacked bars: inside the segments first, or above as each stack's total, unless every stack is 100%.
  */
 export declare function labelModes(mode: PlotMode, value: ValueMode, pctOf?: PctOf): LabelMode[];
+/** Why a plot can't draw a label mode: lines have none, every stack is 100% (no total to show above), or its bars are too
+ *  narrow for them (`seriesTraces`' `unfit`). */
+export type LabelOff = 'lines' | 'total' | 'narrow';
+/** A label toggle's option: `off` says why it's disabled, if it is. */
+export interface LabelOption {
+    mode: LabelMode;
+    off?: LabelOff;
+}
+/** Label modes in a toggle's order. */
+export declare const LABEL_MODES: readonly LabelMode[];
+/**
+ * A label toggle's options: always all three, in `LABEL_MODES` order, each the plot can't draw saying why. A toggle
+ * should disable those (with a tooltip from `off`) rather than drop them, so its width doesn't change with the plot's
+ * mode or value. `unfit`: the modes that don't fit at this size (`seriesTraces`' `unfit`; it returns these options too,
+ * as `labelOptions`).
+ */
+export declare function labelOptions(mode: PlotMode, value: ValueMode, pctOf?: PctOf, unfit?: readonly LabelMode[]): LabelOption[];
 /** The requested labels if the plot offers them, else its default; `'off'` if it offers none. */
 export declare const resolveLabels: (requested: LabelMode | null, allowed: readonly LabelMode[]) => LabelMode;
 /** What clicking a legend item does to the other series: hide them (`'solo'`), or fade them. In `<Plot>`:

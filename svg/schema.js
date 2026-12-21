@@ -132,7 +132,7 @@ const AXIS_SPEC = {
     showticklabels: [true, false],
     title: { text: isString, font: isFont, standoff: isNonNegNumber },
     color: isString,
-    fixedrange: IGNORED,
+    fixedrange: [true, false],
     hoverformat: isString,
     showspikes: [true, false],
     spikemode: isSpikemode,
@@ -263,7 +263,7 @@ export const LAYOUT_SPEC = {
     // items are checked one by one in `validate`
     shapes: (v) => Array.isArray(v),
     annotations: (v) => Array.isArray(v),
-    dragmode: IGNORED,
+    dragmode: ['pan', 'zoom', 'select', 'lasso', false],
     uirevision: IGNORED,
     datarevision: IGNORED,
     revision: IGNORED,

@@ -1,5 +1,5 @@
 import { fmtNum, fmtPct } from '../core/fmt.js';
-import { labelModes } from '../core/plot-modes.js';
+import { labelModes, labelOptions } from '../core/plot-modes.js';
 import { insideFit, LABEL_FONT, LABEL_MIN_FONT, labelPx, placeAbove, TEXTPAD } from './label-fit.js';
 const { max } = Math;
 /** Px between a stack and its total. */
@@ -38,7 +38,8 @@ const rangeOver = (top, px, plotHeight) => top * plotHeight / max(plotHeight - p
 /**
  * Traces for `series` over `x`, as stacked / grouped bars or lines, showing counts or %; hover labels show
  * both. Spread `yaxis` into the layout's, and pass it `barmode` and, for value labels, `uniformtext` and
- * `annotations`. `labels` and `unfit` say which labels were drawn, and which couldn't be.
+ * `annotations`. `labels` and `unfit` say which labels were drawn, and which couldn't be; `labelOptions`, a label
+ * toggle's buttons.
  */
 export function seriesTraces(x, series, { mode, value, pctOf = 'total', unit = '', labels: requested = 'off', plotWidth, plotHeight, bargap = 0.2, }) {
     const fracs = seriesFractions(series, pctOf);
@@ -69,6 +70,7 @@ export function seriesTraces(x, series, { mode, value, pctOf = 'total', unit = '
     const fits = (m) => m === 'off' || (m === 'in' ? inside : above) !== null;
     const labels = mode === 'lines' ? 'off' : fits(requested) ? requested : options.find(fits) ?? 'off';
     const out = labels === 'out' ? above : undefined;
+    const unfit = options.filter(m => !fits(m));
     const traces = series.map(({ name, color, values }, k) => {
         const common = {
             name,
@@ -122,6 +124,7 @@ export function seriesTraces(x, series, { mode, value, pctOf = 'total', unit = '
         ...labels === 'in' && { uniformtext: { mode: 'hide', minsize: LABEL_MIN_FONT } },
         ...annotations && { annotations },
         labels,
-        unfit: options.filter(m => !fits(m)),
+        unfit,
+        labelOptions: labelOptions(mode, value, pctOf, unfit),
     };
 }

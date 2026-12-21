@@ -7,11 +7,12 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * `<SvgPlot>` with the legend interaction props. Props the SVG backend doesn't support yet throw
  * `UnsupportedFeatureError` naming the prop, so each chart's migration surfaces its own gaps.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { mergePlotLayouts } from './mergePlotLayouts.js';
 import { useTheme } from './useTheme.js';
 import { useMatchMedia } from './useMatchMedia.js';
 import { usePlotlyConfig } from './PlotlyProvider.js';
+import { SVG_LEGEND, useLegendDragReorder } from './useLegendDragReorder.js';
 import { themedLayout } from '../plotly/theme.js';
 import { autoMobileLayout } from '../mobile/touch.js';
 import { SvgPlot } from '../svg/SvgPlot.js';
@@ -29,10 +30,7 @@ export const SVG_UNSUPPORTED_PROPS = [
     'highlight',
     'brush',
     'onBrushChange',
-    'linkedTraces',
-    'onRelayout',
     'onDoubleClick',
-    'onTraceReorder',
     'onLegendClick',
     'onLegendDoubleClick',
     'onInitialized',
@@ -73,6 +71,29 @@ export function SvgBackend(props) {
     }, [disableTheme, disableMobileFix, theme, isTouch, userLayout, hasCustomHover]);
     const plotData = useMemo(() => (hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none', hovertemplate: undefined })) : data), [data, hasCustomHover]);
     const ref = useRef(null);
+    // `onTraceReorder`: drag legend items to reorder, re-attached after each render (as on the plotly backend)
+    const names = useMemo(() => props.traceNames ?? data.map(t => t.name).filter((n) => !!n), [props.traceNames, data]);
+    const { handlers: { onUpdate: attachDrag }, isDragging } = useLegendDragReorder(ref, names, props.onTraceReorder, SVG_LEGEND);
+    const isDraggingRef = useRef(isDragging);
+    isDraggingRef.current = isDragging;
+    const reorderable = !!props.onTraceReorder;
+    const onScene = useCallback(() => { if (reorderable)
+        attachDrag(); }, [reorderable, attachDrag]);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el || !reorderable)
+            return;
+        // The click (or double-click) that ends a drag isn't a legend click. (Chromium already sends it to `<body>`,
+        // not the item; this is for browsers that don't, as the plotly backend's `isDragging` check is.)
+        const swallow = (e) => { if (isDraggingRef.current())
+            e.stopPropagation(); };
+        el.addEventListener('click', swallow, true);
+        el.addEventListener('dblclick', swallow, true);
+        return () => {
+            el.removeEventListener('click', swallow, true);
+            el.removeEventListener('dblclick', swallow, true);
+        };
+    }, [reorderable]);
     const dismissCustomHover = customHover?.dismiss;
     useEffect(() => {
         if (!dismissCustomHover)
@@ -89,5 +110,5 @@ export function SvgBackend(props) {
     return (_jsxs("div", { ref: ref, onMouseLeave: customHover?.handleMouseLeave, style: { width: '100%', ...(disableMobileFix ? {} : TOUCH_SAFE_STYLE), ...style }, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), children: [_jsx(SvgPlot, { data: plotData, layout: layout, 
                 // fill the container, as the plotly backend's graph div does (`style={{ height: 540 }}`
                 // sizes the plot; with no container height, the default 450 applies)
-                style: FILL_HEIGHT, strict: strict, disableLegendHover: props.disableLegendHover, disableSoloTrace: props.disableSoloTrace, disableSoloDismiss: props.disableSoloDismiss, soloMode: props.soloMode, traceNames: props.traceNames, soloTrace: props.soloTrace, onSoloTraceChange: props.onSoloTraceChange, externalActiveTrace: props.externalActiveTrace, onActiveTraceChange: props.onActiveTraceChange, onHoverTraceChange: props.onHoverTraceChange, onResetSolo: props.onResetSolo, fadeOpacity: props.fadeOpacity, activeStyle: props.activeStyle, inactiveStyle: props.inactiveStyle, fadeInactiveAxis: props.fadeInactiveAxis, boldWeight: boldWeight ?? providerConfig.boldWeight ?? 600, onHover: customHover?.handleHover ?? props.onHover, onUnhover: customHover?.handleUnhover ?? props.onUnhover, onClick: customHover?.handleClick, onClickAnnotation: props.onClickAnnotation, onHoverAnnotation: props.onHoverAnnotation, onUnhoverAnnotation: props.onUnhoverAnnotation, disableHoverDismiss: props.disableHoverDismiss, unifiedHoverY: props.unifiedHoverY }), legendRow] }));
+                style: FILL_HEIGHT, strict: strict, disableLegendHover: props.disableLegendHover, disableSoloTrace: props.disableSoloTrace, disableSoloDismiss: props.disableSoloDismiss, soloMode: props.soloMode, traceNames: props.traceNames, soloTrace: props.soloTrace, onSoloTraceChange: props.onSoloTraceChange, externalActiveTrace: props.externalActiveTrace, onActiveTraceChange: props.onActiveTraceChange, onHoverTraceChange: props.onHoverTraceChange, onResetSolo: props.onResetSolo, fadeOpacity: props.fadeOpacity, activeStyle: props.activeStyle, inactiveStyle: props.inactiveStyle, fadeInactiveAxis: props.fadeInactiveAxis, boldWeight: boldWeight ?? providerConfig.boldWeight ?? 600, onHover: customHover?.handleHover ?? props.onHover, onUnhover: customHover?.handleUnhover ?? props.onUnhover, onClick: customHover?.handleClick, onClickAnnotation: props.onClickAnnotation, onHoverAnnotation: props.onHoverAnnotation, onUnhoverAnnotation: props.onUnhoverAnnotation, disableHoverDismiss: props.disableHoverDismiss, unifiedHoverY: props.unifiedHoverY, linkedTraces: props.linkedTraces, onScene: onScene, onRelayout: props.onRelayout }), legendRow] }));
 }

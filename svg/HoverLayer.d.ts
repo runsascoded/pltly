@@ -24,5 +24,7 @@ export interface HoverLayerProps {
     /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
      *  it moves up and down with the hovered points. */
     unifiedHoverY?: number;
+    /** No hover while set (e.g. during a pan). */
+    paused?: boolean;
 }
-export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss, unifiedHoverY }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;
+export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss, unifiedHoverY, paused }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;

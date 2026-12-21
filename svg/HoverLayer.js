@@ -20,12 +20,12 @@ import { BarSwatch } from './PatternFill.js';
 import { TextAt } from './TextLines.js';
 import { listenHoverDismiss } from '../interaction/hoverDismiss.js';
 import { movedBeyondTap, pointOf } from '../interaction/tap.js';
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY }) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false }) {
     const gRef = useRef(null);
     const [pointer, setPointer] = useState(null);
     const model = scene.hover;
     const measure = useMemo(() => measureText ?? defaultMeasureText(), [measureText]);
-    const result = useMemo(() => pointer ? hoverPoints(model, pointer) : null, [model, pointer]);
+    const result = useMemo(() => pointer && !paused ? hoverPoints(model, pointer) : null, [model, pointer, paused]);
     const labels = useMemo(() => result ? hoverLabels(result, model, measure, { unifiedHoverY }) : null, [result, model, measure, unifiedHoverY]);
     const toEvent = (r) => r.points.map(p => ({ ...placedEventPoint(p, model), data: data[p.trace.index] ?? p.trace.input }));
     const handlers = useRef({ onHover, onUnhover, onClick, toEvent });

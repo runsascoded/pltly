@@ -1,4 +1,4 @@
-import { type AxisId, type Layout, type Trace, type YAxisId } from './schema.js';
+import { type AxisId, type AxisInput, type Layout, type Trace, type YAxisId } from './schema.js';
 import { type LegendScene, type MeasureText } from './legend.js';
 import { type AxisSide, type Box, type LabelRotation } from './axisLabels.js';
 import { type PatternScene } from './pattern.js';
@@ -230,6 +230,9 @@ export interface LayoutSceneOpts {
      *  For drawing where there's no CSS, e.g. `{ paper: '#111', plot: '#111', text: '#ddd' }`, or `{}`. */
     themeColors?: ThemeColors;
 }
+/** An axis's range as `layout` input: on date axes plotly's date strings (`msToDate`), since a number there reads as
+ *  local time (plotly's `dt2ms`), not ms since the epoch; on others, the numbers. */
+export declare function layoutRange({ range, type }: Pick<AxisScene, 'range' | 'type'>): [AxisInput, AxisInput];
 export declare function layoutScene(data: readonly Trace[], layout: Layout, opts: LayoutSceneOpts): Scene;
 /** The marks in paint order: by `zorder`, within one by axis (`yaxis2`'s on top), then bars before
  *  scatters. */

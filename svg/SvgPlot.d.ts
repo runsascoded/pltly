@@ -20,6 +20,7 @@ import { type StyleFn } from '../interaction/fade.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
 import { type HoverEvent } from './HoverLayer.js';
 import { type LegendRenderOpts } from './LegendLayer.js';
+import { type RelayoutUpdate } from './usePan.js';
 /** Legend interaction props, with `<Plot>`'s semantics (see `PlotProps`). */
 export interface SvgInteractionProps {
     /** Disable legend hover highlight. */
@@ -52,6 +53,10 @@ export interface SvgInteractionProps {
     boldWeight?: number | 'bold' | 'normal';
     /** With two y axes, fade the labels, title and gridlines of the one the active trace isn't on. */
     fadeInactiveAxis?: boolean;
+    /** Traces that follow the active one (e.g. its average): called with it (or `null`) and `data`, and drawn
+     *  after `data`. `soloMode: 'hide'` doesn't hide them; the fade treats them as any other trace. As on
+     *  `<Plot>`, a new function alone doesn't re-run it: `data` or the active trace has to change. */
+    linkedTraces?: (active: Trace | null, data: readonly Trace[]) => Trace[];
 }
 export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     data: readonly Trace[];
@@ -77,8 +82,13 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
      *  it moves up and down with the hovered points. */
     unifiedHoverY?: number;
+    /** plotly `plotly_relayout`, after a pan (`layout.dragmode: 'pan'`): `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }`
+     *  per panned axis, date axes' as date strings. A double-click on the plot area is plotly's `'reset+autosize'`: after
+     *  a pan, `{ 'xaxis.range': <the layout's> }` (`'xaxis.autorange': true` where it has none); else
+     *  `{ 'xaxis.autorange': true }`. */
+    onRelayout?: (update: RelayoutUpdate) => void;
 }
-export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, unifiedHoverY, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, unifiedHoverY, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, linkedTraces, onRelayout, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render

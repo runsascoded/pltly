@@ -1,11 +1,18 @@
+/** Where a backend's legend items, and the text naming each, are in its DOM. */
+export interface LegendSelectors {
+    item: string;
+    text: string;
+}
+export declare const PLOTLY_LEGEND: LegendSelectors;
+export declare const SVG_LEGEND: LegendSelectors;
 /**
- * Make Plotly legend items drag-reorderable via pointer events.
- * After each Plotly render, call `handlers.onUpdate()` to re-attach listeners.
+ * Make legend items drag-reorderable via pointer events.
+ * After each render, call `handlers.onUpdate()` to re-attach listeners.
  *
- * The hook reads trace names from `.legendtext` elements and reports the new
- * order via `onReorder` when a drag completes.
+ * The hook reads trace names from the items' text (`selectors`, plotly's legend by default) and
+ * reports the new order via `onReorder` when a drag completes.
  */
-export declare function useLegendDragReorder(plotRef: React.RefObject<HTMLDivElement>, traceNames: string[], onReorder: ((newOrder: string[]) => void) | undefined): {
+export declare function useLegendDragReorder(plotRef: React.RefObject<HTMLDivElement>, traceNames: string[], onReorder: ((newOrder: string[]) => void) | undefined, selectors?: LegendSelectors): {
     handlers: {
         onUpdate: () => void;
     };
