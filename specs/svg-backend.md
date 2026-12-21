@@ -694,6 +694,13 @@ For path's `BridgeTunnel`, whose average line follows the active legend item. `S
 - As on the plotly backend, the linked traces are drawn after `data`, and recomputed when `data` or the active trace changes. A new function alone doesn't re-run them. `soloMode: 'hide'` doesn't hide them, and the y axis autoranges over them. The fade treats them as any other trace, so a `showlegend: false` line with `hoverinfo: 'skip'` keeps its opacity.
 - **Tests**: interaction-parity fixtures `linked-fade` and `linked-hide` (mouse and touch). Another test checks on both backends that the line moves to each hovered trace's mean, read in y units from its height in the plot area. It fails on the SVG backend when the line isn't recomputed on hover.
 
+## `onTraceReorder`
+
+For path's `HourlyPlot` and `StationPage`, whose legends reorder by drag. `<SvgBackend>` uses the plotly backend's `useLegendDragReorder`, which now takes the legend's selectors (`PLOTLY_LEGEND`, `SVG_LEGEND`). It re-attaches after each scene renders, and swallows the click that ends a drag.
+
+- **Tests**: [`legend-drag-click.spec.ts`] runs on both backends (`demo/index.html`'s `drag-reorder` and `drag-reorder-svg`): click pins; drag reorders without pinning; a drag that ends on its own item does neither; no text selection; touch tap, sideways swipe, and vertical swipe (scrolls the page).
+
+[`legend-drag-click.spec.ts`]: ../e2e/legend-drag-click.spec.ts
 [`useUnifiedHoverY.ts`]: ../src/react/useUnifiedHoverY.ts
 [`pattern.ts`]: ../src/svg/pattern.ts
 [`PatternFill.tsx`]: ../src/svg/PatternFill.tsx

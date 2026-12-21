@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Plot, PlotlyProvider } from 'pltly/react'
+import { SvgBackend } from 'pltly/react/svg'
 import { x, lineData, shadowData, recolorData, multiData, barData, baseLayout } from './fixtures'
 
 const loadPlotly = () => import('plotly.js/dist/plotly-basic.min.js') as any
@@ -17,15 +18,16 @@ function PlotCard({ id, title, desc, children }: { id: string; title: string; de
 
 // `onTraceReorder` fixture: dragging a legend item reorders the traces (and so
 // the legend); reported orders are logged for `e2e/legend-drag-click.spec.ts`.
-function DragReorderPlot() {
+function DragReorderPlot({ id, svg = false }: { id: string, svg?: boolean }) {
   const [order, setOrder] = useState(lineData.map(t => t.name as string))
   return (
     <Plot
+      backend={svg ? SvgBackend : 'plotly'}
       data={order.map(name => lineData.find(t => t.name === name))}
       layout={baseLayout}
       onTraceReorder={next => {
         const w = window as any
-        w.reorders = [...(w.reorders ?? []), next]
+        w.reorders = { ...w.reorders, [id]: [...(w.reorders?.[id] ?? []), next] }
         setOrder(next)
       }}
     />
@@ -190,7 +192,15 @@ function App() {
         title="Drag-reorderable legend (onTraceReorder)"
         desc="Drag a legend item to reorder the traces; a plain click still pins it. See e2e/legend-drag-click.spec.ts."
       >
-        <DragReorderPlot />
+        <DragReorderPlot id="drag-reorder" />
+      </PlotCard>
+
+      <PlotCard
+        id="drag-reorder-svg"
+        title="Drag-reorderable legend, SVG backend"
+        desc="The same, on backend={SvgBackend}."
+      >
+        <DragReorderPlot id="drag-reorder-svg" svg />
       </PlotCard>
     </PlotlyProvider>
   )

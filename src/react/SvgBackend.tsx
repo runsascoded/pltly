@@ -6,13 +6,14 @@
  * `<SvgPlot>` with the legend interaction props. Props the SVG backend doesn't support yet throw
  * `UnsupportedFeatureError` naming the prop, so each chart's migration surfaces its own gaps.
  */
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import type { PlotProps } from './Plot'
 import { mergePlotLayouts } from './mergePlotLayouts'
 import { useTheme } from './useTheme'
 import { useMatchMedia } from './useMatchMedia'
 import { usePlotlyConfig } from './PlotlyProvider'
+import { SVG_LEGEND, useLegendDragReorder } from './useLegendDragReorder'
 import { themedLayout } from '../plotly/theme'
 import { autoMobileLayout } from '../mobile/touch'
 import { SvgPlot, type SvgPlotProps } from '../svg/SvgPlot'
@@ -35,7 +36,6 @@ export const SVG_UNSUPPORTED_PROPS = [
   'onBrushChange',
   'onRelayout',
   'onDoubleClick',
-  'onTraceReorder',
   'onLegendClick',
   'onLegendDoubleClick',
   'onInitialized',
@@ -89,6 +89,26 @@ export function SvgBackend(props: PlotProps) {
     [data, hasCustomHover],
   )
   const ref = useRef<HTMLDivElement>(null)
+  // `onTraceReorder`: drag legend items to reorder, re-attached after each render (as on the plotly backend)
+  const names = useMemo(() => props.traceNames ?? data.map(t => t.name).filter((n): n is string => !!n), [props.traceNames, data])
+  const { handlers: { onUpdate: attachDrag }, isDragging } = useLegendDragReorder(ref, names, props.onTraceReorder, SVG_LEGEND)
+  const isDraggingRef = useRef(isDragging)
+  isDraggingRef.current = isDragging
+  const reorderable = !!props.onTraceReorder
+  const onScene = useCallback(() => { if (reorderable) attachDrag() }, [reorderable, attachDrag])
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !reorderable) return
+    // The click (or double-click) that ends a drag isn't a legend click. (Chromium already sends it to `<body>`,
+    // not the item; this is for browsers that don't, as the plotly backend's `isDragging` check is.)
+    const swallow = (e: MouseEvent) => { if (isDraggingRef.current()) e.stopPropagation() }
+    el.addEventListener('click', swallow, true)
+    el.addEventListener('dblclick', swallow, true)
+    return () => {
+      el.removeEventListener('click', swallow, true)
+      el.removeEventListener('dblclick', swallow, true)
+    }
+  }, [reorderable])
   const dismissCustomHover = customHover?.dismiss
   useEffect(() => {
     if (!dismissCustomHover) return
@@ -139,6 +159,7 @@ export function SvgBackend(props: PlotProps) {
         disableHoverDismiss={props.disableHoverDismiss}
         unifiedHoverY={props.unifiedHoverY}
         linkedTraces={props.linkedTraces as SvgPlotProps['linkedTraces']}
+        onScene={onScene}
       />
       {legendRow}
     </div>

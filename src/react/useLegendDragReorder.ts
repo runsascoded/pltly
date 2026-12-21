@@ -1,16 +1,22 @@
 import { useCallback, useRef, useEffect } from 'react'
 
+/** Where a backend's legend items, and the text naming each, are in its DOM. */
+export interface LegendSelectors { item: string, text: string }
+export const PLOTLY_LEGEND: LegendSelectors = { item: '.legend .traces', text: '.legendtext' }
+export const SVG_LEGEND: LegendSelectors = { item: '.pltly-legend-item', text: 'text' }
+
 /**
- * Make Plotly legend items drag-reorderable via pointer events.
- * After each Plotly render, call `handlers.onUpdate()` to re-attach listeners.
+ * Make legend items drag-reorderable via pointer events.
+ * After each render, call `handlers.onUpdate()` to re-attach listeners.
  *
- * The hook reads trace names from `.legendtext` elements and reports the new
- * order via `onReorder` when a drag completes.
+ * The hook reads trace names from the items' text (`selectors`, plotly's legend by default) and
+ * reports the new order via `onReorder` when a drag completes.
  */
 export function useLegendDragReorder(
   plotRef: React.RefObject<HTMLDivElement>,
   traceNames: string[],
   onReorder: ((newOrder: string[]) => void) | undefined,
+  selectors: LegendSelectors = PLOTLY_LEGEND,
 ): {
   handlers: { onUpdate: () => void }
   /** True while a drag gesture is in progress (use to suppress hover/click) */
@@ -40,7 +46,7 @@ export function useLegendDragReorder(
     const container = plotRef.current
     if (!container || !onReorder) return
 
-    const legendTraces = Array.from(container.querySelectorAll('.legend .traces'))
+    const legendTraces = Array.from(container.querySelectorAll(selectors.item))
     if (legendTraces.length === 0) return
 
     // Detect orientation: horizontal if all items share the same Y
@@ -50,14 +56,14 @@ export function useLegendDragReorder(
     // Inject grab cursor style (once)
     if (!styleEl.current) {
       styleEl.current = document.createElement('style')
-      styleEl.current.textContent = '.legend .traces { cursor: grab; }'
+      styleEl.current.textContent = `${selectors.item} { cursor: grab; }`
       document.head.appendChild(styleEl.current)
     }
 
     // Build name→index map from current legend DOM order
     const legendNames: string[] = []
     for (const traceEl of legendTraces) {
-      const textEl = traceEl.querySelector('.legendtext')
+      const textEl = traceEl.querySelector(selectors.text)
       const name = textEl?.textContent?.trim() ?? ''
       legendNames.push(name)
     }
@@ -217,7 +223,7 @@ export function useLegendDragReorder(
         if (claimed && e.cancelable) e.preventDefault()
       }, { signal, passive: false })
     }
-  }, [plotRef, traceNames, onReorder, cleanup])
+  }, [plotRef, traceNames, onReorder, cleanup, selectors])
 
   return {
     handlers: { onUpdate: attach },
