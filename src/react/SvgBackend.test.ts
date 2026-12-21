@@ -11,14 +11,12 @@ describe('checkSvgProps', () => {
   it('throws UnsupportedFeatureError naming unsupported props', () => {
     expect([
       msg({ brush: true }),
-      msg({ linkedTraces: () => [] }),
       msg({ onRelayout: () => {} }),
       msg({}, { legendLetterSpacing: 1 }),
       msg({ config: { scrollZoom: true } }),
       msg({ config: { editable: true } }),
     ]).toEqual([
       'UnsupportedFeatureError: <SvgBackend> brush',
-      'UnsupportedFeatureError: <SvgBackend> linkedTraces',
       'UnsupportedFeatureError: <SvgBackend> onRelayout',
       'UnsupportedFeatureError: <SvgBackend> legendLetterSpacing',
       'UnsupportedFeatureError: <SvgBackend> config.scrollZoom',
@@ -33,6 +31,7 @@ describe('checkSvgProps', () => {
       onActiveTraceChange: () => {},
       onClickAnnotation: () => {},
       fadeInactiveAxis: true,
+      linkedTraces: () => [],
       legendLetterSpacing: 0,
       config: { displayModeBar: false, responsive: true, scrollZoom: false },
     })).toBe('ok')

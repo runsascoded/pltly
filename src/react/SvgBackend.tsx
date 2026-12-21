@@ -15,7 +15,7 @@ import { useMatchMedia } from './useMatchMedia'
 import { usePlotlyConfig } from './PlotlyProvider'
 import { themedLayout } from '../plotly/theme'
 import { autoMobileLayout } from '../mobile/touch'
-import { SvgPlot } from '../svg/SvgPlot'
+import { SvgPlot, type SvgPlotProps } from '../svg/SvgPlot'
 import { UnsupportedFeatureError, type Layout as SvgLayout, type Trace as SvgTrace } from '../svg/schema'
 
 /** Same as the plotly backend's container. */
@@ -33,7 +33,6 @@ export const SVG_UNSUPPORTED_PROPS = [
   'highlight',
   'brush',
   'onBrushChange',
-  'linkedTraces',
   'onRelayout',
   'onDoubleClick',
   'onTraceReorder',
@@ -139,6 +138,7 @@ export function SvgBackend(props: PlotProps) {
         onUnhoverAnnotation={props.onUnhoverAnnotation}
         disableHoverDismiss={props.disableHoverDismiss}
         unifiedHoverY={props.unifiedHoverY}
+        linkedTraces={props.linkedTraces as SvgPlotProps['linkedTraces']}
       />
       {legendRow}
     </div>

@@ -259,6 +259,27 @@ for (const backend of ['plotly', 'svg'] as const) {
   const hovers: Step[] = [0, 1, 2].map(item => ({ kind: 'hover', item }))
   const FULL = [[0, 2, 4, 6, 8], [100, 200, 300, 400]].map(l => l.map(String))
 
+  test(`\`linkedTraces\` follow the active trace (${backend})`, async ({ page }) => {
+    // `linked-fade`'s dashed line (trace 3), in y units: its height in the plot area, over the axis's range
+    const level = () => page.evaluate(b => {
+      const root = document.querySelector(`[data-plot="linked-fade"][data-backend="${b}"]`)!
+      const line = root.querySelector(b === 'plotly' ? '.scatterlayer .trace:nth-child(4) path.js-line' : 'g.pltly-scatter[data-trace="3"] polyline')!
+      const area = root.querySelector(b === 'plotly' ? '.nsewdrag' : '.pltly-plot-bg')!.getBoundingClientRect()
+      const [r0, r1] = window.interactState('linked-fade', b).y.range
+      return r1 - (line.getBoundingClientRect().top - area.top) / area.height * (r1 - r0)
+    }, backend)
+    await open(page, 'linked-fade', backend)
+    const items = page.locator(`[data-plot="linked-fade"] ${itemSelector(backend)}`)
+    // the means of A (with none active), B, C (`x` is 1…10; B is 1.5x, C 0.5x + 2)
+    await expect.poll(level).toBeCloseTo(5.5, 1)
+    await items.nth(1).hover({ force: true })
+    await expect.poll(level).toBeCloseTo(8.25, 1)
+    await items.nth(2).hover({ force: true })
+    await expect.poll(level).toBeCloseTo(4.75, 1)
+    await page.mouse.move(0, 0)
+    await expect.poll(level).toBeCloseTo(5.5, 1)
+  })
+
   test(`an axis that solo empties keeps its ticks; the others autorange (${backend})`, async ({ page }) => {
     const steps = await run(page, 'dual-axis-hide', backend, hovers)
     expect(steps.map(({ step, state }) => [step, state.y.labels, state.y2!.labels])).toEqual([

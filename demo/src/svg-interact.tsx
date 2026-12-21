@@ -55,10 +55,14 @@ const opacityOf = (el: Element | null | undefined, attr = false) => parseFloat((
 const r2 = (v: number) => Math.round(v * 100) / 100
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+/** `traces` at least `n` long (`linkedTraces` adds more), with any not drawn filled in. */
+const allTraces = (traces: TraceState[], n: number): TraceState[] =>
+  Array.from({ length: Math.max(n, traces.length) }, (_, i) => traces[i] ?? { drawn: false, opacity: 1, lineColor: null, lineWidth: null, fill: null, barWidth: null })
+
 function plotlyState(root: Element, n: number): InteractState {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const gd = root.querySelector('.js-plotly-plot') as any
-  const traces: TraceState[] = Array.from({ length: n }, () => ({ drawn: false, opacity: 1, lineColor: null, lineWidth: null, fill: null, barWidth: null }))
+  const traces: TraceState[] = []
   root.querySelectorAll('.scatterlayer .trace, .barlayer .trace.bars').forEach(el => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const i = (el as any).__data__[0].trace.index as number
@@ -87,11 +91,11 @@ function plotlyState(root: Element, n: number): InteractState {
       opacity: { labels: opacityOf(root.querySelector(`g.${id}tick`)), grid: opacityOf(root.querySelector(`path.${id}grid`)), title: opacityOf(root.querySelector(`.g-${id}title`)) },
     }
   }
-  return { traces, legend, y: axis('y'), y2: gd._fullLayout.yaxis2 ? axis('y2') : null }
+  return { traces: allTraces(traces, n), legend, y: axis('y'), y2: gd._fullLayout.yaxis2 ? axis('y2') : null }
 }
 
 function svgState(root: Element, n: number): InteractState {
-  const traces: TraceState[] = Array.from({ length: n }, () => ({ drawn: false, opacity: 1, lineColor: null, lineWidth: null, fill: null, barWidth: null }))
+  const traces: TraceState[] = []
   root.querySelectorAll('g.pltly-scatter, g.pltly-bars').forEach(el => {
     const i = Number(el.getAttribute('data-trace'))
     const line = el.querySelector('polyline')
@@ -121,7 +125,7 @@ function svgState(root: Element, n: number): InteractState {
       opacity: { labels: labels.length ? faded : 1, grid: opacityOf(root.querySelector(`.pltly-${id}grid`), true), title: g.querySelector('.pltly-axis-title') ? faded : 1 },
     }
   }
-  return { traces, legend, y: axis('y'), y2: root.querySelector('g.pltly-y2axis') ? axis('y2') : null }
+  return { traces: allTraces(traces, n), legend, y: axis('y'), y2: root.querySelector('g.pltly-y2axis') ? axis('y2') : null }
 }
 
 window.interactDataJson = id => {

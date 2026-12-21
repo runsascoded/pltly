@@ -33,6 +33,20 @@ const dualAxisLayout = {
   yaxis2: { overlaying: 'y', side: 'right', title: { text: 'Right' } },
 } as const
 
+/** A dashed line at the mean of the active trace's `y` (or, with none active, `fallback`'s). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const avgLine = (extra: Record<string, unknown>, fallback: (all: any[]) => number[]): PlotProps['linkedTraces'] => (active, all) => {
+  if (!all.length) return []
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const a = active as any
+  const ys: number[] = a ? a.y : fallback(all)
+  const avg = ys.reduce((s, v) => s + v, 0) / ys.length
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const xs: number[] = (all[0] as any).x
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return [{ type: 'scatter', mode: 'lines', name: a ? `${a.name} avg` : 'avg', x: xs, y: xs.map(() => avg), showlegend: false, line: { color: '#000000', width: 2, dash: 'dash' }, ...extra } as any]
+}
+
 const FIXTURE_LIST: InteractFixture[] = [
   { id: 'default-fade', title: 'Default opacity fade', note: 'no styles: inactive traces fade to opacity 0.3', props: { data: lineData, layout: baseLayout } },
   {
@@ -57,6 +71,25 @@ const FIXTURE_LIST: InteractFixture[] = [
     title: 'Bars: active width beyond the autorange',
     note: 'active trace `width: 1.6` would widen the x autorange; plotly pins the ranges after the restyle, so the axes stay put',
     props: { data: barData, layout: baseLayout, activeStyle: () => ({ width: 1.6 }) },
+  },
+  {
+    id: 'linked-fade',
+    title: '`linkedTraces`, fading',
+    note: "a dashed line at the active trace's mean (else A's); `hoverinfo: 'skip'`, so the fade leaves it alone",
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    props: { data: lineData, layout: baseLayout, linkedTraces: avgLine({ hoverinfo: 'skip' }, (all: any[]) => all[0].y) },
+  },
+  {
+    id: 'linked-hide',
+    title: "`linkedTraces`, `soloMode: 'hide'`",
+    note: "stacked bars; a dashed line at the active trace's mean, else the stacks'. It isn't hidden, and the y axis autoranges over it",
+    props: {
+      data: barData,
+      layout: { ...baseLayout, barmode: 'stack' },
+      soloMode: 'hide',
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      linkedTraces: avgLine({}, (all: any[]) => all[0].x.map((_: number, i: number) => all.reduce((s, t) => s + t.y[i], 0))),
+    },
   },
   { id: 'hide-lines', title: "soloMode: 'hide' (lines)", note: 'non-active traces become legendonly; y autoranges over the rest', props: { data: lineData, layout: baseLayout, soloMode: 'hide' } },
   {

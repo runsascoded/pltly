@@ -64,6 +64,10 @@ export interface SvgInteractionProps {
   boldWeight?: number | 'bold' | 'normal'
   /** With two y axes, fade the labels, title and gridlines of the one the active trace isn't on. */
   fadeInactiveAxis?: boolean
+  /** Traces that follow the active one (e.g. its average): called with it (or `null`) and `data`, and drawn
+   *  after `data`. `soloMode: 'hide'` doesn't hide them; the fade treats them as any other trace. As on
+   *  `<Plot>`, a new function alone doesn't re-run it: `data` or the active trace has to change. */
+  linkedTraces?: (active: Trace | null, data: readonly Trace[]) => Trace[]
 }
 
 export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
@@ -115,6 +119,7 @@ function useContainerSize(enabled: boolean) {
 }
 
 const EMPTY_LAYOUT: Layout = {}
+const NO_TRACES: Trace[] = []
 
 /** Pin `layout`'s axes to `scene`'s resolved ranges (plotly's `applyFadeSolo` pins them after a
  *  fade restyle, so e.g. an active-trace bar `width` doesn't re-autorange). */
@@ -161,6 +166,7 @@ export function SvgPlot({
   inactiveStyle,
   boldWeight = 600,
   fadeInactiveAxis = false,
+  linkedTraces,
 }: SvgPlotProps) {
   const fixedW = width ?? layout.width
   const fixedH = height ?? layout.height
@@ -192,44 +198,54 @@ export function SvgPlot({
     target => !!target.closest('.pltly-annotation'),
   )
 
+  const linkedRef = useRef(linkedTraces)
+  linkedRef.current = linkedTraces
+  const hasLinked = !!linkedTraces
+  const linked = useMemo(
+    () => linkedRef.current?.(activeTrace ? data.find(t => t.name === activeTrace) ?? null : null, data) ?? NO_TRACES,
+    [data, activeTrace, hasLinked],
+  )
+  // what's drawn: `data`, then the linked traces
+  const all = useMemo(() => linked.length ? [...data, ...linked] : data, [data, linked])
+
   const scene = useMemo(() => {
     if (!w) return null
     const opts = { width: w, height: h, strict, measureText }
     // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
     const hide = soloMode === 'hide' && !!activeTrace
-    const baseData = hide ? soloVisibility(data, activeTrace) : data
+    const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all
     let baseLayout = layout
     if (hide) {
       baseLayout = { ...layout, yaxis: { ...layout.yaxis, autorange: true, range: undefined } }
       const emptied = soloEmptiedYAxes(data, activeTrace)
       if (emptied.length) {
-        const { yaxis, yaxis2 } = pinRanges(layout, layoutScene(data, layout, opts))
+        const { yaxis, yaxis2 } = pinRanges(layout, layoutScene(all, layout, opts))
         if (emptied.includes('y')) baseLayout.yaxis = yaxis
         if (emptied.includes('y2')) baseLayout.yaxis2 = yaxis2
       }
     }
     const base = layoutScene(baseData, baseLayout, opts)
     if (!fadeEnabled || soloMode === 'hide') return base
-    const targets = fadeTargets(data, activeTrace, { fadeOpacity, activeStyle, inactiveStyle })
+    const targets = fadeTargets(all, activeTrace, { fadeOpacity, activeStyle, inactiveStyle })
     if (!targets.some(Boolean)) return base
-    return layoutScene(data.map((t, i) => applyStyle(t, targets[i])), pinRanges(layout, base), opts)
-  }, [data, layout, w, h, strict, measureText, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
+    return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(layout, base), opts)
+  }, [data, linked, all, layout, w, h, strict, measureText, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
 
   useEffect(() => { if (scene) onScene?.(scene) }, [scene, onScene])
 
   const activeInput = fadeInactiveAxis && activeTrace ? data.find(t => t.name === activeTrace) : undefined
   const fadedAxis = activeInput ? (yAxisIdOf(activeInput) === 'y' ? 'y2' : 'y') : null
 
-  const nameOf = useCallback((i: number) => data[i]?.name, [data])
+  const nameOf = useCallback((i: number) => all[i]?.name, [all])
   const legendOpts = useMemo(() => ({
     handlers: {
       onMouseOver: hoverEnabled ? (i: number) => { const n = nameOf(i); if (n) over(n) } : undefined,
       onMouseOut: hoverEnabled ? () => out() : undefined,
-      onClick: clickEnabled ? (i: number) => { onLegendClick({ data: data as LegendClickEvent['data'], curveNumber: i }) } : undefined,
+      onClick: clickEnabled ? (i: number) => { onLegendClick({ data: all as LegendClickEvent['data'], curveNumber: i }) } : undefined,
       onDoubleClick: () => { onResetSolo?.(); if (clickEnabled) onLegendDoubleClick() },
     },
     fontWeight: (i: number) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
-  }), [hoverEnabled, clickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, data])
+  }), [hoverEnabled, clickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all])
 
   return (
     <div ref={ref} className={className} style={{ width: fixedW ?? '100%', ...style }}>
@@ -239,7 +255,7 @@ export function SvgPlot({
           legend={legendOpts}
           fadedAxis={fadedAxis}
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
-          overlay={<HoverLayer scene={scene} data={data} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} />}
+          overlay={<HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} />}
         />
       )}
     </div>
