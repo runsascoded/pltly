@@ -302,6 +302,73 @@ for (const backend of ['plotly', 'svg'] as const) {
   })
 }
 
+/** A mouse drag of `[dx, dy]` px from the plot area's center, in 10 moves. */
+async function dragPlot(page: Page, id: string, backend: Backend, [dx, dy]: [number, number]) {
+  const [x, y] = await plotCenter(page, id, backend)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + dx, y + dy, { steps: 10 })
+  await page.mouse.up()
+}
+
+const plotSize = (page: Page, id: string, backend: Backend) =>
+  page.locator(`[data-plot="${id}"] ${backend === 'plotly' ? '.nsewdrag' : '.pltly-plot-bg'}`).first().boundingBox().then(b => [b!.width, b!.height])
+const relayouts = (page: Page, id: string, backend: Backend) =>
+  page.evaluate(k => window.relayoutLogs[k] ?? [], `${id}:${backend}`)
+/** `range` moved by a drag of `px` along `length` px (x: right shows lower values; y: down shows higher). */
+const panned = ([r0, r1]: [number, number], px: number, length: number, sign: 1 | -1): [number, number] =>
+  [r0 + sign * px * (r1 - r0) / length, r1 + sign * px * (r1 - r0) / length]
+const DATE_STR = /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2}(\.\d{1,4})?)?)?$/
+
+test.describe("`dragmode: 'pan'`", () => {
+  for (const backend of ['plotly', 'svg'] as const) {
+    test(`x pans, a \`fixedrange\` y doesn't; a double-click autoranges (${backend})`, async ({ page }) => {
+      const id = 'pan-x'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      const [w] = await plotSize(page, id, backend)
+      await dragPlot(page, id, backend, [-100, 40])
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(1)
+      const [update] = await relayouts(page, id, backend) as Record<string, number>[]
+      const [e0, e1] = panned(before.state.x.range, 100, w, 1)
+      expect(Object.keys(update)).toEqual(['xaxis.range[0]', 'xaxis.range[1]'])
+      expect(update['xaxis.range[0]']).toBeCloseTo(e0, 2)
+      expect(update['xaxis.range[1]']).toBeCloseTo(e1, 2)
+      const after = await settle(page, id, backend, 'panned', MIN_MS)
+      expect(after.state.x.range[0]).toBeCloseTo(e0, 2)
+      expect(after.state.x.range[1]).toBeCloseTo(e1, 2)
+      expect(after.state.y.range).toEqual(before.state.y.range)
+
+      const [x, y] = await plotCenter(page, id, backend)
+      await page.mouse.dblclick(x, y)
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(2)
+      expect((await relayouts(page, id, backend))[1]).toEqual({ 'xaxis.autorange': true })
+      const reset = await settle(page, id, backend, 'reset', MIN_MS)
+      expect(reset.state.x.range).toEqual(before.state.x.range)
+    })
+
+    test(`a date axis's range comes as date strings; y pans too (${backend})`, async ({ page }) => {
+      const id = 'pan-date'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      const [w, h] = await plotSize(page, id, backend)
+      await dragPlot(page, id, backend, [120, 60])
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(1)
+      const [update] = await relayouts(page, id, backend) as Record<string, string | number>[]
+      expect(Object.keys(update)).toEqual(['xaxis.range[0]', 'xaxis.range[1]', 'yaxis.range[0]', 'yaxis.range[1]'])
+      const [x0, x1] = [update['xaxis.range[0]'], update['xaxis.range[1]']] as string[]
+      expect([x0, x1].map(v => DATE_STR.test(v))).toEqual([true, true])
+      const [e0, e1] = panned(before.state.x.range, 120, w, -1)
+      const ms = (v: string) => Date.parse(`${v.replace(' ', 'T')}Z`)
+      expect(Math.abs(ms(x0) - e0)).toBeLessThan(1)
+      expect(Math.abs(ms(x1) - e1)).toBeLessThan(1)
+      const [y0, y1] = panned(before.state.y.range, 60, h, 1)
+      expect(update['yaxis.range[0]']).toBeCloseTo(y0, 2)
+      expect(update['yaxis.range[1]']).toBeCloseTo(y1, 2)
+    })
+  }
+})
+
 test.describe('touch', () => {
   test.use({ hasTouch: true })
 

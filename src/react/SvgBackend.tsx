@@ -34,7 +34,6 @@ export const SVG_UNSUPPORTED_PROPS = [
   'highlight',
   'brush',
   'onBrushChange',
-  'onRelayout',
   'onDoubleClick',
   'onLegendClick',
   'onLegendDoubleClick',
@@ -160,6 +159,7 @@ export function SvgBackend(props: PlotProps) {
         unifiedHoverY={props.unifiedHoverY}
         linkedTraces={props.linkedTraces as SvgPlotProps['linkedTraces']}
         onScene={onScene}
+        onRelayout={props.onRelayout as SvgPlotProps['onRelayout']}
       />
       {legendRow}
     </div>

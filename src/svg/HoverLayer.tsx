@@ -46,6 +46,8 @@ export interface HoverLayerProps {
   /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
    *  it moves up and down with the hovered points. */
   unifiedHoverY?: number
+  /** No hover while set (e.g. during a pan). */
+  paused?: boolean
 }
 
 interface PointerState {
@@ -56,12 +58,12 @@ interface PointerState {
   event?: Event
 }
 
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY }: HoverLayerProps) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false }: HoverLayerProps) {
   const gRef = useRef<SVGGElement>(null)
   const [pointer, setPointer] = useState<PointerState | null>(null)
   const model = scene.hover
   const measure = useMemo(() => measureText ?? defaultMeasureText(), [measureText])
-  const result = useMemo(() => pointer ? hoverPoints(model, pointer) : null, [model, pointer])
+  const result = useMemo(() => pointer && !paused ? hoverPoints(model, pointer) : null, [model, pointer, paused])
   const labels = useMemo(() => result ? hoverLabels(result, model, measure, { unifiedHoverY }) : null, [result, model, measure, unifiedHoverY])
 
   const toEvent = (r: HoverResult) => r.points.map(p => ({ ...placedEventPoint(p, model), data: data[p.trace.index] ?? p.trace.input }))

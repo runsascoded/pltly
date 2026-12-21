@@ -26,6 +26,7 @@ import { HoverLayer, type HoverEvent } from './HoverLayer'
 import { LegendLayer, type LegendRenderOpts } from './LegendLayer'
 import { PatternDef } from './PatternFill'
 import { TextLines } from './TextLines'
+import { usePan, type RelayoutUpdate } from './usePan'
 import type { BarText } from './barText'
 import type { PatternScene } from './pattern'
 
@@ -94,6 +95,11 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
    *  it moves up and down with the hovered points. */
   unifiedHoverY?: number
+  /** plotly `plotly_relayout`, after a pan (`layout.dragmode: 'pan'`): `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }`
+   *  per panned axis, date axes' as date strings. A double-click on the plot area is plotly's `'reset+autosize'`: after
+   *  a pan, `{ 'xaxis.range': <the layout's> }` (`'xaxis.autorange': true` where it has none); else
+   *  `{ 'xaxis.autorange': true }`. */
+  onRelayout?: (update: RelayoutUpdate) => void
 }
 
 function useContainerSize(enabled: boolean) {
@@ -167,6 +173,7 @@ export function SvgPlot({
   boldWeight = 600,
   fadeInactiveAxis = false,
   linkedTraces,
+  onRelayout,
 }: SvgPlotProps) {
   const fixedW = width ?? layout.width
   const fixedH = height ?? layout.height
@@ -208,18 +215,22 @@ export function SvgPlot({
   // what's drawn: `data`, then the linked traces
   const all = useMemo(() => linked.length ? [...data, ...linked] : data, [data, linked])
 
+  // `dragmode: 'pan'`: `view` is `layout` with the panned ranges
+  const sceneRef = useRef<Scene | null>(null)
+  const { layout: view, dragging } = usePan(ref, layout, sceneRef, onRelayout)
+
   const scene = useMemo(() => {
     if (!w) return null
     const opts = { width: w, height: h, strict, measureText }
     // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
     const hide = soloMode === 'hide' && !!activeTrace
     const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all
-    let baseLayout = layout
+    let baseLayout = view
     if (hide) {
-      baseLayout = { ...layout, yaxis: { ...layout.yaxis, autorange: true, range: undefined } }
+      baseLayout = { ...view, yaxis: { ...view.yaxis, autorange: true, range: undefined } }
       const emptied = soloEmptiedYAxes(data, activeTrace)
       if (emptied.length) {
-        const { yaxis, yaxis2 } = pinRanges(layout, layoutScene(all, layout, opts))
+        const { yaxis, yaxis2 } = pinRanges(view, layoutScene(all, view, opts))
         if (emptied.includes('y')) baseLayout.yaxis = yaxis
         if (emptied.includes('y2')) baseLayout.yaxis2 = yaxis2
       }
@@ -228,8 +239,10 @@ export function SvgPlot({
     if (!fadeEnabled || soloMode === 'hide') return base
     const targets = fadeTargets(all, activeTrace, { fadeOpacity, activeStyle, inactiveStyle })
     if (!targets.some(Boolean)) return base
-    return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(layout, base), opts)
-  }, [data, linked, all, layout, w, h, strict, measureText, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
+    return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), opts)
+  }, [data, linked, all, view, w, h, strict, measureText, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
+
+  sceneRef.current = scene
 
   useEffect(() => { if (scene) onScene?.(scene) }, [scene, onScene])
 
@@ -255,7 +268,7 @@ export function SvgPlot({
           legend={legendOpts}
           fadedAxis={fadedAxis}
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
-          overlay={<HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} />}
+          overlay={<HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} />}
         />
       )}
     </div>

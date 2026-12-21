@@ -19,6 +19,8 @@ declare global {
   interface Window {
     interactLogs: Record<string, (string | null)[]>
     annotationLogs: Record<string, string[]>
+    /** `onRelayout` updates per `<id>:<backend>`. */
+    relayoutLogs: Record<string, Record<string, unknown>[]>
     interactState: (id: string, backend: Backend) => InteractState
     /** JSON of a fixture's `data` prop, including `_`-prefixed keys (to catch in-place mutation). */
     interactDataJson: (id: string) => string
@@ -27,6 +29,7 @@ declare global {
 }
 window.interactLogs = {}
 window.annotationLogs = {}
+window.relayoutLogs = {}
 
 export interface TraceState {
   drawn: boolean
@@ -47,6 +50,7 @@ export interface AxisState {
 export interface InteractState {
   traces: TraceState[]
   legend: LegendItemState[]
+  x: AxisState
   y: AxisState
   y2: AxisState | null
 }
@@ -83,15 +87,15 @@ function plotlyState(root: Element, n: number): InteractState {
     const text = tr.querySelector('.legendtext') as SVGTextElement
     return { name: text.textContent ?? '', opacity: opacityOf(tr), symbolOpacity: opacityOf(tr.querySelector('g.layers')), bold: !!text.style.fontWeight && text.style.fontWeight !== 'normal' && text.style.fontWeight !== '400' }
   })
-  const axis = (id: 'y' | 'y2'): AxisState => {
-    const ya = gd._fullLayout[id === 'y' ? 'yaxis' : 'yaxis2']
+  const axis = (id: 'x' | 'y' | 'y2'): AxisState => {
+    const ya = gd._fullLayout[{ x: 'xaxis', y: 'yaxis', y2: 'yaxis2' }[id]]
     return {
       range: [ya._rl[0], ya._rl[1]],
       labels: (ya._vals as { text: string }[]).map(v => v.text),
       opacity: { labels: opacityOf(root.querySelector(`g.${id}tick`)), grid: opacityOf(root.querySelector(`path.${id}grid`)), title: opacityOf(root.querySelector(`.g-${id}title`)) },
     }
   }
-  return { traces: allTraces(traces, n), legend, y: axis('y'), y2: gd._fullLayout.yaxis2 ? axis('y2') : null }
+  return { traces: allTraces(traces, n), legend, x: axis('x'), y: axis('y'), y2: gd._fullLayout.yaxis2 ? axis('y2') : null }
 }
 
 function svgState(root: Element, n: number): InteractState {
@@ -114,7 +118,7 @@ function svgState(root: Element, n: number): InteractState {
     const w = text.getAttribute('font-weight')
     return { name: text.textContent ?? '', opacity: opacityOf(it, true), symbolOpacity: opacityOf(it.querySelector('.pltly-legend-symbol'), true), bold: !!w && w !== 'normal' && w !== '400' }
   })
-  const axis = (id: 'y' | 'y2'): AxisState => {
+  const axis = (id: 'x' | 'y' | 'y2'): AxisState => {
     const g = root.querySelector(`g.pltly-${id}axis`)!
     const [r0, r1] = g.getAttribute('data-range')!.split(',').map(Number)
     const labels = Array.from(g.querySelectorAll('text:not(.pltly-axis-title)')).map(t => Array.from(t.childNodes).map(c => c.textContent).join('<br>'))
@@ -125,7 +129,7 @@ function svgState(root: Element, n: number): InteractState {
       opacity: { labels: labels.length ? faded : 1, grid: opacityOf(root.querySelector(`.pltly-${id}grid`), true), title: g.querySelector('.pltly-axis-title') ? faded : 1 },
     }
   }
-  return { traces: allTraces(traces, n), legend, y: axis('y'), y2: root.querySelector('g.pltly-y2axis') ? axis('y2') : null }
+  return { traces: allTraces(traces, n), legend, x: axis('x'), y: axis('y'), y2: root.querySelector('g.pltly-y2axis') ? axis('y2') : null }
 }
 
 window.interactDataJson = id => {
@@ -159,12 +163,18 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     }
     return { onClickAnnotation: log('click'), onHoverAnnotation: log('hover'), onUnhoverAnnotation: log('unhover') }
   }, [fx, key])
+  const [relayoutLog, setRelayoutLog] = useState<string[]>([])
+  const onRelayout = useMemo(() => fx.props.layout?.dragmode !== 'pan' ? undefined : (update: object) => {
+    ;(window.relayoutLogs[key] ??= []).push(update as Record<string, unknown>)
+    setRelayoutLog(l => [...l, JSON.stringify(update)])
+  }, [fx, key])
   return (
     <div className="panel">
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
-        <Plot {...fx.props} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} {...annotationHandlers} />
+        <Plot {...fx.props} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} {...annotationHandlers} />
       </div>
+      {onRelayout && <div className="log">onRelayout: {relayoutLog.join(' → ')}</div>}
       {annotationHandlers && <div className="log">annotations: {annotationLog.join(' → ')}</div>}
       <div className="log">onActiveTraceChange: {log.map(v => v ?? 'null').join(' → ')}</div>
     </div>

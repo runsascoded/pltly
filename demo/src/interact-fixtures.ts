@@ -91,6 +91,22 @@ const FIXTURE_LIST: InteractFixture[] = [
       linkedTraces: avgLine({}, (all: any[]) => all[0].x.map((_: number, i: number) => all.reduce((s, t) => s + t.y[i], 0))),
     },
   },
+  {
+    id: 'pan-x',
+    title: "`dragmode: 'pan'`, x only",
+    note: 'drag the plot area: x pans, y stays (`yaxis.fixedrange`); `onRelayout` gets the new range; double-click resets',
+    props: { data: lineData, layout: { ...baseLayout, dragmode: 'pan', yaxis: { fixedrange: true } } },
+  },
+  {
+    id: 'pan-date',
+    title: "`dragmode: 'pan'` on a date axis, both axes",
+    note: "`onRelayout` gets the x range as date strings, as plotly's does",
+    props: {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      data: lineData.map((t: any) => ({ ...t, x: t.x.map((v: number) => `2024-01-${String(v).padStart(2, '0')}`) })),
+      layout: { ...baseLayout, dragmode: 'pan' },
+    },
+  },
   { id: 'hide-lines', title: "soloMode: 'hide' (lines)", note: 'non-active traces become legendonly; y autoranges over the rest', props: { data: lineData, layout: baseLayout, soloMode: 'hide' } },
   {
     id: 'hide-bars-stacked',

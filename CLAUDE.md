@@ -95,6 +95,8 @@ src/
 │   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
 │   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene
+│   ├── pan.ts           # `dragmode: 'pan'`: which axes pan, range math, plotly's `onRelayout` update
+│   ├── usePan.ts        # The drag: previews, keeps the panned ranges, double-click reset
 │   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG, legend + hover interactions
 │   └── index.ts
 └── index.ts           # Main exports

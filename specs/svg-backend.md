@@ -700,7 +700,20 @@ For path's `HourlyPlot` and `StationPage`, whose legends reorder by drag. `<SvgB
 
 - **Tests**: [`legend-drag-click.spec.ts`] runs on both backends (`demo/index.html`'s `drag-reorder` and `drag-reorder-svg`): click pins; drag reorders without pinning; a drag that ends on its own item does neither; no text selection; touch tap, sideways swipe, and vertical swipe (scrolls the page).
 
+## Drag-pan
+
+For ctbk, awair, apvd and tomat, which pan by drag. The spec's controlled `xDomain` / `onDomainChange` API waits: first, the plotly schema those apps already use. `layout.dragmode: 'pan'` pans the axes without `fixedrange` (x, y, and an overlaying `y2`), and `onRelayout` gets plotly's update ([`pan.ts`], [`usePan.ts`]).
+
+- **The drag** previews each move. At the end, `onRelayout` gets `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }` per panned axis: numbers, or on date axes plotly's full-precision `Lib.ms2DateTime` strings (`'2024-01-03 12:34:56.789'`, zero parts dropped).
+- **The panned ranges stay** until `layout.uirevision`, an axis's `uirevision`, or an axis's `range` changes. That's plotly's behavior with a truthy `uirevision`, here always. An app that feeds the ranges back into `layout` gets the same view.
+- **A double-click** on the plot area is plotly's default `'reset+autosize'`: after a pan, back to the layout's ranges (`{ 'xaxis.range': [a, b] }`, or `'xaxis.autorange': true` for an axis it gives none); otherwise autorange (`{ 'xaxis.autorange': true }`).
+- **No hover** during a drag; no text selection; the cursor is plotly's (`move`, `ew-resize`, `ns-resize`). With pan on, the container takes `touch-action: none`, so touch drags pan instead of scrolling. On touch devices `<Plot>`'s mobile layout sets each axis's `fixedrange`, so nothing pans (and the page scrolls) unless the app sets `fixedrange: false`.
+- **Not yet**: box zoom (plotly's default `dragmode: 'zoom'` does nothing here), axis-end drags, wheel zoom, pinch.
+- **Tests**: `pan.test.ts` (range math, `ms2DateTime`, the update's keys). Interaction-parity fixtures `pan-x` (`yaxis.fixedrange`) and `pan-date`, in the mouse and touch parity runs. A test runs on both backends: drag, then check the update and the drawn ranges, then double-click. Plotly gives the same update and ranges, so the expected values hold for both.
+
 [`legend-drag-click.spec.ts`]: ../e2e/legend-drag-click.spec.ts
+[`pan.ts`]: ../src/svg/pan.ts
+[`usePan.ts`]: ../src/svg/usePan.ts
 [`useUnifiedHoverY.ts`]: ../src/react/useUnifiedHoverY.ts
 [`pattern.ts`]: ../src/svg/pattern.ts
 [`PatternFill.tsx`]: ../src/svg/PatternFill.tsx
