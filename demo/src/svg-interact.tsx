@@ -91,7 +91,10 @@ function plotlyState(root: Element, n: number): InteractState {
     const ya = gd._fullLayout[{ x: 'xaxis', y: 'yaxis', y2: 'yaxis2' }[id]]
     return {
       range: [ya._rl[0], ya._rl[1]],
-      labels: (ya._vals as { text: string }[]).map(v => v.text),
+      // the labels drawn: not those `ticklabeloverflow` hid (opacity 0), which the SVG backend leaves out
+      labels: Array.from(root.querySelectorAll(`g.${id}tick`))
+        .filter(g => (g.querySelector('text') as SVGTextElement | null)?.style.opacity !== '0')
+        .map(g => (g as unknown as { __data__: { text: string } }).__data__.text),
       opacity: { labels: opacityOf(root.querySelector(`g.${id}tick`)), grid: opacityOf(root.querySelector(`path.${id}grid`)), title: opacityOf(root.querySelector(`.g-${id}title`)) },
     }
   }
