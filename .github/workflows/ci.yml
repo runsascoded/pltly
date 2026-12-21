@@ -1,0 +1,51 @@
+name: CI
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # a superseded branch run is wasted; on main, let each finish (its dist build)
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm check-dist
+      - run: pnpm test run
+
+  # Playwright e2e against the demo site (boots the Vite dev server itself)
+  e2e:
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.59.1-noble
+    steps:
+      - uses: actions/checkout@v5
+      - run: npm install -g pnpm@10
+      - run: pnpm install
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+
+  # only once `ci` and `e2e` pass, so consumers never pin a dist whose tests failed
+  build-dist:
+    needs: [ci, e2e]
+    if: github.ref == 'refs/heads/main'
+    uses: runsascoded/npm-dist/.github/workflows/build-dist.yml@v1
