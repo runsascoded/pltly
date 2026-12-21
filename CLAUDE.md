@@ -91,7 +91,7 @@ src/
 │   ├── fontMeasure.ts   # fontMeasureText: the same from TTF / OTF files, outside a browser
 │   ├── sfnt.ts          # Reads a font file's glyph widths, kerning, ascent / descent
 │   ├── static.ts        # `pltly/svg/static`: sceneToSvg, a Scene as an SVG document (react-dom/server)
-│   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / y / y2 axes, categories, automargin passes, title)
+│   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / y / y2 axes, categories, automargin passes, title); layoutRange
 │   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
 │   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene

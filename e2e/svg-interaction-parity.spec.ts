@@ -365,6 +365,11 @@ test.describe("`dragmode: 'pan'`", () => {
       const [y0, y1] = panned(before.state.y.range, 60, h, 1)
       expect(update['yaxis.range[0]']).toBeCloseTo(y0, 2)
       expect(update['yaxis.range[1]']).toBeCloseTo(y1, 2)
+      // drawn where the update says (in any time zone: a range of ms fed back into the layout reads as local time)
+      const after = await settle(page, id, backend, 'panned', MIN_MS)
+      // (`Date.parse` drops the strings' tenths of a ms)
+      expect(Math.abs(after.state.x.range[0] - ms(x0))).toBeLessThan(1)
+      expect(Math.abs(after.state.x.range[1] - ms(x1))).toBeLessThan(1)
     })
   }
 })

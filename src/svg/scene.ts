@@ -550,6 +550,12 @@ function mapAxis(ax: ResolvedAxis, range: [number, number], offset: number, leng
 // ---------------------------------------------------------------------------
 // Entry point
 
+/** An axis's range as `layout` input: on date axes plotly's date strings (`msToDate`), since a number there reads as
+ *  local time (plotly's `dt2ms`), not ms since the epoch; on others, the numbers. */
+export function layoutRange({ range, type }: Pick<AxisScene, 'range' | 'type'>): [AxisInput, AxisInput] {
+  return type === 'date' ? [msToDate(range[0]), msToDate(range[1])] : [range[0], range[1]]
+}
+
 export function layoutScene(data: readonly Trace[], layout: Layout, opts: LayoutSceneOpts): Scene {
   const strict = opts.strict ?? true
   const warn = opts.warn ?? ((msg: string) => console.warn(msg))

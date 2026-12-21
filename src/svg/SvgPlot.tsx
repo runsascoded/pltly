@@ -14,7 +14,7 @@
  */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { yAxisIdOf, type AxisId, type Layout, type Trace } from './schema'
-import { layoutScene, marksInOrder, type AxisScene, type BarMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
+import { layoutRange, layoutScene, marksInOrder, type AxisScene, type BarMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
 import type { MeasureText } from './legend'
 import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, type StyleFn } from '../interaction/fade'
 import { useActiveTrace } from '../interaction/useActiveTrace'
@@ -132,9 +132,9 @@ const NO_TRACES: Trace[] = []
 function pinRanges(layout: Layout, scene: Scene): Layout {
   return {
     ...layout,
-    xaxis: { ...layout.xaxis, range: scene.xaxis.range, autorange: false },
-    yaxis: { ...layout.yaxis, range: scene.yaxis.range, autorange: false },
-    ...(scene.yaxis2 && { yaxis2: { ...layout.yaxis2, range: scene.yaxis2.range, autorange: false } }),
+    xaxis: { ...layout.xaxis, range: layoutRange(scene.xaxis), autorange: false },
+    yaxis: { ...layout.yaxis, range: layoutRange(scene.yaxis), autorange: false },
+    ...(scene.yaxis2 && { yaxis2: { ...layout.yaxis2, range: layoutRange(scene.yaxis2), autorange: false } }),
   }
 }
 

@@ -7,11 +7,12 @@
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { panAxes, panRange, relayoutUpdate } from './pan'
-import type { AxisId, Layout } from './schema'
-import type { Scene } from './scene'
+import type { AxisId, AxisInput, Layout } from './schema'
+import { layoutRange, type Scene } from './scene'
 
-/** Per axis: the range to show, or `'auto'` to autorange (after a double-click on an axis the layout gives a range). */
-type Ranges = Partial<Record<AxisId, [number, number] | 'auto'>>
+/** Per axis: the range to show, as `layout` input (`layoutRange`: date axes' as date strings), or `'auto'` to
+ *  autorange (after a double-click on an axis the layout gives a range). */
+type Ranges = Partial<Record<AxisId, [AxisInput, AxisInput] | 'auto'>>
 export type RelayoutUpdate = Record<string, unknown>
 
 const AXIS_KEYS = { x: 'xaxis', y: 'yaxis', y2: 'yaxis2' } as const
@@ -21,7 +22,7 @@ const MIN_DRAG = 1
 
 function withRanges(layout: Layout, ranges: Ranges): Layout {
   const out = { ...layout }
-  for (const [id, range] of Object.entries(ranges) as [AxisId, [number, number] | 'auto'][]) {
+  for (const [id, range] of Object.entries(ranges) as [AxisId, [AxisInput, AxisInput] | 'auto'][]) {
     const k = AXIS_KEYS[id]
     out[k] = range === 'auto' ? { ...layout[k], range: undefined, autorange: true } : { ...layout[k], range, autorange: false }
   }
@@ -81,11 +82,14 @@ export function usePan(
         }
         return out
       }
+      const types = { x: scene.xaxis.type, y: scene.yaxis.type, y2: scene.yaxis2?.type ?? 'linear' } as const
+      const asLayout = (r: Partial<Record<AxisId, [number, number]>>): Ranges =>
+        Object.fromEntries(Object.entries(r).map(([id, range]) => [id, layoutRange({ range, type: types[id as AxisId] })]))
       let moved = false
       const onMove = (e: PointerEvent) => {
         if (!moved && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < MIN_DRAG) return
         moved = true
-        setDragged(at(e))
+        setDragged(asLayout(at(e)))
       }
       const onEnd = (e: PointerEvent) => {
         document.removeEventListener('pointermove', onMove)
@@ -95,8 +99,7 @@ export function usePan(
         setDragged(null)
         if (e.type !== 'pointerup') return
         const panned = at(e)
-        setKept({ key: live.current.key, ranges: panned })
-        const types = { x: scene.xaxis.type, y: scene.yaxis.type, y2: scene.yaxis2?.type ?? 'linear' }
+        setKept({ key: live.current.key, ranges: asLayout(panned) })
         live.current.onRelayout?.(relayoutUpdate(panned, types))
       }
       document.addEventListener('pointermove', onMove)
