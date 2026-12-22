@@ -29,6 +29,12 @@ export interface PlotBaseProps {
     disableMobileFix?: boolean;
     /** Disable automatic theme detection (default: false) */
     disableTheme?: boolean;
+    /** Fit the x axis' ticks to its width (default: true): on a year axis (integer x values in 1800–2200) or a date
+     *  axis of two months or more whose `tickvals`, `tickmode`, `dtick` and `nticks` the app hasn't set, as many labels
+     *  as fit, unrotated ('05 '10 …, or Jan '24 Apr …), re-fit after a zoom or pan. Hover labels keep the full value
+     *  (2014, Feb 2024): on date axes, a `hoverformat` as coarse as the data unless the app set one. See
+     *  `useFittedTicks`. */
+    fitTicks?: boolean;
     /** Disable legend hover highlight (default: false) */
     disableLegendHover?: boolean;
     /** Disable click-to-solo (default: false) */

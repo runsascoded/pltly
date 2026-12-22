@@ -1,6 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useMemo, useEffect, useRef, useCallback } from 'react';
 import { useContainerWidth } from './useContainerWidth.js';
+import { useFittedTicks } from './useFittedTicks.js';
 import { usePlotlyAutosize } from './usePlotlyAutosize.js';
 import { useTheme } from './useTheme.js';
 import { useMatchMedia } from './useMatchMedia.js';
@@ -94,9 +95,11 @@ export function Plot(props) {
  *
  * All features can be individually disabled.
  */
-export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, unifiedHoverY, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, }) {
+export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, fitTicks = true, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, unifiedHoverY, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
+    const fittedTicks = useFittedTicks(fitTicks, data, userLayout, ref);
+    const applyTicks = fittedTicks.apply;
     const initializedRef = useRef(false);
     const annotationClickRef = useRef(false);
     const { theme } = useTheme();
@@ -231,7 +234,7 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
         // Layer order: theme → mobile-safe → user.
         const themed = disableTheme ? {} : themedLayout(theme);
         const mobile = disableMobileFix ? {} : autoMobileLayout(isTouch);
-        const merged = mergePlotLayouts(themed, mobile, userLayout ?? {});
+        const merged = applyTicks(mergePlotLayouts(themed, mobile, userLayout ?? {}));
         if (customHover)
             merged.hovermode = 'x';
         // In `soloMode: 'hide'` with an active trace, override the consumer's
@@ -250,7 +253,7 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
             }
         }
         return merged;
-    }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes]);
+    }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes, applyTicks]);
     const { remeasure, resizes } = usePlotlyAutosize(plotDivRef, mergedLayout, width > 0);
     useUnifiedHoverY(ref, mergedLayout.hovermode === 'x unified' ? unifiedHoverY : undefined);
     const mergedConfig = useMemo(() => {
@@ -614,8 +617,10 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
             }
             return userOnLegendDoubleClick?.() ?? true;
         });
-        if (onRelayout)
-            bind('plotly_relayout', onRelayout);
+        bind('plotly_relayout', (update) => {
+            fittedTicks.onRelayout(update);
+            return onRelayout?.(update);
+        });
         if (onDoubleClick)
             bind('plotly_doubleclick', onDoubleClick);
         if (customHover) {

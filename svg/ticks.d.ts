@@ -82,14 +82,7 @@ export interface TickState {
     /** Category axes: category names by index. */
     categories?: string[];
 }
-export declare function dateToMs(s: string): number;
-/**
- * A date as axis inputs give it → timezone-naive ms. Strings are wall-clock already; a `Date` or
- * epoch ms becomes its *local* wall-clock, so `new Date(2024, 0, 1)` is Jan 1 in every timezone.
- * Numbers that read as a date string (a bare year, `2012`) are taken as one.
- * plotly: set_convert.ts#dt2ms, lib/dates.ts#dateTime2ms.
- */
-export declare function dateInputToMs(v: number | string | Date): number;
+export { dateInputToMs, dateToMs } from '../core/dates.js';
 /** ms → shortest plotly date string. plotly: src/lib/dates.ts#ms2DateTime (:251), `r = 0`, gregorian. */
 export declare function msToDate(ms: number): string;
 /**

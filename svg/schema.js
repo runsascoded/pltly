@@ -134,6 +134,7 @@ const AXIS_SPEC = {
     color: isString,
     fixedrange: [true, false],
     hoverformat: isString,
+    unifiedhovertitle: { text: isString },
     showspikes: [true, false],
     spikemode: isSpikemode,
     spikethickness: isNonNegNumber,

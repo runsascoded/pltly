@@ -9,15 +9,17 @@ function guess() {
     return Math.max(0, w - (w < 600 ? 60 : 120));
 }
 /**
- * The px width of the plot area (between the axes) of the `<Plot>` inside `ref`'s element, updated when it
- * re-renders or resizes. For layouts that adapt to it, e.g. `fitTicks` and `legendBelow`: those change the
- * plot's height, not its width, so this settles in one pass. `initial`: the width to assume before the plot
- * first draws (default: the window's, less typical margins).
+ * The px width of the plot area (between the axes) of the `<Plot>` inside `target` (a ref, or the element), updated
+ * when it re-renders or resizes. For layouts that adapt to it, e.g. `fitTicks` and `legendBelow`: those change the
+ * plot's height, not its width, so this settles in one pass. `initial`: the width to assume before the plot first
+ * draws (default: the window's, less typical margins). A ref's element may mount after this hook does (a plot shown
+ * once its data loads): it's looked up again after each render.
  */
-export function usePlotAreaWidth(ref, initial = guess) {
+export function usePlotAreaWidth(target, initial = guess) {
     const [width, setWidth] = useState(initial);
+    const [el, setEl] = useState(null);
+    useEffect(() => setEl(target && 'current' in target ? target.current : target));
     useEffect(() => {
-        const el = ref.current;
         if (!el)
             return;
         let frame = 0;
@@ -40,6 +42,6 @@ export function usePlotAreaWidth(ref, initial = guess) {
             if (frame)
                 cancelAnimationFrame(frame);
         };
-    }, [ref]);
+    }, [el]);
     return width;
 }

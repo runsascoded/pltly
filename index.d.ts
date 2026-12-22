@@ -43,7 +43,7 @@ export { type RepelPoint, type RepelObstacle, type RepelOptions, type RepelOffse
 export { getSeriesLineProps, type SeriesStrategy, type HslConfig, type SeriesStyleConfig, type LineProps, } from './plotly/series-style.js';
 export { generateDateTicks, type GenerateDateTicksOptions, type DateTicksResult, } from './plotly/date-ticks.js';
 export { getColorAt, getColors, lerpColor, INFERNO, VIRIDIS, PLASMA, GRAYSCALE, BLUE_ORANGE, type ColorStop, type ColorScale, } from './plotly/colorscale.js';
-export { fitTicks, hourTicks, yearTicks, hourLabel, type TickOption, type FittedTicks, type FitTicksOpts, } from './plotly/fit-ticks.js';
+export { fitTicks, hourTicks, yearTicks, hourLabel, monthTicks, xAxisFit, fitXTicks, fittedXTicks, fitValue, TICK_NUDGE, type TickOption, type FittedTicks, type FitTicksOpts, type FitTicksTrace, type FitTicksAxis, type XAxisFit, type FittedAxisTicks, } from './plotly/fit-ticks.js';
 export { legendBelow, legendRows, type LegendBelowOpts, } from './plotly/legend-below.js';
 export { seriesTraces, type PlotSeries, type SeriesTraces, type SeriesTracesOpts, } from './plotly/series-traces.js';
 export { usePlotAreaWidth, } from './react/usePlotAreaWidth.js';

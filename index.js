@@ -45,7 +45,7 @@ export { repelLabels, repelToAnnotations, } from './plotly/repel.js';
 export { getSeriesLineProps, } from './plotly/series-style.js';
 export { generateDateTicks, } from './plotly/date-ticks.js';
 export { getColorAt, getColors, lerpColor, INFERNO, VIRIDIS, PLASMA, GRAYSCALE, BLUE_ORANGE, } from './plotly/colorscale.js';
-export { fitTicks, hourTicks, yearTicks, hourLabel, } from './plotly/fit-ticks.js';
+export { fitTicks, hourTicks, yearTicks, hourLabel, monthTicks, xAxisFit, fitXTicks, fittedXTicks, fitValue, TICK_NUDGE, } from './plotly/fit-ticks.js';
 export { legendBelow, legendRows, } from './plotly/legend-below.js';
 export { seriesTraces, } from './plotly/series-traces.js';
 // React: container/breakpoint hooks

@@ -163,9 +163,12 @@ function layoutUnified(result, model, measure, t0) {
     }).sort((a, b) => a.pt.trace.index - b.pt.trace.index);
     const groups = legendGroups(entries, model.legendTraceorder);
     const isGrouped = model.legendTraceorder.includes('grouped');
-    // legend/draw.ts: title (side 'top') and item text dimensions
+    // legend/draw.ts: title (side 'top') and item text dimensions. plotly fx/hover.ts#createHoverText (≥3.1): the
+    // hovered axis' `unifiedhovertitle` template, over the first point's raw value, replaces the label
+    const c0 = result.points[0];
+    const template = (axLetter === 'x' ? xa : yAxisOf(model, c0.trace)).unifiedHoverTitle;
     const lineHeight = font.size * LINE_SPACING;
-    const titleText = t0 ?? '';
+    const titleText = template ? templateString(template, axLetter === 'x' ? { x: c0.xVal } : { y: c0.yVal }, {}) : t0 ?? '';
     const titleLines = titleText ? splitLines(titleText) : [];
     const titleWidth = titleText ? textBox(titleText, font, measure).width : 0;
     const titleHeight = lineHeight * titleLines.length;
