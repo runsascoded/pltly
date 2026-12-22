@@ -28,4 +28,4 @@ export interface AggregationControlProps {
     /** Additional className */
     className?: string;
 }
-export declare function AggregationControl({ window, validWindows, onWindowChange, isAuto, pxOptions, targetPx, onTargetPxChange, smoothingSize, onSmoothingChange, smoothingOptions, className, }: AggregationControlProps): JSX.Element;
+export declare function AggregationControl({ window, validWindows, onWindowChange, isAuto, pxOptions, targetPx, onTargetPxChange, smoothingSize, onSmoothingChange, smoothingOptions, className, }: AggregationControlProps): import("react/jsx-runtime").JSX.Element;

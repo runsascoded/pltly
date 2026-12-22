@@ -1,0 +1,126 @@
+/**
+ * The props both backends take, with no plotly types: `<Plot>`'s `PlotProps` adds plotly's `data` / `layout` /
+ * `config` and the plotly-only props, and `<SvgBackend>`'s `SvgBackendProps` the SVG schema's. So `pltly/react/svg`'s
+ * types never import plotly.js (`pnpm check-dist` checks).
+ */
+import type { CSSProperties, ReactNode } from 'react';
+import type { StyleFn } from '../interaction/fade.js';
+/** What `customHover` (`useCustomHover`'s return) wires into the plot. */
+export interface CustomHoverHandlers {
+    /** Call from plotly_hover event handler */
+    handleHover: (event: any) => void;
+    /** Call from plotly_unhover event handler */
+    handleUnhover: () => void;
+    /** Call from plotly_click. On touch, drives tooltip state (tap-to-toggle).
+     *  On desktop, this is a no-op. */
+    handleClick: (event: any) => void;
+    /** Dismiss the tooltip unconditionally */
+    dismiss: () => void;
+    /** Touch-aware mouseleave handler: no-op on touch devices (avoids
+     *  clearing tap-toggled tooltips from synthetic mouseleave events) */
+    handleMouseLeave: () => void;
+}
+export interface PlotBaseProps {
+    /** SVG backend only: `false` downgrades unsupported `data`/`layout` attributes from throwing
+     *  `UnsupportedFeatureError` to warnings. Default `true`. */
+    strict?: boolean;
+    style?: CSSProperties;
+    /** Disable automatic mobile touch fixes (default: false) */
+    disableMobileFix?: boolean;
+    /** Disable automatic theme detection (default: false) */
+    disableTheme?: boolean;
+    /** Disable legend hover highlight (default: false) */
+    disableLegendHover?: boolean;
+    /** Disable click-to-solo (default: false) */
+    disableSoloTrace?: boolean;
+    /** Disable hover dismiss on outside click (default: false) */
+    disableHoverDismiss?: boolean;
+    /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
+     *  it moves up and down with the hovered points. */
+    unifiedHoverY?: number;
+    /** Disable solo/pin dismiss on outside click (default: false). When false,
+     *  any document-level click outside the plot's legend items / data points
+     *  / annotations / `[data-pltly-keep-pin]` regions resets the soloed
+     *  trace, matching the hover-dismiss behavior. Consumers can mark
+     *  controls (toggles, dropdowns, etc.) with `data-pltly-keep-pin` so
+     *  clicks there preserve the pin. */
+    disableSoloDismiss?: boolean;
+    /** Trace names for legend interaction (auto-detected from data if omitted) */
+    traceNames?: string[];
+    /** Called on Plotly `plotly_hover` event (raw trace hover, not legend hover) */
+    onHover?: (event: any) => void;
+    /** Called on Plotly `plotly_unhover` event */
+    onUnhover?: (event: any) => void;
+    /** How to handle non-solo traces: 'fade' (opacity/color) or 'hide' (visible: false).
+     *  Use 'hide' for stacked bar charts where fading doesn't remove the trace from the stack.
+     *  Default: 'fade' */
+    soloMode?: 'fade' | 'hide';
+    /** Replace Plotly's native hover with custom React hover. When provided,
+     *  suppresses native tooltips and wires plotly_hover/unhover to the hook's handlers. */
+    customHover?: CustomHoverHandlers;
+    /** Enable drag-to-reorder legend items. Callback receives new trace name order. */
+    onTraceReorder?: (newOrder: string[]) => void;
+    /** Called when the active (highlighted) trace changes. null = no trace active. */
+    onActiveTraceChange?: (name: string | null) => void;
+    /** Called when the hovered legend trace changes (transient). null = not hovering. */
+    onHoverTraceChange?: (name: string | null) => void;
+    /** Controlled solo/pin. When provided (incl. `null`), pltly's internal solo
+     *  state is ignored; the parent owns it. Pair with `onSoloTraceChange`.
+     *  Useful for sharing a pin across multiple plots (bidirectional brushing). */
+    soloTrace?: string | null;
+    /** Fires when user interaction would change the solo value. In controlled
+     *  mode, pass the new value back via `soloTrace` to complete the update. */
+    onSoloTraceChange?: (name: string | null) => void;
+    /** External active-trace signal (typically another plot's local active). Fills
+     *  in the visual brush (fade + bold + linked traces) when there's no local
+     *  hover/pin, enabling cross-plot hover brushing. `onActiveTraceChange` still
+     *  fires only for local activity. */
+    externalActiveTrace?: string | null;
+    /** Called when solo/pin is reset (background click, double-click). For consumers
+     *  with external solo state (custom legends). */
+    onResetSolo?: () => void;
+    /** Opacity for faded (non-active) traces. 0–1. When set, overrides fadeColor's
+     *  default HSL desaturation with a flat opacity. */
+    fadeOpacity?: number;
+    /** Font-weight for active legend items. Default: 600 (semi-bold).
+     *  Overrides PlotlyProvider default. Set 'normal' to disable bolding. */
+    boldWeight?: number | 'bold' | 'normal';
+    /** Fade the non-associated Y-axis when a trace is highlighted on a dual-axis plot.
+     *  When enabled, hovering/pinning a y2 trace fades y1 axis labels+gridlines, and vice versa.
+     *  Default: false */
+    fadeInactiveAxis?: boolean;
+    /** Content rendered below the plot. Typically a `<LegendRow>` for custom legends
+     *  with icons, buttons, or other toolbar content. */
+    legendRow?: ReactNode;
+    /** Called when a Plotly annotation with `captureevents: true` is clicked.
+     *  Receives the annotation index and the annotation object. */
+    onClickAnnotation?: (event: {
+        index: number;
+        annotation: any;
+        fullAnnotation: any;
+    }) => void;
+    /** Called when a Plotly annotation with `captureevents: true` is hovered. */
+    onHoverAnnotation?: (event: {
+        index: number;
+        annotation: any;
+        fullAnnotation: any;
+    }) => void;
+    /** Called when a Plotly annotation with `captureevents: true` is unhovered. */
+    onUnhoverAnnotation?: (event: {
+        index: number;
+        annotation: any;
+        fullAnnotation: any;
+    }) => void;
+    /** Plotly attribute overrides applied to the active (hovered/pinned) trace.
+     *  Receives the trace and its index; returns a Plotly attribute bag (nested
+     *  objects ok — flattened to dot-paths internally) or null/undefined for no
+     *  override. Applied via grouped scalar `Plotly.restyle` (no full re-plot).
+     *  Reapplied in `afterplot` so a subsequent `Plotly.react` re-installs it. */
+    activeStyle?: StyleFn;
+    /** Plotly attribute overrides applied to inactive traces while *some* trace
+     *  is active. When omitted but fade is enabled, defaults to `{ opacity:
+     *  fadeOpacity ?? 1 }` (today's behavior). When `null`/undefined is returned
+     *  for a trace, no override is applied. Same restyle/reapply semantics as
+     *  `activeStyle`. Ignored under `soloMode: 'hide'`. */
+    inactiveStyle?: StyleFn;
+}

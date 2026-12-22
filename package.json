@@ -1,6 +1,6 @@
 {
   "name": "pltly",
-  "version": "0.1.0-dist.6c024e4",
+  "version": "0.1.0-dist.4d0b1c2",
   "description": "Plotly.js toolkit — mobile support, themes, legend interactions, label placement, aggregation",
   "type": "module",
   "main": "./index.js",
@@ -69,6 +69,9 @@
     "d3-time-format": "^4.1.0"
   },
   "peerDependenciesMeta": {
+    "plotly.js": {
+      "optional": true
+    },
     "react-dom": {
       "optional": true
     }

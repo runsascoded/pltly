@@ -78,7 +78,8 @@ export function Plot(props) {
     if (typeof Backend === 'string') {
         throw new Error(`<Plot backend="${Backend}">: pass the backend component, e.g. \`backend={SvgBackend}\` from 'pltly/react/svg'`);
     }
-    return _jsx(Backend, { ...props });
+    const Other = Backend;
+    return _jsx(Other, { ...props });
 }
 /**
  * Plotly `<Plot>` component that wires together:

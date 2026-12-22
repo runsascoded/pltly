@@ -1,8 +1,39 @@
-import type { PlotProps } from './Plot.js';
+import type { PlotBaseProps } from './plot-props.js';
+import { type SvgPlotProps } from '../svg/SvgPlot.js';
+import { type Layout as SvgLayout, type Trace as SvgTrace } from '../svg/schema.js';
 /** `<Plot>` props with no SVG-backend implementation yet (any value throws). */
 export declare const SVG_UNSUPPORTED_PROPS: readonly ["highlight", "brush", "onBrushChange", "onDoubleClick", "onLegendClick", "onLegendDoubleClick", "onInitialized", "onUpdate", "onAfterPlot"];
+/** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive, no zoom). */
+export interface SvgConfig {
+    displayModeBar?: boolean | 'hover';
+    displaylogo?: boolean;
+    responsive?: boolean;
+    showTips?: boolean;
+    doubleClickDelay?: number;
+    deferAutoMargin?: boolean;
+    scrollZoom?: false;
+}
+/** `<SvgBackend>`'s props: `<Plot>`'s, with the SVG schema's `data` / `layout` (`pltly/svg`'s `Trace` / `Layout`) in
+ *  place of plotly's, and without the props in `SVG_UNSUPPORTED_PROPS`. */
+export interface SvgBackendProps extends PlotBaseProps {
+    data: SvgTrace[];
+    layout?: SvgLayout;
+    config?: SvgConfig;
+    /** Only `0` (or `'auto'`, the same here): the SVG backend doesn't pre-reserve bold legend text's width. */
+    legendLetterSpacing?: 0 | 'auto';
+    /** Secondary traces that follow the active legend item (e.g. rolling averages, trendlines): called with the
+     *  active trace (or null) and the data; the returned traces are drawn after the faded ones. */
+    linkedTraces?: SvgPlotProps['linkedTraces'];
+    /** Called after a pan, with plotly's `plotly_relayout` update (`'xaxis.range[0]'`, …). */
+    onRelayout?: SvgPlotProps['onRelayout'];
+}
+/** What `checkSvgProps` reads: `SvgBackendProps`, or `<Plot>`'s props on their way to it. */
+export type SvgCheckedProps = Partial<Record<(typeof SVG_UNSUPPORTED_PROPS)[number], unknown>> & {
+    config?: object;
+    legendLetterSpacing?: number | 'auto';
+};
 /** Throw `UnsupportedFeatureError` for props the SVG backend can't honor. */
-export declare function checkSvgProps(props: PlotProps, provider?: {
+export declare function checkSvgProps(props: SvgCheckedProps, provider?: {
     legendLetterSpacing?: number | 'auto';
 }): void;
-export declare function SvgBackend(props: PlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function SvgBackend(props: SvgBackendProps): import("react/jsx-runtime").JSX.Element;

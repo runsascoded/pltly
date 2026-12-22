@@ -1,4 +1,5 @@
 import type { Data } from 'plotly.js';
+import type { CustomHoverHandlers } from './plot-props.js';
 export interface HoverPoint {
     /** Trace index in the data array */
     traceIndex: number;
@@ -53,19 +54,7 @@ export interface UseCustomHoverOptions {
      *  When set, tapping two points that round to the same value will toggle off. */
     normalizeX?: (x: string | number) => string | number;
 }
-export interface UseCustomHoverReturn extends CustomHoverState {
-    /** Call from plotly_hover event handler */
-    handleHover: (event: any) => void;
-    /** Call from plotly_unhover event handler */
-    handleUnhover: () => void;
-    /** Call from plotly_click. On touch, drives tooltip state (tap-to-toggle).
-     *  On desktop, this is a no-op. */
-    handleClick: (event: any) => void;
-    /** Dismiss the tooltip unconditionally */
-    dismiss: () => void;
-    /** Touch-aware mouseleave handler: no-op on touch devices (avoids
-     *  clearing tap-toggled tooltips from synthetic mouseleave events) */
-    handleMouseLeave: () => void;
+export interface UseCustomHoverReturn extends CustomHoverState, CustomHoverHandlers {
 }
 /**
  * Custom hover hook that groups and deduplicates Plotly hover events.

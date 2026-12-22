@@ -29,4 +29,5 @@ export * from './PlotlyProvider.js';
 export * from './usePlotAreaWidth.js';
 export * from './SeriesIcon.js';
 export * from './Plot.js';
+export type { CustomHoverHandlers, PlotBaseProps } from './plot-props.js';
 export type { PlotRelayoutEvent } from 'plotly.js';

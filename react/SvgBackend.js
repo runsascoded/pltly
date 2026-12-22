@@ -6,6 +6,9 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * Takes `<Plot>`'s props, applies the same theme → mobile-safe → user layout layering, and renders
  * `<SvgPlot>` with the legend interaction props. Props the SVG backend doesn't support yet throw
  * `UnsupportedFeatureError` naming the prop, so each chart's migration surfaces its own gaps.
+ *
+ * Its props (`SvgBackendProps`) are typed by the SVG schema, not plotly.js, so an app rendering it directly
+ * needn't install plotly.js; through `<Plot>`, it gets `<Plot>`'s and checks them at render.
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { mergePlotLayouts } from './mergePlotLayouts.js';
@@ -66,7 +69,7 @@ export function SvgBackend(props) {
     // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
     const hasCustomHover = !!customHover;
     const layout = useMemo(() => {
-        const merged = mergePlotLayouts(disableTheme ? {} : themedLayout(theme), disableMobileFix ? {} : autoMobileLayout(isTouch), userLayout ?? {});
+        const merged = mergePlotLayouts(disableTheme ? {} : themedLayout(theme), disableMobileFix ? {} : autoMobileLayout(isTouch), (userLayout ?? {}));
         return hasCustomHover ? { ...merged, hovermode: 'x' } : merged;
     }, [disableTheme, disableMobileFix, theme, isTouch, userLayout, hasCustomHover]);
     const plotData = useMemo(() => (hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none', hovertemplate: undefined })) : data), [data, hasCustomHover]);
