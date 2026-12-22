@@ -68,10 +68,11 @@ const YEAR_STEPS = [1, 2, 5, 10, 20, 25, 50]
  * Ticks for a year axis from `first` to `last`, `width` px wide and showing `span` years (default
  * `last - first + 1`, as for a range padded half a year each side): every year where they fit, else every
  * 2nd, 5th, 10th …, on round years. Labels are `'yy`. On an axis spanning two centuries, the first tick and
- * the new century's first are in full ("1980 '90 2000 '10").
+ * the new century's first are in full ("1980 '90 2000 '10"). No ticks if `last` is before `first`.
  */
 export function yearTicks(first: number, last: number, width: number, span = last - first + 1, opts?: FitTicksOpts): { tickvals: number[], ticktext: string[] } {
   const n = last - first + 1
+  if (n <= 0) return { tickvals: [], ticktext: [] }
   const century = (y: number) => floor(y / 100)
   const centuries = century(first) !== century(last)
   const options = YEAR_STEPS

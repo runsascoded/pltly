@@ -33,6 +33,9 @@ describe('yearTicks', () => {
     expect(yearTicks(1975, 2024, 250).tickvals).toEqual([1980, 1990, 2000, 2010, 2020])
     expect(yearTicks(2001, 2004, 30).tickvals).toEqual([2002, 2004])
   })
+  it('returns no ticks for an empty range (`last` before `first`)', () => {
+    expect(yearTicks(2026, 2025, 300)).toEqual({ tickvals: [], ticktext: [] })
+  })
 })
 
 describe('hourTicks', () => {
