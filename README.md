@@ -23,6 +23,8 @@ pnpm add pltly plotly.js
 
 Or use a smaller bundle like [`plotly.js-basic-dist`] (scatter/line/bar/pie only, ≈1MB vs ≈3.5MB minified). You can also pass a custom Plotly build via the `plotly` prop or `PlotlyProvider`.
 
+`plotly.js` is an optional peer: apps that only draw with the [SVG backend](#pltlysvg) (`pltly/react/svg`, `pltly/svg`) needn't install it, nor its types.
+
 ## Quick Start
 
 Drop-in `<Plot>` component with all fixes applied automatically:
@@ -331,13 +333,14 @@ The SVG backend (experimental) draws bar and line charts from the same `data` an
 
 ```tsx
 import { Plot } from 'pltly/react'
-import { SvgBackend } from 'pltly/react/svg'
+import { SvgBackend, useTheme } from 'pltly/react/svg'
+import type { Layout, Trace } from 'pltly/svg'
 
 <Plot backend={SvgBackend} data={data} layout={layout} />
-<SvgBackend data={data} layout={layout} />  // same props, without `<Plot>`'s plotly path
+<SvgBackend data={data} layout={layout} />  // without `<Plot>`'s plotly path
 ```
 
-`pltly/react` doesn't import it, so apps that only use plotly don't bundle it. `SvgPlot` (from `pltly/svg`) is the renderer underneath, without `<Plot>`'s theme and mobile layers. The SVG backend also draws charts where there's no browser, e.g. a link preview in a Worker:
+`pltly/react` doesn't import it, so apps that only use plotly don't bundle it. Nor does anything in `pltly/react/svg` or `pltly/svg`, code or types, import plotly.js, so an app that renders `<SvgBackend>` directly needn't install it. `<SvgBackend>`'s props are `<Plot>`'s, typed by `pltly/svg`'s `Trace` and `Layout` (what the SVG backend draws) instead of plotly's, and without the plotly-only ones (`brush`, `highlight`, …). Through `<Plot backend={SvgBackend}>` it gets `<Plot>`'s plotly-typed props and checks them as it renders. `SvgPlot` (from `pltly/svg`) is the renderer underneath, without `<Plot>`'s theme and mobile layers. The SVG backend also draws charts where there's no browser, e.g. a link preview in a Worker:
 
 ```ts
 import { fontMeasureText, layoutScene } from 'pltly/svg'
@@ -382,7 +385,7 @@ Framework-agnostic: aggregation algorithms, and the options and formatting behin
 | `plotly.js` | ~3.5MB | ~1MB | All (default) |
 | [`plotly.js-basic-dist`] | ~1MB | ~300KB | scatter, bar, pie |
 
-Since `pltly` uses `plotly.js` as a peer dependency, you choose which bundle to install. The default dynamic import loads `plotly.js`; pass the `plotly` prop or `PlotlyProvider` to use a different build. For most use cases (scatter/line charts), `plotly.js-basic-dist` is sufficient.
+Since `pltly` uses `plotly.js` as an optional peer dependency, you choose which bundle to install, or none, if every chart is on the SVG backend. The default dynamic import loads `plotly.js`; pass the `plotly` prop or `PlotlyProvider` to use a different build. For most use cases (scatter/line charts), `plotly.js-basic-dist` is sufficient.
 
 ## License
 

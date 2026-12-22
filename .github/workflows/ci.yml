@@ -24,6 +24,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm check-dist
+      # an app on the SVG entries, installed outside the repo (whose node_modules has plotly.js)
+      - run: pnpm check-no-plotly "$RUNNER_TEMP/no-plotly"
       - run: pnpm test run
 
   # Playwright e2e against the demo site (boots the Vite dev server itself)

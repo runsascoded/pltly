@@ -87,7 +87,7 @@ Caveat: these are coupled to `gd`/`fullLayout`/`_context`, so it's untangling, n
 | — | apvd | already react-plotly.js + pltly-data-layer; migrate whenever `yaxis2`+log+pan exist |
 | — | ire, oa/automation | stay on plotly (arbitrary notebook figures; Vue/imperative). The plotly backend is never deleted from pltly — it just stops being bundled by migrated apps |
 
-Migration mechanics: `pds local pltly` links during each app's port; dep-viz `dependents pltly` tracks the fleet (see `~/c/dep-viz/specs/scan-gaps.md` — rescan needed first). plotly.js falls out of an app's bundle when its last chart flips, which is the per-app "done" signal.
+Migration mechanics: `pds local pltly` links during each app's port; dep-viz `dependents pltly` tracks the fleet (see `~/c/dep-viz/specs/scan-gaps.md` — rescan needed first). plotly.js falls out of an app's bundle when its last chart flips, which is the per-app "done" signal; then the app can drop its plotly.js dependency too, rendering `<SvgBackend>` directly (see "Without plotly.js").
 
 **Acceptance criterion — structured parity, not pixel parity.** Pixel-identical output is an explicit **anti-goal**: it would mean reproducing plotly's bugs, several of which consumers already hand-roll around (crashes does above-bar annotations manually because `textposition:'outside'` breaks at 1 trace, and does WCAG-luminance label contrast plotly won't do), and CSS-native theming diverges by design. Instead, per chart:
 
@@ -712,7 +712,19 @@ For ctbk, awair, apvd and tomat, which pan by drag. The spec's controlled `xDoma
 - **Not yet**: box zoom (plotly's default `dragmode: 'zoom'` does nothing here), axis-end drags, wheel zoom, pinch.
 - **Tests**: `pan.test.ts` (range math, `ms2DateTime`, the update's keys). Interaction-parity fixtures `pan-x` (`yaxis.fixedrange`) and `pan-date`, in the mouse and touch parity runs. A test runs on both backends: drag, then check the update and the drawn ranges, then double-click. Plotly gives the same update and ranges, so the expected values hold for both.
 
+## Without plotly.js
+
+An app whose charts are all on the SVG backend needn't install plotly.js. Before, the SVG path never loaded plotly, but `plotly.js` was a required peer, so pnpm installed it in every app (stock 4.3.1, 97 MB of `node_modules`), and `<SvgBackend>`'s props were `<Plot>`'s, typed by plotly's `Data` / `Layout` / `Config`. Without plotly.js, those types quietly became `any` (or, with `skipLibCheck: false`, 10 "Cannot find module 'plotly.js'" errors).
+
+- **`plotly.js` is an optional peer.** The apps that draw with plotly all list it themselves.
+- **`SvgBackendProps`**: `<Plot>`'s props, with `pltly/svg`'s `Trace` / `Layout` in place of plotly's, `SvgConfig` (the `config` keys it ignores), and without `SVG_UNSUPPORTED_PROPS`. So an attribute or prop the SVG backend doesn't draw is a type error, not only a throw at render. The props both backends share, with no plotly types, are `PlotBaseProps` ([`plot-props.ts`]); `PlotProps` extends them. Through `<Plot backend={SvgBackend}>`, it gets `<Plot>`'s props and checks them at render, as before.
+- **`useTheme`** is exported from `pltly/react/svg` too, as `pltly/react`'s types import plotly's. The theme colors moved to `core/theme.ts`, so `useTheme`'s types don't reach `plotly/theme.ts`'s `themedLayout`.
+- **Checks**: `pnpm check-dist` follows each SVG entry's imports, in its code and its `.d.ts` files (`import("…")` types too), and fails on any plotly.js import. `pnpm check-no-plotly <dir>` packs pltly and installs it into a copy of [`test/no-plotly`], an app on all three SVG entries, in a directory outside the repo (whose `node_modules` has plotly.js). It checks that pnpm installed no plotly.js, that `tsc` passes with `skipLibCheck: false`, and that Vite builds it. The app's `@ts-expect-error`s check that `data` isn't `any` and that `brush` isn't a prop. CI runs both.
+- **Negative controls**: with `plotly.js` a required peer again, `check-no-plotly` fails ("pnpm installed plotly.js"). With `SvgBackend` taking `PlotProps` again, `check-dist` fails (`react/svg.d.ts → react/SvgBackend.d.ts → react/Plot.d.ts`), and `check-no-plotly`'s `tsc` fails: five "Cannot find module 'plotly.js'" errors, and the `brush` `@ts-expect-error` goes unused.
+
 [`legend-drag-click.spec.ts`]: ../e2e/legend-drag-click.spec.ts
+[`plot-props.ts`]: ../src/react/plot-props.ts
+[`test/no-plotly`]: ../test/no-plotly
 [`pan.ts`]: ../src/svg/pan.ts
 [`usePan.ts`]: ../src/svg/usePan.ts
 [`useUnifiedHoverY.ts`]: ../src/react/useUnifiedHoverY.ts

@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import type { Data } from 'plotly.js'
+import type { CustomHoverHandlers } from './plot-props'
 
 export interface HoverPoint {
   /** Trace index in the data array */
@@ -56,20 +57,7 @@ export interface UseCustomHoverOptions {
   normalizeX?: (x: string | number) => string | number
 }
 
-export interface UseCustomHoverReturn extends CustomHoverState {
-  /** Call from plotly_hover event handler */
-  handleHover: (event: any) => void
-  /** Call from plotly_unhover event handler */
-  handleUnhover: () => void
-  /** Call from plotly_click. On touch, drives tooltip state (tap-to-toggle).
-   *  On desktop, this is a no-op. */
-  handleClick: (event: any) => void
-  /** Dismiss the tooltip unconditionally */
-  dismiss: () => void
-  /** Touch-aware mouseleave handler: no-op on touch devices (avoids
-   *  clearing tap-toggled tooltips from synthetic mouseleave events) */
-  handleMouseLeave: () => void
-}
+export interface UseCustomHoverReturn extends CustomHoverState, CustomHoverHandlers {}
 
 const defaultGroupKey = (trace: Data, _traceIndex: number): string => {
   const t = trace as any

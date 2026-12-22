@@ -49,6 +49,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/esm-extensions.mjs",
     "check-dist": "node scripts/check-dist.mjs",
+    "check-no-plotly": "node scripts/check-no-plotly.mjs",
     "clean": "rm -rf node_modules/.vite dist",
     "test": "vitest",
     "demo": "pnpm -C demo dev",
@@ -64,6 +65,9 @@
     "react-dom": ">=17"
   },
   "peerDependenciesMeta": {
+    "plotly.js": {
+      "optional": true
+    },
     "react-dom": {
       "optional": true
     }

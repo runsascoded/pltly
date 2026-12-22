@@ -1,5 +1,6 @@
 /** Load every entry point in `package.json`'s `exports` with plain Node, as consumers' vitest does; check that no
- *  tests were built; and check that each entry's static imports stay out of the other backend's code. */
+ *  tests were built; check that each entry's static imports stay out of the other backend's code; and check that
+ *  the SVG entries, code and types, never import plotly.js, so SVG-only apps needn't install it. */
 import { readdirSync, readFileSync } from 'node:fs'
 
 const dist = new URL('../dist/', import.meta.url)
@@ -14,22 +15,39 @@ const tests = readdirSync(dist, { recursive: true }).filter(f => /\.test\./.test
 if (tests.length) throw new Error(`dist has ${tests.length} test files, e.g. ${tests[0]} (stale? \`pnpm clean\`)`)
 
 /** Static imports only (`import()` is left out on purpose): what a bundler must include once the file is used. */
-const STATIC_IMPORT = /(\bfrom |\bimport )(['"])(\.[^'"]*)\2/g
+const STATIC_IMPORT = /(?:\bfrom |\bimport )(['"])([^'"]+)\1/g
+/** Types also reference modules inline: `import("react/jsx-runtime").JSX`. */
+const TYPE_IMPORT = /\bimport\((['"])([^'"]+)\1\)/g
 
-/** Every file `entry` reaches through static relative imports, each mapped to the file that imported it. */
+/** Every file `entry` reaches through relative imports, each mapped to the file that imported it, and the packages
+ *  each file imports. In `.d.ts` files, `import("…")` types count too, and `./x.js` means `./x.d.ts`. */
 function reach(entry) {
+  const types = entry.endsWith('.d.ts')
   const parent = new Map([[entry, undefined]])
+  const packages = new Map()
   const queue = [entry]
   for (const file of queue) {
     const src = readFileSync(new URL(file, dist), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-    for (const [, , , spec] of src.matchAll(STATIC_IMPORT)) {
-      const dep = new URL(spec, new URL(file, dist)).href.slice(dist.href.length)
+    const specs = [...src.matchAll(STATIC_IMPORT), ...(types ? src.matchAll(TYPE_IMPORT) : [])].map(m => m[2])
+    for (const spec of specs) {
+      if (!spec.startsWith('.')) {
+        packages.set(spec, [...packages.get(spec) ?? [], file])
+        continue
+      }
+      const resolved = new URL(spec, new URL(file, dist)).href.slice(dist.href.length)
+      const dep = types ? resolved.replace(/\.js$/, '.d.ts') : resolved
       if (parent.has(dep)) continue
       parent.set(dep, file)
       queue.push(dep)
     }
   }
-  return parent
+  return { parent, packages }
+}
+
+function chain(parent, file) {
+  const files = [file]
+  while (parent.get(files[0])) files.unshift(parent.get(files[0]))
+  return files.join(' → ')
 }
 
 /** A plotly app mustn't bundle the SVG renderer, nor an SVG-only app the plotly `<Plot>` (specs/done/lazy-svg-backend.md). */
@@ -37,12 +55,17 @@ const isSvg = entry => /(^|\/)svg(\/|$)/.test(entry)
 const forbidden = entry => isSvg(entry)
   ? (file => file === 'react/Plot.js')
   : (file => file.startsWith('svg/'))
-for (const [entry, { import: path }] of Object.entries(exports)) {
-  const parent = reach(path.replace(/^\.\/dist\//, ''))
+const isPlotly = pkg => pkg === 'plotly.js' || pkg.startsWith('plotly.js/')
+for (const [entry, { import: code, types }] of Object.entries(exports)) {
+  const id = `${name}${entry.slice(1)}`
+  const { parent } = reach(code.replace(/^\.\/dist\//, ''))
   const hit = [...parent.keys()].find(forbidden(entry))
-  if (!hit) continue
-  const chain = [hit]
-  while (parent.get(chain[0])) chain.unshift(parent.get(chain[0]))
-  throw new Error(`${name}${entry.slice(1)} statically imports ${hit}: ${chain.join(' → ')}`)
+  if (hit) throw new Error(`${id} statically imports ${hit}: ${chain(parent, hit)}`)
+  if (!isSvg(entry)) continue
+  for (const path of [code, types]) {
+    const { parent, packages } = reach(path.replace(/^\.\/dist\//, ''))
+    const pkg = [...packages.keys()].find(isPlotly)
+    if (pkg) throw new Error(`${id} imports ${pkg} (plotly.js is an optional peer): ${chain(parent, packages.get(pkg)[0])}`)
+  }
 }
-console.log('entries stay out of the other backend')
+console.log('entries stay out of the other backend, and the SVG entries out of plotly.js')

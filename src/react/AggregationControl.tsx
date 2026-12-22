@@ -44,7 +44,7 @@ export function AggregationControl({
   onSmoothingChange,
   smoothingOptions,
   className,
-}: AggregationControlProps): JSX.Element {
+}: AggregationControlProps) {
   return (
     <div className={className} style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
       {/* Window selector */}

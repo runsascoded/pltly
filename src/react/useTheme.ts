@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
-import { DARK_THEME, LIGHT_THEME } from '../plotly/theme'
-import type { PlotTheme } from '../plotly/theme'
+import { DARK_THEME, LIGHT_THEME } from '../core/theme'
+import type { PlotTheme } from '../core/theme'
 
 export interface UseThemeOptions {
   /** Map PlotTheme property names to CSS custom property names */

@@ -5,10 +5,15 @@
  * Takes `<Plot>`'s props, applies the same theme → mobile-safe → user layout layering, and renders
  * `<SvgPlot>` with the legend interaction props. Props the SVG backend doesn't support yet throw
  * `UnsupportedFeatureError` naming the prop, so each chart's migration surfaces its own gaps.
+ *
+ * Its props (`SvgBackendProps`) are typed by the SVG schema, not plotly.js, so an app rendering it directly
+ * needn't install plotly.js; through `<Plot>`, it gets `<Plot>`'s and checks them at render.
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { CSSProperties } from 'react'
+import type { Layout as PlotlyLayout } from 'plotly.js'
 import type { PlotProps } from './Plot'
+import type { PlotBaseProps } from './plot-props'
 import { mergePlotLayouts } from './mergePlotLayouts'
 import { useTheme } from './useTheme'
 import { useMatchMedia } from './useMatchMedia'
@@ -45,8 +50,40 @@ export const SVG_UNSUPPORTED_PROPS = [
 /** `config` keys that are no-ops for the SVG backend (no modebar, always responsive, no zoom). */
 const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', 'showTips', 'doubleClickDelay', 'deferAutoMargin'])
 
+/** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive, no zoom). */
+export interface SvgConfig {
+  displayModeBar?: boolean | 'hover'
+  displaylogo?: boolean
+  responsive?: boolean
+  showTips?: boolean
+  doubleClickDelay?: number
+  deferAutoMargin?: boolean
+  scrollZoom?: false
+}
+
+/** `<SvgBackend>`'s props: `<Plot>`'s, with the SVG schema's `data` / `layout` (`pltly/svg`'s `Trace` / `Layout`) in
+ *  place of plotly's, and without the props in `SVG_UNSUPPORTED_PROPS`. */
+export interface SvgBackendProps extends PlotBaseProps {
+  data: SvgTrace[]
+  layout?: SvgLayout
+  config?: SvgConfig
+  /** Only `0` (or `'auto'`, the same here): the SVG backend doesn't pre-reserve bold legend text's width. */
+  legendLetterSpacing?: 0 | 'auto'
+  /** Secondary traces that follow the active legend item (e.g. rolling averages, trendlines): called with the
+   *  active trace (or null) and the data; the returned traces are drawn after the faded ones. */
+  linkedTraces?: SvgPlotProps['linkedTraces']
+  /** Called after a pan, with plotly's `plotly_relayout` update (`'xaxis.range[0]'`, …). */
+  onRelayout?: SvgPlotProps['onRelayout']
+}
+
+/** What `checkSvgProps` reads: `SvgBackendProps`, or `<Plot>`'s props on their way to it. */
+export type SvgCheckedProps = Partial<Record<(typeof SVG_UNSUPPORTED_PROPS)[number], unknown>> & {
+  config?: object
+  legendLetterSpacing?: number | 'auto'
+}
+
 /** Throw `UnsupportedFeatureError` for props the SVG backend can't honor. */
-export function checkSvgProps(props: PlotProps, provider: { legendLetterSpacing?: number | 'auto' } = {}): void {
+export function checkSvgProps(props: SvgCheckedProps, provider: { legendLetterSpacing?: number | 'auto' } = {}): void {
   for (const k of SVG_UNSUPPORTED_PROPS) {
     if (props[k] !== undefined) throw new UnsupportedFeatureError(`<SvgBackend> ${k}`)
   }
@@ -61,7 +98,7 @@ export function checkSvgProps(props: PlotProps, provider: { legendLetterSpacing?
   }
 }
 
-export function SvgBackend(props: PlotProps) {
+export function SvgBackend(props: SvgBackendProps) {
   const providerConfig = usePlotlyConfig()
   checkSvgProps(props, providerConfig)
   const {
@@ -80,11 +117,11 @@ export function SvgBackend(props: PlotProps) {
   // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
   const hasCustomHover = !!customHover
   const layout = useMemo(() => {
-    const merged = mergePlotLayouts(disableTheme ? {} : themedLayout(theme), disableMobileFix ? {} : autoMobileLayout(isTouch), userLayout ?? {}) as SvgLayout
+    const merged = mergePlotLayouts(disableTheme ? {} : themedLayout(theme), disableMobileFix ? {} : autoMobileLayout(isTouch), (userLayout ?? {}) as Partial<PlotlyLayout>) as SvgLayout
     return hasCustomHover ? { ...merged, hovermode: 'x' as const } : merged
   }, [disableTheme, disableMobileFix, theme, isTouch, userLayout, hasCustomHover])
   const plotData = useMemo(
-    () => (hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none', hovertemplate: undefined })) : data) as SvgTrace[],
+    () => (hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none' as const, hovertemplate: undefined })) : data),
     [data, hasCustomHover],
   )
   const ref = useRef<HTMLDivElement>(null)
@@ -157,9 +194,9 @@ export function SvgBackend(props: PlotProps) {
         onUnhoverAnnotation={props.onUnhoverAnnotation}
         disableHoverDismiss={props.disableHoverDismiss}
         unifiedHoverY={props.unifiedHoverY}
-        linkedTraces={props.linkedTraces as SvgPlotProps['linkedTraces']}
+        linkedTraces={props.linkedTraces}
         onScene={onScene}
-        onRelayout={props.onRelayout as SvgPlotProps['onRelayout']}
+        onRelayout={props.onRelayout}
       />
       {legendRow}
     </div>

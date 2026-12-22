@@ -1,0 +1,18 @@
+{
+  "name": "pltly-no-plotly",
+  "private": true,
+  "type": "module",
+  "description": "An app on pltly's SVG entries, with no plotly.js installed: `pnpm check-no-plotly <dir>` installs, typechecks and builds it",
+  "dependencies": {
+    "pltly": "<packed pltly, set by scripts/check-no-plotly.mjs>",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}
