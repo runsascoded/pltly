@@ -1,6 +1,7 @@
 // The plot kit on both backends: `seriesTraces`, `legendBelow`, `yearTicks` / `hourTicks` sized by
 // `usePlotAreaWidth`, and the URL codecs and icons behind its controls. URL params: `x` (`years` |
-// `hours`), `m` / `v` / `t` / `lg` (the kit's codecs), `w` (panel px), `backend` (only that one).
+// `hours`), `m` / `v` / `t` / `lg` (the kit's codecs), `w` (panel px), `backend` (only that one), `late` (ms
+// to show "Loading…" before mounting the plot, as apps that load data first do).
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Layout } from 'plotly.js'
@@ -66,17 +67,34 @@ function Panel({ backend, view, onFit }: { backend: Backend, view: View, onFit: 
     legend,
     margin,
   }
+  const loaded = useLoaded(LATE)
   return (
     <div className="panel">
       <p className="tag">{backend}: plot area <output data-width={backend}>{plotWidth}</output>px</p>
-      <div ref={ref} data-plot={backend} style={{ width }}>
-        <Plot backend={BACKENDS[backend]} soloMode={view.legend === 'solo' ? 'hide' : 'fade'} fadeOpacity={FADE_OPACITY} data={traces} layout={layout} style={{ height: margin.t + plotHeight + marginB }} />
-      </div>
+      {loaded
+        ? (
+          <div ref={ref} data-plot={backend} style={{ width }}>
+            <Plot backend={BACKENDS[backend]} soloMode={view.legend === 'solo' ? 'hide' : 'fade'} fadeOpacity={FADE_OPACITY} data={traces} layout={layout} style={{ height: margin.t + plotHeight + marginB }} />
+          </div>
+        )
+        : <p>Loading…</p>}
     </div>
   )
 }
 
+/** False for `ms`, then true: a plot that mounts after its data loads. */
+function useLoaded(ms: number): boolean {
+  const [loaded, setLoaded] = useState(ms <= 0)
+  useEffect(() => {
+    if (ms <= 0) return
+    const timer = setTimeout(() => setLoaded(true), ms)
+    return () => clearTimeout(timer)
+  }, [ms])
+  return loaded
+}
+
 const params = new URLSearchParams(location.search)
+const LATE = Number(params.get('late') ?? 0)
 
 function useUrlState<T>(key: string, { encode, decode }: UrlCodec<T>): [T, (v: T) => void] {
   const [value, setValue] = useState(() => decode(params.get(key) ?? undefined))

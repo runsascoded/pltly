@@ -51,6 +51,11 @@ for (const backend of ['plotly', 'svg'] as const) {
     await expect.poll(() => drawn(page, backend)).toEqual({ hook: 540, area: [540, 280], figure: 357, container: 357, ticks: YEARS })
   })
 
+  test(`${backend}: measures a plot that mounts after a "Loading…" state`, async ({ page }) => {
+    await open(page, backend, 'w=600&late=300')
+    await expect.poll(() => drawn(page, backend)).toEqual({ hook: 540, area: [540, 280], figure: 357, container: 357, ticks: YEARS })
+  })
+
   test(`${backend}: the figure follows a container height set by CSS alone`, async ({ page }) => {
     await open(page, backend, 'w=600')
     await expect.poll(async () => (await drawn(page, backend)).figure).toBe(357)
