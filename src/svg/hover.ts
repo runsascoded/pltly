@@ -57,6 +57,8 @@ export interface HoverAxis {
   range: [number, number]
   ticks: TickState
   hoverformat?: string
+  /** `unifiedhovertitle.text`: the unified box's title template. */
+  unifiedHoverTitle?: string
   /** Absolute position of the axis line (plotly `_mainLinePosition`). */
   mainLinePosition: number
   /** Axis-wide `color` (unified hover's default spike color). */

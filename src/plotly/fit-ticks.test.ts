@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { fitTicks, HOUR_LABELS, hourLabel, hourTicks, yearTicks } from './fit-ticks'
+import { fittedXTicks, fitTicks, fitValue, fitXTicks, HOUR_LABELS, hourLabel, hourTicks, monthTicks, TICK_NUDGE, xAxisFit, yearTicks, type FitTicksAxis } from './fit-ticks'
+
+const DAY = 86_400_000
 
 const years = (first: number, last: number, width: number, span?: number) => yearTicks(first, last, width, span).ticktext.join(' ')
 
@@ -49,5 +51,108 @@ describe('hourTicks', () => {
   it('hourLabel', () => {
     expect(HOUR_LABELS.join(' ')).toBe(hours(1100))
     expect([0, 1, 11, 12, 13, 23].map(h => hourLabel(h, true))).toEqual(['12a', '1', '11', '12p', '1', '11'])
+  })
+})
+
+const utc = (y: number, m = 1, d = 1) => Date.UTC(y, m - 1, d)
+const range = (first: number, last: number) => Array.from({ length: last - first + 1 }, (_, i) => first + i)
+const months = (first: [number, number], n: number) => Array.from({ length: n }, (_, i) => {
+  const m = first[0] * 12 + first[1] - 1 + i
+  return `${Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, '0')}-01`
+})
+
+describe('xAxisFit', () => {
+  const bars = (x: unknown[], extra = {}) => [{ type: 'bar', x, ...extra }]
+  it('a year axis: integer years on a linear axis, padded half a bar each side when there are bars', () => {
+    expect(xAxisFit(bars(range(2001, 2026)), undefined)).toEqual({ kind: 'year', lo: 2000.5, hi: 2026.5, key: 'year:2001:2026' })
+    expect(xAxisFit([{ type: 'scatter', x: range(2001, 2026) }], {})).toEqual({ kind: 'year', lo: 2001, hi: 2026, key: 'year:2001:2026' })
+    // numeric strings, as plotly reads them; the axis' range
+    expect(xAxisFit(bars(['2001', '2002', '2004']), { range: [2000, 2010] })).toEqual({ kind: 'year', lo: 2000, hi: 2010, key: 'year:2001:2004' })
+    // other x axes' and hidden traces' values don't count
+    expect(xAxisFit([...bars(range(2001, 2003)), { x: [1, 2], xaxis: 'x2' }, { x: [1, 2], visible: 'legendonly' }], undefined)?.key).toBe('year:2001:2003')
+  })
+  it('a date axis two months or longer, hovered as coarsely as its values: Jan 1s, month starts, days, times', () => {
+    // half the shortest gap (Feb 2025's 28 days) pads each side
+    expect(xAxisFit(bars(months([2024, 1], 24)), undefined)).toEqual({ kind: 'date', lo: utc(2024) - 14 * DAY, hi: utc(2025, 12) + 14 * DAY, hoverformat: '%b %Y', key: `date:${utc(2024)}:${utc(2025, 12)}` })
+    const hoverformat = (x: unknown[], axis?: FitTicksAxis) => xAxisFit([{ x }], axis)?.hoverformat
+    expect([
+      hoverformat([new Date(2001, 0, 1), new Date(2026, 0, 1)]),
+      hoverformat(['2024-01-01', '2024-03-15']),
+      hoverformat(['2024-01-01 06:00', '2024-03-15']),
+      // the app's own
+      hoverformat(['2024-01-01 06:00', '2024-03-15'], { hoverformat: '%Y-%m-%d' }),
+    ]).toEqual(['%Y', '%b %-d, %Y', '%b %-d, %Y, %H:%M', undefined])
+  })
+  it("null where the app set ticks, or the axis isn't years or long enough dates", () => {
+    const years = bars(range(2001, 2026))
+    const noX = { type: 'bar', y: [1, 2] }
+    expect([
+      ...['tickmode', 'tickvals', 'ticktext', 'dtick', 'nticks'].map(k => xAxisFit(years, { [k]: k === 'tickmode' ? 'auto' : 1 })),
+      xAxisFit(years, { type: 'category' }),
+      xAxisFit(years, { type: 'log' }),
+      xAxisFit(bars(range(2001, 2026), { orientation: 'h' }), undefined),
+      xAxisFit(bars(range(1, 10)), undefined),
+      xAxisFit(bars([2001, 2001.5]), undefined),
+      xAxisFit(bars(['a', 'b']), undefined),
+      xAxisFit([noX], undefined),
+      xAxisFit([{ x: ['2024-01-01', '2024-02-15'] }], undefined),
+    ]).toEqual(Array(13).fill(null))
+  })
+})
+
+describe('monthTicks', () => {
+  const labels = (lo: number, hi: number, width: number) => monthTicks(lo, hi, width).ticktext.join(' ')
+  it("months where they fit (the year on Januaries and the first tick), else years", () => {
+    // 24 months over 1000px: 41.7px each, under "Jan '24" + "Feb" (44px): every 2nd month
+    expect(labels(utc(2024), utc(2025, 12, 31), 1000)).toBe("Jan '24 Mar May Jul Sep Nov Jan '25 Mar May Jul Sep Nov")
+    // 300px: 12.5px a month; every 3rd (37.5px) is under "Jan '24" + "Apr", every 6th fits
+    expect(labels(utc(2024), utc(2025, 12, 31), 300)).toBe("Jan '24 Jul Jan '25 Jul")
+    // starting mid-year: the first tick has its year
+    expect(labels(utc(2024, 5, 15), utc(2025, 4, 30), 1000)).toBe("Jun '24 Jul Aug Sep Oct Nov Dec Jan '25 Feb Mar Apr")
+    // 1995–2026 over 330px: years, every 5th, and the full year at the start of each century
+    expect(labels(utc(1995), utc(2026, 12, 31), 330)).toBe("1995 2000 '05 '10 '15 '20 '25")
+  })
+  it('tick values are month starts, as date strings', () => {
+    expect(monthTicks(utc(2024), utc(2025, 12, 31), 300).tickvals).toEqual(['2024-01-01', '2024-07-01', '2025-01-01', '2025-07-01'])
+    expect(monthTicks(utc(2024, 3, 2), utc(2024, 3, 30), 300)).toEqual({ tickvals: [], ticktext: [] })
+  })
+})
+
+describe('fitXTicks / fittedXTicks', () => {
+  const years = [{ type: 'bar', x: range(2001, 2026) }]
+  it('fits the axis, unrotated, nudged past the hovered values plotly would label with their text', () => {
+    // 330px for 26 years: every 5th (as on a phone). Each tick is nudged past the hovered values plotly would label
+    // with its text (1/10000 of the 26-year range)
+    const nudge = 26 * TICK_NUDGE
+    expect(fittedXTicks(years, undefined, 330)).toEqual({
+      tickmode: 'array',
+      tickangle: 0,
+      tickvals: [2005, 2010, 2015, 2020, 2025].map(y => y + nudge),
+      ticktext: ["'05", "'10", "'15", "'20", "'25"],
+    })
+    expect(nudge).toBeGreaterThan(26 / 10000)
+    expect(fittedXTicks(years, undefined, 700)?.ticktext.join(' ')).toBe("'02 '04 '06 '08 '10 '12 '14 '16 '18 '20 '22 '24 '26")
+    expect(fittedXTicks(years, undefined, 800)?.tickvals).toEqual(range(2001, 2026).map(y => y + nudge))
+    // dates: date strings, nudged by as many ms, and the hover format
+    expect(fittedXTicks([{ type: 'bar', x: months([2024, 1], 24) }], undefined, 300)).toEqual({
+      tickmode: 'array',
+      tickangle: 0,
+      // the range, Jan 2024 to Dec 2025 and 14 days each side (728 days), / 5000: 3h 29m 39.84s
+      tickvals: ['2024-01-01 03:29:39.840', '2024-07-01 03:29:39.840', '2025-01-01 03:29:39.840', '2025-07-01 03:29:39.840'],
+      ticktext: ["Jan '24", 'Jul', "Jan '25", 'Jul'],
+      hoverformat: '%b %Y',
+    })
+    expect(fittedXTicks(years, { tickvals: [2001] }, 800)).toBe(null)
+  })
+  it('over a zoomed range: refits the years shown', () => {
+    const fit = xAxisFit(years, undefined)!
+    expect(fitXTicks(fit, 330, [2009.5, 2014.5])?.ticktext.join(' ')).toBe("'10 '11 '12 '13 '14")
+    expect(['2009.5', 2014.5, '', 'x'].map(v => fitValue(fit, v))).toEqual([2009.5, 2014.5, NaN, NaN])
+    // dates as plotly's relayout gives them: a year over 330px is 27.5px a month, and every 2nd month (55px)
+    // clears "Jan '24" + "Feb" (44px)
+    const dates = xAxisFit([{ type: 'bar', x: months([2016, 1], 120) }], undefined)!
+    const zoom = ['2024-01-01', '2024-12-31 23:59:59.999'].map(v => fitValue(dates, v)) as [number, number]
+    expect(zoom).toEqual([utc(2024), utc(2025) - 1])
+    expect(fitXTicks(dates, 330, zoom)?.ticktext.join(' ')).toBe("Jan '24 Mar May Jul Sep Nov")
   })
 })

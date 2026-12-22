@@ -21,6 +21,7 @@ src/
 │   ├── series-icons.ts  # Plot mode icons, as shapes and SVG markup
 │   ├── fmt.ts           # fmtNum, fmtPct (short labels)
 │   ├── theme.ts         # PlotTheme, DARK_THEME, LIGHT_THEME (no plotly types; `plotly/theme.ts` re-exports)
+│   ├── dates.ts         # Date axis values → wall-clock ms, as plotly reads them (both backends, and fitted ticks)
 │   └── index.ts
 ├── react/             # React hooks and components
 │   ├── Plot.tsx         # Composed <Plot> with all features wired together; `backend` takes another renderer
@@ -40,6 +41,7 @@ src/
 │   ├── usePlotlyHoverDismiss.ts
 │   ├── usePlotlyAutosize.ts # Keeps plotly's figure the size of its container
 │   ├── usePlotAreaWidth.ts  # Width between the axes, either backend
+│   ├── useFittedTicks.ts    # <Plot>'s default year / date x ticks (`fitTicks` prop), both backends; re-fit on zoom / pan
 │   ├── SeriesIcon.tsx       # SeriesIcon, LabelIcon
 │   ├── useUnifiedHoverY.ts  # Plotly side of `unifiedHoverY` (fixed unified hover box)
 │   ├── useRepelLabels.ts
@@ -54,7 +56,7 @@ src/
 │   ├── repel-types.ts   # RepelPoint, RepelObstacle, RepelLineObstacle, etc.
 │   ├── series-style.ts  # Per-series line styling (hsl-nudge, dash)
 │   ├── date-ticks.ts    # Two-line date tick formatting
-│   ├── fit-ticks.ts     # fitTicks, yearTicks, hourTicks: as many labels as fit
+│   ├── fit-ticks.ts     # fitTicks, yearTicks, monthTicks, hourTicks: as many labels as fit; fittedXTicks: <Plot>'s default
 │   ├── series-traces.ts # seriesTraces: stack / group / lines, counts / %, value labels
 │   ├── label-fit.ts     # Where value labels fit: across / along a bar, or above those that stand clear
 │   ├── legend-below.ts  # legendBelow: fixed distance under the axis, and its margin

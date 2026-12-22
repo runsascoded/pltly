@@ -7,7 +7,7 @@
 ## Features
 
 - **Mobile-friendly**: touch scroll works naturally, with opt-in zoom/pan ([#2844], [#3252])
-- **Responsive**: margins, ticks, and fonts adapt to container width
+- **Responsive**: margins, ticks, and fonts adapt to container width; year and date axes get as many tick labels as fit, unrotated, by default
 - **Themed**: auto-detects dark/light mode via `data-theme` or `prefers-color-scheme`
 - **Interactive legends**: hover to highlight, click to solo/pin, drag to reorder
 - **Custom hover**: touch-aware React tooltips replacing Plotly's native hover
@@ -130,9 +130,17 @@ With `hovermode: 'x unified'`, plotly moves the box up and down with the hovered
 <Plot data={data} layout={{ hovermode: 'x unified' }} unifiedHoverY={24} />
 ```
 
+### Ticks that fit
+
+On a year axis (integer x values in 1800–2200) or a date axis spanning two months or more, `<Plot>` labels as many ticks as fit the plot area, unrotated, on both backends: every year ('14 '15 …), every 2nd, 5th, 10th …, or on dates every 1, 2, 3 or 6 months (Jan '24 Apr Jul …) before years. They re-fit when the plot resizes, and after a zoom or pan. It applies to x axes whose `tickvals`, `tickmode`, `dtick` and `nticks` the app hasn't set; `<Plot fitTicks={false}>` turns it off.
+
+Hover labels keep the full value (2014, Feb 2024), in every hover mode: each tick sits a hair (`TICK_NUDGE`, 1/5000 of the range) after the value it labels, past where plotly would label a hovered value with the tick's text. On date axes it sets a `hoverformat` as coarse as the data (`%Y`, `%b %Y`, `%b %-d, %Y`), unless the app set one. A `tickangle` the app set stays.
+
+Zooming re-fits through `xaxis.uirevision` (set to the data's extent, unless the layout sets a `uirevision`), so plotly keeps the zoomed range when the new ticks redraw it. `fittedXTicks(data, xaxis, width)` (`pltly/plotly`) is the same choice as a function. `demo/fit-ticks.html` shows it on both backends.
+
 ### Stacked, grouped or lines, with labels that fit
 
-`seriesTraces` draws the same series as stacked bars, grouped bars or lines, showing counts or percentages, with optional value labels. `yearTicks` / `hourTicks` pick as many tick labels as fit without rotating, and `legendBelow` puts the legend a fixed distance under the axis, with a bottom margin that holds it. All three size themselves to the plot area's width, from `usePlotAreaWidth`:
+`seriesTraces` draws the same series as stacked bars, grouped bars or lines, showing counts or percentages, with optional value labels. `legendBelow` puts the legend a fixed distance under the axis, with a bottom margin that holds it. Both size themselves to the plot area's width, from `usePlotAreaWidth`, as do `yearTicks` / `hourTicks` (as many tick labels as fit, unrotated) where `<Plot>`'s own [fitted ticks][ticks-that-fit] don't apply, e.g. hours:
 
 ```tsx
 const ref = useRef<HTMLDivElement>(null)
@@ -149,7 +157,6 @@ const { legend, marginB } = legendBelow({ names: series.map(s => s.name), plotWi
 const layout = {
   barmode, yaxis, annotations, legend,
   ...uniformtext && { uniformtext },
-  xaxis: { tickmode: 'array', tickangle: 0, ...yearTicks(years[0], years.at(-1), plotWidth) },
   margin: { t: 10, r: 10, l: 50, b: marginB },
 }
 
@@ -284,7 +291,9 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 | `fadeColor(hex)` | Desaturate a hex color for inactive traces (HSL) |
 | `lightenColor(hex, amount)` | Blend a hex color toward white |
 | `lerp(width, minW, maxW, minV, maxV)` | Clamped linear interpolation |
-| `yearTicks(first, last, width)` / `hourTicks(width)` | Year / hour-of-day tick labels, as many as fit unrotated |
+| `fittedXTicks(data, xaxis, width)` | `<Plot>`'s default x ticks on year and date axes ([above][ticks-that-fit]), or null where it leaves them to plotly |
+| `xAxisFit(data, xaxis)` / `fitXTicks(fit, width, range?)` | The same in two steps: whether and what to fit, then the ticks across a width (and zoomed range) |
+| `yearTicks(first, last, width)` / `monthTicks(lo, hi, width)` / `hourTicks(width)` | Year / month / hour-of-day tick labels, as many as fit unrotated |
 | `fitTicks(n, width, options)` | The first of several ways to label evenly spaced ticks that fits |
 | `seriesTraces(x, series, options)` | Stacked bars, grouped bars or lines; counts or %; value labels (see [above][series-traces]) |
 | `legendBelow(options)` | A legend a fixed distance below the axis, and the margin that holds it |
@@ -397,5 +406,6 @@ MIT
 [#3252]: https://github.com/plotly/plotly.js/issues/3252
 [Quick Start]: #quick-start
 [series-traces]: #stacked-grouped-or-lines-with-labels-that-fit
+[ticks-that-fit]: #ticks-that-fit
 [use-prms]: https://github.com/runsascoded/use-prms
 [`plotly.js-basic-dist`]: https://www.npmjs.com/package/plotly.js-basic-dist

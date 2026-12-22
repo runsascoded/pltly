@@ -221,9 +221,19 @@ export {
   hourTicks,
   yearTicks,
   hourLabel,
+  monthTicks,
+  xAxisFit,
+  fitXTicks,
+  fittedXTicks,
+  fitValue,
+  TICK_NUDGE,
   type TickOption,
   type FittedTicks,
   type FitTicksOpts,
+  type FitTicksTrace,
+  type FitTicksAxis,
+  type XAxisFit,
+  type FittedAxisTicks,
 } from './plotly/fit-ticks'
 
 export {

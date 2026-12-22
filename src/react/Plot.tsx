@@ -2,6 +2,8 @@ import React, { useMemo, useEffect, useRef, useCallback } from 'react'
 import type { ComponentType, CSSProperties } from 'react'
 import type { Data, Layout, Config, PlotRelayoutEvent } from 'plotly.js'
 import { useContainerWidth } from './useContainerWidth'
+import { useFittedTicks, type FittedTicksLayout } from './useFittedTicks'
+import type { FitTicksTrace } from '../plotly/fit-ticks'
 import { usePlotlyAutosize } from './usePlotlyAutosize'
 import { useTheme } from './useTheme'
 import { useMatchMedia } from './useMatchMedia'
@@ -161,6 +163,7 @@ export function PlotlyPlot({
   plotly: plotlyProp,
   disableMobileFix = false,
   disableTheme = false,
+  fitTicks = true,
   disableLegendHover = false,
   disableSoloTrace = false,
   disableHoverDismiss = false,
@@ -204,6 +207,8 @@ export function PlotlyPlot({
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
+  const fittedTicks = useFittedTicks(fitTicks, data as FitTicksTrace[], userLayout as FittedTicksLayout | undefined, ref)
+  const applyTicks = fittedTicks.apply
   const initializedRef = useRef(false)
   const annotationClickRef = useRef(false)
   const { theme } = useTheme()
@@ -341,7 +346,7 @@ export function PlotlyPlot({
     // Layer order: theme → mobile-safe → user.
     const themed = disableTheme ? {} : themedLayout(theme)
     const mobile = disableMobileFix ? {} : autoMobileLayout(isTouch)
-    const merged: any = mergePlotLayouts(themed, mobile, userLayout ?? {})
+    const merged: any = applyTicks(mergePlotLayouts(themed, mobile, userLayout ?? {}))
     if (customHover) merged.hovermode = 'x'
     // In `soloMode: 'hide'` with an active trace, override the consumer's
     // pinned y-axis to autorange so the visible-only data is fit. The
@@ -358,7 +363,7 @@ export function PlotlyPlot({
       }
     }
     return merged
-  }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes])
+  }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes, applyTicks])
   const { remeasure, resizes } = usePlotlyAutosize(plotDivRef, mergedLayout, width > 0)
   useUnifiedHoverY(ref, mergedLayout.hovermode === 'x unified' ? unifiedHoverY : undefined)
 
@@ -725,7 +730,10 @@ export function PlotlyPlot({
       }
       return userOnLegendDoubleClick?.() ?? true
     })
-    if (onRelayout) bind('plotly_relayout', onRelayout)
+    bind('plotly_relayout', (update: Readonly<Record<string, unknown>>) => {
+      fittedTicks.onRelayout(update)
+      return onRelayout?.(update as any)
+    })
     if (onDoubleClick) bind('plotly_doubleclick', onDoubleClick)
     if (customHover) {
       bind('plotly_hover', customHover.handleHover)

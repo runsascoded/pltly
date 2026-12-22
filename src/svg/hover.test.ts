@@ -5,6 +5,7 @@ import { hoverLabels } from './hoverLabels'
 import { plainText, templateString } from './text'
 import type { MeasureText } from './legend'
 import type { Layout, Trace } from './schema'
+import { fittedXTicks } from '../plotly/fit-ticks'
 
 const { round } = Math
 
@@ -134,6 +135,39 @@ describe('hover labels', () => {
       [170, 50, 170, 250, 3.5, null],
       [170, 50, 170, 250, 1.5, '3px,3px'],
     ])
+  })
+
+  it("`xaxis.unifiedhovertitle`: the box's title, a template over the raw x (plotly ≥3.1)", () => {
+    // year ticks label 2014 "'14"; the title still shows the full year
+    const years: Trace[] = [{ type: 'bar', name: 'A', x: [2013, 2014, 2015], y: [1, 2, 3] }]
+    const titles = (xaxis: Layout['xaxis'], data = years, at = 250) => {
+      const m = model(data, { hovermode: 'x unified', xaxis })
+      return hoverLabels(hoverPoints(m, { x: at, y: 200 })!, m, measure).unified?.title?.lines
+    }
+    const ticks: Layout['xaxis'] = { tickmode: 'array', tickvals: [2013, 2014, 2015], ticktext: ["'13", "'14", "'15"] }
+    expect(titles(ticks)).toEqual(["'14"])
+    expect(titles({ ...ticks, unifiedhovertitle: { text: '%{x}' } })).toEqual(['2014'])
+    expect(titles({ ...ticks, unifiedhovertitle: { text: 'Year %{x}<br>(fiscal)' } })).toEqual(['Year 2014', '(fiscal)'])
+    // dates: `%{x}` is the date string, formatted with `|`
+    const months: Trace[] = [{ type: 'bar', name: 'A', x: ['2024-01-01', '2024-02-01', '2024-03-01'], y: [1, 2, 3] }]
+    expect(titles({ unifiedhovertitle: { text: '%{x|%b %Y}' } }, months)).toEqual(['Feb 2024'])
+    expect(titles({ unifiedhovertitle: { text: '%{x}' } }, months)).toEqual(['2024-02-01'])
+  })
+
+  it("`fittedXTicks`' nudged ticks keep hover labels the full value, where exact ones would be the tick's text", () => {
+    const months = Array.from({ length: 24 }, (_, i) => `${2024 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}-01`)
+    const data: Trace[] = [{ type: 'bar', name: 'A', x: months, y: months.map((_, i) => 1 + i % 5) }]
+    const fitted = fittedXTicks(data, undefined, 400)!
+    expect(fitted.ticktext).toEqual(["Jan '24", 'Apr', 'Jul', 'Oct', "Jan '25", 'Apr', 'Jul', 'Oct'])
+    // hover July 2024 (the 7th of 24 bars, across the 400px plot area), in each hover mode
+    const labels = (xaxis: Layout['xaxis']) => (['x unified', 'x'] as const).map(hovermode => {
+      const m = model(data, { hovermode, xaxis })
+      const s = hoverLabels(hoverPoints(m, { x: 50 + 400 * 6.5 / 24, y: 240 })!, m, measure)
+      return hovermode === 'x' ? s.common?.text.lines : s.unified?.title?.lines
+    })
+    expect(labels(fitted)).toEqual([['Jul 2024'], ['Jul 2024']])
+    const exact = { ...fitted, tickvals: fitted.tickvals.map(v => String(v).slice(0, 10)) }
+    expect(labels(exact)).toEqual([['Jul'], ['Jul']])
   })
 
   it("`unifiedHoverY` sets the 'x unified' box's top only", () => {

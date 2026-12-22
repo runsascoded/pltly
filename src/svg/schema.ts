@@ -174,6 +174,9 @@ export interface AxisLayout {
   color?: string
   /** d3 format for hover labels (default: `tickformat`, with hover precision). */
   hoverformat?: string
+  /** `hovermode: 'x unified'`'s box title on the x axis (plotly ≥3.1): a template over `%{x}`, the raw value (a date
+   *  string on date axes, so `%{x|%b %Y}`). Default: the hover label (`hoverformat`, or the tick label). */
+  unifiedhovertitle?: { text?: string }
   showspikes?: boolean
   /** `toaxis`, `across`, `marker`, `+`-joined. */
   spikemode?: string
@@ -467,6 +470,7 @@ const AXIS_SPEC: SpecNode = {
   color: isString,
   fixedrange: [true, false],
   hoverformat: isString,
+  unifiedhovertitle: { text: isString },
   showspikes: [true, false],
   spikemode: isSpikemode,
   spikethickness: isNonNegNumber,

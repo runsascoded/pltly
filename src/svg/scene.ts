@@ -1444,6 +1444,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, bar
       range,
       ticks: A.tickState,
       hoverformat: ax.input.hoverformat,
+      unifiedHoverTitle: ax.input.unifiedhovertitle?.text,
       mainLinePosition: A.mainLinePosition,
       color: ax.color,
       spikes: spikeSettings(ax.input, ax.letter, hovermode, ax.color),
