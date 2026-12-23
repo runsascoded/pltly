@@ -1,8 +1,8 @@
 import type { HoverText } from './hoverLabels'
-import { LINE_SPACING, lineRuns } from './text'
+import { LINE_SPACING, convertEntities, lineRuns } from './text'
 
 function Runs({ line }: { line: string }) {
-  if (!line.includes('<')) return <>{line}</>
+  if (!line.includes('<')) return <>{convertEntities(line)}</>
   return <>{lineRuns(line).map(({ text, bold, size, color, family }, i) => bold || size || color || family
     ? <tspan key={i} fontWeight={bold ? 'bold' : undefined} fontSize={size} fill={color} fontFamily={family}>{text}</tspan>
     : text)}</>

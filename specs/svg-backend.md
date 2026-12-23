@@ -822,6 +822,11 @@ hbt's HistoryChart: people entering the Hub by mode, as stacked areas (`stackgro
 - **Parity**: 6 scene fixtures (hbt's chart in counts and percents, with its gap shading and notes; `'infer zero'` and `'interpolate'` gaps; two stacks with a `legendonly` member, then an unstacked fill and `line-ew` markers; every symbol, with and without outlines) and 3 hover fixtures (hbt's two, and the added points). None has accepted differences on the fork. On stock 2.35.3, hbt's two charts have the horizontal legend toggle widths, and the gaps hover fixture the unified box's background, as other fixtures already accept. The harness compares a circle marker by radius and another symbol by its path.
 - **Not covered**: `orientation: 'h'`, stacks on log or date y axes (plotly stacks on log ones; the SVG backend has none yet), symbols beyond those above. Traces of different stacks interleaved in `data` draw in data order here; plotly draws each stack's traces together.
 
+## App gaps, part 7: HTML entities, `clickmode` (hbt)
+
+- **Entities**: plotly decodes `&lt;` `&gt;` `&amp;` `&nbsp;` `&mu;` `&times;` `&plusmn;` `&deg;` and numeric ones (`&#946;`, `&#x3b2;`) in all its text, after reading the tags, so `&lt;b&gt;` shows as text; others stay as written. `convertEntities` ([`text.ts`]) does the same in `lineRuns`, `measureLine` and `TextLines`, so labels, legend entries, titles and hover text all get it. hbt's annotations showed `&lt;` as written. Scene fixture "annotations: HTML entities (hbt)"; its rendered text matches plotly's.
+- **`layout.clickmode`**: `'event'` (plotly's default, which hbt sets) and `'none'` (plot-area clicks don't call `onClick`, as plotly's `'none'` sends no `plotly_click`). The `'select'` flag throws in strict mode.
+
 [`stack.ts`]: ../src/svg/stack.ts
 [`interest.ts`]: ../src/core/interest.ts
 [`svg-touch-scroll.spec.ts`]: ../e2e/svg-touch-scroll.spec.ts

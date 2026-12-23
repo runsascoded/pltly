@@ -467,6 +467,13 @@ describe('scatter fills', () => {
     ])
   })
 
+  it("`clickmode`: `'event'` and `'none'`; `'select'` is unsupported", () => {
+    const error = (clickmode: unknown) => {
+      try { scene([lines([0, 1], [0, 1])], { clickmode } as Layout); return null } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }
+    }
+    expect(['event', 'none', 'select', 'event+select'].map(error)).toEqual([null, null, 'layout.clickmode', 'layout.clickmode'])
+  })
+
   it('hover on fills is unsupported; a trace that only hovers on fills drops out of hover', () => {
     const error = (t: Partial<ScatterTrace>, layout: Layout = {}) => {
       try { scene([lines([0, 1], [0, 1], t)], layout) } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }

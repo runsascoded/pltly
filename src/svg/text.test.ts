@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lineRuns, measureLine, splitLines, textBox } from './text'
+import { convertEntities, lineRuns, measureLine, splitLines, textBox } from './text'
 import type { MeasureText } from './legend'
 
 /** 6px per char, 7px bold, at 10px (and in proportion). */
@@ -60,5 +60,19 @@ describe('measureLine / textBox', () => {
 
   it('spans the widest line, and every line', () => {
     expect(textBox('ab<br><b>cd</b>', font, measure)).toEqual({ width: 14, height: 26, ascent: 10, lines: ['ab', '<b>cd</b>'] })
+  })
+})
+
+describe('convertEntities', () => {
+  it("decodes plotly's named entities and numeric ones; leaves the rest", () => {
+    expect(convertEntities('n &lt; 10 &amp;&amp; m &gt; 2')).toBe('n < 10 && m > 2')
+    expect(convertEntities('5&nbsp;&mu;m &times; 2 &plusmn; 1&deg;')).toBe('5\u00a0μm × 2 ± 1°')
+    expect(convertEntities('&#946;&#x3b2;&#X3b2;&#x1F600;')).toBe('ββ&#X3b2;😀')
+    expect(convertEntities('&copy; &LT; &#1114112; & amp; &amp')).toBe('&copy; &LT; &#1114112; & amp; &amp')
+  })
+
+  it('in runs and measurements, after the tags are read: an escaped tag stays text', () => {
+    expect(lineRuns('<b>&lt;5</b> &lt;b&gt;x')).toEqual([{ text: '<5', bold: true }, { text: ' <b>x', bold: false }])
+    expect([measureLine('&lt;b&gt;', font, measure).width, measureLine('<b>&amp;</b>', font, measure).width]).toEqual([18, 7])
   })
 })

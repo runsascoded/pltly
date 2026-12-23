@@ -766,6 +766,18 @@ function annotationConfigs(): SvgConfig[] {
       }),
     },
     {
+      name: 'annotations: HTML entities (hbt)',
+      note: "plotly's entities (`&lt;`, `&amp;`, `&deg;`, numeric) decode, after the tags are read: `&lt;b&gt;` is text, not bold; unknown ones stay as written",
+      data: [line],
+      layout: base({
+        annotations: [
+          { x: 2017, y: 560, text: 'n &lt; 30 &amp;&amp; &gt; 2&times;', showarrow: false, font: { size: 11 } },
+          { x: 2020, y: 640, text: '<b>&lt;b&gt;</b> is text<br>5&deg;C &plusmn; 1, &#946;&#x3b2;', showarrow: false, font: { size: 11 } },
+          { x: 2022, y: 540, text: '&copy; &foo; &amp', showarrow: false, font: { size: 11 } },
+        ],
+      }),
+    },
+    {
       name: 'annotations: repel connectors (useRepelLabels)',
       note: "`axref: 'x'` / `ayref: 'y'`, `standoff: 4`; a text past the data widens the ranges",
       data: [line],

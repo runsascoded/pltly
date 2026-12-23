@@ -65,13 +65,28 @@ export function spanStyle(tag: string): Record<string, string> {
 
 const isBold = (weight: string) => weight === 'bold' || weight === 'bolder' || Number(weight) >= 600
 
-/** The runs of one line from `splitLines`, with their fonts. */
+// plotly: lib/svg_text_utils.ts#convertEntities
+const ENTITIES: Record<string, string> = { mu: 'μ', amp: '&', lt: '<', gt: '>', nbsp: '\u00a0', times: '×', plusmn: '±', deg: '°' }
+const ENTITY = /&(#\d+|#x[\da-fA-F]+|[a-z]+);/g
+
+/** Text with plotly's entities decoded: `&lt;` `&gt;` `&amp;` `&nbsp;` `&mu;` `&times;` `&plusmn;` `&deg;`, and
+ *  numeric ones (`&#946;`, `&#x3b2;`). Others stay as written. */
+export function convertEntities(text: string): string {
+  if (!text.includes('&')) return text
+  return text.replace(ENTITY, (whole, inner: string) => {
+    if (inner[0] !== '#') return ENTITIES[inner] ?? whole
+    const code = inner[1] === 'x' ? parseInt(inner.slice(2), 16) : parseInt(inner.slice(1), 10)
+    return code > 0x10FFFF ? whole : String.fromCodePoint(code)
+  })
+}
+
+/** The runs of one line from `splitLines`, with their fonts; entities decoded (`convertEntities`). */
 export function lineRuns(line: string): TextRun[] {
   const runs: TextRun[] = []
   const open: string[] = []
   for (const text of line.split(MARKUP)) {
     if (!text || openClose(open, text) || BR.test(text)) continue
-    const run: TextRun = { text, bold: false }
+    const run: TextRun = { text: convertEntities(text), bold: false }
     for (const tag of open) {
       if (tag.toLowerCase() === '<b>') { run.bold = true; continue }
       const css = spanStyle(tag)
@@ -87,7 +102,7 @@ export function lineRuns(line: string): TextRun[] {
 
 /** Measure one line from `splitLines`, each run in its font: as wide as its runs, as tall as the tallest. */
 export function measureLine(line: string, font: { family: string, size: number }, measure: MeasureText): ReturnType<MeasureText> {
-  if (!line.includes('<')) return measure(line, font)
+  if (!line.includes('<')) return measure(convertEntities(line), font)
   const ms = lineRuns(line).map(r => measure(r.text, {
     family: r.family ?? font.family,
     size: r.size ?? font.size,

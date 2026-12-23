@@ -412,9 +412,12 @@ export interface Layout {
   /** pltly's (plotly ignores it, drawing them all): `'hide'` drops each annotation whose text (or box, with a
    *  background or border) overlaps one with a higher `priority`. Default `'show'`. */
   annotationoverlap?: 'show' | 'hide'
-  /** `'pan'`: dragging the plot area pans the axes without `fixedrange` (`<SvgPlot>`'s `onRelayout` gets the new
-   *  ranges). The others (plotly's default `'zoom'`, `'select'`, …) do nothing. */
+  /** What dragging the plot area does to the axes without `fixedrange` (`<SvgPlot>`'s `onRelayout` gets the new
+   *  ranges): `'zoom'` (plotly's default) zooms to a box, `'pan'` pans; `'select'`, `'lasso'` and `false` do nothing.
+   *  Touch drags scroll the page unless `touchDrag`. */
   dragmode?: 'pan' | 'zoom' | 'select' | 'lasso' | false
+  /** `'event'` (plotly's default): a click on the plot area calls `onClick`. `'none'`: it doesn't. (No `'select'`.) */
+  clickmode?: 'event' | 'none'
   /** A pan's ranges stay until this or an axis's `range` changes. */
   uirevision?: unknown
 }
@@ -740,6 +743,7 @@ export const LAYOUT_SPEC: SpecNode = {
   annotations: (v: unknown) => Array.isArray(v),
   annotationoverlap: ['show', 'hide'],
   dragmode: ['pan', 'zoom', 'select', 'lasso', false],
+  clickmode: ['event', 'none'],
   uirevision: IGNORED,
   datarevision: IGNORED,
   revision: IGNORED,
