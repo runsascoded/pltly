@@ -180,7 +180,7 @@ function arrowLine(head, tail, box, standoff) {
 }
 const clamp = (v, lo, hi) => max(lo, min(hi, v));
 export function layoutAnnotations(annotations, opts) {
-    const { axes, gs, size, hoverlabel, measure } = opts;
+    const { axes, gs, size, hoverlabel, measure, hideOverlaps } = opts;
     const offscreen = ({ ref, v, tail }) => {
         if (ref === 'paper')
             return false;
@@ -207,7 +207,7 @@ export function layoutAnnotations(annotations, opts) {
         }
         return { head: head + p.shift, tail: tail + p.shift, text: text + p.shift };
     };
-    return annotations.flatMap(a => {
+    const laid = annotations.flatMap(a => {
         if (offscreen(a.x) || offscreen(a.y))
             return [];
         const [px, py] = [along('x', a.x), along('y', a.y)];
@@ -247,23 +247,46 @@ export function layoutAnnotations(annotations, opts) {
                 font,
             }, size.width, measure);
         }
-        return [{
-                i: a.i,
-                x,
-                y,
-                rotate,
-                opacity: a.opacity,
-                bg,
-                text: {
-                    lines: box.lines,
-                    x: inset + box.width * { left: 0, center: 0.5, right: 1 }[a.align],
-                    y: inset + box.ascent,
-                    anchor: { left: 'start', center: 'middle', right: 'end' }[a.align],
-                    font,
-                },
-                arrow: line && { ...line, color: a.arrow.color, width: a.arrow.width },
-                captureEvents: a.captureEvents,
-                hover,
-            }];
+        // what shows: the box, or (with neither a background nor a border) just the text
+        const shown = opacity(a.bg) || (border.width && opacity(border.color)) ? 0 : inset;
+        const footprint = rotateBox({ left: x + shown, right: x + a.width - shown, top: y + shown, bottom: y + a.height - shown }, rotate);
+        const scene = {
+            i: a.i,
+            x,
+            y,
+            rotate,
+            opacity: a.opacity,
+            bg,
+            text: {
+                lines: box.lines,
+                x: inset + box.width * { left: 0, center: 0.5, right: 1 }[a.align],
+                y: inset + box.ascent,
+                anchor: { left: 'start', center: 'middle', right: 'end' }[a.align],
+                font,
+            },
+            arrow: line && { ...line, color: a.arrow.color, width: a.arrow.width },
+            captureEvents: a.captureEvents,
+            hover,
+        };
+        return [{ scene, footprint }];
     });
+    return (hideOverlaps ? withoutOverlaps(laid, hideOverlaps) : laid).map(l => l.scene);
+}
+/**
+ * `layout.annotationoverlap: 'hide'` (pltly's; plotly draws them all): from the highest `priority` down (ties:
+ * the earlier annotation first), each annotation is kept unless it overlaps one already kept. Kept ones stay in
+ * their order. Only text (or its box, when that has a background or border) counts, not lines to points.
+ */
+function withoutOverlaps(laid, priority) {
+    const order = laid.map((_, k) => k).sort((p, q) => priority(laid[q].scene.i) - priority(laid[p].scene.i) || p - q);
+    const kept = [];
+    const keep = new Set();
+    for (const k of order) {
+        const b = laid[k].footprint;
+        if (kept.some(o => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom))
+            continue;
+        kept.push(b);
+        keep.add(k);
+    }
+    return laid.filter((_, k) => keep.has(k));
 }

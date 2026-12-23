@@ -50,6 +50,9 @@ export interface BarTextArgs {
     };
     pos: number | undefined;
     size: number | undefined;
+    /** `layout.bartextpad: 'scaled'`: a tenth of a thin bar's thickness for padding, and labels fitted by their
+     *  glyphs' height (where the measure gives it), not their line's. */
+    scaledPad?: boolean;
 }
 /** Whether `t` can have labels at all (plotly's default `textposition` is `'auto'`). */
 export declare const hasBarText: (t: BarTrace) => boolean;

@@ -13,6 +13,12 @@ export interface SfntFont {
     advance: (glyph: number) => number;
     /** Added to `left`'s advance when `right` follows it. */
     kern: (left: number, right: number) => number;
+    /** How far a glyph's outline reaches above and below the baseline (`null`: it has none, e.g. a space).
+     *  TrueType outlines (`glyf`) only: absent for CFF fonts. */
+    bounds?: (glyph: number) => {
+        yMin: number;
+        yMax: number;
+    } | null;
 }
 /** Parses a TTF or OTF file (not WOFF / WOFF2, nor a collection). */
 export declare function parseSfnt(data: ArrayBuffer | Uint8Array): SfntFont;

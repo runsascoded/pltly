@@ -29,6 +29,11 @@ export interface TextBox {
     height: number;
     ascent: number;
     lines: string[];
+    /** How far the glyphs reach above the first baseline, and below the last one (when the measure tells). */
+    ink?: {
+        ascent: number;
+        descent: number;
+    };
 }
 /** SVG bounding box of `text` (lines at `LINE_SPACING` em), from the injected measurement. */
 export declare function textBox(text: string, font: {

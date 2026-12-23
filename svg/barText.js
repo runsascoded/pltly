@@ -11,7 +11,7 @@
  * `outsidetextfont`, per-bar `textposition` / `texttemplate`, log axes.
  */
 import { contrast, textShadow } from './color.js';
-import { templateString, textBox } from './text.js';
+import { LINE_SPACING, templateString, textBox } from './text.js';
 const { PI, abs, cos, max, min, sin } = Math;
 /** plotly: traces/bar/constants.ts */
 const TEXTPAD = 3;
@@ -48,10 +48,15 @@ function rotatedSize(w, h, angle) {
     return { x: w * c + h * s, y: w * s + h * c };
 }
 const dirSign = (a, b) => a < b ? 1 : -1;
-function placeInside({ x0, x1, y0, y1 }, w, h, isHorizontal, constrained, textangle, anchor) {
+/** Space between an inside label and its bar's edges: plotly's `TEXTPAD`, or with `layout.bartextpad: 'scaled'`
+ *  (pltly's) at most a tenth of the bar's thickness, so a label in a thin bar can fill most of it. */
+function insidePad({ x0, x1, y0, y1 }, isHorizontal, scaled) {
+    return scaled ? min(TEXTPAD, 0.1 * (isHorizontal ? abs(y1 - y0) : abs(x1 - x0))) : TEXTPAD;
+}
+function placeInside({ x0, x1, y0, y1 }, w, h, isHorizontal, constrained, textangle, anchor, padding) {
     let lx = abs(x1 - x0);
     let ly = abs(y1 - y0);
-    const pad = lx > 2 * TEXTPAD && ly > 2 * TEXTPAD ? TEXTPAD : 0;
+    const pad = lx > 2 * padding && ly > 2 * padding ? padding : 0;
     lx -= 2 * pad;
     ly -= 2 * pad;
     let angle = textangle === 'auto' ? 0 : textangle;
@@ -107,14 +112,20 @@ export function barText(t, args, layoutFont, measure, minSize = 0) {
         return null;
     const family = t.textfont?.family ?? layoutFont.family;
     const size = max(at(t.textfont?.size, i) ?? layoutFont.size, minSize);
-    const { width, height, ascent, lines } = textBox(text, { family, size }, measure);
+    const box0 = textBox(text, { family, size }, measure);
+    const { width, lines } = box0;
     if (!width)
         return null;
+    // `scaledPad`: fit what shows (the glyphs), not the line, so a label turned in a thin bar can fill it
+    const ink = args.scaledPad ? box0.ink : undefined;
+    const height = ink ? (lines.length - 1) * LINE_SPACING * size + ink.ascent + ink.descent : box0.height;
+    const ascent = ink ? ink.ascent : box0.ascent;
+    const padding = insidePad(box, isHorizontal, args.scaledPad);
     let position = 'inside';
     if (outmost) {
         if (wanted === 'outside')
             position = 'outside';
-        else if (wanted === 'auto' && !fitsInside(abs(x1 - x0) - 2 * TEXTPAD, abs(y1 - y0) - 2 * TEXTPAD, width, height, isHorizontal))
+        else if (wanted === 'auto' && !fitsInside(abs(x1 - x0) - 2 * padding, abs(y1 - y0) - 2 * padding, width, height, isHorizontal))
             position = 'outside';
     }
     const constraintext = t.constraintext ?? 'both';
@@ -122,7 +133,7 @@ export function barText(t, args, layoutFont, measure, minSize = 0) {
     const textangle = t.textangle ?? 'auto';
     const { targetX, targetY, dx, dy, scale, angle } = position === 'outside'
         ? placeOutside(box, width, height, isHorizontal, constrained, textangle)
-        : placeInside(box, width, height, isHorizontal, constrained, textangle, t.insidetextanchor ?? 'end');
+        : placeInside(box, width, height, isHorizontal, constrained, textangle, t.insidetextanchor ?? 'end', padding);
     if (!(scale > 0))
         return null;
     // `text-anchor: middle`: centered on x = 0

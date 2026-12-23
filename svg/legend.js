@@ -22,11 +22,13 @@ import { textShadow } from './color.js';
 import { dashStyle } from './dash.js';
 import { patternScene } from './pattern.js';
 import { LINE_SPACING, measureLine, pointTextOffset, splitLines } from './text.js';
-const { abs, ceil, max, min } = Math;
+const { abs, ceil, floor, max, min } = Math;
 // plotly: components/legend/constants.ts, attributes.ts, style.ts
 const ITEM_GAP = 5;
 const ITEM_WIDTH = 30;
 const TRACE_GROUP_GAP = 10;
+/** `legend.overflow: 'shrink'` takes the font down to this (or the legend's own size, if smaller). */
+export const LEGEND_SHRINK_MIN_FONT = 9;
 const TITLE_PAD = 2;
 const SCROLLBAR_WIDTH = 6;
 const SCROLLBAR_MARGIN = 4;
@@ -143,6 +145,8 @@ export function resolveLegend(inputs, legend, opts) {
         bordercolor: legend.bordercolor ?? opts.borderDefault,
         borderwidth: legend.borderwidth ?? 0,
         maxheight: legend.maxheight,
+        overflow: legend.overflow ?? 'scroll',
+        scrollstart: legend.scrollstart ?? 'start',
         entrywidth: legend.entrywidth,
         entrywidthmode: legend.entrywidthmode ?? 'pixels',
         tracegroupgap: legend.tracegroupgap ?? TRACE_GROUP_GAP,
@@ -167,25 +171,49 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
     const symTextGap = itemGap * 2;
     const textGap = ITEM_WIDTH + symTextGap;
     const endPad = 2 * (bw + itemGap);
-    const fs = L.font.size;
-    const lineHeight = fs * LINE_SPACING;
-    // computeTextDimensions
-    const rows = L.groups.map(g => g.map(t => {
+    const isBelow = L.y < 0 || (L.y === 0 && L.yanchor === 'top');
+    const isAbove = L.y > 1 || (L.y === 1 && L.yanchor === 'bottom');
+    const useFullLayoutHeight = isBelow || isAbove || !isVertical;
+    const maxheight = L.maxheight || (useFullLayoutHeight ? 0.5 : 1);
+    const maxHeight = max(maxheight > 1 ? maxheight : maxheight * (useFullLayoutHeight ? size.height : gs.h), 30);
+    // computeTextDimensions: a row is its text's height, plus the space plotly leaves (to at least 16px, + 3)
+    const rowsIn = (font) => L.groups.map(g => g.map(t => {
         const lines = splitLines(t.name);
-        const width = max(0, ...lines.map(l => measureLine(l, L.font, measure).width));
-        return { t, lines, width, height: max(lineHeight * lines.length, 16) + 3 };
+        const width = max(0, ...lines.map(l => measureLine(l, font, measure).width));
+        const text = font.size * LINE_SPACING * lines.length;
+        return { t, lines, width, text, space: max(text, 16) + 3 - text };
     }));
+    let font = L.font;
+    let rowsAt = rowsIn(font);
+    // `overflow: 'shrink'` (pltly's): a vertical legend taller than `maxheight` loses its rows' space, then its font
+    let spacing = 1;
+    if (L.overflow === 'shrink' && isVertical) {
+        const all = rowsAt.flat();
+        const gaps = L.grouped ? (rowsAt.length - 1) * L.tracegroupgap : 0;
+        const room = floor(maxHeight) - endPad - gaps;
+        // (less a hair, so the `ceil` below stays within it)
+        const avail = room - 1e-6;
+        const text = all.reduce((s, r) => s + r.text, 0);
+        const space = all.reduce((s, r) => s + r.space, 0);
+        if (text + space > room) {
+            if (text <= avail)
+                spacing = (avail - text) / space;
+            else {
+                spacing = 0;
+                font = { ...L.font, size: max(min(L.font.size, LEGEND_SHRINK_MIN_FONT), L.font.size * avail / text) };
+                rowsAt = rowsIn(font);
+            }
+        }
+    }
+    const fs = font.size;
+    const lineHeight = fs * LINE_SPACING;
+    const rows = rowsAt.map(g => g.map(({ space, text, ...r }) => ({ ...r, height: text + spacing * space })));
     const traceWidth = (r) => {
         const entry = L.entrywidth;
         if (isFraction)
             return legendMaxWidth * (entry ?? 0);
         return textGap + (entry || r.width);
     };
-    const isBelow = L.y < 0 || (L.y === 0 && L.yanchor === 'top');
-    const isAbove = L.y > 1 || (L.y === 1 && L.yanchor === 'bottom');
-    const useFullLayoutHeight = isBelow || isAbove || !isVertical;
-    const maxheight = L.maxheight || (useFullLayoutHeight ? 0.5 : 1);
-    const maxHeight = max(maxheight > 1 ? maxheight : maxheight * (useFullLayoutHeight ? size.height : gs.h), 30);
     const isLeftOf = L.x < 0 || (L.x === 0 && L.xanchor === 'right');
     const isRightOf = L.x > 1 || (L.x === 1 && L.xanchor === 'left');
     const hw = size.width / 2;
@@ -327,7 +355,7 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
         width,
         height: effHeight,
         bg: { x: lx + bw / 2, y: ly + bw / 2, width: width - bw, height: effHeight - bw, fill: L.bgcolor, stroke: L.bordercolor, strokeWidth: bw },
-        font: L.font,
+        font,
         items,
         scroll: null,
     };
@@ -340,6 +368,7 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
             clip: { x: lx + bw, y: ly + bw, width: scene.bg.width, height: effHeight - bw2 },
             bar: { x: lx + width, y: ly + SCROLLBAR_MARGIN, width: SCROLLBAR_WIDTH, height: barHeight },
             barMax: effHeight - barHeight - 2 * SCROLLBAR_MARGIN,
+            startAtEnd: L.scrollstart === 'end',
         };
     }
     // expandMargin (paper x and y)

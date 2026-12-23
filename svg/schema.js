@@ -227,6 +227,8 @@ const LEGEND_SPEC = {
     bordercolor: isString,
     borderwidth: isNonNegNumber,
     maxheight: isNonNegNumber,
+    overflow: ['scroll', 'shrink'],
+    scrollstart: ['start', 'end'],
     visible: [true],
     itemclick: IGNORED,
     itemdoubleclick: IGNORED,
@@ -283,6 +285,7 @@ const ANNOTATION_SPEC = {
     hovertext: (v) => isString(v) && isPlainHoverText(v),
     hoverlabel: { bgcolor: isString, bordercolor: isString, font: isFont },
     captureevents: [true, false],
+    priority: isNumber,
     name: IGNORED,
 };
 export const LAYOUT_SPEC = {
@@ -302,6 +305,7 @@ export const LAYOUT_SPEC = {
     bargap: isFraction,
     bargroupgap: isFraction,
     uniformtext: { mode: [false, 'hide', 'show'], minsize: isNonNegNumber },
+    bartextpad: ['fixed', 'scaled'],
     showlegend: [true, false],
     legend: LEGEND_SPEC,
     hovermode: ['x', 'closest', 'x unified', 'y unified', false],
@@ -312,6 +316,7 @@ export const LAYOUT_SPEC = {
     // items are checked one by one in `validate`
     shapes: (v) => Array.isArray(v),
     annotations: (v) => Array.isArray(v),
+    annotationoverlap: ['show', 'hide'],
     dragmode: ['pan', 'zoom', 'select', 'lasso', false],
     uirevision: IGNORED,
     datarevision: IGNORED,

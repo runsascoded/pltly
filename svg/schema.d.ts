@@ -286,6 +286,13 @@ export interface LegendLayout {
      *  above / below the plot). Default 1, or 0.5 for the figure's. A px value over the figure's height
      *  lets the legend run past its bottom. */
     maxheight?: number;
+    /** pltly's (plotly ignores it): what a vertical legend taller than `maxheight` does. `'scroll'` (default, as
+     *  plotly); `'shrink'` first takes the space between rows down (to their text's height), then the font (to
+     *  9px, or the legend's own size if smaller), and scrolls only if that isn't enough. */
+    overflow?: 'scroll' | 'shrink';
+    /** pltly's (plotly ignores it): where a scrolling legend starts, until scrolled by hand. `'end'` shows the
+     *  last entries (e.g. the latest year). Default `'start'`. */
+    scrollstart?: 'start' | 'end';
     traceorder?: 'normal' | 'reversed' | 'grouped' | 'reversed+grouped' | 'grouped+reversed';
     tracegroupgap?: number;
     entrywidth?: number;
@@ -414,6 +421,10 @@ export interface AnnotationLayout {
     };
     /** Emit click / hover events (default: with `hovertext`). */
     captureevents?: boolean;
+    /** pltly's (plotly ignores it): with `layout.annotationoverlap: 'hide'`, which annotations stay when they
+     *  overlap. Higher first; default 0, and ties go to the earlier annotation. `interestPriority` (`pltly/core`)
+     *  ranks a series' points: the last, the max and min, the first, then peaks and troughs. */
+    priority?: number;
 }
 export interface Layout {
     width?: number;
@@ -445,6 +456,10 @@ export interface Layout {
     bargroupgap?: number;
     /** One size for all bar labels. */
     uniformtext?: UniformText;
+    /** pltly's (plotly ignores it): `'scaled'` pads inside bar labels by at most a tenth of the bar's thickness,
+     *  rather than plotly's 3px, so a label turned to fit a thin bar can fill most of its width. Default
+     *  `'fixed'`. */
+    bartextpad?: 'fixed' | 'scaled';
     showlegend?: boolean;
     legend?: LegendLayout;
     /** Default `'closest'` (plotly's). `'y'` (rotated per-trace labels) is not supported. */
@@ -457,6 +472,9 @@ export interface Layout {
     title?: string | TitleLayout;
     shapes?: ShapeLayout[];
     annotations?: AnnotationLayout[];
+    /** pltly's (plotly ignores it, drawing them all): `'hide'` drops each annotation whose text (or box, with a
+     *  background or border) overlaps one with a higher `priority`. Default `'show'`. */
+    annotationoverlap?: 'show' | 'hide';
     /** `'pan'`: dragging the plot area pans the axes without `fixedrange` (`<SvgPlot>`'s `onRelayout` gets the new
      *  ranges). The others (plotly's default `'zoom'`, `'select'`, …) do nothing. */
     dragmode?: 'pan' | 'zoom' | 'select' | 'lasso' | false;

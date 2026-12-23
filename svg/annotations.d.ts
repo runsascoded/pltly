@@ -149,5 +149,7 @@ export declare function layoutAnnotations(annotations: readonly ResolvedAnnotati
     };
     hoverlabel: HoverLabel | undefined;
     measure: MeasureText;
+    /** `layout.annotationoverlap: 'hide'`: each annotation's `priority` (by index). */
+    hideOverlaps?: (i: number) => number;
 }): AnnotationScene[];
 export {};

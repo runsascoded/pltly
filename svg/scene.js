@@ -539,7 +539,7 @@ export function layoutScene(data, layout, opts) {
     // every trace of the subplot.
     const clipOnAxisFalse = new Set(resolved.filter(r => data[r.index].visible !== false && data[r.index].cliponaxis === false && (r.kind === 'bar' ? data[r.index].textposition !== 'none' : r.hasMarkers || r.hasText)).map(r => r.yaxis));
     const { uniformtext } = layout;
-    const textArgs = { font, measure, minSize: uniformtext?.mode ? uniformtext.minsize : undefined };
+    const textArgs = { font, measure, minSize: uniformtext?.mode ? uniformtext.minsize : undefined, scaledPad: layout.bartextpad === 'scaled' };
     const barMarks = [];
     const scatterMarks = [];
     const filled = [];
@@ -583,7 +583,14 @@ export function layoutScene(data, layout, opts) {
         bars: barMarks,
         scatters: scatterMarks,
         shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),
-        annotations: layoutAnnotations(annotations, { axes: mapped, gs: passes.gs, size, hoverlabel: layout.hoverlabel, measure }),
+        annotations: layoutAnnotations(annotations, {
+            axes: mapped,
+            gs: passes.gs,
+            size,
+            hoverlabel: layout.hoverlabel,
+            measure,
+            hideOverlaps: layout.annotationoverlap === 'hide' ? i => layout.annotations[i].priority ?? 0 : undefined,
+        }),
         legend: passes.legend,
         title: mainTitle(layout, font, passes.gs, size),
         hover,
@@ -1070,6 +1077,7 @@ function barMark(t, input, calc, X, Y, opts, textArgs) {
                 }),
                 pos: di.p,
                 size: di.s,
+                scaledPad: textArgs.scaledPad,
             }, textArgs.font, textArgs.measure, textArgs.minSize);
             if (text)
                 texts.push(text);

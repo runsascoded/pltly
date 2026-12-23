@@ -6,6 +6,8 @@ import type { MarkerSymbol } from './symbols.js';
  *  sizes legend rows from the font size, not measured height.) Hover labels also need the font's
  *  `ascent`/`descent` (an SVG text box spans baseline − ascent to baseline + descent per line);
  *  without them, `0.8·size` / `0.2·size`. */
+/** `ascent` / `descent`: the font's line, above and below the baseline. `inkAscent` / `inkDescent`: how far this
+ *  text's glyphs reach (canvas `actualBoundingBox*`), where known. */
 export type MeasureText = (text: string, font: {
     family: string;
     size: number;
@@ -15,7 +17,11 @@ export type MeasureText = (text: string, font: {
     height: number;
     ascent?: number;
     descent?: number;
+    inkAscent?: number;
+    inkDescent?: number;
 };
+/** `legend.overflow: 'shrink'` takes the font down to this (or the legend's own size, if smaller). */
+export declare const LEGEND_SHRINK_MIN_FONT = 9;
 /** A trace's legend-relevant, already-resolved attributes. */
 export interface LegendTraceInput {
     index: number;
@@ -170,6 +176,8 @@ export interface LegendScroll {
     /** The scrollbar at the top, and how far it moves. */
     bar: Rect;
     barMax: number;
+    /** `legend.scrollstart: 'end'` (pltly's): scrolled to the end until scrolled by hand. */
+    startAtEnd: boolean;
 }
 type XAnchor = 'left' | 'center' | 'right';
 type YAnchor = 'top' | 'middle' | 'bottom';
@@ -189,6 +197,8 @@ export interface ResolvedLegend {
     bordercolor: string;
     borderwidth: number;
     maxheight: number | undefined;
+    overflow: 'scroll' | 'shrink';
+    scrollstart: 'start' | 'end';
     entrywidth: number | undefined;
     entrywidthmode: 'pixels' | 'fraction';
     tracegroupgap: number;

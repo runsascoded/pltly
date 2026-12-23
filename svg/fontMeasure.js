@@ -39,9 +39,18 @@ export function fontMeasureText(files) {
             const glyphs = Array.from(text, c => font.glyph(c.codePointAt(0)));
             const units = glyphs.reduce((sum, g, i) => sum + font.advance(g) + (i + 1 < glyphs.length ? font.kern(g, glyphs[i + 1]) : 0), 0);
             const scale = size / font.unitsPerEm;
-            m = { width: units * scale, height: size, ascent: font.ascent * scale, descent: font.descent * scale };
+            m = { width: units * scale, height: size, ascent: font.ascent * scale, descent: font.descent * scale, ...ink(font, glyphs, scale) };
             measured.set(key, m);
         }
         return m;
     };
+}
+/** How far the glyphs' outlines reach above and below the baseline, as canvas' `actualBoundingBox*`. */
+function ink(font, glyphs, scale) {
+    if (!font.bounds)
+        return {};
+    const boxes = glyphs.flatMap(g => font.bounds(g) ?? []);
+    if (!boxes.length)
+        return { inkAscent: 0, inkDescent: 0 };
+    return { inkAscent: Math.max(...boxes.map(b => b.yMax)) * scale, inkDescent: -Math.min(...boxes.map(b => b.yMin)) * scale };
 }
