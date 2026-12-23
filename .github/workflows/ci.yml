@@ -51,3 +51,6 @@ jobs:
     needs: [ci, e2e]
     if: github.ref == 'refs/heads/main'
     uses: runsascoded/npm-dist/.github/workflows/build-dist.yml@v1
+    with:
+      # the commit this run tested (npm-dist defaults to the branch's tip, which a later push may have moved)
+      source_ref: ${{ github.sha }}
