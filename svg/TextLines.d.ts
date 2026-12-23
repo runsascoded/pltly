@@ -1,5 +1,5 @@
 import type { HoverText } from './hoverLabels.js';
-/** The contents of a `<text>` at `(x, y)`: `lines` from `splitLines`, bold runs as `<tspan>`s. */
+/** The contents of a `<text>` at `(x, y)`: `lines` from `splitLines`, bold and styled runs as `<tspan>`s. */
 export declare function TextLines({ lines, x, y }: {
     lines: string[];
     x: number;

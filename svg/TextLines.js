@@ -1,11 +1,13 @@
 import { Fragment as _Fragment, jsx as _jsx } from "react/jsx-runtime";
 import { LINE_SPACING, lineRuns } from './text.js';
 function Runs({ line }) {
-    if (!line.includes('<b>'))
+    if (!line.includes('<'))
         return _jsx(_Fragment, { children: line });
-    return _jsx(_Fragment, { children: lineRuns(line).map((r, i) => r.bold ? _jsx("tspan", { fontWeight: "bold", children: r.text }, i) : r.text) });
+    return _jsx(_Fragment, { children: lineRuns(line).map(({ text, bold, size, color, family }, i) => bold || size || color || family
+            ? _jsx("tspan", { fontWeight: bold ? 'bold' : undefined, fontSize: size, fill: color, fontFamily: family, children: text }, i)
+            : text) });
 }
-/** The contents of a `<text>` at `(x, y)`: `lines` from `splitLines`, bold runs as `<tspan>`s. */
+/** The contents of a `<text>` at `(x, y)`: `lines` from `splitLines`, bold and styled runs as `<tspan>`s. */
 export function TextLines({ lines, x, y }) {
     if (lines.length === 1)
         return _jsx(Runs, { line: lines[0] });

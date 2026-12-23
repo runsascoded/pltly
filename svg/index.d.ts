@@ -12,6 +12,7 @@ export type { ShapeScene } from './shapes.js';
 export * from './schema.js';
 export * from './scene.js';
 export * from './SvgPlot.js';
+export { figureOf, SVG_PLOT_CLASS, type Figure } from './figure.js';
 export { ms2DateTime, panAxes, panRange, relayoutUpdate, type DoubleClick } from './pan.js';
 export type { RelayoutUpdate } from './usePan.js';
 export * from './legend.js';

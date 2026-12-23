@@ -26,6 +26,7 @@ import { LegendLayer } from './LegendLayer.js';
 import { PatternDef } from './PatternFill.js';
 import { TextAt, TextLines } from './TextLines.js';
 import { usePan } from './usePan.js';
+import { recordFigure, SVG_PLOT_CLASS } from './figure.js';
 /** plotly: plots/layout_attributes.ts default `height` (used when the container has no height). */
 const DEFAULT_HEIGHT = 450;
 function useContainerSize(enabled) {
@@ -82,9 +83,8 @@ export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = t
     const clickEnabled = !disableSoloTrace || !!onActiveTraceChange;
     const fadeEnabled = !(disableLegendHover && disableSoloTrace);
     const boldEnabled = !(disableLegendHover && disableSoloTrace && !onActiveTraceChange && !onHoverTraceChange);
-    useOutsideDismiss(!disableSoloDismiss && !(disableSoloTrace && !onActiveTraceChange), () => { resetSolo(); onResetSolo?.(); }, 
-    // as on the plotly backend, clicking an annotation isn't a click outside
-    target => !!target.closest('.pltly-annotation'));
+    // as on the plotly backend, clicking an annotation isn't a click outside (`KEEP_PIN_SELECTOR`)
+    useOutsideDismiss(!disableSoloDismiss && !(disableSoloTrace && !onActiveTraceChange), () => { resetSolo(); onResetSolo?.(); });
     const linkedRef = useRef(linkedTraces);
     linkedRef.current = linkedTraces;
     const hasLinked = !!linkedTraces;
@@ -122,6 +122,8 @@ export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = t
         return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), opts);
     }, [data, linked, all, view, w, h, strict, measureText, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle]);
     sceneRef.current = scene;
+    useEffect(() => { if (ref.current && w)
+        recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h } }); }, [all, view, w, h]);
     useEffect(() => { if (scene)
         onScene?.(scene); }, [scene, onScene]);
     const activeInput = fadeInactiveAxis && activeTrace ? data.find(t => t.name === activeTrace) : undefined;
@@ -138,7 +140,7 @@ export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = t
         },
         fontWeight: (i) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
     }), [hoverEnabled, clickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all]);
-    return (_jsx("div", { ref: ref, className: className, style: { width: fixedW ?? '100%', ...style }, children: scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging }) })) }));
+    return (_jsx("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging }) })) }));
 }
 const crisp = { shapeRendering: 'crispEdges' };
 function SegmentLine({ s, stroke, width, dasharray }) {

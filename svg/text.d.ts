@@ -2,17 +2,24 @@ import type { MeasureText } from './legend.js';
 /** plotly: constants/alignment.ts */
 export declare const LINE_SPACING = 1.3;
 /**
- * Split pseudo-HTML into lines. Bold runs stay marked up, balanced within each line
- * (`'a<b>b<br>c</b>'` → `['a<b>b</b>', '<b>c</b>']`); see `lineRuns`.
+ * Split pseudo-HTML into lines. Each text piece is wrapped in the tags open around it, so every line is
+ * balanced (`'a<b>b<br>c</b>'` → `['a<b>b</b>', '<b>c</b>']`); see `lineRuns`.
  */
 export declare function splitLines(text: string): string[];
+/** A run of one line, and the font changes its tags make (`<b>`; a span's `font-size` in px, `color`,
+ *  `font-weight`, `font-family`). */
 export interface TextRun {
     text: string;
     bold: boolean;
+    size?: number;
+    color?: string;
+    family?: string;
 }
-/** The bold / regular runs of one line from `splitLines`. */
+/** `<span style>`'s CSS declarations, by property. */
+export declare function spanStyle(tag: string): Record<string, string>;
+/** The runs of one line from `splitLines`, with their fonts. */
 export declare function lineRuns(line: string): TextRun[];
-/** Measure one line from `splitLines`, bold runs included. */
+/** Measure one line from `splitLines`, each run in its font: as wide as its runs, as tall as the tallest. */
 export declare function measureLine(line: string, font: {
     family: string;
     size: number;
