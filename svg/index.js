@@ -10,7 +10,7 @@ export * from './schema.js';
 export * from './scene.js';
 export * from './SvgPlot.js';
 export { figureOf, SVG_PLOT_CLASS } from './figure.js';
-export { ms2DateTime, panAxes, panRange, relayoutUpdate } from './pan.js';
+export { dragAxes, dragMode, ms2DateTime, panRange, relayoutUpdate, zoomBox, zoomRange, zoomRanges, MINDRAG, MINZOOM } from './pan.js';
 export * from './legend.js';
 export * from './margins.js';
 export * from './axisLabels.js';

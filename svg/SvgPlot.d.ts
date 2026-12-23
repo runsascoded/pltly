@@ -20,7 +20,7 @@ import { type StyleFn } from '../interaction/fade.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
 import { type HoverEvent } from './HoverLayer.js';
 import { type LegendRenderOpts } from './LegendLayer.js';
-import type { DoubleClick } from './pan.js';
+import { type DoubleClick } from './pan.js';
 import { type RelayoutUpdate } from './usePan.js';
 /** Legend interaction props, with `<Plot>`'s semantics (see `PlotProps`). */
 export interface SvgInteractionProps {
@@ -83,12 +83,13 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
      *  it moves up and down with the hovered points. */
     unifiedHoverY?: number;
-    /** plotly `plotly_relayout`, after a pan (`layout.dragmode: 'pan'`): `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }`
-     *  per panned axis, date axes' as date strings. A double-click on the plot area is plotly's `'reset+autosize'`: after
-     *  a pan, `{ 'xaxis.range': <the layout's> }` (`'xaxis.autorange': true` where it has none); else
+    /** plotly `plotly_relayout`, after a pan (`layout.dragmode: 'pan'`) or a box zoom (`'zoom'`, plotly's default):
+     *  `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }` per moved axis, date axes' as date strings. A double-click on the
+     *  plot area is plotly's `'reset+autosize'`: after a pan or zoom, `{ 'xaxis.range': <the layout's> }`
+     *  (`'xaxis.autorange': true` where it has none); else
      *  `{ 'xaxis.autorange': true }`. */
     onRelayout?: (update: RelayoutUpdate) => void;
-    /** plotly's `config.doubleClick` (default `'reset+autosize'`); `false` leaves double-clicks alone. */
+    /** plotly's `config.doubleClick` (default `'reset+autosize'`); `false` keeps the ranges. See `DoubleClick`. */
     doubleClick?: DoubleClick;
 }
 export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, unifiedHoverY, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, linkedTraces, onRelayout, doubleClick, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;

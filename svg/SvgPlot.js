@@ -1,4 +1,4 @@
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 /**
  * `<SvgPlot>`: renders a `Scene` (see `scene.ts`) as plain SVG, with pltly's legend interactions
  * (hover highlight, click to pin/solo, outside-click dismiss) from the shared interaction core
@@ -25,7 +25,9 @@ import { HoverLayer } from './HoverLayer.js';
 import { LegendLayer } from './LegendLayer.js';
 import { PatternDef } from './PatternFill.js';
 import { TextAt, TextLines } from './TextLines.js';
+import { zoomCorners, zoomboxPath } from './pan.js';
 import { usePan } from './usePan.js';
+import { BACKGROUND, DEFAULT_LINE, luminance } from './color.js';
 import { recordFigure, SVG_PLOT_CLASS } from './figure.js';
 /** plotly: plots/layout_attributes.ts default `height` (used when the container has no height). */
 const DEFAULT_HEIGHT = 450;
@@ -91,9 +93,9 @@ export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = t
     const linked = useMemo(() => linkedRef.current?.(activeTrace ? data.find(t => t.name === activeTrace) ?? null : null, data) ?? NO_TRACES, [data, activeTrace, hasLinked]);
     // what's drawn: `data`, then the linked traces
     const all = useMemo(() => linked.length ? [...data, ...linked] : data, [data, linked]);
-    // `dragmode: 'pan'`: `view` is `layout` with the panned ranges
+    // `dragmode` `'pan'` / `'zoom'`: `view` is `layout` with the panned or zoomed ranges
     const sceneRef = useRef(null);
-    const { layout: view, dragging } = usePan(ref, layout, sceneRef, onRelayout, doubleClick);
+    const { layout: view, dragging, zoom } = usePan(ref, layout, sceneRef, onRelayout, doubleClick);
     const scene = useMemo(() => {
         if (!w)
             return null;
@@ -140,7 +142,7 @@ export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = t
         },
         fontWeight: (i) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
     }), [hoverEnabled, clickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all]);
-    return (_jsx("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging }) })) }));
+    return (_jsx("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging })] }) })) }));
 }
 const crisp = { shapeRendering: 'crispEdges' };
 function SegmentLine({ s, stroke, width, dasharray }) {
@@ -164,6 +166,11 @@ function BarLabel({ t }) {
         ...(angle ? [`rotate(${angle},${cx},${cy})`] : []),
     ].join(' ');
     return (_jsx("text", { className: `pltly-bartext pltly-bartext-${t.position}`, textAnchor: "middle", fontSize: font.size, fill: font.color, stroke: "none", fontFamily: font.family, transform: transform, style: { whiteSpace: 'pre', textShadow: font.shadow }, children: _jsx(TextLines, { lines: lines, x: 0, y: 0 }) }));
+}
+/** plotly's zoom box (`dragbox#makeZoombox`, `makeCorners`): the plot area outside the box dimmed, dark over a light
+ *  plot background and light over a dark one, and corner marks. */
+function ZoomLayer({ scene: { plot, plotBg }, zoom: { box, start } }) {
+    return (_jsxs("g", { className: "pltly-zoomlayer", transform: `translate(${plot.x},${plot.y})`, pointerEvents: "none", children: [_jsx("path", { className: "pltly-zoombox", d: zoomboxPath(box, [plot.width, plot.height]), fill: luminance(plotBg) > 0.2 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.3)', strokeWidth: 0 }), _jsx("path", { className: "pltly-zoombox-corners", d: zoomCorners(box, start), fill: BACKGROUND, stroke: DEFAULT_LINE, strokeWidth: 1 })] }));
 }
 /** `layout.title`: plotly's `<text dy>`; multi-line titles as `<tspan>`s (their `dy` wins on line 1). */
 function MainTitle({ title }) {

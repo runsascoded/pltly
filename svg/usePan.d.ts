@@ -1,18 +1,25 @@
 /**
- * `<SvgPlot>`'s `dragmode: 'pan'`: dragging the plot area pans the axes `panAxes` names, previewing each move, and
- * `onRelayout` gets plotly's update at the end. As with a truthy plotly `uirevision`, an axis's panned range stays
- * until its `uirevision` (default `layout.uirevision`), `range` or `autorange` changes (`panKeys`). A double-click is plotly's default
- * `'reset+autosize'`: after a pan, back to the layout's ranges (`'xaxis.range': [a, b]`, or `'xaxis.autorange': true`
- * for an axis the layout doesn't give one); else autorange (`'xaxis.autorange': true`).
+ * `<SvgPlot>`'s drags on the plot area (`dragAxes` names the axes they move): `dragmode: 'pan'` pans, previewing each
+ * move; `'zoom'` (plotly's default) draws plotly's zoom box and zooms to it (`zoomBox`). `onRelayout` gets plotly's
+ * update at the end. As with a truthy plotly `uirevision`, an axis's panned or zoomed range stays until its
+ * `uirevision` (default `layout.uirevision`), `range` or `autorange` changes (`panKeys`). A double-click is plotly's
+ * default `'reset+autosize'`: after a pan or zoom, back to the layout's ranges (`'xaxis.range': [a, b]`, or
+ * `'xaxis.autorange': true` for an axis the layout doesn't give one); else autorange (`'xaxis.autorange': true`).
  */
 import { type RefObject } from 'react';
-import { type DoubleClick } from './pan.js';
+import { type DoubleClick, type ZoomBox } from './pan.js';
 import type { Layout } from './schema.js';
 import { type Scene } from './scene.js';
 export type RelayoutUpdate = Record<string, unknown>;
-/** The layout to draw (`layout`, with any pan's ranges), and whether a drag is under way. `sceneRef` holds the
- *  last scene drawn: drags start from its ranges and plot area. */
+/** A zoom drag under way: its box, and where it began (plot-area px). */
+export interface ZoomDrag {
+    box: ZoomBox;
+    start: [number, number];
+}
+/** The layout to draw (`layout`, with any pan's or zoom's ranges), whether a drag is under way, and a zoom drag's
+ *  box. `sceneRef` holds the last scene drawn: drags start from its ranges and plot area. */
 export declare function usePan(ref: RefObject<HTMLDivElement | null>, layout: Layout, sceneRef: RefObject<Scene | null>, onRelayout?: (update: RelayoutUpdate) => void, doubleClick?: DoubleClick): {
     layout: Layout;
     dragging: boolean;
+    zoom: ZoomDrag | null;
 };

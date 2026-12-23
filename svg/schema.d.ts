@@ -185,9 +185,9 @@ export interface AxisLayout {
     /** Push the margins to fit the tick labels and title (plotly `automargin: true`). */
     automargin?: boolean;
     range?: [AxisInput, AxisInput];
-    /** With `layout.dragmode: 'pan'`, a drag doesn't move this axis. */
+    /** A drag (`layout.dragmode` `'pan'` / `'zoom'`) doesn't move this axis. */
     fixedrange?: boolean;
-    /** A pan's ranges stay until this (or `layout.uirevision`) or the axis's `range` changes. */
+    /** A pan's or zoom's ranges stay until this (or `layout.uirevision`) or the axis's `range` changes. */
     uirevision?: unknown;
     autorange?: boolean;
     rangemode?: RangeMode;

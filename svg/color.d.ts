@@ -32,3 +32,6 @@ export declare function textShadow(shadow: string | undefined, color: string): s
 /** plotly: color/index.ts#contrast (no lighten/darken amounts): white on dark (tinycolor `isDark`:
  *  perceived brightness < 128), `#444` on light. */
 export declare function contrast(c: string): string;
+/** tinycolor's `getLuminance` (WCAG relative luminance, alpha ignored), as plotly picks its zoom box's shade by.
+ *  A CSS hook (`var(--x, fallback)`) reads its fallback; an unreadable color, 0. */
+export declare function luminance(c: string): number;
