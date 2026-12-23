@@ -2,6 +2,7 @@
  * `figureOf`: what a `<SvgPlot>` last drew, as plotly keeps `gd.data` / `gd.layout` on its div, so an app can export
  * the plot as shown (`toImage`, in `pltly/svg/static`).
  */
+import type { LegendItemRenderer } from './LegendLayer.js';
 import type { Layout, Trace } from './schema.js';
 import { type ThemeColors } from './scene.js';
 export interface Figure {
@@ -11,6 +12,8 @@ export interface Figure {
     layout: Layout;
     /** The plot's CSS colors (`THEME_VARS`) for what the layout leaves unset, as `figureOf` read them. */
     themeColors: ThemeColors;
+    /** The plot's custom legend items (`<SvgPlot legendItem>`), if any. */
+    legendItem?: LegendItemRenderer;
 }
 /** The class of `<SvgPlot>`'s outer `<div>`. */
 export declare const SVG_PLOT_CLASS = "pltly-svg-plot";

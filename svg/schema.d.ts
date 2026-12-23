@@ -285,6 +285,11 @@ export interface LegendLayout {
     orientation?: 'v' | 'h';
     x?: number;
     y?: number;
+    /** `'paper'` (default): `x` / `y` are fractions of the plot area, and the legend pushes the margins to fit.
+     *  `'container'`: fractions of the figure, and the legend reserves its side of the margins (plotly's
+     *  `expandMargin`). */
+    xref?: 'paper' | 'container';
+    yref?: 'paper' | 'container';
     xanchor?: 'auto' | 'left' | 'center' | 'right';
     yanchor?: 'auto' | 'top' | 'middle' | 'bottom';
     /** Height to scroll past: px, or up to 1 a share of the plot's height (the figure's, if horizontal or
@@ -309,6 +314,11 @@ export interface LegendLayout {
      *  line's end, a square's edge). In a vertical or grouped legend, the texts line up at the farthest of them.
      *  Default: plotly's text position, 10px past the slot. */
     itemtextgap?: number;
+    /** pltly's (plotly ignores it), for horizontal legends without groups: `'balanced'` keeps plotly's number of
+     *  entries per row but spreads them evenly over the rows (26 at up to 7 a row: 7, 7, 6, 6, not 7, 7, 7, 5);
+     *  `'fill'` also spreads each row's entries across the legend's width. With `xref: 'container'`, the rows can
+     *  run to the figure's edge (from the anchor), not only the plot area's width. */
+    rows?: 'balanced' | 'fill';
     font?: {
         size?: number;
         color?: string;
@@ -352,8 +362,8 @@ export interface TitleLayout {
 }
 /** One of `layout.shapes`: a line or a rect. */
 export interface ShapeLayout {
-    /** Default `'rect'`. */
-    type?: 'line' | 'rect';
+    /** Default `'path'` with a `path`, else `'rect'`. */
+    type?: 'line' | 'rect' | 'path';
     /** The axis (default), or `'paper'`: fractions of the plot area, from its left / bottom. */
     xref?: 'x' | 'paper';
     yref?: YAxisId | 'paper';
@@ -361,6 +371,15 @@ export interface ShapeLayout {
     x1?: AxisInput | null;
     y0?: AxisInput | null;
     y1?: AxisInput | null;
+    /** `type: 'path'`: an SVG path of absolute `M L H V Q C T S Z` commands, in the refs' units (dates with `_` for the
+     *  space), or px with `*sizemode: 'pixel'`. */
+    path?: string;
+    /** `'pixel'`: `x0` / `x1` (a path's x values) are px right of `xanchor`; `ysizemode`'s, px up from `yanchor`.
+     *  Default `'scaled'`: in the ref's units. */
+    xsizemode?: 'scaled' | 'pixel';
+    ysizemode?: 'scaled' | 'pixel';
+    xanchor?: AxisInput;
+    yanchor?: AxisInput;
     /** `'below'`: under the gridlines. `'above'` (default): over the traces and axes. */
     layer?: 'above' | 'below';
     opacity?: number;

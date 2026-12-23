@@ -512,6 +512,7 @@ export function layoutScene(data, layout, opts) {
         legend: legendResolved,
         axes: axisIds.map(id => axes[id]),
         measure,
+        itemSize: opts.legendItemSize,
         report,
         drawAxes: (gs, prev) => {
             const plot = {
@@ -617,8 +618,11 @@ export function layoutScene(data, layout, opts) {
 function layoutPasses(args) {
     const { margin, autoexpand, size, legend: L, axes, measure, report } = args;
     let legendPush = null;
+    let legendReserved = null;
     let axisPushes = [];
-    const doAutoMargin = () => autoMargins(margin, size, autoexpand ? [legendPush, ...axisPushes].filter((p) => !!p) : []);
+    const doAutoMargin = () => autoexpand
+        ? autoMargins(margin, size, [legendPush, ...axisPushes].filter((p) => !!p), legendReserved ? [legendReserved] : [])
+        : autoMargins(margin, size, []);
     // plotly `_pushmarginIds`: the legend (registered when it pushes) and every `automargin` axis
     const nIds = (L && autoexpand ? 1 : 0) + axes.filter(ax => ax.automargin).length;
     const maxRedraws = 3 * (1 + nIds);
@@ -630,10 +634,12 @@ function layoutPasses(args) {
         let legend = null;
         const marginPushers = () => {
             if (L) {
-                const r = layoutLegend(L, gs, size, autoexpand, measure);
+                const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize);
                 legend = r.scene;
-                if (autoexpand)
+                if (autoexpand) {
                     legendPush = r.push;
+                    legendReserved = r.reserved;
+                }
             }
             gs = doAutoMargin();
         };

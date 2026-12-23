@@ -19,7 +19,7 @@ import type { MeasureText } from './legend.js';
 import { type StyleFn } from '../interaction/fade.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
 import { type HoverEvent } from './HoverLayer.js';
-import { type LegendRenderOpts } from './LegendLayer.js';
+import { type LegendItemRenderer, type LegendRenderOpts } from './LegendLayer.js';
 import { type DoubleClick } from './pan.js';
 import { type RelayoutUpdate } from './usePan.js';
 /** Legend interaction props, with `<Plot>`'s semantics (see `PlotProps`). */
@@ -70,6 +70,11 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     style?: CSSProperties;
     /** Legend text measurement (default: canvas `measureText`). */
     measureText?: MeasureText;
+    /** Custom legend items, in place of plotly's symbol and text: `size(entry)` declares each item's box, which the
+     *  legend lays out (rows, columns, `rows: 'balanced'`, margins) as it would plotly's items, and `render(entry, state)`
+     *  draws it. Hover, click / pin and drag stay pltly's. Keep it stable (e.g. module-level or memoized): a new one
+     *  lays the plot out again. */
+    legendItem?: LegendItemRenderer;
     /** Receives each laid-out `Scene` after it renders (debugging / tests). */
     onScene?: (scene: Scene) => void;
     /** plotly `plotly_hover`: the hovered points changed (`points[i].curveNumber/pointNumber/x/y/data/customdata`). */
@@ -95,7 +100,7 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
      *  swipe over the plot always scrolls the page (plotly's touch drags pan / zoom wherever `dragmode` allows). */
     touchDrag?: boolean;
 }
-export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, unifiedHoverY, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, linkedTraces, onRelayout, doubleClick, touchDrag, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, legendItem, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, unifiedHoverY, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, linkedTraces, onRelayout, doubleClick, touchDrag, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render

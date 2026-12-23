@@ -8,6 +8,7 @@ export { barText, type BarText, type BarTextArgs, type BarTextFont } from './bar
 export { barCrossTraceCalc, type BarInput, type BarDatum, type BarMode } from './bars.js';
 export type { AnnotationScene } from './annotations.js';
 export type { AnnotationEvent, AnnotationHandlers } from './AnnotationLayer.js';
+export type { LegendItemRenderer, LegendItemState } from './LegendLayer.js';
 export type { ShapeScene } from './shapes.js';
 export * from './schema.js';
 export * from './scene.js';

@@ -1,7 +1,8 @@
-/** Where a backend's legend items, and the text naming each, are in its DOM. */
+/** Where a backend's legend items are in its DOM, and how each names its trace: an attribute (`name`), else its text. */
 export interface LegendSelectors {
     item: string;
     text: string;
+    name?: string;
 }
 export declare const PLOTLY_LEGEND: LegendSelectors;
 export declare const SVG_LEGEND: LegendSelectors;

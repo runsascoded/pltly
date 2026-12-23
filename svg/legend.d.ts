@@ -1,4 +1,4 @@
-import type { MarginPush, PlotSize } from './margins.js';
+import type { MarginPush, Margins, PlotSize } from './margins.js';
 import { type PatternLayout, type PatternScene } from './pattern.js';
 import type { Layout, LegendLayout, Trace } from './schema.js';
 import type { MarkerSymbol } from './symbols.js';
@@ -61,6 +61,40 @@ export interface LegendTraceInput {
     barLineColor: string;
     barLineWidth: number;
 }
+/** What a legend item's symbol shows (plotly's layers): a scatter's `'fill'`, `'line'` and `'marker'`, a bar's
+ *  `'bar'` square, or `'text'` (plotly's "Aa", for a scatter with only labels). */
+export type LegendSymbolKind = 'fill' | 'line' | 'bar' | 'marker' | 'text';
+/** A legend entry, as a custom item renderer gets it (`<SvgPlot legendItem>`). Colors and `opacity` are the drawn
+ *  trace's, so a faded trace's entry has them faded (the default fade lowers `opacity`). */
+export interface LegendEntry {
+    /** Index into the plot's traces. */
+    trace: number;
+    name: string;
+    legendgroup: string;
+    /** What plotly's symbol would show, bottom layer first. */
+    kinds: LegendSymbolKind[];
+    /** The symbol's main color: a bar's fill, else the line's, the marker's, or the fill's. */
+    color: string;
+    colors: {
+        fill?: string;
+        line?: string;
+        bar?: string;
+        marker?: string;
+    };
+    /** The line's `line.dash` (a plotly dash name or px list), when it has one other than `'solid'`. */
+    dash: string | null;
+    /** The trace's `opacity`. */
+    opacity: number;
+    /** `visible: 'legendonly'` (plotly draws the item at half opacity, which pltly applies around it too). */
+    hidden: boolean;
+}
+/** A custom legend item's size, px: its box in the legend's rows or column, in place of plotly's symbol and text.
+ *  Items keep plotly's `itemGap` (5px) between them, and the box gets no other padding. */
+export type LegendItemSize = (entry: LegendEntry) => {
+    width: number;
+    height: number;
+};
+export declare function legendEntry(t: LegendTraceInput): LegendEntry;
 export interface LegendItemScene {
     /** Index into `data`. */
     trace: number;
@@ -137,6 +171,15 @@ export interface LegendItemScene {
         width: number;
         height: number;
     };
+    /** A custom item (`legendItemSize`): its entry, and its box (absolute), drawn in place of the symbol and text
+     *  (which are then empty). */
+    custom: {
+        entry: LegendEntry;
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    } | null;
 }
 export interface LegendScene {
     /** Legend box: plotly `legend` translate + `_width` / `_effHeight`. */
@@ -185,6 +228,9 @@ export interface ResolvedLegend {
     orientation: 'v' | 'h';
     x: number;
     y: number;
+    /** `'paper'`: `x` / `y` are plot-area fractions; `'container'`: figure fractions. */
+    xref: 'paper' | 'container';
+    yref: 'paper' | 'container';
     xanchor: XAnchor;
     yanchor: YAnchor;
     grouped: boolean;
@@ -205,6 +251,9 @@ export interface ResolvedLegend {
     itemwidth: number;
     /** pltly's: px from each entry's drawn symbol to its text; `undefined`: plotly's text position. */
     itemtextgap: number | undefined;
+    /** pltly's, for horizontal legends: `'balanced'` spreads entries evenly over the rows, `'fill'` also spreads
+     *  each row across the legend's width; `undefined`: plotly's rows. */
+    rows: 'balanced' | 'fill' | undefined;
     tracegroupgap: number;
     /** Entries in draw order, grouped (plotly `legendData`). */
     groups: LegendTraceInput[][];
@@ -237,7 +286,10 @@ export declare function resolveLegend(inputs: readonly LegendTraceInput[], legen
 }): ResolvedLegend;
 export interface LegendLayoutResult {
     scene: LegendScene;
-    push: MarginPush;
+    /** A paper-referenced legend's margin push. */
+    push: MarginPush | null;
+    /** A container-referenced one's reserved margin, on one side. */
+    reserved: Partial<Margins> | null;
 }
 /**
  * Lay the legend out against plot size `gs` (plotly draws it with the margins current at draw time;
@@ -246,7 +298,7 @@ export interface LegendLayoutResult {
 export declare function layoutLegend(L: ResolvedLegend, gs: PlotSize, size: {
     width: number;
     height: number;
-}, autoexpand: boolean, measure: MeasureText): LegendLayoutResult;
+}, autoexpand: boolean, measure: MeasureText, itemSize?: LegendItemSize): LegendLayoutResult;
 export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string, iw?: number): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'>;
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
 export declare function legendInput(t: Trace, index: number, r: {

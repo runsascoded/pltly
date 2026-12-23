@@ -1,5 +1,5 @@
 import { type AxisId, type AxisInput, type Layout, type Trace, type YAxisId } from './schema.js';
-import { type LegendScene, type MeasureText } from './legend.js';
+import { type LegendItemSize, type LegendScene, type MeasureText } from './legend.js';
 import { type AxisSide, type Box, type LabelRotation } from './axisLabels.js';
 import { type PatternScene } from './pattern.js';
 import { type BarText } from './barText.js';
@@ -265,6 +265,8 @@ export interface LayoutSceneOpts {
     /** Text measurement for legend layout (default: canvas `measureText` in a browser). Injected so
      *  `layoutScene` stays pure; tests pass a deterministic stub. */
     measureText?: MeasureText;
+    /** Custom legend items: each entry's box, in place of plotly's symbol and text (`<SvgPlot legendItem>`). */
+    legendItemSize?: LegendItemSize;
     /** Colors the layout leaves unset come from here, else plotly's defaults, instead of the CSS hooks (`THEME_VARS`).
      *  For drawing where there's no CSS, e.g. `{ paper: '#111', plot: '#111', text: '#ddd' }`, or `{}`. */
     themeColors?: ThemeColors;

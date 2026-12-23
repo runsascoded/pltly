@@ -38,6 +38,6 @@ export declare function baseSize(margin: Margins, size: {
 export declare function autoMargins(margin: Margins, size: {
     width: number;
     height: number;
-}, pushList: readonly MarginPush[]): PlotSize;
+}, pushList: readonly MarginPush[], reservedList?: readonly Partial<Margins>[]): PlotSize;
 /** plotly: plots.ts#didMarginChange (1px tolerance, so rounding noise can't loop forever). */
 export declare function didMarginChange(a: PlotSize, b: PlotSize): boolean;

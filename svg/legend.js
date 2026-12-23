@@ -41,6 +41,33 @@ const MAX_MARKER_LINE_WIDTH = 5;
 // plotly: constants/alignment.ts
 const FROM_TL = { left: 0, center: 0.5, right: 1, top: 0, middle: 0.5, bottom: 1 };
 const FROM_BR = { left: 1, center: 0.5, right: 0, top: 1, middle: 0.5, bottom: 0 };
+export function legendEntry(t) {
+    const scatter = t.kind === 'scatter';
+    const colors = {
+        ...scatter && t.fill && { fill: t.fill },
+        ...scatter && t.hasLines && { line: t.lineColor },
+        ...!scatter && { bar: t.barColor },
+        ...scatter && t.hasMarkers && { marker: t.markerColor },
+    };
+    const kinds = [
+        ...colors.fill ? ['fill'] : [],
+        ...colors.line ? ['line'] : [],
+        ...colors.bar ? ['bar'] : [],
+        ...colors.marker ? ['marker'] : [],
+        ...scatter && t.textSample && !colors.fill && !colors.line && !colors.marker ? ['text'] : [],
+    ];
+    return {
+        trace: t.index,
+        name: t.name,
+        legendgroup: t.legendgroup,
+        kinds,
+        color: colors.bar ?? colors.line ?? colors.marker ?? colors.fill ?? t.textSample?.color ?? t.lineColor,
+        colors,
+        dash: colors.line && t.dash && t.dash !== 'solid' ? t.dash : null,
+        opacity: t.opacity,
+        hidden: t.visible === 'legendonly',
+    };
+}
 /** plotly: plots.ts `supplyDataDefaults` — unnamed traces are called `trace <index>`. */
 export function traceName(name, index) {
     return name ?? `trace ${index}`;
@@ -140,6 +167,8 @@ export function resolveLegend(inputs, legend, opts) {
         orientation,
         x,
         y,
+        xref: legend.xref ?? 'paper',
+        yref: legend.yref ?? 'paper',
         xanchor,
         yanchor,
         grouped,
@@ -154,6 +183,7 @@ export function resolveLegend(inputs, legend, opts) {
         entrywidthmode: legend.entrywidthmode ?? 'pixels',
         itemwidth: legend.itemwidth ?? ITEM_WIDTH,
         itemtextgap: legend.itemtextgap,
+        rows: legend.rows,
         tracegroupgap: legend.tracegroupgap ?? TRACE_GROUP_GAP,
         groups,
     };
@@ -167,7 +197,7 @@ function constrain(v, lo, hi) {
  * Lay the legend out against plot size `gs` (plotly draws it with the margins current at draw time;
  * see `layoutWithLegend`).
  */
-export function layoutLegend(L, gs, size, autoexpand, measure) {
+export function layoutLegend(L, gs, size, autoexpand, measure, itemSize) {
     const isVertical = L.orientation !== 'h';
     const isFraction = L.entrywidthmode === 'fraction';
     const bw = L.borderwidth;
@@ -177,7 +207,8 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
     // plotly's text position; with `itemtextgap`, each entry's text sits that far past its drawn symbol, and in
     // columns (vertical or grouped legends) at the farthest of them
     const textGap = iw + itemGap * 2;
-    const ownTextX = (t) => L.itemtextgap === undefined ? textGap : symbolExtent(t, iw) + L.itemtextgap;
+    // (custom items: their box is the whole item)
+    const ownTextX = (t) => itemSize ? 0 : L.itemtextgap === undefined ? textGap : symbolExtent(t, iw) + L.itemtextgap;
     const columnTextX = max(0, ...L.groups.flat().map(ownTextX));
     const textX = (t) => isVertical || L.grouped ? columnTextX : ownTextX(t);
     const endPad = 2 * (bw + itemGap);
@@ -188,16 +219,22 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
     const maxHeight = max(maxheight > 1 ? maxheight : maxheight * (useFullLayoutHeight ? size.height : gs.h), 30);
     // computeTextDimensions: a row is its text's height, plus the space plotly leaves (to at least 16px, + 3)
     const rowsIn = (font) => L.groups.map(g => g.map(t => {
+        if (itemSize) {
+            const entry = legendEntry(t);
+            const box = itemSize(entry);
+            return { t, entry, lines: [], width: box.width, text: box.height, space: 0 };
+        }
         const lines = splitLines(t.name);
         const width = max(0, ...lines.map(l => measureLine(l, font, measure).width));
         const text = font.size * LINE_SPACING * lines.length;
-        return { t, lines, width, text, space: max(text, 16) + 3 - text };
+        return { t, entry: null, lines, width, text, space: max(text, 16) + 3 - text };
     }));
     let font = L.font;
     let rowsAt = rowsIn(font);
     // `overflow: 'shrink'` (pltly's): a vertical legend taller than `maxheight` loses its rows' space, then its font
+    // (not custom items': their size is theirs)
     let spacing = 1;
-    if (L.overflow === 'shrink' && isVertical) {
+    if (L.overflow === 'shrink' && isVertical && !itemSize) {
         const all = rowsAt.flat();
         const gaps = L.grouped ? (rowsAt.length - 1) * L.tracegroupgap : 0;
         const room = floor(maxHeight) - endPad - gaps;
@@ -227,15 +264,20 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
     const isLeftOf = L.x < 0 || (L.x === 0 && L.xanchor === 'right');
     const isRightOf = L.x > 1 || (L.x === 1 && L.xanchor === 'left');
     const hw = size.width / 2;
-    const legendMaxWidth = max(isLeftOf ? ((isBelow || isAbove) && L.xanchor === 'left' ? gs.l + gs.w : hw)
-        : isRightOf ? ((isBelow || isAbove) && L.xanchor === 'right' ? gs.r + gs.w : hw)
-            : gs.w, 2 * textGap);
+    // (pltly's `rows`, on a container-referenced legend: as far as the figure's edge from its anchor)
+    const containerWidth = L.xanchor === 'left' ? size.width * (1 - L.x) : L.xanchor === 'right' ? size.width * L.x : 2 * size.width * min(L.x, 1 - L.x);
+    const legendMaxWidth = max(L.rows && L.xref === 'container' ? containerWidth
+        : isLeftOf ? ((isBelow || isAbove) && L.xanchor === 'left' ? gs.l + gs.w : hw)
+            : isRightOf ? ((isBelow || isAbove) && L.xanchor === 'right' ? gs.r + gs.w : hw)
+                : gs.w, 2 * textGap);
     // Item translates, relative to the legend origin (group translate folded in)
     const pos = new Map();
     let width = 0;
     let height = 0;
     let toggleRectWidth = 0;
     const groupWidths = new Map();
+    /** With `rows`: each item's hit width, to the next item in its row. */
+    const rowHits = new Map();
     if (isVertical) {
         rows.forEach((g, gi) => {
             const gy = L.grouped ? gi * L.tracegroupgap : 0;
@@ -283,6 +325,47 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
         width = max(maxRowWidth, groupOffsetX) + bw;
         height = groupOffsetY + maxGroupHeightInRow + endPad;
     }
+    else if (L.rows && !isFraction) {
+        // pltly's `rows`: plotly's count per row (fixed `maxItemWidth + itemGap` columns, or one row when all fit),
+        // spread evenly over the rows; `'fill'` justifies each row to the legend's width
+        const all = rows.flat();
+        const widths = all.map(traceWidth);
+        const maxItemWidth = max(0, ...widths);
+        const pitch = maxItemWidth + itemGap;
+        const combined = widths.reduce((a, b) => a + b, 0);
+        const oneRow = combined + bw2 + (all.length - 1) * itemGap < legendMaxWidth;
+        let perRow = all.length;
+        if (!oneRow) {
+            perRow = 1;
+            while ((perRow + 1) * pitch + bw - itemGap < legendMaxWidth)
+                perRow++;
+        }
+        const nRows = ceil(all.length / perRow);
+        const counts = Array.from({ length: nRows }, (_, k) => floor(all.length / nRows) + (k < all.length % nRows ? 1 : 0));
+        const fill = L.rows === 'fill';
+        const innerWidth = legendMaxWidth - bw2 - itemGap;
+        let start = 0;
+        let maxRowWidth = 0;
+        for (const count of counts) {
+            const row = all.slice(start, start + count);
+            const rowWidths = widths.slice(start, start + count);
+            start += count;
+            const gap = fill && count > 1 ? (innerWidth - rowWidths.reduce((a, b) => a + b, 0)) / (count - 1) : itemGap;
+            let x = 0;
+            row.forEach((r, j) => {
+                pos.set(r, [bw + x, bw + height + r.height / 2 + itemGap]);
+                const next = fill || oneRow ? rowWidths[j] + gap : pitch;
+                // (to the next item; the last, `itemGap` past its own width)
+                rowHits.set(r, j < count - 1 ? next : rowWidths[j] + itemGap);
+                if (j === count - 1)
+                    maxRowWidth = max(maxRowWidth, x + rowWidths[j] + itemGap);
+                x += next;
+            });
+            height += max(0, ...row.map(r => r.height));
+        }
+        width = fill ? legendMaxWidth : maxRowWidth + bw2;
+        height += endPad;
+    }
     else {
         const all = rows.flat();
         let maxItemWidth = 0;
@@ -327,12 +410,18 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
     width = ceil(max(width, 2 * (bw + TITLE_PAD)));
     height = ceil(max(height, 2 * (bw + itemGap)));
     const effHeight = min(height, maxHeight);
-    // drawOne: anchoring (paper x/y), optional autoexpand constraint
-    let lx = gs.l + gs.w * L.x - FROM_TL[L.xanchor] * width;
-    let ly = gs.t + gs.h * (1 - L.y) - FROM_TL[L.yanchor] * effHeight;
+    // drawOne: anchoring (paper or container x/y), the autoexpand constraint (paper refs only)
+    const paperX = L.xref === 'paper';
+    const paperY = L.yref === 'paper';
+    let lx = (paperX ? gs.l + gs.w * L.x : size.width * L.x) - FROM_TL[L.xanchor] * width;
+    let ly = (paperY ? gs.t + gs.h * (1 - L.y) : size.height * (1 - L.y)) - FROM_TL[L.yanchor] * effHeight;
+    // (expandMargin reserves from the unconstrained position)
+    const reservable = { r: size.width - lx, l: lx + width, b: size.height - ly, t: ly + effHeight };
     if (autoexpand) {
-        lx = constrain(lx, 0, size.width - width);
-        ly = constrain(ly, 0, size.height - effHeight);
+        if (paperX)
+            lx = constrain(lx, 0, size.width - width);
+        if (paperY)
+            ly = constrain(ly, 0, size.height - effHeight);
     }
     // setupTraceToggle / computeLegendDimensions toggle rects
     const items = [];
@@ -342,8 +431,8 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
             const ox = lx + px;
             const oy = ly + py;
             const t = r.t;
-            let hitW = toggleRectWidth || (L.grouped && t.legendgroup !== '' && groupWidths.has(t.legendgroup) ? groupWidths.get(t.legendgroup) : traceWidth(r));
-            if (!isVertical && !isFraction)
+            let hitW = rowHits.get(r) ?? (toggleRectWidth || (L.grouped && t.legendgroup !== '' && groupWidths.has(t.legendgroup) ? groupWidths.get(t.legendgroup) : traceWidth(r)));
+            if (!isVertical && !isFraction && !rowHits.has(r))
                 hitW += itemGap;
             items.push({
                 trace: t.index,
@@ -354,8 +443,9 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
                 opacity: t.visible === 'legendonly' ? 0.5 : 1,
                 symbolOpacity: t.opacity,
                 text: { x: ox + textX(t), y: oy - lineHeight * ((r.lines.length - 1) / 2 - 0.3), lines: r.lines },
-                ...legendSymbol(t, ox, oy, undefined, iw),
+                ...r.entry ? NO_SYMBOL : legendSymbol(t, ox, oy, undefined, iw),
                 hit: { x: ox, y: oy - r.height / 2, width: hitW, height: r.height },
+                custom: r.entry && { entry: r.entry, x: ox, y: oy - r.height / 2, width: r.width, height: r.height },
             });
         }
     }
@@ -381,16 +471,22 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
             startAtEnd: L.scrollstart === 'end',
         };
     }
-    // expandMargin (paper x and y)
-    const push = {
-        x: L.x,
-        y: L.y,
-        l: width * FROM_TL[L.xanchor],
-        r: width * FROM_BR[L.xanchor],
-        b: effHeight * FROM_BR[L.yanchor],
-        t: effHeight * FROM_TL[L.yanchor],
-    };
-    return { scene, push };
+    // expandMargin: paper x and y push; otherwise the legend reserves one side, by its container-referenced position
+    if (paperX && paperY) {
+        const push = {
+            x: L.x,
+            y: L.y,
+            l: width * FROM_TL[L.xanchor],
+            r: width * FROM_BR[L.xanchor],
+            b: effHeight * FROM_BR[L.yanchor],
+            t: effHeight * FROM_TL[L.yanchor],
+        };
+        return { scene, push, reserved: null };
+    }
+    const sideY = L.y < 0.5 ? 'b' : 't';
+    const sideX = L.x < 0.5 ? 'l' : 'r';
+    const side = paperX ? sideY : paperY ? sideX : isVertical ? sideX : sideY;
+    return { scene, push: null, reserved: { [side]: reservable[side] } };
 }
 /**
  * A legend item's symbol, at item origin `(ox, oy)` (the row's left edge, vertical center).
@@ -399,6 +495,7 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
  * opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides the bar fill (unified
  * hover uses the hovered bar's color).
  */
+const NO_SYMBOL = { fill: null, line: null, marker: null, bar: null, sample: null };
 /** plotly: legend/style.ts#stylePoints — the "Aa" sample's font size. */
 const TEXT_SAMPLE_SIZE = 10;
 export function legendSymbol(t, ox, oy, barColor, iw = ITEM_WIDTH) {

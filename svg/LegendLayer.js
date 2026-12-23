@@ -7,6 +7,7 @@ import { symbolPath } from './symbols.js';
 const { max, min } = Math;
 // plotly: components/legend/constants.ts
 const SCROLLBAR_COLOR = '#808BA4';
+const IDLE = { hovered: false, pinned: false, active: false, dimmed: false };
 /** A marker: a `<circle>`, or the symbol's path (`symbolPath`) at the point. */
 export function MarkerShape({ symbol, x, y, r, fill, opacity, stroke, strokeWidth, className }) {
     const style = {
@@ -24,10 +25,12 @@ export function SymbolShapes({ symbol: { fill, line, marker, bar, sample } }) {
     return (_jsxs(_Fragment, { children: [fill && _jsx("rect", { className: "pltly-fill-swatch", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: fill.color }), line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined }), bar && _jsx(BarSwatch, { bar: bar }), marker && _jsx(MarkerShape, { symbol: marker.symbol, x: marker.x, y: marker.y, r: marker.r, fill: marker.color, opacity: marker.opacity, stroke: marker.lineColor, strokeWidth: marker.lineWidth }), sample && _jsx(TextAt, { t: sample, className: "pltly-text-sample" })] }));
 }
 function LegendItem({ item, font, opts }) {
-    const { text, hit } = item;
+    const { text, hit, custom } = item;
     const h = opts?.handlers;
     const weight = opts?.fontWeight?.(item.trace);
-    return (_jsxs("g", { className: "pltly-legend-item", "data-trace": item.trace, opacity: item.opacity === 1 ? undefined : item.opacity, onMouseOver: h?.onMouseOver && (() => h.onMouseOver(item.trace)), onMouseOut: h?.onMouseOut && (() => h.onMouseOut(item.trace)), onClick: h?.onClick && (() => h.onClick(item.trace)), onDoubleClick: h?.onDoubleClick && (() => h.onDoubleClick(item.trace)), children: [_jsx("g", { className: "pltly-legend-symbol", opacity: item.symbolOpacity === 1 ? undefined : item.symbolOpacity, children: _jsx(SymbolShapes, { symbol: item }) }), _jsx("text", { x: text.x, y: text.y, textAnchor: "start", fontSize: font.size, fill: font.color, fontFamily: font.family, fontWeight: weight, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: text.lines, x: text.x, y: text.y }) }), _jsx("rect", { className: "pltly-legend-hit", x: hit.x, y: hit.y, width: hit.width, height: hit.height, fill: "transparent", pointerEvents: "all", style: { cursor: 'pointer' } })] }));
+    return (_jsxs("g", { className: "pltly-legend-item", "data-trace": item.trace, "data-name": item.name, opacity: item.opacity === 1 ? undefined : item.opacity, onMouseOver: h?.onMouseOver && (() => h.onMouseOver(item.trace)), onMouseOut: h?.onMouseOut && (() => h.onMouseOut(item.trace)), onClick: h?.onClick && (() => h.onClick(item.trace)), onDoubleClick: h?.onDoubleClick && (() => h.onDoubleClick(item.trace)), children: [custom
+                ? (_jsx("g", { className: "pltly-legend-custom", transform: `translate(${custom.x},${custom.y})`, children: opts?.renderItem?.(custom.entry, opts.itemState?.(item.trace) ?? IDLE) }))
+                : (_jsxs(_Fragment, { children: [_jsx("g", { className: "pltly-legend-symbol", opacity: item.symbolOpacity === 1 ? undefined : item.symbolOpacity, children: _jsx(SymbolShapes, { symbol: item }) }), _jsx("text", { x: text.x, y: text.y, textAnchor: "start", fontSize: font.size, fill: font.color, fontFamily: font.family, fontWeight: weight, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: text.lines, x: text.x, y: text.y }) })] })), _jsx("rect", { className: "pltly-legend-hit", x: hit.x, y: hit.y, width: hit.width, height: hit.height, fill: "transparent", pointerEvents: "all", style: { cursor: 'pointer' } })] }));
 }
 /**
  * Wheel, touch drag, and scrollbar drag. Past either end, wheel and touch go on to scroll the page.

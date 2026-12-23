@@ -1,4 +1,6 @@
-import type { LegendItemScene, LegendScene } from './legend.js';
+/** Renders the legend, and scrolls it when it's taller than `maxheight`. */
+import { type ReactNode } from 'react';
+import type { LegendEntry, LegendItemScene, LegendItemSize, LegendScene } from './legend.js';
 import { type MarkerSymbol } from './symbols.js';
 /** Legend item event hooks (interaction lives in `<SvgPlot>`; `SceneSvg` only forwards). */
 export interface LegendItemHandlers {
@@ -7,10 +9,31 @@ export interface LegendItemHandlers {
     onClick?: (trace: number) => void;
     onDoubleClick?: (trace: number) => void;
 }
+/** A custom legend item's interaction state. */
+export interface LegendItemState {
+    /** The pointer is over the item. */
+    hovered: boolean;
+    /** Clicked (pinned / soloed). */
+    pinned: boolean;
+    /** The plot's active trace (pinned, else hovered, else another plot's), so it's highlighted. */
+    active: boolean;
+    /** Another trace is active, so this one is faded. */
+    dimmed: boolean;
+}
+/** Custom legend items: `size` gives each entry's box (layout reserves it, in place of plotly's symbol and text),
+ *  and `render` draws it, with `(0, 0)` the box's top-left. pltly keeps the item's hover, click / pin and drag. */
+export interface LegendItemRenderer {
+    size: LegendItemSize;
+    render: (entry: LegendEntry, state: LegendItemState) => ReactNode;
+}
 export interface LegendRenderOpts {
     handlers?: LegendItemHandlers;
     /** Font weight per trace index (e.g. the pinned trace bold). */
     fontWeight?: (trace: number) => string | number | undefined;
+    /** Draws custom items (`LegendItemScene.custom`); without it, they're left empty. */
+    renderItem?: LegendItemRenderer['render'];
+    /** Each custom item's state, by trace index. */
+    itemState?: (trace: number) => LegendItemState;
 }
 /** A marker: a `<circle>`, or the symbol's path (`symbolPath`) at the point. */
 export declare function MarkerShape({ symbol, x, y, r, fill, opacity, stroke, strokeWidth, className }: {

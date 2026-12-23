@@ -218,8 +218,7 @@ const TITLE_SPEC = {
 };
 /** pltly's floor for `legend.itemwidth` (plotly's is 30). */
 export const MIN_LEGEND_ITEM_WIDTH = 8;
-/** Paper-referenced legends only (`xref`/`yref: 'container'` and titles, `itemgap`,
- *  `valign`, `indentation`, `itemsizing` are not modeled). Click behavior attrs are
+/** Legend titles, `itemgap`, `valign`, `indentation` and `itemsizing` are not modeled. Click behavior attrs are
  *  ignored: legend clicks are pltly's (hover/pin/solo), not plotly's toggle. */
 const LEGEND_SPEC = {
     orientation: ['v', 'h'],
@@ -227,14 +226,15 @@ const LEGEND_SPEC = {
     y: isNumber,
     xanchor: ['auto', 'left', 'center', 'right'],
     yanchor: ['auto', 'top', 'middle', 'bottom'],
-    xref: ['paper'],
-    yref: ['paper'],
+    xref: ['paper', 'container'],
+    yref: ['paper', 'container'],
     traceorder: ['normal', 'reversed', 'grouped', 'reversed+grouped', 'grouped+reversed'],
     tracegroupgap: isNonNegNumber,
     entrywidth: isNonNegNumber,
     entrywidthmode: ['pixels', 'fraction'],
     itemwidth: (v) => isNumber(v) && v >= MIN_LEGEND_ITEM_WIDTH,
     itemtextgap: isNonNegNumber,
+    rows: ['balanced', 'fill'],
     font: isFont,
     bgcolor: isString,
     bordercolor: isString,
@@ -250,13 +250,18 @@ const LEGEND_SPEC = {
 };
 const isCoordinate = (v) => v === null || isAxisInput(v);
 const SHAPE_SPEC = {
-    type: ['line', 'rect'],
+    type: ['line', 'rect', 'path'],
     xref: ['x', 'paper'],
     yref: ['y', 'y2', 'paper'],
     x0: isCoordinate,
     x1: isCoordinate,
     y0: isCoordinate,
     y1: isCoordinate,
+    path: isString,
+    xsizemode: ['scaled', 'pixel'],
+    ysizemode: ['scaled', 'pixel'],
+    xanchor: isCoordinate,
+    yanchor: isCoordinate,
     layer: ['above', 'below'],
     opacity: isFraction,
     fillcolor: isString,

@@ -1,6 +1,6 @@
 import { useCallback, useRef, useEffect } from 'react';
 export const PLOTLY_LEGEND = { item: '.legend .traces', text: '.legendtext' };
-export const SVG_LEGEND = { item: '.pltly-legend-item', text: 'text' };
+export const SVG_LEGEND = { item: '.pltly-legend-item', text: 'text', name: 'data-name' };
 /** How long a touch must hold still on a legend item before it drags (ms); moving sooner scrolls the page. */
 export const LEGEND_LONG_PRESS_MS = 400;
 /** How far a touch may move (px) while held, and still become a drag. */
@@ -58,9 +58,8 @@ export function useLegendDragReorder(plotRef, traceNames, onReorder, selectors =
         // Build name→index map from current legend DOM order
         const legendNames = [];
         for (const traceEl of legendTraces) {
-            const textEl = traceEl.querySelector(selectors.text);
-            const name = textEl?.textContent?.trim() ?? '';
-            legendNames.push(name);
+            const attr = selectors.name && traceEl.getAttribute(selectors.name);
+            legendNames.push(attr ?? traceEl.querySelector(selectors.text)?.textContent?.trim() ?? '');
         }
         const listeners = new AbortController();
         listenersRef.current = listeners;

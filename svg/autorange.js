@@ -183,6 +183,9 @@ export function getAutoRange(extremes, length, rangemode = 'normal') {
             return [max(0, lower), max(1, upper)];
         return [lower, upper];
     }
+    // (no pair: an axis with no length, e.g. margins that overran the figure; plotly would throw)
+    if (!minbest || !maxbest)
+        return [minmin, maxmax];
     let lo = minbest;
     let hi = maxbest;
     if (toZero) {

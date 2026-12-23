@@ -1,13 +1,14 @@
 /**
- * `layout.shapes`: lines and rects on the axes or in paper coordinates.
+ * `layout.shapes`: lines, rects and paths on the axes or in paper coordinates, sized in their units or in px
+ * (`*sizemode: 'pixel'`).
  *
  * Source (tripwire rule): plotly `src/components/shapes/` — `defaults.ts`, `calc_autorange.ts`
  * (`shapeBounds`, `calcPaddingOptions`), `draw.ts#drawOne` (layer choice, `setClipPath`),
- * `helpers.ts#getPathString`.
+ * `helpers.ts#getPathString` / `convertPath`, `constants.ts` (path segments).
  *
- * Not covered (callers reject them): `circle` / `path`, `layer: 'between'`, `label`, `*sizemode:
- * 'pixel'`, `* domain` refs, category shifts, legend entries, editing. Unlike plotly, a shape with a
- * missing or unusable coordinate isn't drawn (plotly puts it at 1/4 and 3/4 of the axis).
+ * Not covered (callers reject them): `circle`, `layer: 'between'`, `label`, `* domain` refs, category shifts, legend
+ * entries, editing. Unlike plotly, a shape with a missing or unusable coordinate isn't drawn (plotly puts it at 1/4
+ * and 3/4 of the axis).
  */
 import { findExtremes } from './autorange.js';
 import { dashStyle } from './dash.js';
@@ -16,49 +17,130 @@ export const paperPosition = v => {
     const n = v === null || v === undefined || v === '' ? NaN : Number(v);
     return isFinite(n) ? n : undefined;
 };
+// plotly: shapes/constants.ts — path segments and params, which params are on x / y, and the drawn point's
+const SEGMENT_RE = /[MLHVQCTSZ][^MLHVQCTSZ]*/g;
+const PARAM_RE = /[^\s,]+/g;
+const PARAM_DIMS = {
+    M: ['x', 'y'], L: ['x', 'y'], H: ['x'], V: ['y'], Q: ['x', 'y', 'x', 'y'], C: ['x', 'y', 'x', 'y', 'x', 'y'], T: ['x', 'y'], S: ['x', 'y', 'x', 'y'], Z: [],
+};
+// (plotly's `S` y index, 5, is past its 4 params: an `S`'s y never counts)
+const DRAWN = {
+    M: { x: 0, y: 1 }, L: { x: 0, y: 1 }, H: { x: 0 }, V: { y: 0 }, Q: { x: 2, y: 3 }, C: { x: 4, y: 5 }, T: { x: 0, y: 1 }, S: { x: 2, y: 5 }, Z: {},
+};
+/** A path's segments, its params converted; `null` if one has no place on its axis, or a segment is short. Params
+ *  past a command's count are dropped, as plotly drops them. Dates may use `_` for the space, as in plotly. */
+function parsePath(path, convert) {
+    const segments = [];
+    for (const seg of path.match(SEGMENT_RE) ?? []) {
+        const cmd = seg.charAt(0);
+        const dims = PARAM_DIMS[cmd];
+        const raw = seg.slice(1).match(PARAM_RE) ?? [];
+        if (raw.length < dims.length)
+            return null;
+        const params = [];
+        for (const [k, dim] of dims.entries()) {
+            const v = convert[dim](raw[k]);
+            if (v === undefined)
+                return null;
+            params.push({ dim, v });
+        }
+        segments.push({ cmd, params });
+    }
+    return segments.length ? segments : null;
+}
+/** The least and most of a path's drawn points along `dim` (plotly `shapeBounds`, `extractPathCoords`). */
+function pathExtent(path, dim) {
+    const drawn = path.flatMap(({ cmd, params }) => {
+        const k = DRAWN[cmd][dim];
+        return k === undefined || k >= params.length ? [] : [params[k].v];
+    });
+    return drawn.length ? [Math.min(...drawn), Math.max(...drawn)] : null;
+}
 export function resolveShapes(shapes, toCalc, dfltYRef, dfltLineColor) {
     return shapes.flatMap((s, i) => {
-        const type = s.type ?? 'rect';
-        if (s.visible === false || (type !== 'line' && type !== 'rect'))
+        const type = s.type ?? (s.path ? 'path' : 'rect');
+        if (s.visible === false || (type !== 'line' && type !== 'rect' && type !== 'path'))
             return [];
-        const coords = (letter, ref, v0, v1) => {
-            if (ref !== 'paper' && ref.charAt(0) !== letter)
-                return null;
-            const convert = ref === 'paper' ? paperPosition : toCalc[ref];
-            const [c0, c1] = [convert(v0), convert(v1)];
-            return c0 === undefined || c1 === undefined ? null : { ref, v0: c0, v1: c1 };
+        const refs = { x: s.xref ?? 'x', y: s.yref ?? dfltYRef };
+        if (['x', 'y'].some(l => refs[l] !== 'paper' && refs[l].charAt(0) !== l))
+            return [];
+        const pixel = { x: s.xsizemode === 'pixel', y: s.ysizemode === 'pixel' };
+        const onAxis = (l) => refs[l] === 'paper' ? paperPosition : toCalc[refs[l]];
+        const toPx = (v) => {
+            const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+            return isFinite(n) ? n : undefined;
         };
-        const x = coords('x', s.xref ?? 'x', s.x0, s.x1);
-        const y = coords('y', s.yref ?? dfltYRef, s.y0, s.y1);
-        if (!x || !y)
+        const [ax, ay] = [pixel.x ? onAxis('x')(s.xanchor) : null, pixel.y ? onAxis('y')(s.yanchor) : null];
+        if (ax === undefined || ay === undefined)
             return [];
+        const anchors = { x: ax, y: ay };
+        const value = (l) => pixel[l] ? toPx : (v) => onAxis(l)(typeof v === 'string' ? v.replace('_', ' ') : v);
+        let path = null;
+        let ext;
+        if (type === 'path') {
+            path = s.path ? parsePath(s.path, { x: value('x'), y: value('y') }) : null;
+            if (!path)
+                return [];
+            ext = { x: pathExtent(path, 'x'), y: pathExtent(path, 'y') };
+        }
+        else {
+            const pair = (l, v0, v1) => {
+                const [c0, c1] = [value(l)(v0), value(l)(v1)];
+                return c0 === undefined || c1 === undefined ? null : [c0, c1];
+            };
+            ext = { x: pair('x', s.x0, s.x1), y: pair('y', s.y0, s.y1) };
+            if (!ext.x || !ext.y)
+                return [];
+        }
+        // (a path with no drawn point along an axis: plotly leaves that axis's autorange alone; so does `NaN`)
+        const coords = (l) => ({ ref: refs[l], anchor: anchors[l], v0: ext[l]?.[0] ?? NaN, v1: ext[l]?.[1] ?? NaN });
         return [{
                 i,
                 type,
+                path,
                 layer: s.layer === 'below' ? 'below' : 'above',
-                x,
-                y,
+                x: coords('x'),
+                y: coords('y'),
                 opacity: s.opacity ?? 1,
                 fill: s.fillcolor ?? 'rgba(0,0,0,0)',
                 line: { color: s.line?.color ?? dfltLineColor, width: s.line?.width ?? 2, dash: s.line?.dash ?? 'solid' },
             }];
     });
 }
-/** What the shapes on axis `id` add to its autorange: both coordinates, padded by half the line. */
+/** What the shapes on axis `id` add to its autorange: both coordinates (a path's extent), padded by half the line;
+ *  or, sized in px, the anchor, padded past it by the px they reach (plotly `calcPaddingOptions`). */
 export function shapeExtremes(shapes, id, kind) {
     return shapes.flatMap(s => {
-        const { ref, v0, v1 } = id === 'x' ? s.x : s.y;
-        return ref === id ? [findExtremes([v0, v1], { ppad: s.line.width / 2 }, kind)] : [];
+        const { ref, anchor, v0, v1 } = id === 'x' ? s.x : s.y;
+        if (ref !== id)
+            return [];
+        const ppad = s.line.width / 2;
+        if (anchor === null)
+            return isNaN(v0) ? [] : [findExtremes([v0, v1], { ppad }, kind)];
+        const [lo, hi] = isNaN(v0) ? [0, 0] : [Math.min(v0, v1), Math.max(v0, v1)];
+        return [findExtremes([anchor, anchor], { ppadMin: lo < 0 ? -lo + ppad : ppad, ppadMax: hi > 0 ? hi + ppad : ppad }, kind)];
     });
 }
 function shapeScene(s, abs, gs) {
-    const px = ({ ref, v0, v1 }, paper) => [v0, v1].map(ref === 'paper' ? paper : abs[ref]);
-    const [x0, x1] = px(s.x, v => gs.l + gs.w * v);
-    const [y0, y1] = px(s.y, v => gs.t + gs.h * (1 - v));
+    const paper = { x: (v) => gs.l + gs.w * v, y: (v) => gs.t + gs.h * (1 - v) };
+    /** A value along `dim` → px: on its axis or the plot area, or px right of / up from the anchor. */
+    const px = (dim) => {
+        const { ref, anchor } = s[dim];
+        const toPx = ref === 'paper' ? paper[dim] : abs[ref];
+        if (anchor === null)
+            return toPx;
+        const at = toPx(anchor);
+        return dim === 'x' ? (v) => at + v : (v) => at - v;
+    };
+    const X = px('x'), Y = px('y');
     const clip = `${s.x.ref === 'paper' ? '' : 'x'}${s.y.ref === 'paper' ? '' : 'y'}`;
+    const [x0, x1, y0, y1] = [X(s.x.v0), X(s.x.v1), Y(s.y.v0), Y(s.y.v1)];
+    const d = s.path
+        ? s.path.map(({ cmd, params }) => cmd + params.map(({ dim, v }) => (dim === 'x' ? X : Y)(v)).join(',')).join('')
+        : s.type === 'line' ? `M${x0},${y0}L${x1},${y1}` : `M${x0},${y0}H${x1}V${y1}H${x0}Z`;
     return {
         i: s.i,
-        d: s.type === 'line' ? `M${x0},${y0}L${x1},${y1}` : `M${x0},${y0}H${x1}V${y1}H${x0}Z`,
+        d,
         fill: s.type === 'line' ? 'none' : s.fill,
         stroke: s.line.width ? s.line.color : 'none',
         strokeWidth: s.line.width,
