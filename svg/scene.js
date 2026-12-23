@@ -40,6 +40,7 @@ import { pointTextOffset, splitLines, templateString } from './text.js';
 import { barText, hasBarText, uniformBarTexts } from './barText.js';
 import { annotationExtremes, layoutAnnotations, resolveAnnotations } from './annotations.js';
 import { layoutShapes, resolveShapes, shapeExtremes } from './shapes.js';
+import { layoutImages, resolveImages } from './images.js';
 import { computeTicksWithState, dateInputToMs, dateToMs, hoverLabelText, msToDate } from './ticks.js';
 import { stackOpts, stackTraces } from './stack.js';
 const { abs, ceil, floor, max, min, round, sqrt } = Math;
@@ -494,6 +495,7 @@ export function layoutScene(data, layout, opts) {
     const measure = opts.measureText ?? defaultMeasureText();
     const positions = byAxis(id => axisPosition(axes[id]));
     const shapes = resolveShapes(layout.shapes ?? [], positions, defaultYRef(used), themed('line', SHAPE_LINE));
+    const images = resolveImages(layout.images ?? [], positions);
     const annotations = resolveAnnotations(layout.annotations ?? [], { toCalc: positions, dfltYRef: defaultYRef(used), font, dfltLineColor: themed('line', DEFAULT_LINE), measure });
     if (data.length) {
         for (const id of axisIds) {
@@ -586,6 +588,7 @@ export function layoutScene(data, layout, opts) {
         bars: barMarks,
         scatters: scatterMarks,
         shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),
+        images: layoutImages(images, byAxis(id => mapped[id].abs), passes.gs),
         annotations: layoutAnnotations(annotations, {
             axes: mapped,
             gs: passes.gs,

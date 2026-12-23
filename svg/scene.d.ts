@@ -5,6 +5,7 @@ import { type PatternScene } from './pattern.js';
 import { type BarText } from './barText.js';
 import { type AnnotationScene } from './annotations.js';
 import { type ShapeScene } from './shapes.js';
+import { type ImageLayers } from './images.js';
 import { type AxisType } from './ticks.js';
 import type { MarkerSymbol } from './symbols.js';
 import type { HoverModel } from './hover.js';
@@ -242,6 +243,8 @@ export interface Scene {
         below: ShapeScene[];
         above: ShapeScene[];
     };
+    /** `layout.images`, around the shapes of their layer (they don't widen the axes). */
+    images: ImageLayers;
     /** `layout.annotations`, over everything but the hover labels. */
     annotations: AnnotationScene[];
     /** `null` when plotly wouldn't draw a legend. */

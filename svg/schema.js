@@ -261,6 +261,22 @@ const SHAPE_SPEC = {
     name: IGNORED,
     editable: [false],
 };
+const IMAGE_SPEC = {
+    source: isString,
+    xref: ['x', 'paper'],
+    yref: ['y', 'y2', 'paper'],
+    x: isCoordinate,
+    y: isCoordinate,
+    sizex: isNonNegNumber,
+    sizey: isNonNegNumber,
+    xanchor: ['left', 'center', 'right'],
+    yanchor: ['top', 'middle', 'bottom'],
+    sizing: ['contain', 'fill', 'stretch'],
+    layer: ['above', 'below'],
+    opacity: isFraction,
+    visible: [true, false],
+    name: IGNORED,
+};
 const ANNOTATION_SPEC = {
     text: (v) => isString(v) && isPlainHoverText(v),
     x: isCoordinate,
@@ -324,6 +340,7 @@ export const LAYOUT_SPEC = {
     title: TITLE_SPEC,
     // items are checked one by one in `validate`
     shapes: (v) => Array.isArray(v),
+    images: (v) => Array.isArray(v),
     annotations: (v) => Array.isArray(v),
     annotationoverlap: ['show', 'hide'],
     dragmode: ['pan', 'zoom', 'select', 'lasso', false],
@@ -400,6 +417,7 @@ export function validate(data, layout, report = (attr, detail) => { throw new Un
     walk(layout, LAYOUT_SPEC, 'layout', report);
     const used = usedYAxes(data, layout);
     layout.shapes?.forEach((s, i) => walk(s, SHAPE_SPEC, `layout.shapes[${i}]`, report));
+    layout.images?.forEach((img, i) => walk(img, IMAGE_SPEC, `layout.images[${i}]`, report));
     layout.annotations?.forEach((a, i) => {
         const path = `layout.annotations[${i}]`;
         walk(a, ANNOTATION_SPEC, path, report);

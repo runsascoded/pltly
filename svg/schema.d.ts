@@ -366,6 +366,31 @@ export interface ShapeLayout {
     };
     visible?: boolean;
 }
+/** One of `layout.images`: a picture placed on the axes or the plot area. */
+export interface ImageLayout {
+    /** A URL; plotly inlines non-`data:` ones, this links them. Without one, the image isn't drawn. */
+    source?: string;
+    /** `'paper'` (default): fractions of the plot area, from its left / bottom; or an axis, whose units `sizex` /
+     *  `sizey` are then in too. */
+    xref?: 'x' | 'paper';
+    yref?: YAxisId | 'paper';
+    /** Default 0. */
+    x?: AxisInput;
+    y?: AxisInput;
+    /** The box the image fits in (default 0: not drawn). */
+    sizex?: number;
+    sizey?: number;
+    /** Which side of the box `x` / `y` is. Defaults `'left'`, `'top'`. */
+    xanchor?: 'left' | 'center' | 'right';
+    yanchor?: 'top' | 'middle' | 'bottom';
+    /** How the image fills its box: `'contain'` (default; whole, aspect kept, aligned to the anchors), `'fill'`
+     *  (covers it, aspect kept, cropped), `'stretch'`. */
+    sizing?: 'contain' | 'fill' | 'stretch';
+    /** `'above'` (default): over the traces and axes. `'below'`: under the gridlines. */
+    layer?: 'above' | 'below';
+    opacity?: number;
+    visible?: boolean;
+}
 /** One of `layout.annotations`: a text box, optionally with a plain line to the point it labels. */
 export interface AnnotationLayout {
     /** `<br>` and `<b>` (other pseudo-HTML isn't supported). */
@@ -476,6 +501,7 @@ export interface Layout {
     hoverlabel?: HoverLabel;
     title?: string | TitleLayout;
     shapes?: ShapeLayout[];
+    images?: ImageLayout[];
     annotations?: AnnotationLayout[];
     /** pltly's (plotly ignores it, drawing them all): `'hide'` drops each annotation whose text (or box, with a
      *  background or border) overlaps one with a higher `priority`. Default `'show'`. */
