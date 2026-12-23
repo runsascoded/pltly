@@ -263,6 +263,25 @@ describe('layoutScene: category axes, tick angles, automargin, title', () => {
     expect([t.x, t.y, t.dy, t.anchor]).toEqual([53, 46, 0, 'start'])
     expect(scene([{ type: 'scatter', x: [1, 2], y: [1, 2] }], { title: { text: '  ' } }).title).toBe(null)
   })
+
+  it("`<span style>` in text (ctbk's export title); other CSS, and other tags, still throw", () => {
+    const text = 'Rides<br><span style="font-size: 15px; color: #666">ctbk.dev</span>'
+    expect(scene([{ type: 'scatter', x: [1, 2], y: [1, 2] }], { title: { text } }).title!.lines).toEqual(['Rides', '<span style="font-size: 15px; color: #666">ctbk.dev</span>'])
+    const lines = (text: string) => {
+      try { return scene([{ type: 'scatter', x: [1, 2], y: [1, 2] }], { title: { text } }).title!.lines } catch (e) { return e instanceof UnsupportedFeatureError ? e.message : e }
+    }
+    expect([
+      lines('a <span style="font-weight: bold">b</span>'),
+      lines('<span style="text-decoration: underline">b</span>'),
+      lines('<span style="font-size: 1.2em">b</span>'),
+      lines('<span class="x">b</span>'),
+    ]).toEqual([
+      ['a <span style="font-weight: bold">b</span>'],
+      'layout.title.text (value "<span style=\\"text-decoration: under...)',
+      'layout.title.text (value "<span style=\\"font-size: 1.2em\\">b</...)',
+      'layout.title.text (value "<span class=\\"x\\">b</span>")',
+    ])
+  })
 })
 
 describe('date inputs', () => {

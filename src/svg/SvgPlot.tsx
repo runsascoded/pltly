@@ -28,6 +28,7 @@ import { PatternDef } from './PatternFill'
 import { TextAt, TextLines } from './TextLines'
 import type { DoubleClick } from './pan'
 import { usePan, type RelayoutUpdate } from './usePan'
+import { recordFigure, SVG_PLOT_CLASS } from './figure'
 import type { BarText } from './barText'
 import type { PatternScene } from './pattern'
 
@@ -248,6 +249,8 @@ export function SvgPlot({
 
   sceneRef.current = scene
 
+  useEffect(() => { if (ref.current && w) recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h } }) }, [all, view, w, h])
+
   useEffect(() => { if (scene) onScene?.(scene) }, [scene, onScene])
 
   const activeInput = fadeInactiveAxis && activeTrace ? data.find(t => t.name === activeTrace) : undefined
@@ -265,7 +268,7 @@ export function SvgPlot({
   }), [hoverEnabled, clickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all])
 
   return (
-    <div ref={ref} className={className} style={{ width: fixedW ?? '100%', ...style }}>
+    <div ref={ref} className={className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS} style={{ width: fixedW ?? '100%', ...style }}>
       {scene && (
         <SceneSvg
           scene={scene}

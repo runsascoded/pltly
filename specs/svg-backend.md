@@ -779,6 +779,14 @@ ctbk's strict-mode throws: SmgByHour's `yaxis.ticksuffix: '%'` and `textfont.sha
 - **Per-axis `uirevision` in pan** (StationDetail): see `dragmode: 'pan'` above. Unit-tested (`panKeys` / `keptRanges`) and an interaction-parity case on both backends.
 - **Not covered**: `labelalias`, `showexponent`.
 
+## App gaps, part 5: exporting an image (ctbk, awair)
+
+ctbk's PlotDownload exports the chart as shown, at a social-card size, with a title block: `Plotly.toImage({ data: gd.data, layout: exportLayout(gd.layout) })`, the title's credit line in a `<span style="font-size: 15px; color: …">`. awair's chart download also calls `toImage`.
+
+- **`<span style>`** in any text (titles, legend names, annotations, labels, hover): `font-size` (px), `color`, `font-weight`, `font-family`, as plotly's `buildSVGText` applies them to a `<tspan>`. Spans and `<b>` carry across `<br>`; lines stay `LINE_SPACING` em of the text's own font apart; runs are measured in their own fonts. Other CSS, attributes or units throw in strict mode. The harness compares lines as runs (bold, size, color) from both DOMs; a fixture with ctbk's export title, span legend names and a span note matches plotly, the note's box included.
+- **`figureOf(el)`** (`pltly/svg`): what the `<SvgPlot>` in or around `el` last drew, as plotly's `gd.data` / `gd.layout`: `data` with linked traces, no legend fades; `layout` with any pan and the plot's size; and the CSS theme colors (`THEME_VARS`) as `themeColors`, since an image has no CSS.
+- **`toImage(figure, { format, width, height, scale })`** (`pltly/svg/static`, imported when exporting): `png` / `jpeg` / `webp` through an `<img>` and a canvas, or the `sceneToSvg` document; data URLs, as plotly's. As with plotly, rasters draw text in installed fonts, not the page's web fonts. Unit tests for the SVG; `e2e/export.spec.ts` for a PNG at another size and scale in CSS theme colors, and ctbk's title.
+
 [`legend-drag-click.spec.ts`]: ../e2e/legend-drag-click.spec.ts
 [`plot-props.ts`]: ../src/react/plot-props.ts
 [`backend-types.test.ts`]: ../src/plotly/backend-types.test.ts

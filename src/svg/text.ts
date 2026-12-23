@@ -1,9 +1,10 @@
 /**
- * Text content: line breaks, bold runs, and `%{…}` templates.
+ * Text content: line breaks, bold and styled runs, and `%{…}` templates.
  *
  * Provenance (tripwire rule; paths in the `runsascoded/plotly.js` fork's `src/`):
- * - `lib/svg_text_utils.ts#buildSVGText` (`<br>`, `<b>`; a `<b>` spanning a `<br>` continues on the
- *   next line) and `#plainText` (truncation).
+ * - `lib/svg_text_utils.ts#buildSVGText` (`<br>`, `<b>`, `<span style>`; a tag spanning a `<br>` continues on
+ *   the next line; a span's CSS goes on its `<tspan>`, `color` as `fill`; lines are `LINE_SPACING` em of the
+ *   text's own font apart, whatever a span's `font-size`) and `#plainText` (truncation).
  * - `lib/index.ts#templateFormatString`: `%{key}` lookup (nested `a.b[0]`), `%{key:d3format}`,
  *   `%{key|d3timeformat}`, the `*Label` fallback for unformatted keys, `xother`/`yother`, the fork's
  *   `hovertemplatefallback` / `texttemplatefallback` default `'-'`.
@@ -16,38 +17,85 @@ const { max } = Math
 /** plotly: constants/alignment.ts */
 export const LINE_SPACING = 1.3
 
-const BREAK_OR_BOLD = /(<br\s*\/?>|<\/?b>)/i
+const MARKUP = /(<br\s*\/?>|<\/?b>|<span(?:\s[^<>]*)?>|<\/span>)/i
+const BR = /^<br\s*\/?>$/i
+/** plotly: `svg_text_utils.ts` `STYLEMATCH` */
+const STYLE = /(^|[\s"'])style\s*=\s*("([^"]*);?"|'([^']*);?')/i
+
+/** Updates the open tags (outermost first) for `tag`, and whether it was one. */
+function openClose(open: string[], tag: string): boolean {
+  const t = tag.toLowerCase()
+  if (t === '<b>' || t.startsWith('<span')) open.push(tag)
+  else if (t === '</b>' || t === '</span>') {
+    const kind = t.slice(2, -1)
+    for (let i = open.length - 1; i >= 0; i--) {
+      if (open[i].slice(1).toLowerCase().startsWith(kind)) { open.splice(i, 1); break }
+    }
+  } else return false
+  return true
+}
+
+const closing = (open: string[]) => open.map(t => t.toLowerCase() === '<b>' ? '</b>' : '</span>').reverse().join('')
 
 /**
- * Split pseudo-HTML into lines. Bold runs stay marked up, balanced within each line
- * (`'a<b>b<br>c</b>'` → `['a<b>b</b>', '<b>c</b>']`); see `lineRuns`.
+ * Split pseudo-HTML into lines. Each text piece is wrapped in the tags open around it, so every line is
+ * balanced (`'a<b>b<br>c</b>'` → `['a<b>b</b>', '<b>c</b>']`); see `lineRuns`.
  */
 export function splitLines(text: string): string[] {
   const lines = ['']
-  let bold = false
-  for (const part of text.split(BREAK_OR_BOLD)) {
-    const tag = part.toLowerCase()
-    if (tag === '<b>') bold = true
-    else if (tag === '</b>') bold = false
-    else if (/^<br\s*\/?>$/.test(tag)) lines.push('')
-    else if (part) lines[lines.length - 1] += bold ? `<b>${part}</b>` : part
+  const open: string[] = []
+  for (const part of text.split(MARKUP)) {
+    if (!part || openClose(open, part)) continue
+    if (BR.test(part)) lines.push('')
+    else lines[lines.length - 1] += open.join('') + part + closing(open)
   }
   return lines
 }
 
-export interface TextRun { text: string, bold: boolean }
+/** A run of one line, and the font changes its tags make (`<b>`; a span's `font-size` in px, `color`,
+ *  `font-weight`, `font-family`). */
+export interface TextRun { text: string, bold: boolean, size?: number, color?: string, family?: string }
 
-/** The bold / regular runs of one line from `splitLines`. */
-export function lineRuns(line: string): TextRun[] {
-  return line.split(/<b>([\s\S]*?)<\/b>/).map((text, i) => ({ text, bold: i % 2 === 1 })).filter(r => r.text)
+/** `<span style>`'s CSS declarations, by property. */
+export function spanStyle(tag: string): Record<string, string> {
+  const m = tag.match(STYLE)
+  const css = m ? m[3] ?? m[4] ?? '' : ''
+  return Object.fromEntries(css.split(';').map(d => d.split(':')).filter(d => d.length > 1).map(([k, ...v]) => [k.trim().toLowerCase(), v.join(':').trim()]))
 }
 
-/** Measure one line from `splitLines`, bold runs included. */
+const isBold = (weight: string) => weight === 'bold' || weight === 'bolder' || Number(weight) >= 600
+
+/** The runs of one line from `splitLines`, with their fonts. */
+export function lineRuns(line: string): TextRun[] {
+  const runs: TextRun[] = []
+  const open: string[] = []
+  for (const text of line.split(MARKUP)) {
+    if (!text || openClose(open, text) || BR.test(text)) continue
+    const run: TextRun = { text, bold: false }
+    for (const tag of open) {
+      if (tag.toLowerCase() === '<b>') { run.bold = true; continue }
+      const css = spanStyle(tag)
+      if (css['font-size']) run.size = parseFloat(css['font-size'])
+      if (css.color) run.color = css.color
+      if (css['font-weight']) run.bold = isBold(css['font-weight'])
+      if (css['font-family']) run.family = css['font-family']
+    }
+    runs.push(run)
+  }
+  return runs
+}
+
+/** Measure one line from `splitLines`, each run in its font: as wide as its runs, as tall as the tallest. */
 export function measureLine(line: string, font: { family: string, size: number }, measure: MeasureText): ReturnType<MeasureText> {
-  if (!line.includes('<b>')) return measure(line, font)
-  return lineRuns(line)
-    .map(r => measure(r.text, r.bold ? { ...font, weight: 'bold' } : font))
-    .reduce((a, b) => ({ ...a, width: a.width + b.width }))
+  if (!line.includes('<')) return measure(line, font)
+  const ms = lineRuns(line).map(r => measure(r.text, {
+    family: r.family ?? font.family,
+    size: r.size ?? font.size,
+    ...r.bold && { weight: 'bold' as const },
+  }))
+  if (!ms.length) return measure('', font)
+  const most = (k: 'ascent' | 'descent') => ms.some(m => m[k] !== undefined) ? max(...ms.map(m => m[k] ?? 0)) : undefined
+  return { width: ms.reduce((w, m) => w + m.width, 0), height: max(...ms.map(m => m.height)), ascent: most('ascent'), descent: most('descent') }
 }
 
 export interface TextBox { width: number, height: number, ascent: number, lines: string[] }

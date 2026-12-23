@@ -11,6 +11,8 @@ import { FIXTURES, type InteractFixture } from './interact-fixtures'
 import { normColor } from './svg-compare'
 
 import { BACKENDS, type Backend } from './backends'
+import { figureOf, type Figure, type Layout } from 'pltly/svg'
+import type { ToImageOpts } from 'pltly/svg/static'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const loadPlotly = () => import('plotly-under-test' as string).then((m: any) => m.default ?? m)
@@ -24,12 +26,20 @@ declare global {
     interactState: (id: string, backend: Backend) => InteractState
     /** JSON of a fixture's `data` prop, including `_`-prefixed keys (to catch in-place mutation). */
     interactDataJson: (id: string) => string
+    /** A fixture's SVG plot as an image (`figureOf` + `toImage`), with `layout` merged into its figure's. */
+    exportPlot: (id: string, opts: ToImageOpts, layout?: Layout) => Promise<{ url: string, figure: Figure }>
     plotlyVersion?: string
   }
 }
 window.interactLogs = {}
 window.annotationLogs = {}
 window.relayoutLogs = {}
+window.exportPlot = async (id, opts, layout) => {
+  const figure = figureOf(document.querySelector(`[data-plot="${id}"][data-backend="svg"]`))
+  if (!figure) throw new Error(`no SVG plot ${id}`)
+  const { toImage } = await import('pltly/svg/static')
+  return { url: await toImage({ ...figure, layout: { ...figure.layout, ...layout } }, opts), figure }
+}
 
 export interface TraceState {
   drawn: boolean

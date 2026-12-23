@@ -8,7 +8,7 @@ import type { BarText } from '../../src/svg/barText'
 import type { Trace } from '../../src/svg/schema'
 import { rotateBox } from '../../src/svg/axisLabels'
 import { canvasMeasureText } from '../../src/svg/measure'
-import { textBox } from '../../src/svg/text'
+import { lineRuns, textBox } from '../../src/svg/text'
 
 export type Pt = [number, number]
 export interface Seg { x1: number, y1: number, x2: number, y2: number }
@@ -261,13 +261,13 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       const l = t.label
       if (!l) return []
       const [x, y] = l.rotate ? rotatePoint(l.x, l.y, l.rotate.angle, l.rotate.cx, l.rotate.cy) : [l.x, l.y]
-      return [{ x, y, angle: l.rotate?.angle ?? 0, anchor: l.anchor, lines: l.lines, box: l.box }]
+      return [{ x, y, angle: l.rotate?.angle ?? 0, anchor: l.anchor, lines: canonLines(l.lines), box: l.box }]
     }),
     tickMarks: a.tickMarks && { segments: a.tickMarks.segments, color: normColor(a.tickMarks.color), width: a.tickMarks.width },
     grid: a.grid && a.grid.segments.length ? { segments: a.grid.segments, color: normColor(a.grid.color), width: a.grid.width } : null,
     zeroline: a.zeroline && { segment: a.zeroline.segment, color: normColor(a.zeroline.color), width: a.zeroline.width },
     line: a.line && { segment: a.line.segment, color: normColor(a.line.color), width: a.line.width },
-    title: a.title && { lines: a.title.lines, x: a.title.x, y: a.title.y, fontSize: a.title.font.size },
+    title: a.title && { lines: canonLines(a.title.lines), x: a.title.x, y: a.title.y, fontSize: a.title.font.size },
     font: a.font ? { size: a.font.size, color: normColor(a.font.color) } : null,
   })
   const marks = marksInOrder(scene)
@@ -313,7 +313,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       fill: normColor(a.bg.fill),
       stroke: a.bg.strokeWidth ? normColor(a.bg.stroke) : null,
       strokeWidth: a.bg.strokeWidth,
-      lines: a.text.lines,
+      lines: canonLines(a.text.lines),
       text: { x: a.x + a.text.x, y: a.y + a.text.y },
       anchor: a.text.anchor,
       fontSize: a.text.font.size,
@@ -323,7 +323,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       line: a.arrow && { ...a.arrow, color: normColor(a.arrow.color) },
     })),
     title: scene.title && {
-      lines: scene.title.lines,
+      lines: canonLines(scene.title.lines),
       x: scene.title.x,
       y: scene.title.y,
       dy: `${scene.title.dy}em`,
@@ -344,8 +344,8 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       },
       items: scene.legend.items.map(i => ({
         // plotly's `textContent` joins the lines
-        name: i.text.lines.join(''),
-        lines: i.text.lines,
+        name: plain(i.text.lines),
+        lines: canonLines(i.text.lines),
         x: i.x,
         y: i.y,
         text: { x: i.text.x, y: i.text.y },
@@ -366,7 +366,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
 }
 
 export const pointTextC = (t: { x: number, y: number, anchor: string, lines: string[], font: { family: string, size: number, color: string, shadow?: string } }): PointTextC =>
-  ({ lines: t.lines, x: t.x, y: t.y, anchor: t.anchor, fontSize: t.font.size, fontFamily: t.font.family.replace(/'/g, '"'), color: normColor(t.font.color), shadow: cssShadow(t.font.shadow) })
+  ({ lines: canonLines(t.lines), x: t.x, y: t.y, anchor: t.anchor, fontSize: t.font.size, fontFamily: t.font.family.replace(/'/g, '"'), color: normColor(t.font.color), shadow: cssShadow(t.font.shadow) })
 
 /** plotly's scatter labels and legend "Aa": a `<text>` (`x` / `y`, and a translate in the legend) in a `<g>` translated by
  *  the label's offset (drawing#textPointPosition). */
@@ -470,7 +470,7 @@ function barTextC(t: BarText): BarTextC {
   const { width, height } = textBox(t.lines.join('<br>'), t.font, canvasMeasureText)
   const box = rotateBox({ left: -width / 2, right: width / 2, top: t.cy - height / 2, bottom: t.cy + height / 2 }, { angle: t.angle, cx: t.cx, cy: t.cy })
   return {
-    lines: t.lines,
+    lines: canonLines(t.lines),
     x: t.x + t.scale * t.cx,
     y: t.y + t.scale * t.cy,
     width: t.scale * (box.right - box.left),
@@ -593,17 +593,51 @@ function polyline(d: string): Pt[] {
 const BAR_RE = /^M([-\d.e]+),([-\d.e]+)V([-\d.e]+)H([-\d.e]+)V([-\d.e]+)Z$/
 
 /** A `<text>`'s lines, with bold runs as `<b>…</b>` (as `splitLines` gives them). */
+interface RunC { text: string, bold: boolean, size?: number, color?: string }
+
+/** Runs as one string, adjacent runs in the same font merged: `<b>` for bold, a `<span style>` of `font-size` /
+ *  `color` (normalized) for the rest. Both sides of a comparison go through it. */
+function fmtRuns(runs: RunC[]): string {
+  const key = (r: RunC) => JSON.stringify([r.bold, r.size, r.color])
+  const merged: RunC[] = []
+  for (const r of runs) {
+    const last = merged[merged.length - 1]
+    if (last && key(last) === key(r)) last.text += r.text
+    else if (r.text) merged.push({ ...r })
+  }
+  return merged.map(r => {
+    const t = r.bold ? `<b>${r.text}</b>` : r.text
+    const css = [r.size && `font-size: ${r.size}px`, r.color && `color: ${r.color}`].filter(Boolean).join('; ')
+    return css ? `<span style="${css}">${t}</span>` : t
+  }).join('')
+}
+
+/** Scene lines (`splitLines`' markup) in `lines`' form. */
+export const canonLines = (ls: string[]): string[] =>
+  ls.map(l => fmtRuns(lineRuns(l).map(r => ({ text: r.text, bold: r.bold, size: r.size, color: r.color && normColor(r.color) }))))
+const plain = (ls: string[]) => ls.map(l => lineRuns(l).map(r => r.text).join('')).join('')
+
+/** A `<text>`'s lines (its `tspan.line`s, or itself), each in `fmtRuns`' form: the innermost `<tspan>` setting a
+ *  font property wins, from its style (plotly) or attribute (pltly). */
 export function lines(text: Element): string[] {
   const line = (el: Element) => {
-    let out = ''
+    const runs: RunC[] = []
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
     while (walker.nextNode()) {
-      const s = walker.currentNode.textContent ?? ''
-      const tspan = walker.currentNode.parentElement?.closest('tspan')
-      const bold = tspan && (tspan.style.fontWeight === 'bold' || tspan.getAttribute('font-weight') === 'bold')
-      out += bold ? `<b>${s}</b>` : s
+      const run: RunC = { text: walker.currentNode.textContent ?? '', bold: false }
+      let weight: string | undefined
+      for (let p = walker.currentNode.parentElement; p && p !== el && p.tagName === 'tspan'; p = p.parentElement) {
+        const st = (p as unknown as SVGElement).style
+        weight ??= st.fontWeight || p.getAttribute('font-weight') || undefined
+        const size = st.fontSize || p.getAttribute('font-size')
+        if (run.size === undefined && size) run.size = parseFloat(size)
+        const fill = st.fill || p.getAttribute('fill')
+        if (run.color === undefined && fill) run.color = normColor(fill)
+      }
+      run.bold = weight === 'bold' || Number(weight) >= 600
+      runs.push(run)
     }
-    return out
+    return fmtRuns(runs)
   }
   const tspans = text.querySelectorAll('tspan.line')
   return tspans.length ? Array.from(tspans, line) : [line(text)]

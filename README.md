@@ -366,6 +366,16 @@ const scene = layoutScene(data, { ...layout, font: { family: 'Inter' } }, {
 const svg = sceneToSvg(scene)  // for a file, or a rasterizer like resvg with the same fonts
 ```
 
+In a browser, `figureOf` and `toImage` export a plot as shown, as `Plotly.toImage(gd, …)` does for plotly:
+
+```ts
+import { figureOf } from 'pltly/svg'
+
+const figure = figureOf(containerEl)  // what the plot in (or around) it last drew, and its CSS theme colors
+const { toImage } = await import('pltly/svg/static')  // keeps `react-dom/server` out of the main bundle
+const png = await toImage({ ...figure, layout: { ...figure.layout, title: { text: 'Rides' } } }, { width: 1200, height: 630, scale: 2 })
+```
+
 ### `pltly/core`
 
 Framework-agnostic: aggregation algorithms, and the options and formatting behind plot controls. No DOM or plotly, so a Worker can import it.

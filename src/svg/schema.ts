@@ -16,6 +16,7 @@
 import type { AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks'
 import type { RangeMode } from './autorange'
 import type { PatternLayout } from './pattern'
+import { spanStyle } from './text'
 
 export class UnsupportedFeatureError extends Error {
   constructor(readonly attribute: string, detail?: string) {
@@ -403,11 +404,27 @@ const isAngle = (v: unknown) => isNumber(v)
 const isAngleInput = (v: unknown) => isAngle(v) || (isString(v) && (v as string).trim() !== '' && isFinite(+(v as string)))
 const HOVERINFO_FLAGS = ['x', 'y', 'z', 'text', 'name']
 const isHoverinfo = (v: unknown) => isString(v) && (['all', 'none', 'skip'].includes(v as string) || (v as string).split('+').every(f => HOVERINFO_FLAGS.includes(f)))
-/** Pseudo-HTML that renders: line breaks and bold, and in hovertemplates `<extra>` (the secondary label). */
+/** Pseudo-HTML that renders: line breaks, bold, `<span style>` with the CSS `lineRuns` reads, and in
+ *  hovertemplates `<extra>` (the secondary label). */
 const HOVER_TAGS = /<(\/?)([a-z]+)[^>]*>/gi
-const isHovertemplate = (v: unknown) => isString(v) && [...(v as string).matchAll(HOVER_TAGS)].every(m => /^(br|b|extra)$/i.test(m[2]))
+const SPAN_CSS: Record<string, (v: string) => boolean> = {
+  'font-size': v => /^\d+(\.\d+)?px$/.test(v),
+  color: v => v !== '',
+  'font-weight': v => /^(normal|bold|bolder|lighter|[1-9]00)$/.test(v),
+  'font-family': v => v !== '',
+}
+/** A tag of `tags`; a `<span>`'s only attribute is a `style` of `SPAN_CSS` declarations. */
+const isMarkup = (tags: RegExp) => (m: RegExpMatchArray) => {
+  if (!tags.test(m[2])) return m[2].toLowerCase() === 'span' && (m[1] === '/' || isSpanOpen(m[0]))
+  return true
+}
+const isSpanOpen = (tag: string) => {
+  if (tag.replace(/style\s*=\s*("[^"]*"|'[^']*')/i, '').replace(/^<span|>$/gi, '').trim()) return false
+  return Object.entries(spanStyle(tag)).every(([k, v]) => SPAN_CSS[k]?.(v))
+}
+const isHovertemplate = (v: unknown) => isString(v) && [...(v as string).matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b|extra)$/i))
 const isHoverText = (v: unknown) => (isScalar(v) && (typeof v !== 'string' || isPlainHoverText(v))) || (Array.isArray(v) && v.every(x => isScalar(x) && (typeof x !== 'string' || isPlainHoverText(x))))
-const isPlainHoverText = (v: string) => [...v.matchAll(HOVER_TAGS)].every(m => /^(br|b)$/i.test(m[2]))
+const isPlainHoverText = (v: string) => [...v.matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b)$/i))
 const oneOrEach = (check: (v: unknown) => boolean) => (v: unknown) => Array.isArray(v) ? v.every(check) : check(v)
 const isFraction = (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1
 /** plotly's flaglist: any of the flags, each once, or `'none'`. */

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { fontMeasureText } from './fontMeasure'
 import { layoutScene, type LayoutSceneOpts } from './scene'
 import type { Layout, Trace } from './schema'
-import { sceneToSvg } from './static'
+import { sceneToSvg, toImage } from './static'
 import { SceneSvg } from './SvgPlot'
 
 const font = (weight: number) => fileURLToPath(new URL(`./fixtures/Inter-${weight}.ttf`, import.meta.url))
@@ -66,5 +66,33 @@ describe('sceneToSvg', () => {
     const [bar] = scene.bars[0].rects
     const points: [number, number][] = [[2, 2], [Math.round(scene.plot.x) + 3, Math.round(scene.plot.y) + 3], [Math.round(bar.x) + 4, Math.round(bar.y + bar.height) - 4]]
     expect(pixels(sceneToSvg(scene), points)).toEqual({ size: [500, 300], at: [[0x11, 0x22, 0x33], [0x44, 0x55, 0x66], [0x4c, 0x78, 0xa8]] })
+  })
+})
+
+describe('toImage', () => {
+  const svgOf = (url: string) => {
+    const prefix = 'data:image/svg+xml,'
+    if (!url.startsWith(prefix)) throw new Error(url.slice(0, 40))
+    return decodeURIComponent(url.slice(prefix.length))
+  }
+  const expected = (w: number, h: number, l: Layout = layout, themeColors: LayoutSceneOpts['themeColors'] = {}) =>
+    sceneToSvg(layoutScene(data, { ...l, width: w, height: h }, { width: w, height: h, measureText, themeColors }))
+
+  it("`'svg'`: `sceneToSvg` at the given size, else the layout's, else plotly's 700 × 450; `themeColors` for unset colors", async () => {
+    const themeColors = { paper: '#111', text: '#ddd' }
+    expect([
+      svgOf(await toImage({ data, layout, themeColors }, { format: 'svg', width: 400, height: 250, measureText })) === expected(400, 250, layout, themeColors),
+      svgOf(await toImage({ data, layout: { ...layout, width: 520, height: 320 } }, { format: 'svg', measureText })) === expected(520, 320, { ...layout, width: 520, height: 320 }),
+      svgOf(await toImage({ data, layout }, { format: 'svg', measureText })) === expected(700, 450),
+    ]).toEqual([true, true, true])
+  })
+
+  it('a `<span style>` title, as ctbk exports one', async () => {
+    const title = { text: 'Rides<br><span style="font-size: 15px; color: #666">ctbk.dev</span>', font: { size: 24, color: '#222' } }
+    const svg = svgOf(await toImage({ data, layout: { ...layout, title } }, { format: 'svg', width: 600, height: 400, measureText }))
+    expect(svg.match(/<text class="pltly-title"[^>]*>.*?<\/text>/)![0].replace(/ (x|y)="[\d.]+"/g, '')).toBe(
+      '<text class="pltly-title" dy="0em" text-anchor="middle" font-size="24" fill="#222" font-family="Inter" style="white-space:pre">'
+      + '<tspan class="line" dy="0em">Rides</tspan><tspan class="line" dy="1.3em"><tspan font-size="15" fill="#666">ctbk.dev</tspan></tspan></text>',
+    )
   })
 })

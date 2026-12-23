@@ -89,12 +89,13 @@ src/
 │   ├── LegendLayer.tsx  # Renders the legend; scrolls it when taller than `maxheight`
 │   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes → plot area
 │   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge
-│   ├── text.ts          # `<br>` / `<b>` line runs, text boxes, `%{…}` templates
-│   ├── TextLines.tsx    # Renders `text.ts` lines (bold runs) inside a `<text>`
+│   ├── text.ts          # `<br>` / `<b>` / `<span style>` line runs, text boxes, `%{…}` templates
+│   ├── TextLines.tsx    # Renders `text.ts` lines (bold and styled runs) inside a `<text>`
 │   ├── measure.ts       # Canvas text measurement (injected into layoutScene)
 │   ├── fontMeasure.ts   # fontMeasureText: the same from TTF / OTF files, outside a browser
 │   ├── sfnt.ts          # Reads a font file's glyph widths, kerning, ascent / descent
-│   ├── static.ts        # `pltly/svg/static`: sceneToSvg, a Scene as an SVG document (react-dom/server)
+│   ├── static.ts        # `pltly/svg/static`: sceneToSvg, a Scene as an SVG document (react-dom/server); toImage, a figure as an image in a browser
+│   ├── figure.ts        # figureOf: what an <SvgPlot> last drew (plotly's gd.data / gd.layout), for toImage
 │   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / y / y2 axes, categories, automargin passes, title); layoutRange
 │   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes

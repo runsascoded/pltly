@@ -982,6 +982,31 @@ function affixShadowConfigs(): SvgConfig[] {
   ]
 }
 
+function spanConfigs(): SvgConfig[] {
+  const years = range(8, i => `${2017 + i}`)
+  return [{
+    name: "`<span style>`: an export title, legend names, an annotation (ctbk's PlotDownload)",
+    note: "ctbk's `exportLayout` title (a smaller, muted credit line); legend names and a note with spans of other sizes, colors, weights and families: run widths set the legend's and the note's boxes",
+    data: [
+      { type: 'bar' as const, name: 'JC <span style="font-size: 10px; color: #999">(Jersey City)</span>', x: years, y: years.map((_, i) => 40 + 9 * i) },
+      { type: 'bar' as const, name: '<span style="font-weight: 700">HOB</span> <span style="font-family: Courier New, monospace">Hoboken</span>', x: years, y: years.map((_, i) => 25 + 4 * i) },
+    ],
+    layout: base({
+      barmode: 'stack', showlegend: true,
+      title: {
+        text: 'Citi Bike rides, by year<br><span style="font-size: 15px; color: #666">JC + HOB · ctbk.dev</span>',
+        x: 0.5, xanchor: 'center', y: 0.97, yanchor: 'top', font: { size: 24, color: '#222' },
+      },
+      margin: { t: 90, r: 8, b: 30, l: 40 },
+      xaxis: { type: 'category' },
+      annotations: [{
+        x: '2020', y: 70, text: 'COVID <span style="font-size: 9px; color: rgb(200, 0, 0)">(<b>−</b> rides)</span>',
+        showarrow: true, arrowhead: 0, ax: 0, ay: -40, bgcolor: '#fff', bordercolor: '#999', borderwidth: 1,
+      }],
+    }),
+  }]
+}
+
 function scatterTextConfigs(): SvgConfig[] {
   const hours = range(24, h => `${h}`)
   const wave = (phase: number, amp: number, base: number) => range(24, h => Math.round(base + amp * Math.sin((h + phase) / 24 * 2 * Math.PI) + amp / 3 * Math.sin((h + phase) / 6 * 2 * Math.PI)))
@@ -1732,6 +1757,8 @@ export const CONFIGS: SvgConfig[] = [
   ...scatterTextConfigs(),
   // --- tick prefixes / suffixes, text shadows --------------------------------
   ...affixShadowConfigs(),
+  // --- `<span style>` runs ----------------------------------------------------
+  ...spanConfigs(),
 
   // --- seriesTraces, legendBelow, uniformtext, rotated annotations -----------
   ...plotKitConfigs(),
