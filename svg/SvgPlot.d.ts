@@ -91,8 +91,11 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     onRelayout?: (update: RelayoutUpdate) => void;
     /** plotly's `config.doubleClick` (default `'reset+autosize'`); `false` keeps the ranges. See `DoubleClick`. */
     doubleClick?: DoubleClick;
+    /** Touch drags pan / zoom (per `dragmode`), as the mouse's do, and so don't scroll the page. Default `false`: a
+     *  swipe over the plot always scrolls the page (plotly's touch drags pan / zoom wherever `dragmode` allows). */
+    touchDrag?: boolean;
 }
-export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, unifiedHoverY, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, linkedTraces, onRelayout, doubleClick, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, unifiedHoverY, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, linkedTraces, onRelayout, doubleClick, touchDrag, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render

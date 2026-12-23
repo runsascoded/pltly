@@ -65,7 +65,7 @@ function pinRanges(layout, scene) {
         ...(scene.yaxis2 && { yaxis2: { ...layout.yaxis2, range: layoutRange(scene.yaxis2), autorange: false } }),
     };
 }
-export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, }) {
+export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touchDrag, }) {
     const fixedW = width ?? layout.width;
     const fixedH = height ?? layout.height;
     const { ref, size } = useContainerSize(fixedW === undefined || fixedH === undefined);
@@ -95,7 +95,7 @@ export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = t
     const all = useMemo(() => linked.length ? [...data, ...linked] : data, [data, linked]);
     // `dragmode` `'pan'` / `'zoom'`: `view` is `layout` with the panned or zoomed ranges
     const sceneRef = useRef(null);
-    const { layout: view, dragging, zoom } = usePan(ref, layout, sceneRef, onRelayout, doubleClick);
+    const { layout: view, dragging, zoom } = usePan(ref, layout, sceneRef, onRelayout, doubleClick, touchDrag);
     const scene = useMemo(() => {
         if (!w)
             return null;

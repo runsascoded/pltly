@@ -21,8 +21,9 @@ function withRanges(layout, ranges) {
     return out;
 }
 /** The layout to draw (`layout`, with any pan's or zoom's ranges), whether a drag is under way, and a zoom drag's
- *  box. `sceneRef` holds the last scene drawn: drags start from its ranges and plot area. */
-export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+autosize') {
+ *  box. `sceneRef` holds the last scene drawn: drags start from its ranges and plot area. Touch drags pan or zoom
+ *  only with `touchDrag`; otherwise a swipe over the plot scrolls the page. */
+export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+autosize', touchDrag = false) {
     const axes = dragAxes(layout).join();
     const mode = dragMode(layout);
     const keys = panKeys(layout);
@@ -62,7 +63,7 @@ export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+a
         const onMouseDown = (e) => { if (e.button === 0 && inPlot(e))
             e.preventDefault(); };
         const onPointerDown = (down) => {
-            const scene = down.button === 0 ? inPlot(down) : null;
+            const scene = down.button === 0 && (touchDrag || down.pointerType !== 'touch') ? inPlot(down) : null;
             if (!scene)
                 return;
             const base = { x: scene.xaxis.range, y: scene.yaxis.range, ...scene.yaxis2 && { y2: scene.yaxis2.range } };
@@ -159,9 +160,10 @@ export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+a
             setKept(reset || !Object.keys(autoranged).length ? null : { keys, ranges: autoranged });
             onRelayout?.(update);
         };
-        // touch drags pan instead of scrolling the page (as on plotly; `<Plot>`'s mobile layout turns panning off)
+        // with `touchDrag`, touch drags pan / zoom instead of scrolling the page (as plotly's do)
         const touchAction = el.style.touchAction;
-        el.style.touchAction = 'none';
+        if (touchDrag)
+            el.style.touchAction = 'none';
         el.addEventListener('mousemove', onHover);
         el.addEventListener('mouseleave', onLeave);
         el.addEventListener('mousedown', onMouseDown);
@@ -176,6 +178,6 @@ export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+a
             el.removeEventListener('pointerdown', onPointerDown);
             el.removeEventListener('dblclick', onDoubleClick);
         };
-    }, [ref, sceneRef, axes, mode, doubleClick]);
+    }, [ref, sceneRef, axes, mode, doubleClick, touchDrag]);
     return { layout: view, dragging: dragged !== null || zoom !== null, zoom };
 }

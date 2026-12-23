@@ -17,8 +17,9 @@ export interface ZoomDrag {
     start: [number, number];
 }
 /** The layout to draw (`layout`, with any pan's or zoom's ranges), whether a drag is under way, and a zoom drag's
- *  box. `sceneRef` holds the last scene drawn: drags start from its ranges and plot area. */
-export declare function usePan(ref: RefObject<HTMLDivElement | null>, layout: Layout, sceneRef: RefObject<Scene | null>, onRelayout?: (update: RelayoutUpdate) => void, doubleClick?: DoubleClick): {
+ *  box. `sceneRef` holds the last scene drawn: drags start from its ranges and plot area. Touch drags pan or zoom
+ *  only with `touchDrag`; otherwise a swipe over the plot scrolls the page. */
+export declare function usePan(ref: RefObject<HTMLDivElement | null>, layout: Layout, sceneRef: RefObject<Scene | null>, onRelayout?: (update: RelayoutUpdate) => void, doubleClick?: DoubleClick, touchDrag?: boolean): {
     layout: Layout;
     dragging: boolean;
     zoom: ZoomDrag | null;

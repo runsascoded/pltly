@@ -41,7 +41,7 @@ export const SVG_UNSUPPORTED_PROPS = [
     'onUpdate',
     'onAfterPlot',
 ];
-/** `config` keys that are no-ops for the SVG backend (no modebar, always responsive, no zoom). */
+/** `config` keys that are no-ops for the SVG backend (no modebar, always responsive). */
 const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', 'showTips', 'doubleClickDelay', 'deferAutoMargin']);
 const DOUBLE_CLICKS = [false, 'reset', 'autosize', 'reset+autosize'];
 /** Throw `UnsupportedFeatureError` for props the SVG backend can't honor. */
@@ -60,6 +60,8 @@ export function checkSvgProps(props, provider = {}) {
         if (k === 'scrollZoom' && v === false)
             continue;
         if (k === 'doubleClick' && DOUBLE_CLICKS.includes(v))
+            continue;
+        if (k === 'touchDrag' && typeof v === 'boolean')
             continue;
         throw new UnsupportedFeatureError(`<SvgBackend> config.${k}`);
     }
@@ -124,5 +126,5 @@ export function SvgBackend(props) {
     return (_jsxs("div", { ref: ref, onMouseLeave: customHover?.handleMouseLeave, style: { width: '100%', ...(disableMobileFix ? {} : TOUCH_SAFE_STYLE), ...style }, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), children: [_jsx(SvgPlot, { data: plotData, layout: layout, 
                 // fill the container, as the plotly backend's graph div does (`style={{ height: 540 }}`
                 // sizes the plot; with no container height, the default 450 applies)
-                style: FILL_HEIGHT, strict: strict, disableLegendHover: props.disableLegendHover, disableSoloTrace: props.disableSoloTrace, disableSoloDismiss: props.disableSoloDismiss, soloMode: props.soloMode, traceNames: props.traceNames, soloTrace: props.soloTrace, onSoloTraceChange: props.onSoloTraceChange, externalActiveTrace: props.externalActiveTrace, onActiveTraceChange: props.onActiveTraceChange, onHoverTraceChange: props.onHoverTraceChange, onResetSolo: props.onResetSolo, fadeOpacity: props.fadeOpacity, activeStyle: props.activeStyle, inactiveStyle: props.inactiveStyle, fadeInactiveAxis: props.fadeInactiveAxis, boldWeight: boldWeight ?? providerConfig.boldWeight ?? 600, onHover: customHover?.handleHover ?? props.onHover, onUnhover: customHover?.handleUnhover ?? props.onUnhover, onClick: customHover?.handleClick, onClickAnnotation: props.onClickAnnotation, onHoverAnnotation: props.onHoverAnnotation, onUnhoverAnnotation: props.onUnhoverAnnotation, disableHoverDismiss: props.disableHoverDismiss, unifiedHoverY: props.unifiedHoverY, linkedTraces: props.linkedTraces, onScene: onScene, onRelayout: onRelayout, doubleClick: props.config?.doubleClick }), legendRow] }));
+                style: FILL_HEIGHT, strict: strict, disableLegendHover: props.disableLegendHover, disableSoloTrace: props.disableSoloTrace, disableSoloDismiss: props.disableSoloDismiss, soloMode: props.soloMode, traceNames: props.traceNames, soloTrace: props.soloTrace, onSoloTraceChange: props.onSoloTraceChange, externalActiveTrace: props.externalActiveTrace, onActiveTraceChange: props.onActiveTraceChange, onHoverTraceChange: props.onHoverTraceChange, onResetSolo: props.onResetSolo, fadeOpacity: props.fadeOpacity, activeStyle: props.activeStyle, inactiveStyle: props.inactiveStyle, fadeInactiveAxis: props.fadeInactiveAxis, boldWeight: boldWeight ?? providerConfig.boldWeight ?? 600, onHover: customHover?.handleHover ?? props.onHover, onUnhover: customHover?.handleUnhover ?? props.onUnhover, onClick: customHover?.handleClick, onClickAnnotation: props.onClickAnnotation, onHoverAnnotation: props.onHoverAnnotation, onUnhoverAnnotation: props.onUnhoverAnnotation, disableHoverDismiss: props.disableHoverDismiss, unifiedHoverY: props.unifiedHoverY, linkedTraces: props.linkedTraces, onScene: onScene, onRelayout: onRelayout, doubleClick: props.config?.doubleClick, touchDrag: props.config?.touchDrag }), legendRow] }));
 }
