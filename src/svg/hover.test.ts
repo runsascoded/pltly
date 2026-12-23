@@ -84,6 +84,11 @@ describe('hoverPoints', () => {
     expect(r.points.slice(1).map(p => [p.x0, p.x1])).toEqual([[146.67, 253.33], [146.67, 253.33]])
   })
 
+  it("a `base` bar's value is where it ends, as in plotly", () => {
+    const r = hoverPoints(model([{ type: 'bar', name: 'B', x: [1], y: [2], base: 3 }], { hovermode: 'x', xaxis: { range: [0, 2] }, yaxis: { range: [0, 10] } }), { x: 250, y: 150 })!
+    expect(r.points.map(p => [p.xLabelVal, p.yLabelVal, p.y0])).toEqual([[1, 5, 100]])
+  })
+
   it('binary search on sorted x matches the linear scan (random data, duplicates, gaps)', () => {
     let seed = 7
     const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647

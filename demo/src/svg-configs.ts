@@ -467,6 +467,17 @@ function dualAxisConfigs(): SvgConfig[] {
       }),
     },
     {
+      name: 'yaxis2 hidden (crashes Homicides, no ratios)',
+      note: "`visible: false`: no labels, title or margin for the right axis; the bars' axis keeps its gridlines",
+      data: [bar('Car crash deaths', deaths, '#EF553B'), bar('Homicides', homicides, '#7f7fb0'), line('Ratio', deaths.map(() => null as unknown as number), { line: { color: '#333', width: 5 } })],
+      layout: base({
+        margin: { t: 0, b: 40, l: 0, r: 0 },
+        xaxis: { automargin: true, tickangle: -45, tickmode: 'array', tickvals: years, ticktext: years.map(y => `'${String(y).slice(2)}`), domain: [0, 0.94] },
+        yaxis: { automargin: true, range: [0, 800], dtick: 200, title: { text: 'Deaths', standoff: 10 } },
+        yaxis2: { ...right, visible: false, automargin: true, range: [0, 4], dtick: 1, gridcolor: '#ccc', title: { text: 'Ratio', standoff: 5 } },
+      }),
+    },
+    {
       name: 'yaxis2: defaults, both zero lines',
       note: 'autorange on each axis, gridlines of both, negative values on `y2`, default-length title',
       data: [
@@ -816,6 +827,40 @@ function markStyleConfigs(): SvgConfig[] {
       note: "shares of each group's sum, side by side; zeros at x 4",
       data: [[3, 5, 2, 0], [1, 2, 6, 0]].map(y => ({ type: 'bar', x: [1, 2, 3, 4], y })),
       layout: base({ barnorm: 'percent' }),
+    },
+    {
+      name: 'offset groups, base (crashes homicides)',
+      note: "two slots per year; the second holds the counted homicides and, via `base`, the hatched estimate stacked on them",
+      data: [
+        { type: 'bar', name: 'Deaths', x: years, y: deaths[0], offsetgroup: 'deaths', marker: { color: COLORS[0] } },
+        { type: 'bar', name: 'Homicides', x: years, y: deaths[1], offsetgroup: 'homicides', marker: { color: COLORS[1] } },
+        { type: 'bar', name: 'Homicides', x: years, y: deaths[2].map(v => Math.round(v / 3)), base: deaths[1], offsetgroup: 'homicides', marker: { color: COLORS[1], pattern: { shape: '/', fillmode: 'overlay', fgcolor: 'rgba(0, 0, 0, 0.5)', solidity: 0.35 } } },
+      ],
+      layout: base({ showlegend: true }),
+    },
+    {
+      name: 'offset groups, stacked; base out of the stack',
+      note: "groups 'a' and 'b' stack apart; the trace with a `base` isn't stacked, and (without an `offsetgroup`) gets slot `''`",
+      data: [
+        ...stacked(k => ({ marker: { color: COLORS[k] }, offsetgroup: k === 1 ? 'b' : 'a' })),
+        { type: 'bar', name: 'based', x: years, y: range(8, i => 10 + i * 3), base: 150, marker: { color: '#ab63fa' } },
+      ],
+      layout: base({ barmode: 'stack', showlegend: true }),
+    },
+    {
+      name: 'grouped, one trace with an offset',
+      note: "the trace with an `offset` isn't grouped (it's placed as in overlay mode), so the other takes the full width",
+      data: [
+        { type: 'bar', name: 'grouped', x: years, y: deaths[0], marker: { color: COLORS[0] } },
+        { type: 'bar', name: 'offset', x: years, y: deaths[1], offset: -0.45, width: 0.3, marker: { color: COLORS[1] } },
+      ],
+      layout: base({ showlegend: true }),
+    },
+    {
+      name: 'bar marker opacity (path Rides)',
+      note: "per bar, all but one year faded; one trace's a scalar. The legend's swatches stay opaque",
+      data: stacked(k => ({ marker: { color: COLORS[k], opacity: k === 2 ? 0.5 : years.map(y => y === 2022 ? 1 : 0.3) } })),
+      layout: base({ barmode: 'stack', showlegend: true }),
     },
     {
       name: 'pattern shapes',

@@ -145,6 +145,8 @@ export interface BarRect {
   fill: string
   /** `marker.pattern`, in place of `fill`. */
   pattern: PatternScene | null
+  /** `marker.opacity` (plotly applies it to the bar, outline and pattern too). */
+  opacity: number
 }
 
 export interface BarMark {
@@ -379,7 +381,10 @@ interface ResolvedBar {
   y: (number | undefined)[]
   width?: number | number[]
   offset?: number | number[]
+  /** Value-axis `base` per bar (`undefined`: none), when the trace sets one. */
+  base?: (number | undefined)[]
   color: string | string[]
+  markerOpacity: number | (number | null)[]
   pattern: PatternLayout | undefined
   lineColor: string
   lineWidth: number
@@ -595,9 +600,32 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     if (trace.visible !== false) colorCnt++
     const visible = trace.visible === undefined || trace.visible === true
     const convs = [converters.x.conv, converters[yAxisIdOf(trace)].conv] as const
-    if (typeOf(trace) === 'bar') return resolveBar(trace as BarTrace, index, visible, dfltColor, ...convs)
+    if (typeOf(trace) === 'bar') return resolveBar(trace as BarTrace, index, visible, dfltColor, converters.x, converters[yAxisIdOf(trace)], report)
     return resolveScatter(trace as ScatterTrace, index, visible, dfltColor, ...convs)
   })
+
+  // plotly: scatter/grouping_defaults.ts — offset groups, per alignment group of bars along one position
+  // axis, over the bar traces that aren't `visible: false`, in data order. In `group` mode only traces
+  // with an `offsetgroup` make one (the others get slot 0); in other modes, those without share `''`.
+  const offsetSlots = new Map<number, { offsetIndex: number, offsetGroups: number }>()
+  {
+    const alignments = new Map<string, Map<string, number>>()
+    const members: { index: number, key: string, group: string }[] = []
+    for (const r of resolved) {
+      const t = data[r.index]
+      if (r.kind !== 'bar' || t.visible === false) continue
+      const { alignmentgroup = '', offsetgroup = '' } = t as BarTrace
+      const key = JSON.stringify([r.orientation === 'v' ? 'x' : r.yaxis, r.orientation, alignmentgroup])
+      const groups = alignments.get(key) ?? new Map<string, number>()
+      alignments.set(key, groups)
+      if ((barmode !== 'group' || offsetgroup) && !groups.has(offsetgroup)) groups.set(offsetgroup, groups.size)
+      members.push({ index: r.index, key, group: offsetgroup })
+    }
+    for (const { index, key, group } of members) {
+      const groups = alignments.get(key)!
+      offsetSlots.set(index, { offsetIndex: groups.get(group) ?? 0, offsetGroups: groups.size })
+    }
+  }
 
   // Backgrounds (plotly: cartesian/layout_defaults.ts)
   const paperIn = layout.paper_bgcolor
@@ -667,6 +695,8 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
       size: orientation === 'v' ? t.y : t.x,
       width: t.width,
       offset: t.offset,
+      base: t.base,
+      ...offsetSlots.get(t.index),
     }))
     const results = barCrossTraceCalc(inputs, barOpts, pa.type, sa.type, forcing[pa.id])
     results.forEach((r, k) => {
@@ -723,7 +753,8 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
         measure,
         paper: { width, height },
         prev: prev[id],
-        drawn: id === 'x' || used.has(id),
+        // plotly: axes.ts#drawOne returns early for a hidden axis (`axis_defaults.ts` doesn't even read its lines, ticks or title)
+        drawn: (id === 'x' || used.has(id)) && axes[id].input.visible !== false,
       }))
       return { plot, mapped, results }
     },
@@ -928,11 +959,28 @@ function resolveScatter(t: ScatterTrace, index: number, visible: boolean, dfltCo
   }
 }
 
-function resolveBar(t: BarTrace, index: number, visible: boolean, dfltColor: string, xConv: Converter, yConv: Converter): ResolvedBar {
+function resolveBar(
+  t: BarTrace,
+  index: number,
+  visible: boolean,
+  dfltColor: string,
+  X: { type: AxisType, conv: Converter },
+  Y: { type: AxisType, conv: Converter },
+  report: Report,
+): ResolvedBar {
   const n = min(t.x?.length ?? Infinity, t.y?.length ?? Infinity)
   const len = isFinite(n) ? n : 0
   // plotly: bar/defaults.ts — `orientation` defaults to 'h' only when there's x but no y
   const orientation = t.orientation ?? (t.x && !t.y ? 'h' : 'v')
+  // plotly: bar/cross_trace_calc.ts#initBase — `null`s on category axes. (On date axes, plotly reads the
+  // sizes as durations from the base, which we don't.)
+  const S = orientation === 'v' ? Y : X
+  let base: (number | undefined)[] | undefined
+  if (t.base !== undefined && S.type === 'date') report('bar.base', 'on a date value axis')
+  else if (t.base !== undefined) {
+    const at = (i: number) => S.type === 'category' ? undefined : S.conv(Array.isArray(t.base) ? t.base[i] : t.base as Datum)
+    base = Array.from({ length: len }, (_, i) => at(i))
+  }
   return {
     kind: 'bar',
     index,
@@ -940,11 +988,13 @@ function resolveBar(t: BarTrace, index: number, visible: boolean, dfltColor: str
     visible,
     opacity: t.opacity ?? 1,
     orientation,
-    x: toCalc(t.x, xConv, len),
-    y: toCalc(t.y, yConv, len),
+    x: toCalc(t.x, X.conv, len),
+    y: toCalc(t.y, Y.conv, len),
     width: t.width,
     offset: t.offset,
+    base,
     color: t.marker?.color ?? dfltColor,
+    markerOpacity: t.marker?.opacity ?? 1,
     pattern: t.marker?.pattern,
     // plotly: bar/style_defaults.ts
     lineColor: t.marker?.line?.color ?? DEFAULT_LINE,
@@ -1278,6 +1328,8 @@ function barMark(
       height: abs(y1 - y0),
       fill,
       pattern: patternScene(t.pattern, di.i, t.color, { x: X.offset, y: Y.offset }),
+      // plotly: drawing#singlePointStyle — `null` (or past the end of an array) unsets it
+      opacity: (Array.isArray(t.markerOpacity) ? t.markerOpacity[di.i] : t.markerOpacity) ?? 1,
     })
   }
   return {
@@ -1554,6 +1606,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, bar
         color: barTraceColor(r),
         lineColor: r.lineColor,
         lineWidth: r.lineWidth,
+        hasBase: r.base !== undefined,
       } satisfies HoverBarTrace)
     }
   }

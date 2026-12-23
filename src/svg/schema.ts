@@ -85,7 +85,16 @@ export interface BarTrace extends TraceBase {
   /** Bar width in position-axis data units (ms on date axes). */
   width?: number | number[]
   offset?: number | number[]
-  marker?: { color?: string | string[], line?: { color?: string, width?: number }, pattern?: PatternLayout }
+  /** Where the bars start, on the value axis (ignored on category axes, as in plotly; not on date axes). A trace
+   *  with a `base` isn't stacked. */
+  base?: Datum | Datum[]
+  /** Bars of traces in one offset group share a slot at each position, which `group` mode places side by
+   *  side; in other modes, traces without one share a slot too. */
+  offsetgroup?: string
+  /** Offset groups are counted, and slots sized, within an alignment group. */
+  alignmentgroup?: string
+  /** `opacity`: per bar, or for all (the legend symbol stays opaque, as in plotly). */
+  marker?: { color?: string | string[], opacity?: number | (number | null)[], line?: { color?: string, width?: number }, pattern?: PatternLayout }
   /** Bar labels (also shown on hover, as in plotly). `<br>` and `<b>` markup. */
   text?: Datum | Datum[]
   /** Label template, over `text`: `%{y:.2s}`, `%{x}`, `%{text}`, `%{customdata[0]}`, `%{value}`, `%{label}`. */
@@ -113,6 +122,8 @@ export type YAxisId = Exclude<AxisId, 'x'>
 export const yAxisIdOf = (t: Trace): YAxisId => t.yaxis === 'y2' ? 'y2' : 'y'
 
 export interface AxisLayout {
+  /** `false`: no ticks, labels, lines or title, and no margin for them; the range (and panning) stay. */
+  visible?: boolean
   /** Autotyped when absent (plotly `axis_autotype`: mostly-date → date, mostly-text → category). */
   type?: 'linear' | 'date' | 'category'
   /** Category order: first-seen over the traces (`'trace'`, plotly's default) only. */
@@ -413,8 +424,12 @@ export const BAR_SPEC: SpecNode = {
   orientation: ['v', 'h'],
   width: isNumOrNumArray,
   offset: isNumOrNumArray,
+  base: (v: unknown) => isScalar(v) || isDataArray(v),
+  offsetgroup: isString,
+  alignmentgroup: isString,
   marker: {
     color: isStringOrStringArray,
+    opacity: oneOrEach(v => v === null || isFraction(v)),
     line: { color: isString, width: isNonNegNumber },
     pattern: {
       shape: oneOrEach(v => ['', '/', '\\', 'x', '-', '|', '+', '.'].includes(v as string)),
@@ -437,6 +452,7 @@ export const BAR_SPEC: SpecNode = {
 }
 
 const AXIS_SPEC: SpecNode = {
+  visible: [true, false],
   type: ['linear', 'date', 'category'],
   categoryorder: ['trace'],
   tickangle: (v: unknown) => v === 'auto' || isAngle(v),

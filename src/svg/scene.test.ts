@@ -93,6 +93,34 @@ describe('barCrossTraceCalc', () => {
     ])
   })
 
+  it('offset groups: traces in one share its slot; `base` lifts a bar off zero', () => {
+    const r = barCrossTraceCalc([
+      { orientation: 'v', pos: [1, 2], size: [4, 2], offsetIndex: 0, offsetGroups: 2 },
+      { orientation: 'v', pos: [1, 2], size: [3, 1], offsetIndex: 1, offsetGroups: 2 },
+      { orientation: 'v', pos: [1, 2], size: [1, 1], base: [3, 1], offsetIndex: 1, offsetGroups: 2 },
+    ], { mode: 'group', gap: 0.5, groupgap: 0 }, 'linear', 'linear', {})
+    expect(r.map(t => t.bars.map(b => [b.p0, b.p1, b.s0, b.s1]))).toEqual([
+      [[0.75, 1, 0, 4], [1.75, 2, 0, 2]],
+      [[1, 1.25, 0, 3], [2, 2.25, 0, 1]],
+      [[1, 1.25, 3, 4], [2, 2.25, 1, 2]],
+    ])
+  })
+
+  it('stack: a trace with a `base` stays out of the stack; group: so does one with an `offset`', () => {
+    const calc = (mode: 'group' | 'stack', inputs: BarInput[]) => barCrossTraceCalc(inputs, { mode, gap: 0.5, groupgap: 0 }, 'linear', 'linear', {})
+      .map(r => r.bars.map(b => [b.p0, b.p1, b.s0, b.s1]))
+    expect(calc('stack', [
+      { orientation: 'v', pos: [1], size: [2] },
+      { orientation: 'v', pos: [1], size: [3], base: [5] },
+      { orientation: 'v', pos: [1], size: [1] },
+    ])).toEqual([[[0.75, 1.25, 0, 2]], [[0.75, 1.25, 5, 8]], [[0.75, 1.25, 2, 3]]])
+    // the other trace is grouped alone, so it isn't split
+    expect(calc('group', [
+      { orientation: 'v', pos: [1, 2], size: [1, 1] },
+      { orientation: 'v', pos: [1, 2], size: [1, 1], offset: -0.1 },
+    ])).toEqual([[[0.75, 1.25, 0, 1], [1.75, 2.25, 0, 1]], [[0.9, 1.4, 0, 1], [1.9, 2.4, 0, 1]]])
+  })
+
   it('forces a min dtick on the position axis when stacked traces overlap (fork semantics)', () => {
     const forcing: TickForcing = {}
     spans('stack', forcing)
@@ -355,6 +383,18 @@ describe('yaxis2', () => {
     ]).toEqual([[true, false], [false, true], [true, true], [true, true], [false, true]])
   })
 
+  it('`visible: false` draws nothing for an axis, nor makes margin for it, but keeps its range', () => {
+    const drawn = (visible?: boolean) => {
+      const s = scene([line([0, 10]), line([1000, 2000], 'y2')], { yaxis2: { ...right, visible, automargin: true, title: { text: 'Ratio' } }, margin: { l: 50, r: 0, t: 50, b: 50 } })
+      const y2 = s.yaxis2!
+      return { ticks: y2.ticks.length, line: !!y2.line, title: !!y2.title, right: 500 - s.plot.x - s.plot.width, range: y2.range.map(v => Number(v.toFixed(2))) }
+    }
+    expect([drawn(), drawn(false)]).toEqual([
+      { ticks: 6, line: false, title: true, right: 39, range: [944.44, 2055.56] },
+      { ticks: 0, line: false, title: false, right: 0, range: [944.44, 2055.56] },
+    ])
+  })
+
   it('has to overlay `yaxis` when both are used', () => {
     const error = (data: Trace[], layout: Layout) => {
       try { scene(data, layout) } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }
@@ -564,12 +604,69 @@ describe('marks', () => {
   })
 })
 
+describe('bars: base, offset groups, marker opacity', () => {
+  // x 0..3 over 400px, y 0..10 over 200px: rects back in data units
+  const axes: Layout = { xaxis: { range: [0, 3] }, yaxis: { range: [0, 10] } }
+  const r3 = (v: number) => Number(v.toFixed(3))
+  const spans = (s: Scene) => s.bars.map(b => b.rects.map(r => [r.x, r.x + r.width].map(v => r3((v - 50) * 3 / 400)).concat([r.y + r.height, r.y].map(v => r3((250 - v) / 20)))))
+  const bar = (y: number[], extra: Partial<Trace> = {}): Trace => ({ type: 'bar', x: [1, 2], y, ...extra } as Trace)
+  // crashes' homicides chart: two slots, the second holding a bar and an estimate stacked on it via `base`
+  const slots = [bar([4, 2], { offsetgroup: 'a' }), bar([3, 1], { offsetgroup: 'b' }), bar([1, 1], { offsetgroup: 'b', base: [3, 1] })]
+
+  it('`offsetgroup`: one slot per group, shared by its traces; `base` lifts a bar', () => {
+    expect(spans(scene(slots, axes))).toEqual([
+      [[0.6, 1, 0, 4], [1.6, 2, 0, 2]],
+      [[1, 1.4, 0, 3], [2, 2.4, 0, 1]],
+      [[1, 1.4, 3, 4], [2, 2.4, 1, 2]],
+    ])
+  })
+
+  it("hidden traces keep their slots, as in plotly (`visible: false` ones don't)", () => {
+    const hidden = (visible: 'legendonly' | false) => spans(scene([{ ...slots[0], visible }, ...slots.slice(1)], axes))
+    expect(hidden('legendonly')).toEqual([[[1, 1.4, 0, 3], [2, 2.4, 0, 1]], [[1, 1.4, 3, 4], [2, 2.4, 1, 2]]])
+    expect(hidden(false)).toEqual([[[0.6, 1.4, 0, 3], [1.6, 2.4, 0, 1]], [[0.6, 1.4, 3, 4], [1.6, 2.4, 1, 2]]])
+  })
+
+  it('`alignmentgroup`: offset groups count within it', () => {
+    expect(spans(scene([bar([4, 2], { offsetgroup: 'a', alignmentgroup: 'l' }), bar([3, 1], { offsetgroup: 'b', alignmentgroup: 'r' })], axes)))
+      .toEqual([[[0.6, 1.4, 0, 4], [1.6, 2.4, 0, 2]], [[0.6, 1.4, 0, 3], [1.6, 2.4, 0, 1]]])
+  })
+
+  it("stack: offset groups stack apart; a trace with a `base` isn't stacked", () => {
+    expect(spans(scene([bar([1, 1], { offsetgroup: 'a' }), bar([2, 2], { offsetgroup: 'b' }), bar([3, 3], { offsetgroup: 'a' }), bar([1, 1], { base: 8 })], { ...axes, barmode: 'stack' })))
+      // three groups: 'a', 'b', and the last trace's (in modes but 'group', traces without one share `''`)
+      .toEqual([
+        [[0.6, 0.867, 0, 1], [1.6, 1.867, 0, 1]],
+        [[0.867, 1.133, 0, 2], [1.867, 2.133, 0, 2]],
+        [[0.6, 0.867, 1, 4], [1.6, 1.867, 1, 4]],
+        [[1.133, 1.4, 8, 9], [2.133, 2.4, 8, 9]],
+      ])
+  })
+
+  it('autorange: a `base` bar reaches down to its base, not zero', () => {
+    expect(scene([{ type: 'bar', x: [1], y: [5], base: 10 }]).yaxis.range.map(r3)).toEqual([9.722, 15.278])
+  })
+
+  it("`base` on a category or date value axis: plotly ignores it on categories; dates aren't supported", () => {
+    const error = (data: Trace[]) => {
+      try { return spans(scene(data, { xaxis: { range: [0, 3] } })).length } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }
+    }
+    expect(error([{ type: 'bar', x: [1], y: ['a'], base: 1 }])).toBe(1)
+    expect(error([{ type: 'bar', x: [1], y: ['2024-01-01'], base: '2023-01-01' }])).toBe('bar.base')
+  })
+
+  it('`marker.opacity`: per bar, or for all; past the end of an array, opaque', () => {
+    const opacities = (opacity?: number | number[]) => scene([{ type: 'bar', x: [1, 2, 3], y: [1, 2, 3], marker: { opacity } }]).bars[0].rects.map(r => r.opacity)
+    expect([opacities(), opacities(0.5), opacities([0.3, 0.6])]).toEqual([[1, 1, 1], [0.5, 0.5, 0.5], [0.3, 0.6, 1]])
+  })
+})
+
 describe('unsupported attributes', () => {
   const msg = (fn: () => unknown) => {
     try { fn() } catch (e) { return `${(e as Error).name}: ${(e as Error).message}` }
     return 'no error'
   }
-  const bad: Trace[] = [{ type: 'bar', x: [1], y: [1], base: 2 } as Trace]
+  const bad: Trace[] = [{ type: 'bar', x: [1], y: [1], marker: { cornerradius: 4 } } as Trace]
 
   it('throw, naming the attribute', () => {
     expect([
@@ -582,7 +679,7 @@ describe('unsupported attributes', () => {
       msg(() => scene([{ x: [1], y: [1] }], { title: { text: 'T', automargin: true } as unknown as Layout['title'] })),
       msg(() => scene([{ x: [1], y: [1] }], { title: { text: '<i>T</i>' } })),
     ]).toEqual([
-      'UnsupportedFeatureError: bar.base',
+      'UnsupportedFeatureError: bar.marker.cornerradius',
       'UnsupportedFeatureError: scatter.line.shape (value "spline")',
       'UnsupportedFeatureError: layout.xaxis.type (value "log")',
       'UnsupportedFeatureError: heatmap (trace type)',
@@ -597,7 +694,7 @@ describe('unsupported attributes', () => {
   it('warn instead with `strict: false`', () => {
     const warnings: string[] = []
     const s = layoutScene(bad, LAYOUT, { width: 500, height: 300, strict: false, warn: w => warnings.push(w), measureText })
-    expect(warnings).toEqual(['pltly/svg: ignoring unsupported bar.base'])
+    expect(warnings).toEqual(['pltly/svg: ignoring unsupported bar.marker.cornerradius'])
     expect(s.bars[0].rects.length).toBe(1)
   })
 })

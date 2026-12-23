@@ -128,6 +128,7 @@ const STOCK_MISSING_TEXT = "stock 2.35.3 has no `texttemplatefallback`: past the
 const STOCK_HIDDEN_LABELS = "stock 2.35.3 hides tick labels past the figure's edge with `opacity: 0` and still makes (auto)margin for them; the fork (3.3.1) uses `display: none` (`axes.ts#drawLabels`), which `pltly/svg` follows"
 const STOCK_HIT_WIDTH = /^legend\.items\[\d+\]\.hit\.width$/
 const STOCK_MAXHEIGHT = 'stock 2.35.3 has no `legend.maxheight`: the legend scrolls at the plot\'s height'
+const STOCK_OFFSETGROUP = "stock 2.35.3 reads `offsetgroup` in group mode only; the fork (3.3.1) also stacks offset groups apart (`scatter/grouping_defaults.ts`), which `pltly/svg` follows"
 
 const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = {
   'bar text relative, negatives outside': { paths: /^bars\[\d+\]\.texts\[/, reason: STOCK_MINUS },
@@ -145,7 +146,9 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   'shapes: 100% line (path Rides, hbt Jobs)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend entrywidth': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'automargin + legend below (hhvs shape)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'offset groups, stacked; base out of the stack': { paths: /^(bars\[|x\.)/, reason: STOCK_OFFSETGROUP },
   'yaxis2: ratio (crashes Homicides)': { paths: /^(plot\.|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
+  'yaxis2 hidden (crashes Homicides, no ratios)': { paths: /^(plot\.|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
   'yaxis2: slanted right labels': { paths: /^(plot\.|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
   ...Object.fromEntries([
     'stacked, labels inside', 'stacked, labels inside, narrow', 'stacked %, narrow',

@@ -377,7 +377,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     const texts = new Map(bar.texts.map(t => [t.i, t]))
     const drawn = new Set(bar.rects.map(r => r.i))
     const children = bar.rects.map(r => ({ i: r.i, nodes: [
-      <rect key={r.i} x={r.x} y={r.y} width={r.width} height={r.height} fill={r.pattern ? `url(#${patternIds.get(patternKey(r.pattern))})` : r.fill} clipPath={rectClip} />,
+      <rect key={r.i} x={r.x} y={r.y} width={r.width} height={r.height} fill={r.pattern ? `url(#${patternIds.get(patternKey(r.pattern))})` : r.fill} opacity={r.opacity === 1 ? undefined : r.opacity} clipPath={rectClip} />,
       texts.has(r.i) && <BarLabel key={`t${r.i}`} t={texts.get(r.i)!} />,
     ] }))
     for (const t of bar.texts) if (!drawn.has(t.i)) children.push({ i: t.i, nodes: [<BarLabel key={`t${t.i}`} t={t} />] })

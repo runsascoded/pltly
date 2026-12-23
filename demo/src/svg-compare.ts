@@ -84,7 +84,8 @@ export interface PatternC {
 export interface BarsC {
   opacity: number
   texts: BarTextC[]
-  rects: { x: number, y: number, width: number, height: number, fill: string, pattern: PatternC | null }[]
+  /** `opacity`: the bar's own (`marker.opacity`). */
+  rects: { x: number, y: number, width: number, height: number, fill: string, pattern: PatternC | null, opacity: number }[]
   lineWidth: number
   /** Only compared when `lineWidth > 0`. */
   lineColor: string | null
@@ -250,7 +251,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
     bars: marks.filter(m => m.kind === 'bar').map(b => ({
       opacity: b.opacity,
       texts: b.texts.map(barTextC),
-      rects: b.rects.map(r => ({ x: r.x, y: r.y, width: r.width, height: r.height, ...fillC(r) })),
+      rects: b.rects.map(r => ({ x: r.x, y: r.y, width: r.width, height: r.height, ...fillC(r), opacity: r.opacity })),
       lineWidth: b.line.width,
       lineColor: b.line.width > 0 ? normColor(b.line.color) : null,
     })),
@@ -259,9 +260,10 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       linePoints: s.line && !stepped(s.trace) ? s.line.segments.flat() : null,
       steps: s.line && stepped(s.trace) ? s.line.segments.map(vertices) : null,
       segmentEnds: s.line ? s.line.segments.map(seg => [seg[0], seg[seg.length - 1]] as [Pt, Pt]) : null,
-      lineColor: s.line ? normColor(s.line.color) : null,
-      lineWidth: s.line ? s.line.width : null,
-      dash: s.line ? dashNums(s.line.dasharray) : null,
+      // (plotly reads these off the first drawn line)
+      lineColor: s.line?.segments.length ? normColor(s.line.color) : null,
+      lineWidth: s.line?.segments.length ? s.line.width : null,
+      dash: s.line?.segments.length ? dashNums(s.line.dasharray) : null,
       markers: s.markers ? s.markers.points.map(p => [p.x, p.y] as Pt) : null,
       markerR: s.markers ? s.markers.r : null,
       markerColor: s.markers ? normColor(s.markers.color) : null,
@@ -517,7 +519,8 @@ export function fromPlotly(gd: any): Comparable {
   const axis = (id: 'x' | 'y' | 'y2'): AxisC => {
     const letter = id[0]
     const ax = fl[`${letter}axis${id.slice(1)}`]
-    const vals: { x: number, text: string }[] = ax._vals
+    // a hidden axis still computes ticks, but draws none
+    const vals: { x: number, text: string }[] = ax.visible ? ax._vals : []
     const tickPaths = Array.from(root.querySelectorAll(`path.${id}tick`))
     const tickFirst = tickPaths[0] as SVGPathElement | undefined
     const gridPaths = Array.from(root.querySelectorAll(`.gridlayer path.${id}grid`))
@@ -594,6 +597,7 @@ export function fromPlotly(gd: any): Comparable {
         width: Math.abs(x1 - x0),
         height: Math.abs(y1 - y0),
         ...fillFromDom(p, [gs.l, gs.t]),
+        opacity: opacityOf(p),
       }]
     })
     const first = paths[0]

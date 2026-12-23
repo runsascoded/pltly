@@ -661,7 +661,7 @@ From [crashes-gaps.md](./done/crashes-gaps.md): the attributes blocking the most
 - **`scatter.marker.opacity`**: one value per trace. In the legend it's at least 0.2, as in plotly.
 - **`layout.barnorm`**: `'percent'` / `'fraction'`, for every `barmode` but `'overlay'`. Hover shows the shares. As in plotly, `%{y}` in a bar's `texttemplate` is still the raw value.
 - **Parity**: 11 scene and 5 hover fixtures, none with accepted differences on the fork.
-- **Not covered**: `marker.opacity` arrays and per-bar opacity, `marker.cornerradius`, `pattern.path`, `line.smoothing`, `line.simplify` (points are never dropped).
+- **Not covered**: `marker.opacity` arrays and per-bar opacity (since added, in [App gaps, part 1](#app-gaps-part-1-bar-base-and-offset-groups-per-bar-opacity-hidden-axes)), `marker.cornerradius`, `pattern.path`, `line.smoothing`, `line.simplify` (points are never dropped).
 
 ## crashes features, part 6: tall legends
 
@@ -706,7 +706,7 @@ For ctbk, awair, apvd and tomat, which pan by drag. The spec's controlled `xDoma
 
 - **The drag** previews each move. At the end, `onRelayout` gets `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }` per panned axis: numbers, or on date axes plotly's full-precision `Lib.ms2DateTime` strings (`'2024-01-03 12:34:56.789'`, zero parts dropped).
 - **The panned ranges stay** until `layout.uirevision`, an axis's `uirevision`, or an axis's `range` changes. That's plotly's behavior with a truthy `uirevision`, here always. An app that feeds the ranges back into `layout` gets the same view.
-- **A double-click** on the plot area is plotly's default `'reset+autosize'`: after a pan, back to the layout's ranges (`{ 'xaxis.range': [a, b] }`, or `'xaxis.autorange': true` for an axis it gives none); otherwise autorange (`{ 'xaxis.autorange': true }`).
+- **A double-click** on the plot area is plotly's default `'reset+autosize'`: after a pan, back to the layout's ranges (`{ 'xaxis.range': [a, b] }`, or `'xaxis.autorange': true` for an axis it gives none); otherwise autorange (`{ 'xaxis.autorange': true }`). `config.doubleClick` takes plotly's other values: `'reset'` always goes back to the layout's ranges, `'autosize'` always autoranges, `false` does nothing.
 - **No hover** during a drag; no text selection; the cursor is plotly's (`move`, `ew-resize`, `ns-resize`). With pan on, the container takes `touch-action: none`, so touch drags pan instead of scrolling. On touch devices `<Plot>`'s mobile layout sets each axis's `fixedrange`, so nothing pans (and the page scrolls) unless the app sets `fixedrange: false`.
 - **Date ranges** go back into the layout as date strings (`layoutRange`), as plotly keeps them: a number in a date axis's `range` reads as local time (plotly's `dt2ms`). The fade's pinned ranges had the same bug: in any zone but UTC, hovering a legend item moved a date x axis by the zone's offset. `tz.test.ts` runs in `America/New_York`, and so does the e2e browser (`timezoneId`), since CI runs in UTC.
 - **Not yet**: box zoom (plotly's default `dragmode: 'zoom'` does nothing here), axis-end drags, wheel zoom, pinch.
@@ -727,6 +727,18 @@ An app whose charts are all on the SVG backend needn't install plotly.js. Before
   - Only `pltly/react` and `pltly` (whose root exports the plotly `<Plot>` and `PlotlyProvider`; awair imports them from there) keep plotly's types.
 - **Checks**: `pnpm check-dist` follows each entry's imports but `pltly/react`'s and `pltly`'s, in its code and its `.d.ts` files (`import("…")` types too), and fails on any plotly.js import. (It caught `useActiveTrace`'s inferred return type, which tsc wrote as `import("../index.js").LegendClickEvent`, via the root.) `pnpm check-no-plotly <dir>` packs pltly and installs it into a copy of [`test/no-plotly`], an app on the SVG entries, `pltly/plotly`'s helpers and `pltly/react/svg`'s hooks, in a directory outside the repo (whose `node_modules` has plotly.js). It checks that pnpm installed no plotly.js, that `tsc` passes with `skipLibCheck: false`, and that Vite builds it. The app's `@ts-expect-error`s check that `data`, `seriesTraces`' traces and `repelLabels`' annotations aren't `any`, and that `brush` isn't a prop. CI runs both.
 - **Negative controls**: with `plotly.js` a required peer again, `check-no-plotly` fails ("pnpm installed plotly.js"). With `SvgBackend` taking `PlotProps` again, `check-dist` fails (`react/svg.d.ts → react/SvgBackend.d.ts → react/Plot.d.ts`), and `check-no-plotly`'s `tsc` fails: five "Cannot find module 'plotly.js'" errors, and the `brush` `@ts-expect-error` goes unused.
+- **`pnpm check-consumer <app> <scratch>`**: the type errors an app would get from this build that it doesn't get on its pinned pltly. It copies `dist` into a scratch `node_modules/pltly` beside links to the app's other packages, and runs the app's own `tsc` on both. A negative control (`SeriesTotal.textangle` typed `number` in the copied `.d.ts`) gives hbt four errors, one per chart passing `seriesTraces`' annotations as plotly's. All 8 apps (hbt, path, crashes, awair, njt, 380nwk, ctbk, cdf) get none.
+
+## App gaps, part 1: bar `base` and offset groups, per-bar opacity, hidden axes
+
+What crashes' and path's charts threw on in strict mode (surveyed against dist `1c790de`).
+
+- **`bar.base`** (crashes' homicides, where a hatched estimate sits on the counted bar): where bars start on the value axis, per bar or for all. As in plotly, a trace with a `base` isn't stacked (`stack` / `relative` lay it out as in `overlay`), autorange reaches down to the base instead of zero, and the hover value is where the bar ends. plotly ignores a `base` on a category value axis, as we do; on a date value axis plotly reads the sizes as durations, which we don't, so that throws.
+- **`offsetgroup`, `alignmentgroup`** (from the fork's `scatter/grouping_defaults.ts`): traces in one offset group share a slot at each position. Slots are counted per alignment group, over the bar traces that aren't `visible: false`, so hiding one from the legend leaves a gap, as in plotly. In `group` mode only traces with an `offsetgroup` make one; in the other modes, those without share `''`, so offset groups stack side by side. Stock plotly 2.35.3 reads `offsetgroup` in `group` mode only.
+- **`group` mode leaves a trace with an `offset` out of the group**, as plotly does (it's placed as in `overlay`). We used to group it, which split the others' width.
+- **`bar.marker.opacity`**: per bar, or for all, on the bar and its outline and pattern. `null`, or past the end of an array, is opaque. The legend swatch stays opaque, as in plotly.
+- **`axis.visible: false`** (crashes' `yaxis2` when a town has no ratios): no ticks, labels, lines, grid or title, and no automargin for them. The range, hover formatting and panning stay.
+- **Parity**: 5 scene fixtures, none with accepted differences on the fork; on stock, the stacked offset groups differ as above. The harness now compares each bar's own opacity. It also skips a hidden axis's ticks, which plotly computes but doesn't draw, and the color of a line with no drawn segments, which plotly has no path to read from.
 
 [`legend-drag-click.spec.ts`]: ../e2e/legend-drag-click.spec.ts
 [`plot-props.ts`]: ../src/react/plot-props.ts
