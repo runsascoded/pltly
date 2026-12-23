@@ -26,8 +26,9 @@ import { HoverLayer, type HoverEvent } from './HoverLayer'
 import { LegendLayer, type LegendRenderOpts } from './LegendLayer'
 import { PatternDef } from './PatternFill'
 import { TextAt, TextLines } from './TextLines'
-import type { DoubleClick } from './pan'
-import { usePan, type RelayoutUpdate } from './usePan'
+import { zoomCorners, zoomboxPath, type DoubleClick } from './pan'
+import { usePan, type RelayoutUpdate, type ZoomDrag } from './usePan'
+import { BACKGROUND, DEFAULT_LINE, luminance } from './color'
 import { recordFigure, SVG_PLOT_CLASS } from './figure'
 import type { BarText } from './barText'
 import type { PatternScene } from './pattern'
@@ -97,9 +98,10 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
    *  it moves up and down with the hovered points. */
   unifiedHoverY?: number
-  /** plotly `plotly_relayout`, after a pan (`layout.dragmode: 'pan'`): `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }`
-   *  per panned axis, date axes' as date strings. A double-click on the plot area is plotly's `'reset+autosize'`: after
-   *  a pan, `{ 'xaxis.range': <the layout's> }` (`'xaxis.autorange': true` where it has none); else
+  /** plotly `plotly_relayout`, after a pan (`layout.dragmode: 'pan'`) or a box zoom (`'zoom'`, plotly's default):
+   *  `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }` per moved axis, date axes' as date strings. A double-click on the
+   *  plot area is plotly's `'reset+autosize'`: after a pan or zoom, `{ 'xaxis.range': <the layout's> }`
+   *  (`'xaxis.autorange': true` where it has none); else
    *  `{ 'xaxis.autorange': true }`. */
   onRelayout?: (update: RelayoutUpdate) => void
   /** plotly's `config.doubleClick` (default `'reset+autosize'`); `false` leaves double-clicks alone. */
@@ -219,9 +221,9 @@ export function SvgPlot({
   // what's drawn: `data`, then the linked traces
   const all = useMemo(() => linked.length ? [...data, ...linked] : data, [data, linked])
 
-  // `dragmode: 'pan'`: `view` is `layout` with the panned ranges
+  // `dragmode` `'pan'` / `'zoom'`: `view` is `layout` with the panned or zoomed ranges
   const sceneRef = useRef<Scene | null>(null)
-  const { layout: view, dragging } = usePan(ref, layout, sceneRef, onRelayout, doubleClick)
+  const { layout: view, dragging, zoom } = usePan(ref, layout, sceneRef, onRelayout, doubleClick)
 
   const scene = useMemo(() => {
     if (!w) return null
@@ -274,7 +276,10 @@ export function SvgPlot({
           legend={legendOpts}
           fadedAxis={fadedAxis}
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
-          overlay={<HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} />}
+          overlay={<>
+            {zoom && <ZoomLayer scene={scene} zoom={zoom} />}
+            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} />
+          </>}
         />
       )}
     </div>
@@ -345,6 +350,17 @@ function BarLabel({ t }: { t: BarText }) {
     <text className={`pltly-bartext pltly-bartext-${t.position}`} textAnchor="middle" fontSize={font.size} fill={font.color} stroke="none" fontFamily={font.family} transform={transform} style={{ whiteSpace: 'pre', textShadow: font.shadow }}>
       <TextLines lines={lines} x={0} y={0} />
     </text>
+  )
+}
+
+/** plotly's zoom box (`dragbox#makeZoombox`, `makeCorners`): the plot area outside the box dimmed, dark over a light
+ *  plot background and light over a dark one, and corner marks. */
+function ZoomLayer({ scene: { plot, plotBg }, zoom: { box, start } }: { scene: Scene, zoom: ZoomDrag }) {
+  return (
+    <g className="pltly-zoomlayer" transform={`translate(${plot.x},${plot.y})`} pointerEvents="none">
+      <path className="pltly-zoombox" d={zoomboxPath(box, [plot.width, plot.height])} fill={luminance(plotBg) > 0.2 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.3)'} strokeWidth={0} />
+      <path className="pltly-zoombox-corners" d={zoomCorners(box, start)} fill={BACKGROUND} stroke={DEFAULT_LINE} strokeWidth={1} />
+    </g>
   )
 }
 

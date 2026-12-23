@@ -56,7 +56,7 @@ const DOUBLE_CLICKS: unknown[] = [false, 'reset', 'autosize', 'reset+autosize']
 /** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive, no zoom), and
  *  `doubleClick`. */
 export interface SvgConfig {
-  /** On the plot area, with `layout.dragmode: 'pan'`: see `DoubleClick`. */
+  /** On the plot area, after a pan or zoom: see `DoubleClick`. */
   doubleClick?: DoubleClick
   displayModeBar?: boolean | 'hover'
   displaylogo?: boolean

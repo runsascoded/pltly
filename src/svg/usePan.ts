@@ -1,12 +1,13 @@
 /**
- * `<SvgPlot>`'s `dragmode: 'pan'`: dragging the plot area pans the axes `panAxes` names, previewing each move, and
- * `onRelayout` gets plotly's update at the end. As with a truthy plotly `uirevision`, an axis's panned range stays
- * until its `uirevision` (default `layout.uirevision`), `range` or `autorange` changes (`panKeys`). A double-click is plotly's default
- * `'reset+autosize'`: after a pan, back to the layout's ranges (`'xaxis.range': [a, b]`, or `'xaxis.autorange': true`
- * for an axis the layout doesn't give one); else autorange (`'xaxis.autorange': true`).
+ * `<SvgPlot>`'s drags on the plot area (`dragAxes` names the axes they move): `dragmode: 'pan'` pans, previewing each
+ * move; `'zoom'` (plotly's default) draws plotly's zoom box and zooms to it (`zoomBox`). `onRelayout` gets plotly's
+ * update at the end. As with a truthy plotly `uirevision`, an axis's panned or zoomed range stays until its
+ * `uirevision` (default `layout.uirevision`), `range` or `autorange` changes (`panKeys`). A double-click is plotly's
+ * default `'reset+autosize'`: after a pan or zoom, back to the layout's ranges (`'xaxis.range': [a, b]`, or
+ * `'xaxis.autorange': true` for an axis the layout doesn't give one); else autorange (`'xaxis.autorange': true`).
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { AXIS_KEYS, keptRanges, panAxes, panKeys, panRange, relayoutUpdate, type DoubleClick } from './pan'
+import { AXIS_KEYS, dragAxes, dragMode, keptRanges, panKeys, panRange, relayoutUpdate, zoomBox, zoomRanges, type DoubleClick, type ZoomBox } from './pan'
 import type { AxisId, AxisInput, Layout } from './schema'
 import { layoutRange, type Scene } from './scene'
 
@@ -16,8 +17,12 @@ type Ranges = Partial<Record<AxisId, [AxisInput, AxisInput] | 'auto'>>
 export type RelayoutUpdate = Record<string, unknown>
 type Keys = Record<AxisId, string>
 
-/** plotly pans from the first px of movement (`dragbox`'s `minDrag: 1` in pan mode). */
+/** plotly pans and zooms from the first px of movement (`dragbox`'s `minDrag: 1`; `zoomBox` has the zoom's
+ *  thresholds). */
 const MIN_DRAG = 1
+
+/** A zoom drag under way: its box, and where it began (plot-area px). */
+export interface ZoomDrag { box: ZoomBox, start: [number, number] }
 
 function withRanges(layout: Layout, ranges: Ranges): Layout {
   const out = { ...layout }
@@ -28,20 +33,22 @@ function withRanges(layout: Layout, ranges: Ranges): Layout {
   return out
 }
 
-/** The layout to draw (`layout`, with any pan's ranges), and whether a drag is under way. `sceneRef` holds the
- *  last scene drawn: drags start from its ranges and plot area. */
+/** The layout to draw (`layout`, with any pan's or zoom's ranges), whether a drag is under way, and a zoom drag's
+ *  box. `sceneRef` holds the last scene drawn: drags start from its ranges and plot area. */
 export function usePan(
   ref: RefObject<HTMLDivElement | null>,
   layout: Layout,
   sceneRef: RefObject<Scene | null>,
   onRelayout?: (update: RelayoutUpdate) => void,
   doubleClick: DoubleClick = 'reset+autosize',
-): { layout: Layout, dragging: boolean } {
-  const axes = panAxes(layout).join()
+): { layout: Layout, dragging: boolean, zoom: ZoomDrag | null } {
+  const axes = dragAxes(layout).join()
+  const mode = dragMode(layout)
   const keys = panKeys(layout)
   const keysStr = JSON.stringify(keys)
   const [kept, setKept] = useState<{ keys: Keys, ranges: Ranges } | null>(null)
   const [dragged, setDragged] = useState<Ranges | null>(null)
+  const [zoom, setZoom] = useState<ZoomDrag | null>(null)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stillKept = useMemo(() => keptRanges(kept, keys), [kept, keysStr])
   const ranges = dragged ?? stillKept
@@ -55,7 +62,7 @@ export function usePan(
     const ids = axes.split(',') as AxisId[]
     const x = ids.includes('x')
     const y = ids.some(id => id !== 'x')
-    const cursor = x && y ? 'move' : x ? 'ew-resize' : 'ns-resize'
+    const cursor = mode === 'zoom' ? 'crosshair' : x && y ? 'move' : x ? 'ew-resize' : 'ns-resize'
     /** The scene, if `e` is over its plot area (not the legend or an annotation). */
     const inPlot = (e: MouseEvent) => {
       const scene = sceneRef.current
@@ -86,6 +93,42 @@ export function usePan(
       const types = { x: scene.xaxis.type, y: scene.yaxis.type, y2: scene.yaxis2?.type ?? 'linear' } as const
       const asLayout = (r: Partial<Record<AxisId, [number, number]>>): Ranges =>
         Object.fromEntries(Object.entries(r).map(([id, range]) => [id, layoutRange({ range, type: types[id as AxisId] })]))
+      /** Keeps `ranges` (over what's kept already: a zoom along x keeps an earlier zoom's y), and tells the app. */
+      const keep = (ranges: Partial<Record<AxisId, [number, number]>>) => {
+        if (!Object.keys(ranges).length) return
+        const { keys, stillKept, onRelayout } = live.current
+        setKept({ keys, ranges: { ...stillKept, ...asLayout(ranges) } })
+        onRelayout?.(relayoutUpdate(ranges, types))
+      }
+      const listen = (onMove: (e: PointerEvent) => void, onEnd: (e: PointerEvent) => void) => {
+        const end = (e: PointerEvent) => {
+          document.removeEventListener('pointermove', onMove)
+          document.removeEventListener('pointerup', end)
+          document.removeEventListener('pointercancel', end)
+          onEnd(e)
+        }
+        document.addEventListener('pointermove', onMove)
+        document.addEventListener('pointerup', end)
+        document.addEventListener('pointercancel', end)
+      }
+      if (mode === 'zoom') {
+        const r = el.querySelector('svg')!.getBoundingClientRect()
+        const { plot } = scene
+        const local = (e: PointerEvent): [number, number] => [e.clientX - r.left - plot.x, e.clientY - r.top - plot.y]
+        const start = local(down)
+        const size = [plot.width, plot.height] as const
+        let box: ZoomBox | null = null
+        listen(e => {
+          if (!box && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < MIN_DRAG) return
+          box = zoomBox(start, local(e), size, x, y)
+          setZoom({ box, start })
+        }, e => {
+          if (!box) return
+          setZoom(null)
+          if (e.type === 'pointerup') keep(zoomRanges(zoomBox(start, local(e), size, x, y), base, ids, size))
+        })
+        return
+      }
       let moved = false
       const onMove = (e: PointerEvent) => {
         if (!moved && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < MIN_DRAG) return
@@ -93,21 +136,13 @@ export function usePan(
         setDragged(asLayout(at(e)))
       }
       const onEnd = (e: PointerEvent) => {
-        document.removeEventListener('pointermove', onMove)
-        document.removeEventListener('pointerup', onEnd)
-        document.removeEventListener('pointercancel', onEnd)
         if (!moved) return
         setDragged(null)
-        if (e.type !== 'pointerup') return
-        const panned = at(e)
-        setKept({ keys: live.current.keys, ranges: asLayout(panned) })
-        live.current.onRelayout?.(relayoutUpdate(panned, types))
+        if (e.type === 'pointerup') keep(at(e))
       }
-      document.addEventListener('pointermove', onMove)
-      document.addEventListener('pointerup', onEnd)
-      document.addEventListener('pointercancel', onEnd)
+      listen(onMove, onEnd)
     }
-    // plotly's `doubleClick` (default `'reset+autosize'`: after a pan, back to the layout's ranges; else autorange)
+    // plotly's `doubleClick` (default `'reset+autosize'`: after a pan or zoom, back to the layout's ranges; else autorange)
     const onDoubleClick = (e: MouseEvent) => {
       if (!doubleClick || !inPlot(e)) return
       const { keys, stillKept, layout, onRelayout } = live.current
@@ -144,7 +179,7 @@ export function usePan(
       el.removeEventListener('pointerdown', onPointerDown)
       el.removeEventListener('dblclick', onDoubleClick)
     }
-  }, [ref, sceneRef, axes, doubleClick])
+  }, [ref, sceneRef, axes, mode, doubleClick])
 
-  return { layout: view, dragging: dragged !== null }
+  return { layout: view, dragging: dragged !== null || zoom !== null, zoom }
 }

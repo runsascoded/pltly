@@ -101,9 +101,13 @@ function plotlyState(root: Element, n: number): InteractState {
     const ya = gd._fullLayout[{ x: 'xaxis', y: 'yaxis', y2: 'yaxis2' }[id]]
     return {
       range: [ya._rl[0], ya._rl[1]],
-      // the labels drawn: not those `ticklabeloverflow` hid (opacity 0), which the SVG backend leaves out
+      // the labels drawn: not those `ticklabeloverflow` hid (`display: none` in the fork (3.3.1), `opacity: 0` in stock
+      // 2.35.3), which the SVG backend leaves out
       labels: Array.from(root.querySelectorAll(`g.${id}tick`))
-        .filter(g => (g.querySelector('text') as SVGTextElement | null)?.style.opacity !== '0')
+        .filter(g => {
+          const t = g.querySelector('text') as SVGTextElement | null
+          return t?.style.display !== 'none' && t?.style.opacity !== '0'
+        })
         .map(g => (g as unknown as { __data__: { text: string } }).__data__.text),
       opacity: { labels: opacityOf(root.querySelector(`g.${id}tick`)), grid: opacityOf(root.querySelector(`path.${id}grid`)), title: opacityOf(root.querySelector(`.g-${id}title`)) },
     }
@@ -179,7 +183,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     return { onClickAnnotation: log('click'), onHoverAnnotation: log('hover'), onUnhoverAnnotation: log('unhover') }
   }, [fx, key])
   const [relayoutLog, setRelayoutLog] = useState<string[]>([])
-  const onRelayout = useMemo(() => fx.props.layout?.dragmode !== 'pan' ? undefined : (update: object) => {
+  const onRelayout = useMemo(() => fx.props.layout?.dragmode !== 'pan' && !fx.id.startsWith('zoom') ? undefined : (update: object) => {
     ;(window.relayoutLogs[key] ??= []).push(update as Record<string, unknown>)
     setRelayoutLog(l => [...l, JSON.stringify(update)])
   }, [fx, key])

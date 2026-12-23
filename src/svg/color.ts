@@ -130,3 +130,16 @@ export function contrast(c: string): string {
   const { r, g, b } = combine(rgbOf(c))
   return (r * 299 + g * 587 + b * 114) / 1000 < 128 ? BACKGROUND : DEFAULT_LINE
 }
+
+/** tinycolor's `getLuminance` (WCAG relative luminance, alpha ignored), as plotly picks its zoom box's shade by.
+ *  A CSS hook (`var(--x, fallback)`) reads its fallback; an unreadable color, 0. */
+export function luminance(c: string): number {
+  const hook = /^var\([^,]+,\s*(.*)\)$/.exec(c.trim())
+  const rgba = parseColor(hook ? hook[1] : c)
+  if (!rgba) return 0
+  const lin = (v: number) => {
+    const s = v / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * lin(rgba.r) + 0.7152 * lin(rgba.g) + 0.0722 * lin(rgba.b)
+}

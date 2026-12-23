@@ -389,6 +389,99 @@ test.describe("`dragmode: 'pan'`", () => {
   }
 })
 
+/** The plot area's page box. */
+const plotBox = (page: Page, id: string, backend: Backend) =>
+  page.locator(`[data-plot="${id}"] ${backend === 'plotly' ? '.nsewdrag' : '.pltly-plot-bg'}`).first().boundingBox().then(b => b!)
+type Box = { x: number, y: number, width: number, height: number }
+/** A drag by `[dx, dy]` from the whole px nearest the plot area's center (mouse events report whole px), and the
+ *  fractions of the axes it spans: x from the left, y from the bottom. */
+async function zoomDrag(page: Page, box: Box, [dx, dy]: [number, number]) {
+  const [x0, y0] = [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)]
+  await page.mouse.move(x0, y0)
+  await page.mouse.down()
+  await page.mouse.move(x0 + dx, y0 + dy, { steps: 10 })
+  await page.mouse.up()
+  const fx = (px: number) => (px - box.x) / box.width
+  const fy = (py: number) => (box.y + box.height - py) / box.height
+  return { x: [fx(Math.min(x0, x0 + dx)), fx(Math.max(x0, x0 + dx))], y: [fy(Math.max(y0, y0 + dy)), fy(Math.min(y0, y0 + dy))] }
+}
+const part = ([r0, r1]: [number, number], [f0, f1]: number[]): [number, number] => [r0 + (r1 - r0) * f0, r0 + (r1 - r0) * f1]
+
+test.describe('box zoom', () => {
+  for (const backend of ['plotly', 'svg'] as const) {
+    test(`a box zooms both axes, a drag along x only x; a double-click autoranges (${backend})`, async ({ page }) => {
+      const id = 'zoom'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      const box = await plotBox(page, id, backend)
+      const f = await zoomDrag(page, box, [120, 60])
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(1)
+      const [xy] = await relayouts(page, id, backend) as Record<string, number>[]
+      const [ex, ey] = [part(before.state.x.range, f.x), part(before.state.y.range, f.y)]
+      expect(Object.keys(xy)).toEqual(['xaxis.range[0]', 'xaxis.range[1]', 'yaxis.range[0]', 'yaxis.range[1]'])
+      expect([xy['xaxis.range[0]'], xy['xaxis.range[1]'], xy['yaxis.range[0]'], xy['yaxis.range[1]']].map((v, i) => v - [...ex, ...ey][i]).map(d => Math.abs(d) < 1e-6)).toEqual([true, true, true, true])
+      const zoomed = await settle(page, id, backend, 'zoomed', MIN_MS)
+      expect(zoomed.state.x.range.map((v, i) => Math.abs(v - ex[i]) < 1e-6)).toEqual([true, true])
+      expect(zoomed.state.y.range.map((v, i) => Math.abs(v - ey[i]) < 1e-6)).toEqual([true, true])
+
+      // mostly along x: x zooms again, y stays zoomed
+      const fx = await zoomDrag(page, await plotBox(page, id, backend), [-90, 6])
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(2)
+      const x2 = (await relayouts(page, id, backend))[1] as Record<string, number>
+      expect(Object.keys(x2)).toEqual(['xaxis.range[0]', 'xaxis.range[1]'])
+      const ex2 = part(zoomed.state.x.range, fx.x)
+      expect([x2['xaxis.range[0]'] - ex2[0], x2['xaxis.range[1]'] - ex2[1]].map(d => Math.abs(d) < 1e-6)).toEqual([true, true])
+      const zoomedX = await settle(page, id, backend, 'zoomed x', MIN_MS)
+      expect(zoomedX.state.y.range).toEqual(zoomed.state.y.range)
+
+      const [cx, cy] = await plotCenter(page, id, backend)
+      await page.mouse.dblclick(cx, cy)
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(3)
+      expect((await relayouts(page, id, backend))[2]).toEqual({ 'xaxis.autorange': true, 'yaxis.autorange': true })
+      const reset = await settle(page, id, backend, 'reset', MIN_MS)
+      expect([reset.state.x.range, reset.state.y.range]).toEqual([before.state.x.range, before.state.y.range])
+    })
+
+    test(`a drag under 8 px zooms nothing, and calls no \`onRelayout\` (${backend})`, async ({ page }) => {
+      const id = 'zoom'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      await zoomDrag(page, await plotBox(page, id, backend), [5, 4])
+      const after = await settle(page, id, backend, 'after', MIN_MS)
+      expect(await relayouts(page, id, backend)).toEqual([])
+      expect([after.state.x.range, after.state.y.range]).toEqual([before.state.x.range, before.state.y.range])
+    })
+
+    test(`on a date axis, the x range comes as date strings (${backend})`, async ({ page }) => {
+      const id = 'zoom-date'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      const f = await zoomDrag(page, await plotBox(page, id, backend), [-140, -50])
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(1)
+      const [update] = await relayouts(page, id, backend) as Record<string, string | number>[]
+      const [x0, x1] = [update['xaxis.range[0]'], update['xaxis.range[1]']] as string[]
+      expect([x0, x1].map(v => DATE_STR.test(v))).toEqual([true, true])
+      const ms = (v: string) => Date.parse(`${v.replace(' ', 'T')}Z`)
+      const ex = part(before.state.x.range, f.x)
+      expect([ms(x0) - ex[0], ms(x1) - ex[1]].map(d => Math.abs(d) < 1)).toEqual([true, true])
+    })
+
+    test(`\`yaxis\` and x fixed: a vertical drag zooms \`yaxis2\` only (${backend})`, async ({ page }) => {
+      const id = 'zoom-y2'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      const f = await zoomDrag(page, await plotBox(page, id, backend), [3, 50])
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(1)
+      const [update] = await relayouts(page, id, backend) as Record<string, number>[]
+      expect(Object.keys(update)).toEqual(['yaxis2.range[0]', 'yaxis2.range[1]'])
+      const ey2 = part(before.state.y2!.range, f.y)
+      expect([update['yaxis2.range[0]'] - ey2[0], update['yaxis2.range[1]'] - ey2[1]].map(d => Math.abs(d) < 1e-6)).toEqual([true, true])
+      const after = await settle(page, id, backend, 'zoomed', MIN_MS)
+      expect([after.state.x.range, after.state.y.range]).toEqual([before.state.x.range, before.state.y.range])
+    })
+  }
+})
+
 test.describe('touch', () => {
   test.use({ hasTouch: true })
 

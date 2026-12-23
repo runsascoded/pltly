@@ -107,6 +107,28 @@ const FIXTURE_LIST: InteractFixture[] = [
     next: (props, n) => ({ ...props, layout: { ...props.layout, yaxis: { fixedrange: true, uirevision: n, range: [-5, 30] } } }),
   },
   {
+    id: 'zoom',
+    title: "box zoom (plotly's default `dragmode`)",
+    note: 'drag a box: both axes zoom to it; a drag mostly along x zooms x only (the box spans the height); double-click autoranges',
+    props: { data: lineData, layout: baseLayout },
+  },
+  {
+    id: 'zoom-date',
+    title: 'box zoom on a date axis',
+    note: "`onRelayout` gets the x range as date strings, as plotly's does",
+    props: {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      data: lineData.map((t: any) => ({ ...t, x: t.x.map((v: number) => `2024-01-${String(v).padStart(2, '0')}`) })),
+      layout: { ...baseLayout, dragmode: 'zoom' },
+    },
+  },
+  {
+    id: 'zoom-y2',
+    title: 'box zoom, `yaxis` fixed, `yaxis2` not',
+    note: "a vertical drag zooms `yaxis2` only (path's EntriesVsExits: its wrapper fixes x and y)",
+    props: { data: dualAxisData, layout: { ...dualAxisLayout, xaxis: { fixedrange: true }, yaxis: { ...dualAxisLayout.yaxis, fixedrange: true } } },
+  },
+  {
     id: 'pan-date',
     title: "`dragmode: 'pan'` on a date axis, both axes",
     note: "`onRelayout` gets the x range as date strings, as plotly's does",
