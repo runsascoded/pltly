@@ -232,6 +232,23 @@ const FIXTURE_LIST: InteractFixture[] = [
     svgOnly: true,
     props: { data: Array.from({ length: 14 }, (_, i) => ({ type: 'scatter', mode: 'lines', name: `${2013 + i}`, x: [1, 2, 3], y: [i, i + 3, i + 1] })), layout: { ...baseLayout, legend: { overflow: 'shrink' } } },
   },
+  ...([['lines', 14], ['bars', 10]] as const).map(([kind, itemwidth]): InteractFixture => ({
+    id: `narrow-legend-${kind}`,
+    title: `A year legend on a phone, narrow ${kind} symbols (SVG only)`,
+    note: `412px wide, 25 years ('01–'25) below the plot; \`itemwidth: ${itemwidth}\`, \`itemtextgap: 4\`, so each entry is its symbol, 4px, and its text`,
+    svgOnly: true,
+    width: 412,
+    props: {
+      data: Array.from({ length: 25 }, (_, i) => ({
+        type: kind === 'lines' ? 'scatter' as const : 'bar' as const,
+        ...kind === 'lines' && { mode: 'lines' as const },
+        name: `'${String(i + 1).padStart(2, '0')}`,
+        x: [1, 2, 3],
+        y: [i, i + 3, i + 1],
+      })),
+      layout: { ...baseLayout, height: 420, ...kind === 'bars' && { barmode: 'stack' }, legend: { orientation: 'h', itemwidth, itemtextgap: 4 } },
+    },
+  })),
   ...(['pct', 'count'] as const).map(view => ({
     id: `hhvs-${view}`,
     title: `household-vehicles Explorer, view \`${view}\``,

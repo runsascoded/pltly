@@ -138,6 +138,7 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   'legend stacked bars (default reversed)': { paths: /^x\.(tickValues|tickLabels|tickPos|labels|grid|tickMarks)\b/, reason: STOCK_MIN_DTICK },
   'legend horizontal below (pltly demo)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend horizontal wrapping': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'legend itemwidth, horizontal': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend horizontal scrolls': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'stacked areas (hbt HistoryChart)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'stacked areas, `groupnorm: percent` (hbt)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },

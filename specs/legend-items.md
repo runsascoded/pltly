@@ -30,3 +30,20 @@ Today a horizontal legend at 412px fits 5 line entries per row, or 6 bar entries
 - 412px: 7 year entries per row (25 entries: rows of 7, 6, 6, 6); 360px: 6 per row.
 - Line symbols ~14px long with a ~4px gap to the text, and squares ~10px with the same gap.
 - crashes will set `itemwidth`, the gap and the fill options on its year legends, on phones at least.
+
+## Implementation (pltly)
+
+### Part 1: `itemwidth`, `itemtextgap` (done)
+
+- **`legend.itemwidth`** follows plotly: lines and fills span the slot (5px in), marker and bar squares are centered in it, and text starts 10px past it. Plotly's minimum is 30; pltly accepts down to 8. Below 12px the bar square shrinks to the slot, and below 16px the marker bound does too. Scene-parity configs "legend itemwidth (wide slots)" and "legend itemwidth, horizontal" (`itemwidth` 50 and 44) match plotly.
+- **`legend.itemtextgap`** (pltly-only) is the px from each entry's symbol *as drawn* to its text: a line's end, a square's or marker's right edge (outline included). In a horizontal legend each entry has its own text position. In a vertical or grouped legend the texts line up at the farthest one, so mixed lines and squares stay aligned. Unset, the text sits where plotly puts it.
+- Interaction fixtures `narrow-legend-lines` (`itemwidth: 14`) and `narrow-legend-bars` (`itemwidth: 10`), both with `itemtextgap: 4` at 412px, fit 7 and 8 entries per row. Unit tests in `legend.test.ts` cover the geometry.
+
+### Part 2: balanced, filled rows; `xref: 'container'` (next)
+
+Planned as pltly-only `legend.rows`:
+- `'balanced'` keeps plotly's per-row count but spreads entries evenly over the rows (26 at up to 7 per row: 7, 7, 6, 6).
+- `'fill'` also spreads each row across the legend's width ("all"-justified).
+- `legend.xref: 'container'` positions as in plotly (including its reserved margin), and with `rows` set the rows span the figure's width.
+
+### Part 3: `renderLegendItem` (after)

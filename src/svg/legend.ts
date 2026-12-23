@@ -39,6 +39,9 @@ export type MeasureText = (text: string, font: { family: string, size: number, w
 // plotly: components/legend/constants.ts, attributes.ts, style.ts
 const ITEM_GAP = 5
 const ITEM_WIDTH = 30
+/** plotly: legend/style.ts — the bar square's side, and the bound on a marker's size. */
+const BAR_SQUARE = 12
+const MAX_MARKER_SIZE = 16
 const TRACE_GROUP_GAP = 10
 /** `legend.overflow: 'shrink'` takes the font down to this (or the legend's own size, if smaller). */
 export const LEGEND_SHRINK_MIN_FONT = 9
@@ -160,6 +163,10 @@ export interface ResolvedLegend {
   scrollstart: 'start' | 'end'
   entrywidth: number | undefined
   entrywidthmode: 'pixels' | 'fraction'
+  /** The symbols' slot (plotly's, at least 30; pltly's, down to `MIN_LEGEND_ITEM_WIDTH`). */
+  itemwidth: number
+  /** pltly's: px from each entry's drawn symbol to its text; `undefined`: plotly's text position. */
+  itemtextgap: number | undefined
   tracegroupgap: number
   /** Entries in draw order, grouped (plotly `legendData`). */
   groups: LegendTraceInput[][]
@@ -279,6 +286,8 @@ export function resolveLegend(
     scrollstart: legend.scrollstart ?? 'start',
     entrywidth: legend.entrywidth,
     entrywidthmode: legend.entrywidthmode ?? 'pixels',
+    itemwidth: legend.itemwidth ?? ITEM_WIDTH,
+    itemtextgap: legend.itemtextgap,
     tracegroupgap: legend.tracegroupgap ?? TRACE_GROUP_GAP,
     groups,
   }
@@ -311,8 +320,13 @@ export function layoutLegend(
   const bw = L.borderwidth
   const bw2 = 2 * bw
   const itemGap = ITEM_GAP
-  const symTextGap = itemGap * 2
-  const textGap = ITEM_WIDTH + symTextGap
+  const iw = L.itemwidth
+  // plotly's text position; with `itemtextgap`, each entry's text sits that far past its drawn symbol, and in
+  // columns (vertical or grouped legends) at the farthest of them
+  const textGap = iw + itemGap * 2
+  const ownTextX = (t: LegendTraceInput) => L.itemtextgap === undefined ? textGap : symbolExtent(t, iw) + L.itemtextgap
+  const columnTextX = max(0, ...L.groups.flat().map(ownTextX))
+  const textX = (t: LegendTraceInput) => isVertical || L.grouped ? columnTextX : ownTextX(t)
   const endPad = 2 * (bw + itemGap)
 
   const isBelow = L.y < 0 || (L.y === 0 && L.yanchor === 'top')
@@ -356,7 +370,7 @@ export function layoutLegend(
   const traceWidth = (r: Row) => {
     const entry = L.entrywidth
     if (isFraction) return legendMaxWidth * (entry ?? 0)
-    return textGap + (entry || r.width)
+    return textX(r.t) + (entry || r.width)
   }
 
   const isLeftOf = L.x < 0 || (L.x === 0 && L.xanchor === 'right')
@@ -384,8 +398,8 @@ export function layoutLegend(
         width = max(width, r.width)
       }
     })
-    toggleRectWidth = textGap + width
-    width += itemGap + textGap + bw2
+    toggleRectWidth = columnTextX + width
+    width += itemGap + columnTextX + bw2
     height += endPad
     if (L.grouped) height += (rows.length - 1) * L.tracegroupgap
   } else if (L.grouped) {
@@ -486,8 +500,8 @@ export function layoutLegend(
         height: r.height,
         opacity: t.visible === 'legendonly' ? 0.5 : 1,
         symbolOpacity: t.opacity,
-        text: { x: ox + textGap, y: oy - lineHeight * ((r.lines.length - 1) / 2 - 0.3), lines: r.lines },
-        ...legendSymbol(t, ox, oy),
+        text: { x: ox + textX(t), y: oy - lineHeight * ((r.lines.length - 1) / 2 - 0.3), lines: r.lines },
+        ...legendSymbol(t, ox, oy, undefined, iw),
         hit: { x: ox, y: oy - r.height / 2, width: hitW, height: r.height },
       })
     }
@@ -537,25 +551,42 @@ export function layoutLegend(
 /** plotly: legend/style.ts#stylePoints — the "Aa" sample's font size. */
 const TEXT_SAMPLE_SIZE = 10
 
-export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'> {
-  const centerX = (ITEM_WIDTH + ITEM_GAP * 2) / 2
+export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string, iw = ITEM_WIDTH): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'> {
+  const centerX = (iw + ITEM_GAP * 2) / 2
   const lw = min(t.lineWidth, MAX_LINE_WIDTH)
   const barLw = t.barLineWidth > 0 ? min(t.barLineWidth, MAX_MARKER_LINE_WIDTH) : 0
   const scatterFill = t.kind === 'scatter' ? t.fill : null
   const y0 = oy + (t.hasMarkers || !scatterFill ? 0 : t.hasLines ? -2 : -3)
+  const side = barSide(iw)
   return {
-    fill: scatterFill ? { x: ox + 5, y: y0, width: ITEM_WIDTH, height: 6, color: scatterFill } : null,
+    fill: scatterFill ? { x: ox + 5, y: y0, width: iw, height: 6, color: scatterFill } : null,
     line: t.kind === 'scatter' && t.hasLines
-      ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: y0, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
+      ? { x1: ox + 5, x2: ox + 5 + iw, y: y0, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
       : null,
     marker: t.kind === 'scatter' && t.hasMarkers
-      ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), symbol: t.markerSymbol, color: t.markerColor, opacity: max(t.markerOpacity, 0.2), lineColor: t.markerLineColor, lineWidth: min(t.markerLineWidth, MAX_MARKER_LINE_WIDTH) }
+      ? { x: ox + centerX, y: oy, r: markerRadius(t, iw), symbol: t.markerSymbol, color: t.markerColor, opacity: max(t.markerOpacity, 0.2), lineColor: t.markerLineColor, lineWidth: min(t.markerLineWidth, MAX_MARKER_LINE_WIDTH) }
       : null,
     bar: t.kind === 'bar'
-      ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: barColor ?? t.barColor, pattern: t.barPattern && { ...t.barPattern, x: ox + centerX, y: oy }, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
+      ? { x: ox + centerX - side / 2, y: oy - side / 2, width: side, height: side, fill: barColor ?? t.barColor, pattern: t.barPattern && { ...t.barPattern, x: ox + centerX, y: oy }, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
       : null,
     sample: t.kind === 'scatter' && t.textSample && !t.hasMarkers && !t.hasLines && !scatterFill ? textSample(t.textSample, ox + centerX, oy) : null,
   }
+}
+
+/** plotly's bar square (12px), narrowed to fit a narrower slot. */
+const barSide = (iw: number) => min(BAR_SQUARE, iw)
+
+/** plotly: the marker's size bounded to 2–16 (and here to the slot), halved. */
+const markerRadius = (t: LegendTraceInput, iw: number) => max(min(max(t.markerSize, 2), MAX_MARKER_SIZE, iw) / 2, 1)
+
+/** How far right of the item's origin its symbol is drawn: a line or fill's slot end, else a marker or bar square's
+ *  right edge (its outline included). */
+function symbolExtent(t: LegendTraceInput, iw: number): number {
+  const slotEnd = 5 + iw
+  const centerX = (iw + ITEM_GAP * 2) / 2
+  if (t.kind === 'bar') return centerX + barSide(iw) / 2 + (t.barLineWidth > 0 ? min(t.barLineWidth, MAX_MARKER_LINE_WIDTH) / 2 : 0)
+  if (t.hasLines || t.fill || !t.hasMarkers) return slotEnd
+  return centerX + markerRadius(t, iw) + min(t.markerLineWidth, MAX_MARKER_LINE_WIDTH) / 2
 }
 
 function textSample({ position, color, family, shadow }: NonNullable<LegendTraceInput['textSample']>, x: number, y: number): LegendItemScene['sample'] {

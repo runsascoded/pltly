@@ -150,6 +150,46 @@ describe('layoutScene legend', () => {
     expect({ ...b.bar!, x: b.bar!.x - b.x, y: b.bar!.y - b.y }).toEqual({ x: 14, y: -6, width: 12, height: 12, fill: '#0f0', pattern: null, stroke: '#000', strokeWidth: 5 })
   })
 
+  describe('`itemwidth` (pltly: below 30) and `itemtextgap` (pltly)', () => {
+    const entries: Trace[] = [
+      line('A'),
+      { type: 'bar', name: 'B', x: [1], y: [1] },
+      { type: 'scatter', mode: 'markers', name: 'C', x: [1], y: [1], marker: { size: 14 } },
+    ]
+    // each item's symbol and text, relative to its origin (and the first item's, for `x`)
+    const geom = (legend: Layout['legend']) => {
+      const its = scene(entries, { margin, legend }).legend!.items
+      return its.map(i => ({
+        x: i.x - its[0].x,
+        line: i.line && [i.line.x1 - i.x, i.line.x2 - i.x],
+        bar: i.bar && [i.bar.x - i.x, i.bar.width],
+        marker: i.marker && [i.marker.x - i.x, i.marker.r],
+        text: i.text.x - i.x,
+        hit: i.hit.width,
+      }))
+    }
+
+    it('a narrow slot: lines span it; bar squares and markers shrink to it, centered; text 10px past it', () => {
+      // slot 5–15, its center 10
+      expect(geom({ itemwidth: 10 }).map(({ x: _, hit: __, ...g }) => g)).toEqual([
+        { line: [5, 15], bar: null, marker: null, text: 20 },
+        { line: null, bar: [5, 10], marker: null, text: 20 },
+        { line: null, bar: null, marker: [10, 5], text: 20 },
+      ])
+    })
+
+    it('`itemtextgap`: in a row, each text that far past its own symbol as drawn; in a column, at the farthest', () => {
+      // slot 5–19, center 12: the line ends at 19, the (12px) square at 18, the (14px) marker at 19 → texts at 23, 22, 23;
+      // one row (6px names): each item is its text's x + 6 wide, + 5 to the next
+      expect(geom({ orientation: 'h', itemwidth: 14, itemtextgap: 4 })).toEqual([
+        { x: 0, line: [5, 19], bar: null, marker: null, text: 23, hit: 34 },
+        { x: 34, line: null, bar: [6, 12], marker: null, text: 22, hit: 33 },
+        { x: 67, line: null, bar: null, marker: [12, 7], text: 23, hit: 34 },
+      ])
+      expect(geom({ itemwidth: 14, itemtextgap: 4 }).map(g => [g.text, g.hit])).toEqual([[23, 29], [23, 29], [23, 29]])
+    })
+  })
+
   it('names unnamed traces `trace <i>`', () => {
     expect(scene([{ x: [1], y: [1] }, { x: [1], y: [2] }], { margin }).legend!.items.map(i => i.name)).toEqual(['trace 0', 'trace 1'])
   })

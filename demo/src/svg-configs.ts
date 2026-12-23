@@ -166,6 +166,22 @@ function legendConfigs(): SvgConfig[] {
       layout: withLegend(),
     },
     {
+      name: 'legend itemwidth (wide slots)',
+      note: '`itemwidth: 50`: lines and fills span the slot, markers and bar squares sit at its center, text 10px past it; vertical and horizontal',
+      data: [
+        { type: 'scatter', mode: 'lines', name: 'line', x: x10, y: x10, fill: 'tozeroy' },
+        { type: 'scatter', mode: 'markers', name: 'markers', x: x10, y: x10.map(v => v + 3), marker: { size: 10 } },
+        { type: 'bar', name: 'bars', x: x10, y: x10.map(v => v / 2) },
+      ],
+      layout: withLegend({ legend: { itemwidth: 50 } }),
+    },
+    {
+      name: 'legend itemwidth, horizontal',
+      note: '`itemwidth: 44` in a wrapped horizontal legend: wider items, so fewer per row',
+      data: yearLines(12),
+      layout: withLegend({ legend: { orientation: 'h', itemwidth: 44 } }),
+    },
+    {
       name: 'legend styled (font, bg, border)',
       note: 'legend font size/color, `bgcolor`, `bordercolor` + `borderwidth`',
       data: lines3(),

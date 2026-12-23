@@ -280,6 +280,13 @@ export interface LegendLayout {
   tracegroupgap?: number
   entrywidth?: number
   entrywidthmode?: 'pixels' | 'fraction'
+  /** The symbols' slot, in px: lines and fills span it, marker and bar squares are centered in it. Default 30, as
+   *  in plotly, whose minimum is 30; pltly's goes down to 8 (squares and markers then shrink to fit). */
+  itemwidth?: number
+  /** pltly's (plotly ignores it): px from each entry's symbol to its text, measured from the symbol as drawn (a
+   *  line's end, a square's edge). In a vertical or grouped legend, the texts line up at the farthest of them.
+   *  Default: plotly's text position, 10px past the slot. */
+  itemtextgap?: number
   font?: { size?: number, color?: string, family?: string }
   bgcolor?: string
   bordercolor?: string
@@ -675,7 +682,10 @@ const TITLE_SPEC: SpecNode = {
   automargin: [false],
 }
 
-/** Paper-referenced legends only (`xref`/`yref: 'container'` and titles, `itemwidth`, `itemgap`,
+/** pltly's floor for `legend.itemwidth` (plotly's is 30). */
+export const MIN_LEGEND_ITEM_WIDTH = 8
+
+/** Paper-referenced legends only (`xref`/`yref: 'container'` and titles, `itemgap`,
  *  `valign`, `indentation`, `itemsizing` are not modeled). Click behavior attrs are
  *  ignored: legend clicks are pltly's (hover/pin/solo), not plotly's toggle. */
 const LEGEND_SPEC: SpecNode = {
@@ -690,6 +700,8 @@ const LEGEND_SPEC: SpecNode = {
   tracegroupgap: isNonNegNumber,
   entrywidth: isNonNegNumber,
   entrywidthmode: ['pixels', 'fraction'],
+  itemwidth: (v: unknown) => isNumber(v) && (v as number) >= MIN_LEGEND_ITEM_WIDTH,
+  itemtextgap: isNonNegNumber,
   font: isFont,
   bgcolor: isString,
   bordercolor: isString,
