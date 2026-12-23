@@ -4,8 +4,6 @@
  * Reference: ~/c/awair/www/src/components/AwairChart.tsx
  */
 
-import type { Layout } from 'plotly.js'
-
 export interface ResponsiveTicksOptions {
   /** Container width */
   width: number
@@ -85,7 +83,7 @@ export interface CreateLayoutOptions {
 /**
  * Create layout with sensible defaults for aggregated data.
  */
-export function createLayout(options: CreateLayoutOptions = {}): Partial<Layout> {
+export function createLayout(options: CreateLayoutOptions = {}) {
   const {
     title,
     xAxisType = 'linear',

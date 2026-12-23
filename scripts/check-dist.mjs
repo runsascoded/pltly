@@ -1,6 +1,7 @@
 /** Load every entry point in `package.json`'s `exports` with plain Node, as consumers' vitest does; check that no
  *  tests were built; check that each entry's static imports stay out of the other backend's code; and check that
- *  the SVG entries, code and types, never import plotly.js, so SVG-only apps needn't install it. */
+ *  every entry but `pltly/react` and `pltly`, code and types, never imports plotly.js, so SVG-only apps needn't
+ *  install it. */
 import { readdirSync, readFileSync } from 'node:fs'
 
 const dist = new URL('../dist/', import.meta.url)
@@ -56,16 +57,18 @@ const forbidden = entry => isSvg(entry)
   ? (file => file === 'react/Plot.js')
   : (file => file.startsWith('svg/'))
 const isPlotly = pkg => pkg === 'plotly.js' || pkg.startsWith('plotly.js/')
+/** Only `pltly/react` and `pltly`, for the plotly `<Plot>`, may import plotly.js (types; it's an optional peer). */
+const plotlyFree = entry => entry !== './react' && entry !== '.'
 for (const [entry, { import: code, types }] of Object.entries(exports)) {
   const id = `${name}${entry.slice(1)}`
   const { parent } = reach(code.replace(/^\.\/dist\//, ''))
   const hit = [...parent.keys()].find(forbidden(entry))
   if (hit) throw new Error(`${id} statically imports ${hit}: ${chain(parent, hit)}`)
-  if (!isSvg(entry)) continue
+  if (!plotlyFree(entry)) continue
   for (const path of [code, types]) {
     const { parent, packages } = reach(path.replace(/^\.\/dist\//, ''))
     const pkg = [...packages.keys()].find(isPlotly)
     if (pkg) throw new Error(`${id} imports ${pkg} (plotly.js is an optional peer): ${chain(parent, packages.get(pkg)[0])}`)
   }
 }
-console.log('entries stay out of the other backend, and the SVG entries out of plotly.js')
+console.log('entries stay out of the other backend, and all but `pltly/react` and `pltly` out of plotly.js')

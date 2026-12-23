@@ -27,7 +27,7 @@ src/
 │   ├── Plot.tsx         # Composed <Plot> with all features wired together; `backend` takes another renderer
 │   ├── plot-props.ts    # PlotBaseProps: the props both backends take, with no plotly types
 │   ├── SvgBackend.tsx   # <SvgBackend>: <Plot>'s props on the SVG renderer (`pltly/react/svg`, not in `pltly/react`); SvgBackendProps, typed by the SVG schema
-│   ├── svg.ts           # `pltly/react/svg` entry (with `useTheme`); no plotly.js imports, code or types
+│   ├── svg.ts           # `pltly/react/svg` entry: SvgBackend, and the hooks / components that work with either backend; no plotly.js imports, code or types
 │   ├── useAggregation.ts
 │   ├── useMultiSeriesAggregation.ts
 │   ├── AggregationControl.tsx
@@ -104,7 +104,7 @@ src/
 │   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG, legend + hover interactions
 │   └── index.ts
 └── index.ts           # Main exports
-test/no-plotly/        # An app on the SVG entries, for `pnpm check-no-plotly` (installed without plotly.js)
+test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)
 ```
 
 ## Subpackage Imports
@@ -118,8 +118,9 @@ import { SvgPlot, computeTicks } from 'pltly/svg'
 import { fadeTargets, useOutsideDismiss } from 'pltly/interaction'
 import { SvgBackend, useTheme } from 'pltly/react/svg'
 // <Plot backend={SvgBackend} …> renders <SvgPlot> from <Plot>'s props. `pltly/react` never imports
-// `svg/` (nor `pltly/react/svg` the plotly <Plot>), and the SVG entries never import plotly.js (code or
-// types; it's an optional peer): `pnpm check-dist` checks all three
+// `svg/` (nor `pltly/react/svg` the plotly <Plot>), and no entry but `pltly/react` and `pltly` imports plotly.js
+// (code or types; it's an optional peer): `pnpm check-dist` checks all three. Helpers return their own types,
+// which both backends' props take (`src/plotly/backend-types.test.ts`)
 ```
 
 ## Commands
@@ -127,8 +128,9 @@ import { SvgBackend, useTheme } from 'pltly/react/svg'
 ```bash
 pnpm install
 pnpm build
-pnpm check-dist  # after a build: every entry point loads in plain Node, no tests were built, no entry imports the other backend, and the SVG entries don't import plotly.js
+pnpm check-dist  # after a build: every entry point loads in plain Node, no tests were built, no entry imports the other backend, and only `pltly/react` and `pltly` import plotly.js
 pnpm check-no-plotly <dir outside the repo>  # after a build: test/no-plotly installs, typechecks (skipLibCheck: false) and builds without plotly.js
+pnpm check-consumer <app dir> <scratch dir> [tsconfig]  # after a build: the type errors an app (e.g. ~/c/hccs/hbt/www) would get from this build, not on its pinned pltly
 pnpm typecheck   # tests too (the build leaves them out)
 scripts/test-fonts.py <dir with Inter-{400,600}.ttf>  # rebuild `src/svg/fixtures`
 pnpm test

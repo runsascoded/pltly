@@ -1,4 +1,4 @@
-/** Check that an app can use pltly's SVG entries without plotly.js: pack pltly, install it into a copy of
+/** Check that an app can use pltly's entries other than `pltly` and `pltly/react` without plotly.js: pack pltly, install it into a copy of
  *  `test/no-plotly` in `<dir>` (outside this repo, whose `node_modules` has plotly.js), and check that pnpm installed
  *  no plotly.js, `tsc` passes with `skipLibCheck: false`, and Vite builds it. Run after `pnpm build`. */
 import { execFileSync } from 'node:child_process'
@@ -37,4 +37,4 @@ if (plotly.length) throw new Error(`pnpm installed plotly.js (is it still a requ
 if (existsSync(join(dir, 'node_modules/plotly.js'))) throw new Error('node_modules/plotly.js exists')
 run('pnpm', ['exec', 'tsc', '-p', '.'])
 run('pnpm', ['exec', 'vite', 'build', '--logLevel', 'warn'])
-console.log(`pltly's SVG entries install, typecheck and build without plotly.js (in ${dir})`)
+console.log(`pltly's plotly-free entries install, typecheck and build without plotly.js (in ${dir})`)

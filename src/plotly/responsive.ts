@@ -1,5 +1,3 @@
-import type { Layout, Margin } from 'plotly.js'
-
 /** Linear interpolation clamped to [minV, maxV] range */
 export function lerp(width: number, minW: number, maxW: number, minV: number, maxV: number): number {
   if (maxW === minW) return minV
@@ -9,17 +7,16 @@ export function lerp(width: number, minW: number, maxW: number, minV: number, ma
 
 /** Abbreviated year ticks for narrow screens: 2024 → '24, at -45°.
  *  @deprecated `yearTicks` shows as many years as fit, unrotated. */
-export function narrowYearTicks(years: number[]): Partial<Layout['xaxis']> {
+export function narrowYearTicks(years: number[]): { tickmode: 'array', tickvals: string[], ticktext: string[], tickangle: number } {
   return {
-    tickmode: 'array' as const,
+    tickmode: 'array',
     tickvals: years.map(y => `${y}-01-01`),
     ticktext: years.map(y => `'${String(y).slice(2)}`),
     tickangle: -45,
   }
 }
 
-type MarginKeys = 't' | 'r' | 'b' | 'l'
-type MarginObj = Pick<Margin, MarginKeys>
+type MarginObj = { t: number, r: number, b: number, l: number }
 
 /** Width-adaptive margins; uses `narrow` overrides when `width` < `threshold` (default 600) */
 export function responsiveMargins(

@@ -1,4 +1,3 @@
-import type { Annotations } from 'plotly.js'
 import type {
   RepelPoint,
   RepelOptions,
@@ -183,12 +182,35 @@ function estimateTextSize(text: string, fontSize: number): { w: number; h: numbe
   }
 }
 
+/** A label `repelLabels` places, as an annotation either backend takes. With `connectors`, a line runs from the
+ *  text (`ax`, `ay`) to its point (`x`, `y`); without, the text is at `x`, `y`. */
+export interface RepelAnnotation {
+  x: number
+  y: number
+  ax?: number
+  ay?: number
+  xref: 'x'
+  yref: 'y'
+  axref?: 'x'
+  ayref?: 'y'
+  text: string
+  showarrow: boolean
+  arrowhead?: 0
+  arrowsize?: number
+  arrowcolor?: string
+  arrowwidth?: number
+  standoff?: number
+  xanchor: 'center'
+  yanchor: 'middle'
+  font: { size: number, color?: string }
+}
+
 export function repelLabels(
   points: RepelPoint[],
   options: RepelOptions,
 ): {
   placements: RepelPlacement[]
-  annotations: Partial<Annotations>[]
+  annotations: RepelAnnotation[]
   layout: RepelLayout
 } {
   const fontSize = options.fontSize ?? 11
@@ -479,7 +501,7 @@ export function repelToAnnotations(
   points: RepelPoint[],
   layout: RepelLayout,
   options: Pick<RepelOptions, 'plotWidth' | 'plotHeight' | 'xRange' | 'yRange' | 'margin' | 'textColor' | 'connectors'>,
-): Partial<Annotations>[] {
+): RepelAnnotation[] {
   const conv = makeConverter(options as RepelOptions)
   const fontSize = 11
   const standoff = 4
@@ -531,7 +553,7 @@ function buildAnnotations(
   points: RepelPoint[],
   placements: RepelPlacement[],
   options: Pick<RepelOptions, 'textColor' | 'connectors'> & { fontSize?: number },
-): Partial<Annotations>[] {
+): RepelAnnotation[] {
   const fontSize = options.fontSize ?? 11
   const connectors = options.connectors
 
@@ -544,7 +566,7 @@ function buildAnnotations(
       fontColor = options.textColor[p.group]
     }
 
-    let ann: Partial<Annotations>
+    let ann: RepelAnnotation
     if (connectors) {
       // With arrow: x/y = arrowhead (data point), ax/ay = text position
       ann = {
@@ -554,8 +576,8 @@ function buildAnnotations(
         ay: pl.y,
         xref: 'x',
         yref: 'y',
-        axref: 'x' as any,
-        ayref: 'y' as any,
+        axref: 'x',
+        ayref: 'y',
         text: p.text,
         showarrow: true,
         arrowhead: 0,

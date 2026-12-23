@@ -23,7 +23,7 @@ pnpm add pltly plotly.js
 
 Or use a smaller bundle like [`plotly.js-basic-dist`] (scatter/line/bar/pie only, ≈1MB vs ≈3.5MB minified). You can also pass a custom Plotly build via the `plotly` prop or `PlotlyProvider`.
 
-`plotly.js` is an optional peer: apps that only draw with the [SVG backend](#pltlysvg) (`pltly/react/svg`, `pltly/svg`) needn't install it, nor its types.
+`plotly.js` is an optional peer: apps that only draw with the [SVG backend](#pltlysvg) needn't install it, nor its types. Only `pltly/react` and `pltly`, which hold the plotly `<Plot>`, use plotly's types; such apps import from the other entries (`pltly/react/svg` has the hooks and components that work with either backend).
 
 ## Quick Start
 
@@ -349,7 +349,7 @@ import type { Layout, Trace } from 'pltly/svg'
 <SvgBackend data={data} layout={layout} />  // without `<Plot>`'s plotly path
 ```
 
-`pltly/react` doesn't import it, so apps that only use plotly don't bundle it. Nor does anything in `pltly/react/svg` or `pltly/svg`, code or types, import plotly.js, so an app that renders `<SvgBackend>` directly needn't install it. `<SvgBackend>`'s props are `<Plot>`'s, typed by `pltly/svg`'s `Trace` and `Layout` (what the SVG backend draws) instead of plotly's, and without the plotly-only ones (`brush`, `highlight`, …). Through `<Plot backend={SvgBackend}>` it gets `<Plot>`'s plotly-typed props and checks them as it renders. `SvgPlot` (from `pltly/svg`) is the renderer underneath, without `<Plot>`'s theme and mobile layers. The SVG backend also draws charts where there's no browser, e.g. a link preview in a Worker:
+`pltly/react` doesn't import it, so apps that only use plotly don't bundle it. Nothing outside `pltly/react` and `pltly`, code or types, imports plotly.js, so an app that renders `<SvgBackend>` directly needn't install it. `pltly/react/svg` also exports `pltly/react`'s hooks and components that work with either backend (`useCustomHover`, `useTraceHighlight`, `usePlotAreaWidth`, `LegendRow`, `SeriesIcon`, …), and `pltly/plotly`'s helpers (`seriesTraces`, `repelLabels`, `legendBelow`, `themedLayout`, …) return types both backends' props take. `<SvgBackend>`'s props are `<Plot>`'s, typed by `pltly/svg`'s `Trace` and `Layout` (what the SVG backend draws) instead of plotly's, and without the plotly-only ones (`brush`, `highlight`, …). Through `<Plot backend={SvgBackend}>` it gets `<Plot>`'s plotly-typed props and checks them as it renders. `SvgPlot` (from `pltly/svg`) is the renderer underneath, without `<Plot>`'s theme and mobile layers. The SVG backend also draws charts where there's no browser, e.g. a link preview in a Worker:
 
 ```ts
 import { fontMeasureText, layoutScene } from 'pltly/svg'

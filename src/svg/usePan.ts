@@ -6,7 +6,7 @@
  * for an axis the layout doesn't give one); else autorange (`'xaxis.autorange': true`).
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { panAxes, panRange, relayoutUpdate } from './pan'
+import { panAxes, panRange, relayoutUpdate, type DoubleClick } from './pan'
 import type { AxisId, AxisInput, Layout } from './schema'
 import { layoutRange, type Scene } from './scene'
 
@@ -36,6 +36,7 @@ export function usePan(
   layout: Layout,
   sceneRef: RefObject<Scene | null>,
   onRelayout?: (update: RelayoutUpdate) => void,
+  doubleClick: DoubleClick = 'reset+autosize',
 ): { layout: Layout, dragging: boolean } {
   const axes = panAxes(layout).join()
   const key = JSON.stringify([layout.uirevision, ...Object.values(AXIS_KEYS).map(k => [layout[k]?.range, layout[k]?.uirevision])])
@@ -106,11 +107,12 @@ export function usePan(
       document.addEventListener('pointerup', onEnd)
       document.addEventListener('pointercancel', onEnd)
     }
-    // plotly's default `doubleClick: 'reset+autosize'`: after a pan, back to the layout's ranges; else autorange
+    // plotly's `doubleClick` (default `'reset+autosize'`: after a pan, back to the layout's ranges; else autorange)
     const onDoubleClick = (e: MouseEvent) => {
-      if (!inPlot(e)) return
+      if (!doubleClick || !inPlot(e)) return
       const { key, layout, onRelayout } = live.current
-      const reset = keptRef.current?.key === key && ids.some(id => keptRef.current!.ranges[id] !== undefined && keptRef.current!.ranges[id] !== 'auto')
+      const panned = keptRef.current?.key === key && ids.some(id => keptRef.current!.ranges[id] !== undefined && keptRef.current!.ranges[id] !== 'auto')
+      const reset = doubleClick === 'reset' || (doubleClick === 'reset+autosize' && panned)
       const update: RelayoutUpdate = {}
       const autoranged: Ranges = {}
       for (const id of ids) {
@@ -142,7 +144,7 @@ export function usePan(
       el.removeEventListener('pointerdown', onPointerDown)
       el.removeEventListener('dblclick', onDoubleClick)
     }
-  }, [ref, sceneRef, axes])
+  }, [ref, sceneRef, axes, doubleClick])
 
   return { layout: view, dragging: dragged !== null }
 }

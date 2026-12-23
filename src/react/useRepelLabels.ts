@@ -1,13 +1,12 @@
 import { useMemo } from 'react'
-import type { Annotations } from 'plotly.js'
-import { repelLabels } from '../plotly/repel'
+import { repelLabels, type RepelAnnotation } from '../plotly/repel'
 import type { RepelPoint, RepelOptions, RepelLayout } from '../plotly/repel-types'
 
 export function useRepelLabels(
   points: RepelPoint[],
   options: RepelOptions,
 ): {
-  annotations: Partial<Annotations>[]
+  annotations: RepelAnnotation[]
   layout: RepelLayout
 } {
   return useMemo(() => {

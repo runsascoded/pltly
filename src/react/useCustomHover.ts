@@ -1,8 +1,13 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
-import type { Data } from 'plotly.js'
 import type { CustomHoverHandlers } from './plot-props'
 
-export interface HoverPoint {
+/** What `useCustomHover` reads of a trace, by default: either backend's traces have these. */
+export interface HoverTrace {
+  name?: string
+  legendgroup?: string
+}
+
+export interface HoverPoint<T extends object = HoverTrace> {
   /** Trace index in the data array */
   traceIndex: number
   /** Point index within the trace */
@@ -16,21 +21,21 @@ export interface HoverPoint {
   /** customdata value at this point, if any */
   customdata: unknown
   /** The full trace object from data[] */
-  trace: Data
+  trace: T
 }
 
-export interface HoverGroup {
+export interface HoverGroup<T extends object = HoverTrace> {
   /** The dedup key for this group */
   key: string
   /** The representative point chosen for this group */
-  point: HoverPoint
+  point: HoverPoint<T>
   /** All points in this group (for advanced rendering) */
-  allPoints: HoverPoint[]
+  allPoints: HoverPoint<T>[]
 }
 
-export interface CustomHoverState {
+export interface CustomHoverState<T extends object = HoverTrace> {
   /** Currently hovered groups (deduplicated), sorted by trace order */
-  groups: HoverGroup[]
+  groups: HoverGroup<T>[]
   /** The x value being hovered */
   x: string | number | null
   /** Pixel position for tooltip placement */
@@ -39,13 +44,13 @@ export interface CustomHoverState {
   isActive: boolean
 }
 
-export interface UseCustomHoverOptions {
-  /** Plotly data array (needed to resolve trace metadata) */
-  data: Data[]
+export interface UseCustomHoverOptions<T extends object = HoverTrace> {
+  /** The plot's `data` (to resolve trace metadata), either backend's */
+  data: readonly T[]
   /** Function to extract the dedup key from a trace. Default: trace.legendgroup ?? trace.name */
-  groupKey?: (trace: Data, traceIndex: number) => string
+  groupKey?: (trace: T, traceIndex: number) => string
   /** Within a group, which point to pick as representative. Default: first non-null y */
-  pickRepresentative?: (points: HoverPoint[]) => HoverPoint
+  pickRepresentative?: (points: HoverPoint<T>[]) => HoverPoint<T>
   /** Debounce ms for unhover. Default: 50 */
   unhoverDelay?: number
   /** Touch interaction mode. Default: 'tap-toggle'.
@@ -57,18 +62,18 @@ export interface UseCustomHoverOptions {
   normalizeX?: (x: string | number) => string | number
 }
 
-export interface UseCustomHoverReturn extends CustomHoverState, CustomHoverHandlers {}
+export interface UseCustomHoverReturn<T extends object = HoverTrace> extends CustomHoverState<T>, CustomHoverHandlers {}
 
-const defaultGroupKey = (trace: Data, _traceIndex: number): string => {
-  const t = trace as any
+const defaultGroupKey = (trace: object, _traceIndex: number): string => {
+  const t = trace as HoverTrace
   return t.legendgroup ?? t.name ?? ''
 }
 
-const defaultPickRepresentative = (points: HoverPoint[]): HoverPoint => {
+const defaultPickRepresentative = <T extends object>(points: HoverPoint<T>[]): HoverPoint<T> => {
   return points.find(p => p.y != null) ?? points[0]
 }
 
-const EMPTY_STATE: CustomHoverState = {
+const EMPTY_STATE: CustomHoverState<never> = {
   groups: [],
   x: null,
   position: null,
@@ -82,7 +87,7 @@ const EMPTY_STATE: CustomHoverState = {
  * Returns hover state + event handlers. Wire the handlers to Plotly events
  * either manually or via `<Plot customHover={...}>`.
  */
-export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverReturn {
+export function useCustomHover<T extends object = HoverTrace>(options: UseCustomHoverOptions<T>): UseCustomHoverReturn<T> {
   const {
     data,
     groupKey = defaultGroupKey,
@@ -92,7 +97,7 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
     normalizeX,
   } = options
 
-  const [state, setState] = useState<CustomHoverState>(EMPTY_STATE)
+  const [state, setState] = useState<CustomHoverState<T>>(EMPTY_STATE)
   const stateRef = useRef(state)
   stateRef.current = state
 
@@ -130,11 +135,11 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
   }, [])
 
   /** Build groups + position from a Plotly event's points array */
-  const processEvent = useCallback((event: any): CustomHoverState | null => {
+  const processEvent = useCallback((event: any): CustomHoverState<T> | null => {
     const points: any[] = event.points ?? []
     if (points.length === 0) return null
 
-    const hoverPoints: HoverPoint[] = points.map((p: any) => ({
+    const hoverPoints: HoverPoint<T>[] = points.map((p: any) => ({
       traceIndex: p.curveNumber ?? 0,
       pointIndex: p.pointIndex ?? p.pointNumber ?? 0,
       x: p.x,
@@ -144,7 +149,7 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
       trace: data[p.curveNumber ?? 0],
     }))
 
-    const groupMap = new Map<string, HoverPoint[]>()
+    const groupMap = new Map<string, HoverPoint<T>[]>()
     for (const hp of hoverPoints) {
       const key = groupKey(hp.trace, hp.traceIndex)
       const existing = groupMap.get(key)
@@ -152,7 +157,7 @@ export function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverRe
       else groupMap.set(key, [hp])
     }
 
-    const groups: HoverGroup[] = []
+    const groups: HoverGroup<T>[] = []
     for (const [key, pts] of groupMap) {
       groups.push({
         key,

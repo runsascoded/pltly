@@ -1,12 +1,29 @@
 /**
- * `pltly/react/svg`: the SVG backend, for `<Plot backend={SvgBackend}>` or on its own. Kept out of
- * `pltly/react`, so apps that only use plotly don't bundle it. Nothing here, code or types, imports plotly.js,
- * so an app that renders `<SvgBackend>` itself needn't install it (`pnpm check-dist` checks); hence `useTheme`
- * here too, as `pltly/react`'s types import plotly's.
+ * `pltly/react/svg`: the SVG backend, for `<Plot backend={SvgBackend}>` or on its own, and `pltly/react`'s hooks and
+ * components that work with either backend. Kept out of `pltly/react`, so apps that only use plotly don't bundle
+ * the backend. Nothing here, code or types, imports plotly.js, so an app that renders `<SvgBackend>` itself needn't
+ * install it (`pnpm check-dist` checks); `pltly/react`'s types import plotly's, for `<Plot>`.
  */
 export { SvgBackend, checkSvgProps, SVG_UNSUPPORTED_PROPS } from './SvgBackend'
 export type { SvgBackendProps, SvgCheckedProps, SvgConfig } from './SvgBackend'
 export type { CustomHoverHandlers, PlotBaseProps } from './plot-props'
-export { useTheme } from './useTheme'
-export type { UseThemeOptions } from './useTheme'
 export type { PlotTheme } from '../core/theme'
+export * from './useAggregation'
+export * from './useMultiSeriesAggregation'
+export * from './AggregationControl'
+export * from './useContainerWidth'
+export * from './useBreakpoints'
+export * from './useMatchMedia'
+export * from './useTheme'
+export * from './useTraceHighlight'
+export * from './useCustomHover'
+export * from './HoverBox'
+export * from './useAlignedDualAxes'
+export * from './useRepelLabels'
+export * from './useLegendPin'
+export * from './legendStyles'
+export * from './LegendItem'
+export * from './LegendRow'
+export * from './usePlotAreaWidth'
+export * from './SeriesIcon'
+export { mergePlotLayouts } from './mergePlotLayouts'

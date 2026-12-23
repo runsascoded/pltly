@@ -1,6 +1,12 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react'
-import type { Data } from 'plotly.js'
 import { fadeColor } from '../plotly/fade'
+
+/** What `fadeTraces` reads of a trace. */
+interface FadedTrace {
+  name?: string
+  opacity?: number
+  line?: { color?: string }
+}
 
 export interface TraceHighlightHandlers {
   onPointerEnter: (e: React.PointerEvent) => void
@@ -19,8 +25,8 @@ export interface UseTraceHighlightReturn {
   toggleSolo: (name: string) => void
   /** Reset solo state */
   resetSolo: () => void
-  /** Apply fade to non-active traces. Pass your Plotly `data` array, get back styled copy. */
-  fadeTraces: (data: Data[]) => Data[]
+  /** Apply fade to non-active traces. Pass your plot's `data` (either backend's), get back styled copy. */
+  fadeTraces: <T extends object>(data: readonly T[]) => T[]
   /** Currently pinned trace (null = no pin) */
   pinnedTrace: string | null
   /** Whether any trace is pinned */
@@ -115,28 +121,26 @@ export function useTraceHighlight(
   // Pin takes priority: when pinned, hover doesn't change the active trace
   const activeTrace = pinnedTrace ?? effectiveHover ?? soloTrace ?? null
 
-  const fadeTraces = useCallback((data: Data[]): Data[] => {
+  const fadeTraces = useCallback(<T extends object>(data: readonly T[]): T[] => {
     if (!activeTrace) {
       // Plotly.react doesn't revert attrs that become undefined in new data,
       // so opacity set during fade stays stuck on reset. Force-emit user value
       // (or 1) to clear any stale _fullData.opacity.
       return data.map(trace => ({
         ...trace,
-        opacity: (trace as any).opacity ?? 1,
-      } as Data))
+        opacity: (trace as FadedTrace).opacity ?? 1,
+      }))
     }
     return data.map(trace => {
-      if (trace.name === activeTrace) return trace
+      const { name, line } = trace as FadedTrace
+      if (name === activeTrace) return trace
       // When pinned and hovering a different trace, show it at 0.7 opacity
-      if (pinnedTrace && trace.name === effectiveHover) {
-        return { ...trace, opacity: 0.7 } as Data
+      if (pinnedTrace && name === effectiveHover) {
+        return { ...trace, opacity: 0.7 }
       }
-      const line = 'line' in trace ? trace.line : undefined
-      const color = typeof line === 'object' && line && 'color' in line
-        ? (line as { color?: string }).color
-        : undefined
-      if (!color || !color.startsWith('#')) return { ...trace, opacity: 0.3 } as Data
-      return { ...trace, line: { ...line, color: fadeColor(color) } } as Data
+      const color = typeof line === 'object' && line ? line.color : undefined
+      if (!color || !color.startsWith('#')) return { ...trace, opacity: 0.3 }
+      return { ...trace, line: { ...line, color: fadeColor(color) } }
     })
   }, [activeTrace, pinnedTrace, effectiveHover])
 

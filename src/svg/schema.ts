@@ -283,8 +283,9 @@ export interface AnnotationLayout {
   /** Gap in pixels between the line and `(x, y)`. */
   standoff?: number
   align?: 'left' | 'center' | 'right'
-  /** Degrees the text box turns, clockwise, about its center. */
-  textangle?: number
+  /** Degrees the text box turns, clockwise, about its center. A numeric string too, as plotly takes it (and
+   *  `@types/plotly.js` types it). */
+  textangle?: number | `${number}`
   font?: { size?: number, color?: string, family?: string }
   bgcolor?: string
   bordercolor?: string
@@ -350,6 +351,8 @@ const isNumOrNumArray = (v: unknown) => isNumber(v) || (Array.isArray(v) && v.ev
 const isStringOrStringArray = (v: unknown) => isString(v) || (Array.isArray(v) && v.every(isString))
 const isFont = { size: isNonNegNumber, color: isString, family: isString }
 const isAngle = (v: unknown) => isNumber(v)
+/** plotly's `angle` coercion: a number, or a string that reads as one. */
+const isAngleInput = (v: unknown) => isAngle(v) || (isString(v) && (v as string).trim() !== '' && isFinite(+(v as string)))
 const HOVERINFO_FLAGS = ['x', 'y', 'z', 'text', 'name']
 const isHoverinfo = (v: unknown) => isString(v) && (['all', 'none', 'skip'].includes(v as string) || (v as string).split('+').every(f => HOVERINFO_FLAGS.includes(f)))
 /** Pseudo-HTML that renders: line breaks and bold, and in hovertemplates `<extra>` (the secondary label). */
@@ -566,7 +569,7 @@ const ANNOTATION_SPEC: SpecNode = {
   arrowsize: isNonNegNumber,
   standoff: isNonNegNumber,
   align: ['left', 'center', 'right'],
-  textangle: isAngle,
+  textangle: isAngleInput,
   font: isFont,
   bgcolor: isString,
   bordercolor: isString,

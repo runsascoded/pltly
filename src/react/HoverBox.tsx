@@ -1,10 +1,10 @@
 import React, { useRef, useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
-import type { CustomHoverState, HoverGroup } from './useCustomHover'
+import type { CustomHoverState, HoverGroup, HoverTrace } from './useCustomHover'
 
-export interface HoverBoxProps {
-  state: CustomHoverState
-  children: (groups: HoverGroup[], x: string | number) => React.ReactNode
+export interface HoverBoxProps<T extends object = HoverTrace> {
+  state: CustomHoverState<T>
+  children: (groups: HoverGroup<T>[], x: string | number) => React.ReactNode
   /** Offset from hover position. Default: { x: 10, y: 0 } */
   offset?: { x: number; y: number }
   /** CSS class for the outer container */
@@ -22,7 +22,7 @@ export interface HoverBoxProps {
  * - `--pltly-hover-border` (default: `#555`)
  * - `--pltly-hover-color` (default: `#eee`)
  */
-export function HoverBox({ state, children, offset, className, style }: HoverBoxProps) {
+export function HoverBox<T extends object = HoverTrace>({ state, children, offset, className, style }: HoverBoxProps<T>) {
   const { groups, x, position, isActive } = state
   const boxRef = useRef<HTMLDivElement>(null)
   const [flip, setFlip] = useState<{ x: boolean; y: boolean }>({ x: false, y: false })

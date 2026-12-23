@@ -26,6 +26,7 @@ import { HoverLayer, type HoverEvent } from './HoverLayer'
 import { LegendLayer, type LegendRenderOpts } from './LegendLayer'
 import { PatternDef } from './PatternFill'
 import { TextLines } from './TextLines'
+import type { DoubleClick } from './pan'
 import { usePan, type RelayoutUpdate } from './usePan'
 import type { BarText } from './barText'
 import type { PatternScene } from './pattern'
@@ -100,6 +101,8 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
    *  a pan, `{ 'xaxis.range': <the layout's> }` (`'xaxis.autorange': true` where it has none); else
    *  `{ 'xaxis.autorange': true }`. */
   onRelayout?: (update: RelayoutUpdate) => void
+  /** plotly's `config.doubleClick` (default `'reset+autosize'`); `false` leaves double-clicks alone. */
+  doubleClick?: DoubleClick
 }
 
 function useContainerSize(enabled: boolean) {
@@ -174,6 +177,7 @@ export function SvgPlot({
   fadeInactiveAxis = false,
   linkedTraces,
   onRelayout,
+  doubleClick,
 }: SvgPlotProps) {
   const fixedW = width ?? layout.width
   const fixedH = height ?? layout.height
@@ -217,7 +221,7 @@ export function SvgPlot({
 
   // `dragmode: 'pan'`: `view` is `layout` with the panned ranges
   const sceneRef = useRef<Scene | null>(null)
-  const { layout: view, dragging } = usePan(ref, layout, sceneRef, onRelayout)
+  const { layout: view, dragging } = usePan(ref, layout, sceneRef, onRelayout, doubleClick)
 
   const scene = useMemo(() => {
     if (!w) return null

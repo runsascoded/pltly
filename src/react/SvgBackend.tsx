@@ -11,7 +11,6 @@
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { CSSProperties } from 'react'
-import type { Layout as PlotlyLayout } from 'plotly.js'
 import type { PlotProps } from './Plot'
 import type { PlotBaseProps } from './plot-props'
 import { mergePlotLayouts } from './mergePlotLayouts'
@@ -22,6 +21,7 @@ import { usePlotlyConfig } from './PlotlyProvider'
 import { SVG_LEGEND, useLegendDragReorder } from './useLegendDragReorder'
 import { themedLayout } from '../plotly/theme'
 import { autoMobileLayout } from '../mobile/touch'
+import type { DoubleClick } from '../svg/pan'
 import { SvgPlot, type SvgPlotProps } from '../svg/SvgPlot'
 import { UnsupportedFeatureError, type Layout as SvgLayout, type Trace as SvgTrace } from '../svg/schema'
 
@@ -51,8 +51,13 @@ export const SVG_UNSUPPORTED_PROPS = [
 /** `config` keys that are no-ops for the SVG backend (no modebar, always responsive, no zoom). */
 const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', 'showTips', 'doubleClickDelay', 'deferAutoMargin'])
 
-/** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive, no zoom). */
+const DOUBLE_CLICKS: unknown[] = [false, 'reset', 'autosize', 'reset+autosize']
+
+/** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive, no zoom), and
+ *  `doubleClick`. */
 export interface SvgConfig {
+  /** On the plot area, with `layout.dragmode: 'pan'`: see `DoubleClick`. */
+  doubleClick?: DoubleClick
   displayModeBar?: boolean | 'hover'
   displaylogo?: boolean
   responsive?: boolean
@@ -95,6 +100,7 @@ export function checkSvgProps(props: SvgCheckedProps, provider: { legendLetterSp
   for (const [k, v] of Object.entries(props.config ?? {})) {
     if (v === undefined || IGNORED_CONFIG.has(k)) continue
     if (k === 'scrollZoom' && v === false) continue
+    if (k === 'doubleClick' && DOUBLE_CLICKS.includes(v)) continue
     throw new UnsupportedFeatureError(`<SvgBackend> config.${k}`)
   }
 }
@@ -122,7 +128,7 @@ export function SvgBackend(props: SvgBackendProps) {
   const fittedTicks = useFittedTicks(fitTicks, data, userLayout, ref)
   const applyTicks = fittedTicks.apply
   const layout = useMemo(() => {
-    const merged = applyTicks(mergePlotLayouts(disableTheme ? {} : themedLayout(theme), disableMobileFix ? {} : autoMobileLayout(isTouch), (userLayout ?? {}) as Partial<PlotlyLayout>) as SvgLayout)
+    const merged = applyTicks(mergePlotLayouts<SvgLayout>(disableTheme ? {} : themedLayout(theme), disableMobileFix ? {} : autoMobileLayout(isTouch), userLayout ?? {}))
     return hasCustomHover ? { ...merged, hovermode: 'x' as const } : merged
   }, [disableTheme, disableMobileFix, theme, isTouch, userLayout, hasCustomHover, applyTicks])
   const userOnRelayout = props.onRelayout
@@ -206,6 +212,7 @@ export function SvgBackend(props: SvgBackendProps) {
         linkedTraces={props.linkedTraces}
         onScene={onScene}
         onRelayout={onRelayout}
+        doubleClick={props.config?.doubleClick}
       />
       {legendRow}
     </div>

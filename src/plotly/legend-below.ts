@@ -1,4 +1,3 @@
-import type { Layout } from 'plotly.js'
 
 const { ceil, floor, max } = Math
 
@@ -43,7 +42,18 @@ export interface LegendBelowOpts extends LegendRowsOpts {
  * the legend takes. (plotly places legends by fractions of the plot's height, so a fixed `y` drifts away
  * from the tick labels as the plot grows.)
  */
-export function legendBelow({ names, plotWidth, plotHeight, below = 26, measure }: LegendBelowOpts): { legend: Partial<Layout['legend']>, marginB: number } {
+/** `legendBelow`'s legend: a `layout.legend` either backend takes. */
+export interface LegendBelowLegend {
+  orientation: 'h'
+  traceorder: 'normal'
+  x: number
+  xanchor: 'center'
+  y: number
+  yanchor: 'top'
+  font: { size: number }
+}
+
+export function legendBelow({ names, plotWidth, plotHeight, below = 26, measure }: LegendBelowOpts): { legend: LegendBelowLegend, marginB: number } {
   const rows = legendRows(names, plotWidth, { measure })
   return {
     legend: {

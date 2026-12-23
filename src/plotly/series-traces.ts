@@ -1,4 +1,3 @@
-import type { Annotations, LayoutAxis, PlotData } from 'plotly.js'
 import { fmtNum, fmtPct } from '../core/fmt'
 import { labelModes, labelOptions, type LabelMode, type LabelOption, type PctOf, type PlotMode, type ValueMode } from '../core/plot-modes'
 import { insideFit, LABEL_FONT, LABEL_MIN_FONT, labelPx, placeAbove, TEXTPAD } from './label-fit'
@@ -32,15 +31,61 @@ export interface SeriesTracesOpts {
   bargap?: number
 }
 
+interface SeriesTraceBase {
+  name: string
+  x: (number | string)[]
+  y: (number | null)[]
+  /** `[value, fraction]` per point, for `hovertemplate`. */
+  customdata: (number | null)[][]
+  hovertemplate: string
+}
+
+export interface SeriesLineTrace extends SeriesTraceBase {
+  type: 'scatter'
+  mode: 'lines+markers'
+  connectgaps: true
+  line: { color: string, width: number }
+  marker: { color: string, size: number }
+}
+
+export interface SeriesBarTrace extends SeriesTraceBase {
+  type: 'bar'
+  marker: { color: string }
+  text?: string[]
+  texttemplate?: string
+  textfont?: { size: number }
+  textposition: 'inside' | 'outside' | 'none'
+  insidetextanchor?: 'middle'
+  textangle?: number
+  cliponaxis?: false
+  constraintext?: 'none'
+}
+
+/** A trace `seriesTraces` builds; either backend draws it. */
+export type SeriesTrace = SeriesLineTrace | SeriesBarTrace
+
+/** A stack's total, above it. */
+export interface SeriesTotal {
+  x: number | string
+  y: number
+  text: string
+  showarrow: false
+  yanchor: 'bottom'
+  yshift: number
+  /** A numeric string, which plotly reads as a number (and `@types/plotly.js` types as a string). */
+  textangle: `${number}`
+  font: { size: number }
+}
+
 export interface SeriesTraces {
-  traces: Partial<PlotData>[]
+  traces: SeriesTrace[]
   barmode: 'stack' | 'group'
   /** Tick format, and range where labels need room. */
-  yaxis: Partial<LayoutAxis>
+  yaxis: { tickformat: string, rangemode: 'tozero', range?: [number, number] }
   /** `layout.uniformtext` (missing from `@types/plotly.js`), for labels inside bars. */
   uniformtext?: { mode: 'hide', minsize: number }
   /** Stacks' totals. */
-  annotations?: Partial<Annotations>[]
+  annotations?: SeriesTotal[]
   /** The labels drawn: those asked for, or where none of those fit, the plot's next option that does (see
    *  `labelModes`). `'off'` for lines. */
   labels: LabelMode
@@ -134,7 +179,7 @@ export function seriesTraces(x: (number | string)[], series: readonly PlotSeries
   const out = labels === 'out' ? above : undefined
   const unfit = options.filter(m => !fits(m))
 
-  const traces = series.map(({ name, color, values }, k) => {
+  const traces = series.map(({ name, color, values }, k): SeriesTrace => {
     const common = {
       name,
       x,
@@ -145,7 +190,7 @@ export function seriesTraces(x: (number | string)[], series: readonly PlotSeries
         : `%{customdata[0]:,.0f}${unit} (%{customdata[1]:.1%}${pctText})<extra>${name}</extra>`,
     }
     const text = { texttemplate: '%{text}', textfont: { size: LABEL_FONT } }
-    return (mode === 'lines'
+    return mode === 'lines'
       // lines bridge a missing value instead of breaking
       ? { ...common, type: 'scatter', mode: 'lines+markers', connectgaps: true, line: { color, width: 2 }, marker: { color, size: 5 } }
       : {
@@ -165,19 +210,18 @@ export function seriesTraces(x: (number | string)[], series: readonly PlotSeries
               constraintext: 'none',
             }
             : { textposition: 'none' },
-      }) as Partial<PlotData>
+      }
   })
   const annotations = out && !grouped
-    ? x.flatMap((xi, i): Partial<Annotations>[] => out.shown[0][i]
+    ? x.flatMap((xi, i): SeriesTotal[] => out.shown[0][i]
       ? [{
         x: xi, y: totals[i], text: fmt(totals[i]), showarrow: false, yanchor: 'bottom', yshift: LABEL_PAD_PX,
-        // (a number in plotly, a string in its types)
-        textangle: out.angle as unknown as string, font: { size: LABEL_FONT },
+        textangle: `${out.angle}`, font: { size: LABEL_FONT },
       }]
       : [])
     : undefined
   // plotly's autorange leaves no room for labels above bars
-  const range = out && plotHeight
+  const range: [number, number] | undefined = out && plotHeight
     ? [0, rangeOver(top, out.px, plotHeight)]
     : pct && mode === 'stack' && pctOf === 'total' ? [0, 1] : undefined
   return {

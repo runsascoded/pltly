@@ -4,8 +4,6 @@
  * Reference: ~/c/awair/www/src/components/AwairChart.tsx (lines 617-974)
  */
 
-import type { PlotData } from 'plotly.js'
-
 import { AggregatedPoint } from '../core/aggregate'
 import { SmoothedPoint } from '../core/rolling'
 import { splitAtGaps, detectGaps } from '../core/gaps'
@@ -44,7 +42,23 @@ export interface BuildTracesOptions {
   smoothedLineWidth?: number
 }
 
-export type PlotlyTrace = Partial<PlotData>
+/** A trace `buildTraces` builds: a line, or one edge of a stddev band (the upper one fills down to the lower,
+ *  `fill: 'tonexty'`). */
+export interface PlotlyTrace {
+  type: 'scatter'
+  mode: 'lines'
+  x: (number | string)[]
+  y: (number | null)[]
+  name?: string
+  showlegend?: boolean
+  legendgroup?: string
+  hovertemplate?: string
+  hoverinfo?: 'skip'
+  line: { color: string, width: number }
+  fill?: 'tonexty'
+  fillcolor?: string
+  yaxis?: 'y2'
+}
 
 function hexToFillColor(color: string, opacity: number): string {
   if (!color.startsWith('#')) return color

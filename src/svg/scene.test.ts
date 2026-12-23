@@ -435,6 +435,8 @@ describe('annotations', () => {
       { x: 228, y: 92, rotate: { angle: -90, cx: 241.5, cy: 100 }, tip: [250, 100] },
       { x: 236, y: 92, rotate: { angle: -90, cx: 250, cy: 100 }, tip: [250, 114] },
     ])
+    // a numeric string, as plotly reads it (and `@types/plotly.js` types it)
+    expect(turned({ showarrow: false, yanchor: 'bottom', textangle: '-90' })).toEqual(turned({ showarrow: false, yanchor: 'bottom' }))
   })
 
   it('drops annotations outside the ranges, hidden, or without a position', () => {
