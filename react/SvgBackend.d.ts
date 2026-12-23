@@ -1,9 +1,10 @@
 import type { PlotBaseProps } from './plot-props.js';
+import type { UseTraceHighlightReturn } from './useTraceHighlight.js';
 import type { DoubleClick } from '../svg/pan.js';
 import { type SvgPlotProps } from '../svg/SvgPlot.js';
 import { type Layout as SvgLayout, type Trace as SvgTrace } from '../svg/schema.js';
 /** `<Plot>` props with no SVG-backend implementation yet (any value throws). */
-export declare const SVG_UNSUPPORTED_PROPS: readonly ["highlight", "brush", "onBrushChange", "onDoubleClick", "onLegendClick", "onLegendDoubleClick", "onInitialized", "onUpdate", "onAfterPlot"];
+export declare const SVG_UNSUPPORTED_PROPS: readonly ["brush", "onBrushChange", "onDoubleClick", "onLegendClick", "onLegendDoubleClick", "onInitialized", "onUpdate", "onAfterPlot"];
 /** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive, no scroll zoom),
  *  `doubleClick`, and `touchDrag` (pltly's). */
 export interface SvgConfig {
@@ -33,6 +34,10 @@ export interface SvgBackendProps extends PlotBaseProps {
     linkedTraces?: SvgPlotProps['linkedTraces'];
     /** Called after a pan, with plotly's `plotly_relayout` update (`'xaxis.range[0]'`, …). */
     onRelayout?: SvgPlotProps['onRelayout'];
+    /** A custom legend's state (`useTraceHighlight`), as on `<Plot>`: the plot's own legend no longer hovers, pins or
+     *  solos, the traces take `highlight.fadeTraces`' styles, and `fadeInactiveAxis` and `linkedTraces` follow
+     *  `highlight.activeTrace`. */
+    highlight?: UseTraceHighlightReturn;
 }
 /** What `checkSvgProps` reads: `SvgBackendProps`, or `<Plot>`'s props on their way to it. */
 export type SvgCheckedProps = Partial<Record<(typeof SVG_UNSUPPORTED_PROPS)[number], unknown>> & {
