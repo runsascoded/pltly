@@ -104,6 +104,13 @@ export interface HoverScatterTrace extends HoverTraceBase {
     color: string;
     /** Valid x values are non-decreasing in data order (enables binary search). */
     sortedX: boolean;
+    /** Stacked: each point's index in the data (`x` / `y` are in x order, and the stack's tops; `null` for a point
+     *  the stack added at another trace's x), and the value its label shows (the trace's own, plotly
+     *  `di.sNorm || di.s`). */
+    stack?: {
+        i: (number | null)[];
+        s: number[];
+    };
 }
 export interface HoverBar {
     i: number;
@@ -175,8 +182,9 @@ export declare const yAxisOf: (model: HoverModel, t: HoverTrace) => HoverAxis;
 /** A hovered point (plotly's `hoverData` item after `cleanPoint`). */
 export interface HoverPoint {
     trace: HoverTrace;
-    /** Point index in the trace's data (plotly `index` / `pointNumber`). */
-    index: number;
+    /** Point index in the trace's data (plotly `index` / `pointNumber`); `null` for a point a stack added at another
+     *  trace's x. */
+    index: number | null;
     /** Label anchor box, pixels relative to the axes' offsets, clamped to the plot (plotly `x0`...). */
     x0: number;
     x1: number;
@@ -221,7 +229,7 @@ export interface SpikePoint {
     spikeDistance: number;
     curveNumber: number;
     yaxis: YAxisId;
-    pointNumber: number;
+    pointNumber: number | null;
     color: string | string[];
 }
 export interface HoverResult {
@@ -257,8 +265,9 @@ export declare function hoverChanged(prev: HoverResult | null, next: HoverResult
 /** Event data for a hovered point (plotly `makeEventData` + `appendArrayPointValue` subset). */
 export interface HoverEventPoint {
     curveNumber: number;
-    pointNumber: number;
-    pointIndex: number;
+    /** `null` for a point a stack added at another trace's x (as plotly's). */
+    pointNumber: number | null;
+    pointIndex: number | null;
     x: number | string | undefined;
     y: number | string | undefined;
     data: Trace;

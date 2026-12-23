@@ -6,6 +6,7 @@ import { type BarText } from './barText.js';
 import { type AnnotationScene } from './annotations.js';
 import { type ShapeScene } from './shapes.js';
 import { type AxisType } from './ticks.js';
+import type { MarkerSymbol } from './symbols.js';
 import type { HoverModel } from './hover.js';
 /** plotly: src/components/color/attributes.ts `defaults` */
 export declare const DEFAULT_COLORWAY: string[];
@@ -179,6 +180,7 @@ export interface ScatterMark {
             y: number;
         }[];
         r: number;
+        symbol: MarkerSymbol;
         color: string;
         opacity: number;
         line: Stroke;

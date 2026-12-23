@@ -374,7 +374,7 @@ export function legendSymbol(t, ox, oy, barColor) {
             ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: y0, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
             : null,
         marker: t.kind === 'scatter' && t.hasMarkers
-            ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor, opacity: max(t.markerOpacity, 0.2), lineColor: t.markerLineColor, lineWidth: min(t.markerLineWidth, MAX_MARKER_LINE_WIDTH) }
+            ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), symbol: t.markerSymbol, color: t.markerColor, opacity: max(t.markerOpacity, 0.2), lineColor: t.markerLineColor, lineWidth: min(t.markerLineWidth, MAX_MARKER_LINE_WIDTH) }
             : null,
         bar: t.kind === 'bar'
             ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: barColor ?? t.barColor, pattern: t.barPattern && { ...t.barPattern, x: ox + centerX, y: oy }, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
@@ -411,6 +411,7 @@ export function legendInput(t, index, r) {
         markerOpacity: r.markerOpacity ?? 1,
         markerLineColor: r.markerLineColor ?? '',
         markerLineWidth: r.markerLineWidth ?? 0,
+        markerSymbol: r.markerSymbol ?? 'circle',
         textSample: r.textSample ?? null,
         fill: r.fill ?? null,
         fillsToNext: !!r.fillsToNext,

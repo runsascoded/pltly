@@ -53,7 +53,7 @@ function inbox(v0, v1, passVal) {
 /** plotly: lib#fillText — per-point `hovertext`, else `text`; `0` counts. */
 function fillText(t, i) {
     const pick = (v) => {
-        const x = Array.isArray(v) ? v[i] : v;
+        const x = Array.isArray(v) ? (i === null ? undefined : v[i]) : v;
         return x || x === 0 ? String(x) : undefined;
     };
     return pick(t.hovertext) ?? pick(t.text);
@@ -97,18 +97,23 @@ function scatterHover(t, xa, ya, xval, yval, mode, pd) {
     const ypx = l2p(ya, yval);
     const n = t.x.length;
     // plotly: scatter/hover.ts — dx/dy with a "kink" so the marker interior always wins
-    const rad1 = max(3, t.mrc);
-    const kink = 1 - 1 / rad1;
-    const kinked = (raw) => raw < rad1 ? kink * raw / rad1 : raw - rad1 + kink;
+    // a point a stack added has no marker (plotly's inserted `di` has no `mrc`)
+    const mrc = (i) => t.stack && t.stack.i[i] === null ? 0 : t.mrc;
+    const kinked = (raw, i) => {
+        const rad1 = max(3, mrc(i));
+        const kink = 1 - 1 / rad1;
+        return raw < rad1 ? kink * raw / rad1 : raw - rad1 + kink;
+    };
     const dxRaw = (i) => abs(l2p(xa, t.x[i]) - xpx);
-    const dx = (i) => kinked(dxRaw(i));
-    const dy = (i) => kinked(abs(l2p(ya, t.y[i]) - ypx));
+    const dx = (i) => kinked(dxRaw(i), i);
+    const dy = (i) => kinked(abs(l2p(ya, t.y[i]) - ypx), i);
     const minRad = t.hasMarkers ? 3 : 0.5;
     const radC = max(minRad, t.mrc);
     const dxy = (i) => {
+        const rad = max(minRad, mrc(i));
         const ddx = l2p(xa, t.x[i]) - xpx;
         const ddy = l2p(ya, t.y[i]) - ypx;
-        return max(sqrt(ddx * ddx + ddy * ddy) - radC, 1 - minRad / radC);
+        return max(sqrt(ddx * ddx + ddy * ddy) - rad, 1 - minRad / rad);
     };
     const valid = (i) => t.x[i] !== undefined;
     let found;
@@ -127,10 +132,11 @@ function scatterHover(t, xa, ya, xval, yval, mode, pd) {
     const i = found.index;
     const xc = l2p(xa, t.x[i]);
     const yc = l2p(ya, t.y[i]);
-    const rad = t.mrc || 1;
+    const rad = mrc(i) || 1;
+    const di = t.stack ? t.stack.i[i] : i;
     return {
         trace: t,
-        index: i,
+        index: di,
         distance: found.distance,
         spikeDistance: dxy(i),
         x0: xc - rad,
@@ -138,9 +144,9 @@ function scatterHover(t, xa, ya, xval, yval, mode, pd) {
         y0: yc - rad,
         y1: yc + rad,
         xLabelVal: t.x[i],
-        yLabelVal: t.y[i],
+        yLabelVal: t.stack ? t.stack.s[i] : t.y[i],
         color: t.color,
-        text: fillText(t, i),
+        text: fillText(t, di),
     };
 }
 /**
@@ -485,7 +491,7 @@ export function eventPoint(p) {
         out.label = t.orientation === 'h' ? p.yVal : p.xVal;
         out.value = t.orientation === 'h' ? p.xVal : p.yVal;
     }
-    const arr = (v) => Array.isArray(v) ? v[p.index] : undefined;
+    const arr = (v) => Array.isArray(v) && p.index !== null ? v[p.index] : undefined;
     if (t.customdata) {
         const v = arr(t.customdata);
         if (v !== undefined)

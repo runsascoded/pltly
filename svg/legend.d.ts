@@ -1,6 +1,7 @@
 import type { MarginPush, PlotSize } from './margins.js';
 import { type PatternLayout, type PatternScene } from './pattern.js';
 import type { Layout, LegendLayout, Trace } from './schema.js';
+import type { MarkerSymbol } from './symbols.js';
 /** Text measurement: `width` of `text` (one line) in `font`. (`height` is informational; plotly
  *  sizes legend rows from the font size, not measured height.) Hover labels also need the font's
  *  `ascent`/`descent` (an SVG text box spans baseline − ascent to baseline + descent per line);
@@ -36,6 +37,7 @@ export interface LegendTraceInput {
     markerOpacity: number;
     markerLineColor: string;
     markerLineWidth: number;
+    markerSymbol: MarkerSymbol;
     /** A scatter with labels and nothing else: its first label's position and font (plotly's "Aa" sample). */
     /** The first point's `textposition` and `textfont`. */
     textSample: {
@@ -93,6 +95,7 @@ export interface LegendItemScene {
         x: number;
         y: number;
         r: number;
+        symbol: MarkerSymbol;
         color: string;
         opacity: number;
         lineColor: string;
@@ -244,6 +247,7 @@ export declare function legendInput(t: Trace, index: number, r: {
     markerOpacity?: number;
     markerLineColor?: string;
     markerLineWidth?: number;
+    markerSymbol?: MarkerSymbol;
     textSample?: LegendTraceInput['textSample'];
     fill?: string | null;
     fillsToNext?: boolean;

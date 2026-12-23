@@ -3,12 +3,25 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
 import { useEffect, useId, useRef, useState } from 'react';
 import { BarSwatch } from './PatternFill.js';
 import { TextAt, TextLines } from './TextLines.js';
+import { symbolPath } from './symbols.js';
 const { max, min } = Math;
 // plotly: components/legend/constants.ts
 const SCROLLBAR_COLOR = '#808BA4';
+/** A marker: a `<circle>`, or the symbol's path (`symbolPath`) at the point. */
+export function MarkerShape({ symbol, x, y, r, fill, opacity, stroke, strokeWidth, className }) {
+    const style = {
+        className,
+        fill,
+        opacity: opacity === 1 ? undefined : opacity,
+        stroke: strokeWidth ? stroke : undefined,
+        strokeWidth: strokeWidth || undefined,
+    };
+    const d = symbolPath(symbol, r);
+    return d === null ? _jsx("circle", { cx: x, cy: y, r: r, ...style }) : _jsx("path", { transform: `translate(${x},${y})`, d: d, ...style });
+}
 /** A legend item's symbol, drawn as plotly layers it: fill, line, bar, marker, "Aa" (also in the unified hover box). */
 export function SymbolShapes({ symbol: { fill, line, marker, bar, sample } }) {
-    return (_jsxs(_Fragment, { children: [fill && _jsx("rect", { className: "pltly-fill-swatch", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: fill.color }), line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined }), bar && _jsx(BarSwatch, { bar: bar }), marker && _jsx("circle", { cx: marker.x, cy: marker.y, r: marker.r, fill: marker.color, opacity: marker.opacity === 1 ? undefined : marker.opacity, stroke: marker.lineWidth ? marker.lineColor : undefined, strokeWidth: marker.lineWidth || undefined }), sample && _jsx(TextAt, { t: sample, className: "pltly-text-sample" })] }));
+    return (_jsxs(_Fragment, { children: [fill && _jsx("rect", { className: "pltly-fill-swatch", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: fill.color }), line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined }), bar && _jsx(BarSwatch, { bar: bar }), marker && _jsx(MarkerShape, { symbol: marker.symbol, x: marker.x, y: marker.y, r: marker.r, fill: marker.color, opacity: marker.opacity, stroke: marker.lineColor, strokeWidth: marker.lineWidth }), sample && _jsx(TextAt, { t: sample, className: "pltly-text-sample" })] }));
 }
 function LegendItem({ item, font, opts }) {
     const { text, hit } = item;

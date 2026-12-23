@@ -13,6 +13,8 @@ export * from './schema.js';
 export * from './scene.js';
 export * from './SvgPlot.js';
 export { figureOf, SVG_PLOT_CLASS, type Figure } from './figure.js';
+export { stackOpts, stackTraces, type GroupNorm, type StackGaps, type StackOpts, type Stacked } from './stack.js';
+export { MARKER_SYMBOLS, symbolPath, type MarkerSymbol } from './symbols.js';
 export { dragAxes, dragMode, ms2DateTime, panRange, relayoutUpdate, zoomBox, zoomRange, zoomRanges, MINDRAG, MINZOOM, type DoubleClick, type ZoomBox } from './pan.js';
 export type { RelayoutUpdate, ZoomDrag } from './usePan.js';
 export * from './legend.js';

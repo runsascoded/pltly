@@ -45,7 +45,7 @@ export interface HoverText {
 /** A per-point label (plotly `g.hovertext`). Coordinates relative to `(x, y)`. */
 export interface PointLabel {
     trace: number;
-    index: number;
+    index: number | null;
     /** Group translate (absolute): the label's data anchor. */
     x: number;
     y: number;

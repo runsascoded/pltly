@@ -1,3 +1,4 @@
+import { MARKER_SYMBOLS } from './symbols.js';
 import { spanStyle } from './text.js';
 export class UnsupportedFeatureError extends Error {
     constructor(attribute, detail) {
@@ -91,7 +92,7 @@ export const SCATTER_SPEC = {
     type: ['scatter'],
     mode: isScatterMode,
     line: { color: isString, width: isNonNegNumber, dash: DASHES, shape: ['linear', 'hv', 'vh', 'hvh', 'vhv'] },
-    marker: { color: isString, size: isNonNegNumber, opacity: isFraction, line: { color: isString, width: isNonNegNumber } },
+    marker: { color: isString, size: isNonNegNumber, opacity: isFraction, symbol: MARKER_SYMBOLS, line: { color: isString, width: isNonNegNumber } },
     connectgaps: [true, false],
     text: isHoverText,
     texttemplate: (v) => isString(v) && isPlainHoverText(v),
@@ -101,6 +102,10 @@ export const SCATTER_SPEC = {
     fill: ['none', 'tozeroy', 'tozerox', 'tonexty', 'tonextx', 'toself', 'tonext'],
     fillcolor: isString,
     hoveron: ['points', 'fills', 'points+fills', 'fills+points'],
+    stackgroup: isString,
+    groupnorm: ['', 'fraction', 'percent'],
+    stackgaps: ['infer zero', 'interpolate'],
+    orientation: ['v'],
 };
 export const BAR_SPEC = {
     ...TRACE_COMMON,
