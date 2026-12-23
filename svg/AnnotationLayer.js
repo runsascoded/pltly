@@ -4,13 +4,14 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * labels, and click / hover events for the ones with `captureevents`.
  */
 import { useState } from 'react';
+import { defined } from '../core/defined.js';
 import { ANNOTATION_DEFAULTS } from './annotations.js';
 import { TextAt } from './TextLines.js';
 export function AnnotationLayer({ annotations, inputs, handlers }) {
     const [hovered, setHovered] = useState(null);
     const emit = (handler, index, event) => {
         const annotation = inputs?.[index] ?? {};
-        handler?.({ index, annotation, fullAnnotation: { ...ANNOTATION_DEFAULTS, ...annotation }, event });
+        handler?.({ index, annotation, fullAnnotation: { ...ANNOTATION_DEFAULTS, ...defined(annotation) }, event });
     };
     const label = annotations.find(a => a.i === hovered)?.hover;
     return (_jsxs("g", { className: "pltly-annotations", children: [annotations.map(a => {

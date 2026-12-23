@@ -11,6 +11,7 @@
  * editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
  * (plotly centers it), and one with neither `text` nor a line is blank (plotly writes "new text").
  */
+import { defined } from '../core/defined.js';
 import { findExtremes } from './autorange.js';
 import { rotateBox } from './axisLabels.js';
 import { contrast, DEFAULT_LINE, opacity, rgbOf, toRgbString } from './color.js';
@@ -46,8 +47,8 @@ export function resolveAnnotations(annotations, opts) {
     return annotations.flatMap((input, i) => {
         if (input.visible === false)
             return [];
-        const a = { ...ANNOTATION_DEFAULTS, yref: dfltYRef, ...input, textangle: Number(input.textangle ?? ANNOTATION_DEFAULTS.textangle) };
-        const font = { ...layoutFont, ...a.font };
+        const a = { ...ANNOTATION_DEFAULTS, yref: dfltYRef, ...defined(input), textangle: Number(input.textangle ?? ANNOTATION_DEFAULTS.textangle) };
+        const font = { ...layoutFont, ...defined(a.font) };
         // plotly's default text with a line is a space (a small, blank box)
         const text = input.text ?? (a.showarrow ? ' ' : '');
         const box = text ? textBox(text, font, measure) : { width: 0, height: 0, ascent: 0, lines: [''] };
@@ -232,10 +233,7 @@ export function layoutAnnotations(annotations, opts) {
             const own = a.hoverlabel;
             const fill = own?.bgcolor ?? hoverlabel?.bgcolor ?? (opacity(a.bg) ? toRgbString({ ...rgbOf(a.bg), a: 1 }) : DEFAULT_LINE);
             const stroke = own?.bordercolor ?? hoverlabel?.bordercolor ?? contrast(fill);
-            const font = { ...hoverlabel?.font };
-            for (const [k, v] of Object.entries(own?.font ?? {}))
-                if (v !== undefined)
-                    Object.assign(font, { [k]: v });
+            const font = { ...defined(hoverlabel?.font), ...defined(own?.font) };
             const [left, top] = [x + bg.x, y + bg.y];
             const painted = rotateBox({ left, right: left + bg.width, top, bottom: top + bg.height }, rotate);
             hover = loneLabel({

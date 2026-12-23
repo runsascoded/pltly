@@ -1,16 +1,3 @@
-/**
- * `layout.annotations`: text boxes on the axes or in paper coordinates, optionally with a plain line
- * to the point they label.
- *
- * Source (tripwire rule): plotly `src/components/annotations/` — `defaults.ts`,
- * `common_defaults.ts`, `calc_autorange.ts#calcAxisExpansion`, `draw.ts#drawRaw`
- * (`drawGraphicalElements`, `drawArrow`), `draw_arrow_head.ts` (`standoff`).
- *
- * Not covered (callers reject them): arrowheads (`arrowhead` other than 0, unless the arrow is transparent), `arrowside` /
- * `startstandoff`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, links,
- * editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
- * (plotly centers it), and one with neither `text` nor a line is blank (plotly writes "new text").
- */
 import { type AxisKind, type Extremes } from './autorange.js';
 import { type LabelRotation } from './axisLabels.js';
 import { type LoneLabel } from './hoverLabels.js';
