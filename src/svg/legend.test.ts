@@ -219,6 +219,15 @@ describe('layoutScene legend', () => {
       // centered at 0.5: the whole width too
       expect(legendRows({ ...bottom, rows: 'fill', x: 0.5, xanchor: 'center' }).width).toEqual(500)
     })
+
+    it("with `xref: 'container'` and `yref: 'paper'`, the full-width rows reserve the right side, as plotly; the plot keeps 64px", () => {
+      // crashes' YTD and by-month charts: rows on the figure's width, below the plot by a paper y. plotly reserves
+      // `x`'s side (`expandMargin`), here the whole width, which left the plot 0px wide and its x range NaN
+      const legend = { orientation: 'h', rows: 'fill', xref: 'container', x: 0.5, xanchor: 'center', y: -0.08, yanchor: 'top' } as const
+      const names = Array.from({ length: 25 }, (_, i) => `'${String(i).padStart(2, '0')}`)
+      const plot = (x: Trace['x']) => scene(names.map(n => line(n, { x })), { margin: { l: 0, r: 5, t: 0, b: 80 }, showlegend: true, legend }).plot
+      expect([plot(['2026-01-01', '2026-02-01']).width, plot(['Jan', 'Feb'] as Trace['x']).width]).toEqual([64, 64])
+    })
   })
 
   describe('custom items (`legendItemSize`)', () => {

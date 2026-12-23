@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { autoMargins, baseSize, didMarginChange } from './margins'
 
+const { round } = Math
+
 describe('autoMargins (plotly autoMargin + doAutoMargin)', () => {
   const margin = { l: 60, r: 10, t: 40, b: 110 }
   const size = { width: 900, height: 540 }
@@ -17,6 +19,18 @@ describe('autoMargins (plotly autoMargin + doAutoMargin)', () => {
     const legend = { x: 0.5, y: -0.25, l: 0, r: 0, t: 0, b: 60 }
     expect(autoMargins(margin, size, [legend])).toEqual({ l: 60, r: 10, t: 40, b: 156, w: 830, h: 344 })
     expect(autoMargins(margin, size, [legend, { x: 0, y: 0, l: 0, r: 0, t: 0, b: 150 }])).toEqual({ l: 60, r: 10, t: 40, b: 160, w: 830, h: 340 })
+  })
+
+  it("reserved margins (container-referenced legends) leave the plot `minreducedwidth` / `minreducedheight` (pltly's guard)", () => {
+    // a full-width legend reserving the right side (`xref: 'container'`, `yref: 'paper'`): less the requested
+    // margin's slack, 900 − 10 = 890, and plotly would leave w = 900 − 60 − 900 < 0. Pushes and requested margins
+    // keep their px; reserved margins shrink to what's left of the 900 − 64 = 836px of margin room: 836 − 70 = 766
+    expect(autoMargins(margin, size, [], [{ r: 900 }])).toEqual({ l: 60, r: 776, t: 40, b: 110, w: 64, h: 390 })
+    // both sides, in proportion: 300 − 60 = 240 and 600 − 10 = 590, scaled by 766 / 830
+    const both = autoMargins(margin, size, [], [{ l: 300 }, { r: 600 }])
+    expect([both.l, both.r, round(both.w * 1e9) / 1e9]).toEqual([60 + 240 * 766 / 830, 10 + 590 * 766 / 830, 64])
+    // under the limit: plotly's, untouched
+    expect(autoMargins(margin, size, [], [{ b: 100 }])).toEqual({ l: 60, r: 10, t: 40, b: 110, w: 830, h: 390 })
   })
 
   it('base size is the requested margins, rounded; changes within 1px don\'t count', () => {
