@@ -710,7 +710,13 @@ For path's `BridgeTunnel`, whose average line follows the active legend item. `S
 
 For path's `HourlyPlot` and `StationPage`, whose legends reorder by drag. `<SvgBackend>` uses the plotly backend's `useLegendDragReorder`, which now takes the legend's selectors (`PLOTLY_LEGEND`, `SVG_LEGEND`). It re-attaches after each scene renders, and swallows the click that ends a drag.
 
-- **Tests**: [`legend-drag-click.spec.ts`] runs on both backends (`demo/index.html`'s `drag-reorder` and `drag-reorder-svg`): click pins; drag reorders without pinning; a drag that ends on its own item does neither; no text selection; touch tap, sideways swipe, and vertical swipe (scrolls the page).
+- **Touch** (both backends): an item drags only after a long-press (`LEGEND_LONG_PRESS_MS`, 400 ms, within 10 px). A swipe before that is the browser's, so it scrolls the page, in any direction and on any legend. Before, the first `touchmove` decided: a swipe along the legend reordered, and one across it scrolled. Legends that weren't one row counted as columns, so on phones a vertical swipe from a wrapped horizontal legend (path's rides chart) or a vertical one never scrolled the page.
+- **Drops** follow the legend's shape: by x in one row, by y in one column, and in reading order (row, then x) when it wraps. Before, a wrapped legend dropped by y alone, so an item dragged within a row stayed put.
+- **Tests**: [`legend-drag-click.spec.ts`] runs on both backends (`demo/index.html`'s `drag-reorder` and `drag-reorder-svg`, plus `drag-reorder-v[-svg]` with a vertical legend and `drag-reorder-wrap[-svg]` with one in two rows):
+  - Click pins; a drag reorders without pinning; a drag that ends on its own item does neither; no text selection.
+  - A wrapped legend drops in reading order.
+  - Touch: a tap pins; a quick swipe along the legend does nothing; a long-press then a swipe reorders; a vertical swipe scrolls the page from row, column and wrapped legends.
+  - Stock and fork; the new tests fail on the old hook.
 
 ## Drag-pan
 

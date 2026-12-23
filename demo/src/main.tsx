@@ -18,13 +18,16 @@ function PlotCard({ id, title, desc, children }: { id: string; title: string; de
 
 // `onTraceReorder` fixture: dragging a legend item reorders the traces (and so
 // the legend); reported orders are logged for `e2e/legend-drag-click.spec.ts`.
-function DragReorderPlot({ id, svg = false }: { id: string, svg?: boolean }) {
+/** Wide enough for two legend items in a row, not three. */
+const WRAP_WIDTH = 190
+
+function DragReorderPlot({ id, svg = false, legend, width }: { id: string, svg?: boolean, legend?: object, width?: number }) {
   const [order, setOrder] = useState(lineData.map(t => t.name as string))
-  return (
+  const plot = (
     <Plot
       backend={svg ? SvgBackend : 'plotly'}
       data={order.map(name => lineData.find(t => t.name === name))}
-      layout={baseLayout}
+      layout={legend ? { ...baseLayout, legend: { ...baseLayout.legend, ...legend } } : baseLayout}
       onTraceReorder={next => {
         const w = window as any
         w.reorders = { ...w.reorders, [id]: [...(w.reorders?.[id] ?? []), next] }
@@ -32,6 +35,7 @@ function DragReorderPlot({ id, svg = false }: { id: string, svg?: boolean }) {
       }}
     />
   )
+  return width ? <div style={{ width }}>{plot}</div> : plot
 }
 
 function App() {
@@ -202,6 +206,28 @@ function App() {
       >
         <DragReorderPlot id="drag-reorder-svg" svg />
       </PlotCard>
+
+      {([['', 'plotly'], ['-svg', 'SVG']] as const).map(([suffix, name]) => (
+        <PlotCard
+          key={`v${suffix}`}
+          id={`drag-reorder-v${suffix}`}
+          title={`Drag-reorderable vertical legend, ${name} backend`}
+          desc="On touch, a swipe from an item scrolls the page; a long-press first drags it."
+        >
+          <DragReorderPlot id={`drag-reorder-v${suffix}`} svg={suffix === '-svg'} legend={{ orientation: 'v', y: 1 }} />
+        </PlotCard>
+      ))}
+
+      {([['', 'plotly'], ['-svg', 'SVG']] as const).map(([suffix, name]) => (
+        <PlotCard
+          key={`wrap${suffix}`}
+          id={`drag-reorder-wrap${suffix}`}
+          title={`Drag-reorderable legend in two rows, ${name} backend`}
+          desc="Too narrow for one row, so C wraps: a drop lands in reading order (row, then x)."
+        >
+          <DragReorderPlot id={`drag-reorder-wrap${suffix}`} svg={suffix === '-svg'} width={WRAP_WIDTH} />
+        </PlotCard>
+      ))}
     </PlotlyProvider>
   )
 }

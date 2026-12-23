@@ -5,9 +5,18 @@ export interface LegendSelectors { item: string, text: string }
 export const PLOTLY_LEGEND: LegendSelectors = { item: '.legend .traces', text: '.legendtext' }
 export const SVG_LEGEND: LegendSelectors = { item: '.pltly-legend-item', text: 'text' }
 
+/** How long a touch must hold still on a legend item before it drags (ms); moving sooner scrolls the page. */
+export const LEGEND_LONG_PRESS_MS = 400
+/** How far a touch may move (px) while held, and still become a drag. */
+const LONG_PRESS_SLOP = 10
+
 /**
  * Make legend items drag-reorderable via pointer events.
  * After each render, call `handlers.onUpdate()` to re-attach listeners.
+ *
+ * The mouse (or pen) drags as soon as it moves. A touch drags only after holding still for
+ * `LEGEND_LONG_PRESS_MS`: a swipe that starts on the legend scrolls the page, in any direction and
+ * whatever the legend's shape.
  *
  * The hook reads trace names from the items' text (`selectors`, plotly's legend by default) and
  * reports the new order via `onReorder` when a drag completes.
@@ -49,9 +58,15 @@ export function useLegendDragReorder(
     const legendTraces = Array.from(container.querySelectorAll(selectors.item))
     if (legendTraces.length === 0) return
 
-    // Detect orientation: horizontal if all items share the same Y
+    // One row (by x), one column (by y), or rows that wrap (in reading order: by row, then x)
     const rects = legendTraces.map(el => el.getBoundingClientRect())
-    const isHorizontal = rects.length > 1 && rects.every(r => Math.abs(r.top - rects[0].top) < 5)
+    const oneRow = rects.length > 1 && rects.every(r => Math.abs(r.top - rects[0].top) < 5)
+    const oneColumn = !oneRow && rects.every(r => Math.abs(r.left - rects[0].left) < 5)
+    /** Whether a pointer at `(x, y)` drops before the item at `r`. */
+    const before = (r: DOMRect, x: number, y: number) =>
+      oneColumn ? y < r.top + r.height / 2
+        : oneRow ? x < r.left + r.width / 2
+          : y < r.top || (y < r.bottom && x < r.left + r.width / 2)
 
     // Inject grab cursor style (once)
     if (!styleEl.current) {
@@ -74,12 +89,17 @@ export function useLegendDragReorder(
 
     for (let i = 0; i < legendTraces.length; i++) {
       const traceEl = legendTraces[i] as SVGGElement
+      /** A touch held long enough to drag this item. */
+      let touchArmed = false
 
       // Must not `preventDefault()`: canceling `pointerdown` suppresses the
       // `mousedown`/`mouseup` that Plotly's legend toggles listen for, so
       // clicks would do nothing.
       const onPointerDown = (startEvent: PointerEvent) => {
         if (startEvent.button !== 0) return
+        const touch = startEvent.pointerType === 'touch'
+        touchArmed = false
+        let pressTimer: ReturnType<typeof setTimeout> | undefined
         let hasMoved = false
         let currentOrder = [...legendNames]
         const dragIdx = i
@@ -114,14 +134,19 @@ export function useLegendDragReorder(
           // Dim original
           traceEl.style.opacity = '0.3'
 
-          const [width, height] = isHorizontal ? ['2px', `${rects[0].height}px`] : [`${rects[0].width}px`, '2px']
+          const [width, height] = oneColumn ? [`${rects[0].width}px`, '2px'] : ['2px', `${rects[0].height}px`]
           indicator.style.cssText = `position:fixed;width:${width};height:${height};background:#888;pointer-events:none;z-index:10000;`
           document.body.appendChild(indicator)
         }
 
         const onPointerMove = (e: PointerEvent) => {
-          const pos = isHorizontal ? e.clientX : e.clientY
-          if (!hasMoved && Math.hypot(e.clientX - startEvent.clientX, e.clientY - startEvent.clientY) > 5) startDrag()
+          const dist = Math.hypot(e.clientX - startEvent.clientX, e.clientY - startEvent.clientY)
+          if (touch && !hasMoved) {
+            // moved before the long-press: the browser scrolls (and sends `pointercancel`)
+            if (dist > LONG_PRESS_SLOP) stop()
+            return
+          }
+          if (!hasMoved && dist > 5) startDrag()
           if (!hasMoved) return
 
           // Position ghost
@@ -131,9 +156,7 @@ export function useLegendDragReorder(
           // Find insertion index from midpoints
           let insertIdx = legendTraces.length
           for (let j = 0; j < legendTraces.length; j++) {
-            const r = legendTraces[j].getBoundingClientRect()
-            const mid = isHorizontal ? r.left + r.width / 2 : r.top + r.height / 2
-            if (pos < mid) {
+            if (before(legendTraces[j].getBoundingClientRect(), e.clientX, e.clientY)) {
               insertIdx = j
               break
             }
@@ -142,21 +165,21 @@ export function useLegendDragReorder(
           // Position indicator
           if (insertIdx < legendTraces.length) {
             const r = legendTraces[insertIdx].getBoundingClientRect()
-            if (isHorizontal) {
-              indicator.style.left = `${r.left - 1}px`
-              indicator.style.top = `${r.top}px`
-            } else {
+            if (oneColumn) {
               indicator.style.left = `${r.left}px`
               indicator.style.top = `${r.top - 1}px`
+            } else {
+              indicator.style.left = `${r.left - 1}px`
+              indicator.style.top = `${r.top}px`
             }
           } else {
             const r = legendTraces[legendTraces.length - 1].getBoundingClientRect()
-            if (isHorizontal) {
-              indicator.style.left = `${r.right - 1}px`
-              indicator.style.top = `${r.top}px`
-            } else {
+            if (oneColumn) {
               indicator.style.left = `${r.left}px`
               indicator.style.top = `${r.bottom - 1}px`
+            } else {
+              indicator.style.left = `${r.right - 1}px`
+              indicator.style.top = `${r.top}px`
             }
           }
 
@@ -170,10 +193,15 @@ export function useLegendDragReorder(
 
         // `pointercancel` (the browser took the touch over, e.g. to scroll)
         // ends the gesture without reordering; no `pointerup` follows it.
-        const onPointerEnd = (e: PointerEvent) => {
+        const stop = () => {
+          clearTimeout(pressTimer)
+          touchArmed = false
           document.removeEventListener('pointermove', onPointerMove)
           document.removeEventListener('pointerup', onPointerEnd)
           document.removeEventListener('pointercancel', onPointerEnd)
+        }
+        const onPointerEnd = (e: PointerEvent) => {
+          stop()
           if (!hasMoved) return
 
           ghost.remove()
@@ -199,28 +227,23 @@ export function useLegendDragReorder(
         document.addEventListener('pointermove', onPointerMove)
         document.addEventListener('pointerup', onPointerEnd)
         document.addEventListener('pointercancel', onPointerEnd)
+        // a held touch starts the drag where it is (the item dims, the ghost appears under the finger)
+        if (touch) {
+          pressTimer = setTimeout(() => {
+            touchArmed = true
+            startDrag()
+            onPointerMove(startEvent)
+          }, LEGEND_LONG_PRESS_MS)
+        }
       }
 
       traceEl.addEventListener('pointerdown', onPointerDown, { signal })
 
-      // Touch: a swipe along the legend reorders, one across it scrolls the
-      // page. The first `touchmove` decides; leaving it uncanceled lets the
-      // browser scroll (and send `pointercancel`). `touch-action` can't do
-      // this: Chrome ignores it on elements inside an `<svg>`.
-      let touchStart: Touch | null = null
-      let claimed: boolean | null = null
-      traceEl.addEventListener('touchstart', e => {
-        touchStart = e.touches.length === 1 ? e.touches[0] : null
-        claimed = null
-      }, { signal, passive: true })
+      // Touch: once the long-press has started a drag, its moves are ours; until then, uncanceled,
+      // they scroll the page (and the browser sends `pointercancel`). `touch-action` can't do this:
+      // Chrome ignores it on elements inside an `<svg>`.
       traceEl.addEventListener('touchmove', e => {
-        if (!touchStart) return
-        if (claimed === null) {
-          const dx = Math.abs(e.touches[0].clientX - touchStart.clientX)
-          const dy = Math.abs(e.touches[0].clientY - touchStart.clientY)
-          claimed = isHorizontal ? dx > dy : dy > dx
-        }
-        if (claimed && e.cancelable) e.preventDefault()
+        if (touchArmed && e.cancelable) e.preventDefault()
       }, { signal, passive: false })
     }
   }, [plotRef, traceNames, onReorder, cleanup, selectors])
