@@ -77,8 +77,12 @@ export const BAR_SPEC = {
     orientation: ['v', 'h'],
     width: isNumOrNumArray,
     offset: isNumOrNumArray,
+    base: (v) => isScalar(v) || isDataArray(v),
+    offsetgroup: isString,
+    alignmentgroup: isString,
     marker: {
         color: isStringOrStringArray,
+        opacity: oneOrEach(v => v === null || isFraction(v)),
         line: { color: isString, width: isNonNegNumber },
         pattern: {
             shape: oneOrEach(v => ['', '/', '\\', 'x', '-', '|', '+', '.'].includes(v)),
@@ -100,6 +104,7 @@ export const BAR_SPEC = {
     cliponaxis: [true, false],
 };
 const AXIS_SPEC = {
+    visible: [true, false],
     type: ['linear', 'date', 'category'],
     categoryorder: ['trace'],
     tickangle: (v) => v === 'auto' || isAngle(v),

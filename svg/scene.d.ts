@@ -135,6 +135,8 @@ export interface BarRect {
     fill: string;
     /** `marker.pattern`, in place of `fill`. */
     pattern: PatternScene | null;
+    /** `marker.opacity` (plotly applies it to the bar, outline and pattern too). */
+    opacity: number;
 }
 export interface BarMark {
     kind: 'bar';

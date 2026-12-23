@@ -89,8 +89,18 @@ export interface BarTrace extends TraceBase {
     /** Bar width in position-axis data units (ms on date axes). */
     width?: number | number[];
     offset?: number | number[];
+    /** Where the bars start, on the value axis (ignored on category axes, as in plotly; not on date axes). A trace
+     *  with a `base` isn't stacked. */
+    base?: Datum | Datum[];
+    /** Bars of traces in one offset group share a slot at each position, which `group` mode places side by
+     *  side; in other modes, traces without one share a slot too. */
+    offsetgroup?: string;
+    /** Offset groups are counted, and slots sized, within an alignment group. */
+    alignmentgroup?: string;
+    /** `opacity`: per bar, or for all (the legend symbol stays opaque, as in plotly). */
     marker?: {
         color?: string | string[];
+        opacity?: number | (number | null)[];
         line?: {
             color?: string;
             width?: number;
@@ -124,6 +134,8 @@ export type YAxisId = Exclude<AxisId, 'x'>;
 /** The y axis a trace is on. */
 export declare const yAxisIdOf: (t: Trace) => YAxisId;
 export interface AxisLayout {
+    /** `false`: no ticks, labels, lines or title, and no margin for them; the range (and panning) stay. */
+    visible?: boolean;
     /** Autotyped when absent (plotly `axis_autotype`: mostly-date → date, mostly-text → category). */
     type?: 'linear' | 'date' | 'category';
     /** Category order: first-seen over the traces (`'trace'`, plotly's default) only. */

@@ -94,7 +94,8 @@ class Sieve {
 const isNum = (v) => typeof v === 'number' && isFinite(v);
 /**
  * Cross-trace bar calc for the (visible) bar traces of one orientation on one pair of axes.
- * plotly: cross_trace_calc.ts#setGroupPositions (no `base`, so `initBase` sets `b = 0` everywhere).
+ * plotly: cross_trace_calc.ts#setGroupPositions. `group` mode leaves traces with an `offset` out of the
+ * group, `stack` / `relative` those with a `base` out of the stack: they're laid out as in `overlay`.
  *
  * `posForcing` is the position axis's forced-min-dtick state, updated in place.
  */
@@ -104,38 +105,61 @@ export function barCrossTraceCalc(inputs, opts, posKind, sizeKind, posForcing) {
     const traces = inputs.map(input => {
         const n = min(input.pos.length, input.size.length);
         const cd = [];
-        for (let i = 0; i < n; i++)
-            cd.push({ i, p: input.pos[i], s: input.size[i], b: 0, hasB: false, w: 0, outmost: true });
+        // plotly: #initBase
+        for (let i = 0; i < n; i++) {
+            const b = input.base?.[i];
+            cd.push({ i, p: input.pos[i], s: input.size[i], b: b ?? 0, hasB: b !== undefined, w: 0, outmost: true });
+        }
         return { input, cd, t: { barwidth: 0, poffset: 0, offsetindex: 0, bardelta: 0, bargroupwidth: 0 } };
     });
-    switch (opts.mode) {
-        case 'overlay':
-            for (const tr of traces) {
-                const sieve = new Sieve([tr], { sepNegVal: false, overlapNoMerge: true, posKind });
-                setOffsetAndWidth(sieve, opts, posKind, posForcing);
-                setBaseAndTop(sieve, sizeKind);
-            }
-            break;
-        case 'group': {
-            const sieve = new Sieve(traces, { sepNegVal: false, overlapNoMerge: !opts.total, posKind });
+    // plotly: #setGroupPositionsInOverlayMode (also for the traces left out of a group or stack; plotly
+    // has no `barnorm` in `overlay` mode)
+    const overlay = (trs) => {
+        const total = opts.mode === 'overlay' ? undefined : opts.total;
+        for (const tr of trs) {
+            const sieve = new Sieve([tr], { sepNegVal: false, overlapNoMerge: !total, posKind });
             setOffsetAndWidth(sieve, opts, posKind, posForcing);
-            unhideBarsWithinTrace(sieve, posKind);
-            if (opts.total) {
+            if (total) {
                 sieveBars(sieve);
-                normalizeBars(sieve, opts.total, opts.mode, sizeKind);
+                normalizeBars(sieve, total, opts.mode, sizeKind);
             }
             else {
                 setBaseAndTop(sieve, sizeKind);
             }
+        }
+    };
+    switch (opts.mode) {
+        case 'overlay':
+            overlay(traces);
+            break;
+        case 'group': {
+            const included = traces.filter(tr => tr.input.offset === undefined);
+            if (included.length) {
+                const sieve = new Sieve(included, { sepNegVal: false, overlapNoMerge: !opts.total, posKind });
+                setOffsetAndWidth(sieve, opts, posKind, posForcing);
+                unhideBarsWithinTrace(sieve, posKind);
+                if (opts.total) {
+                    sieveBars(sieve);
+                    normalizeBars(sieve, opts.total, opts.mode, sizeKind);
+                }
+                else {
+                    setBaseAndTop(sieve, sizeKind);
+                }
+            }
+            overlay(traces.filter(tr => tr.input.offset !== undefined));
             break;
         }
         case 'stack':
         case 'relative': {
-            const sieve = new Sieve(traces, { sepNegVal: opts.mode === 'relative', overlapNoMerge: false, posKind });
-            setOffsetAndWidth(sieve, opts, posKind, posForcing);
-            stackBars(sieve, sizeKind);
-            if (opts.total)
-                normalizeBars(sieve, opts.total, opts.mode, sizeKind);
+            const included = traces.filter(tr => tr.input.base === undefined);
+            if (included.length) {
+                const sieve = new Sieve(included, { sepNegVal: opts.mode === 'relative', overlapNoMerge: false, posKind });
+                setOffsetAndWidth(sieve, opts, posKind, posForcing);
+                stackBars(sieve, sizeKind);
+                if (opts.total)
+                    normalizeBars(sieve, opts.total, opts.mode, sizeKind);
+            }
+            overlay(traces.filter(tr => tr.input.base !== undefined));
             break;
         }
     }
@@ -150,9 +174,9 @@ export function barCrossTraceCalc(inputs, opts, posKind, sizeKind, posForcing) {
     });
 }
 /**
- * plotly: cross_trace_calc.ts#setOffsetAndWidth. Group mode without offsetgroups splits the group
- * width among traces when positions overlap; every other mode puts all traces in one offset group
- * (the fork's `grouping_defaults` assigns them all to offsetgroup `''`), i.e. full group width.
+ * plotly: cross_trace_calc.ts#setOffsetAndWidth. With offset groups, each takes an equal share of the
+ * group width; without (`group` mode, no `offsetgroup` set), traces split it when positions overlap.
+ * In other modes, the fork's `grouping_defaults` puts traces without an `offsetgroup` in group `''`.
  */
 function setOffsetAndWidth(sieve, opts, posKind, posForcing) {
     const traces = sieve.traces;
@@ -161,14 +185,16 @@ function setOffsetAndWidth(sieve, opts, posKind, posForcing) {
     // no overlapping positions → full width even in group mode
     const overlap = sieve.positions.length !== sieve.distinctPositions.length;
     const barGroupWidth = minDiff * (1 - opts.gap);
-    const grouped = opts.mode === 'group';
     traces.forEach((tr, i) => {
-        const barWidthPlusGap = grouped && overlap ? barGroupWidth / nTraces : barGroupWidth;
+        const nOffsetGroups = tr.input.offsetGroups ?? (opts.mode === 'group' ? 0 : 1);
+        const offsetIndex = tr.input.offsetIndex ?? 0;
+        const barWidthPlusGap = nOffsetGroups ? barGroupWidth / nOffsetGroups : overlap ? barGroupWidth / nTraces : barGroupWidth;
         const barWidth = barWidthPlusGap * (1 - (opts.groupgap || 0));
-        const offsetFromCenter = grouped && overlap
-            ? ((2 * i + 1 - nTraces) * barWidthPlusGap - barWidth) / 2
-            : -barWidth / 2;
+        const offsetFromCenter = nOffsetGroups
+            ? ((2 * offsetIndex + 1 - nOffsetGroups) * barWidthPlusGap - barWidth) / 2
+            : overlap ? ((2 * i + 1 - nTraces) * barWidthPlusGap - barWidth) / 2 : -barWidth / 2;
         tr.t.barwidth = barWidth;
+        tr.t.offsetindex = offsetIndex;
         tr.t.poffset = offsetFromCenter;
         tr.t.bargroupwidth = barGroupWidth;
         tr.t.bardelta = minDiff;
@@ -252,6 +278,8 @@ function setBaseAndTop(sieve, sizeKind) {
         let tozero = false;
         for (const bar of tr.cd) {
             pts.push(isNum(bar.s) ? bar.b + bar.s : undefined);
+            if (bar.hasB)
+                pts.push(bar.b);
             if (!bar.hasB || !bar.b)
                 tozero = true;
         }
@@ -307,6 +335,10 @@ function normalizeBars(sieve, total, mode, sizeKind) {
             const top = bar.b + bar.s;
             pts.push(top);
             padded || (padded = isNum(top) && (top < -tiny || top > most + tiny));
+            if (bar.hasB) {
+                pts.push(bar.b);
+                padded || (padded = bar.b < -tiny || bar.b > most + tiny);
+            }
             if (!bar.hasB || !bar.b)
                 tozero = true;
         }
@@ -319,6 +351,8 @@ function normalizeBars(sieve, total, mode, sizeKind) {
  */
 function unhideBarsWithinTrace(sieve, posKind) {
     for (const tr of sieve.traces) {
+        if (tr.input.base !== undefined)
+            continue;
         const inTraceSieve = new Sieve([tr], { sepNegVal: true, overlapNoMerge: true, posKind });
         for (const bar of tr.cd) {
             if (bar.p === undefined)

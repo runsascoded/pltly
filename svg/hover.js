@@ -248,14 +248,16 @@ function barHover(t, xa, ya, xval, yval, mode, pd, finiteRange) {
     const pos1 = l2p(pa, isClosest ? maxPos(di) : extent[1]);
     const spikeDistance = (thisBarSizeFn(di) + thisBarPositionFn(di)) / 2;
     const posSpike = l2p(pa, di.p);
+    // plotly: bar/hover.ts — `trace.base ? di.b + di.s : di.s`
+    const value = t.hasBase ? di.b + di.s : di.s;
     return {
         trace: t,
         index: di.i,
         distance: found.distance,
         spikeDistance,
         ...(isH
-            ? { x0: sizePx, x1: sizePx, y0: pos0, y1: pos1, xLabelVal: di.s, yLabelVal: di.p, ySpike: posSpike }
-            : { x0: pos0, x1: pos1, y0: sizePx, y1: sizePx, xLabelVal: di.p, yLabelVal: di.s, xSpike: posSpike }),
+            ? { x0: sizePx, x1: sizePx, y0: pos0, y1: pos1, xLabelVal: value, yLabelVal: di.p, ySpike: posSpike }
+            : { x0: pos0, x1: pos1, y0: sizePx, y1: sizePx, xLabelVal: di.p, yLabelVal: value, xSpike: posSpike }),
         color: barTraceColor(t),
         text: fillText(t, di.i),
     };

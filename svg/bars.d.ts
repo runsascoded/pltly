@@ -23,6 +23,14 @@ export interface BarInput {
     width?: number | number[];
     /** Data-unit offset of the bar's start from its position (plotly `trace.offset`). */
     offset?: number | number[];
+    /** Where each bar starts on the size axis (plotly `trace.base`, linear); `undefined` where not given or
+     *  not a value, which starts at zero. Given at all, the trace isn't stacked. */
+    base?: (number | undefined)[];
+    /** The trace's slot among the offset groups of its alignment group (plotly `_offsetIndex`), and how many
+     *  there are (`offsetGroups`; `0`, in `group` mode, when no trace sets an `offsetgroup`). Default: one
+     *  group, except in `group` mode. */
+    offsetIndex?: number;
+    offsetGroups?: number;
 }
 export interface BarLayoutOpts {
     mode: BarMode;
@@ -72,7 +80,8 @@ export interface TickForcing {
 export declare function minDtick(ax: TickForcing, newDiff: number, newFirst: number, allow: boolean): void;
 /**
  * Cross-trace bar calc for the (visible) bar traces of one orientation on one pair of axes.
- * plotly: cross_trace_calc.ts#setGroupPositions (no `base`, so `initBase` sets `b = 0` everywhere).
+ * plotly: cross_trace_calc.ts#setGroupPositions. `group` mode leaves traces with an `offset` out of the
+ * group, `stack` / `relative` those with a `base` out of the stack: they're laid out as in `overlay`.
  *
  * `posForcing` is the position axis's forced-min-dtick state, updated in place.
  */

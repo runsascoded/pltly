@@ -128,6 +128,8 @@ export interface HoverBarTrace extends HoverTraceBase {
     color: string | string[];
     lineColor: string;
     lineWidth: number;
+    /** The trace sets a `base`: its hover value is where a bar ends, not its size. */
+    hasBase: boolean;
 }
 export type HoverTrace = HoverScatterTrace | HoverBarTrace;
 export interface HoverModel {
