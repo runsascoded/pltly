@@ -201,6 +201,10 @@ export interface ResolvedLegend {
     scrollstart: 'start' | 'end';
     entrywidth: number | undefined;
     entrywidthmode: 'pixels' | 'fraction';
+    /** The symbols' slot (plotly's, at least 30; pltly's, down to `MIN_LEGEND_ITEM_WIDTH`). */
+    itemwidth: number;
+    /** pltly's: px from each entry's drawn symbol to its text; `undefined`: plotly's text position. */
+    itemtextgap: number | undefined;
     tracegroupgap: number;
     /** Entries in draw order, grouped (plotly `legendData`). */
     groups: LegendTraceInput[][];
@@ -243,7 +247,7 @@ export declare function layoutLegend(L: ResolvedLegend, gs: PlotSize, size: {
     width: number;
     height: number;
 }, autoexpand: boolean, measure: MeasureText): LegendLayoutResult;
-export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'>;
+export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string, iw?: number): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'>;
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
 export declare function legendInput(t: Trace, index: number, r: {
     kind: 'scatter' | 'bar';

@@ -302,6 +302,13 @@ export interface LegendLayout {
     tracegroupgap?: number;
     entrywidth?: number;
     entrywidthmode?: 'pixels' | 'fraction';
+    /** The symbols' slot, in px: lines and fills span it, marker and bar squares are centered in it. Default 30, as
+     *  in plotly, whose minimum is 30; pltly's goes down to 8 (squares and markers then shrink to fit). */
+    itemwidth?: number;
+    /** pltly's (plotly ignores it): px from each entry's symbol to its text, measured from the symbol as drawn (a
+     *  line's end, a square's edge). In a vertical or grouped legend, the texts line up at the farthest of them.
+     *  Default: plotly's text position, 10px past the slot. */
+    itemtextgap?: number;
     font?: {
         size?: number;
         color?: string;
@@ -522,6 +529,8 @@ interface SpecNode {
 }
 export declare const SCATTER_SPEC: SpecNode;
 export declare const BAR_SPEC: SpecNode;
+/** pltly's floor for `legend.itemwidth` (plotly's is 30). */
+export declare const MIN_LEGEND_ITEM_WIDTH = 8;
 export declare const LAYOUT_SPEC: SpecNode;
 export type Report = (attribute: string, detail?: string) => void;
 /** The y axes something is on (plotly draws no others). A hidden trace counts. */

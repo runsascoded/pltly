@@ -216,7 +216,9 @@ const TITLE_SPEC = {
     pad: { t: isNumber, r: isNumber, b: isNumber, l: isNumber },
     automargin: [false],
 };
-/** Paper-referenced legends only (`xref`/`yref: 'container'` and titles, `itemwidth`, `itemgap`,
+/** pltly's floor for `legend.itemwidth` (plotly's is 30). */
+export const MIN_LEGEND_ITEM_WIDTH = 8;
+/** Paper-referenced legends only (`xref`/`yref: 'container'` and titles, `itemgap`,
  *  `valign`, `indentation`, `itemsizing` are not modeled). Click behavior attrs are
  *  ignored: legend clicks are pltly's (hover/pin/solo), not plotly's toggle. */
 const LEGEND_SPEC = {
@@ -231,6 +233,8 @@ const LEGEND_SPEC = {
     tracegroupgap: isNonNegNumber,
     entrywidth: isNonNegNumber,
     entrywidthmode: ['pixels', 'fraction'],
+    itemwidth: (v) => isNumber(v) && v >= MIN_LEGEND_ITEM_WIDTH,
+    itemtextgap: isNonNegNumber,
     font: isFont,
     bgcolor: isString,
     bordercolor: isString,
