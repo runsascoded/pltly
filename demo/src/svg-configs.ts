@@ -1204,6 +1204,94 @@ function fillConfigs(): SvgConfig[] {
   ]
 }
 
+/** hbt's HistoryChart: people entering the Hub by mode, from irregular survey years to yearly ones. */
+export function hubHistory(groupnorm: '' | 'percent'): { data: Trace[], layout: Layout } {
+  const years = [1956, 1960, 1963, 1968, 1971, 1975, 1977, 1980, 1982, 1984, 1986, 1988, 1990, ...range(16, i => 1992 + i)]
+  const modes: [string, string, number, number][] = [
+    ['Subway', '#1f77b4', 9, 1_900_000],
+    ['Auto', '#ff7f0e', 13, 700_000],
+    ['Bus', '#2ca02c', 17, 300_000],
+    ['Rail', '#d62728', 21, 250_000],
+  ]
+  const series = modes.map(([name, color, seed, start]) => ({
+    name, color,
+    y: walk(years.length, seed, start / 8, start).map(v => Math.max(0, Math.round(v))),
+  }))
+  const totals = years.map((_, i) => series.reduce((s, t) => s + t.y[i], 0))
+  const pct = groupnorm === 'percent'
+  const at = (y: number) => totals[years.indexOf(y)]
+  return {
+    data: [
+      ...series.map(({ name, color, y }): Trace => ({
+        type: 'scatter', name, x: years, y, stackgroup: 'one', groupnorm, mode: 'lines',
+        line: { color, width: 1 }, fillcolor: color,
+        hovertemplate: pct ? `%{y:.1f}%<extra>${name}</extra>` : `%{y:,.0f}<extra>${name}</extra>`,
+      })),
+      {
+        type: 'scatter', x: years, y: years.map(() => 0), mode: 'markers',
+        marker: { symbol: 'line-ns', size: 6, line: { width: 1, color: '#444' } },
+        hoverinfo: 'skip', showlegend: false, cliponaxis: false,
+      },
+    ],
+    layout: base({
+      margin: { l: 60, r: 15, t: 30, b: 70 },
+      showlegend: true,
+      legend: { orientation: 'h', x: 0, y: -0.15, yanchor: 'top' },
+      hovermode: 'x unified',
+      xaxis: { range: [years[0] - 1, years[years.length - 1] + 1] },
+      yaxis: { tickformat: pct ? '.0f' : '~s', rangemode: 'tozero', ...pct ? { range: [0, 100] } : {} },
+      // the spans between survey years, faded
+      shapes: years.slice(1).flatMap((y, i) => y - years[i] > 1
+        ? [{ type: 'rect' as const, xref: 'x' as const, yref: 'paper' as const, x0: years[i] + 0.5, x1: y - 0.5, y0: 0, y1: 1, fillcolor: '#fff', opacity: 0.4, line: { width: 0 }, layer: 'above' as const }]
+        : []),
+      annotations: pct ? [] : [[1956, 20, 'left'], [1990, 0, 'center'], [2007, -12, 'right']].map(([x, ax, xanchor]) => ({
+        x: x as number, y: at(x as number), text: `${x}: ${(at(x as number) / 1e6).toFixed(2)}M`,
+        showarrow: true, arrowhead: 0, ax: ax as number, ay: -30, xanchor: xanchor as 'left' | 'center' | 'right',
+        font: { size: 11 }, bgcolor: 'rgba(255,255,255,0.8)',
+      })),
+    }),
+  }
+}
+
+function stackConfigs(): SvgConfig[] {
+  const x9 = range(9, i => i + 1)
+  // traces missing some x (and one y): what each mode puts there
+  const gappy = (stackgaps?: 'interpolate'): Trace[] => [
+    { type: 'scatter', mode: 'lines+markers', name: 'A', x: x9.slice(0, 8), y: [3, 4, 2, null, 5, 4, 3, 4], stackgroup: 's', stackgaps },
+    { type: 'scatter', mode: 'lines+markers', name: 'B', x: [2, 3, 5, 6, 9], y: [2, 3, 2, 1, 2], stackgroup: 's' },
+    { type: 'scatter', mode: 'lines+markers', name: 'C', x: x9, y: [1, 1, 2, 2, 3, 3, 2, 2, 1], stackgroup: 's' },
+  ]
+  return [
+    { name: 'stacked areas (hbt HistoryChart)', note: "4 stacked areas over irregular survey years, `line-ns` ticks at y = 0 (`cliponaxis: false`), faded gap spans, totals' notes; `x unified` hover", ...hubHistory('') },
+    { name: 'stacked areas, `groupnorm: percent` (hbt)', note: "each year's total scaled to 100; y fixed at [0, 100]", ...hubHistory('percent') },
+    {
+      name: "stack gaps: 'infer zero'",
+      note: 'B lacks x = 1, 4, 7, 8 and A lacks x = 9 (and a y at x = 4): 0 there, with markers',
+      data: gappy(),
+      layout: base({ showlegend: true }),
+    },
+    {
+      name: "stack gaps: 'interpolate'",
+      note: 'the same, along each line instead, without markers at the added points',
+      data: gappy('interpolate'),
+      layout: base({ showlegend: true }),
+    },
+    {
+      name: 'two stacks, a legendonly member, an unstacked fill',
+      note: "stacks 'a' (one member legendonly: out of the sums) and 'b' on their own; an unstacked `tonexty` after them fills to zero; `line-ew` markers in the legend",
+      data: [
+        { type: 'scatter', name: 'a1', x: x9, y: x9.map(v => v % 3 + 1), stackgroup: 'a' },
+        { type: 'scatter', name: 'a2 (hidden)', x: x9, y: x9.map(() => 5), stackgroup: 'a', visible: 'legendonly' },
+        { type: 'scatter', name: 'a3', x: x9, y: x9.map(v => (v * 7) % 4 + 1), stackgroup: 'a' },
+        { type: 'scatter', name: 'b1', x: x9, y: x9.map(v => 10 + v % 2), stackgroup: 'b', fill: 'none', mode: 'lines' },
+        { type: 'scatter', name: 'b2', x: x9, y: x9.map(() => 2), stackgroup: 'b' },
+        { type: 'scatter', name: 'own fill', mode: 'lines+markers', x: x9, y: x9.map(v => 20 - v), fill: 'tonexty', marker: { symbol: 'line-ew', size: 10, line: { width: 2, color: '#9467bd' } } },
+      ],
+      layout: base({ showlegend: true }),
+    },
+  ]
+}
+
 function plotKitConfigs(): SvgConfig[] {
   const years = range(11, i => 2014 + i)
   const SERIES = [
@@ -1753,6 +1841,8 @@ export const CONFIGS: SvgConfig[] = [
   ...barTextConfigs(),
   // --- scatter fills -------------------------------------------------------
   ...fillConfigs(),
+  // --- stacked areas ---------------------------------------------------------
+  ...stackConfigs(),
   // --- scatter labels, marker outlines ----------------------------------------
   ...scatterTextConfigs(),
   // --- tick prefixes / suffixes, text shadows --------------------------------

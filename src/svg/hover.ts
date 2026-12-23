@@ -108,6 +108,10 @@ export interface HoverScatterTrace extends HoverTraceBase {
   color: string
   /** Valid x values are non-decreasing in data order (enables binary search). */
   sortedX: boolean
+  /** Stacked: each point's index in the data (`x` / `y` are in x order, and the stack's tops; `null` for a point
+   *  the stack added at another trace's x), and the value its label shows (the trace's own, plotly
+   *  `di.sNorm || di.s`). */
+  stack?: { i: (number | null)[], s: number[] }
 }
 
 export interface HoverBar {
@@ -171,8 +175,9 @@ export const yAxisOf = (model: HoverModel, t: HoverTrace): HoverAxis => t.yaxis 
 /** A hovered point (plotly's `hoverData` item after `cleanPoint`). */
 export interface HoverPoint {
   trace: HoverTrace
-  /** Point index in the trace's data (plotly `index` / `pointNumber`). */
-  index: number
+  /** Point index in the trace's data (plotly `index` / `pointNumber`); `null` for a point a stack added at another
+   *  trace's x. */
+  index: number | null
   /** Label anchor box, pixels relative to the axes' offsets, clamped to the plot (plotly `x0`...). */
   x0: number
   x1: number
@@ -219,7 +224,7 @@ export interface SpikePoint {
   spikeDistance: number
   curveNumber: number
   yaxis: YAxisId
-  pointNumber: number
+  pointNumber: number | null
   color: string | string[]
 }
 
@@ -274,7 +279,7 @@ interface PointData {
 /** Raw point before `cleanPoint`. */
 interface RawPoint {
   trace: HoverTrace
-  index: number
+  index: number | null
   distance: number
   spikeDistance: number
   x0: number
@@ -292,9 +297,9 @@ interface RawPoint {
 type Mode1 = 'x' | 'y' | 'closest'
 
 /** plotly: lib#fillText — per-point `hovertext`, else `text`; `0` counts. */
-function fillText(t: HoverTrace, i: number): string | undefined {
+function fillText(t: HoverTrace, i: number | null): string | undefined {
   const pick = (v: Datum | Datum[] | undefined) => {
-    const x = Array.isArray(v) ? v[i] : v
+    const x = Array.isArray(v) ? (i === null ? undefined : v[i]) : v
     return x || x === 0 ? String(x) : undefined
   }
   return pick(t.hovertext) ?? pick(t.text)
@@ -338,18 +343,23 @@ function scatterHover(t: HoverScatterTrace, xa: HoverAxis, ya: HoverAxis, xval: 
   const ypx = l2p(ya, yval)
   const n = t.x.length
   // plotly: scatter/hover.ts — dx/dy with a "kink" so the marker interior always wins
-  const rad1 = max(3, t.mrc)
-  const kink = 1 - 1 / rad1
-  const kinked = (raw: number) => raw < rad1 ? kink * raw / rad1 : raw - rad1 + kink
+  // a point a stack added has no marker (plotly's inserted `di` has no `mrc`)
+  const mrc = (i: number) => t.stack && t.stack.i[i] === null ? 0 : t.mrc
+  const kinked = (raw: number, i: number) => {
+    const rad1 = max(3, mrc(i))
+    const kink = 1 - 1 / rad1
+    return raw < rad1 ? kink * raw / rad1 : raw - rad1 + kink
+  }
   const dxRaw = (i: number) => abs(l2p(xa, t.x[i]!) - xpx)
-  const dx = (i: number) => kinked(dxRaw(i))
-  const dy = (i: number) => kinked(abs(l2p(ya, t.y[i]!) - ypx))
+  const dx = (i: number) => kinked(dxRaw(i), i)
+  const dy = (i: number) => kinked(abs(l2p(ya, t.y[i]!) - ypx), i)
   const minRad = t.hasMarkers ? 3 : 0.5
   const radC = max(minRad, t.mrc)
   const dxy = (i: number) => {
+    const rad = max(minRad, mrc(i))
     const ddx = l2p(xa, t.x[i]!) - xpx
     const ddy = l2p(ya, t.y[i]!) - ypx
-    return max(sqrt(ddx * ddx + ddy * ddy) - radC, 1 - minRad / radC)
+    return max(sqrt(ddx * ddx + ddy * ddy) - rad, 1 - minRad / rad)
   }
   const valid = (i: number) => t.x[i] !== undefined
   let found: { index: number, distance: number } | null
@@ -365,10 +375,11 @@ function scatterHover(t: HoverScatterTrace, xa: HoverAxis, ya: HoverAxis, xval: 
   const i = found.index
   const xc = l2p(xa, t.x[i]!)
   const yc = l2p(ya, t.y[i]!)
-  const rad = t.mrc || 1
+  const rad = mrc(i) || 1
+  const di = t.stack ? t.stack.i[i] : i
   return {
     trace: t,
-    index: i,
+    index: di,
     distance: found.distance,
     spikeDistance: dxy(i),
     x0: xc - rad,
@@ -376,9 +387,9 @@ function scatterHover(t: HoverScatterTrace, xa: HoverAxis, ya: HoverAxis, xval: 
     y0: yc - rad,
     y1: yc + rad,
     xLabelVal: t.x[i]!,
-    yLabelVal: t.y[i]!,
+    yLabelVal: t.stack ? t.stack.s[i] : t.y[i]!,
     color: t.color,
-    text: fillText(t, i),
+    text: fillText(t, di),
   }
 }
 
@@ -715,8 +726,9 @@ export function hoverChanged(prev: HoverResult | null, next: HoverResult | null)
 /** Event data for a hovered point (plotly `makeEventData` + `appendArrayPointValue` subset). */
 export interface HoverEventPoint {
   curveNumber: number
-  pointNumber: number
-  pointIndex: number
+  /** `null` for a point a stack added at another trace's x (as plotly's). */
+  pointNumber: number | null
+  pointIndex: number | null
   x: number | string | undefined
   y: number | string | undefined
   data: Trace
@@ -756,7 +768,7 @@ export function eventPoint(p: HoverPoint): HoverEventPoint {
     out.label = t.orientation === 'h' ? p.yVal : p.xVal
     out.value = t.orientation === 'h' ? p.xVal : p.yVal
   }
-  const arr = (v: unknown) => Array.isArray(v) ? v[p.index] : undefined
+  const arr = (v: unknown) => Array.isArray(v) && p.index !== null ? v[p.index] : undefined
   if (t.customdata) {
     const v = arr(t.customdata)
     if (v !== undefined) out.customdata = v

@@ -23,6 +23,7 @@ import { dashStyle } from './dash'
 import type { MarginPush, PlotSize } from './margins'
 import { patternScene, type PatternLayout, type PatternScene } from './pattern'
 import type { Layout, LegendLayout, Trace } from './schema'
+import type { MarkerSymbol } from './symbols'
 import { LINE_SPACING, measureLine, pointTextOffset, splitLines } from './text'
 
 const { abs, ceil, max, min } = Math
@@ -68,6 +69,7 @@ export interface LegendTraceInput {
   markerOpacity: number
   markerLineColor: string
   markerLineWidth: number
+  markerSymbol: MarkerSymbol
   /** A scatter with labels and nothing else: its first label's position and font (plotly's "Aa" sample). */
   /** The first point's `textposition` and `textfont`. */
   textSample: { position: string, color: string, family: string, shadow?: string } | null
@@ -100,7 +102,7 @@ export interface LegendItemScene {
   fill: { x: number, y: number, width: number, height: number, color: string } | null
   line: { x1: number, x2: number, y: number, color: string, width: number, dasharray: string } | null
   /** `lineWidth` 0: no outline. */
-  marker: { x: number, y: number, r: number, color: string, opacity: number, lineColor: string, lineWidth: number } | null
+  marker: { x: number, y: number, r: number, symbol: MarkerSymbol, color: string, opacity: number, lineColor: string, lineWidth: number } | null
   bar: { x: number, y: number, width: number, height: number, fill: string, pattern: PatternScene | null, stroke: string | null, strokeWidth: number } | null
   /** plotly's "Aa", for a scatter with labels and nothing else. */
   sample: { x: number, y: number, anchor: 'start' | 'middle' | 'end', lines: string[], font: { family: string, size: number, color: string, shadow?: string } } | null
@@ -513,7 +515,7 @@ export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barCol
       ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: y0, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
       : null,
     marker: t.kind === 'scatter' && t.hasMarkers
-      ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor, opacity: max(t.markerOpacity, 0.2), lineColor: t.markerLineColor, lineWidth: min(t.markerLineWidth, MAX_MARKER_LINE_WIDTH) }
+      ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), symbol: t.markerSymbol, color: t.markerColor, opacity: max(t.markerOpacity, 0.2), lineColor: t.markerLineColor, lineWidth: min(t.markerLineWidth, MAX_MARKER_LINE_WIDTH) }
       : null,
     bar: t.kind === 'bar'
       ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: barColor ?? t.barColor, pattern: t.barPattern && { ...t.barPattern, x: ox + centerX, y: oy }, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
@@ -534,7 +536,7 @@ export function legendInput(
   index: number,
   r: {
     kind: 'scatter' | 'bar', hasLines?: boolean, hasMarkers?: boolean, lineColor?: string, lineWidth?: number, dash?: string,
-    markerColor?: string, markerSize?: number, markerOpacity?: number, markerLineColor?: string, markerLineWidth?: number,
+    markerColor?: string, markerSize?: number, markerOpacity?: number, markerLineColor?: string, markerLineWidth?: number, markerSymbol?: MarkerSymbol,
     textSample?: LegendTraceInput['textSample'], fill?: string | null, fillsToNext?: boolean, color?: string | string[],
     pattern?: PatternLayout, barLineColor?: string, barLineWidth?: number,
   },
@@ -560,6 +562,7 @@ export function legendInput(
     markerOpacity: r.markerOpacity ?? 1,
     markerLineColor: r.markerLineColor ?? '',
     markerLineWidth: r.markerLineWidth ?? 0,
+    markerSymbol: r.markerSymbol ?? 'circle',
     textSample: r.textSample ?? null,
     fill: r.fill ?? null,
     fillsToNext: !!r.fillsToNext,

@@ -3,6 +3,7 @@
 import type { PlotProps } from 'pltly/react'
 import { x, lineData, shadowData, multiData, barData, baseLayout } from './fixtures'
 import { HHVS_VIEWS, HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
+import { hubHistory } from './svg-configs'
 
 export interface HoverFixture {
   id: string
@@ -107,6 +108,31 @@ export const HOVER_FIXTURES: HoverFixture[] = [
         { type: 'scatter', mode: 'lines+markers', name: 'Top', x: months, y: big, fill: 'tonexty' },
       ],
       layout: layout({ hovermode: 'x unified', xaxis: { type: 'date' } }),
+    },
+  },
+  {
+    id: 'stack-unified',
+    title: 'stacked areas, x unified (hbt HistoryChart)',
+    note: "each row shows the trace's own value (not the stack's top), in reversed (stack) order; the `line-ns` ticks skip hover",
+    props: hubHistory(''),
+  },
+  {
+    id: 'stack-percent-unified',
+    title: 'stacked areas, `groupnorm: percent`, x unified (hbt)',
+    note: "each trace's share of the year's total",
+    props: hubHistory('percent'),
+  },
+  {
+    id: 'stack-gaps-unified',
+    title: "stacked with gaps ('infer zero'), x unified",
+    note: "B lacks x = 1, 4, 7 and A lacks x = 6 (and a y at x = 3): the stack's added points, hovered",
+    props: {
+      data: [
+        { type: 'scatter', mode: 'lines+markers', name: 'A', x: [1, 2, 3, 4, 5, 7], y: [3, 4, null, 2, 5, 4], stackgroup: 's' },
+        { type: 'scatter', mode: 'lines+markers', name: 'B', x: [2, 3, 5, 6], y: [2, 3, 2, 1], stackgroup: 's' },
+        { type: 'scatter', mode: 'lines+markers', name: 'C', x: [1, 2, 3, 4, 5, 6, 7], y: [1, 1, 2, 2, 3, 3, 2], stackgroup: 's' },
+      ],
+      layout: layout({ hovermode: 'x unified' }),
     },
   },
   {

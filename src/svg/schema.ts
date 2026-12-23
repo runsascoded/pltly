@@ -13,6 +13,8 @@
  * `hovertemplate` / `hovertext` / scatter `text` (only `<br>`, `<b>` and `<extra>` markup), `hoverlabel`,
  * axis `hoverformat` and spikes.
  */
+import type { GroupNorm, StackGaps } from './stack'
+import { MARKER_SYMBOLS, type MarkerSymbol } from './symbols'
 import type { AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks'
 import type { RangeMode } from './autorange'
 import type { PatternLayout } from './pattern'
@@ -77,7 +79,9 @@ export interface ScatterTrace extends TraceBase {
   line?: { color?: string, width?: number, dash?: Dash, shape?: LineShape }
   /** `line`: the markers' outline; `color` defaults to a line color that differs from the marker's, else `#444`,
    *  and `width` to 0. */
-  marker?: { color?: string, size?: number, opacity?: number, line?: { color?: string, width?: number } }
+  /** `symbol`: `'circle'` (default), or the line symbols `'line-ns'` / `'line-ew'`, drawn by `line` alone (its width
+   *  defaults to 0, as in plotly). */
+  marker?: { color?: string, size?: number, opacity?: number, symbol?: MarkerSymbol, line?: { color?: string, width?: number } }
   connectgaps?: boolean
   /** Labels at the points, with a `text` mode (and hover text either way). */
   text?: Datum | Datum[]
@@ -100,6 +104,17 @@ export interface ScatterTrace extends TraceBase {
   /** Hovering on fills (the default for `'toself'` and `'tonext'`) isn't supported: set `'points'`, or
    *  `hoverinfo: 'skip'`. */
   hoveron?: 'points' | 'fills' | 'points+fills' | 'fills+points'
+  /** Stacks this trace onto those before it with the same `stackgroup` (on its y axis, if linear), as plotly's
+   *  stacked areas: `fill` defaults to `'tonexty'`, filling down to the trace below. Hover shows the trace's own
+   *  value. Vertical stacks only. */
+  stackgroup?: string
+  /** Per stack (from the first trace that sets it): `'percent'` / `'fraction'` scale each x's total to 100 / 1. */
+  groupnorm?: GroupNorm
+  /** Per stack: where a trace lacks another's x (or a `y`), 0 (`'infer zero'`, the default) or along its line
+   *  (`'interpolate'`). */
+  stackgaps?: StackGaps
+  /** Stacking direction: only `'v'` (each x's values summed up y). */
+  orientation?: 'v'
 }
 
 export type ScatterFill = 'none' | 'tozeroy' | 'tozerox' | 'tonexty' | 'tonextx' | 'toself' | 'tonext'
@@ -473,7 +488,7 @@ export const SCATTER_SPEC: SpecNode = {
   type: ['scatter'],
   mode: isScatterMode,
   line: { color: isString, width: isNonNegNumber, dash: DASHES, shape: ['linear', 'hv', 'vh', 'hvh', 'vhv'] },
-  marker: { color: isString, size: isNonNegNumber, opacity: isFraction, line: { color: isString, width: isNonNegNumber } },
+  marker: { color: isString, size: isNonNegNumber, opacity: isFraction, symbol: MARKER_SYMBOLS, line: { color: isString, width: isNonNegNumber } },
   connectgaps: [true, false],
   text: isHoverText,
   texttemplate: (v: unknown) => isString(v) && isPlainHoverText(v as string),
@@ -483,6 +498,10 @@ export const SCATTER_SPEC: SpecNode = {
   fill: ['none', 'tozeroy', 'tozerox', 'tonexty', 'tonextx', 'toself', 'tonext'],
   fillcolor: isString,
   hoveron: ['points', 'fills', 'points+fills', 'fills+points'],
+  stackgroup: isString,
+  groupnorm: ['', 'fraction', 'percent'],
+  stackgaps: ['infer zero', 'interpolate'],
+  orientation: ['v'],
 }
 
 export const BAR_SPEC: SpecNode = {

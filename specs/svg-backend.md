@@ -764,7 +764,7 @@ crashes' ratio band (`mode: 'none'`, `fill: 'toself'`, a run per span of years) 
 - **Hover**: a trace with no visible line or marker hovers in its fill's color. Hovering on fills isn't supported: `hoveron` defaults to `'fills'` for `toself` and `tonext`, which throws unless `hoverinfo: 'skip'` (crashes), `hoveron: 'points'`, or `hovermode: false`. Without `strict`, such a trace drops out of hover. `mode: 'lines'` with `fill: 'toself'` hovers only on fills by default, so it has no point hover either way.
 - **Also fixed**: a line without a color takes a scalar `marker.color`, as in plotly (`scatter/line_defaults.ts`); it took the trace color.
 - **Parity**: 10 scene fixtures (crashes' band on `y2`, awair's bands on both axes with date x, every mode, legend swatches, linking past `legendonly` and within `zorder`) and 2 hover fixtures, none with accepted differences on the fork. The harness compares each fill's subpaths by bounding box and signed area, which tolerates plotly dropping near-collinear points. It now reads lines' `stroke-opacity`, which only transparent lines have. Stock 2.35.3 draws the trace before a `tonexty` trace in another `zorder` layer twice, so that case is skipped there.
-- **Not covered**: `stackgroup` (hbt's stacked areas, next), `fillpattern`, `fillgradient`, `line.shape: 'spline'`, hover on fills.
+- **Not covered**: `fillpattern`, `fillgradient`, `line.shape: 'spline'`, hover on fills. (`stackgroup`: [part 6](#app-gaps-part-6-stacked-areas-line-markers-hbt).)
 
 ## App gaps, part 3: scatter labels, marker outlines
 
@@ -778,7 +778,7 @@ path's last strict-mode throws: HourlyPlot's peak / trough labels on lines (`lin
 - **Legend**: a trace with labels and nothing else (no markers, line or fill) shows plotly's "Aa", at its first label's position and font, size 10; the unified hover box too. `LegendLayer` and `HoverLayer` now share one symbol component.
 - **Also fixed**: `hoveron` defaults to points with labels as with markers, so a labelled `toself` fill hovers on its points without `strict`.
 - **Parity**: 5 scene fixtures (path's two charts, all nine positions with and without markers, out-of-range points with `cliponaxis: false` across traces and `y2`, legend samples and outlines on a date axis) and 2 hover fixtures, none with accepted differences on the fork. The harness compares labels by baseline, anchor, lines and font, and markers' outlines.
-- **Not covered**: `textfont` `weight` / `style` / `variant`, `texttemplate` arrays, `marker.symbol`, `marker.size` arrays, `selectedpoints`.
+- **Not covered**: `textfont` `weight` / `style` / `variant`, `texttemplate` arrays, `marker.symbol` other than `circle`, `line-ns` and `line-ew` ([part 6](#app-gaps-part-6-stacked-areas-line-markers-hbt)), `marker.size` arrays, `selectedpoints`.
 
 ## App gaps, part 4: ctbk
 
@@ -799,6 +799,18 @@ ctbk's PlotDownload exports the chart as shown, at a social-card size, with a ti
 - **`figureOf(el)`** (`pltly/svg`): what the `<SvgPlot>` in or around `el` last drew, as plotly's `gd.data` / `gd.layout`: `data` with linked traces, no legend fades; `layout` with any pan and the plot's size; and the CSS theme colors (`THEME_VARS`) as `themeColors`, since an image has no CSS.
 - **`toImage(figure, { format, width, height, scale })`** (`pltly/svg/static`, imported when exporting): `png` / `jpeg` / `webp` through an `<img>` and a canvas, or the `sceneToSvg` document; data URLs, as plotly's. As with plotly, rasters draw text in installed fonts, not the page's web fonts. Unit tests for the SVG; `e2e/export.spec.ts` for a PNG at another size and scale in CSS theme colors, and ctbk's title.
 
+## App gaps, part 6: stacked areas, line markers (hbt)
+
+hbt's HistoryChart: people entering the Hub by mode, as stacked areas (`stackgroup: 'one'`, `groupnorm: ''` or `'percent'`), with a `line-ns` tick at y = 0 for each survey year (`mode: 'markers'`, `marker.line`, `hoverinfo: 'skip'`, `cliponaxis: false`). From plotly's `scatter/stack_defaults.ts`, `calc.ts`, `cross_trace_calc.ts`, `link_traces.ts`, `hover.ts` and `drawing/symbol_defs.ts`.
+
+- **[`stack.ts`]** ports the stacking: each group's options (`groupnorm`, `stackgaps`, `orientation`) come from the first of its traces that sets them, among those not `visible: false`. Points are sorted by x. Each trace gets a point at every other trace's x, and each x's values add up in data order. `groupnorm` `'fraction'` / `'percent'` divides by that x's sum (by 1 if it's 0). At an added x, or a missing y, `stackgaps: 'infer zero'` (the default) adds 0 and draws a marker there; `'interpolate'` interpolates along the trace and draws none.
+- **In the scene**: a group is its traces with one `stackgroup` on one linear y axis, shown ones only (`legendonly` ones drop out of the sums). `fill` defaults to `tonexty`, and the first trace fills to zero. Fills link within the group only, so an unstacked `tonexty` after a stack starts over. `mode` defaults to `lines`, even below 20 points, where other scatters add markers. The y autorange reaches 0. Text labels sit at the stack's top.
+- **Hover** shows each trace's own value (plotly's `sNorm || s`), with labels and templates over the trace's data point. A point the stack added hovers too, as in plotly: its value is 0 (or interpolated), it has no marker radius, and its `pointNumber` / `pointIndex` in events are `null`.
+- **`marker.symbol`**: `circle` (the default), `line-ns` and `line-ew`, as plotly's paths (`M0,rcV-rc`, 1.4 × the radius, rounded to 2 places). A line symbol shows only `marker.line` (width 0 by default). The same in the legend and unified hover box. Other symbols throw in strict mode. Rendered markers now have class `pltly-marker`.
+- **Parity**: 5 scene fixtures (hbt's chart in counts and percents, with its gap shading and notes; `'infer zero'` and `'interpolate'` gaps; two stacks with a `legendonly` member, then an unstacked fill and `line-ew` markers) and 3 hover fixtures (hbt's two, and the added points). None has accepted differences on the fork. On stock 2.35.3, hbt's two charts have the horizontal legend toggle widths, and the gaps hover fixture the unified box's background, as other fixtures already accept. The harness compares a circle marker by radius and another symbol by its path.
+- **Not covered**: `orientation: 'h'`, stacks on log or date y axes (plotly stacks on log ones; the SVG backend has none yet), other symbols. Traces of different stacks interleaved in `data` draw in data order here; plotly draws each stack's traces together.
+
+[`stack.ts`]: ../src/svg/stack.ts
 [`legend-drag-click.spec.ts`]: ../e2e/legend-drag-click.spec.ts
 [`plot-props.ts`]: ../src/react/plot-props.ts
 [`backend-types.test.ts`]: ../src/plotly/backend-types.test.ts

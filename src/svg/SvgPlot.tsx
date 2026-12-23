@@ -23,7 +23,7 @@ import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import type { LegendClickEvent } from '../react/useSoloTrace'
 import { AnnotationLayer, type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer'
 import { HoverLayer, type HoverEvent } from './HoverLayer'
-import { LegendLayer, type LegendRenderOpts } from './LegendLayer'
+import { LegendLayer, MarkerShape, type LegendRenderOpts } from './LegendLayer'
 import { PatternDef } from './PatternFill'
 import { TextAt, TextLines } from './TextLines'
 import { zoomCorners, zoomboxPath, type DoubleClick } from './pan'
@@ -425,15 +425,17 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
           />
         ))}
         {markers && markers.points.map(p => (
-          <circle
+          <MarkerShape
             key={p.i}
-            cx={p.x}
-            cy={p.y}
+            className="pltly-marker"
+            symbol={markers.symbol}
+            x={p.x}
+            y={p.y}
             r={markers.r}
             fill={markers.color}
-            opacity={markers.opacity === 1 ? undefined : markers.opacity}
-            stroke={markers.line.width ? markers.line.color : undefined}
-            strokeWidth={markers.line.width || undefined}
+            opacity={markers.opacity}
+            stroke={markers.line.color}
+            strokeWidth={markers.line.width}
           />
         ))}
         {texts.map(t => <TextAt key={`t${t.i}`} t={t} className="pltly-scattertext" />)}

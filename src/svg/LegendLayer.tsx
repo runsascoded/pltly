@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 import type { LegendItemScene, LegendScene } from './legend'
 import { BarSwatch } from './PatternFill'
 import { TextAt, TextLines } from './TextLines'
+import { symbolPath, type MarkerSymbol } from './symbols'
 
 const { max, min } = Math
 
@@ -23,6 +24,29 @@ export interface LegendRenderOpts {
   fontWeight?: (trace: number) => string | number | undefined
 }
 
+/** A marker: a `<circle>`, or the symbol's path (`symbolPath`) at the point. */
+export function MarkerShape({ symbol, x, y, r, fill, opacity, stroke, strokeWidth, className }: {
+  symbol: MarkerSymbol
+  x: number
+  y: number
+  r: number
+  fill: string
+  opacity: number
+  stroke: string
+  strokeWidth: number
+  className?: string
+}) {
+  const style = {
+    className,
+    fill,
+    opacity: opacity === 1 ? undefined : opacity,
+    stroke: strokeWidth ? stroke : undefined,
+    strokeWidth: strokeWidth || undefined,
+  }
+  const d = symbolPath(symbol, r)
+  return d === null ? <circle cx={x} cy={y} r={r} {...style} /> : <path transform={`translate(${x},${y})`} d={d} {...style} />
+}
+
 /** A legend item's symbol, drawn as plotly layers it: fill, line, bar, marker, "Aa" (also in the unified hover box). */
 export function SymbolShapes({ symbol: { fill, line, marker, bar, sample } }: { symbol: Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'> }) {
   return (
@@ -30,7 +54,7 @@ export function SymbolShapes({ symbol: { fill, line, marker, bar, sample } }: { 
       {fill && <rect className="pltly-fill-swatch" x={fill.x} y={fill.y} width={fill.width} height={fill.height} fill={fill.color} />}
       {line && <line x1={line.x1} y1={line.y} x2={line.x2} y2={line.y} stroke={line.color} strokeWidth={line.width} strokeDasharray={line.dasharray || undefined} />}
       {bar && <BarSwatch bar={bar} />}
-      {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} opacity={marker.opacity === 1 ? undefined : marker.opacity} stroke={marker.lineWidth ? marker.lineColor : undefined} strokeWidth={marker.lineWidth || undefined} />}
+      {marker && <MarkerShape symbol={marker.symbol} x={marker.x} y={marker.y} r={marker.r} fill={marker.color} opacity={marker.opacity} stroke={marker.lineColor} strokeWidth={marker.lineWidth} />}
       {sample && <TextAt t={sample} className="pltly-text-sample" />}
     </>
   )

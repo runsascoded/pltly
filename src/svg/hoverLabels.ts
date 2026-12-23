@@ -66,7 +66,7 @@ export interface HoverText {
 /** A per-point label (plotly `g.hovertext`). Coordinates relative to `(x, y)`. */
 export interface PointLabel {
   trace: number
-  index: number
+  index: number | null
   /** Group translate (absolute): the label's data anchor. */
   x: number
   y: number
@@ -268,7 +268,7 @@ function layoutUnified(result: HoverResult, model: HoverModel, measure: MeasureT
       height += h
       width = max(width, box.width)
       const t = e.pt.trace
-      const barColor = t.kind === 'bar' && Array.isArray(e.pt.color) ? e.pt.color[e.pt.index] : undefined
+      const barColor = t.kind === 'bar' && Array.isArray(e.pt.color) ? pointColor(e.pt.color, e.pt.index) : undefined
       items.push({
         trace: t.index,
         x,
@@ -475,7 +475,7 @@ function layoutPointLabels(result: HoverResult, model: HoverModel, measure: Meas
 
   // createHoverText: per-point texts, sizes, anchors
   const states: LabelState[] = hoverData.map(d => {
-    const dColor = Array.isArray(d.color) ? d.color[d.index] : d.color
+    const dColor = pointColor(d.color, d.index)
     const color0 = d.bgcolor || dColor
     const numsColor = combineStr(opacity(color0) ? color0 : DEFAULT_LINE, bgColor)
     const nameColor = combineStr(opacity(dColor) ? dColor : DEFAULT_LINE, bgColor)
@@ -669,7 +669,7 @@ function layoutSpikes(result: HoverResult, model: HoverModel): SpikeMark[] {
   const contrastColor = model.bgColor
   const out: SpikeMark[] = []
   const dfltColor = (p: SpikePoint) => {
-    const c = Array.isArray(p.color) ? p.color[p.pointNumber] : p.color
+    const c = pointColor(p.color, p.pointNumber)
     return readability(c, contrastColor) < 1.5 ? contrast(contrastColor) : c
   }
   const h = result.hLinePoint
@@ -710,4 +710,9 @@ function layoutSpikes(result: HoverResult, model: HoverModel): SpikeMark[] {
     out.unshift(...marks.reverse())
   }
   return out
+}
+
+/** A point's color: its entry in per-point colors (bars', whose points all have an index), else the trace's. */
+function pointColor<C extends string | undefined>(color: C | C[], i: number | null): C {
+  return Array.isArray(color) ? color[i!] : color
 }

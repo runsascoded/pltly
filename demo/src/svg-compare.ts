@@ -9,6 +9,7 @@ import type { Trace } from '../../src/svg/schema'
 import { rotateBox } from '../../src/svg/axisLabels'
 import { canvasMeasureText } from '../../src/svg/measure'
 import { lineRuns, textBox } from '../../src/svg/text'
+import { symbolPath, type MarkerSymbol } from '../../src/svg/symbols'
 
 export type Pt = [number, number]
 export interface Seg { x1: number, y1: number, x2: number, y2: number }
@@ -130,7 +131,8 @@ export interface ScatterC {
   dash: number[] | null
   /** Drawn markers (plotly hides out-of-range ones on a subplot with a `cliponaxis: false` trace). */
   markers: Pt[] | null
-  markerR: number | null
+  /** A circle's radius, or another symbol's path. */
+  markerR: number | string | null
   markerColor: string | null
   markerOpacity: number | null
   /** The first marker's outline (`color` only when it has a width). */
@@ -154,7 +156,7 @@ export interface LegendItemC {
   fill: Box & { color: string } | null
   line: { x1: number, x2: number, y: number, color: string, width: number, dash: number[] } | null
   /** `lineColor` only when there's a `lineWidth`. */
-  marker: { x: number, y: number, r: number, color: string, opacity: number, lineColor: string | null, lineWidth: number } | null
+  marker: { x: number, y: number, r: number | string, color: string, opacity: number, lineColor: string | null, lineWidth: number } | null
   bar: Box & { fill: string, pattern: PatternC | null, stroke: string | null, strokeWidth: number } | null
   sample: PointTextC | null
   hit: Box
@@ -299,7 +301,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       lineWidth: s.line?.segments.length ? s.line.width : null,
       dash: s.line?.segments.length ? dashNums(s.line.dasharray) : null,
       markers: s.markers ? s.markers.points.map(p => [p.x, p.y] as Pt) : null,
-      markerR: s.markers ? s.markers.r : null,
+      markerR: s.markers ? markerShape(s.markers.symbol, s.markers.r) : null,
       markerColor: s.markers ? normColor(s.markers.color) : null,
       markerOpacity: s.markers ? s.markers.opacity : null,
       markerLine: s.markers?.points.length ? { color: s.markers.line.width ? normColor(s.markers.line.color) : null, width: s.markers.line.width } : null,
@@ -355,7 +357,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
         symbolOpacity: i.symbolOpacity,
         fill: i.fill && { x: i.fill.x, y: i.fill.y, width: i.fill.width, height: i.fill.height, color: normColor(i.fill.color) },
         line: i.line && { x1: i.line.x1, x2: i.line.x2, y: i.line.y, color: normColor(i.line.color), width: i.line.width, dash: dashNums(i.line.dasharray) },
-        marker: i.marker && { x: i.marker.x, y: i.marker.y, r: i.marker.r, color: normColor(i.marker.color), opacity: i.marker.opacity, lineColor: i.marker.lineWidth ? normColor(i.marker.lineColor) : null, lineWidth: i.marker.lineWidth },
+        marker: i.marker && { x: i.marker.x, y: i.marker.y, r: markerShape(i.marker.symbol, i.marker.r), color: normColor(i.marker.color), opacity: i.marker.opacity, lineColor: i.marker.lineWidth ? normColor(i.marker.lineColor) : null, lineWidth: i.marker.lineWidth },
         bar: i.bar && { x: i.bar.x, y: i.bar.y, width: i.bar.width, height: i.bar.height, ...fillC(i.bar), stroke: i.bar.stroke ? normColor(i.bar.stroke) : null, strokeWidth: i.bar.strokeWidth },
         sample: i.sample && pointTextC(i.sample),
         hit: i.hit,
@@ -804,7 +806,7 @@ export function fromPlotly(gd: any): Comparable {
       lineWidth: hasLines && firstLine ? px(firstLine.style.strokeWidth) : null,
       dash: hasLines && firstLine ? dashNums(firstLine.style.strokeDasharray) : null,
       markers: hasMarkers ? pointPaths.map(p => { const [x, y] = translateOf(p); return [x + gs.l, y + gs.t] as Pt }) : null,
-      markerR: hasMarkers && firstPoint ? parseFloat(/^M([\d.]+),0A/.exec(firstPoint.getAttribute('d')!)![1]) : null,
+      markerR: hasMarkers && firstPoint ? plotlyMarkerShape(firstPoint) : null,
       markerColor: hasMarkers && firstPoint ? fillOf(firstPoint) : null,
       markerOpacity: hasMarkers && firstPoint ? opacityOf(firstPoint) : null,
       markerLine: hasMarkers && firstPoint ? { color: px(firstPoint.style.strokeWidth) ? fillOf(firstPoint, 'stroke') : null, width: px(firstPoint.style.strokeWidth) } : null,
@@ -965,7 +967,7 @@ export function legendFromPlotly(gd: any): LegendC | null {
     if (pt) {
       const [mx, my] = translateOf(pt)
       const lw = px(pt.style.strokeWidth)
-      marker = { x: ox + mx, y: oy + my, r: parseFloat(/^M([\d.]+),0A/.exec(pt.getAttribute('d')!)![1]), color: fillOf(pt), opacity: opacityOf(pt), lineColor: lw ? fillOf(pt, 'stroke') : null, lineWidth: lw }
+      marker = { x: ox + mx, y: oy + my, r: plotlyMarkerShape(pt), color: fillOf(pt), opacity: opacityOf(pt), lineColor: lw ? fillOf(pt, 'stroke') : null, lineWidth: lw }
     }
     let bar: LegendItemC['bar'] = null
     if (barEl) {
@@ -1006,4 +1008,16 @@ export function legendFromPlotly(gd: any): LegendC | null {
     items,
     scroll: legendScroll(gd, lg, [lx, ly]),
   }
+}
+
+/** A circle marker's radius, or another symbol's path (as plotly draws it). */
+function markerShape(symbol: MarkerSymbol, r: number): number | string {
+  return symbolPath(symbol, r) ?? r
+}
+
+/** A plotly marker's radius (its circle path, `M<r>,0A…`), or its path. */
+function plotlyMarkerShape(p: Element): number | string {
+  const d = p.getAttribute('d')!
+  const circle = /^M([\d.]+),0A/.exec(d)
+  return circle ? parseFloat(circle[1]) : d
 }

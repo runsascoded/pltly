@@ -76,6 +76,8 @@ src/
 │   ├── ticks.ts         # Axis ticks: plotly-parity values/labels via d3-format/d3-time-format
 │   ├── autorange.ts     # Multi-trace autorange (plotly extremes model)
 │   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve)
+│   ├── stack.ts         # Scatter `stackgroup`s: sums, `groupnorm`, `stackgaps` (plotly scatter cross_trace_calc)
+│   ├── symbols.ts       # `marker.symbol` paths (`circle`, `line-ns`, `line-ew`)
 │   ├── pattern.ts       # `marker.pattern`: tile geometry and colors
 │   ├── PatternFill.tsx  # Renders patterns, and bar swatches for legend / unified hover
 │   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { concatExtremes, findExtremes, getAutoRange } from './autorange'
 import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
 import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color'
+import { hoverPoints } from './hover'
 import { layoutScene, marksInOrder, type LayoutSceneOpts, type Scene } from './scene'
 import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type LineShape, type ScatterTrace, type ShapeLayout, type Trace } from './schema'
 import type { MeasureText } from './legend'
@@ -517,6 +518,56 @@ describe('scatter fills', () => {
       [[5, -3, 30, 6, 'rgba(255, 127, 14, 0.5)'], null],
       [[5, 0, 30, 6, 'rgba(44, 160, 44, 0.5)'], 0],
       [null, 0],
+    ])
+  })
+})
+
+describe('stacked scatters', () => {
+  // the plot area spans x 50–450, y 50–250 (`LAYOUT`): 100px per x unit, 50px per y unit
+  const sq: Layout = { xaxis: { range: [0, 4] }, yaxis: { range: [0, 4] } }
+  // B lacks x = 2: the stack adds a 0 there
+  const stacked: Trace[] = [
+    { type: 'scatter', x: [1, 2, 3], y: [1, 1, 1], stackgroup: 's' },
+    { type: 'scatter', x: [1, 3], y: [1, 1], stackgroup: 's' },
+  ]
+
+  it('each trace draws at the running total, filling down to the one below; no markers by default', () => {
+    const s = scene(stacked, sq)
+    expect(s.scatters.map(m => [m.line?.segments, m.markers])).toEqual([
+      [[[[150, 200], [250, 200], [350, 200]]], null],
+      [[[[150, 150], [250, 200], [350, 150]]], null],
+    ])
+    expect(s.scatters[0].fills).toEqual([
+      { trace: 0, d: 'M350,250L150,250L150,200L250,200L350,200', color: 'rgba(31, 119, 180, 0.5)' },
+      { trace: 1, d: 'M150,150L250,200L350,150L350,200L250,200L150,200Z', color: 'rgba(255, 127, 14, 0.5)' },
+    ])
+  })
+
+  it('`groupnorm: percent` scales each x to 100', () => {
+    const pct = scene(stacked.map(t => ({ ...t, groupnorm: 'percent' })) as Trace[], { xaxis: { range: [0, 4] }, yaxis: { range: [0, 100] } })
+    expect(pct.scatters.map(m => m.line?.segments)).toEqual([
+      [[[150, 150], [250, 50], [350, 150]]],
+      [[[150, 50], [250, 50], [350, 50]]],
+    ])
+  })
+
+  it('autorange reaches 0', () => {
+    expect(scene(stacked).yaxis.range).toEqual([0, 2.1052631578947367])
+  })
+
+  it("hover shows each trace's own value; a point the stack added has no index", () => {
+    const s = scene(stacked, { ...sq, hovermode: 'x unified' })
+    expect(hoverPoints(s.hover, { x: 250, y: 150 })?.points.map(p => [p.trace.index, p.index, p.yLabelVal])).toEqual([
+      [0, 1, 1],
+      [1, null, 0],
+    ])
+  })
+
+  it('`line-ns` markers, on the plot and in the legend', () => {
+    const s = scene([{ type: 'scatter', mode: 'markers', x: [1, 2], y: [0, 0], marker: { symbol: 'line-ns', size: 6, line: { width: 1, color: '#444' } } }], { ...sq, showlegend: true })
+    expect([s.scatters[0].markers, s.legend?.items[0].marker]).toEqual([
+      { points: [{ i: 0, x: 136, y: 250 }, { i: 1, x: 222, y: 250 }], r: 3, symbol: 'line-ns', color: '#1f77b4', opacity: 1, line: { color: '#444', width: 1 } },
+      { x: 420.88, y: 64.5, r: 3, symbol: 'line-ns', color: '#1f77b4', opacity: 1, lineColor: '#444', lineWidth: 1 },
     ])
   })
 })
