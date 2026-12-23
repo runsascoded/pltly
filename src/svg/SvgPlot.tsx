@@ -388,9 +388,10 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     )
   }
   const scatterNode = (sc: ScatterMark) => {
-    const { line, markers } = sc
+    const { fills, line, markers } = sc
     return (
       <g key={`s${sc.trace}`} className="pltly-scatter" data-trace={sc.trace} opacity={sc.opacity === 1 ? undefined : sc.opacity} clipPath={clip}>
+        {fills.map(f => <path key={`f${f.trace}`} className="pltly-fill" data-trace={f.trace} d={f.d} fill={f.color} stroke="none" />)}
         {line && line.segments.map((seg, i) => (
           <polyline
             key={i}

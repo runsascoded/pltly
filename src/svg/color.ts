@@ -104,6 +104,12 @@ export function opacity(c: string | undefined): number {
   return p ? p.a : 1
 }
 
+/** plotly: color/index.ts#addOpacity (tinycolor's rounded RGB; unparseable colors count as black). */
+export function addOpacity(c: string, op: number): string {
+  const { r, g, b } = rgbOf(c)
+  return `rgba(${round(r)}, ${round(g)}, ${round(b)}, ${op})`
+}
+
 /** A color string's RGBA; unparseable (named) colors count as black. */
 export function rgbOf(c: string): Rgba {
   return parseColor(c) ?? { r: 0, g: 0, b: 0, a: 1 }

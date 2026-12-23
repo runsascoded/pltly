@@ -740,6 +740,20 @@ What crashes' and path's charts threw on in strict mode (surveyed against dist `
 - **`axis.visible: false`** (crashes' `yaxis2` when a town has no ratios): no ticks, labels, lines, grid or title, and no automargin for them. The range, hover formatting and panning stay.
 - **Parity**: 5 scene fixtures, none with accepted differences on the fork; on stock, the stacked offset groups differ as above. The harness now compares each bar's own opacity. It also skips a hidden axis's ticks, which plotly computes but doesn't draw, and the color of a line with no drawn segments, which plotly has no path to read from.
 
+## App gaps, part 2: scatter fills
+
+crashes' ratio band (`mode: 'none'`, `fill: 'toself'`, a run per span of years) and awair's ±σ bands (a transparent lower line, then a `tonexty` upper one), from plotly's `scatter/plot.ts`, `link_traces.ts` and `calc.ts`.
+
+- **`fill`**: `toself` closes each run of points. `tozeroy` / `tozerox` run from zero under the last point to zero under the first, then along the trace, straight across gaps. `tonexty` / `tonextx` fill to the trace before (to zero if there's none), joining the ends; `tonext` adds the trace before's path, reversed, so a trace inside it leaves a hole. The paths are plotly's, built the same way.
+- **Linking**: a `tonext*` trace links to the last trace shown before it on its y axis and `zorder` (plotly links within a subplot's `zorder` layer; `legendonly` traces are skipped). Its fill is drawn with that trace, under its line and in its opacity, so fading that trace fades the fill, as in plotly. A trace before it with neither a line nor a fill leaves it unfilled.
+- **`fillcolor`**: by default the line's color (with lines), else the marker's, else the trace's, at half opacity. A transparent line gives black at half opacity, as in plotly; awair sets its own.
+- **Autorange**: a fill reaches zero on its axis (for `tonext*`, only the first scatter on its axes), unless the trace ends where it starts. Across it, it's tight; x is also tight without markers.
+- **Legend**: a 30×6 swatch under the line, raised 2px without markers, 3px without a line either. As in plotly, a `tonextx` / `tonexty` fill reverses the legend by default, even on a trace not in it (awair's bands). The unified hover box shows the same swatch.
+- **Hover**: a trace with no visible line or marker hovers in its fill's color. Hovering on fills isn't supported: `hoveron` defaults to `'fills'` for `toself` and `tonext`, which throws unless `hoverinfo: 'skip'` (crashes), `hoveron: 'points'`, or `hovermode: false`. Without `strict`, such a trace drops out of hover. `mode: 'lines'` with `fill: 'toself'` hovers only on fills by default, so it has no point hover either way.
+- **Also fixed**: a line without a color takes a scalar `marker.color`, as in plotly (`scatter/line_defaults.ts`); it took the trace color.
+- **Parity**: 10 scene fixtures (crashes' band on `y2`, awair's bands on both axes with date x, every mode, legend swatches, linking past `legendonly` and within `zorder`) and 2 hover fixtures, none with accepted differences on the fork. The harness compares each fill's subpaths by bounding box and signed area, which tolerates plotly dropping near-collinear points. It now reads lines' `stroke-opacity`, which only transparent lines have. Stock 2.35.3 draws the trace before a `tonexty` trace in another `zorder` layer twice, so that case is skipped there.
+- **Not covered**: `stackgroup` (hbt's stacked areas, next), `fillpattern`, `fillgradient`, `line.shape: 'spline'`, hover on fills.
+
 [`legend-drag-click.spec.ts`]: ../e2e/legend-drag-click.spec.ts
 [`plot-props.ts`]: ../src/react/plot-props.ts
 [`backend-types.test.ts`]: ../src/plotly/backend-types.test.ts

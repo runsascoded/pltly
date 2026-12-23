@@ -3,7 +3,7 @@ import { concatExtremes, findExtremes, getAutoRange } from './autorange'
 import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
 import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color'
 import { layoutScene, marksInOrder, type LayoutSceneOpts, type Scene } from './scene'
-import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type LineShape, type ShapeLayout, type Trace } from './schema'
+import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type LineShape, type ScatterTrace, type ShapeLayout, type Trace } from './schema'
 import type { MeasureText } from './legend'
 
 const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
@@ -350,6 +350,154 @@ describe('shapes', () => {
       { type: 'circle' }, { type: 'path', path: 'M0,0' }, { yref: 'y3' }, { xref: 'x domain' }, { xsizemode: 'pixel' }, { label: { text: 'a' } }, { layer: 'between' }, { line: { shape: 'x' } },
     ].map(error)).toEqual([
       'layout.shapes[1].type', 'layout.shapes[1].type', 'layout.shapes[1].yref', 'layout.shapes[1].xref', 'layout.shapes[1].xsizemode', 'layout.shapes[1].label', 'layout.shapes[1].layer', 'layout.shapes[1].line.shape',
+    ])
+  })
+})
+
+describe('scatter fills', () => {
+  // the plot area spans x 50–450, y 50–250 (`LAYOUT`): 100px per x unit, 50px per y unit
+  const sq: Layout = { xaxis: { range: [0, 4] }, yaxis: { range: [0, 4] }, hovermode: false }
+  const lines = (x: Datum[], y: Datum[], extra: Partial<ScatterTrace> = {}): ScatterTrace => ({ type: 'scatter', mode: 'lines', x, y, ...extra })
+  const fills = (data: Trace[], layout: Layout = sq) => scene(data, layout).scatters.map(m => m.fills)
+  const lower = lines([1, 2, 3], [1, 1, 1])
+  const upper = lines([1, 2, 3], [2, 3, 2], { fill: 'tonexty' })
+
+  it('`toself` closes each run; by default it takes the line color at half opacity', () => {
+    expect(fills([lines([0, 1, 1, null, 2, 3, 3], [0, 0, 2, null, 1, 1, 3], { fill: 'toself', line: { color: '#ff0000' } })])).toEqual([[
+      { trace: 0, d: 'M50,250L150,250L150,150ZM250,200L350,200L350,100Z', color: 'rgba(255, 0, 0, 0.5)' },
+    ]])
+  })
+
+  it('`fillcolor` defaults to the line, else the marker, else the trace color; the line to a scalar `marker.color`', () => {
+    const colors = (t: Partial<ScatterTrace>) => {
+      const m = scene([lines([0, 1], [0, 1], { fill: 'toself', ...t })], sq).scatters[0]
+      return [m.fills[0].color, m.line?.color ?? null]
+    }
+    expect([
+      colors({}),
+      colors({ marker: { color: '#00ff00' } }),
+      colors({ mode: 'markers', marker: { color: '#0000ff' } }),
+      colors({ mode: 'none', line: { color: '#ff0000' } }),
+      colors({ fillcolor: 'rgba(1, 2, 3, 0.2)' }),
+      colors({ line: { color: 'transparent' } }),
+    ]).toEqual([
+      ['rgba(31, 119, 180, 0.5)', '#1f77b4'],
+      ['rgba(0, 255, 0, 0.5)', '#00ff00'],
+      ['rgba(0, 0, 255, 0.5)', null],
+      ['rgba(31, 119, 180, 0.5)', null],
+      ['rgba(1, 2, 3, 0.2)', '#1f77b4'],
+      ['rgba(0, 0, 0, 0.5)', 'transparent'],
+    ])
+  })
+
+  it('`tozeroy` runs from zero under the last point to zero under the first, then along the trace, across gaps', () => {
+    expect(fills([lines([1, 2, null, 3], [1, 3, null, 2], { fill: 'tozeroy' })])).toEqual([[
+      { trace: 0, d: 'M350,250L150,250L150,200L250,100L350,150', color: 'rgba(31, 119, 180, 0.5)' },
+    ]])
+  })
+
+  it('`tonexty` fills down to the trace before it, drawn with that trace (under its line); a first one fills to zero', () => {
+    expect(fills([lower, upper])).toEqual([
+      [{ trace: 1, d: 'M150,150L250,100L350,150L350,200L250,200L150,200Z', color: 'rgba(255, 127, 14, 0.5)' }],
+      [],
+    ])
+    expect(fills([upper])).toEqual([[{ trace: 0, d: 'M350,250L150,250L150,150L250,100L350,150', color: 'rgba(31, 119, 180, 0.5)' }]])
+  })
+
+  it('`tonext` adds the previous path, reversed, so a ring is left unfilled inside', () => {
+    expect(fills([lines([0, 4, 4, 0, 0], [0, 0, 4, 4, 0]), lines([1, 3, 3, 1, 1], [1, 1, 3, 3, 1], { fill: 'tonext' })])).toEqual([
+      [{ trace: 1, d: 'M150,200L350,200L350,100L150,100L150,200ZM50,250L50,50L450,50L450,250L50,250Z', color: 'rgba(255, 127, 14, 0.5)' }],
+      [],
+    ])
+  })
+
+  it('links to the last trace shown before it, on its y axis and `zorder`', () => {
+    const holders = (data: Trace[], layout: Layout = {}) => scene(data, { ...sq, ...layout }).scatters.flatMap(m => m.fills.map(f => [m.trace, f.trace]))
+    expect([
+      holders([lower, { ...lower, visible: 'legendonly' }, upper]),
+      holders([lower, { ...lower, yaxis: 'y2' }, upper], { yaxis2: { overlaying: 'y', side: 'right' } }),
+      holders([lower, { ...upper, zorder: 1 }]),
+      holders([lines([1, 2, 3], [1, 1, 1], { mode: 'markers' }), upper]),
+      holders([lower, upper, lines([1, 2, 3], [3, 4, 3], { fill: 'tonexty' })]),
+    ]).toEqual([
+      [[0, 2]],
+      [[0, 2]],
+      [[1, 1]],
+      [],
+      [[0, 1], [1, 2]],
+    ])
+  })
+
+  it('autorange: to zero along the fill (unless the trace closes on itself), unpadded across it', () => {
+    const ranges = (data: Trace[]) => {
+      const s = scene(data, { hovermode: false })
+      return [s.xaxis.range, s.yaxis.range].map(r => r.map(v => Number(v.toFixed(4))))
+    }
+    const r4 = (v: number) => Number(v.toFixed(4))
+    expect([
+      ranges([upper]),
+      ranges([lower, upper]),
+      ranges([lines([1, 2, 1], [1, 2, 1], { fill: 'tozeroy' })]),
+      ranges([lines([1, 2, 3], [1, 3, 2], { fill: 'tozerox' })]),
+    ]).toEqual([
+      [[1, 3], [0, r4(3 + 3 * 10 / 190)]],
+      [[1, 3], [r4(1 - 2 * 10 / 180), r4(3 + 2 * 10 / 180)]],
+      [[1, 2], [r4(1 - 10 / 180), r4(2 + 10 / 180)]],
+      [[0, r4(3 + 3 * 20 / 380)], [1, 3]],
+    ])
+  })
+
+  it('hover on fills is unsupported; a trace that only hovers on fills drops out of hover', () => {
+    const error = (t: Partial<ScatterTrace>, layout: Layout = {}) => {
+      try { scene([lines([0, 1], [0, 1], t)], layout) } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }
+    }
+    expect([
+      error({ fill: 'toself' }),
+      error({ fill: 'toself', hoverinfo: 'skip' }),
+      error({ fill: 'toself', hoveron: 'points' }),
+      error({ fill: 'toself' }, { hovermode: false }),
+      error({ mode: 'lines+markers', fill: 'tonext' }),
+      error({ fill: 'tonexty' }),
+    ]).toEqual(['scatter.hoveron', undefined, undefined, undefined, 'scatter.hoveron', undefined])
+    const warnings: string[] = []
+    const s = scene([lines([0, 1], [0, 1], { fill: 'toself' }), lines([0, 1], [1, 0])], {}, { strict: false, warn: w => warnings.push(w) })
+    expect([s.hover.traces.map(t => t.index), warnings]).toEqual([[1], ['pltly/svg: ignoring unsupported scatter.hoveron (hover on fills)']])
+  })
+
+  it("hover color: the fill's, when there's no visible line or marker", () => {
+    const s = scene([
+      lines([0, 1], [0, 1], { mode: 'none', fill: 'tozeroy' }),
+      lines([0, 1], [0, 1], { fill: 'tozeroy', line: { color: 'transparent' }, fillcolor: '#abcdef' }),
+      lines([0, 1], [0, 1]),
+      lines([0, 1], [0, 1], { mode: 'none' }),
+    ])
+    expect(s.hover.traces.map(t => t.color)).toEqual(['rgba(31, 119, 180, 0.5)', '#abcdef', '#2ca02c', ''])
+  })
+
+  it('legend: reversed by default when a trace fills to the next (even one not in the legend)', () => {
+    const names = (data: Trace[], layout: Layout = {}) => scene(data, { showlegend: true, ...layout }).legend!.items.map(it => it.text.lines[0])
+    const a = lines([0, 1], [0, 1], { name: 'a' })
+    const b = lines([0, 1], [1, 2], { name: 'b' })
+    expect([
+      names([a, { ...b, fill: 'tonexty' }]),
+      names([a, b, lines([0, 1], [2, 3], { fill: 'tonextx', showlegend: false })]),
+      names([a, { ...b, fill: 'tonext', hoveron: 'points' }]),
+      names([a, { ...b, fill: 'tonexty' }], { legend: { traceorder: 'normal' } }),
+    ]).toEqual([['b', 'a'], ['b', 'a'], ['a', 'b'], ['a', 'b']])
+  })
+
+  it('legend: a swatch under the line, raised a bit without markers (more without a line)', () => {
+    const s = scene([
+      lines([0, 1], [0, 1], { fill: 'tozeroy' }),
+      lines([0, 1], [0, 1], { mode: 'none', fill: 'tozeroy' }),
+      lines([0, 1], [0, 1], { mode: 'lines+markers', fill: 'tozeroy' }),
+      lines([0, 1], [0, 1]),
+    ], { showlegend: true })
+    expect(s.legend!.items.map(it => [it.fill && [it.fill.x - it.x, it.fill.y - it.y, it.fill.width, it.fill.height, it.fill.color], it.line && it.line.y - it.y])).toEqual([
+      [[5, -2, 30, 6, 'rgba(31, 119, 180, 0.5)'], -2],
+      [[5, -3, 30, 6, 'rgba(255, 127, 14, 0.5)'], null],
+      [[5, 0, 30, 6, 'rgba(44, 160, 44, 0.5)'], 0],
+      [null, 0],
     ])
   })
 })

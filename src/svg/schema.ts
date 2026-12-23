@@ -77,7 +77,18 @@ export interface ScatterTrace extends TraceBase {
   connectgaps?: boolean
   /** Hover text only (no `text` mode). */
   text?: Datum | Datum[]
+  /** `'tozeroy'` / `'tozerox'`: to zero on that axis. `'tonexty'` / `'tonextx'`: to the trace shown before this one
+   *  (on its y axis and `zorder`), or to zero if none. `'toself'`: closes each run of points. `'tonext'`: both
+   *  paths closed, so a trace inside the one before it leaves a hole. */
+  fill?: ScatterFill
+  /** Default: the line color, else the marker color, else the trace color, at half opacity. */
+  fillcolor?: string
+  /** Hovering on fills (the default for `'toself'` and `'tonext'`) isn't supported: set `'points'`, or
+   *  `hoverinfo: 'skip'`. */
+  hoveron?: 'points' | 'fills' | 'points+fills' | 'fills+points'
 }
+
+export type ScatterFill = 'none' | 'tozeroy' | 'tozerox' | 'tonexty' | 'tonextx' | 'toself' | 'tonext'
 
 export interface BarTrace extends TraceBase {
   type: 'bar'
@@ -416,6 +427,9 @@ export const SCATTER_SPEC: SpecNode = {
   connectgaps: [true, false],
   // hover-only without a `text` mode
   text: isHoverText,
+  fill: ['none', 'tozeroy', 'tozerox', 'tonexty', 'tonextx', 'toself', 'tonext'],
+  fillcolor: isString,
+  hoveron: ['points', 'fills', 'points+fills', 'fills+points'],
 }
 
 export const BAR_SPEC: SpecNode = {

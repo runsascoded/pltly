@@ -91,8 +91,19 @@ export interface BarsC {
   lineColor: string | null
 }
 
+/** A fill path, by subpath: its bounding box, and the side of a square of its signed area (px; the sign is the
+ *  winding, which decides holes). Tolerant of plotly dropping near-collinear points, unlike the path itself. */
+export interface FillC {
+  /** Whose fill (a `tonext*` fill is drawn with the trace before it). */
+  trace: number
+  color: string
+  subpaths: { box: Box, side: number }[]
+}
+
 export interface ScatterC {
   opacity: number
+  /** Drawn in this trace's group, under its line. */
+  fills: FillC[]
   /** Line: all valid points in order (plotly: calcdata + `c2p`; see header note in the spec). */
   linePoints: Pt[] | null
   /** Line with a `line.shape`: the painted vertices, per segment. */
@@ -121,6 +132,7 @@ export interface LegendItemC {
   color: string
   opacity: number
   symbolOpacity: number
+  fill: Box & { color: string } | null
   line: { x1: number, x2: number, y: number, color: string, width: number, dash: number[] } | null
   marker: { x: number, y: number, r: number, color: string, opacity: number } | null
   bar: Box & { fill: string, pattern: PatternC | null, stroke: string | null, strokeWidth: number } | null
@@ -257,6 +269,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
     })),
     scatters: marks.filter(m => m.kind === 'scatter').map(s => ({
       opacity: s.opacity,
+      fills: s.fills.map(f => fillPathC(f.trace, f.d, normColor(f.color), [0, 0])),
       linePoints: s.line && !stepped(s.trace) ? s.line.segments.flat() : null,
       steps: s.line && stepped(s.trace) ? s.line.segments.map(vertices) : null,
       segmentEnds: s.line ? s.line.segments.map(seg => [seg[0], seg[seg.length - 1]] as [Pt, Pt]) : null,
@@ -317,6 +330,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
         color: normColor(scene.legend!.font.color),
         opacity: i.opacity,
         symbolOpacity: i.symbolOpacity,
+        fill: i.fill && { x: i.fill.x, y: i.fill.y, width: i.fill.width, height: i.fill.height, color: normColor(i.fill.color) },
         line: i.line && { x1: i.line.x1, x2: i.line.x2, y: i.line.y, color: normColor(i.line.color), width: i.line.width, dash: dashNums(i.line.dasharray) },
         marker: i.marker && { x: i.marker.x, y: i.marker.y, r: i.marker.r, color: normColor(i.marker.color), opacity: i.marker.opacity },
         bar: i.bar && { x: i.bar.x, y: i.bar.y, width: i.bar.width, height: i.bar.height, ...fillC(i.bar), stroke: i.bar.stroke ? normColor(i.bar.stroke) : null, strokeWidth: i.bar.strokeWidth },
@@ -447,6 +461,41 @@ export function translateOf(el: Element | null): Pt {
 }
 
 /** plotly styles translucent paints as `fill: rgb(...)` + `fill-opacity`; fold them into one color. */
+/** SVG path data (`M`, `L`, `H`, `V`, `Z`) → its subpaths' bounding boxes and signed areas, offset by `[dx, dy]`. */
+function fillPathC(trace: number, d: string, color: string, [dx, dy]: [number, number]): FillC {
+  const subpaths: Pt[][] = []
+  let cur: Pt[] = []
+  let at: Pt = [0, 0]
+  for (const [, cmd, args] of d.matchAll(/([MLHVZ])([^MLHVZ]*)/g)) {
+    const nums = args.split(/[ ,]+/).filter(Boolean).map(Number)
+    if (cmd === 'M' || cmd === 'Z') {
+      if (cur.length) subpaths.push(cur)
+      cur = []
+      if (cmd === 'Z') continue
+    }
+    at = cmd === 'H' ? [nums[0], at[1]] : cmd === 'V' ? [at[0], nums[0]] : [nums[0], nums[1]]
+    cur.push(at)
+  }
+  if (cur.length) subpaths.push(cur)
+  return {
+    trace,
+    color,
+    subpaths: subpaths.map(pts => {
+      const xs = pts.map(p => p[0] + dx)
+      const ys = pts.map(p => p[1] + dy)
+      let area = 0
+      for (let i = 0; i < pts.length; i++) {
+        const j = (i + 1) % pts.length
+        area += xs[i] * ys[j] - xs[j] * ys[i]
+      }
+      area /= 2
+      const x = Math.min(...xs)
+      const y = Math.min(...ys)
+      return { box: { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }, side: Math.sign(area) * Math.sqrt(Math.abs(area)) }
+    }),
+  }
+}
+
 export function fillOf(el: SVGElement, prop: 'fill' | 'stroke' = 'fill'): string {
   const c = normColor(el.style[prop])
   const op = el.style[`${prop}Opacity`]
@@ -650,12 +699,17 @@ export function fromPlotly(gd: any): Comparable {
     const pointPaths = Array.from(tr.querySelectorAll('g.points path.point')) as SVGPathElement[]
     const firstLine = linePaths[0]
     const firstPoint = pointPaths[0]
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const fills = (Array.from(tr.querySelectorAll('g.fills path.js-fill')) as any[])
+      .filter(p => p.getAttribute('d') && p.getAttribute('d') !== 'M0,0Z')
+      .map(p => fillPathC(p.__data__[0].trace.index, p.getAttribute('d'), fillOf(p), [gs.l, gs.t]))
     return {
       opacity: opacityOf(tr),
+      fills,
       linePoints: hasLines && !isStepped(trace) ? validPts : null,
       steps: hasLines && isStepped(trace) ? segs.map(vertices) : null,
       segmentEnds: hasLines ? segs.map(s => [s[0], s[s.length - 1]] as [Pt, Pt]) : null,
-      lineColor: hasLines && firstLine ? normColor(firstLine.style.stroke) : null,
+      lineColor: hasLines && firstLine ? fillOf(firstLine, 'stroke') : null,
       lineWidth: hasLines && firstLine ? px(firstLine.style.strokeWidth) : null,
       dash: hasLines && firstLine ? dashNums(firstLine.style.strokeDasharray) : null,
       markers: hasMarkers ? pointPaths.map(p => { const [x, y] = translateOf(p); return [x + gs.l, y + gs.t] as Pt }) : null,
@@ -798,12 +852,19 @@ export function legendFromPlotly(gd: any): LegendC | null {
     const pt = tr.querySelector('g.legendpoints path.scatterpts') as SVGPathElement | null
     const barEl = tr.querySelector('g.legendpoints path.legendundefined') as SVGPathElement | null
     const hit = tr.querySelector('rect.legendtoggle')
+    const fillEl = tr.querySelector('g.legendfill path') as SVGPathElement | null
+    let fill: LegendItemC['fill'] = null
+    if (fillEl) {
+      const m = /^M([-\d.]+),([-\d.]+)h([-\d.]+)v([-\d.]+)h-[\d.]+z$/.exec(fillEl.getAttribute('d') ?? '')
+      if (!m) throw new Error(`unexpected legend fill ${fillEl.getAttribute('d')}`)
+      fill = { x: ox + parseFloat(m[1]), y: oy + parseFloat(m[2]), width: parseFloat(m[3]), height: parseFloat(m[4]), color: fillOf(fillEl) }
+    }
     let line: LegendItemC['line'] = null
     if (lineEl) {
       const m = /^M([-\d.]+),([-\d.]+)h([-\d.]+)$/.exec(lineEl.getAttribute('d') ?? '')
       if (!m) throw new Error(`unexpected legend line ${lineEl.getAttribute('d')}`)
       const x1 = ox + parseFloat(m[1])
-      line = { x1, x2: x1 + parseFloat(m[3]), y: oy + parseFloat(m[2]), color: normColor(lineEl.style.stroke), width: px(lineEl.style.strokeWidth), dash: dashNums(lineEl.style.strokeDasharray) }
+      line = { x1, x2: x1 + parseFloat(m[3]), y: oy + parseFloat(m[2]), color: fillOf(lineEl, 'stroke'), width: px(lineEl.style.strokeWidth), dash: dashNums(lineEl.style.strokeDasharray) }
     }
     let marker: LegendItemC['marker'] = null
     if (pt) {
@@ -827,6 +888,7 @@ export function legendFromPlotly(gd: any): LegendC | null {
       color: normColor(text.style.fill),
       opacity: opacityOf(tr),
       symbolOpacity: opacityOf(tr.querySelector('g.layers')),
+      fill,
       line,
       marker,
       bar,

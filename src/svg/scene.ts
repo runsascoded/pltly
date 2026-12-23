@@ -28,8 +28,8 @@
  */
 import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from './bars'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
-import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, combine, mix, opacity, parseColor, toRgbString } from './color'
-import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type LineShape, type Report, type ScatterTrace, type Trace, type YAxisId } from './schema'
+import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, toRgbString } from './color'
+import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type YAxisId } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type PlotSize } from './margins'
@@ -169,6 +169,10 @@ export interface BarMark {
 export interface ScatterMark {
   kind: 'scatter'
   trace: number
+  /** Fills drawn under this trace's line, in its opacity: its own (`toself`, `tozero*`, or `tonext*` with no
+   *  trace before it), then the `tonext*` fill of the trace linked to it, in that trace's color (plotly's `g.fills`).
+   *  `d`: SVG path data, built as plotly builds it (`scatter/plot.ts`). */
+  fills: { trace: number, d: string, color: string }[]
   /** Polyline segments (split at gaps unless `connectgaps`), pixel `[x, y]` points, with a
    *  `line.shape`'s corners. */
   line: { segments: [number, number][][], dasharray: string } & Stroke | null
@@ -368,6 +372,10 @@ interface ResolvedScatter {
   markerOpacity: number
   connectgaps: boolean
   mode: string
+  fill: ScatterFill
+  fillcolor: string
+  /** `hoveron` includes `'points'`. */
+  hoverPoints: boolean
 }
 
 interface ResolvedBar {
@@ -601,7 +609,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     const visible = trace.visible === undefined || trace.visible === true
     const convs = [converters.x.conv, converters[yAxisIdOf(trace)].conv] as const
     if (typeOf(trace) === 'bar') return resolveBar(trace as BarTrace, index, visible, dfltColor, converters.x, converters[yAxisIdOf(trace)], report)
-    return resolveScatter(trace as ScatterTrace, index, visible, dfltColor, ...convs)
+    return resolveScatter(trace as ScatterTrace, index, visible, dfltColor, ...convs, layout.hovermode !== false, report)
   })
 
   // plotly: scatter/grouping_defaults.ts — offset groups, per alignment group of bars along one position
@@ -671,16 +679,35 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const extremes = byAxis((): Extremes[] => [])
   const barResults = new Map<number, ReturnType<typeof barCrossTraceCalc>[number]>()
   const traceExtremes = new Map<number, { x: Extremes, y: Extremes }>()
+  // plotly: scatter/calc.ts#setFirstScatter — the first scatter shown on each pair of axes
+  const firstScatter = new Map<YAxisId, number>()
+  for (const t of resolved) {
+    if (t.kind === 'scatter' && t.visible && !firstScatter.has(t.yaxis)) firstScatter.set(t.yaxis, t.index)
+  }
   for (const t of resolved) {
     if (t.kind !== 'scatter' || !t.visible) continue
     // plotly: scatter/calc.ts#calcAxisExpansion — cancels bars' min-dtick forcing on both axes
     forcing.x.minDtick = 0
     forcing[t.yaxis].minDtick = 0
     const ppad = t.hasMarkers ? max(t.markerSize / 1.6, 3) : 0
-    const xPadded = t.hasMarkers
+    const xOpts = { padded: true, ppad, tozero: false }
+    const yOpts = { padded: true, ppad, tozero: false }
+    // fills reach zero on their axis (`tonext*` too, on the first trace), unless the trace closes on itself;
+    // they're tight across it (x also without markers)
+    const { fill } = t
+    const n = min(t.x.length, t.y.length)
+    const openEnded = n < 2 || t.x[0] !== t.x[n - 1] || t.y[0] !== t.y[n - 1]
+    const first = firstScatter.get(t.yaxis) === t.index
+    if (openEnded && (fill === 'tozerox' || (fill === 'tonextx' && first))) xOpts.tozero = true
+    else if (fill === 'tonexty' || fill === 'tozeroy' || !t.hasMarkers) {
+      xOpts.padded = false
+      xOpts.ppad = 0
+    }
+    if (openEnded && (fill === 'tozeroy' || (fill === 'tonexty' && first))) yOpts.tozero = true
+    else if (fill === 'tonextx' || fill === 'tozerox') yOpts.padded = false
     traceExtremes.set(t.index, {
-      x: findExtremes(t.x, { padded: xPadded, ppad: xPadded ? ppad : 0 }, xa.type),
-      y: findExtremes(t.y, { padded: true, ppad }, axes[t.yaxis].type),
+      x: findExtremes(t.x, xOpts, xa.type),
+      y: findExtremes(t.y, yOpts, axes[t.yaxis].type),
     })
   }
   const barOpts = { mode: barmode, gap: layout.bargap ?? 0.2, groupgap: layout.bargroupgap ?? 0, total: layout.barnorm === 'percent' ? 100 as const : layout.barnorm === 'fraction' ? 1 as const : undefined }
@@ -767,11 +794,18 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const textArgs = { font, measure, hideOutside, minSize: uniformtext?.mode ? uniformtext.minsize : undefined }
   const barMarks: BarMark[] = []
   const scatterMarks: ScatterMark[] = []
+  const filled: Filled[] = []
   for (const t of resolved) {
     if (!t.visible) continue
     if (t.kind === 'bar') barMarks.push(barMark(t, data[t.index] as BarTrace, barResults.get(t.index)!, mapped.x, mapped[t.yaxis], barOpts, { ...textArgs, xFormat: results.x.tickState, yFormat: results[t.yaxis].tickState }))
-    else scatterMarks.push(scatterMark(t, data[t.index].zorder ?? 0, mapped.x, mapped[t.yaxis]))
+    else {
+      const segments = scatterSegments(t, mapped.x, mapped[t.yaxis])
+      const mark = scatterMark(t, data[t.index].zorder ?? 0, segments, mapped.x, mapped[t.yaxis])
+      scatterMarks.push(mark)
+      filled.push({ r: t, mark, segments, zero: { x: mapped.x.abs(0), y: mapped[t.yaxis].abs(0) } })
+    }
   }
+  scatterFills(filled)
   if (uniformtext?.mode) uniformBarTexts(barMarks.map(b => b.texts), uniformtext).forEach((texts, i) => { barMarks[i].texts = texts })
 
   const hover = hoverModel({
@@ -928,13 +962,31 @@ function toCalc(values: Datum[] | undefined, conv: Converter, n: number): (numbe
   return values.slice(0, n).map(conv)
 }
 
-function resolveScatter(t: ScatterTrace, index: number, visible: boolean, dfltColor: string, xConv: Converter, yConv: Converter): ResolvedScatter {
+function resolveScatter(
+  t: ScatterTrace,
+  index: number,
+  visible: boolean,
+  dfltColor: string,
+  xConv: Converter,
+  yConv: Converter,
+  hoverable: boolean,
+  report: Report,
+): ResolvedScatter {
   const n = min(t.x?.length ?? Infinity, t.y?.length ?? Infinity)
   const len = isFinite(n) ? n : 0
   // plotly: scatter/defaults.ts — lines+markers below PTS_LINESONLY (20) points
   const mode = t.mode ?? (len < 20 ? 'lines+markers' : 'lines')
-  const lineColor = t.line?.color ?? dfltColor
+  const hasLines = mode.includes('lines')
+  const hasMarkers = mode.includes('markers')
+  // plotly: scatter/line_defaults.ts — the line defaults to a scalar `marker.color`
+  const lineColor = t.line?.color ?? t.marker?.color ?? dfltColor
   const lineWidth = t.line?.width ?? 2
+  // plotly: scatter/marker_defaults.ts — marker color inherits an explicit line color
+  const markerColor = t.marker?.color ?? t.line?.color ?? dfltColor
+  const fill = t.fill ?? 'none'
+  // plotly: scatter/defaults.ts — `hoveron` defaults to points with markers, and fills for `toself` / `tonext`
+  const hoveron = t.hoveron ?? ([hasMarkers && 'points', (fill === 'toself' || fill === 'tonext') && 'fills'].filter(Boolean).join('+') || 'points')
+  if (visible && hoverable && fill !== 'none' && hoveron.includes('fills') && t.hoverinfo !== 'skip') report('scatter.hoveron', 'hover on fills')
   return {
     kind: 'scatter',
     index,
@@ -944,18 +996,22 @@ function resolveScatter(t: ScatterTrace, index: number, visible: boolean, dfltCo
     dashName: t.line?.dash ?? 'solid',
     x: toCalc(t.x, xConv, len),
     y: toCalc(t.y, yConv, len),
-    hasLines: mode.includes('lines'),
-    hasMarkers: mode.includes('markers'),
+    hasLines,
+    hasMarkers,
     lineColor,
     lineWidth,
     dash: dashStyle(t.line?.dash ?? 'solid', lineWidth),
     shape: t.line?.shape ?? 'linear',
-    // plotly: scatter/marker_defaults.ts — marker color inherits an explicit line color
-    markerColor: t.marker?.color ?? t.line?.color ?? dfltColor,
+    markerColor,
     markerSize: t.marker?.size ?? 6,
     markerOpacity: t.marker?.opacity ?? 1,
-    connectgaps: t.connectgaps ?? false,
+    // (plotly reads `connectgaps` only with lines)
+    connectgaps: hasLines && (t.connectgaps ?? false),
     mode,
+    fill,
+    // plotly: scatter/fillcolor_defaults.ts — the line's color (with lines), else the marker's, at half opacity
+    fillcolor: t.fillcolor ?? addOpacity(hasLines ? lineColor : hasMarkers ? markerColor : dfltColor, 0.5),
+    hoverPoints: hoveron.includes('points'),
   }
 }
 
@@ -1358,28 +1414,33 @@ function stepTo(shape: LineShape, from: [number, number] | undefined, to: [numbe
   }
 }
 
+type Pt = [number, number]
+
 /**
- * plotly: scatter/line_points.ts — a missing point ends the current segment unless `connectgaps`.
- * (plotly additionally simplifies near-collinear points and clusters same-pixel points; we keep every
- * point, which renders identically within the simplification tolerance.)
+ * plotly: scatter/line_points.ts — the line (and fill) runs, in pixels: a missing point ends the current run
+ * unless `connectgaps`. (plotly additionally simplifies near-collinear points and clusters same-pixel points; we
+ * keep every point, which renders identically within the simplification tolerance.) None without a line or fill.
  */
-function scatterMark(t: ResolvedScatter, zorder: number, X: Mapped, Y: Mapped): ScatterMark {
+function scatterSegments(t: ResolvedScatter, X: Mapped, Y: Mapped): Pt[][] {
+  if (!t.hasLines && t.fill === 'none') return []
+  const n = min(t.x.length, t.y.length)
+  const segments: Pt[][] = []
+  let cur: Pt[] = []
+  for (let i = 0; i < n; i++) {
+    if (isNum(t.x[i]) && isNum(t.y[i])) cur.push(...stepTo(t.shape, cur[cur.length - 1], [X.abs(t.x[i]!), Y.abs(t.y[i]!)]))
+    else if (!t.connectgaps && cur.length) {
+      segments.push(cur)
+      cur = []
+    }
+  }
+  if (cur.length) segments.push(cur)
+  return segments
+}
+
+function scatterMark(t: ResolvedScatter, zorder: number, segments: Pt[][], X: Mapped, Y: Mapped): ScatterMark {
   const n = min(t.x.length, t.y.length)
   const valid = (i: number) => isNum(t.x[i]) && isNum(t.y[i])
-  let line: ScatterMark['line'] = null
-  if (t.hasLines) {
-    const segments: [number, number][][] = []
-    let cur: [number, number][] = []
-    for (let i = 0; i < n; i++) {
-      if (valid(i)) cur.push(...stepTo(t.shape, cur[cur.length - 1], [X.abs(t.x[i]!), Y.abs(t.y[i]!)]))
-      else if (!t.connectgaps && cur.length) {
-        segments.push(cur)
-        cur = []
-      }
-    }
-    if (cur.length) segments.push(cur)
-    line = { segments, color: t.lineColor, width: t.lineWidth, dasharray: t.dash }
-  }
+  const line: ScatterMark['line'] = t.hasLines ? { segments, color: t.lineColor, width: t.lineWidth, dasharray: t.dash } : null
   let markers: ScatterMark['markers'] = null
   if (t.hasMarkers) {
     const points: { i: number, x: number, y: number }[] = []
@@ -1388,7 +1449,73 @@ function scatterMark(t: ResolvedScatter, zorder: number, X: Mapped, Y: Mapped): 
     }
     markers = { points, r: t.markerSize / 2, color: t.markerColor, opacity: t.markerOpacity }
   }
-  return { kind: 'scatter', trace: t.index, line, markers, opacity: t.opacity, zorder, yaxis: t.yaxis }
+  return { kind: 'scatter', trace: t.index, fills: [], line, markers, opacity: t.opacity, zorder, yaxis: t.yaxis }
+}
+
+interface Filled {
+  r: ResolvedScatter
+  mark: ScatterMark
+  segments: Pt[][]
+  /** Pixel position of zero on each axis. */
+  zero: { x: number, y: number }
+}
+
+const LINKED_FILLS: ReadonlySet<ScatterFill> = new Set(['tonext', 'tonextx', 'tonexty'])
+
+/**
+ * plotly: scatter/link_traces.ts and plot.ts — fill paths, over the shown scatters in data order. Per y axis and
+ * `zorder` (plotly links traces within a subplot's `zorder` layer), a `tonext*` trace links to the last trace shown
+ * before it, whose group draws the fill (under its line, in its opacity). Runs join with `L` for fills toward an
+ * axis, else each closes (`Z`).
+ */
+function scatterFills(traces: Filled[]): void {
+  const pathOf = (pts: Pt[]) => 'M' + pts.join('L')
+  const last = new Map<string, Filled>()
+  const revpaths = new Map<Filled, string>()
+  for (const tr of traces) {
+    const { r, segments } = tr
+    const key = `${r.yaxis} ${tr.mark.zorder}`
+    const prev = LINKED_FILLS.has(r.fill) ? last.get(key) : undefined
+    last.set(key, tr)
+    const ownFill = r.fill.startsWith('to') && (!LINKED_FILLS.has(r.fill) || !prev)
+    if (!segments.length) continue
+    const dir = r.fill.endsWith('x') ? 'x' : r.fill.endsWith('y') ? 'y' : ''
+    let fullpath = ''
+    let revpath = ''
+    for (const seg of segments) {
+      const path = pathOf(seg)
+      const rev = pathOf([...seg].reverse())
+      if (!fullpath) {
+        fullpath = path
+        revpath = rev
+      } else if (dir) {
+        fullpath += 'L' + path.slice(1)
+        revpath = rev + 'L' + revpath.slice(1)
+      } else {
+        fullpath += 'Z' + path
+        revpath = rev + 'Z' + revpath
+      }
+    }
+    revpaths.set(tr, revpath)
+    if (ownFill) {
+      let d = fullpath + 'Z'
+      if (dir) {
+        // to zero: from zero under the last point, to zero under the first, then along the trace
+        const k = dir === 'x' ? 0 : 1
+        const pt0: Pt = [...segments[0][0]]
+        const lastRun = segments[segments.length - 1]
+        const pt1: Pt = [...lastRun[lastRun.length - 1]]
+        pt0[k] = pt1[k] = tr.zero[dir]
+        d = `M${pt1}L${pt0}L${fullpath.slice(1)}`
+      }
+      tr.mark.fills.push({ trace: r.index, d, color: r.fillcolor })
+    } else if (prev) {
+      const prevRevpath = revpaths.get(prev)
+      if (!prevRevpath) continue
+      const d = r.fill === 'tonext' ? `${fullpath}Z${prevRevpath}Z` : `${fullpath}L${prevRevpath.slice(1)}Z`
+      prev.mark.fills.push({ trace: r.index, d, color: r.fillcolor })
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1401,10 +1528,11 @@ function combineColors(front: string, back: string): string {
   return toRgbString(combine(f, parseColor(back) ?? undefined))
 }
 
-/** plotly: scatter/get_trace_color.ts (no fills, scalar marker colors, no marker lines). */
+/** plotly: scatter/get_trace_color.ts (scalar marker colors, no marker lines); the fill's color when nothing else shows. */
 function scatterTraceColor(r: ResolvedScatter): string {
-  if (r.mode === 'lines') return opacity(r.lineColor) ? r.lineColor : ''
-  if (r.mode === 'none') return ''
+  const fillcolor = r.fill === 'none' ? '' : r.fillcolor
+  if (r.mode === 'lines') return opacity(r.lineColor) ? r.lineColor : fillcolor
+  if (r.mode === 'none') return fillcolor
   if (opacity(r.markerColor)) {
     const op = opacity(r.markerColor)
     if (op < 0.3) {
@@ -1413,7 +1541,7 @@ function scatterTraceColor(r: ResolvedScatter): string {
     }
     return r.markerColor
   }
-  return opacity(r.lineColor) && r.hasLines && r.lineWidth ? r.lineColor : ''
+  return opacity(r.lineColor) && r.hasLines && r.lineWidth ? r.lineColor : fillcolor
 }
 
 /** plotly: bar/hover.ts#getTraceColor */
@@ -1536,7 +1664,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, bar
   for (const r of [...resolved].sort((a, b) => zorder(a) - zorder(b))) {
     if (!r.visible) continue
     const t = data[r.index]
-    if (t.hoverinfo === 'skip') continue
+    if (t.hoverinfo === 'skip' || (r.kind === 'scatter' && !r.hoverPoints)) continue
     const thl = t.hoverlabel ?? {}
     const base = {
       index: r.index,
@@ -1636,5 +1764,5 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, bar
 function legendInputFor(t: Trace, r: Resolved): LegendTraceInput | null {
   return legendInput(t, r.index, r.kind === 'bar'
     ? { kind: 'bar', color: r.color, pattern: r.pattern, barLineColor: r.lineColor, barLineWidth: r.lineWidth }
-    : { kind: 'scatter', hasLines: r.hasLines, hasMarkers: r.hasMarkers, lineColor: r.lineColor, lineWidth: r.lineWidth, dash: r.dashName, markerColor: r.markerColor, markerSize: r.markerSize, markerOpacity: r.markerOpacity })
+    : { kind: 'scatter', hasLines: r.hasLines, hasMarkers: r.hasMarkers, lineColor: r.lineColor, lineWidth: r.lineWidth, dash: r.dashName, markerColor: r.markerColor, markerSize: r.markerSize, markerOpacity: r.markerOpacity, fill: r.fill === 'none' ? null : r.fillcolor, fillsToNext: r.fill === 'tonextx' || r.fill === 'tonexty' })
 }

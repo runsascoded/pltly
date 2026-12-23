@@ -24,7 +24,7 @@ export interface LegendRenderOpts {
 }
 
 function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendScene['font'], opts?: LegendRenderOpts }) {
-  const { line, marker, bar, text, hit } = item
+  const { fill, line, marker, bar, text, hit } = item
   const h = opts?.handlers
   const weight = opts?.fontWeight?.(item.trace)
   return (
@@ -38,6 +38,7 @@ function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendS
       onDoubleClick={h?.onDoubleClick && (() => h.onDoubleClick!(item.trace))}
     >
       <g className="pltly-legend-symbol" opacity={item.symbolOpacity === 1 ? undefined : item.symbolOpacity}>
+        {fill && <rect className="pltly-fill-swatch" x={fill.x} y={fill.y} width={fill.width} height={fill.height} fill={fill.color} />}
         {line && <line x1={line.x1} y1={line.y} x2={line.x2} y2={line.y} stroke={line.color} strokeWidth={line.width} strokeDasharray={line.dasharray || undefined} />}
         {bar && <BarSwatch bar={bar} />}
         {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} opacity={marker.opacity === 1 ? undefined : marker.opacity} />}

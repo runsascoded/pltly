@@ -907,6 +907,127 @@ function markStyleConfigs(): SvgConfig[] {
 }
 
 /** `seriesTraces` + `legendBelow` figures, and the layout attributes they need: `uniformtext`, rotated annotations. */
+/** Scatter `fill`: each mode, linking (`tonext*` to the trace before it), autorange, legend swatches. */
+function fillConfigs(): SvgConfig[] {
+  const years = range(14, i => 2008 + i)
+  const deaths = [590, 584, 556, 627, 589, 542, 556, 562, 604, 624, 563, 558, 586, 697]
+  const homicides = [376, 320, 371, 379, 388, 402, 349, 353, 372, 324, 286, 264, 303, 305]
+  const ratio = deaths.map((d, i) => d / homicides[i])
+  // one closed shape per run of years: along the top, then back along the ratio (crashes' `ratioBand`)
+  const runs = [[0, 4], [6, 13]]
+  const band = { x: [] as (number | null)[], y: [] as (number | null)[] }
+  for (const [a, b] of runs) {
+    if (band.x.length) { band.x.push(null); band.y.push(null) }
+    const idx = range(b - a + 1, k => a + k)
+    for (const i of idx) { band.x.push(years[i]); band.y.push(Math.min(ratio[i] * 1.3, 3)) }
+    for (const i of [...idx].reverse()) { band.x.push(years[i]); band.y.push(ratio[i]) }
+  }
+  const hours = range(48, i => new Date(Date.UTC(2026, 0, 4, i)).toISOString().slice(0, 16))
+  const temp = walk(48, 7, 1.2, 70)
+  const humid = walk(48, 11, 2, 40)
+  const sigma = (avg: number[], k: number) => avg.map((v, i) => v + k * (1 + (i % 5) / 4))
+  // awair: ±σ bands as a transparent lower line and a `tonexty` upper one, per run of data
+  const bands = (avg: number[], color: string, yaxis?: 'y2'): Trace[] => [[0, 20], [26, 47]].flatMap(([a, b]) => [
+    { type: 'scatter', mode: 'lines', x: hours.slice(a, b + 1), y: sigma(avg, -1).slice(a, b + 1), line: { color: 'transparent' }, showlegend: false, hoverinfo: 'skip', yaxis },
+    { type: 'scatter', mode: 'lines', x: hours.slice(a, b + 1), y: sigma(avg, 1).slice(a, b + 1), fill: 'tonexty', fillcolor: `${color}33`, line: { color: 'transparent' }, showlegend: false, hoverinfo: 'skip', yaxis },
+  ])
+  const x8 = range(8, i => i + 1)
+  const wave = (k: number) => x8.map(v => Math.round((3 + 2 * Math.sin(v / 1.3 + k)) * 100) / 100)
+  return [
+    {
+      name: 'fill toself runs on y2 (crashes Homicides)',
+      note: "`mode: 'none'`, one closed shape per run, `opacity: 0.18`, `hoverinfo: 'skip'`; its legend swatch has no line",
+      data: [
+        { type: 'bar', name: 'Car crash deaths', x: years, y: deaths, marker: { color: '#EF553B' } },
+        { type: 'bar', name: 'Homicides', x: years, y: homicides, marker: { color: '#7f7fb0' } },
+        { type: 'scatter', mode: 'none', name: 'Ratio range', x: band.x, y: band.y, yaxis: 'y2', fill: 'toself', fillcolor: '#444', opacity: 0.18, hoverinfo: 'skip' },
+        { type: 'scatter', mode: 'lines+markers', name: 'Ratio', x: years, y: ratio, yaxis: 'y2', line: { color: '#333', width: 3 } },
+      ],
+      layout: base({ showlegend: true, yaxis2: { overlaying: 'y', side: 'right', range: [0, 4] } }),
+    },
+    {
+      name: 'fill tonexty ±σ bands (awair)',
+      note: 'transparent lower lines, `tonexty` upper ones in the color at 20%, two runs each, on both y axes; date x',
+      data: [
+        ...bands(temp, '#1f77b4'),
+        ...bands(humid, '#ff7f0e', 'y2'),
+        { type: 'scatter', mode: 'lines', name: 'Temp', x: hours, y: temp, line: { color: '#1f77b4' } },
+        { type: 'scatter', mode: 'lines', name: 'Humidity', x: hours, y: humid, yaxis: 'y2', line: { color: '#ff7f0e' } },
+      ],
+      layout: base({ yaxis2: { overlaying: 'y', side: 'right' }, xaxis: { type: 'date' } }),
+    },
+    {
+      name: 'fill tozeroy areas',
+      note: 'markers on one (padded x), a dip below zero on the other; autorange to zero',
+      data: [
+        { type: 'scatter', mode: 'lines+markers', x: x8, y: wave(0), fill: 'tozeroy' },
+        { type: 'scatter', mode: 'lines', x: x8, y: wave(2).map(v => v - 2), fill: 'tozeroy' },
+      ],
+      layout: base(),
+    },
+    {
+      name: 'fill tozerox, tonextx',
+      note: 'fills across, to x = 0 and then to the trace before; y tight',
+      data: [
+        { type: 'scatter', mode: 'lines', x: wave(1), y: x8, fill: 'tozerox' },
+        { type: 'scatter', mode: 'lines', x: wave(1).map(v => v + 2), y: x8, fill: 'tonextx' },
+      ],
+      layout: base(),
+    },
+    {
+      name: 'fill tonext ring, toself square',
+      note: "a square closed on itself, and a smaller one inside it with `tonext`: the hole stays unfilled",
+      data: [
+        { type: 'scatter', mode: 'lines', x: [0, 8, 8, 0, 0], y: [0, 0, 8, 8, 0], fill: 'toself', hoveron: 'points' },
+        { type: 'scatter', mode: 'lines', x: [2, 6, 6, 2, 2], y: [2, 2, 6, 6, 2], fill: 'tonext', hoveron: 'points' },
+      ],
+      layout: base(),
+    },
+    {
+      name: 'fill tonexty chain, stacked by hand',
+      note: 'each fills down to the one before; the first to zero (and only it reaches zero in autorange)',
+      data: [0, 1, 2].map(k => ({ type: 'scatter', mode: 'lines', name: `L${k}`, x: x8, y: x8.map((_, i) => [3, 2, 4][k] * (k + 1) + wave(k)[i]), fill: 'tonexty' })),
+      layout: base({ showlegend: true }),
+    },
+    {
+      name: 'fill links past legendonly',
+      note: 'the third trace links past the hidden second to the first',
+      data: [
+        { type: 'scatter', mode: 'lines', name: 'base', x: x8, y: wave(0) },
+        { type: 'scatter', mode: 'lines', name: 'hidden', x: x8, y: wave(0).map(v => v + 6), visible: 'legendonly' },
+        { type: 'scatter', mode: 'lines', name: 'linked', x: x8, y: wave(0).map(v => v + 2), fill: 'tonexty' },
+      ],
+      layout: base({ showlegend: true }),
+    },
+    {
+      name: 'fill tonexty in its own zorder layer',
+      note: 'links within a `zorder` layer: the second trace, alone in its layer, fills to zero',
+      data: [
+        { type: 'scatter', mode: 'lines', name: 'base', x: x8, y: wave(0) },
+        { type: 'scatter', mode: 'lines', name: 'own layer', x: x8, y: wave(3).map(v => v + 5), fill: 'tonexty', zorder: 1 },
+      ],
+      layout: base({ showlegend: true }),
+    },
+    {
+      name: 'fill legend swatches',
+      note: 'fill under a line (raised 2px), alone (3px), under a dashed line with markers (not raised); default and explicit colors',
+      data: [
+        { type: 'scatter', mode: 'lines', name: 'line', x: x8, y: wave(0), fill: 'tozeroy' },
+        { type: 'scatter', mode: 'none', name: 'none', x: x8, y: wave(1).map(v => v + 4), fill: 'tonexty' },
+        { type: 'scatter', mode: 'lines+markers', name: 'markers', x: x8, y: wave(2).map(v => v + 8), fill: 'tonexty', fillcolor: 'rgba(200, 0, 100, 0.3)', line: { dash: 'dash' } },
+        { type: 'scatter', mode: 'markers', name: 'marker color', x: x8, y: wave(3).map(v => v + 12), fill: 'tonexty', marker: { color: '#00cc96' } },
+      ],
+      layout: base({ showlegend: true }),
+    },
+    {
+      name: 'fill steps, line color from the marker',
+      note: "`line.shape: 'hv'` under `tozeroy`; the line (and fill) take a scalar `marker.color`",
+      data: [{ type: 'scatter', mode: 'lines', x: x8, y: wave(0), fill: 'tozeroy', line: { shape: 'hv' }, marker: { color: '#ab63fa' } }],
+      layout: base(),
+    },
+  ]
+}
+
 function plotKitConfigs(): SvgConfig[] {
   const years = range(11, i => 2014 + i)
   const SERIES = [
@@ -1454,6 +1575,8 @@ export const CONFIGS: SvgConfig[] = [
   ...markStyleConfigs(),
   // --- bar labels, zorder --------------------------------------------------
   ...barTextConfigs(),
+  // --- scatter fills -------------------------------------------------------
+  ...fillConfigs(),
 
   // --- seriesTraces, legendBelow, uniformtext, rotated annotations -----------
   ...plotKitConfigs(),

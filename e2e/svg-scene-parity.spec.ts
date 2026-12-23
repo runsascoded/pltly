@@ -159,6 +159,11 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   'hhvs count': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
 }
 
+/** Cases stock plotly 2.x can't be compared on at all, and why. */
+const SKIP_STOCK: Record<string, string> = {
+  'fill tonexty in its own zorder layer': "stock 2.35.3 draws the trace before a `tonexty` trace in another `zorder` layer twice (once more in that layer, with its own fill), so its traces can't be matched up; the fork (3.3.1) links within a layer, as `pltly/svg` does",
+}
+
 let page: Page
 let plotlyVersion: string
 
@@ -184,6 +189,7 @@ test('plotly build under test', async () => {
 
 for (const cfg of CONFIGS) {
   test(`scene parity: ${cfg.name}`, async () => {
+    test.skip(plotlyVersion.startsWith('2.') && cfg.name in SKIP_STOCK, SKIP_STOCK[cfg.name])
     const { ours, plotly } = await page.evaluate(name => window.svgCompare(name), cfg.name) as { ours: Comparable, plotly: Comparable }
     const diffs: Diff[] = []
     const dev: Dev = { max: 0, legend: 0, text: 0 }
@@ -209,5 +215,5 @@ for (const cfg of CONFIGS) {
 
 test('every EXPECTED_DIFFS entry names a case', () => {
   const names = new Set(CONFIGS.map(c => c.name))
-  expect([...Object.keys(EXPECTED_DIFFS), ...Object.keys(EXPECTED_DIFFS_STOCK)].filter(n => !names.has(n))).toEqual([])
+  expect([...Object.keys(EXPECTED_DIFFS), ...Object.keys(EXPECTED_DIFFS_STOCK), ...Object.keys(SKIP_STOCK)].filter(n => !names.has(n))).toEqual([])
 })

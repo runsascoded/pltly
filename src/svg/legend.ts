@@ -65,6 +65,10 @@ export interface LegendTraceInput {
   markerColor: string
   markerSize: number
   markerOpacity: number
+  /** `fillcolor`, for a scatter with a `fill`. */
+  fill: string | null
+  /** `fill: 'tonextx'` or `'tonexty'` (reverses the legend by default). */
+  fillsToNext: boolean
   barColor: string
   barPattern: PatternScene | null
   barLineColor: string
@@ -86,6 +90,8 @@ export interface LegendItemScene {
   symbolOpacity: number
   /** Text anchor point (`text-anchor: start`), absolute. */
   text: { x: number, y: number, lines: string[] }
+  /** A scatter's fill, under its line. */
+  fill: { x: number, y: number, width: number, height: number, color: string } | null
   line: { x1: number, x2: number, y: number, color: string, width: number, dasharray: string } | null
   marker: { x: number, y: number, r: number, color: string, opacity: number } | null
   bar: { x: number, y: number, width: number, height: number, fill: string, pattern: PatternScene | null, stroke: string | null, strokeWidth: number } | null
@@ -170,7 +176,7 @@ export function legendTraceorder(inputs: readonly LegendTraceInput[], legend: Le
   let reversedDflt = false
   let groupedDflt = false
   for (const t of inputs) {
-    if (t.kind === 'bar' && barmode === 'stack') reversedDflt = true
+    if ((t.kind === 'bar' && barmode === 'stack') || t.fillsToNext) reversedDflt = true
     if (t.legendgroup !== '') groupedDflt = true
   }
   return legend.traceorder ?? ([reversedDflt && 'reversed', groupedDflt && 'grouped'].filter(Boolean).join('+') || 'normal')
@@ -478,17 +484,21 @@ export function layoutLegend(
 
 /**
  * A legend item's symbol, at item origin `(ox, oy)` (the row's left edge, vertical center).
- * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), marker at `(itemwidth + textgap) / 2`
- * (size clamped to 2–16, opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides
- * the bar fill (unified hover uses the hovered bar's color).
+ * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), fill `M5,0h30v6h-30z` under it (both raised 2px
+ * without markers, the fill 3px without a line too), marker at `(itemwidth + textgap) / 2` (size clamped to 2–16,
+ * opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides the bar fill (unified
+ * hover uses the hovered bar's color).
  */
-export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'line' | 'marker' | 'bar'> {
+export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar'> {
   const centerX = (ITEM_WIDTH + ITEM_GAP * 2) / 2
   const lw = min(t.lineWidth, MAX_LINE_WIDTH)
   const barLw = t.barLineWidth > 0 ? min(t.barLineWidth, MAX_MARKER_LINE_WIDTH) : 0
+  const scatterFill = t.kind === 'scatter' ? t.fill : null
+  const y0 = oy + (t.hasMarkers || !scatterFill ? 0 : t.hasLines ? -2 : -3)
   return {
+    fill: scatterFill ? { x: ox + 5, y: y0, width: ITEM_WIDTH, height: 6, color: scatterFill } : null,
     line: t.kind === 'scatter' && t.hasLines
-      ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: oy, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
+      ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: y0, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
       : null,
     marker: t.kind === 'scatter' && t.hasMarkers
       ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor, opacity: max(t.markerOpacity, 0.2) }
@@ -503,7 +513,7 @@ export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barCol
 export function legendInput(
   t: Trace,
   index: number,
-  r: { kind: 'scatter' | 'bar', hasLines?: boolean, hasMarkers?: boolean, lineColor?: string, lineWidth?: number, dash?: string, markerColor?: string, markerSize?: number, markerOpacity?: number, color?: string | string[], pattern?: PatternLayout, barLineColor?: string, barLineWidth?: number },
+  r: { kind: 'scatter' | 'bar', hasLines?: boolean, hasMarkers?: boolean, lineColor?: string, lineWidth?: number, dash?: string, markerColor?: string, markerSize?: number, markerOpacity?: number, fill?: string | null, fillsToNext?: boolean, color?: string | string[], pattern?: PatternLayout, barLineColor?: string, barLineWidth?: number },
 ): LegendTraceInput | null {
   if (t.visible === false) return null
   const firstColor = (c: string | string[] | undefined) => (Array.isArray(c) ? c[0] : c) ?? ''
@@ -524,6 +534,8 @@ export function legendInput(
     markerColor: r.markerColor ?? '',
     markerSize: r.markerSize ?? 6,
     markerOpacity: r.markerOpacity ?? 1,
+    fill: r.fill ?? null,
+    fillsToNext: !!r.fillsToNext,
     barColor: firstColor(r.color),
     barPattern: patternScene(r.pattern, 0, r.color ?? '', { x: 0, y: 0 }, { legend: true }),
     barLineColor: r.barLineColor ?? '',

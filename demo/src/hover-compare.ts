@@ -35,6 +35,7 @@ export interface UnifiedItemC {
   y: number
   text: HoverTextC
   symbolOpacity: number
+  fill: { x: number, y: number, width: number, height: number, color: string } | null
   line: { x1: number, x2: number, y: number, color: string, width: number, dash: number[] } | null
   marker: { x: number, y: number, r: number, color: string, opacity: number } | null
   bar: { x: number, y: number, fill: string, pattern: PatternC | null } | null
@@ -146,12 +147,19 @@ export function hoverFromPlotly(gd: any): HoverC {
       const lineEl = tr.querySelector('g.legendlines path') as SVGPathElement | null
       const pt = tr.querySelector('g.legendpoints path.scatterpts') as SVGPathElement | null
       const barEl = tr.querySelector('g.legendpoints path.legendundefined') as SVGPathElement | null
+      const fillEl = tr.querySelector('g.legendfill path') as SVGPathElement | null
+      let fill: UnifiedItemC['fill'] = null
+      if (fillEl) {
+        const m = /^M([-\d.]+),([-\d.]+)h([-\d.]+)v([-\d.]+)h-[\d.]+z$/.exec(fillEl.getAttribute('d') ?? '')
+        if (!m) throw new Error(`unexpected legend fill ${fillEl.getAttribute('d')}`)
+        fill = { x: o[0] + parseFloat(m[1]), y: o[1] + parseFloat(m[2]), width: parseFloat(m[3]), height: parseFloat(m[4]), color: fillOf(fillEl) }
+      }
       let line: UnifiedItemC['line'] = null
       if (lineEl) {
         const m = /^M([-\d.]+),([-\d.]+)h([-\d.]+)$/.exec(lineEl.getAttribute('d') ?? '')
         if (!m) throw new Error(`unexpected legend line ${lineEl.getAttribute('d')}`)
         const x1 = o[0] + parseFloat(m[1])
-        line = { x1, x2: x1 + parseFloat(m[3]), y: o[1] + parseFloat(m[2]), color: normColor(lineEl.style.stroke), width: num(lineEl.style.strokeWidth), dash: dashNums(lineEl.style.strokeDasharray) }
+        line = { x1, x2: x1 + parseFloat(m[3]), y: o[1] + parseFloat(m[2]), color: fillOf(lineEl, 'stroke'), width: num(lineEl.style.strokeWidth), dash: dashNums(lineEl.style.strokeDasharray) }
       }
       let marker: UnifiedItemC['marker'] = null
       if (pt) {
@@ -168,6 +176,7 @@ export function hoverFromPlotly(gd: any): HoverC {
         y: o[1],
         text: textC(tr.querySelector('text.legendtext') as SVGTextElement, o, 'css'),
         symbolOpacity: parseFloat((tr.querySelector('g.layers') as SVGElement | null)?.style.opacity || '1'),
+        fill,
         line,
         marker,
         bar,
@@ -226,12 +235,14 @@ export function hoverFromSvg(root: Element): HoverC {
         const sym = it.querySelector('g.symbol')!
         const l = sym.querySelector('line')
         const c = sym.querySelector('circle')
-        const b = sym.querySelector<SVGRectElement>(':scope > rect')
+        const b = sym.querySelector<SVGRectElement>(':scope > rect:not(.pltly-fill-swatch)')
+        const f = sym.querySelector<SVGRectElement>(':scope > rect.pltly-fill-swatch')
         return {
           x: o[0],
           y: o[1],
           text: textC(it.querySelector(':scope > text') as SVGTextElement, o, 'attr'),
           symbolOpacity: parseFloat(sym.getAttribute('opacity') || '1'),
+          fill: f && { x: o[0] + num(f.getAttribute('x')), y: o[1] + num(f.getAttribute('y')), width: num(f.getAttribute('width')), height: num(f.getAttribute('height')), color: normColor(f.getAttribute('fill')) },
           line: l && { x1: o[0] + num(l.getAttribute('x1')), x2: o[0] + num(l.getAttribute('x2')), y: o[1] + num(l.getAttribute('y1')), color: normColor(l.getAttribute('stroke')), width: num(l.getAttribute('stroke-width')), dash: dashNums(l.getAttribute('stroke-dasharray')) },
           marker: c && { x: o[0] + num(c.getAttribute('cx')), y: o[1] + num(c.getAttribute('cy')), r: num(c.getAttribute('r')), color: normColor(c.getAttribute('fill')), opacity: num(c.getAttribute('opacity') ?? '1') },
           bar: b && { x: o[0] + num(b.getAttribute('x')), y: o[1] + num(b.getAttribute('y')), ...fillFromDom(b, o) },

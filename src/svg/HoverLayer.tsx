@@ -180,10 +180,11 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
           <rect className="bg" x={u.bg.x} y={u.bg.y} width={u.bg.width} height={u.bg.height} fill={u.bg.fill} stroke={u.bg.stroke} strokeWidth={u.bg.strokeWidth} shapeRendering="crispEdges" />
           {u.title && <TextAt t={u.title} className="title" />}
           {u.items.map(it => {
-            const { line, marker, bar } = it.symbol
+            const { fill, line, marker, bar } = it.symbol
             return (
               <g key={it.trace} className="pltly-hover-item" data-trace={it.trace} transform={`translate(${it.x},${it.y})`}>
                 <g className="symbol" opacity={it.symbolOpacity === 1 ? undefined : it.symbolOpacity}>
+                  {fill && <rect className="pltly-fill-swatch" x={fill.x} y={fill.y} width={fill.width} height={fill.height} fill={fill.color} />}
                   {line && <line x1={line.x1} y1={line.y} x2={line.x2} y2={line.y} stroke={line.color} strokeWidth={line.width} strokeDasharray={line.dasharray || undefined} />}
                   {bar && <BarSwatch bar={bar} />}
                   {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} opacity={marker.opacity === 1 ? undefined : marker.opacity} />}

@@ -26,7 +26,7 @@
  *   (`LINE_SPACING` 1.3).
  */
 import { legendGroups, legendSymbol, type LegendItemScene, type MeasureText } from './legend'
-import { BACKGROUND, DEFAULT_LINE, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color'
+import { BACKGROUND, DEFAULT_LINE, addOpacity, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color'
 import { LINE_SPACING, plainText, splitLines, templateString, textBox, type TextBox } from './text'
 import { dashStyle } from './dash'
 import { eventPoint, yAxisOf, type HoverAxis, type HoverModel, type HoverPoint, type HoverResult, type SpikePoint } from './hover'
@@ -97,7 +97,7 @@ export interface UnifiedBox {
     x: number
     y: number
     text: HoverText
-    symbol: Pick<LegendItemScene, 'line' | 'marker' | 'bar'>
+    symbol: Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar'>
     symbolOpacity: number
   }[]
 }
@@ -120,12 +120,6 @@ export interface HoverScene {
 /** `Color.combine` on strings: opaque `front` as-is (normalized), else over `back`. */
 function combineStr(front: string, back: string): string {
   return toRgbString(combine(rgbOf(front), parseColor(back) ?? undefined))
-}
-
-/** `Color.addOpacity` */
-function addOpacity(c: string, op: number): string {
-  const { r, g, b } = rgbOf(c)
-  return `rgba(${round(r)}, ${round(g)}, ${round(b)}, ${op})`
 }
 
 /** tinycolor2 `readability` (WCAG contrast ratio). */

@@ -97,6 +97,34 @@ export const HOVER_FIXTURES: HoverFixture[] = [
     props: { data: [{ type: 'scatter', mode: 'lines+markers', name: 'Rides', x: months, y: big, hovertemplate: '%{y:,.0f} rides<extra></extra>' }], layout: layout({ hovermode: 'x unified', xaxis: { type: 'date' } }) },
   },
   {
+    id: 'fill-unified',
+    title: 'fills, x unified',
+    note: "swatches: under a line (raised 2px), alone (3px), under a line with markers; a trace with no line shows its fill's color",
+    props: {
+      data: [
+        { type: 'scatter', mode: 'lines', name: 'Area', x: months, y: big.map(v => v / 2), fill: 'tozeroy' },
+        { type: 'scatter', mode: 'none', name: 'Band', x: months, y: big.map(v => v * 0.8), fill: 'tonexty', fillcolor: 'rgba(200, 0, 100, 0.3)' },
+        { type: 'scatter', mode: 'lines+markers', name: 'Top', x: months, y: big, fill: 'tonexty' },
+      ],
+      layout: layout({ hovermode: 'x unified', xaxis: { type: 'date' } }),
+    },
+  },
+  {
+    id: 'fill-closest',
+    title: 'fills, closest',
+    note: "an awair-style band (`hoverinfo: 'skip'`) around a line; a `toself` square hovered on its points; labels in the fill's color without a line",
+    props: {
+      data: [
+        { type: 'scatter', mode: 'lines', x: months, y: big.map(v => v * 0.9), line: { color: 'transparent' }, showlegend: false, hoverinfo: 'skip' },
+        { type: 'scatter', mode: 'lines', x: months, y: big.map(v => v * 1.1), fill: 'tonexty', fillcolor: '#1f77b433', line: { color: 'transparent' }, showlegend: false, hoverinfo: 'skip' },
+        { type: 'scatter', mode: 'lines', name: 'Rides', x: months, y: big, line: { color: '#1f77b4' } },
+        { type: 'scatter', mode: 'none', name: 'Floor', x: months, y: big.map(v => v / 3), fill: 'tozeroy' },
+        { type: 'scatter', mode: 'lines', name: 'Box', x: [months[1], months[3], months[3], months[1], months[1]], y: [26000, 26000, 32000, 32000, 26000], fill: 'toself', hoveron: 'points' },
+      ],
+      layout: layout({ xaxis: { type: 'date' } }),
+    },
+  },
+  {
     id: 'template-customdata',
     title: 'hovertemplate customdata / fullData.name',
     note: "'x' mode: `%{customdata[0]}`, `%{customdata[1]:.1%}`, `%{fullData.name}`, `<br>`",
