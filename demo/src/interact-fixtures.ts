@@ -1,6 +1,8 @@
 // Fixtures for the backend interaction-parity page (`svg-interact.tsx`) and spec
 // (`e2e/svg-interaction-parity.spec.ts`): `<Plot>` props rendered by both backends.
 import type { PlotProps } from 'pltly/react'
+import type { LegendItemRenderer } from 'pltly/svg'
+import { chipItem } from './legend-chips'
 import { lineData, shadowData, recolorData, multiData, barData, baseLayout } from './fixtures'
 import { HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
 import { interestPriority } from 'pltly/core'
@@ -16,6 +18,8 @@ export interface InteractFixture {
   svgOnly?: true
   /** Drawn with a custom legend (HTML buttons) and `useTraceHighlight`'s `highlight`, in place of the plot's legend. */
   customLegend?: true
+  /** Custom legend items (`SvgBackend`'s `legendItem`; SVG only). */
+  legendItem?: LegendItemRenderer
   /** The props after the panel's "next" button is pressed `n` times (an app changing them after mount). */
   next?: (props: InteractFixture['props'], n: number) => InteractFixture['props']
 }
@@ -202,6 +206,15 @@ const FIXTURE_LIST: InteractFixture[] = [
     note: "the custom legend's active trace fades the other y axis",
     customLegend: true,
     props: { data: dualAxisData, layout: { ...dualAxisLayout, showlegend: false }, fadeInactiveAxis: true },
+  },
+  {
+    id: 'custom-legend-items',
+    title: 'Custom legend items, `legendItem` (SVG only)',
+    note: "chips drawn by the app (demo/src/legend-chips.tsx), laid out as plotly's items would be; hover, pin and fade are pltly's, and each chip shows its state",
+    svgOnly: true,
+    legendItem: chipItem,
+    // (`default-fade`'s props, which e2e compares it with)
+    props: { data: lineData, layout: baseLayout },
   },
   { id: 'dual-axis-fade', title: '`fadeInactiveAxis`', note: "hover C: the left axis's labels, title and gridlines fade; A or B: the right one's", props: { data: dualAxisData, layout: dualAxisLayout, fadeInactiveAxis: true } },
   {

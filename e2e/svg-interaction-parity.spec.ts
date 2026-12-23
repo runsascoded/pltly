@@ -606,3 +606,49 @@ test.describe('`highlight` (a custom legend)', () => {
     ])
   })
 })
+
+test.describe('custom legend items (`legendItem`, SVG only)', () => {
+  /** Hover, pin, preview and unpin through the legend's items; each step's snapshot, and each chip's `data-state`. */
+  async function run(page: Page, id: string) {
+    await page.goto(`/svg-interact.html?fixture=${id}&backend=svg`)
+    await page.locator(`[data-plot="${id}"] .pltly-plot-bg`).first().waitFor()
+    const item = (name: string) => page.locator(`[data-plot="${id}"] .pltly-legend-item[data-name="${name}"] .pltly-legend-hit`)
+    const chips = () => page.locator(`[data-plot="${id}"] .pltly-legend-item`).evaluateAll(els =>
+      els.map(el => [el.getAttribute('data-name'), el.querySelector('.chip')?.getAttribute('data-state') ?? null]))
+    const out = [{ ...await settle(page, id, 'svg', 'initial', MIN_MS), chips: await chips() }]
+    const steps: [string, () => Promise<void>][] = [
+      ['hover A', () => item('A').hover()],
+      ['leave', () => page.mouse.move(0, 0)],
+      ['click B', () => item('B').click()],
+      ['hover A', () => item('A').hover()],
+      ['leave', () => page.mouse.move(0, 0)],
+      ['click B', () => item('B').click()],
+      ['leave', () => page.mouse.move(0, 0)],
+    ]
+    for (const [step, act] of steps) {
+      await act()
+      out.push({ ...await settle(page, id, 'svg', step, CLICK_MIN_MS), chips: await chips() })
+    }
+    return out
+  }
+
+  test("the plot fades as with plotly's items, and each chip is told its state", async ({ page }) => {
+    const custom = await run(page, 'custom-legend-items')
+    const plain = await run(page, 'default-fade')
+    // the traces and `onActiveTraceChange`, as with the default items
+    const plot = (ss: typeof custom) => ss.map(({ step, log, state }) => ({ step, log, traces: state.traces }))
+    expect(plot(custom)).toEqual(plot(plain))
+    expect(custom.map(s => [s.step, s.chips])).toEqual([
+      ['initial', [['A', ''], ['B', ''], ['C', '']]],
+      ['hover A', [['A', 'hovered active'], ['B', 'dimmed'], ['C', 'dimmed']]],
+      ['leave', [['A', ''], ['B', ''], ['C', '']]],
+      // (the pointer stays on B)
+      ['click B', [['A', 'dimmed'], ['B', 'hovered pinned active'], ['C', 'dimmed']]],
+      ['hover A', [['A', 'hovered dimmed'], ['B', 'pinned active'], ['C', 'dimmed']]],
+      ['leave', [['A', 'dimmed'], ['B', 'pinned active'], ['C', 'dimmed']]],
+      // unpinned, but still hovered, so still active
+      ['click B', [['A', 'dimmed'], ['B', 'hovered active'], ['C', 'dimmed']]],
+      ['leave', [['A', ''], ['B', ''], ['C', '']]],
+    ])
+  })
+})

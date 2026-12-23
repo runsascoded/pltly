@@ -9,6 +9,7 @@ export { barText, type BarText, type BarTextArgs, type BarTextFont } from './bar
 export { barCrossTraceCalc, type BarInput, type BarDatum, type BarMode } from './bars'
 export type { AnnotationScene } from './annotations'
 export type { AnnotationEvent, AnnotationHandlers } from './AnnotationLayer'
+export type { LegendItemRenderer, LegendItemState } from './LegendLayer'
 export type { ShapeScene } from './shapes'
 export * from './schema'
 export * from './scene'

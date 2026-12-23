@@ -50,4 +50,20 @@ Today a horizontal legend at 412px fits 5 line entries per row, or 6 bar entries
   - With `xref: 'container'` the rows may use the figure's width from the anchor (centered: all of it) rather than the plot's.
 - Fixtures `narrow-legend-balanced` and `narrow-legend-fill` (container-referenced at the bottom, x `automargin`) show both. Unit tests: `legend.test.ts` "`rows` (pltly)".
 
-### Part 3: `renderLegendItem` (next)
+### Part 3: custom items, `legendItem` (done)
+
+`<SvgPlot legendItem={{ size, render }}>` (also `SvgBackend`'s `legendItem`; types `LegendItemRenderer`, `LegendEntry`, `LegendItemState` from `pltly/svg`):
+- **`size(entry) → { width, height }`** declares each item's box. Layout (`layoutScene`'s `legendItemSize`, so it stays pure) uses it in place of plotly's symbol and text: rows, columns, `rows: 'balanced' | 'fill'`, the margins, and hit areas all follow. Items keep plotly's 5px `itemGap` between them; the box gets no other padding.
+- **`render(entry, state)`** draws in the box, `(0, 0)` its top-left.
+  - `entry`: `trace`, `name`, `legendgroup`, `kinds` (`'fill' | 'line' | 'bar' | 'marker' | 'text'`, what plotly's symbol would show), `color` (the main one), `colors` (per kind), `dash`, `opacity` (the trace's, so faded under the default fade), `hidden` (`'legendonly'`).
+  - `state`: `hovered`, `pinned`, `active` (pinned, else hovered, else another plot's), `dimmed` (another trace is active).
+- pltly keeps each item's hover, click / pin and drag. Drag now reads names from `data-name` on SVG items, so a custom item can show any text.
+- `figureOf` records `legendItem`, so `toImage(figureOf(el))` exports the custom items. `sceneToSvg(scene, { legendItem })` draws them in their idle state.
+- Demo: `demo/src/legend-chips.tsx` (rounded chips in each trace's color). It's used by the `custom-legend-items` interaction fixture and the main page's "Drag-reorderable custom legend items" card.
+- Tests:
+  - `legend.test.ts`: boxes laid out horizontally and vertically, and `legendEntry` per trace kind.
+  - `static.test.ts`: `sceneToSvg` with and without `render`.
+  - `svg-interaction-parity.spec.ts`: the plot fades exactly as with the default items, and each chip's state per step.
+  - `legend-drag-click.spec.ts`: click pins, drag reorders.
+
+The name `renderLegendItem` became `legendItem`, holding both functions, since layout needs the size before anything renders.

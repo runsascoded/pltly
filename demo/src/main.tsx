@@ -2,6 +2,8 @@ import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Plot, PlotlyProvider } from 'pltly/react'
 import { SvgBackend } from 'pltly/react/svg'
+import type { LegendItemRenderer } from 'pltly/svg'
+import { chipItem } from './legend-chips'
 import { x, lineData, shadowData, recolorData, multiData, barData, baseLayout } from './fixtures'
 
 const loadPlotly = () => import('plotly.js/dist/plotly-basic.min.js') as any
@@ -21,7 +23,7 @@ function PlotCard({ id, title, desc, children }: { id: string; title: string; de
 /** Wide enough for two legend items in a row, not three. */
 const WRAP_WIDTH = 190
 
-function DragReorderPlot({ id, svg = false, legend, width }: { id: string, svg?: boolean, legend?: object, width?: number }) {
+function DragReorderPlot({ id, svg = false, legend, width, legendItem }: { id: string, svg?: boolean, legend?: object, width?: number, legendItem?: LegendItemRenderer }) {
   const [order, setOrder] = useState(lineData.map(t => t.name as string))
   const plot = (
     <Plot
@@ -33,6 +35,8 @@ function DragReorderPlot({ id, svg = false, legend, width }: { id: string, svg?:
         w.reorders = { ...w.reorders, [id]: [...(w.reorders?.[id] ?? []), next] }
         setOrder(next)
       }}
+      // (an `SvgBackend` prop, which `<Plot>` passes on)
+      {...legendItem && { legendItem } as object}
     />
   )
   return width ? <div style={{ width }}>{plot}</div> : plot
@@ -205,6 +209,14 @@ function App() {
         desc="The same, on backend={SvgBackend}."
       >
         <DragReorderPlot id="drag-reorder-svg" svg />
+      </PlotCard>
+
+      <PlotCard
+        id="drag-reorder-custom-svg"
+        title="Drag-reorderable custom legend items, SVG backend"
+        desc="legendItem: chips drawn by the app (demo/src/legend-chips.tsx); pltly keeps hover, pin and drag."
+      >
+        <DragReorderPlot id="drag-reorder-custom-svg" svg legendItem={chipItem} />
       </PlotCard>
 
       {([['', 'plotly'], ['-svg', 'SVG']] as const).map(([suffix, name]) => (

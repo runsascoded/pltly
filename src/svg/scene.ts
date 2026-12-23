@@ -31,7 +31,7 @@ import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMo
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from './color'
 import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type YAxisId } from './schema'
 import { dashStyle } from './dash'
-import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
+import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendItemSize, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type Margins, type PlotSize } from './margins'
 import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot, type AxisSide, type Box, type LabelRotation } from './axisLabels'
 import { defaultMeasureText } from './measure'
@@ -245,6 +245,8 @@ export interface LayoutSceneOpts {
   /** Text measurement for legend layout (default: canvas `measureText` in a browser). Injected so
    *  `layoutScene` stays pure; tests pass a deterministic stub. */
   measureText?: MeasureText
+  /** Custom legend items: each entry's box, in place of plotly's symbol and text (`<SvgPlot legendItem>`). */
+  legendItemSize?: LegendItemSize
   /** Colors the layout leaves unset come from here, else plotly's defaults, instead of the CSS hooks (`THEME_VARS`).
    *  For drawing where there's no CSS, e.g. `{ paper: '#111', plot: '#111', text: '#ddd' }`, or `{}`. */
   themeColors?: ThemeColors
@@ -806,6 +808,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     legend: legendResolved,
     axes: axisIds.map(id => axes[id]),
     measure,
+    itemSize: opts.legendItemSize,
     report,
     drawAxes: (gs, prev) => {
       const plot = {
@@ -924,6 +927,7 @@ function layoutPasses(args: {
   legend: ResolvedLegend | null
   axes: ResolvedAxis[]
   measure: MeasureText
+  itemSize?: LegendItemSize
   report: Report
   drawAxes: (gs: PlotSize, prev: Record<AxisId, AxisPrev>) => DrawnAxes
 }): { gs: PlotSize, legend: LegendScene | null, axes: DrawnAxes } {
@@ -945,7 +949,7 @@ function layoutPasses(args: {
     let legend: LegendScene | null = null
     const marginPushers = () => {
       if (L) {
-        const r = layoutLegend(L, gs, size, autoexpand, measure)
+        const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize)
         legend = r.scene
         if (autoexpand) {
           legendPush = r.push

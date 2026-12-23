@@ -1,6 +1,6 @@
 /** Renders the legend, and scrolls it when it's taller than `maxheight`. */
-import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
-import type { LegendItemScene, LegendScene } from './legend'
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import type { LegendEntry, LegendItemScene, LegendItemSize, LegendScene } from './legend'
 import { BarSwatch } from './PatternFill'
 import { TextAt, TextLines } from './TextLines'
 import { symbolPath, type MarkerSymbol } from './symbols'
@@ -18,11 +18,36 @@ export interface LegendItemHandlers {
   onDoubleClick?: (trace: number) => void
 }
 
+/** A custom legend item's interaction state. */
+export interface LegendItemState {
+  /** The pointer is over the item. */
+  hovered: boolean
+  /** Clicked (pinned / soloed). */
+  pinned: boolean
+  /** The plot's active trace (pinned, else hovered, else another plot's), so it's highlighted. */
+  active: boolean
+  /** Another trace is active, so this one is faded. */
+  dimmed: boolean
+}
+
+/** Custom legend items: `size` gives each entry's box (layout reserves it, in place of plotly's symbol and text),
+ *  and `render` draws it, with `(0, 0)` the box's top-left. pltly keeps the item's hover, click / pin and drag. */
+export interface LegendItemRenderer {
+  size: LegendItemSize
+  render: (entry: LegendEntry, state: LegendItemState) => ReactNode
+}
+
 export interface LegendRenderOpts {
   handlers?: LegendItemHandlers
   /** Font weight per trace index (e.g. the pinned trace bold). */
   fontWeight?: (trace: number) => string | number | undefined
+  /** Draws custom items (`LegendItemScene.custom`); without it, they're left empty. */
+  renderItem?: LegendItemRenderer['render']
+  /** Each custom item's state, by trace index. */
+  itemState?: (trace: number) => LegendItemState
 }
+
+const IDLE: LegendItemState = { hovered: false, pinned: false, active: false, dimmed: false }
 
 /** A marker: a `<circle>`, or the symbol's path (`symbolPath`) at the point. */
 export function MarkerShape({ symbol, x, y, r, fill, opacity, stroke, strokeWidth, className }: {
@@ -61,25 +86,37 @@ export function SymbolShapes({ symbol: { fill, line, marker, bar, sample } }: { 
 }
 
 function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendScene['font'], opts?: LegendRenderOpts }) {
-  const { text, hit } = item
+  const { text, hit, custom } = item
   const h = opts?.handlers
   const weight = opts?.fontWeight?.(item.trace)
   return (
     <g
       className="pltly-legend-item"
       data-trace={item.trace}
+      // (legend drag reads names here: a custom item may show none, or another)
+      data-name={item.name}
       opacity={item.opacity === 1 ? undefined : item.opacity}
       onMouseOver={h?.onMouseOver && (() => h.onMouseOver!(item.trace))}
       onMouseOut={h?.onMouseOut && (() => h.onMouseOut!(item.trace))}
       onClick={h?.onClick && (() => h.onClick!(item.trace))}
       onDoubleClick={h?.onDoubleClick && (() => h.onDoubleClick!(item.trace))}
     >
-      <g className="pltly-legend-symbol" opacity={item.symbolOpacity === 1 ? undefined : item.symbolOpacity}>
-        <SymbolShapes symbol={item} />
-      </g>
-      <text x={text.x} y={text.y} textAnchor="start" fontSize={font.size} fill={font.color} fontFamily={font.family} fontWeight={weight} style={{ whiteSpace: 'pre' }}>
-        <TextLines lines={text.lines} x={text.x} y={text.y} />
-      </text>
+      {custom
+        ? (
+          <g className="pltly-legend-custom" transform={`translate(${custom.x},${custom.y})`}>
+            {opts?.renderItem?.(custom.entry, opts.itemState?.(item.trace) ?? IDLE)}
+          </g>
+        )
+        : (
+          <>
+            <g className="pltly-legend-symbol" opacity={item.symbolOpacity === 1 ? undefined : item.symbolOpacity}>
+              <SymbolShapes symbol={item} />
+            </g>
+            <text x={text.x} y={text.y} textAnchor="start" fontSize={font.size} fill={font.color} fontFamily={font.family} fontWeight={weight} style={{ whiteSpace: 'pre' }}>
+              <TextLines lines={text.lines} x={text.x} y={text.y} />
+            </text>
+          </>
+        )}
       <rect className="pltly-legend-hit" x={hit.x} y={hit.y} width={hit.width} height={hit.height} fill="transparent" pointerEvents="all" style={{ cursor: 'pointer' }} />
     </g>
   )

@@ -1,9 +1,9 @@
 import { useCallback, useRef, useEffect } from 'react'
 
-/** Where a backend's legend items, and the text naming each, are in its DOM. */
-export interface LegendSelectors { item: string, text: string }
+/** Where a backend's legend items are in its DOM, and how each names its trace: an attribute (`name`), else its text. */
+export interface LegendSelectors { item: string, text: string, name?: string }
 export const PLOTLY_LEGEND: LegendSelectors = { item: '.legend .traces', text: '.legendtext' }
-export const SVG_LEGEND: LegendSelectors = { item: '.pltly-legend-item', text: 'text' }
+export const SVG_LEGEND: LegendSelectors = { item: '.pltly-legend-item', text: 'text', name: 'data-name' }
 
 /** How long a touch must hold still on a legend item before it drags (ms); moving sooner scrolls the page. */
 export const LEGEND_LONG_PRESS_MS = 400
@@ -78,9 +78,8 @@ export function useLegendDragReorder(
     // Build name→index map from current legend DOM order
     const legendNames: string[] = []
     for (const traceEl of legendTraces) {
-      const textEl = traceEl.querySelector(selectors.text)
-      const name = textEl?.textContent?.trim() ?? ''
-      legendNames.push(name)
+      const attr = selectors.name && traceEl.getAttribute(selectors.name)
+      legendNames.push(attr ?? traceEl.querySelector(selectors.text)?.textContent?.trim() ?? '')
     }
 
     const listeners = new AbortController()

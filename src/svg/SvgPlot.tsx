@@ -17,14 +17,14 @@ import { yAxisIdOf, type AxisId, type Layout, type Trace } from './schema'
 import { layoutRange, layoutScene, marksInOrder, type AxisScene, type BarMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
 import type { ImageScene } from './images'
 import type { MeasureText } from './legend'
-import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, type StyleFn } from '../interaction/fade'
+import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity, type StyleFn } from '../interaction/fade'
 import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useHoverTrace } from '../interaction/useHoverTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import type { LegendClickEvent } from '../react/useSoloTrace'
 import { AnnotationLayer, type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer'
 import { HoverLayer, type HoverEvent } from './HoverLayer'
-import { LegendLayer, MarkerShape, type LegendRenderOpts } from './LegendLayer'
+import { LegendLayer, MarkerShape, type LegendItemRenderer, type LegendItemState, type LegendRenderOpts } from './LegendLayer'
 import { PatternDef } from './PatternFill'
 import { TextAt, TextLines } from './TextLines'
 import { zoomCorners, zoomboxPath, type DoubleClick } from './pan'
@@ -86,6 +86,11 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   style?: CSSProperties
   /** Legend text measurement (default: canvas `measureText`). */
   measureText?: MeasureText
+  /** Custom legend items, in place of plotly's symbol and text: `size(entry)` declares each item's box, which the
+   *  legend lays out (rows, columns, `rows: 'balanced'`, margins) as it would plotly's items, and `render(entry, state)`
+   *  draws it. Hover, click / pin and drag stay pltly's. Keep it stable (e.g. module-level or memoized): a new one
+   *  lays the plot out again. */
+  legendItem?: LegendItemRenderer
   /** Receives each laid-out `Scene` after it renders (debugging / tests). */
   onScene?: (scene: Scene) => void
   /** plotly `plotly_hover`: the hovered points changed (`points[i].curveNumber/pointNumber/x/y/data/customdata`). */
@@ -157,6 +162,7 @@ export function SvgPlot({
   className,
   style,
   measureText,
+  legendItem,
   onScene,
   onHover,
   onUnhover,
@@ -232,7 +238,7 @@ export function SvgPlot({
 
   const scene = useMemo(() => {
     if (!w) return null
-    const opts = { width: w, height: h, strict, measureText }
+    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size }
     // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
     const hide = soloMode === 'hide' && !!activeTrace
     const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all
@@ -251,11 +257,11 @@ export function SvgPlot({
     const targets = fadeTargets(all, activeTrace, { fadeOpacity, activeStyle, inactiveStyle })
     if (!targets.some(Boolean)) return base
     return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), opts)
-  }, [data, linked, all, view, w, h, strict, measureText, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
+  }, [data, linked, all, view, w, h, strict, measureText, legendItem, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
 
   sceneRef.current = scene
 
-  useEffect(() => { if (ref.current && w) recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h } }) }, [all, view, w, h])
+  useEffect(() => { if (ref.current && w) recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h }, legendItem }) }, [all, view, w, h, legendItem])
 
   useEffect(() => { if (scene) onScene?.(scene) }, [scene, onScene])
 
@@ -263,6 +269,7 @@ export function SvgPlot({
   const fadedAxis = activeInput ? (yAxisIdOf(activeInput) === 'y' ? 'y2' : 'y') : null
 
   const nameOf = useCallback((i: number) => all[i]?.name, [all])
+  const activity = useMemo(() => legendItem ? traceActivity(all, activeTrace) : [], [legendItem, all, activeTrace])
   const legendOpts = useMemo(() => ({
     handlers: {
       onMouseOver: hoverEnabled ? (i: number) => { const n = nameOf(i); if (n) over(n) } : undefined,
@@ -271,7 +278,19 @@ export function SvgPlot({
       onDoubleClick: () => { onResetSolo?.(); if (clickEnabled) onLegendDoubleClick() },
     },
     fontWeight: (i: number) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
-  }), [hoverEnabled, clickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all])
+    ...legendItem && {
+      renderItem: legendItem.render,
+      itemState: (i: number): LegendItemState => {
+        const name = nameOf(i)
+        return {
+          hovered: !!name && name === hoverTrace,
+          pinned: !!name && name === soloTrace,
+          active: !!name && name === activeTrace,
+          dimmed: fadeEnabled && activity[i] === 'inactive',
+        }
+      },
+    },
+  }), [hoverEnabled, clickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity])
 
   return (
     <div ref={ref} className={className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS} style={{ width: fixedW ?? '100%', ...style }}>

@@ -5,6 +5,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { fontMeasureText } from './fontMeasure'
+import type { LegendEntry } from './legend'
 import { layoutScene, type LayoutSceneOpts } from './scene'
 import type { Layout, Trace } from './schema'
 import { sceneToSvg, toImage } from './static'
@@ -66,6 +67,20 @@ describe('sceneToSvg', () => {
     const [bar] = scene.bars[0].rects
     const points: [number, number][] = [[2, 2], [Math.round(scene.plot.x) + 3, Math.round(scene.plot.y) + 3], [Math.round(bar.x) + 4, Math.round(bar.y + bar.height) - 4]]
     expect(pixels(sceneToSvg(scene), points)).toEqual({ size: [500, 300], at: [[0x11, 0x22, 0x33], [0x44, 0x55, 0x66], [0x4c, 0x78, 0xa8]] })
+  })
+  it("custom legend items: `legendItem.render` in each item's box, else nothing", () => {
+    const scene = sceneOf({ legendItemSize: () => ({ width: 30, height: 12 }) })
+    const render = (e: LegendEntry) => createElement('rect', { 'data-chip': e.name, width: 30, height: 12, fill: e.color })
+    /** Each custom item: its translate, and what's in it. */
+    const customs = (svg: string) => Array.from(svg.matchAll(/<g class="pltly-legend-custom" transform="translate\(([^)]*)\)">(.*?)<\/g>/g), m => [m[1], m[2]])
+    const at = scene.legend!.items.map(i => `${i.custom!.x},${i.custom!.y}`)
+    // (stacked bars: plotly's legend runs `'reversed'`)
+    expect(customs(sceneToSvg(scene, { legendItem: { render } }))).toEqual([
+      [at[0], '<rect data-chip="Line" width="30" height="12" fill="#54a24b"></rect>'],
+      [at[1], '<rect data-chip="Striped" width="30" height="12" fill="#f58518"></rect>'],
+      [at[2], '<rect data-chip="Solid" width="30" height="12" fill="#4c78a8"></rect>'],
+    ])
+    expect(customs(sceneToSvg(scene))).toEqual(at.map(a => [a, '']))
   })
 })
 

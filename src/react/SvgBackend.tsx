@@ -81,6 +81,8 @@ export interface SvgBackendProps extends PlotBaseProps {
   /** Secondary traces that follow the active legend item (e.g. rolling averages, trendlines): called with the
    *  active trace (or null) and the data; the returned traces are drawn after the faded ones. */
   linkedTraces?: SvgPlotProps['linkedTraces']
+  /** Custom legend items (`size` + `render`), in place of plotly's symbol and text; see `<SvgPlot legendItem>`. */
+  legendItem?: SvgPlotProps['legendItem']
   /** Called after a pan, with plotly's `plotly_relayout` update (`'xaxis.range[0]'`, …). */
   onRelayout?: SvgPlotProps['onRelayout']
   /** A custom legend's state (`useTraceHighlight`), as on `<Plot>`: the plot's own legend no longer hovers, pins or
@@ -219,6 +221,7 @@ export function SvgBackend(props: SvgBackendProps) {
         disableHoverDismiss={props.disableHoverDismiss}
         unifiedHoverY={props.unifiedHoverY}
         linkedTraces={props.linkedTraces}
+        legendItem={props.legendItem}
         onScene={onScene}
         onRelayout={onRelayout}
         doubleClick={props.config?.doubleClick}

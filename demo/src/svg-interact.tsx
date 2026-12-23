@@ -193,7 +193,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     <div className="panel">
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
-        <Plot {...props} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} {...annotationHandlers} {...fx.customLegend && { highlight }} />
+        <Plot {...props} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} />
       </div>
       {fx.customLegend && (
         <div className="custom-legend">

@@ -90,6 +90,62 @@ export interface LegendTraceInput {
   barLineWidth: number
 }
 
+/** What a legend item's symbol shows (plotly's layers): a scatter's `'fill'`, `'line'` and `'marker'`, a bar's
+ *  `'bar'` square, or `'text'` (plotly's "Aa", for a scatter with only labels). */
+export type LegendSymbolKind = 'fill' | 'line' | 'bar' | 'marker' | 'text'
+
+/** A legend entry, as a custom item renderer gets it (`<SvgPlot legendItem>`). Colors and `opacity` are the drawn
+ *  trace's, so a faded trace's entry has them faded (the default fade lowers `opacity`). */
+export interface LegendEntry {
+  /** Index into the plot's traces. */
+  trace: number
+  name: string
+  legendgroup: string
+  /** What plotly's symbol would show, bottom layer first. */
+  kinds: LegendSymbolKind[]
+  /** The symbol's main color: a bar's fill, else the line's, the marker's, or the fill's. */
+  color: string
+  colors: { fill?: string, line?: string, bar?: string, marker?: string }
+  /** The line's `line.dash` (a plotly dash name or px list), when it has one other than `'solid'`. */
+  dash: string | null
+  /** The trace's `opacity`. */
+  opacity: number
+  /** `visible: 'legendonly'` (plotly draws the item at half opacity, which pltly applies around it too). */
+  hidden: boolean
+}
+
+/** A custom legend item's size, px: its box in the legend's rows or column, in place of plotly's symbol and text.
+ *  Items keep plotly's `itemGap` (5px) between them, and the box gets no other padding. */
+export type LegendItemSize = (entry: LegendEntry) => { width: number, height: number }
+
+export function legendEntry(t: LegendTraceInput): LegendEntry {
+  const scatter = t.kind === 'scatter'
+  const colors: LegendEntry['colors'] = {
+    ...scatter && t.fill && { fill: t.fill },
+    ...scatter && t.hasLines && { line: t.lineColor },
+    ...!scatter && { bar: t.barColor },
+    ...scatter && t.hasMarkers && { marker: t.markerColor },
+  }
+  const kinds: LegendSymbolKind[] = [
+    ...colors.fill ? ['fill' as const] : [],
+    ...colors.line ? ['line' as const] : [],
+    ...colors.bar ? ['bar' as const] : [],
+    ...colors.marker ? ['marker' as const] : [],
+    ...scatter && t.textSample && !colors.fill && !colors.line && !colors.marker ? ['text' as const] : [],
+  ]
+  return {
+    trace: t.index,
+    name: t.name,
+    legendgroup: t.legendgroup,
+    kinds,
+    color: colors.bar ?? colors.line ?? colors.marker ?? colors.fill ?? t.textSample?.color ?? t.lineColor,
+    colors,
+    dash: colors.line && t.dash && t.dash !== 'solid' ? t.dash : null,
+    opacity: t.opacity,
+    hidden: t.visible === 'legendonly',
+  }
+}
+
 export interface LegendItemScene {
   /** Index into `data`. */
   trace: number
@@ -115,6 +171,9 @@ export interface LegendItemScene {
   sample: { x: number, y: number, anchor: 'start' | 'middle' | 'end', lines: string[], font: { family: string, size: number, color: string, shadow?: string } } | null
   /** Hover/click target (plotly's `legendtoggle` rect), absolute. */
   hit: { x: number, y: number, width: number, height: number }
+  /** A custom item (`legendItemSize`): its entry, and its box (absolute), drawn in place of the symbol and text
+   *  (which are then empty). */
+  custom: { entry: LegendEntry, x: number, y: number, width: number, height: number } | null
 }
 
 export interface LegendScene {
@@ -326,6 +385,7 @@ export function layoutLegend(
   size: { width: number, height: number },
   autoexpand: boolean,
   measure: MeasureText,
+  itemSize?: LegendItemSize,
 ): LegendLayoutResult {
   const isVertical = L.orientation !== 'h'
   const isFraction = L.entrywidthmode === 'fraction'
@@ -336,7 +396,8 @@ export function layoutLegend(
   // plotly's text position; with `itemtextgap`, each entry's text sits that far past its drawn symbol, and in
   // columns (vertical or grouped legends) at the farthest of them
   const textGap = iw + itemGap * 2
-  const ownTextX = (t: LegendTraceInput) => L.itemtextgap === undefined ? textGap : symbolExtent(t, iw) + L.itemtextgap
+  // (custom items: their box is the whole item)
+  const ownTextX = (t: LegendTraceInput) => itemSize ? 0 : L.itemtextgap === undefined ? textGap : symbolExtent(t, iw) + L.itemtextgap
   const columnTextX = max(0, ...L.groups.flat().map(ownTextX))
   const textX = (t: LegendTraceInput) => isVertical || L.grouped ? columnTextX : ownTextX(t)
   const endPad = 2 * (bw + itemGap)
@@ -349,16 +410,22 @@ export function layoutLegend(
 
   // computeTextDimensions: a row is its text's height, plus the space plotly leaves (to at least 16px, + 3)
   const rowsIn = (font: ResolvedLegend['font']) => L.groups.map(g => g.map(t => {
+    if (itemSize) {
+      const entry = legendEntry(t)
+      const box = itemSize(entry)
+      return { t, entry, lines: [] as string[], width: box.width, text: box.height, space: 0 }
+    }
     const lines = splitLines(t.name)
     const width = max(0, ...lines.map(l => measureLine(l, font, measure).width))
     const text = font.size * LINE_SPACING * lines.length
-    return { t, lines, width, text, space: max(text, 16) + 3 - text }
+    return { t, entry: null, lines, width, text, space: max(text, 16) + 3 - text }
   }))
   let font = L.font
   let rowsAt = rowsIn(font)
   // `overflow: 'shrink'` (pltly's): a vertical legend taller than `maxheight` loses its rows' space, then its font
+  // (not custom items': their size is theirs)
   let spacing = 1
-  if (L.overflow === 'shrink' && isVertical) {
+  if (L.overflow === 'shrink' && isVertical && !itemSize) {
     const all = rowsAt.flat()
     const gaps = L.grouped ? (rowsAt.length - 1) * L.tracegroupgap : 0
     const room = floor(maxHeight) - endPad - gaps
@@ -560,8 +627,9 @@ export function layoutLegend(
         opacity: t.visible === 'legendonly' ? 0.5 : 1,
         symbolOpacity: t.opacity,
         text: { x: ox + textX(t), y: oy - lineHeight * ((r.lines.length - 1) / 2 - 0.3), lines: r.lines },
-        ...legendSymbol(t, ox, oy, undefined, iw),
+        ...r.entry ? NO_SYMBOL : legendSymbol(t, ox, oy, undefined, iw),
         hit: { x: ox, y: oy - r.height / 2, width: hitW, height: r.height },
+        custom: r.entry && { entry: r.entry, x: ox, y: oy - r.height / 2, width: r.width, height: r.height },
       })
     }
   }
@@ -613,6 +681,8 @@ export function layoutLegend(
  * opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides the bar fill (unified
  * hover uses the hovered bar's color).
  */
+const NO_SYMBOL: Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'> = { fill: null, line: null, marker: null, bar: null, sample: null }
+
 /** plotly: legend/style.ts#stylePoints — the "Aa" sample's font size. */
 const TEXT_SAMPLE_SIZE = 10
 

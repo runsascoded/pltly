@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { showsLegend, type LegendScene, type MeasureText } from './legend'
+import { showsLegend, type LegendEntry, type LegendItemSize, type LegendScene, type MeasureText } from './legend'
 import { autoMargins } from './margins'
 import { layoutScene } from './scene'
 import type { Layout, Trace } from './schema'
@@ -218,6 +218,67 @@ describe('layoutScene legend', () => {
       expect(legendRows({ ...bottom, rows: 'balanced', x: 0 }).counts).toEqual([7, 7, 6])
       // centered at 0.5: the whole width too
       expect(legendRows({ ...bottom, rows: 'fill', x: 0.5, xanchor: 'center' }).width).toEqual(500)
+    })
+  })
+
+  describe('custom items (`legendItemSize`)', () => {
+    const size: LegendItemSize = e => ({ width: 20 + e.name.length * 6, height: 16 })
+    const custom = (legend: Layout['legend'], extra: Partial<Parameters<typeof layoutScene>[2]> = {}) => {
+      const l = layoutScene(
+        [line('a'), line('bb'), line('ccc')],
+        { width: 500, height: 300, margin, legend },
+        { width: 500, height: 300, measureText, legendItemSize: size, ...extra },
+      ).legend!
+      // relative to the legend's origin: each item's origin, box and hit width
+      return l.items.map(i => ({
+        name: i.name,
+        at: [r2(i.x - l.x), r2(i.y - l.y)],
+        box: i.custom && [r2(i.custom.x - l.x), r2(i.custom.y - l.y), i.custom.width, i.custom.height],
+        hit: i.hit.width,
+        drawn: [i.line, i.marker, i.bar, i.fill, i.sample, i.text.lines],
+      }))
+    }
+    const NOTHING = [null, null, null, null, null, []]
+
+    it("horizontal: the declared boxes, `itemGap` apart, in place of plotly's symbol and text", () => {
+      // widths 26, 32, 38; each row's center 5px + half a box down
+      expect(custom({ orientation: 'h' })).toEqual([
+        { name: 'a', at: [0, 13], box: [0, 5, 26, 16], hit: 31, drawn: NOTHING },
+        { name: 'bb', at: [31, 13], box: [31, 5, 32, 16], hit: 37, drawn: NOTHING },
+        { name: 'ccc', at: [68, 13], box: [68, 5, 38, 16], hit: 43, drawn: NOTHING },
+      ])
+    })
+
+    it('vertical: one column of boxes, each hit area the widest', () => {
+      expect(custom({}).map(({ at, box, hit }) => [at, box, hit])).toEqual([
+        [[0, 13], [0, 5, 26, 16], 38],
+        [[0, 29], [0, 21, 32, 16], 38],
+        [[0, 45], [0, 37, 38, 16], 38],
+      ])
+    })
+  })
+
+  describe('`legendEntry`: what a custom item is told', () => {
+    const entries = (data: Trace[]) => {
+      const seen: LegendEntry[] = []
+      layoutScene(data, { width: 500, height: 300, margin, showlegend: true }, { width: 500, height: 300, measureText, legendItemSize: e => { seen.push(e); return { width: 10, height: 10 } } })
+      return [...new Map(seen.map(e => [e.trace, e])).values()]
+    }
+
+    it('kinds and colors, by trace', () => {
+      expect(entries([
+        line('dashed', { line: { color: '#123456', dash: 'dot' } }),
+        line('both', { mode: 'lines+markers', line: { color: '#111111' }, marker: { color: '#222222' } }),
+        line('area', { fill: 'tozeroy', line: { color: '#333333' }, fillcolor: '#444444' }),
+        { type: 'bar', name: 'bars', x: [0, 1], y: [1, 2], marker: { color: '#555555' }, opacity: 0.5 },
+        line('off', { mode: 'markers', marker: { color: '#666666' }, visible: 'legendonly' }),
+      ] as Trace[])).toEqual([
+        { trace: 0, name: 'dashed', legendgroup: '', kinds: ['line'], color: '#123456', colors: { line: '#123456' }, dash: 'dot', opacity: 1, hidden: false },
+        { trace: 1, name: 'both', legendgroup: '', kinds: ['line', 'marker'], color: '#111111', colors: { line: '#111111', marker: '#222222' }, dash: null, opacity: 1, hidden: false },
+        { trace: 2, name: 'area', legendgroup: '', kinds: ['fill', 'line'], color: '#333333', colors: { fill: '#444444', line: '#333333' }, dash: null, opacity: 1, hidden: false },
+        { trace: 3, name: 'bars', legendgroup: '', kinds: ['bar'], color: '#555555', colors: { bar: '#555555' }, dash: null, opacity: 0.5, hidden: false },
+        { trace: 4, name: 'off', legendgroup: '', kinds: ['marker'], color: '#666666', colors: { marker: '#666666' }, dash: null, opacity: 1, hidden: true },
+      ])
     })
   })
 

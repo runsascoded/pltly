@@ -11,6 +11,8 @@ import { test, expect, type Page, type Locator } from '@playwright/test'
 const BACKENDS = {
   plotly: { id: 'drag-reorder', item: '.legend .traces', text: '.legendtext', hit: '.legendtoggle' },
   svg: { id: 'drag-reorder-svg', item: '.pltly-legend-item', text: 'text', hit: '.pltly-legend-hit' },
+  // custom items (`legendItem`): chips whose text is the name, bold when active (demo/src/legend-chips.tsx)
+  custom: { id: 'drag-reorder-custom-svg', item: '.pltly-legend-item', text: 'text', hit: '.pltly-legend-hit' },
 }
 type Backend = keyof typeof BACKENDS
 
@@ -209,5 +211,28 @@ for (const b of ['plotly', 'svg'] as const) test.describe(b, () => {
       await swipe(page, from, { x: from.x, y: from.y + 120 })
       expect({ scrolledUp: await scrollY() < before, state: await state(page, b) }).toEqual({ scrolledUp: true, state: IDLE })
     })
+  })
+})
+
+test.describe('svg, custom items (`legendItem`)', () => {
+  const b = 'custom'
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/')
+    await page.waitForSelector(`[data-plot="${BACKENDS[b].id}"] ${BACKENDS[b].item}`)
+    await settleLayout(page)
+    await card(page, b).scrollIntoViewIfNeeded()
+  })
+
+  test('clicking an item pins it', async ({ page }) => {
+    const { x, y } = await itemCenter(page, b, 'B')
+    await page.mouse.click(x, y)
+    await leave(page)
+    expect(await state(page, b)).toEqual({ ...IDLE, bold: ['B'] })
+  })
+
+  test('dragging an item reorders without pinning either item', async ({ page }) => {
+    await drag(page, b, 'A', 'C')
+    await leave(page)
+    expect(await state(page, b)).toEqual({ ...IDLE, legend: ['B', 'C', 'A'], reorders: [['B', 'C', 'A']] })
   })
 })
