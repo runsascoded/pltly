@@ -1,7 +1,7 @@
 // Hover extraction for the hover-parity harness: the same "comparable" structure from plotly's
 // `.hoverlayer` and from `<SvgPlot>`'s `g.pltly-hover`, in absolute SVG pixels. Runs in the browser
 // (colors are normalized via computed styles). Compared in `e2e/svg-hover-parity.spec.ts`.
-import { dashNums, fillFromDom, fillOf, lines, normColor, translateOf, type PatternC, type Pt } from './svg-compare'
+import { dashNums, fillFromDom, fillOf, lines, normColor, pointTextC, pointTextFromPlotly, translateOf, type PatternC, type PointTextC, type Pt } from './svg-compare'
 
 export interface HoverTextC {
   lines: string[]
@@ -37,8 +37,9 @@ export interface UnifiedItemC {
   symbolOpacity: number
   fill: { x: number, y: number, width: number, height: number, color: string } | null
   line: { x1: number, x2: number, y: number, color: string, width: number, dash: number[] } | null
-  marker: { x: number, y: number, r: number, color: string, opacity: number } | null
+  marker: { x: number, y: number, r: number, color: string, opacity: number, lineColor: string | null, lineWidth: number } | null
   bar: { x: number, y: number, fill: string, pattern: PatternC | null } | null
+  sample: PointTextC | null
 }
 
 export interface UnifiedC {
@@ -148,6 +149,7 @@ export function hoverFromPlotly(gd: any): HoverC {
       const pt = tr.querySelector('g.legendpoints path.scatterpts') as SVGPathElement | null
       const barEl = tr.querySelector('g.legendpoints path.legendundefined') as SVGPathElement | null
       const fillEl = tr.querySelector('g.legendfill path') as SVGPathElement | null
+      const sampleEl = tr.querySelector('g.legendpoints g.pointtext text') as SVGTextElement | null
       let fill: UnifiedItemC['fill'] = null
       if (fillEl) {
         const m = /^M([-\d.]+),([-\d.]+)h([-\d.]+)v([-\d.]+)h-[\d.]+z$/.exec(fillEl.getAttribute('d') ?? '')
@@ -164,7 +166,8 @@ export function hoverFromPlotly(gd: any): HoverC {
       let marker: UnifiedItemC['marker'] = null
       if (pt) {
         const [mx, my] = translateOf(pt)
-        marker = { x: o[0] + mx, y: o[1] + my, r: parseFloat(/^M([\d.]+),0A/.exec(pt.getAttribute('d')!)![1]), color: fillOf(pt), opacity: parseFloat(pt.style.opacity || '1') }
+        const lw = num(pt.style.strokeWidth)
+        marker = { x: o[0] + mx, y: o[1] + my, r: parseFloat(/^M([\d.]+),0A/.exec(pt.getAttribute('d')!)![1]), color: fillOf(pt), opacity: parseFloat(pt.style.opacity || '1'), lineColor: lw ? fillOf(pt, 'stroke') : null, lineWidth: lw }
       }
       let bar: UnifiedItemC['bar'] = null
       if (barEl) {
@@ -180,6 +183,7 @@ export function hoverFromPlotly(gd: any): HoverC {
         line,
         marker,
         bar,
+        sample: sampleEl && pointTextFromPlotly(sampleEl, o),
       }
     })
     unified = {
@@ -237,6 +241,8 @@ export function hoverFromSvg(root: Element): HoverC {
         const c = sym.querySelector('circle')
         const b = sym.querySelector<SVGRectElement>(':scope > rect:not(.pltly-fill-swatch)')
         const f = sym.querySelector<SVGRectElement>(':scope > rect.pltly-fill-swatch')
+        const s = sym.querySelector<SVGTextElement>(':scope > text.pltly-text-sample')
+        const clw = c ? num(c.getAttribute('stroke-width') ?? '0') : 0
         return {
           x: o[0],
           y: o[1],
@@ -244,8 +250,15 @@ export function hoverFromSvg(root: Element): HoverC {
           symbolOpacity: parseFloat(sym.getAttribute('opacity') || '1'),
           fill: f && { x: o[0] + num(f.getAttribute('x')), y: o[1] + num(f.getAttribute('y')), width: num(f.getAttribute('width')), height: num(f.getAttribute('height')), color: normColor(f.getAttribute('fill')) },
           line: l && { x1: o[0] + num(l.getAttribute('x1')), x2: o[0] + num(l.getAttribute('x2')), y: o[1] + num(l.getAttribute('y1')), color: normColor(l.getAttribute('stroke')), width: num(l.getAttribute('stroke-width')), dash: dashNums(l.getAttribute('stroke-dasharray')) },
-          marker: c && { x: o[0] + num(c.getAttribute('cx')), y: o[1] + num(c.getAttribute('cy')), r: num(c.getAttribute('r')), color: normColor(c.getAttribute('fill')), opacity: num(c.getAttribute('opacity') ?? '1') },
+          marker: c && { x: o[0] + num(c.getAttribute('cx')), y: o[1] + num(c.getAttribute('cy')), r: num(c.getAttribute('r')), color: normColor(c.getAttribute('fill')), opacity: num(c.getAttribute('opacity') ?? '1'), lineColor: clw ? normColor(c.getAttribute('stroke')) : null, lineWidth: clw },
           bar: b && { x: o[0] + num(b.getAttribute('x')), y: o[1] + num(b.getAttribute('y')), ...fillFromDom(b, o) },
+          sample: s && pointTextC({
+            x: o[0] + num(s.getAttribute('x')),
+            y: o[1] + num(s.getAttribute('y')),
+            anchor: s.getAttribute('text-anchor') ?? 'start',
+            lines: lines(s),
+            font: { family: s.getAttribute('font-family') ?? '', size: num(s.getAttribute('font-size')), color: s.getAttribute('fill') ?? '' },
+          }),
         }
       }),
     }

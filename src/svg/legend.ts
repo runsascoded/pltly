@@ -22,7 +22,7 @@ import { dashStyle } from './dash'
 import type { MarginPush, PlotSize } from './margins'
 import { patternScene, type PatternLayout, type PatternScene } from './pattern'
 import type { Layout, LegendLayout, Trace } from './schema'
-import { LINE_SPACING, measureLine, splitLines } from './text'
+import { LINE_SPACING, measureLine, pointTextOffset, splitLines } from './text'
 
 const { abs, ceil, max, min } = Math
 
@@ -65,6 +65,10 @@ export interface LegendTraceInput {
   markerColor: string
   markerSize: number
   markerOpacity: number
+  markerLineColor: string
+  markerLineWidth: number
+  /** A scatter with labels and nothing else: its first label's position and font (plotly's "Aa" sample). */
+  textSample: { position: string, color: string, family: string } | null
   /** `fillcolor`, for a scatter with a `fill`. */
   fill: string | null
   /** `fill: 'tonextx'` or `'tonexty'` (reverses the legend by default). */
@@ -93,8 +97,11 @@ export interface LegendItemScene {
   /** A scatter's fill, under its line. */
   fill: { x: number, y: number, width: number, height: number, color: string } | null
   line: { x1: number, x2: number, y: number, color: string, width: number, dasharray: string } | null
-  marker: { x: number, y: number, r: number, color: string, opacity: number } | null
+  /** `lineWidth` 0: no outline. */
+  marker: { x: number, y: number, r: number, color: string, opacity: number, lineColor: string, lineWidth: number } | null
   bar: { x: number, y: number, width: number, height: number, fill: string, pattern: PatternScene | null, stroke: string | null, strokeWidth: number } | null
+  /** plotly's "Aa", for a scatter with labels and nothing else. */
+  sample: { x: number, y: number, anchor: 'start' | 'middle' | 'end', lines: string[], font: { family: string, size: number, color: string } } | null
   /** Hover/click target (plotly's `legendtoggle` rect), absolute. */
   hit: { x: number, y: number, width: number, height: number }
 }
@@ -489,7 +496,10 @@ export function layoutLegend(
  * opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides the bar fill (unified
  * hover uses the hovered bar's color).
  */
-export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar'> {
+/** plotly: legend/style.ts#stylePoints — the "Aa" sample's font size. */
+const TEXT_SAMPLE_SIZE = 10
+
+export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'> {
   const centerX = (ITEM_WIDTH + ITEM_GAP * 2) / 2
   const lw = min(t.lineWidth, MAX_LINE_WIDTH)
   const barLw = t.barLineWidth > 0 ? min(t.barLineWidth, MAX_MARKER_LINE_WIDTH) : 0
@@ -501,19 +511,30 @@ export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barCol
       ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: y0, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
       : null,
     marker: t.kind === 'scatter' && t.hasMarkers
-      ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor, opacity: max(t.markerOpacity, 0.2) }
+      ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor, opacity: max(t.markerOpacity, 0.2), lineColor: t.markerLineColor, lineWidth: min(t.markerLineWidth, MAX_MARKER_LINE_WIDTH) }
       : null,
     bar: t.kind === 'bar'
       ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: barColor ?? t.barColor, pattern: t.barPattern && { ...t.barPattern, x: ox + centerX, y: oy }, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
       : null,
+    sample: t.kind === 'scatter' && t.textSample && !t.hasMarkers && !t.hasLines && !scatterFill ? textSample(t.textSample, ox + centerX, oy) : null,
   }
+}
+
+function textSample({ position, color, family }: NonNullable<LegendTraceInput['textSample']>, x: number, y: number): LegendItemScene['sample'] {
+  const { dx, dy, anchor } = pointTextOffset(position, TEXT_SAMPLE_SIZE, 0, 1)
+  return { x: x + dx, y: y + dy, anchor, lines: ['Aa'], font: { family, size: TEXT_SAMPLE_SIZE, color } }
 }
 
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
 export function legendInput(
   t: Trace,
   index: number,
-  r: { kind: 'scatter' | 'bar', hasLines?: boolean, hasMarkers?: boolean, lineColor?: string, lineWidth?: number, dash?: string, markerColor?: string, markerSize?: number, markerOpacity?: number, fill?: string | null, fillsToNext?: boolean, color?: string | string[], pattern?: PatternLayout, barLineColor?: string, barLineWidth?: number },
+  r: {
+    kind: 'scatter' | 'bar', hasLines?: boolean, hasMarkers?: boolean, lineColor?: string, lineWidth?: number, dash?: string,
+    markerColor?: string, markerSize?: number, markerOpacity?: number, markerLineColor?: string, markerLineWidth?: number,
+    textSample?: LegendTraceInput['textSample'], fill?: string | null, fillsToNext?: boolean, color?: string | string[],
+    pattern?: PatternLayout, barLineColor?: string, barLineWidth?: number,
+  },
 ): LegendTraceInput | null {
   if (t.visible === false) return null
   const firstColor = (c: string | string[] | undefined) => (Array.isArray(c) ? c[0] : c) ?? ''
@@ -534,6 +555,9 @@ export function legendInput(
     markerColor: r.markerColor ?? '',
     markerSize: r.markerSize ?? 6,
     markerOpacity: r.markerOpacity ?? 1,
+    markerLineColor: r.markerLineColor ?? '',
+    markerLineWidth: r.markerLineWidth ?? 0,
+    textSample: r.textSample ?? null,
     fill: r.fill ?? null,
     fillsToNext: !!r.fillsToNext,
     barColor: firstColor(r.color),

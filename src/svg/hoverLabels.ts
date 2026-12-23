@@ -97,7 +97,7 @@ export interface UnifiedBox {
     x: number
     y: number
     text: HoverText
-    symbol: Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar'>
+    symbol: Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'>
     symbolOpacity: number
   }[]
 }

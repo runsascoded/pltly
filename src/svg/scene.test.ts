@@ -502,6 +502,147 @@ describe('scatter fills', () => {
   })
 })
 
+describe('scatter labels, marker outlines', () => {
+  // the plot area spans x 50–450, y 50–250: 100px per x unit, 50px per y unit
+  const sq: Layout = { xaxis: { range: [0, 4] }, yaxis: { range: [0, 4] }, hovermode: false, font: { family: 'f', size: 10, color: '#000' } }
+  const pt = (extra: Partial<ScatterTrace> = {}): ScatterTrace => ({ type: 'scatter', mode: 'text', x: [1], y: [1], text: ['a'], ...extra })
+  const labels = (data: Trace[], layout: Layout = sq) => scene(data, layout).scatters.map(m => m.texts.map(({ i, x, y, anchor, lines }) => [i, x, y, anchor, lines]))
+
+  it('labels sit around their points, clear of the markers (plotly `textPointPosition`)', () => {
+    expect(labels([
+      pt(),
+      pt({ textposition: 'top center' }),
+      pt({ mode: 'markers+text', marker: { size: 8 }, textposition: 'top center' }),
+      pt({ mode: 'markers+text', marker: { size: 8 }, textposition: 'bottom right' }),
+      pt({ textposition: 'middle left' }),
+      pt({ text: ['a<br>b'], textposition: 'top center' }),
+      pt({ text: ['a<br>b'] }),
+    ])).toEqual([
+      [[0, 150, 202.5, 'middle', ['a']]],
+      [[0, 150, 197.5, 'middle', ['a']]],
+      // radius 4 → clear by 4 / 0.8 + 1 = 6
+      [[0, 150, 191.5, 'middle', ['a']]],
+      [[0, 156, 213.5, 'start', ['a']]],
+      [[0, 150, 202.5, 'end', ['a']]],
+      [[0, 150, 184.5, 'middle', ['a', 'b']]],
+      [[0, 150, 196, 'middle', ['a', 'b']]],
+    ])
+  })
+
+  it('text: per point, numbers as strings, blanks skipped; `texttemplate` over the point, `%{x}` / `%{y}` as on hover', () => {
+    const x = ['2024-01-01', '2024-02-01', '2024-03-01']
+    const dated: Layout = { ...sq, xaxis: { type: 'date' }, yaxis: { range: [0, 4] } }
+    const texts = (t: Partial<ScatterTrace>, layout: Layout = dated) => scene([pt({ x, y: [1, 2, 3], ...t })], layout).scatters[0].texts.map(l => [l.i, l.lines.join('|')])
+    expect([
+      texts({ text: ['a', '', 3] }),
+      texts({ text: [null, 'b'] }),
+      texts({ text: 'all' }),
+      texts({ text: ['a', 'b', 'c'], texttemplate: '%{text}: %{y:.1f}' }),
+      texts({ texttemplate: '%{x}<br><b>%{y}</b>', text: undefined }),
+      texts({ texttemplate: '%{customdata}', customdata: ['p', 'q', 'r'] }),
+    ]).toEqual([
+      [[0, 'a'], [2, '3']],
+      [[1, 'b']],
+      [[0, 'all'], [1, 'all'], [2, 'all']],
+      [[0, 'a: 1.0'], [1, 'b: 2.0'], [2, 'c: 3.0']],
+      [[0, 'Jan 1, 2024|<b>1</b>'], [1, 'Feb 1, 2024|<b>2</b>'], [2, 'Mar 1, 2024|<b>3</b>']],
+      [[0, 'p'], [1, 'q'], [2, 'r']],
+    ])
+  })
+
+  it('`textposition` and `textfont` per point; fonts default to `layout.font`', () => {
+    const s = scene([pt({ x: [1, 2], y: [1, 1], text: ['a', 'b'], textposition: ['top center', 'bottom center'], textfont: { size: [20, 8], color: ['#f00', '#0f0'] } }), pt()], sq)
+    expect(s.scatters.map(m => m.texts.map(t => [t.y, t.font]))).toEqual([
+      [[195, { family: 'f', size: 20, color: '#f00' }], [206, { family: 'f', size: 8, color: '#0f0' }]],
+      [[202.5, { family: 'f', size: 10, color: '#000' }]],
+    ])
+  })
+
+  it('`cliponaxis: false`: markers and labels unclipped; out-of-range points hidden on every trace on those axes', () => {
+    const y2: Layout = { ...sq, yaxis2: { overlaying: 'y', side: 'right', range: [0, 4] } }
+    const s = scene([
+      pt({ mode: 'markers+text', x: [1, 5], y: [1, 1], text: ['in', 'out'], cliponaxis: false }),
+      pt({ mode: 'markers', x: [1, 5], y: [1, 1] }),
+      pt({ mode: 'markers', x: [1, 5], y: [1, 1], yaxis: 'y2' }),
+    ], y2)
+    expect(s.scatters.map(m => [m.clip, m.markers!.points.map(p => p.i), m.texts.map(t => t.i)])).toEqual([
+      [false, [0], [0]],
+      [true, [0], []],
+      [true, [0, 1], []],
+    ])
+    // a trace that doesn't read `cliponaxis` (lines only) doesn't hide anything
+    const lineOnly = scene([pt({ mode: 'lines', x: [1, 5], y: [1, 1], cliponaxis: false }), pt({ mode: 'markers', x: [1, 5], y: [1, 1] })], sq)
+    expect(lineOnly.scatters.map(m => m.markers?.points.map(p => p.i) ?? null)).toEqual([null, [0, 1]])
+  })
+
+  it('x autorange: padded with labels, as with markers (plotly `calcAxisExpansion`)', () => {
+    const xRange = (t: Partial<ScatterTrace>) => scene([pt({ x: [0, 18], y: [0, 1], text: ['a', 'b'], ...t })], {}).xaxis.range
+    expect([xRange({ mode: 'lines' }), xRange({ mode: 'lines+text' }), xRange({ mode: 'text' })]).toEqual([[0, 18], [-1, 19], [-1, 19]])
+  })
+
+  it('`marker.line`: an outline, 0 wide by default; its color defaults to a line color that differs from the marker\'s, else #444', () => {
+    const outline = (t: Partial<ScatterTrace>) => scene([pt({ mode: 'markers', ...t })], sq).scatters[0].markers!.line
+    expect([
+      outline({}),
+      outline({ marker: { line: { width: 2 } } }),
+      outline({ marker: { color: '#f00', line: { width: 1 } }, line: { color: '#00f' } }),
+      outline({ marker: { line: { width: 1 } }, line: { color: '#00f' } }),
+      outline({ marker: { line: { width: 1, color: '#0f0' } } }),
+    ]).toEqual([
+      { color: '#444', width: 0 },
+      { color: '#444', width: 2 },
+      { color: '#00f', width: 1 },
+      // the marker takes the line's color, so the outline doesn't
+      { color: '#444', width: 1 },
+      { color: '#0f0', width: 1 },
+    ])
+  })
+
+  it('hover color: the line with lines and labels; an outline when the marker is transparent; none for labels alone', () => {
+    const s = scene([
+      pt({ mode: 'lines+text', line: { color: '#123456' } }),
+      pt({ mode: 'markers', marker: { color: 'transparent', line: { width: 1, color: '#abcdef' } } }),
+      pt({ mode: 'markers', marker: { color: 'rgba(255, 0, 0, 0.1)' } }),
+      pt({ mode: 'text' }),
+    ], { ...sq, hovermode: 'closest' })
+    expect(s.hover.traces.map(t => t.color)).toEqual(['#123456', '#abcdef', 'rgba(255, 0, 0, 0.3)', ''])
+  })
+
+  it('legend: an "Aa" sample for labels alone, in their first position and font; outlines up to 5px', () => {
+    const s = scene([
+      pt({ name: 'labels', textposition: ['top center', 'bottom center'], textfont: { color: ['#f00', '#0f0'], family: 'g' } }),
+      pt({ name: 'line', mode: 'lines+text' }),
+      pt({ name: 'outlined', mode: 'markers', marker: { line: { width: 8, color: '#0f0' } } }),
+    ], { ...sq, showlegend: true })
+    expect(s.legend!.items.map(it => [
+      it.sample && { ...it.sample, x: it.sample.x - it.x, y: it.sample.y - it.y },
+      it.marker && [it.marker.lineColor, it.marker.lineWidth],
+    ])).toEqual([
+      [{ x: 20, y: -2.5, anchor: 'middle', lines: ['Aa'], font: { family: 'g', size: 10, color: '#f00' } }, null],
+      [null, null],
+      [null, ['#0f0', 5]],
+    ])
+  })
+
+  it('validates `mode` as a flaglist, and `textposition`', () => {
+    const error = (t: Partial<ScatterTrace>) => {
+      try {
+        scene([pt(t)], sq)
+        return undefined
+      } catch (e) {
+        return (e as UnsupportedFeatureError).attribute
+      }
+    }
+    expect([
+      error({ mode: 'text+lines+markers' as ScatterTrace['mode'] }),
+      error({ mode: 'lines+lines' as ScatterTrace['mode'] }),
+      error({ mode: 'lines+none' as ScatterTrace['mode'] }),
+      error({ textposition: 'top' as ScatterTrace['textposition'] }),
+      error({ textposition: ['top left', 'center'] as ScatterTrace['textposition'] }),
+    ]).toEqual([undefined, 'scatter.mode', 'scatter.mode', 'scatter.textposition', 'scatter.textposition'])
+  })
+})
+
 describe('yaxis2', () => {
   const line = (y: number[], yaxis?: 'y2') => ({ type: 'scatter' as const, mode: 'lines' as const, x: [0, 1], y, yaxis })
   const right = { overlaying: 'y', side: 'right' } as const

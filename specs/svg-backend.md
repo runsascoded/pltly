@@ -754,6 +754,20 @@ crashes' ratio band (`mode: 'none'`, `fill: 'toself'`, a run per span of years) 
 - **Parity**: 10 scene fixtures (crashes' band on `y2`, awair's bands on both axes with date x, every mode, legend swatches, linking past `legendonly` and within `zorder`) and 2 hover fixtures, none with accepted differences on the fork. The harness compares each fill's subpaths by bounding box and signed area, which tolerates plotly dropping near-collinear points. It now reads lines' `stroke-opacity`, which only transparent lines have. Stock 2.35.3 draws the trace before a `tonexty` trace in another `zorder` layer twice, so that case is skipped there.
 - **Not covered**: `stackgroup` (hbt's stacked areas, next), `fillpattern`, `fillgradient`, `line.shape: 'spline'`, hover on fills.
 
+## App gaps, part 3: scatter labels, marker outlines
+
+path's last strict-mode throws: HourlyPlot's peak / trough labels on lines (`lines+text`, `texttemplate: '%{text}'`, `top center`, `cliponaxis: false`), and EntriesVsExits' ratio line (`lines+markers+text`, `marker.line`, labels in the line's color). From plotly's `drawing#textPointStyle` / `textPointPosition`, `scatter/plot.ts`, `scatter/marker_defaults.ts` and `legend/style.ts`.
+
+- **`mode`** is plotly's flaglist: `lines`, `markers` and `text`, each at most once, in any order, or `'none'`.
+- **Labels**: `text` (one, or per point), `texttemplate` (over `x`, `y`, an array `text`, `customdata`; `%{x}` / `%{y}` without a format read as on hover), `textposition` (the nine `top left` … `bottom right`, one or per point; default `middle center`), `textfont` (`size` and `color` per point; defaults `layout.font`'s). A label's first baseline starts 0.75 of its font size below the point; `top` / `bottom` move it up / down by the marker's radius / 0.8 + 1 (0 without markers), and up by the label's height (`top`) or half of it (`middle`), at 1.3 em per extra line (`textPointPosition`). `left` / `right` anchor it at its end / start, that far to the side. Blank labels aren't drawn; nor are those whose template comes out empty (plotly keeps an empty `<text>`).
+- **Autorange**: x is padded with labels, as with markers (plotly's `calcAxisExpansion`); labels don't otherwise widen it.
+- **`cliponaxis: false`**: markers and labels aren't clipped (lines and fills still are). As in plotly, a subplot (per y axis) with such a trace, scatter or bar, hides the markers and labels at points outside the ranges, on all of its traces. This rule was global and for bars only before, and counted only `visible: true` traces; plotly counts `legendonly` ones too.
+- **`marker.line`**: an outline, `width` 0 by default; `color` defaults to an explicit `line.color` that differs from the marker's, else `#444`. In the legend and unified hover box it's at most 5px. A transparent marker's hover color is its outline's.
+- **Legend**: a trace with labels and nothing else (no markers, line or fill) shows plotly's "Aa", at its first label's position and font, size 10; the unified hover box too. `LegendLayer` and `HoverLayer` now share one symbol component.
+- **Also fixed**: `hoveron` defaults to points with labels as with markers, so a labelled `toself` fill hovers on its points without `strict`.
+- **Parity**: 5 scene fixtures (path's two charts, all nine positions with and without markers, out-of-range points with `cliponaxis: false` across traces and `y2`, legend samples and outlines on a date axis) and 2 hover fixtures, none with accepted differences on the fork. The harness compares labels by baseline, anchor, lines and font, and markers' outlines.
+- **Not covered**: `textfont` `weight` / `style` / `variant`, `texttemplate` arrays, `marker.symbol`, `marker.size` arrays, `selectedpoints`.
+
 [`legend-drag-click.spec.ts`]: ../e2e/legend-drag-click.spec.ts
 [`plot-props.ts`]: ../src/react/plot-props.ts
 [`backend-types.test.ts`]: ../src/plotly/backend-types.test.ts

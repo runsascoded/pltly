@@ -70,13 +70,25 @@ interface TraceBase {
 
 export interface ScatterTrace extends TraceBase {
   type?: 'scatter'
-  /** Default like plotly: `'lines+markers'` below 20 points, else `'lines'`. */
-  mode?: 'lines' | 'markers' | 'lines+markers' | 'none'
+  /** `lines`, `markers` and `text`, joined by `+` in any order, or `'none'`. Default like plotly: `'lines+markers'`
+   *  below 20 points, else `'lines'`. */
+  mode?: ScatterMode
   line?: { color?: string, width?: number, dash?: Dash, shape?: LineShape }
-  marker?: { color?: string, size?: number, opacity?: number }
+  /** `line`: the markers' outline; `color` defaults to a line color that differs from the marker's, else `#444`,
+   *  and `width` to 0. */
+  marker?: { color?: string, size?: number, opacity?: number, line?: { color?: string, width?: number } }
   connectgaps?: boolean
-  /** Hover text only (no `text` mode). */
+  /** Labels at the points, with a `text` mode (and hover text either way). */
   text?: Datum | Datum[]
+  /** `%{…}` template for the labels, over `x`, `y`, `text` and `customdata`. */
+  texttemplate?: string
+  /** Where a label sits around its point (default `'middle center'`), clear of its marker. */
+  textposition?: ScatterTextPosition | ScatterTextPosition[]
+  /** Defaults: `layout.font`'s. */
+  textfont?: { size?: number | number[], color?: string | string[], family?: string }
+  /** `false`: markers and labels aren't clipped to the plot area. Those outside the axes' ranges are hidden instead,
+   *  on every trace on those axes (lines and fills are clipped either way). */
+  cliponaxis?: boolean
   /** `'tozeroy'` / `'tozerox'`: to zero on that axis. `'tonexty'` / `'tonextx'`: to the trace shown before this one
    *  (on its y axis and `zorder`), or to zero if none. `'toself'`: closes each run of points. `'tonext'`: both
    *  paths closed, so a trace inside the one before it leaves a hole. */
@@ -89,6 +101,11 @@ export interface ScatterTrace extends TraceBase {
 }
 
 export type ScatterFill = 'none' | 'tozeroy' | 'tozerox' | 'tonexty' | 'tonextx' | 'toself' | 'tonext'
+
+type ModeFlag = 'lines' | 'markers' | 'text'
+export type ScatterMode = 'none' | ModeFlag | `${ModeFlag}+${ModeFlag}` | `${ModeFlag}+${ModeFlag}+${ModeFlag}`
+
+export type ScatterTextPosition = `${'top' | 'middle' | 'bottom'} ${'left' | 'center' | 'right'}`
 
 export interface BarTrace extends TraceBase {
   type: 'bar'
@@ -384,6 +401,11 @@ const isHoverText = (v: unknown) => (isScalar(v) && (typeof v !== 'string' || is
 const isPlainHoverText = (v: string) => [...v.matchAll(HOVER_TAGS)].every(m => /^(br|b)$/i.test(m[2]))
 const oneOrEach = (check: (v: unknown) => boolean) => (v: unknown) => Array.isArray(v) ? v.every(check) : check(v)
 const isFraction = (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1
+/** plotly's flaglist: any of the flags, each once, or `'none'`. */
+const isScatterMode = (v: unknown) => v === 'none' || (isString(v) && (() => {
+  const flags = (v as string).split('+')
+  return new Set(flags).size === flags.length && flags.every(f => ['lines', 'markers', 'text'].includes(f))
+})())
 const isSpikemode = (v: unknown) => isString(v) && (v as string).split('+').every(f => ['toaxis', 'across', 'marker'].includes(f))
 const DASHES = ['solid', 'dot', 'dash', 'longdash', 'dashdot', 'longdashdot']
 const HOVERLABEL_SPEC = {
@@ -418,15 +440,20 @@ const TRACE_COMMON: SpecNode = {
   uid: IGNORED,
 }
 
+const SCATTER_TEXT_POSITIONS = ['top', 'middle', 'bottom'].flatMap(v => ['left', 'center', 'right'].map(h => `${v} ${h}`))
+
 export const SCATTER_SPEC: SpecNode = {
   ...TRACE_COMMON,
   type: ['scatter'],
-  mode: ['lines', 'markers', 'lines+markers', 'none'],
+  mode: isScatterMode,
   line: { color: isString, width: isNonNegNumber, dash: DASHES, shape: ['linear', 'hv', 'vh', 'hvh', 'vhv'] },
-  marker: { color: isString, size: isNonNegNumber, opacity: isFraction },
+  marker: { color: isString, size: isNonNegNumber, opacity: isFraction, line: { color: isString, width: isNonNegNumber } },
   connectgaps: [true, false],
-  // hover-only without a `text` mode
   text: isHoverText,
+  texttemplate: (v: unknown) => isString(v) && isPlainHoverText(v as string),
+  textposition: oneOrEach(v => SCATTER_TEXT_POSITIONS.includes(v as string)),
+  textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString },
+  cliponaxis: [true, false],
   fill: ['none', 'tozeroy', 'tozerox', 'tonexty', 'tonextx', 'toself', 'tonext'],
   fillcolor: isString,
   hoveron: ['points', 'fills', 'points+fills', 'fills+points'],

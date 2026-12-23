@@ -25,7 +25,7 @@ import { AnnotationLayer, type AnnotationHandlers, type AnnotationLayerProps } f
 import { HoverLayer, type HoverEvent } from './HoverLayer'
 import { LegendLayer, type LegendRenderOpts } from './LegendLayer'
 import { PatternDef } from './PatternFill'
-import { TextLines } from './TextLines'
+import { TextAt, TextLines } from './TextLines'
 import type { DoubleClick } from './pan'
 import { usePan, type RelayoutUpdate } from './usePan'
 import type { BarText } from './barText'
@@ -388,10 +388,12 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     )
   }
   const scatterNode = (sc: ScatterMark) => {
-    const { fills, line, markers } = sc
+    const { fills, line, markers, texts } = sc
+    // `cliponaxis: false`: only the fills and line are clipped
+    const lineClip = sc.clip ? undefined : clip
     return (
-      <g key={`s${sc.trace}`} className="pltly-scatter" data-trace={sc.trace} opacity={sc.opacity === 1 ? undefined : sc.opacity} clipPath={clip}>
-        {fills.map(f => <path key={`f${f.trace}`} className="pltly-fill" data-trace={f.trace} d={f.d} fill={f.color} stroke="none" />)}
+      <g key={`s${sc.trace}`} className="pltly-scatter" data-trace={sc.trace} opacity={sc.opacity === 1 ? undefined : sc.opacity} clipPath={sc.clip ? clip : undefined}>
+        {fills.map(f => <path key={`f${f.trace}`} className="pltly-fill" data-trace={f.trace} d={f.d} fill={f.color} stroke="none" clipPath={lineClip} />)}
         {line && line.segments.map((seg, i) => (
           <polyline
             key={i}
@@ -401,9 +403,22 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
             strokeWidth={line.width}
             strokeDasharray={line.dasharray || undefined}
             strokeLinejoin="round"
+            clipPath={lineClip}
           />
         ))}
-        {markers && markers.points.map(p => <circle key={p.i} cx={p.x} cy={p.y} r={markers.r} fill={markers.color} opacity={markers.opacity === 1 ? undefined : markers.opacity} />)}
+        {markers && markers.points.map(p => (
+          <circle
+            key={p.i}
+            cx={p.x}
+            cy={p.y}
+            r={markers.r}
+            fill={markers.color}
+            opacity={markers.opacity === 1 ? undefined : markers.opacity}
+            stroke={markers.line.width ? markers.line.color : undefined}
+            strokeWidth={markers.line.width || undefined}
+          />
+        ))}
+        {texts.map(t => <TextAt key={`t${t.i}`} t={t} className="pltly-scattertext" />)}
       </g>
     )
   }

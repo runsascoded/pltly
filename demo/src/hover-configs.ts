@@ -125,6 +125,31 @@ export const HOVER_FIXTURES: HoverFixture[] = [
     },
   },
   {
+    id: 'text-unified',
+    title: 'scatter labels, x unified',
+    note: 'rows for a labels-only trace (its "Aa"), labelled lines, and outlined markers',
+    props: {
+      data: [
+        { type: 'scatter', mode: 'text', name: 'Labels', x: months, y: big.map(v => v * 1.1), text: big.map(v => `${Math.round(v / 1000)}k`), textposition: 'top center', textfont: { color: '#9467bd' } },
+        { type: 'scatter', mode: 'lines+text', name: 'Lines', x: months, y: big, text: big.map((v, i) => i % 3 ? '' : `${v}`), textposition: 'bottom center' },
+        { type: 'scatter', mode: 'lines+markers', name: 'Outlined', x: months, y: big.map(v => v / 2), marker: { size: 9, color: '#fff', line: { width: 2, color: '#2ca02c' } }, line: { color: '#2ca02c' } },
+      ],
+      layout: layout({ hovermode: 'x unified', xaxis: { type: 'date' } }),
+    },
+  },
+  {
+    id: 'text-closest',
+    title: 'scatter labels, closest',
+    note: "a labels-only trace hovers like points; transparent markers' labels take the outline's color",
+    props: {
+      data: [
+        { type: 'scatter', mode: 'text', name: 'Labels', x: months, y: big, text: big.map(v => `${Math.round(v / 1000)}k`) },
+        { type: 'scatter', mode: 'markers', name: 'Rings', x: months, y: big.map(v => v / 2), marker: { size: 12, color: 'rgba(0, 0, 0, 0)', line: { width: 2, color: '#d62728' } } },
+      ],
+      layout: layout({ xaxis: { type: 'date' } }),
+    },
+  },
+  {
     id: 'template-customdata',
     title: 'hovertemplate customdata / fullData.name',
     note: "'x' mode: `%{customdata[0]}`, `%{customdata[1]:.1%}`, `%{fullData.name}`, `<br>`",

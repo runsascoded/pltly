@@ -100,6 +100,17 @@ export interface FillC {
   subpaths: { box: Box, side: number }[]
 }
 
+/** A scatter label, or the legend's "Aa": its first line's baseline (absolute), anchor, lines and font. */
+export interface PointTextC {
+  lines: string[]
+  x: number
+  y: number
+  anchor: string
+  fontSize: number
+  fontFamily: string
+  color: string
+}
+
 export interface ScatterC {
   opacity: number
   /** Drawn in this trace's group, under its line. */
@@ -113,10 +124,14 @@ export interface ScatterC {
   lineColor: string | null
   lineWidth: number | null
   dash: number[] | null
+  /** Drawn markers (plotly hides out-of-range ones on a subplot with a `cliponaxis: false` trace). */
   markers: Pt[] | null
   markerR: number | null
   markerColor: string | null
   markerOpacity: number | null
+  /** The first marker's outline (`color` only when it has a width). */
+  markerLine: { color: string | null, width: number } | null
+  texts: PointTextC[]
 }
 
 export interface Box { x: number, y: number, width: number, height: number }
@@ -134,8 +149,10 @@ export interface LegendItemC {
   symbolOpacity: number
   fill: Box & { color: string } | null
   line: { x1: number, x2: number, y: number, color: string, width: number, dash: number[] } | null
-  marker: { x: number, y: number, r: number, color: string, opacity: number } | null
+  /** `lineColor` only when there's a `lineWidth`. */
+  marker: { x: number, y: number, r: number, color: string, opacity: number, lineColor: string | null, lineWidth: number } | null
   bar: Box & { fill: string, pattern: PatternC | null, stroke: string | null, strokeWidth: number } | null
+  sample: PointTextC | null
   hit: Box
 }
 
@@ -281,6 +298,8 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       markerR: s.markers ? s.markers.r : null,
       markerColor: s.markers ? normColor(s.markers.color) : null,
       markerOpacity: s.markers ? s.markers.opacity : null,
+      markerLine: s.markers?.points.length ? { color: s.markers.line.width ? normColor(s.markers.line.color) : null, width: s.markers.line.width } : null,
+      texts: s.texts.map(pointTextC),
     })),
     shapes: { below: scene.shapes.below.map(shape), above: scene.shapes.above.map(shape) },
     annotations: scene.annotations.map(a => ({
@@ -332,12 +351,32 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
         symbolOpacity: i.symbolOpacity,
         fill: i.fill && { x: i.fill.x, y: i.fill.y, width: i.fill.width, height: i.fill.height, color: normColor(i.fill.color) },
         line: i.line && { x1: i.line.x1, x2: i.line.x2, y: i.line.y, color: normColor(i.line.color), width: i.line.width, dash: dashNums(i.line.dasharray) },
-        marker: i.marker && { x: i.marker.x, y: i.marker.y, r: i.marker.r, color: normColor(i.marker.color), opacity: i.marker.opacity },
+        marker: i.marker && { x: i.marker.x, y: i.marker.y, r: i.marker.r, color: normColor(i.marker.color), opacity: i.marker.opacity, lineColor: i.marker.lineWidth ? normColor(i.marker.lineColor) : null, lineWidth: i.marker.lineWidth },
         bar: i.bar && { x: i.bar.x, y: i.bar.y, width: i.bar.width, height: i.bar.height, ...fillC(i.bar), stroke: i.bar.stroke ? normColor(i.bar.stroke) : null, strokeWidth: i.bar.strokeWidth },
+        sample: i.sample && pointTextC(i.sample),
         hit: i.hit,
       })),
       scroll: scene.legend.scroll && { bar: scene.legend.scroll.bar, clip: scene.legend.scroll.clip },
     },
+  }
+}
+
+export const pointTextC = (t: { x: number, y: number, anchor: string, lines: string[], font: { family: string, size: number, color: string } }): PointTextC =>
+  ({ lines: t.lines, x: t.x, y: t.y, anchor: t.anchor, fontSize: t.font.size, fontFamily: t.font.family.replace(/'/g, '"'), color: normColor(t.font.color) })
+
+/** plotly's scatter labels and legend "Aa": a `<text>` (`x` / `y`, and a translate in the legend) in a `<g>` translated by
+ *  the label's offset (drawing#textPointPosition). */
+export function pointTextFromPlotly(t: SVGTextElement, [ox, oy]: Pt): PointTextC {
+  const [gx, gy] = translateOf(t.parentElement)
+  const [tx, ty] = translateOf(t)
+  return {
+    lines: lines(t),
+    x: ox + gx + tx + px(t.getAttribute('x')),
+    y: oy + gy + ty + px(t.getAttribute('y')),
+    anchor: t.getAttribute('text-anchor') ?? 'start',
+    fontSize: px(t.style.fontSize),
+    fontFamily: t.style.fontFamily.replace(/'/g, '"'),
+    color: normColor(t.style.fill),
   }
 }
 
@@ -696,7 +735,10 @@ export function fromPlotly(gd: any): Comparable {
     const validPts = (scatterCd[k] as any[])
       .filter(di => typeof di.x === 'number' && typeof di.y === 'number')
       .map(di => [xa._offset + xa.c2p(di.x), ya._offset + ya.c2p(di.y)] as Pt)
-    const pointPaths = Array.from(tr.querySelectorAll('g.points path.point')) as SVGPathElement[]
+    const shown = (el: Element) => el.getAttribute('display') !== 'none'
+    const pointPaths = (Array.from(tr.querySelectorAll('g.points path.point')) as SVGPathElement[]).filter(shown)
+    const textEls = (Array.from(tr.querySelectorAll('g.text g.textpoint')) as SVGGElement[]).filter(shown)
+      .map(g => g.querySelector('text')).filter((t): t is SVGTextElement => !!t)
     const firstLine = linePaths[0]
     const firstPoint = pointPaths[0]
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -716,6 +758,9 @@ export function fromPlotly(gd: any): Comparable {
       markerR: hasMarkers && firstPoint ? parseFloat(/^M([\d.]+),0A/.exec(firstPoint.getAttribute('d')!)![1]) : null,
       markerColor: hasMarkers && firstPoint ? fillOf(firstPoint) : null,
       markerOpacity: hasMarkers && firstPoint ? opacityOf(firstPoint) : null,
+      markerLine: hasMarkers && firstPoint ? { color: px(firstPoint.style.strokeWidth) ? fillOf(firstPoint, 'stroke') : null, width: px(firstPoint.style.strokeWidth) } : null,
+      // (plotly keeps a `<text>` whose template comes out empty: it checks for no text before filling the template)
+      texts: textEls.map(t => pointTextFromPlotly(t, [gs.l, gs.t])).filter(t => t.lines.some(Boolean)),
     }
   })
 
@@ -851,6 +896,7 @@ export function legendFromPlotly(gd: any): LegendC | null {
     const lineEl = tr.querySelector('g.legendlines path') as SVGPathElement | null
     const pt = tr.querySelector('g.legendpoints path.scatterpts') as SVGPathElement | null
     const barEl = tr.querySelector('g.legendpoints path.legendundefined') as SVGPathElement | null
+    const sampleEl = tr.querySelector('g.legendpoints g.pointtext text') as SVGTextElement | null
     const hit = tr.querySelector('rect.legendtoggle')
     const fillEl = tr.querySelector('g.legendfill path') as SVGPathElement | null
     let fill: LegendItemC['fill'] = null
@@ -869,7 +915,8 @@ export function legendFromPlotly(gd: any): LegendC | null {
     let marker: LegendItemC['marker'] = null
     if (pt) {
       const [mx, my] = translateOf(pt)
-      marker = { x: ox + mx, y: oy + my, r: parseFloat(/^M([\d.]+),0A/.exec(pt.getAttribute('d')!)![1]), color: fillOf(pt), opacity: opacityOf(pt) }
+      const lw = px(pt.style.strokeWidth)
+      marker = { x: ox + mx, y: oy + my, r: parseFloat(/^M([\d.]+),0A/.exec(pt.getAttribute('d')!)![1]), color: fillOf(pt), opacity: opacityOf(pt), lineColor: lw ? fillOf(pt, 'stroke') : null, lineWidth: lw }
     }
     let bar: LegendItemC['bar'] = null
     if (barEl) {
@@ -892,6 +939,7 @@ export function legendFromPlotly(gd: any): LegendC | null {
       line,
       marker,
       bar,
+      sample: sampleEl && pointTextFromPlotly(sampleEl, [ox, oy]),
       hit: { x: ox + attr(hit, 'x'), y: oy + attr(hit, 'y'), width: attr(hit, 'width'), height: attr(hit, 'height') },
     }
   })

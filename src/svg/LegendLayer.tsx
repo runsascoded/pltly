@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 import type { LegendItemScene, LegendScene } from './legend'
 import { BarSwatch } from './PatternFill'
-import { TextLines } from './TextLines'
+import { TextAt, TextLines } from './TextLines'
 
 const { max, min } = Math
 
@@ -23,8 +23,21 @@ export interface LegendRenderOpts {
   fontWeight?: (trace: number) => string | number | undefined
 }
 
+/** A legend item's symbol, drawn as plotly layers it: fill, line, bar, marker, "Aa" (also in the unified hover box). */
+export function SymbolShapes({ symbol: { fill, line, marker, bar, sample } }: { symbol: Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'> }) {
+  return (
+    <>
+      {fill && <rect className="pltly-fill-swatch" x={fill.x} y={fill.y} width={fill.width} height={fill.height} fill={fill.color} />}
+      {line && <line x1={line.x1} y1={line.y} x2={line.x2} y2={line.y} stroke={line.color} strokeWidth={line.width} strokeDasharray={line.dasharray || undefined} />}
+      {bar && <BarSwatch bar={bar} />}
+      {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} opacity={marker.opacity === 1 ? undefined : marker.opacity} stroke={marker.lineWidth ? marker.lineColor : undefined} strokeWidth={marker.lineWidth || undefined} />}
+      {sample && <TextAt t={sample} className="pltly-text-sample" />}
+    </>
+  )
+}
+
 function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendScene['font'], opts?: LegendRenderOpts }) {
-  const { fill, line, marker, bar, text, hit } = item
+  const { text, hit } = item
   const h = opts?.handlers
   const weight = opts?.fontWeight?.(item.trace)
   return (
@@ -38,10 +51,7 @@ function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendS
       onDoubleClick={h?.onDoubleClick && (() => h.onDoubleClick!(item.trace))}
     >
       <g className="pltly-legend-symbol" opacity={item.symbolOpacity === 1 ? undefined : item.symbolOpacity}>
-        {fill && <rect className="pltly-fill-swatch" x={fill.x} y={fill.y} width={fill.width} height={fill.height} fill={fill.color} />}
-        {line && <line x1={line.x1} y1={line.y} x2={line.x2} y2={line.y} stroke={line.color} strokeWidth={line.width} strokeDasharray={line.dasharray || undefined} />}
-        {bar && <BarSwatch bar={bar} />}
-        {marker && <circle cx={marker.x} cy={marker.y} r={marker.r} fill={marker.color} opacity={marker.opacity === 1 ? undefined : marker.opacity} />}
+        <SymbolShapes symbol={item} />
       </g>
       <text x={text.x} y={text.y} textAnchor="start" fontSize={font.size} fill={font.color} fontFamily={font.family} fontWeight={weight} style={{ whiteSpace: 'pre' }}>
         <TextLines lines={text.lines} x={text.x} y={text.y} />

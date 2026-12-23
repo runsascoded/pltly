@@ -908,6 +908,83 @@ function markStyleConfigs(): SvgConfig[] {
 
 /** `seriesTraces` + `legendBelow` figures, and the layout attributes they need: `uniformtext`, rotated annotations. */
 /** Scatter `fill`: each mode, linking (`tonext*` to the trace before it), autorange, legend swatches. */
+function scatterTextConfigs(): SvgConfig[] {
+  const hours = range(24, h => `${h}`)
+  const wave = (phase: number, amp: number, base: number) => range(24, h => Math.round(base + amp * Math.sin((h + phase) / 24 * 2 * Math.PI) + amp / 3 * Math.sin((h + phase) / 6 * 2 * Math.PI)))
+  // peak and trough labels only (path's HourlyPlot `marks`)
+  const marked = (y: number[]) => {
+    const [hi, lo] = [y.indexOf(Math.max(...y)), y.indexOf(Math.min(...y))]
+    return y.map((v, i) => i === hi || i === lo ? `${(v / 1000).toFixed(1)}k` : '')
+  }
+  const stations = ['WTC', '33rd', 'JSQ', 'Hoboken', 'Newark', 'Grove', 'Exchange']
+  const entries = [41200, 30100, 27800, 25200, 22900, 9800, 8700]
+  const exits = [38800, 32300, 26900, 26600, 21800, 10400, 8100]
+  const ratios = exits.map((x, i) => x / entries[i] - 1)
+  const positions = ['top left', 'top center', 'top right', 'middle left', 'middle center', 'middle right', 'bottom left', 'bottom center', 'bottom right'] as const
+  return [
+    {
+      name: 'scatter labels: peaks and troughs on lines (path Hourly)',
+      note: "`lines+text`, `texttemplate: '%{text}'`, `top center`, size 10, `cliponaxis: false`: labels at the max / min of each line, the top one past the plot area",
+      data: [
+        { name: 'Weekday', y: wave(0, 9000, 14000) },
+        { name: 'Saturday', y: wave(3, 5000, 8000) },
+        { name: 'Sunday', y: wave(5, 4000, 6500) },
+      ].map(({ name, y }) => ({
+        type: 'scatter' as const, mode: 'lines+text' as const, name, x: hours, y, text: marked(y),
+        textposition: 'top center' as const, texttemplate: '%{text}', cliponaxis: false, textfont: { size: 10 },
+      })),
+      layout: base({ showlegend: true, yaxis: { range: [0, 22000] }, xaxis: { type: 'category' } }),
+    },
+    {
+      name: 'scatter labels: ratio line over bars, outlined markers (path EntriesVsExits)',
+      note: '`lines+markers+text` on `y2`, `marker.line` black 1px, `%` labels above the markers in the line color; overlay bars; tilted category ticks',
+      data: [
+        { type: 'bar', name: 'Entries', x: stations, y: entries, marker: { color: '#4c78a8' } },
+        { type: 'bar', name: 'Exits', x: stations, y: exits, marker: { color: '#f58518' }, opacity: 0.6 },
+        {
+          type: 'scatter', name: 'Exits / entries − 1', x: stations, y: ratios, yaxis: 'y2', mode: 'lines+markers+text',
+          line: { color: '#e4c000', width: 2 }, marker: { color: '#e4c000', size: 8, line: { color: '#000', width: 1 } },
+          text: ratios.map(r => `${r >= 0 ? '+' : ''}${(r * 100).toFixed(0)}%`), textposition: 'top center', textfont: { color: '#e4c000', size: 11 },
+        },
+      ],
+      layout: base({ showlegend: true, barmode: 'overlay', xaxis: { tickangle: -30 }, yaxis2: { overlaying: 'y', side: 'right', tickformat: '.0%', zeroline: false } }),
+    },
+    {
+      name: 'scatter labels: every position, around markers and alone',
+      note: 'nine `textposition`s per point (an array), with 12px markers and without; multi-line labels; per-point `textfont`',
+      data: [
+        {
+          type: 'scatter', mode: 'markers+text', name: 'markers', x: range(9, i => i), y: range(9, () => 2), marker: { size: 12 },
+          text: positions.map(p => p.replace(' ', '<br>')), textposition: [...positions], textfont: { size: range(9, i => 9 + i), color: range(9, i => i % 2 ? '#d62728' : '#2ca02c') },
+        },
+        { type: 'scatter', mode: 'text', name: 'alone', x: range(9, i => i), y: range(9, () => 0.8), text: positions.map(p => p.split(' ')[0]), textposition: [...positions] },
+      ],
+      layout: base({ showlegend: true, yaxis: { range: [0, 3] }, xaxis: { range: [-1, 9] } }),
+    },
+    {
+      name: 'scatter labels: out of range, `cliponaxis: false`',
+      note: "fixed ranges: the first trace's labels and markers past the axes are hidden, and the second trace's markers too (same subplot); the `y2` trace's aren't",
+      data: [
+        { type: 'scatter', mode: 'lines+markers+text', name: 'unclipped', x: range(7, i => i - 1), y: [1, 2, 3, 4.5, 3, 2, 1], text: range(7, i => `p${i}`), textposition: 'top center', cliponaxis: false },
+        { type: 'scatter', mode: 'markers', name: 'markers', x: range(7, i => i - 1), y: [0.5, 1, 4.2, 1, 0.5, 3, 4.1], marker: { size: 14 } },
+        { type: 'scatter', mode: 'markers', name: 'y2', x: range(7, i => i - 1), y: [4.2, 3, 2, 1, 2, 3, 4.2], yaxis: 'y2', marker: { size: 14 } },
+      ],
+      layout: base({ showlegend: true, xaxis: { range: [0, 4.5] }, yaxis: { range: [0, 4] }, yaxis2: { overlaying: 'y', side: 'right', range: [0, 4] } }),
+    },
+    {
+      name: 'scatter labels: legend samples, outlines, dates',
+      note: 'text-only traces get an "Aa" in their first position and font; outlines: from a differing line color, #444 by default, capped at 5px in the legend; `texttemplate` with `%{x}` / `%{y:.0%}` on a date axis',
+      data: [
+        { type: 'scatter', mode: 'text', name: 'top', x: months('2024-01', 6), y: [0.2, 0.4, 0.3, 0.5, 0.6, 0.4], texttemplate: '%{x}<br>%{y:.0%}', textposition: 'top center', textfont: { color: '#9467bd', family: 'Georgia, serif' } },
+        { type: 'scatter', mode: 'text', name: 'bottom right', x: months('2024-01', 6), y: [0.1, 0.15, 0.1, 0.2, 0.25, 0.2], text: range(6, i => `b${i}`), textposition: ['bottom right', 'top left'] },
+        { type: 'scatter', mode: 'lines+markers', name: 'line-colored outline', x: months('2024-01', 6), y: [0.7, 0.75, 0.8, 0.7, 0.85, 0.9], line: { color: '#2ca02c' }, marker: { color: '#ffffff', size: 10, line: { width: 2 } } },
+        { type: 'scatter', mode: 'markers', name: 'thick outline', x: months('2024-01', 6), y: [0.55, 0.6, 0.65, 0.6, 0.7, 0.75], marker: { color: 'rgba(0, 0, 0, 0)', size: 14, line: { width: 8 } } },
+      ],
+      layout: base({ showlegend: true, xaxis: { type: 'date' }, yaxis: { range: [0, 1], tickformat: '.0%' } }),
+    },
+  ]
+}
+
 function fillConfigs(): SvgConfig[] {
   const years = range(14, i => 2008 + i)
   const deaths = [590, 584, 556, 627, 589, 542, 556, 562, 604, 624, 563, 558, 586, 697]
@@ -1577,6 +1654,8 @@ export const CONFIGS: SvgConfig[] = [
   ...barTextConfigs(),
   // --- scatter fills -------------------------------------------------------
   ...fillConfigs(),
+  // --- scatter labels, marker outlines ----------------------------------------
+  ...scatterTextConfigs(),
 
   // --- seriesTraces, legendBelow, uniformtext, rotated annotations -----------
   ...plotKitConfigs(),
