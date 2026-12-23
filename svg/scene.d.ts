@@ -173,11 +173,13 @@ export interface ScatterMark {
         dasharray: string;
     } & Stroke | null;
     /** `line`: the outline (`width` 0: none). */
+    /** `r`: the markers' radius; a bubble trace's points each have their own. */
     markers: {
         points: {
             i: number;
             x: number;
             y: number;
+            r?: number;
         }[];
         r: number;
         symbol: MarkerSymbol;

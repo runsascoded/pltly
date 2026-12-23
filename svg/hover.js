@@ -98,7 +98,7 @@ function scatterHover(t, xa, ya, xval, yval, mode, pd) {
     const n = t.x.length;
     // plotly: scatter/hover.ts — dx/dy with a "kink" so the marker interior always wins
     // a point a stack added has no marker (plotly's inserted `di` has no `mrc`)
-    const mrc = (i) => t.stack && t.stack.i[i] === null ? 0 : t.mrc;
+    const mrc = (i) => t.stack && t.stack.i[i] === null ? 0 : typeof t.mrc === 'number' ? t.mrc : t.mrc[i] ?? 0;
     const kinked = (raw, i) => {
         const rad1 = max(3, mrc(i));
         const kink = 1 - 1 / rad1;
@@ -108,7 +108,8 @@ function scatterHover(t, xa, ya, xval, yval, mode, pd) {
     const dx = (i) => kinked(dxRaw(i), i);
     const dy = (i) => kinked(abs(l2p(ya, t.y[i]) - ypx), i);
     const minRad = t.hasMarkers ? 3 : 0.5;
-    const radC = max(minRad, t.mrc);
+    // (the sorted search's reach: the largest radius)
+    const radC = max(minRad, typeof t.mrc === 'number' ? t.mrc : t.mrc.reduce((a, b) => max(a, b), 0));
     const dxy = (i) => {
         const rad = max(minRad, mrc(i));
         const ddx = l2p(xa, t.x[i]) - xpx;

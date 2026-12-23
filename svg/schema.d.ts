@@ -79,11 +79,16 @@ export interface ScatterTrace extends TraceBase {
     };
     /** `line`: the markers' outline; `color` defaults to a line color that differs from the marker's, else `#444`,
      *  and `width` to 0. */
-    /** `symbol`: `'circle'` (default), or the line symbols `'line-ns'` / `'line-ew'`, drawn by `line` alone (its width
-     *  defaults to 0, as in plotly). */
+    /** `symbol`: `'circle'` (default), or another of `MARKER_SYMBOLS`; the line symbols (`'line-ns'`, `'line-ew'`) are
+     *  drawn by `line` alone (its width defaults to 0, as in plotly). `size`: the diameter in px (default 6), or one per
+     *  point (a bubble chart), scaled by `sizeref` (default 1) as a diameter (`sizemode: 'diameter'`, the default) or an
+     *  area (`'area'`), at least `sizemin`; a missing or non-positive size draws no marker. */
     marker?: {
         color?: string;
-        size?: number;
+        size?: number | (number | null)[];
+        sizemode?: 'diameter' | 'area';
+        sizeref?: number;
+        sizemin?: number;
         opacity?: number;
         symbol?: MarkerSymbol;
         line?: {
