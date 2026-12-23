@@ -46,7 +46,7 @@ export function resolveAnnotations(annotations, opts) {
     return annotations.flatMap((input, i) => {
         if (input.visible === false)
             return [];
-        const a = { ...ANNOTATION_DEFAULTS, yref: dfltYRef, ...input };
+        const a = { ...ANNOTATION_DEFAULTS, yref: dfltYRef, ...input, textangle: Number(input.textangle ?? ANNOTATION_DEFAULTS.textangle) };
         const font = { ...layoutFont, ...a.font };
         // plotly's default text with a line is a space (a small, blank box)
         const text = input.text ?? (a.showarrow ? ' ' : '');

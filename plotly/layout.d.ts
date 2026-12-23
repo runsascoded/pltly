@@ -3,7 +3,6 @@
  *
  * Reference: ~/c/awair/www/src/components/AwairChart.tsx
  */
-import type { Layout } from 'plotly.js';
 export interface ResponsiveTicksOptions {
     /** Container width */
     width: number;
@@ -45,4 +44,60 @@ export interface CreateLayoutOptions {
 /**
  * Create layout with sensible defaults for aggregated data.
  */
-export declare function createLayout(options?: CreateLayoutOptions): Partial<Layout>;
+export declare function createLayout(options?: CreateLayoutOptions): {
+    yaxis2?: {
+        type: "linear" | "log";
+        title: {
+            text: string;
+        };
+        overlaying: "y";
+        side: "left" | "right";
+        gridcolor: string;
+        linecolor: string;
+        zerolinecolor: string;
+        fixedrange: boolean;
+    } | undefined;
+    title: {
+        text: string;
+    } | undefined;
+    paper_bgcolor: string;
+    plot_bgcolor: string;
+    font: {
+        color: string;
+    };
+    margin: {
+        t: number;
+        r: number;
+        b: number;
+        l: number;
+    };
+    showlegend: boolean;
+    legend: {
+        orientation: "h";
+        y: number;
+    };
+    hovermode: "x unified";
+    dragmode: "pan";
+    xaxis: {
+        type: "linear" | "date";
+        title: {
+            text: string;
+        };
+        gridcolor: string;
+        linecolor: string;
+        zerolinecolor: string;
+        showspikes: boolean;
+        spikemode: "across";
+        spikethickness: number;
+    };
+    yaxis: {
+        type: "linear" | "log";
+        title: {
+            text: string | undefined;
+        };
+        gridcolor: string;
+        linecolor: string;
+        zerolinecolor: string;
+        fixedrange: boolean;
+    };
+};

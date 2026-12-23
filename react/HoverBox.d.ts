@@ -1,9 +1,9 @@
 import React from 'react';
 import type { CSSProperties } from 'react';
-import type { CustomHoverState, HoverGroup } from './useCustomHover.js';
-export interface HoverBoxProps {
-    state: CustomHoverState;
-    children: (groups: HoverGroup[], x: string | number) => React.ReactNode;
+import type { CustomHoverState, HoverGroup, HoverTrace } from './useCustomHover.js';
+export interface HoverBoxProps<T extends object = HoverTrace> {
+    state: CustomHoverState<T>;
+    children: (groups: HoverGroup<T>[], x: string | number) => React.ReactNode;
     /** Offset from hover position. Default: { x: 10, y: 0 } */
     offset?: {
         x: number;
@@ -23,4 +23,4 @@ export interface HoverBoxProps {
  * - `--pltly-hover-border` (default: `#555`)
  * - `--pltly-hover-color` (default: `#eee`)
  */
-export declare function HoverBox({ state, children, offset, className, style }: HoverBoxProps): import("react/jsx-runtime").JSX.Element | null;
+export declare function HoverBox<T extends object = HoverTrace>({ state, children, offset, className, style }: HoverBoxProps<T>): import("react/jsx-runtime").JSX.Element | null;

@@ -1,4 +1,3 @@
-import type { Layout } from 'plotly.js';
 export interface LegendRowsOpts {
     /** Names' px widths in the legend's font; default 5.7px per character (11px Open Sans). */
     measure?: (name: string) => number;
@@ -21,7 +20,19 @@ export interface LegendBelowOpts extends LegendRowsOpts {
  * the legend takes. (plotly places legends by fractions of the plot's height, so a fixed `y` drifts away
  * from the tick labels as the plot grows.)
  */
+/** `legendBelow`'s legend: a `layout.legend` either backend takes. */
+export interface LegendBelowLegend {
+    orientation: 'h';
+    traceorder: 'normal';
+    x: number;
+    xanchor: 'center';
+    y: number;
+    yanchor: 'top';
+    font: {
+        size: number;
+    };
+}
 export declare function legendBelow({ names, plotWidth, plotHeight, below, measure }: LegendBelowOpts): {
-    legend: Partial<Layout['legend']>;
+    legend: LegendBelowLegend;
     marginB: number;
 };

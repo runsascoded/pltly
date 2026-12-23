@@ -316,8 +316,9 @@ export interface AnnotationLayout {
     /** Gap in pixels between the line and `(x, y)`. */
     standoff?: number;
     align?: 'left' | 'center' | 'right';
-    /** Degrees the text box turns, clockwise, about its center. */
-    textangle?: number;
+    /** Degrees the text box turns, clockwise, about its center. A numeric string too, as plotly takes it (and
+     *  `@types/plotly.js` types it). */
+    textangle?: number | `${number}`;
     font?: {
         size?: number;
         color?: string;

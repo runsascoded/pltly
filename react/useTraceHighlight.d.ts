@@ -1,5 +1,4 @@
 import React from 'react';
-import type { Data } from 'plotly.js';
 export interface TraceHighlightHandlers {
     onPointerEnter: (e: React.PointerEvent) => void;
     onPointerLeave: (e: React.PointerEvent) => void;
@@ -16,8 +15,8 @@ export interface UseTraceHighlightReturn {
     toggleSolo: (name: string) => void;
     /** Reset solo state */
     resetSolo: () => void;
-    /** Apply fade to non-active traces. Pass your Plotly `data` array, get back styled copy. */
-    fadeTraces: (data: Data[]) => Data[];
+    /** Apply fade to non-active traces. Pass your plot's `data` (either backend's), get back styled copy. */
+    fadeTraces: <T extends object>(data: readonly T[]) => T[];
     /** Currently pinned trace (null = no pin) */
     pinnedTrace: string | null;
     /** Whether any trace is pinned */

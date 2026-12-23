@@ -21,7 +21,7 @@ function withRanges(layout, ranges) {
 }
 /** The layout to draw (`layout`, with any pan's ranges), and whether a drag is under way. `sceneRef` holds the
  *  last scene drawn: drags start from its ranges and plot area. */
-export function usePan(ref, layout, sceneRef, onRelayout) {
+export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+autosize') {
     const axes = panAxes(layout).join();
     const key = JSON.stringify([layout.uirevision, ...Object.values(AXIS_KEYS).map(k => [layout[k]?.range, layout[k]?.uirevision])]);
     const [kept, setKept] = useState(null);
@@ -97,12 +97,13 @@ export function usePan(ref, layout, sceneRef, onRelayout) {
             document.addEventListener('pointerup', onEnd);
             document.addEventListener('pointercancel', onEnd);
         };
-        // plotly's default `doubleClick: 'reset+autosize'`: after a pan, back to the layout's ranges; else autorange
+        // plotly's `doubleClick` (default `'reset+autosize'`: after a pan, back to the layout's ranges; else autorange)
         const onDoubleClick = (e) => {
-            if (!inPlot(e))
+            if (!doubleClick || !inPlot(e))
                 return;
             const { key, layout, onRelayout } = live.current;
-            const reset = keptRef.current?.key === key && ids.some(id => keptRef.current.ranges[id] !== undefined && keptRef.current.ranges[id] !== 'auto');
+            const panned = keptRef.current?.key === key && ids.some(id => keptRef.current.ranges[id] !== undefined && keptRef.current.ranges[id] !== 'auto');
+            const reset = doubleClick === 'reset' || (doubleClick === 'reset+autosize' && panned);
             const update = {};
             const autoranged = {};
             for (const id of ids) {
@@ -136,6 +137,6 @@ export function usePan(ref, layout, sceneRef, onRelayout) {
             el.removeEventListener('pointerdown', onPointerDown);
             el.removeEventListener('dblclick', onDoubleClick);
         };
-    }, [ref, sceneRef, axes]);
+    }, [ref, sceneRef, axes, doubleClick]);
     return { layout: view, dragging: dragged !== null };
 }

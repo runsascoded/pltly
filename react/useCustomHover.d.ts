@@ -1,6 +1,10 @@
-import type { Data } from 'plotly.js';
 import type { CustomHoverHandlers } from './plot-props.js';
-export interface HoverPoint {
+/** What `useCustomHover` reads of a trace, by default: either backend's traces have these. */
+export interface HoverTrace {
+    name?: string;
+    legendgroup?: string;
+}
+export interface HoverPoint<T extends object = HoverTrace> {
     /** Trace index in the data array */
     traceIndex: number;
     /** Point index within the trace */
@@ -14,19 +18,19 @@ export interface HoverPoint {
     /** customdata value at this point, if any */
     customdata: unknown;
     /** The full trace object from data[] */
-    trace: Data;
+    trace: T;
 }
-export interface HoverGroup {
+export interface HoverGroup<T extends object = HoverTrace> {
     /** The dedup key for this group */
     key: string;
     /** The representative point chosen for this group */
-    point: HoverPoint;
+    point: HoverPoint<T>;
     /** All points in this group (for advanced rendering) */
-    allPoints: HoverPoint[];
+    allPoints: HoverPoint<T>[];
 }
-export interface CustomHoverState {
+export interface CustomHoverState<T extends object = HoverTrace> {
     /** Currently hovered groups (deduplicated), sorted by trace order */
-    groups: HoverGroup[];
+    groups: HoverGroup<T>[];
     /** The x value being hovered */
     x: string | number | null;
     /** Pixel position for tooltip placement */
@@ -37,13 +41,13 @@ export interface CustomHoverState {
     /** Whether hover is active */
     isActive: boolean;
 }
-export interface UseCustomHoverOptions {
-    /** Plotly data array (needed to resolve trace metadata) */
-    data: Data[];
+export interface UseCustomHoverOptions<T extends object = HoverTrace> {
+    /** The plot's `data` (to resolve trace metadata), either backend's */
+    data: readonly T[];
     /** Function to extract the dedup key from a trace. Default: trace.legendgroup ?? trace.name */
-    groupKey?: (trace: Data, traceIndex: number) => string;
+    groupKey?: (trace: T, traceIndex: number) => string;
     /** Within a group, which point to pick as representative. Default: first non-null y */
-    pickRepresentative?: (points: HoverPoint[]) => HoverPoint;
+    pickRepresentative?: (points: HoverPoint<T>[]) => HoverPoint<T>;
     /** Debounce ms for unhover. Default: 50 */
     unhoverDelay?: number;
     /** Touch interaction mode. Default: 'tap-toggle'.
@@ -54,7 +58,7 @@ export interface UseCustomHoverOptions {
      *  When set, tapping two points that round to the same value will toggle off. */
     normalizeX?: (x: string | number) => string | number;
 }
-export interface UseCustomHoverReturn extends CustomHoverState, CustomHoverHandlers {
+export interface UseCustomHoverReturn<T extends object = HoverTrace> extends CustomHoverState<T>, CustomHoverHandlers {
 }
 /**
  * Custom hover hook that groups and deduplicates Plotly hover events.
@@ -63,4 +67,4 @@ export interface UseCustomHoverReturn extends CustomHoverState, CustomHoverHandl
  * Returns hover state + event handlers. Wire the handlers to Plotly events
  * either manually or via `<Plot customHover={...}>`.
  */
-export declare function useCustomHover(options: UseCustomHoverOptions): UseCustomHoverReturn;
+export declare function useCustomHover<T extends object = HoverTrace>(options: UseCustomHoverOptions<T>): UseCustomHoverReturn<T>;

@@ -82,7 +82,7 @@ export function seriesTraces(x, series, { mode, value, pctOf = 'total', unit = '
                 : `%{customdata[0]:,.0f}${unit} (%{customdata[1]:.1%}${pctText})<extra>${name}</extra>`,
         };
         const text = { texttemplate: '%{text}', textfont: { size: LABEL_FONT } };
-        return (mode === 'lines'
+        return mode === 'lines'
             // lines bridge a missing value instead of breaking
             ? { ...common, type: 'scatter', mode: 'lines+markers', connectgaps: true, line: { color, width: 2 }, marker: { color, size: 5 } }
             : {
@@ -102,14 +102,13 @@ export function seriesTraces(x, series, { mode, value, pctOf = 'total', unit = '
                             constraintext: 'none',
                         }
                         : { textposition: 'none' },
-            });
+            };
     });
     const annotations = out && !grouped
         ? x.flatMap((xi, i) => out.shown[0][i]
             ? [{
                     x: xi, y: totals[i], text: fmt(totals[i]), showarrow: false, yanchor: 'bottom', yshift: LABEL_PAD_PX,
-                    // (a number in plotly, a string in its types)
-                    textangle: out.angle, font: { size: LABEL_FONT },
+                    textangle: `${out.angle}`, font: { size: LABEL_FONT },
                 }]
             : [])
         : undefined;

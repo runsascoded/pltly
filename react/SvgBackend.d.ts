@@ -1,10 +1,14 @@
 import type { PlotBaseProps } from './plot-props.js';
+import type { DoubleClick } from '../svg/pan.js';
 import { type SvgPlotProps } from '../svg/SvgPlot.js';
 import { type Layout as SvgLayout, type Trace as SvgTrace } from '../svg/schema.js';
 /** `<Plot>` props with no SVG-backend implementation yet (any value throws). */
 export declare const SVG_UNSUPPORTED_PROPS: readonly ["highlight", "brush", "onBrushChange", "onDoubleClick", "onLegendClick", "onLegendDoubleClick", "onInitialized", "onUpdate", "onAfterPlot"];
-/** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive, no zoom). */
+/** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive, no zoom), and
+ *  `doubleClick`. */
 export interface SvgConfig {
+    /** On the plot area, with `layout.dragmode: 'pan'`: see `DoubleClick`. */
+    doubleClick?: DoubleClick;
     displayModeBar?: boolean | 'hover';
     displaylogo?: boolean;
     responsive?: boolean;

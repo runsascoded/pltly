@@ -19,12 +19,6 @@ export function legendRows(names, width, { measure = n => n.length * LEGEND_CHAR
     const perRow = max(1, floor((width + ITEM_GAP_PX) / (max(...widths) + ITEM_GAP_PX)));
     return ceil(names.length / perRow);
 }
-/**
- * A centered horizontal legend a fixed `below` px under the plot area, and the bottom margin that holds it.
- * With `layout.height = margin.t + plotHeight + marginB`, the plot area keeps its height however many rows
- * the legend takes. (plotly places legends by fractions of the plot's height, so a fixed `y` drifts away
- * from the tick labels as the plot grows.)
- */
 export function legendBelow({ names, plotWidth, plotHeight, below = 26, measure }) {
     const rows = legendRows(names, plotWidth, { measure });
     return {

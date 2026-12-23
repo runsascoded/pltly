@@ -1,3 +1,4 @@
+import { type LegendClickEvent } from '../react/useSoloTrace.js';
 export interface UseActiveTraceOptions {
     /** Controlled solo/pin (see `PlotProps.soloTrace`). */
     soloTrace?: string | null;
@@ -13,12 +14,13 @@ export interface UseActiveTraceOptions {
  * un-pin hover suppression), falling back to `externalActiveTrace`; reports local changes via
  * `onActiveTraceChange` / `onHoverTraceChange`.
  */
-export declare function useActiveTrace(traceNames: string[], hoverTrace: string | null, opts: UseActiveTraceOptions): {
+export interface UseActiveTraceReturn {
     activeTrace: string | null;
     localActiveTrace: string | null;
     soloTrace: string | null;
     previewTrace: string | null;
-    onLegendClick: (data: import("../index.js").LegendClickEvent) => boolean;
+    onLegendClick: (data: LegendClickEvent) => boolean;
     onLegendDoubleClick: () => boolean;
     resetSolo: () => void;
-};
+}
+export declare function useActiveTrace(traceNames: string[], hoverTrace: string | null, opts: UseActiveTraceOptions): UseActiveTraceReturn;

@@ -6,12 +6,13 @@
  * for an axis the layout doesn't give one); else autorange (`'xaxis.autorange': true`).
  */
 import { type RefObject } from 'react';
+import { type DoubleClick } from './pan.js';
 import type { Layout } from './schema.js';
 import { type Scene } from './scene.js';
 export type RelayoutUpdate = Record<string, unknown>;
 /** The layout to draw (`layout`, with any pan's ranges), and whether a drag is under way. `sceneRef` holds the
  *  last scene drawn: drags start from its ranges and plot area. */
-export declare function usePan(ref: RefObject<HTMLDivElement | null>, layout: Layout, sceneRef: RefObject<Scene | null>, onRelayout?: (update: RelayoutUpdate) => void): {
+export declare function usePan(ref: RefObject<HTMLDivElement | null>, layout: Layout, sceneRef: RefObject<Scene | null>, onRelayout?: (update: RelayoutUpdate) => void, doubleClick?: DoubleClick): {
     layout: Layout;
     dragging: boolean;
 };

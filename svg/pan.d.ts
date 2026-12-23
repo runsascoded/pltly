@@ -5,6 +5,10 @@
  */
 import type { AxisId, Layout } from './schema.js';
 import type { AxisType } from './ticks.js';
+/** plotly's `config.doubleClick`, on the plot area: `'reset'` goes back to the layout's ranges (autoranging axes it
+ *  gives none), `'autosize'` autoranges, and `'reset+autosize'` (the default) resets after a pan and autoranges
+ *  otherwise. */
+export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize';
 /** The axes a drag on the plot area pans: those the layout has, without `fixedrange`. */
 export declare function panAxes(layout: Layout): AxisId[];
 /** `range` after a drag of `px` along an axis `length` px long: the data moves with the pointer, so dragging right

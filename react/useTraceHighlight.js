@@ -77,16 +77,14 @@ export function useTraceHighlight(traceNames, opts) {
             }));
         }
         return data.map(trace => {
-            if (trace.name === activeTrace)
+            const { name, line } = trace;
+            if (name === activeTrace)
                 return trace;
             // When pinned and hovering a different trace, show it at 0.7 opacity
-            if (pinnedTrace && trace.name === effectiveHover) {
+            if (pinnedTrace && name === effectiveHover) {
                 return { ...trace, opacity: 0.7 };
             }
-            const line = 'line' in trace ? trace.line : undefined;
-            const color = typeof line === 'object' && line && 'color' in line
-                ? line.color
-                : undefined;
+            const color = typeof line === 'object' && line ? line.color : undefined;
             if (!color || !color.startsWith('#'))
                 return { ...trace, opacity: 0.3 };
             return { ...trace, line: { ...line, color: fadeColor(color) } };

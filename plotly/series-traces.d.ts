@@ -1,4 +1,3 @@
-import type { Annotations, LayoutAxis, PlotData } from 'plotly.js';
 import { type LabelMode, type LabelOption, type PctOf, type PlotMode, type ValueMode } from '../core/plot-modes.js';
 /** One series over a plot's x values; `null` where it has no value. */
 export interface PlotSeries {
@@ -22,18 +21,75 @@ export interface SeriesTracesOpts {
     /** The layout's `bargap`, if it sets one (plotly's default: 0.2). */
     bargap?: number;
 }
+interface SeriesTraceBase {
+    name: string;
+    x: (number | string)[];
+    y: (number | null)[];
+    /** `[value, fraction]` per point, for `hovertemplate`. */
+    customdata: (number | null)[][];
+    hovertemplate: string;
+}
+export interface SeriesLineTrace extends SeriesTraceBase {
+    type: 'scatter';
+    mode: 'lines+markers';
+    connectgaps: true;
+    line: {
+        color: string;
+        width: number;
+    };
+    marker: {
+        color: string;
+        size: number;
+    };
+}
+export interface SeriesBarTrace extends SeriesTraceBase {
+    type: 'bar';
+    marker: {
+        color: string;
+    };
+    text?: string[];
+    texttemplate?: string;
+    textfont?: {
+        size: number;
+    };
+    textposition: 'inside' | 'outside' | 'none';
+    insidetextanchor?: 'middle';
+    textangle?: number;
+    cliponaxis?: false;
+    constraintext?: 'none';
+}
+/** A trace `seriesTraces` builds; either backend draws it. */
+export type SeriesTrace = SeriesLineTrace | SeriesBarTrace;
+/** A stack's total, above it. */
+export interface SeriesTotal {
+    x: number | string;
+    y: number;
+    text: string;
+    showarrow: false;
+    yanchor: 'bottom';
+    yshift: number;
+    /** A numeric string, which plotly reads as a number (and `@types/plotly.js` types as a string). */
+    textangle: `${number}`;
+    font: {
+        size: number;
+    };
+}
 export interface SeriesTraces {
-    traces: Partial<PlotData>[];
+    traces: SeriesTrace[];
     barmode: 'stack' | 'group';
     /** Tick format, and range where labels need room. */
-    yaxis: Partial<LayoutAxis>;
+    yaxis: {
+        tickformat: string;
+        rangemode: 'tozero';
+        range?: [number, number];
+    };
     /** `layout.uniformtext` (missing from `@types/plotly.js`), for labels inside bars. */
     uniformtext?: {
         mode: 'hide';
         minsize: number;
     };
     /** Stacks' totals. */
-    annotations?: Partial<Annotations>[];
+    annotations?: SeriesTotal[];
     /** The labels drawn: those asked for, or where none of those fit, the plot's next option that does (see
      *  `labelModes`). `'off'` for lines. */
     labels: LabelMode;
@@ -51,3 +107,4 @@ export declare function seriesFractions(series: readonly PlotSeries[], pctOf: Pc
  * toggle's buttons.
  */
 export declare function seriesTraces(x: (number | string)[], series: readonly PlotSeries[], { mode, value, pctOf, unit, labels: requested, plotWidth, plotHeight, bargap, }: SeriesTracesOpts): SeriesTraces;
+export {};

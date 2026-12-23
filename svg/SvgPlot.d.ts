@@ -20,6 +20,7 @@ import { type StyleFn } from '../interaction/fade.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
 import { type HoverEvent } from './HoverLayer.js';
 import { type LegendRenderOpts } from './LegendLayer.js';
+import type { DoubleClick } from './pan.js';
 import { type RelayoutUpdate } from './usePan.js';
 /** Legend interaction props, with `<Plot>`'s semantics (see `PlotProps`). */
 export interface SvgInteractionProps {
@@ -87,8 +88,10 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
      *  a pan, `{ 'xaxis.range': <the layout's> }` (`'xaxis.autorange': true` where it has none); else
      *  `{ 'xaxis.autorange': true }`. */
     onRelayout?: (update: RelayoutUpdate) => void;
+    /** plotly's `config.doubleClick` (default `'reset+autosize'`); `false` leaves double-clicks alone. */
+    doubleClick?: DoubleClick;
 }
-export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, unifiedHoverY, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, linkedTraces, onRelayout, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, unifiedHoverY, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, linkedTraces, onRelayout, doubleClick, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render

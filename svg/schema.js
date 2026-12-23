@@ -18,6 +18,8 @@ const isNumOrNumArray = (v) => isNumber(v) || (Array.isArray(v) && v.every(x => 
 const isStringOrStringArray = (v) => isString(v) || (Array.isArray(v) && v.every(isString));
 const isFont = { size: isNonNegNumber, color: isString, family: isString };
 const isAngle = (v) => isNumber(v);
+/** plotly's `angle` coercion: a number, or a string that reads as one. */
+const isAngleInput = (v) => isAngle(v) || (isString(v) && v.trim() !== '' && isFinite(+v));
 const HOVERINFO_FLAGS = ['x', 'y', 'z', 'text', 'name'];
 const isHoverinfo = (v) => isString(v) && (['all', 'none', 'skip'].includes(v) || v.split('+').every(f => HOVERINFO_FLAGS.includes(f)));
 /** Pseudo-HTML that renders: line breaks and bold, and in hovertemplates `<extra>` (the secondary label). */
@@ -225,7 +227,7 @@ const ANNOTATION_SPEC = {
     arrowsize: isNonNegNumber,
     standoff: isNonNegNumber,
     align: ['left', 'center', 'right'],
-    textangle: isAngle,
+    textangle: isAngleInput,
     font: isFont,
     bgcolor: isString,
     bordercolor: isString,
