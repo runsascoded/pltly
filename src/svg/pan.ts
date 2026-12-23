@@ -11,6 +11,30 @@ import type { AxisType } from './ticks'
  *  otherwise. */
 export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize'
 
+export const AXIS_KEYS = { x: 'xaxis', y: 'yaxis', y2: 'yaxis2' } as const
+
+/**
+ * Per axis, what a pan of it is kept under (plotly `applyUIRevisions`, scoped per axis): its `uirevision` (default
+ * the layout's) and its `range` / `autorange` input. Unlike plotly, pans are kept without any `uirevision` too.
+ */
+export function panKeys(layout: Layout): Record<AxisId, string> {
+  const key = (id: AxisId) => {
+    const ax = layout[AXIS_KEYS[id]]
+    return JSON.stringify([ax?.uirevision ?? layout.uirevision, ax?.range, ax?.autorange])
+  }
+  return { x: key('x'), y: key('y'), y2: key('y2') }
+}
+
+/** The kept ranges whose axes' keys haven't changed (null if none). */
+export function keptRanges<R>(
+  kept: { keys: Record<AxisId, string>, ranges: Partial<Record<AxisId, R>> } | null,
+  keys: Record<AxisId, string>,
+): Partial<Record<AxisId, R>> | null {
+  if (!kept) return null
+  const out = Object.fromEntries((Object.entries(kept.ranges) as [AxisId, R][]).filter(([id]) => kept.keys[id] === keys[id]))
+  return Object.keys(out).length ? out : null
+}
+
 /** The axes a drag on the plot area pans: those the layout has, without `fixedrange`. */
 export function panAxes(layout: Layout): AxisId[] {
   if (layout.dragmode !== 'pan') return []

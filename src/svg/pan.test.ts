@@ -1,7 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { ms2DateTime, panAxes, panRange, relayoutUpdate } from './pan'
+import type { AxisId, Layout } from './schema'
+import { keptRanges, ms2DateTime, panAxes, panKeys, panRange, relayoutUpdate } from './pan'
 
 const ms = (s: string) => Date.parse(`${s}Z`)
+
+describe('panKeys / keptRanges (plotly `applyUIRevisions`, per axis)', () => {
+  const panned: Partial<Record<AxisId, [number, number]>> = { x: [2, 8], y: [1, 4] }
+  /** The axes whose pan, made under `before`, still shows under `after`. */
+  const kept = (before: Layout, after: Layout) => Object.keys(keptRanges({ keys: panKeys(before), ranges: panned }, panKeys(after)) ?? {})
+  const base: Layout = { uirevision: 'static', xaxis: {}, yaxis: { uirevision: 1 } }
+  it("an axis keeps its pan until its own `uirevision` (default: the layout's) or its `range` / `autorange` changes", () => {
+    expect([
+      kept(base, { ...base }),
+      kept(base, { ...base, yaxis: { uirevision: 2 } }),
+      kept(base, { ...base, yaxis: { uirevision: 1, range: [0, 100] } }),
+      kept(base, { ...base, uirevision: 'other' }),
+      kept(base, { ...base, xaxis: { autorange: true } }),
+      kept({ xaxis: { uirevision: 'x' } }, { uirevision: 'new', xaxis: { uirevision: 'x' } }),
+      kept({}, { yaxis2: { overlaying: 'y' } }),
+    ]).toEqual([['x', 'y'], ['x'], ['x'], ['y'], ['y'], ['x'], ['x', 'y']])
+  })
+})
 
 describe('panRange', () => {
   it('x: dragging right shows earlier values; y: dragging down shows higher ones', () => {

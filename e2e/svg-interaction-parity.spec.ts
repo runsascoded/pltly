@@ -347,6 +347,21 @@ test.describe("`dragmode: 'pan'`", () => {
       expect(reset.state.x.range).toEqual(before.state.x.range)
     })
 
+    test(`a later change to y's \`uirevision\` and range keeps the x pan (${backend})`, async ({ page }) => {
+      const id = 'pan-uirevision'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      const [w] = await plotSize(page, id, backend)
+      await dragPlot(page, id, backend, [-100, 0])
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(1)
+      const [e0, e1] = panned(before.state.x.range, 100, w, 1)
+      await page.locator('button.next').click()
+      const after = await settle(page, id, backend, 'next', MIN_MS)
+      expect(after.state.y.range).toEqual([-5, 30])
+      expect(after.state.x.range[0]).toBeCloseTo(e0, 2)
+      expect(after.state.x.range[1]).toBeCloseTo(e1, 2)
+    })
+
     test(`a date axis's range comes as date strings; y pans too (${backend})`, async ({ page }) => {
       const id = 'pan-date'
       await open(page, id, backend)

@@ -151,6 +151,8 @@ window.interactState = (id, backend) => {
 
 function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
   const key = `${fx.id}:${backend}`
+  const [n, setN] = useState(0)
+  const props = useMemo(() => fx.next && n ? fx.next(fx.props, n) : fx.props, [fx, n])
   const [log, setLog] = useState<(string | null)[]>([])
   const onActiveTraceChange = useCallback((name: string | null) => {
     ;(window.interactLogs[key] ??= []).push(name)
@@ -175,8 +177,9 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     <div className="panel">
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
-        <Plot {...fx.props} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} {...annotationHandlers} />
+        <Plot {...props} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} {...annotationHandlers} />
       </div>
+      {fx.next && <button className="next" onClick={() => setN(n => n + 1)}>next ({n})</button>}
       {onRelayout && <div className="log">onRelayout: {relayoutLog.join(' → ')}</div>}
       {annotationHandlers && <div className="log">annotations: {annotationLog.join(' → ')}</div>}
       <div className="log">onActiveTraceChange: {log.map(v => v ?? 'null').join(' → ')}</div>

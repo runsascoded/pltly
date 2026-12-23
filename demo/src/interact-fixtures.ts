@@ -11,6 +11,8 @@ export interface InteractFixture {
   props: Omit<PlotProps, 'backend' | 'onActiveTraceChange'>
   /** Container width (default 600). */
   width?: number
+  /** The props after the panel's "next" button is pressed `n` times (an app changing them after mount). */
+  next?: (props: InteractFixture['props'], n: number) => InteractFixture['props']
 }
 
 /** plotly's legend treats a second click within `doubleClickDelay` (default 300ms) as a double-click;
@@ -96,6 +98,13 @@ const FIXTURE_LIST: InteractFixture[] = [
     title: "`dragmode: 'pan'`, x only",
     note: 'drag the plot area: x pans, y stays (`yaxis.fixedrange`); `onRelayout` gets the new range; double-click resets',
     props: { data: lineData, layout: { ...baseLayout, dragmode: 'pan', yaxis: { fixedrange: true } } },
+  },
+  {
+    id: 'pan-uirevision',
+    title: "`dragmode: 'pan'`, x only, then y's `uirevision` and range change",
+    note: "pan x, then press \"next\": y's `uirevision` and `range` change (ctbk's filter toggles), and the x pan stays, as plotly scopes `uirevision` per axis",
+    props: { data: lineData, layout: { ...baseLayout, dragmode: 'pan', uirevision: 'static', yaxis: { fixedrange: true, uirevision: 0 } } },
+    next: (props, n) => ({ ...props, layout: { ...props.layout, yaxis: { fixedrange: true, uirevision: n, range: [-5, 30] } } }),
   },
   {
     id: 'pan-date',
