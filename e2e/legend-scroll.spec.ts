@@ -54,7 +54,12 @@ for (const backend of ['plotly', 'svg'] as const) {
     // (plotly scrolls a fraction of the wheel's distance; once at the end, the page scrolls)
     for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 400)
     await page.waitForTimeout(100)
-    await page.evaluate(() => window.scrollTo(0, 0))
+    // the wheel's page scroll can still be settling: measure once the page rests at the top
+    await expect.poll(async () => {
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.waitForTimeout(50)
+      return pageY(page)
+    }).toBe(0)
     expect(await reachable(page, backend)).toEqual(ALL.slice(-SHOWN))
     const last = await center(page, backend, '2026')
     await page.mouse.move(...last)
