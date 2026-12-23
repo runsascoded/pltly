@@ -186,7 +186,8 @@ export interface BarTrace extends TraceBase {
     cliponaxis?: boolean;
 }
 export type Trace = ScatterTrace | BarTrace;
-/** The axes a plot can have. `y2` shares the plot area with `y` (`yaxis2: { overlaying: 'y' }`). */
+/** The axes a plot can have. `y2` shares the plot area with `y` (`yaxis2: { overlaying: 'y' }`), or has a panel of its
+ *  own (its `domain`) along the same `x`. */
 export type AxisId = 'x' | 'y' | 'y2';
 export type YAxisId = Exclude<AxisId, 'x'>;
 /** The y axis a trace is on. */
@@ -259,9 +260,10 @@ export interface AxisLayout {
     /** y axes: which side the labels and title go on (default `'left'`). */
     side?: 'left' | 'right' | 'bottom';
     anchor?: 'x' | 'y';
-    /** `yaxis2` only, where it's required: the same plot area as `y`, on its own scale. */
+    /** `yaxis2` only: `'y'` draws it in `y`'s plot area, on its own scale. Without, it's a panel of its own (plotly
+     *  subplot `xy2`), spanning its `domain`, e.g. stacked above or below `y`'s. */
     overlaying?: 'y' | false;
-    /** Fraction of the area inside the margins that the axis spans (default `[0, 1]`). `yaxis2` has
+    /** Fraction of the area inside the margins that the axis spans (default `[0, 1]`). An overlaying `yaxis2` has
      *  `yaxis`'s. */
     domain?: [number, number];
     /** Axis-wide default color (lines, ticks, labels), plotly `ax.color`. */
@@ -520,6 +522,9 @@ export interface Layout {
     legend?: LegendLayout;
     /** Default `'closest'` (plotly's). `'y'` (rotated per-trace labels) is not supported. */
     hovermode?: 'x' | 'closest' | 'x unified' | 'y unified' | false;
+    /** Which panels a hover searches besides the one under the pointer: none (`'single'`), the axes overlaying its own
+     *  (`'overlaying'`, the default), or in `x` modes every panel along `x` too (`'axis'`, for stacked panels). */
+    hoversubplots?: 'single' | 'overlaying' | 'axis';
     /** Pixels (`-1`: unlimited). Default 20. */
     hoverdistance?: number;
     /** Pixels (`-1`: unlimited). Default -1. */

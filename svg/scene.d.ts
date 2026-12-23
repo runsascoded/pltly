@@ -89,11 +89,13 @@ export interface AxisScene {
     tickMarks: {
         segments: Segment[];
     } & Stroke | null;
+    /** Across each panel the axis crosses (`x` both, with a stacked `yaxis2`). */
     grid: {
         segments: Segment[];
     } & Stroke | null;
+    /** One per panel that draws it. */
     zeroline: {
-        segment: Segment;
+        segments: Segment[];
     } & Stroke | null;
     line: {
         segment: Segment;
@@ -213,18 +215,31 @@ export interface ScatterText {
         shadow?: string;
     };
 }
+/** A plot area (plotly subplot): what `x` and its y axes span, with a background, clipping their traces. */
+export interface Subplot {
+    /** plotly's subplot id. */
+    id: 'xy' | 'xy2';
+    /** The y axes drawn in it: `y2` with `y` when it's `overlaying`, else in a panel of its own. */
+    yaxes: YAxisId[];
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
 export interface Scene {
     width: number;
     height: number;
     paperBg: string;
     plotBg: string;
-    /** Plot area: what the axes span. */
+    /** The main plot area (`subplots[0]`'s): what `x` and the first y axis in use span. */
     plot: {
         x: number;
         y: number;
         width: number;
         height: number;
     };
+    /** Every plot area, in plotly's order: one, or two with a `yaxis2` not `overlaying` (stacked panels). */
+    subplots: Subplot[];
     font: {
         family: string;
         size: number;
@@ -255,6 +270,8 @@ export interface Scene {
      *  recomputes the scene. */
     hover: HoverModel;
 }
+/** The plot area at `(x, y)` (SVG px), if any. */
+export declare function subplotAt(scene: Pick<Scene, 'subplots'>, x: number, y: number): Subplot | null;
 export interface LayoutSceneOpts {
     width: number;
     height: number;

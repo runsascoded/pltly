@@ -60,8 +60,13 @@ export interface ShapeScene {
     dasharray: string;
     opacity: number;
     /** The axes it's clipped to: both, one (free along the other), or `null`. */
-    clip: 'x' | 'y' | 'xy' | null;
+    clip: ClipAxes | null;
 }
+/** plotly's clip ids (`clip<uid><id>`): `x` and a y axis (a subplot's plot area), or one of them, spanning the paper
+ *  the other way. */
+export type ClipAxes = 'x' | YAxisId | `x${YAxisId}`;
+/** The clip for something on `x` / a y axis or paper, each way (`null`: paper both ways). */
+export declare function clipAxes(x: AxisId | 'paper', y: AxisId | 'paper'): ClipAxes | null;
 /** A layout coordinate on an axis → calc units; `undefined` if it has no place there. */
 export type ToCalc = (v: AxisInput | null | undefined) => number | undefined;
 /** A `'paper'` coordinate: a plot-area fraction. */

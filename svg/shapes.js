@@ -12,6 +12,11 @@
  */
 import { findExtremes } from './autorange.js';
 import { dashStyle } from './dash.js';
+/** The clip for something on `x` / a y axis or paper, each way (`null`: paper both ways). */
+export function clipAxes(x, y) {
+    const id = `${x === 'paper' ? '' : 'x'}${y === 'paper' ? '' : y}`;
+    return id ? id : null;
+}
 /** A `'paper'` coordinate: a plot-area fraction. */
 export const paperPosition = v => {
     const n = v === null || v === undefined || v === '' ? NaN : Number(v);
@@ -133,7 +138,6 @@ function shapeScene(s, abs, gs) {
         return dim === 'x' ? (v) => at + v : (v) => at - v;
     };
     const X = px('x'), Y = px('y');
-    const clip = `${s.x.ref === 'paper' ? '' : 'x'}${s.y.ref === 'paper' ? '' : 'y'}`;
     const [x0, x1, y0, y1] = [X(s.x.v0), X(s.x.v1), Y(s.y.v0), Y(s.y.v1)];
     const d = s.path
         ? s.path.map(({ cmd, params }) => cmd + params.map(({ dim, v }) => (dim === 'x' ? X : Y)(v)).join(',')).join('')
@@ -146,7 +150,7 @@ function shapeScene(s, abs, gs) {
         strokeWidth: s.line.width,
         dasharray: dashStyle(s.line.dash, s.line.width),
         opacity: s.opacity,
-        clip: clip ? clip : null,
+        clip: clipAxes(s.x.ref, s.y.ref),
     };
 }
 /** Shapes by layer, in paint order: under the gridlines (those in paper coordinates first), or over

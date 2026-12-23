@@ -1,4 +1,4 @@
-import { paperPosition } from './shapes.js';
+import { clipAxes, paperPosition } from './shapes.js';
 export function resolveImages(images, toCalc) {
     return images.flatMap((img, i) => {
         // plotly: an image without a `source` isn't visible
@@ -42,7 +42,6 @@ function imageScene(img, abs, gs) {
     const [xAlign, xOff] = X_ANCHOR[img.xanchor];
     const [yAlign, yOff] = Y_ANCHOR[img.yanchor];
     const align = `${xAlign}${yAlign}`;
-    const clip = `${img.x.ref === 'paper' ? '' : 'x'}${img.y.ref === 'paper' ? '' : 'y'}`;
     return {
         i: img.i,
         href: img.source,
@@ -52,7 +51,7 @@ function imageScene(img, abs, gs) {
         height: y.len,
         preserveAspectRatio: img.sizing === 'stretch' ? 'none' : img.sizing === 'fill' ? `${align} slice` : align,
         opacity: img.opacity,
-        clip: clip ? clip : null,
+        clip: clipAxes(img.x.ref, img.y.ref),
     };
 }
 export function layoutImages(images, abs, gs) {

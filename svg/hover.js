@@ -28,8 +28,10 @@
  */
 import { dateToMs, hoverLabelText, msToDate } from './ticks.js';
 const { abs, max, min, sqrt } = Math;
+/** A y axis by id. */
+export const yAxisById = (model, id) => id === 'y2' ? model.yaxis2 : model.yaxis;
 /** The y axis a trace is on. */
-export const yAxisOf = (model, t) => t.yaxis === 'y2' ? model.yaxis2 : model.yaxis;
+export const yAxisOf = (model, t) => yAxisById(model, t.yaxis);
 // ---------------------------------------------------------------------------
 // Axis helpers
 /** plotly: set_convert.ts `_l2p` — rounded to 2 decimals. */
@@ -337,9 +339,12 @@ const isUnified = (m) => m === 'x unified' || m === 'y unified';
 function orderRangePoints(points) {
     return [...points.filter(p => p.trace.kind !== 'bar'), ...points.filter(p => p.trace.kind === 'bar')];
 }
-function sortHoverData(points) {
-    // one subplot: `hoverDataInSubplot` is everything; `Array#sort` is stable, as plotly relies on
-    return orderRangePoints(points.slice().sort((a, b) => a.distance - b.distance));
+/** plotly: fx/hover.ts#sortHoverData — by distance (`Array#sort` is stable, as plotly relies on), the hovered
+ *  panel's points first when `first` (its y axis, under `hoversubplots: 'axis'`) is given. */
+function sortHoverData(points, first) {
+    const byDistance = (ps) => ps.sort((a, b) => a.distance - b.distance);
+    const inSubplot = points.filter(p => p.trace.yaxis === first);
+    return orderRangePoints([...byDistance(inSubplot), ...byDistance(points.filter(p => p.trace.yaxis !== first))]);
 }
 function fillSpikePoint(p, axes) {
     if (!p)
@@ -355,10 +360,14 @@ function fillSpikePoint(p, axes) {
         pointNumber: p.index,
     };
 }
-function selectClosestPoint(points, spikedistance, spikeOnWinning) {
+/** plotly: fx/hover.ts#selectClosestPoint — under `hoversubplots: 'axis'` (`first`), only the hovered panel's points
+ *  get spikes. */
+function selectClosestPoint(points, spikedistance, spikeOnWinning, first) {
     let result = null;
     let minDistance = Infinity;
     points.forEach((p, i) => {
+        if (first && p.trace.yaxis !== first)
+            return;
         const d = spikeOnWinning && i === 0 ? -Infinity : p.spikeDistance;
         if (d <= minDistance && d <= spikedistance) {
             result = p;
@@ -375,11 +384,26 @@ export function hoverPoints(model, pointer) {
     const hovermode = model.hovermode;
     if (!hovermode)
         return null;
-    const { xaxis: xa, yaxis: ya } = model;
+    const xa = model.xaxis;
     const xpx = pointer.x - xa.offset;
-    const ypx = pointer.y - ya.offset;
-    if (xpx < 0 || xpx > xa.length || ypx < 0 || ypx > ya.length)
+    // the panel under the pointer (plotly: the subplot whose drag cover has it); `ypx` is from its top, on every
+    // panel searched (plotly `p2c(yaArray, ypx)`)
+    const panel = model.subplots.find(ids => {
+        const { offset, length } = yAxisById(model, ids[0]);
+        return pointer.y >= offset && pointer.y <= offset + length;
+    });
+    if (xpx < 0 || xpx > xa.length || !panel)
         return null;
+    const ya = yAxisById(model, panel[0]);
+    const ypx = pointer.y - ya.offset;
+    // plotly `hoversubplots`: the panel's main axis (`'single'`), with those overlaying it (`'overlaying'`), and in `x`
+    // modes every panel along `x` (`'axis'`: its `_subplotsWith`)
+    const searched = new Set(model.hoversubplots === 'single' ? [panel[0]]
+        : model.hoversubplots === 'axis' && hovermode.charAt(0) === 'x' ? model.subplots.flat()
+            : panel);
+    const traces = model.traces.filter(t => searched.has(t.yaxis));
+    /** plotly `firstYaxis`: set only under `'axis'` (in `x` / `y` modes), where the hovered panel's points sort first. */
+    const first = model.hoversubplots === 'axis' && hovermode !== 'closest' ? panel[0] : null;
     const xval = p2l(xa, xpx);
     const hoverdistance = model.hoverdistance === -1 ? Infinity : model.hoverdistance;
     const spikedistance = model.spikedistance === -1 ? Infinity : model.spikedistance;
@@ -391,7 +415,7 @@ export function hoverPoints(model, pointer) {
     const hasSpikeSnap = (ax) => !!ax.spikes && ax.spikes.snap !== 'hovered data';
     const search = (t, xv, yv, mode, pd, finiteRange) => t.kind === 'scatter' ? scatterHover(t, xa, yAxisOf(model, t), xv, yv, mode, pd) : barHover(t, xa, yAxisOf(model, t), xv, yv, mode, pd, finiteRange);
     const findHoverPoints = (custom) => {
-        for (const t of model.traces) {
+        for (const t of traces) {
             const traceYa = yAxisOf(model, t);
             const [xv, yv] = custom ?? [xval, p2l(traceYa, ypx)];
             const before = hoverData.length;
@@ -427,11 +451,11 @@ export function hoverPoints(model, pointer) {
         }
     };
     findHoverPoints();
-    hoverData = sortHoverData(hoverData);
+    hoverData = sortHoverData(hoverData, first);
     const spikeOnWinning = mode1 !== 'closest' && !!hoverData[0] && hoverData[0].trace.kind === 'scatter';
     if (spikedistance !== 0 && hoverData.length) {
-        hLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(p => !!yAxisOf(model, p.trace).spikes), spikedistance, spikeOnWinning), 'y');
-        vLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(() => !!xa.spikes), spikedistance, spikeOnWinning), 'x');
+        hLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(p => !!yAxisOf(model, p.trace).spikes), spikedistance, spikeOnWinning, first), 'y');
+        vLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(() => !!xa.spikes), spikedistance, spikeOnWinning, first), 'x');
     }
     if (hoverData.length && mode1 !== 'closest') {
         // compare mode (`x`, and unified via its first letter): every trace at the winner's position
@@ -462,7 +486,7 @@ export function hoverPoints(model, pointer) {
             insert(hoverData[k]);
         for (let k = hoverData.length - 1; k > initLen - 1; k--)
             insert(hoverData[k]);
-        hoverData = sortHoverData(finalPoints);
+        hoverData = sortHoverData(finalPoints, first);
     }
     return { mode: hovermode, points: hoverData, hLinePoint, vLinePoint, pointer, xval, yval: p2l(ya, ypx) };
 }

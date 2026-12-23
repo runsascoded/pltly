@@ -203,7 +203,7 @@ const AXIS_SPEC = {
 const isDomain = (v) => Array.isArray(v) && v.length === 2 && v.every(isFraction) && v[0] < v[1];
 const X_AXIS_SPEC = { ...AXIS_SPEC, side: ['bottom'], anchor: ['y'], domain: isDomain };
 const Y_AXIS_SPEC = { ...AXIS_SPEC, side: ['left', 'right'], anchor: ['x'], overlaying: [false], domain: isDomain };
-const Y2_AXIS_SPEC = { ...AXIS_SPEC, side: ['left', 'right'], anchor: ['x'], overlaying: ['y'] };
+const Y2_AXIS_SPEC = { ...AXIS_SPEC, side: ['left', 'right'], anchor: ['x'], overlaying: ['y', false], domain: isDomain };
 const TITLE_SPEC = {
     text: (v) => isString(v) && isPlainHoverText(v),
     font: isFont,
@@ -343,6 +343,7 @@ export const LAYOUT_SPEC = {
     showlegend: [true, false],
     legend: LEGEND_SPEC,
     hovermode: ['x', 'closest', 'x unified', 'y unified', false],
+    hoversubplots: ['single', 'overlaying', 'axis'],
     hoverlabel: HOVERLABEL_SPEC,
     hoverdistance: (v) => Number.isInteger(v) && v >= -1,
     spikedistance: (v) => Number.isInteger(v) && v >= -1,
@@ -439,8 +440,4 @@ export function validate(data, layout, report = (attr, detail) => { throw new Un
         if (a.ayref !== undefined && a.ayref !== 'pixel' && a.ayref !== (a.yref ?? defaultYRef(used)))
             report(`${path}.ayref`, 'differs from yref');
     });
-    // (alone, plotly draws it as a main axis, whatever it's set to overlay)
-    if (used.size === 2 && layout.yaxis2?.overlaying !== 'y') {
-        report('layout.yaxis2.overlaying', "only `'y'`: the second y axis shares the first one's plot area");
-    }
 }

@@ -46,6 +46,9 @@ export interface HoverAxis {
     type: AxisType;
     offset: number;
     length: number;
+    /** Where its `'across'` spikes run (plotly `_counterDomainMin` / `Max`, as px): over every panel `x` crosses, or
+     *  `x`'s domain. */
+    across: [number, number];
     /** plotly `setScale`: `l2p(v) = round2(b + m·v)`, `p2l(px) = (px - b) / m`. */
     m: number;
     b: number;
@@ -146,8 +149,12 @@ export interface HoverModel {
     spikedistance: number;
     xaxis: HoverAxis;
     yaxis: HoverAxis;
-    /** Same `offset` and `length` as `yaxis`. */
+    /** `yaxis`'s `offset` and `length` when it's `overlaying`, else its own panel's. */
     yaxis2: HoverAxis | null;
+    /** The y axes in use, by panel (plotly subplot), the first of each its main one. */
+    subplots: YAxisId[][];
+    /** plotly `hoversubplots`: which panels a hover searches besides the one under the pointer. */
+    hoversubplots: 'single' | 'overlaying' | 'axis';
     /** Visible, non-`skip` traces, in search order. */
     traces: HoverTrace[];
     /** Layout `hoverlabel` (after defaults; see `hoverLabels.ts`). */
@@ -177,6 +184,8 @@ export interface HoverModel {
     legendBgcolor: string;
     legendBordercolor: string;
 }
+/** A y axis by id. */
+export declare const yAxisById: (model: HoverModel, id: YAxisId) => HoverAxis;
 /** The y axis a trace is on. */
 export declare const yAxisOf: (model: HoverModel, t: HoverTrace) => HoverAxis;
 /** A hovered point (plotly's `hoverData` item after `cleanPoint`). */

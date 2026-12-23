@@ -182,8 +182,8 @@ function BarLabel({ t }) {
 }
 /** plotly's zoom box (`dragbox#makeZoombox`, `makeCorners`): the plot area outside the box dimmed, dark over a light
  *  plot background and light over a dark one, and corner marks. */
-function ZoomLayer({ scene: { plot, plotBg }, zoom: { box, start } }) {
-    return (_jsxs("g", { className: "pltly-zoomlayer", transform: `translate(${plot.x},${plot.y})`, pointerEvents: "none", children: [_jsx("path", { className: "pltly-zoombox", d: zoomboxPath(box, [plot.width, plot.height]), fill: luminance(plotBg) > 0.2 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.3)', strokeWidth: 0 }), _jsx("path", { className: "pltly-zoombox-corners", d: zoomCorners(box, start), fill: BACKGROUND, stroke: DEFAULT_LINE, strokeWidth: 1 })] }));
+function ZoomLayer({ scene: { plotBg }, zoom: { box, start, area } }) {
+    return (_jsxs("g", { className: "pltly-zoomlayer", transform: `translate(${area.x},${area.y})`, pointerEvents: "none", children: [_jsx("path", { className: "pltly-zoombox", d: zoomboxPath(box, [area.width, area.height]), fill: luminance(plotBg) > 0.2 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.3)', strokeWidth: 0 }), _jsx("path", { className: "pltly-zoombox-corners", d: zoomCorners(box, start), fill: BACKGROUND, stroke: DEFAULT_LINE, strokeWidth: 1 })] }));
 }
 /** `layout.title`: plotly's `<text dy>`; multi-line titles as `<tspan>`s (their `dy` wins on line 1). */
 function MainTitle({ title }) {
@@ -201,11 +201,29 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     const { plot } = scene;
     const axes = [scene.xaxis, scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])];
     const axisOpacity = (axis) => axis.id === fadedAxis ? FADED_AXIS_OPACITY : undefined;
-    const clip = `url(#${clipId})`;
+    /** The plot area a y axis is drawn in. */
+    const panelOf = (y) => scene.subplots.find(s => s.yaxes.includes(y)) ?? plot;
+    /** plotly's clip rects: a plot area, or the paper's width / height along one axis. */
+    const clipRect = (c) => {
+        if (c === 'x')
+            return { x: plot.x, y: 0, width: plot.width, height: scene.height };
+        if (c.startsWith('x'))
+            return panelOf(c.slice(1));
+        const { y, height } = panelOf(c);
+        return { x: 0, y, width: scene.width, height };
+    };
+    const usedClips = new Set();
+    const clipOf = (c) => {
+        if (c === null)
+            return undefined;
+        usedClips.add(c);
+        return `url(#${clipId}-${c})`;
+    };
     const patternKey = (p) => JSON.stringify(p);
     const patterns = new Map(scene.bars.flatMap(b => b.rects).flatMap(r => r.pattern ? [[patternKey(r.pattern), r.pattern]] : []));
     const patternIds = new Map([...patterns.keys()].map((key, i) => [key, `${clipId}-pattern${i}`]));
     const barNode = (bar) => {
+        const clip = clipOf(`x${bar.yaxis}`);
         // unclipped labels: clip the bars one by one instead of the trace
         const rectClip = bar.clipTexts ? undefined : clip;
         const texts = new Map(bar.texts.map(t => [t.i, t]));
@@ -221,17 +239,27 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     };
     const scatterNode = (sc) => {
         const { fills, line, markers, texts } = sc;
+        const clip = clipOf(`x${sc.yaxis}`);
         // `cliponaxis: false`: only the fills and line are clipped
         const lineClip = sc.clip ? undefined : clip;
         return (_jsxs("g", { className: "pltly-scatter", "data-trace": sc.trace, opacity: sc.opacity === 1 ? undefined : sc.opacity, clipPath: sc.clip ? clip : undefined, children: [fills.map(f => _jsx("path", { className: "pltly-fill", "data-trace": f.trace, d: f.d, fill: f.color, stroke: "none", clipPath: lineClip }, `f${f.trace}`)), line && line.segments.map((seg, i) => (_jsx("polyline", { points: seg.map(([x, y]) => `${x},${y}`).join(' '), fill: "none", stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined, strokeLinejoin: "round", clipPath: lineClip }, i))), markers && markers.points.map(p => (_jsx(MarkerShape, { className: "pltly-marker", symbol: markers.symbol, x: p.x, y: p.y, r: p.r ?? markers.r, fill: markers.color, opacity: markers.opacity, stroke: markers.line.color, strokeWidth: markers.line.width }, p.i))), texts.map(t => _jsx(TextAt, { t: t, className: "pltly-scattertext" }, `t${t.i}`))] }, `s${sc.trace}`));
     };
     const marks = marksInOrder(scene).map(m => m.kind === 'bar' ? barNode(m) : scatterNode(m));
     const gridLayer = (axis) => axis.grid && (_jsx("g", { className: `pltly-${axis.id}grid`, opacity: axisOpacity(axis), children: axis.grid.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: axis.grid.color, width: axis.grid.width }, i)) }, axis.id));
-    const zeroLayer = (axis) => axis.zeroline && (_jsx(SegmentLine, { s: axis.zeroline.segment, stroke: axis.zeroline.color, width: axis.zeroline.width }, axis.id));
+    const zeroLayer = (axis) => axis.zeroline && axis.zeroline.segments.map((s, i) => (_jsx(SegmentLine, { s: s, stroke: axis.zeroline.color, width: axis.zeroline.width }, `${axis.id}${i}`)));
     const { images } = scene;
-    const shapeClips = new Set([...scene.shapes.below, ...scene.shapes.above, ...images.belowPaper, ...images.belowAxes, ...images.above].map(s => s.clip));
-    const clipOf = (c) => c === null ? undefined : c === 'xy' ? clip : `url(#${clipId}-${c})`;
     const imageLayer = (list, name) => list.length > 0 && (_jsx("g", { className: `pltly-images-${name}`, pointerEvents: "none", children: list.map(img => (_jsx("image", { href: img.href, x: img.x, y: img.y, width: img.width, height: img.height, preserveAspectRatio: img.preserveAspectRatio, opacity: img.opacity === 1 ? undefined : img.opacity, clipPath: clipOf(img.clip) }, img.i))) }));
     const shapeLayer = (layer) => scene.shapes[layer].length > 0 && (_jsx("g", { className: `pltly-shapes-${layer}`, pointerEvents: "none", children: scene.shapes[layer].map(s => (_jsx("path", { d: s.d, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth, strokeDasharray: s.dasharray || undefined, opacity: s.opacity === 1 ? undefined : s.opacity, clipPath: clipOf(s.clip) }, s.i))) }));
-    return (_jsxs("svg", { xmlns: standalone ? 'http://www.w3.org/2000/svg' : undefined, className: "pltly-svg", width: scene.width, height: scene.height, viewBox: `0 0 ${scene.width} ${scene.height}`, fontFamily: scene.font.family, overflow: standalone ? 'visible' : undefined, style: standalone ? undefined : { display: 'block', overflow: 'visible' }, children: [_jsxs("defs", { children: [_jsx("clipPath", { id: clipId, children: _jsx("rect", { x: plot.x, y: plot.y, width: plot.width, height: plot.height }) }), [...patterns].map(([key, p]) => _jsx(PatternDef, { id: patternIds.get(key), pattern: p }, key)), shapeClips.has('x') && _jsx("clipPath", { id: `${clipId}-x`, children: _jsx("rect", { x: plot.x, y: 0, width: plot.width, height: scene.height }) }), shapeClips.has('y') && _jsx("clipPath", { id: `${clipId}-y`, children: _jsx("rect", { x: 0, y: plot.y, width: scene.width, height: plot.height }) })] }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), _jsx("rect", { className: "pltly-plot-bg", x: plot.x, y: plot.y, width: plot.width, height: plot.height, fill: scene.plotBg }), imageLayer(images.belowPaper, 'below-paper'), shapeLayer('below'), imageLayer(images.belowAxes, 'below'), axes.map(gridLayer), axes.map(zeroLayer), _jsx("g", { className: "pltly-marks", children: marks }), axes.map(axis => _jsx(AxisLayer, { axis: axis, opacity: axisOpacity(axis) }, axis.id)), imageLayer(images.above, 'above'), shapeLayer('above'), scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), scene.annotations.length > 0 && _jsx(AnnotationLayer, { annotations: scene.annotations, ...annotationOpts }), overlay] }));
+    // (before the `<defs>`: they note the clips they use)
+    const layers = {
+        imagesBelowPaper: imageLayer(images.belowPaper, 'below-paper'),
+        shapesBelow: shapeLayer('below'),
+        imagesBelowAxes: imageLayer(images.belowAxes, 'below'),
+        imagesAbove: imageLayer(images.above, 'above'),
+        shapesAbove: shapeLayer('above'),
+    };
+    return (_jsxs("svg", { xmlns: standalone ? 'http://www.w3.org/2000/svg' : undefined, className: "pltly-svg", width: scene.width, height: scene.height, viewBox: `0 0 ${scene.width} ${scene.height}`, fontFamily: scene.font.family, overflow: standalone ? 'visible' : undefined, style: standalone ? undefined : { display: 'block', overflow: 'visible' }, children: [_jsxs("defs", { children: [[...usedClips].map(c => {
+                        const r = clipRect(c);
+                        return _jsx("clipPath", { id: `${clipId}-${c}`, children: _jsx("rect", { x: r.x, y: r.y, width: r.width, height: r.height }) }, c);
+                    }), [...patterns].map(([key, p]) => _jsx(PatternDef, { id: patternIds.get(key), pattern: p }, key))] }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), scene.subplots.map(s => _jsx("rect", { className: "pltly-plot-bg", "data-subplot": s.id, x: s.x, y: s.y, width: s.width, height: s.height, fill: scene.plotBg }, s.id)), layers.imagesBelowPaper, layers.shapesBelow, layers.imagesBelowAxes, axes.map(gridLayer), axes.map(zeroLayer), _jsx("g", { className: "pltly-marks", children: marks }), axes.map(axis => _jsx(AxisLayer, { axis: axis, opacity: axisOpacity(axis) }, axis.id)), layers.imagesAbove, layers.shapesAbove, scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), scene.annotations.length > 0 && _jsx(AnnotationLayer, { annotations: scene.annotations, ...annotationOpts }), overlay] }));
 });

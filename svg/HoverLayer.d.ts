@@ -1,4 +1,4 @@
-import type { Scene } from './scene.js';
+import { type Scene } from './scene.js';
 import type { MeasureText } from './legend.js';
 import type { Trace } from './schema.js';
 import { type PlacedEventPoint } from './hover.js';

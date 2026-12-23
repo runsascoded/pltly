@@ -11,7 +11,9 @@
  *   `#initMargins` (the requested margins, rounded); `#didMarginChange` (1px tolerance).
  * - `#doAutoMargin`'s `reservedMargin`: what container-referenced legends reserve on one side (plotly
  *   `legend/draw.ts#expandMargin`), less what the requested margin already leaves past the pushes. (Title
- *   automargin and shifted axes, which also reserve, aren't modeled.)
+ *   automargin and shifted axes, which also reserve, aren't modeled.) plotly doesn't bound them, so a legend
+ *   reserving the figure's width leaves no plot area; pltly shrinks them, in proportion, to keep the plot the
+ *   pushes' minimum (`minreducedwidth` / `minreducedheight`, 64px).
  */
 const { abs, max, min, round } = Math;
 // plotly: plots/layout_attributes.ts (`minreducedwidth` / `minreducedheight`), plots.ts
@@ -110,6 +112,16 @@ export function autoMargins(margin, size, pushList, reservedList = []) {
             mt /= rH;
         }
     }
+    // (pltly's guard) reserved margins get what's left of the room the pushes may take
+    const fit = (a, z, room) => {
+        const k = max(0, room) / (reserved[a] + reserved[z]);
+        if (k < 1) {
+            reserved[a] *= k;
+            reserved[z] *= k;
+        }
+    };
+    fit('l', 'r', maxSpaceW - round(ml) - round(mr));
+    fit('t', 'b', maxSpaceH - round(mt) - round(mb));
     const l = round(ml) + reserved.l, r = round(mr) + reserved.r, t = round(mt) + reserved.t, b = round(mb) + reserved.b;
     return { l, r, t, b, w: round(width) - l - r, h: round(height) - t - b };
 }

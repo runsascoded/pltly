@@ -13,6 +13,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * - a click or tap on the plot area emits `onClick` with the points it hovers (a drag doesn't).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { subplotAt } from './scene.js';
 import { defaultMeasureText } from './measure.js';
 import { hoverChanged, hoverPoints, placedEventPoint } from './hover.js';
 import { hoverLabels } from './hoverLabels.js';
@@ -45,8 +46,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             if (!p || !target || !svg.contains(target) || target.closest('.pltly-legend, .pltly-annotation'))
                 return false;
             const { x, y } = local(p);
-            const { plot } = sceneRef.current;
-            return x >= plot.x && x <= plot.x + plot.width && y >= plot.y && y <= plot.y + plot.height;
+            return subplotAt(sceneRef.current, x, y) !== null;
         };
         const onMove = (e) => {
             const p = { x: e.clientX, y: e.clientY };

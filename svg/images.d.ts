@@ -8,7 +8,7 @@
  * is (plotly loads it and inlines it as a PNG data URL, for export).
  */
 import type { PlotSize } from './margins.js';
-import { type PositionRef, type ToCalc } from './shapes.js';
+import { type ClipAxes, type PositionRef, type ToCalc } from './shapes.js';
 import type { AxisId, ImageLayout } from './schema.js';
 export interface ResolvedImage {
     /** Index in `layout.images`. */
@@ -41,7 +41,7 @@ export interface ImageScene {
     preserveAspectRatio: string;
     opacity: number;
     /** The axes it's clipped to: both, one, or `null`. */
-    clip: 'x' | 'y' | 'xy' | null;
+    clip: ClipAxes | null;
 }
 /** Images by where they're drawn: `below` on paper (under the `below` shapes), `below` on both axes (over
  *  them, still under the gridlines), and `above` (over the traces and axes, under the `above` shapes). */

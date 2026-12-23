@@ -11,10 +11,17 @@ import { type DoubleClick, type ZoomBox } from './pan.js';
 import type { Layout } from './schema.js';
 import { type Scene } from './scene.js';
 export type RelayoutUpdate = Record<string, unknown>;
-/** A zoom drag under way: its box, and where it began (plot-area px). */
+/** A zoom drag under way: its box, and where it began (px in `area`, the plot area it's in: stacked panels each have
+ *  their own). */
 export interface ZoomDrag {
     box: ZoomBox;
     start: [number, number];
+    area: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    };
 }
 /** The layout to draw (`layout`, with any pan's or zoom's ranges), whether a drag is under way, and a zoom drag's
  *  box. `sceneRef` holds the last scene drawn: drags start from its ranges and plot area. Touch drags pan or zoom

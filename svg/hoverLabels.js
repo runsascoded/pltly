@@ -29,7 +29,7 @@ import { legendGroups, legendSymbol } from './legend.js';
 import { BACKGROUND, DEFAULT_LINE, addOpacity, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color.js';
 import { LINE_SPACING, plainText, splitLines, templateString, textBox } from './text.js';
 import { dashStyle } from './dash.js';
-import { eventPoint, yAxisOf } from './hover.js';
+import { eventPoint, yAxisById, yAxisOf } from './hover.js';
 const { abs, ceil, max, min, round } = Math;
 // plotly: components/fx/constants.ts
 const HOVERARROWSIZE = 6;
@@ -147,7 +147,8 @@ function layoutUnified(result, model, measure, t0) {
     const grouped = result.points.filter(d => d.hoverinfo !== 'none');
     if (!grouped.length)
         return null;
-    const { xaxis: xa, yaxis: ya } = model;
+    // plotly `createHoverText`: the first point's axes
+    const [xa, ya] = [model.xaxis, yAxisOf(model, result.points[0].trace)];
     const hl = model.hoverlabel;
     const font = { family: hl.font.family, size: hl.font.size, color: hl.font.color };
     const bw = UNIFIED_BORDER;
@@ -316,8 +317,9 @@ export function loneLabel({ x0, x1, y, text, fill, stroke, font }, outerWidth, m
 function layoutPointLabels(result, model, measure, t0) {
     const mode = result.mode;
     const hoverData = result.points;
-    const { xaxis: xa, yaxis: ya } = model;
     const c0 = hoverData[0];
+    // plotly `createHoverText`: the first point's axes (each label is at its own point's)
+    const [xa, ya] = [model.xaxis, yAxisOf(model, c0.trace)];
     const outerWidth = model.width;
     const outerHeight = model.height;
     const bgColor = model.bgColor;
@@ -388,7 +390,7 @@ function layoutPointLabels(result, model, measure, t0) {
             tx2width = nameBox.width + 2 * HOVERTEXTPAD;
             tx2height = nameBox.height + 2 * HOVERTEXTPAD;
         }
-        const hty = ya.offset + (d.y0 + d.y1) / 2;
+        const hty = yAxisOf(model, d.trace).offset + (d.y0 + d.y1) / 2;
         const dx = abs(d.x1 - d.x0);
         const bx = numsBox.width + 2 * HOVERTEXTPAD;
         const by = max(numsBox.height + 2 * HOVERTEXTPAD, tx2height);
@@ -572,7 +574,9 @@ function avoidOverlaps(states, model, commonRect, mode) {
 }
 /** plotly: fx/hover.ts#createSpikelines */
 function layoutSpikes(result, model) {
-    const { xaxis: xa, yaxis: ya } = model;
+    const xa = model.xaxis;
+    /** `x`'s anchor: the first y axis in use. */
+    const xAnchor = yAxisById(model, model.subplots[0][0]);
     const contrastColor = model.bgColor;
     const out = [];
     const dfltColor = (p) => {
@@ -580,10 +584,10 @@ function layoutSpikes(result, model) {
         return readability(c, contrastColor) < 1.5 ? contrast(contrastColor) : c;
     };
     const h = result.hLinePoint;
-    const hAxis = h && (h.yaxis === 'y2' ? model.yaxis2 : ya);
+    const hAxis = h && yAxisById(model, h.yaxis);
     if (h && hAxis?.spikes) {
         const sp = hAxis.spikes;
-        const [px, py] = sp.snap === 'cursor' ? [result.pointer.x, result.pointer.y] : [xa.offset + h.x, ya.offset + h.y];
+        const [px, py] = sp.snap === 'cursor' ? [result.pointer.x, result.pointer.y] : [xa.offset + h.x, hAxis.offset + h.y];
         const color = sp.color || dfltColor(h);
         const xEdge = pxPosition(hAxis, xa);
         const marks = [];
@@ -594,10 +598,8 @@ function layoutSpikes(result, model) {
                 x1 = xEdge;
                 x2 = px;
             }
-            if (sp.mode.includes('across')) {
-                x1 = xa.offset;
-                x2 = xa.offset + xa.length;
-            }
+            if (sp.mode.includes('across'))
+                [x1, x2] = hAxis.across;
             marks.push({ kind: 'line', x1, y1: py, x2, y2: py, stroke: color, width: sp.thickness, dasharray: dashStyle(sp.dash, sp.thickness) || null });
             marks.push({ kind: 'line', x1, y1: py, x2, y2: py, stroke: contrastColor, width: sp.thickness + 2, dasharray: null });
         }
@@ -608,9 +610,9 @@ function layoutSpikes(result, model) {
     const v = result.vLinePoint;
     if (v && xa.spikes) {
         const sp = xa.spikes;
-        const [px, py] = sp.snap === 'cursor' ? [result.pointer.x, result.pointer.y] : [xa.offset + v.x, ya.offset + v.y];
+        const [px, py] = sp.snap === 'cursor' ? [result.pointer.x, result.pointer.y] : [xa.offset + v.x, yAxisById(model, v.yaxis).offset + v.y];
         const color = sp.color || dfltColor(v);
-        const yEdge = pxPosition(xa, ya);
+        const yEdge = pxPosition(xa, xAnchor);
         const marks = [];
         if (sp.mode.includes('toaxis') || sp.mode.includes('across')) {
             let y1 = 0;
@@ -619,10 +621,8 @@ function layoutSpikes(result, model) {
                 y1 = yEdge;
                 y2 = py;
             }
-            if (sp.mode.includes('across')) {
-                y1 = ya.offset;
-                y2 = ya.offset + ya.length;
-            }
+            if (sp.mode.includes('across'))
+                [y1, y2] = xa.across;
             marks.push({ kind: 'line', x1: px, y1, x2: px, y2, stroke: color, width: sp.thickness, dasharray: dashStyle(sp.dash, sp.thickness) || null });
             marks.push({ kind: 'line', x1: px, y1, x2: px, y2, stroke: contrastColor, width: sp.thickness + 2, dasharray: null });
         }
