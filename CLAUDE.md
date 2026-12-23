@@ -23,6 +23,7 @@ src/
 │   ├── interest.ts      # interestOrder / interestPriority: which points most deserve a label (last, max, min, first, peaks)
 │   ├── theme.ts         # PlotTheme, DARK_THEME, LIGHT_THEME (no plotly types; `plotly/theme.ts` re-exports)
 │   ├── dates.ts         # Date axis values → wall-clock ms, as plotly reads them (both backends, and fitted ticks)
+│   ├── defined.ts       # defined: an object without its `undefined` values, for `{ ...dflt, ...defined(own) }` (plotly reads `undefined` as unset)
 │   └── index.ts
 ├── react/             # React hooks and components
 │   ├── Plot.tsx         # Composed <Plot> with all features wired together; `backend` takes another renderer

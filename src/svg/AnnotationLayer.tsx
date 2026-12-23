@@ -3,6 +3,7 @@
  * labels, and click / hover events for the ones with `captureevents`.
  */
 import { useState } from 'react'
+import { defined } from '../core/defined'
 import { ANNOTATION_DEFAULTS, type AnnotationScene } from './annotations'
 import type { AnnotationLayout } from './schema'
 import { TextAt } from './TextLines'
@@ -35,7 +36,7 @@ export function AnnotationLayer({ annotations, inputs, handlers }: AnnotationLay
   const [hovered, setHovered] = useState<number | null>(null)
   const emit = (handler: ((e: AnnotationEvent) => void) | undefined, index: number, event: Event) => {
     const annotation = inputs?.[index] ?? {}
-    handler?.({ index, annotation, fullAnnotation: { ...ANNOTATION_DEFAULTS, ...annotation }, event })
+    handler?.({ index, annotation, fullAnnotation: { ...ANNOTATION_DEFAULTS, ...defined(annotation) }, event })
   }
   const label = annotations.find(a => a.i === hovered)?.hover
   return (

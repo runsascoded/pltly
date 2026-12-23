@@ -896,6 +896,17 @@ function annotationConfigs(): SvgConfig[] {
       }),
     },
     {
+      name: 'annotations: an `undefined` font size is unset (hbt Unified)',
+      note: "`font: { size: narrow ? 10 : undefined }`: plotly's `coerce` reads an `undefined` as unset, so the boxes take the layout's size (not `NaN`)",
+      data: [line],
+      layout: base({
+        annotations: ([['top', 640, '1 bus lane:<br>~4k / lane-hr'], ['bottom', 560, '2+2 car lanes:<br>&lt; 2k / lane-hr']] as const).map(([yanchor, y, text]) => ({
+          text, x: 2018, y, ax: 2018, ay: y, axref: 'x' as const, ayref: 'y' as const, yanchor, xanchor: undefined,
+          font: { color: '#333', size: undefined }, arrowcolor: 'rgba(0,0,0,0)', bgcolor: 'rgba(255, 255, 255, 0.8)', borderpad: 4,
+        })),
+      }),
+    },
+    {
       name: 'annotations: HTML entities (hbt)',
       note: "plotly's entities (`&lt;`, `&amp;`, `&deg;`, numeric) decode, after the tags are read: `&lt;b&gt;` is text, not bold; unknown ones stay as written",
       data: [line],

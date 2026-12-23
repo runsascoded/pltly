@@ -631,6 +631,7 @@ From [crashes-gaps.md](./done/crashes-gaps.md): the attributes blocking the most
 - **Text boxes** on the axes or in `'paper'` fractions per coordinate: `xanchor` / `yanchor` (`'auto'` by thirds of the paper), `xshift` / `yshift`, `align`, `font`, `bgcolor`, `border*`, `opacity`, `<br>` and `<b>`. Painted over everything but hover labels. One outside its axis's range isn't drawn.
 - **Lines to points**: `showarrow` with `arrowhead: 0`, with `ax` / `ay` in pixels or on the axis, `standoff`, `arrowcolor`, `arrowwidth`. That's what hbt and pltly's `useRepelLabels` use. `showarrow` defaults to `true` as in plotly, so an annotation that sets neither `showarrow: false` nor `arrowhead: 0` throws, naming `arrowhead`. The exception is a fully transparent `arrowcolor`: plotly draws the arrow at its color's opacity, so no head shows and any `arrowhead` passes. hbt's UnifiedChart boxes are like this, with zero-length arrows in `rgba(0,0,0,0)` and the default head. That arrow isn't drawn (plotly hides a line shorter than its head with dashes), but it still pads the autoranges, as plotly's does. The scene-parity config "annotations: boxes on a hidden arrow (hbt Unified)" matches stock and the fork.
 - **Autorange** makes room for the text on the axes it refers to.
+- **An `undefined` attribute is unset**, as in plotly's `coerce`: hbt's UnifiedChart passes `font: { size: narrow ? 10 : undefined }`, which drew its boxes `NaN` tall until annotations (and their `font` and `hoverlabel.font`) took defaults through [`core/defined.ts`]. `mergePlotLayouts` does the same on both backends, so a user layout's `undefined` keeps the theme's value, as plotly's templates fill in unset attributes. The scene-parity config "annotations: an `undefined` font size is unset (hbt Unified)" matches stock and the fork.
 - **Events**: `onClickAnnotation`, `onHoverAnnotation`, `onUnhoverAnnotation` on `<SvgPlot>` and `<Plot>`, for annotations with `captureevents` (default: with `hovertext`). The others let the plot hover through. `fullAnnotation` is the annotation plus plotly's defaults. Clicking an annotation doesn't dismiss a pinned trace.
 - **`hovertext`** shows plotly's label beside the box, styled by `layout.hoverlabel`.
 - **Parity**: 8 scene fixtures (boxes, text, lines, stretched ranges) on both builds. [`annotation-events.spec.ts`] runs the same gestures on both backends and compares the `hovertext` labels.
@@ -859,6 +860,7 @@ hbt's HistoryChart: people entering the Hub by mode, as stacked areas (`stackgro
 [`LegendLayer.tsx`]: ../src/svg/LegendLayer.tsx
 [`legend-scroll.spec.ts`]: ../e2e/legend-scroll.spec.ts
 [`annotations.ts`]: ../src/svg/annotations.ts
+[`core/defined.ts`]: ../src/core/defined.ts
 [`AnnotationLayer.tsx`]: ../src/svg/AnnotationLayer.tsx
 [`annotation-events.spec.ts`]: ../e2e/annotation-events.spec.ts
 [`shapes.ts`]: ../src/svg/shapes.ts

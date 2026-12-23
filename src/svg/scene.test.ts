@@ -1056,6 +1056,20 @@ describe('annotations', () => {
     ])
   })
 
+  it("an `undefined` attribute is unset, as plotly's `coerce` (hbt's UnifiedChart: `font.size`)", () => {
+    const at: AnnotationLayout = { x: 5, y: 2.5, text: 'abcd', ax: 20, ay: -20, arrowhead: 0, hovertext: 'h' }
+    const unset = annotate([
+      { ...at, font: { color: '#f00' } },
+      { ...at, hoverlabel: { font: { color: '#0f0' } } },
+    ], { ...xy, hoverlabel: { font: { size: 15 } } }).annotations
+    const explicit = annotate([
+      { ...at, font: { color: '#f00', size: undefined, family: undefined }, xanchor: undefined, yanchor: undefined, bordercolor: undefined, borderpad: undefined, borderwidth: undefined, showarrow: undefined, opacity: undefined, textangle: undefined },
+      { ...at, hoverlabel: { font: { color: '#0f0', size: undefined } } },
+    ], { ...xy, hoverlabel: { font: { size: 15 } } }).annotations
+    expect(explicit).toEqual(unset)
+    expect(unset.map(a => [a.text.font.size, a.bg.height, a.hover?.text.font.size])).toEqual([[12, 16, 15], [12, 16, 15]])
+  })
+
   it("draws no line for a head on a transparent arrow, which still pads the autoranges (hbt's UnifiedChart)", () => {
     const hidden = (arrowhead?: number) => {
       const s = scene([{ mode: 'lines', x: [0, 10], y: [0, 5] }], { annotations: [{ x: 5, y: 4.9, ax: 5, ay: 4.9, axref: 'x', ayref: 'y', yanchor: 'top', text: 'a', arrowcolor: 'rgba(0,0,0,0)', arrowhead }] })
