@@ -14,6 +14,8 @@ export interface InteractFixture {
   width?: number
   /** Shows SVG-only layout keys, which plotly ignores: the backends differ on purpose, so the parity spec skips it. */
   svgOnly?: true
+  /** Drawn with a custom legend (HTML buttons) and `useTraceHighlight`'s `highlight`, in place of the plot's legend. */
+  customLegend?: true
   /** The props after the panel's "next" button is pressed `n` times (an app changing them after mount). */
   next?: (props: InteractFixture['props'], n: number) => InteractFixture['props']
 }
@@ -186,6 +188,20 @@ const FIXTURE_LIST: InteractFixture[] = [
         ],
       },
     },
+  },
+  {
+    id: 'custom-legend',
+    title: '`highlight`: a custom legend (`useTraceHighlight`)',
+    note: "the buttons drive the fade (`fadeTraces`: faded line colors, 0.7 for a hovered trace while another is pinned); the plot's own legend is off",
+    customLegend: true,
+    props: { data: lineData, layout: { ...baseLayout, showlegend: false } },
+  },
+  {
+    id: 'custom-legend-axis',
+    title: '`highlight` with `fadeInactiveAxis`',
+    note: "the custom legend's active trace fades the other y axis",
+    customLegend: true,
+    props: { data: dualAxisData, layout: { ...dualAxisLayout, showlegend: false }, fadeInactiveAxis: true },
   },
   { id: 'dual-axis-fade', title: '`fadeInactiveAxis`', note: "hover C: the left axis's labels, title and gridlines fade; A or B: the right one's", props: { data: dualAxisData, layout: dualAxisLayout, fadeInactiveAxis: true } },
   {

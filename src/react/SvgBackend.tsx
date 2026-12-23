@@ -19,6 +19,7 @@ import { useFittedTicks } from './useFittedTicks'
 import { useMatchMedia } from './useMatchMedia'
 import { usePlotlyConfig } from './PlotlyProvider'
 import { SVG_LEGEND, useLegendDragReorder } from './useLegendDragReorder'
+import type { UseTraceHighlightReturn } from './useTraceHighlight'
 import { themedLayout } from '../plotly/theme'
 import { autoMobileLayout } from '../mobile/touch'
 import type { DoubleClick } from '../svg/pan'
@@ -37,7 +38,6 @@ const FILL_HEIGHT: CSSProperties = { height: '100%' }
 
 /** `<Plot>` props with no SVG-backend implementation yet (any value throws). */
 export const SVG_UNSUPPORTED_PROPS = [
-  'highlight',
   'brush',
   'onBrushChange',
   'onDoubleClick',
@@ -83,6 +83,10 @@ export interface SvgBackendProps extends PlotBaseProps {
   linkedTraces?: SvgPlotProps['linkedTraces']
   /** Called after a pan, with plotly's `plotly_relayout` update (`'xaxis.range[0]'`, …). */
   onRelayout?: SvgPlotProps['onRelayout']
+  /** A custom legend's state (`useTraceHighlight`), as on `<Plot>`: the plot's own legend no longer hovers, pins or
+   *  solos, the traces take `highlight.fadeTraces`' styles, and `fadeInactiveAxis` and `linkedTraces` follow
+   *  `highlight.activeTrace`. */
+  highlight?: UseTraceHighlightReturn
 }
 
 /** What `checkSvgProps` reads: `SvgBackendProps`, or `<Plot>`'s props on their way to it. */
@@ -140,10 +144,11 @@ export function SvgBackend(props: SvgBackendProps) {
     fittedTicks.onRelayout(update)
     userOnRelayout?.(update)
   }, [fittedTicks, userOnRelayout])
-  const plotData = useMemo(
-    () => (hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none' as const, hovertemplate: undefined })) : data),
-    [data, hasCustomHover],
-  )
+  const highlight = props.highlight
+  const plotData = useMemo(() => {
+    const d = hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none' as const, hovertemplate: undefined })) : data
+    return highlight ? highlight.fadeTraces(d) : d
+  }, [data, hasCustomHover, highlight])
   // `onTraceReorder`: drag legend items to reorder, re-attached after each render (as on the plotly backend)
   const names = useMemo(() => props.traceNames ?? data.map(t => t.name).filter((n): n is string => !!n), [props.traceNames, data])
   const { handlers: { onUpdate: attachDrag }, isDragging } = useLegendDragReorder(ref, names, props.onTraceReorder, SVG_LEGEND)
@@ -189,16 +194,16 @@ export function SvgBackend(props: SvgBackendProps) {
         // sizes the plot; with no container height, the default 450 applies)
         style={FILL_HEIGHT}
         strict={strict}
-        disableLegendHover={props.disableLegendHover}
-        disableSoloTrace={props.disableSoloTrace}
+        disableLegendHover={highlight ? true : props.disableLegendHover}
+        disableSoloTrace={highlight ? true : props.disableSoloTrace}
         disableSoloDismiss={props.disableSoloDismiss}
-        soloMode={props.soloMode}
+        soloMode={highlight ? undefined : props.soloMode}
         traceNames={props.traceNames}
         soloTrace={props.soloTrace}
         onSoloTraceChange={props.onSoloTraceChange}
-        externalActiveTrace={props.externalActiveTrace}
-        onActiveTraceChange={props.onActiveTraceChange}
-        onHoverTraceChange={props.onHoverTraceChange}
+        externalActiveTrace={highlight ? highlight.activeTrace : props.externalActiveTrace}
+        onActiveTraceChange={highlight ? undefined : props.onActiveTraceChange}
+        onHoverTraceChange={highlight ? undefined : props.onHoverTraceChange}
         onResetSolo={props.onResetSolo}
         fadeOpacity={props.fadeOpacity}
         activeStyle={props.activeStyle}

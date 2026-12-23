@@ -6,7 +6,7 @@
 // `window.annotationLogs` (annotation events, as `'<event> <index>'`).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Plot, PlotlyProvider } from 'pltly/react'
+import { Plot, PlotlyProvider, useTraceHighlight } from 'pltly/react'
 import { FIXTURES, type InteractFixture } from './interact-fixtures'
 import { normColor } from './svg-compare'
 
@@ -187,12 +187,19 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     ;(window.relayoutLogs[key] ??= []).push(update as Record<string, unknown>)
     setRelayoutLog(l => [...l, JSON.stringify(update)])
   }, [fx, key])
+  const names = useMemo(() => props.data.map(t => (t as { name?: string }).name ?? ''), [props.data])
+  const highlight = useTraceHighlight(names)
   return (
     <div className="panel">
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
-        <Plot {...props} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} {...annotationHandlers} />
+        <Plot {...props} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} {...annotationHandlers} {...fx.customLegend && { highlight }} />
       </div>
+      {fx.customLegend && (
+        <div className="custom-legend">
+          {names.map(name => <button key={name} data-legend-button={name} {...highlight.handlers(name)}>{name}</button>)}
+        </div>
+      )}
       {fx.next && <button className="next" onClick={() => setN(n => n + 1)}>next ({n})</button>}
       {onRelayout && <div className="log">onRelayout: {relayoutLog.join(' → ')}</div>}
       {annotationHandlers && <div className="log">annotations: {annotationLog.join(' → ')}</div>}

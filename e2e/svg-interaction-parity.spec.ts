@@ -16,8 +16,9 @@ import { test, expect, type Page } from '@playwright/test'
 import { FIXTURES as ALL_FIXTURES } from '../demo/src/interact-fixtures'
 import type { InteractState } from '../demo/src/svg-interact'
 
-/** The SVG-only fixtures (`legend-scroll.spec.ts` covers their legends) differ from plotly on purpose. */
-const FIXTURES = ALL_FIXTURES.filter(fx => !fx.svgOnly)
+/** The SVG-only fixtures (`legend-scroll.spec.ts` covers their legends) differ from plotly on purpose; the
+ *  custom-legend ones (`highlight`) have their own steps, below. */
+const FIXTURES = ALL_FIXTURES.filter(fx => !fx.svgOnly && !fx.customLegend)
 
 type Backend = 'plotly' | 'svg'
 type Step =
@@ -549,4 +550,59 @@ test.describe('touch', () => {
       expectParity(plotly, svg, fx.id)
     })
   }
+})
+
+test.describe('`highlight` (a custom legend)', () => {
+  /** Hover, pin, preview and unpin with the custom legend's buttons; each step's traces and axes. */
+  async function runCustom(page: Page, id: string, backend: Backend): Promise<Snapshot[]> {
+    await page.goto(`/svg-interact.html?fixture=${id}&backend=${backend}`)
+    await page.locator(`[data-plot="${id}"] ${backend === 'plotly' ? '.nsewdrag' : '.pltly-plot-bg'}`).first().waitFor()
+    const button = (name: string) => page.locator(`[data-legend-button="${name}"]`)
+    const out = [await settle(page, id, backend, 'initial', MIN_MS)]
+    const steps: [string, () => Promise<void>][] = [
+      ['hover A', () => button('A').hover()],
+      ['leave', () => page.mouse.move(0, 0)],
+      ['click B', () => button('B').click()],
+      ['hover A', () => button('A').hover()],
+      ['leave', () => page.mouse.move(0, 0)],
+      ['click B', () => button('B').click()],
+      ['leave', () => page.mouse.move(0, 0)],
+    ]
+    for (const [step, act] of steps) {
+      await act()
+      out.push(await settle(page, id, backend, step, CLICK_MIN_MS))
+    }
+    return out
+  }
+
+  for (const id of ['custom-legend', 'custom-legend-axis']) {
+    test(`interaction parity: ${id}`, async ({ page }) => {
+      // (`log` is the plot's own legend's `onActiveTraceChange`, which `highlight` replaces: the plotly backend
+      // still reports its initial `null`)
+      const states = (ss: Snapshot[]) => ss.map(({ step, state }) => ({ step, log: [], state }))
+      const plotly = await runCustom(page, id, 'plotly')
+      const svg = await runCustom(page, id, 'svg')
+      expectParity(states(plotly), states(svg), id)
+    })
+  }
+
+  // parity alone would pass if both backends ignored `highlight`: pin what fades, on the SVG backend
+  test('what fades (custom-legend, svg)', async ({ page }) => {
+    const svg = await runCustom(page, 'custom-legend', 'svg')
+    // each line's color, and faded (`fadeColor`)
+    const [A, B, C] = ['rgb(31, 119, 180)', 'rgb(255, 127, 14)', 'rgb(44, 160, 44)']
+    const [A_, B_, C_] = ['rgb(89, 134, 166)', 'rgb(166, 125, 89)', 'rgb(89, 166, 89)']
+    const all = [[1, A], [1, B], [1, C]]
+    expect(svg.map(s => [s.step, s.state.traces.map(t => [t.opacity, t.lineColor])])).toEqual([
+      ['initial', all],
+      ['hover A', [[1, A], [1, B_], [1, C_]]],
+      ['leave', all],
+      ['click B', [[1, A_], [1, B], [1, C_]]],
+      // a hovered trace while another is pinned: its own color, at 0.7
+      ['hover A', [[0.7, A], [1, B], [1, C_]]],
+      ['leave', [[1, A_], [1, B], [1, C_]]],
+      ['click B', all],
+      ['leave', all],
+    ])
+  })
 })
