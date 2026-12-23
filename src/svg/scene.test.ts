@@ -9,6 +9,11 @@ import type { MeasureText } from './legend'
 
 const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
 /** Deterministic text measurement: 6px per char, ascent 10, descent 3. */
+/** What `fn` throws, as `<name>: <message>`. */
+const msg = (fn: () => unknown) => {
+  try { fn() } catch (e) { return `${(e as Error).name}: ${(e as Error).message}` }
+  return 'no error'
+}
 const measureText: MeasureText = (text, font) => ({ width: text.length * 6, height: font.size, ascent: 10, descent: 3 })
 const scene = (data: Trace[], layout: Layout = {}, opts: Partial<LayoutSceneOpts> = {}): Scene =>
   layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300, measureText, ...opts })
@@ -159,6 +164,22 @@ describe('layoutScene', () => {
     ])
     expect(s.scatters[0].line!.segments).toEqual([[[50, 240], [250, 60], [450, 150]]])
     expect(s.scatters[0].markers).toBe(null)
+  })
+
+  it("a `range` that isn't two finite values autoranges (plotly `getAutorangeDflt`), unless `autorange: false`", () => {
+    // hbt's CrowdingChart, when no series matches its filters: the empty `Math.min` / `max` give these
+    const data: Trace[] = [{ type: 'scatter', mode: 'lines', x: [0, 1, 2], y: [0, 10, 5] }]
+    const auto = scene(data).yaxis.range
+    const ranges = ([[Infinity, -Infinity], [0, -Infinity], [NaN, 3], [null, null]] as const).map(range => scene(data, { yaxis: { range: range as never } }).yaxis.range)
+    expect(ranges).toEqual([auto, auto, auto, auto])
+    // a `null` end is plotly's partial autorange (`autorange: 'min'` / `'max'`), which isn't supported
+    expect([
+      msg(() => scene(data, { yaxis: { range: [0, null] as never } })),
+      msg(() => scene(data, { yaxis: { range: [0, Infinity], autorange: false } })),
+    ]).toEqual([
+      'UnsupportedFeatureError: layout.yaxis.range (value [0,null])',
+      "UnsupportedFeatureError: layout.yaxis.range ([0,null] with `autorange: false` (plotly's `cleanRange` fallbacks aren't supported))",
+    ])
   })
 
   it('splits lines at gaps unless `connectgaps`', () => {
@@ -1203,10 +1224,6 @@ describe('bars: base, offset groups, marker opacity', () => {
 })
 
 describe('unsupported attributes', () => {
-  const msg = (fn: () => unknown) => {
-    try { fn() } catch (e) { return `${(e as Error).name}: ${(e as Error).message}` }
-    return 'no error'
-  }
   const bad: Trace[] = [{ type: 'bar', x: [1], y: [1], marker: { cornerradius: 4 } } as Trace]
 
   it('throw, naming the attribute', () => {

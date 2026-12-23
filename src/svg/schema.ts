@@ -642,7 +642,9 @@ const AXIS_SPEC: SpecNode = {
   categoryorder: ['trace'],
   tickangle: (v: unknown) => v === 'auto' || isAngle(v),
   autotickangles: (v: unknown) => Array.isArray(v) && v.length > 0 && v.every(isAngle),
-  range: (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isAxisInput),
+  // (plotly takes any values: one that isn't two finite ones autoranges, `scene.ts#isValidRange`. A single `null` is
+  // its partial autorange, which isn't supported)
+  range: (v: unknown) => Array.isArray(v) && v.length === 2 && (v.every(x => x === null) || v.every(x => isAxisInput(x) || typeof x === 'number')),
   autorange: [true, false],
   rangemode: ['normal', 'tozero', 'nonnegative'],
   tickmode: ['auto', 'linear', 'array'],

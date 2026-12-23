@@ -1197,10 +1197,19 @@ function axisPosition(ax: ResolvedAxis): ToCalc {
   }
 }
 
+/** plotly `isValidRange`: two values an axis can read (strings and dates are checked as they're read). A `range`
+ *  that isn't (e.g. `[Infinity, -Infinity]`, from an empty `Math.min` / `max`) autoranges, unless `autorange: false`. */
+export function isValidRange(range: readonly unknown[] | undefined): boolean {
+  return !!range && range.every(v => typeof v === 'string' || v instanceof Date || (typeof v === 'number' && isFinite(v)))
+}
+
 /** Explicit range, or autorange (plotly: autorange.ts#doAutoRange / getAutoRange). */
 function resolveRange(ax: ResolvedAxis, ext: Extremes[], length: number): [number, number] {
   const { input, type } = ax
-  if (input.range && input.autorange !== true) {
+  // plotly `getAutorangeDflt`
+  const autorange = input.autorange ?? !isValidRange(input.range)
+  if (input.range && !autorange) {
+    if (!isValidRange(input.range)) throw new UnsupportedFeatureError(`layout.${AXIS_KEY[ax.id]}.range`, `${JSON.stringify(input.range)} with \`autorange: false\` (plotly's \`cleanRange\` fallbacks aren't supported)`)
     const [r0, r1] = input.range.map(v => {
       const n = axisPosition(ax)(v)
       if (n === undefined && type !== 'category') throw new Error(`pltly/svg: invalid ${ax.id} axis range value ${JSON.stringify(v)}`)

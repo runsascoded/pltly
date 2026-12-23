@@ -626,6 +626,12 @@ function dualAxisConfigs(): SvgConfig[] {
       ...crowding(),
       layout: base(crowding().layout),
     },
+    ...([[Infinity, -Infinity], [0, -Infinity]] as const).map(range => ({
+      name: `invalid range [${range.join(', ')}] autoranges (hbt Crowding, no series matching)`,
+      note: "a `range` that isn't two finite values autoranges, as plotly's `getAutorangeDflt` makes it",
+      data: [{ type: 'scatter', mode: 'lines+markers', x: [2010, 2012, 2014], y: [3, 9, 6] }] as Trace[],
+      layout: base({ yaxis: { range: [...range] } }),
+    })),
     {
       name: 'yaxis2: stacked below, with lines, ticks and shapes',
       note: "`x` anchored to `y` (its line and ticks under `y`'s panel, above the gap); `y2` on the right below; `showline` and outside ticks on each; zerolines in each panel; a rect on `y2` (clipped to its panel, plotly `xy2`) and a line across the paper at a `y2` value (clip `y2`)",

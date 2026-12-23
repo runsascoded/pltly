@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { AXIS_KEYS, dragAxes, dragMode, keptRanges, panKeys, panRange, relayoutUpdate, zoomBox, zoomRanges, type DoubleClick, type ZoomBox } from './pan'
 import type { AxisId, AxisInput, Layout } from './schema'
-import { layoutRange, subplotAt, type Scene, type Subplot } from './scene'
+import { isValidRange, layoutRange, subplotAt, type Scene, type Subplot } from './scene'
 
 /** Per axis: the range to show, as `layout` input (`layoutRange`: date axes' as date strings), or `'auto'` to
  *  autorange (after a double-click on an axis the layout gives a range). */
@@ -162,7 +162,7 @@ export function usePan(
       const autoranged: Ranges = {}
       for (const id of pids) {
         const k = AXIS_KEYS[id]
-        const range = layout[k]?.range
+        const range = isValidRange(layout[k]?.range) ? layout[k]!.range : undefined
         if (reset && range) update[`${k}.range`] = [range[0], range[1]]
         else {
           update[`${k}.autorange`] = true
