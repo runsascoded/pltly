@@ -39,8 +39,9 @@
  *   measurement (label boxes, bar labels, axis titles, and everything where text sets a margin, by
  *   `automargin` or a legend beside the plot: rounded margins move the plot area). In CI's Playwright
  *   image these come out up to 1.02px apart. In a horizontal legend, positions along a row (and the
- *   row's width) get three times that: each item's ⅓px adds to those before it (3px after seven). On
- *   macOS the tolerances above suffice.
+ *   row's width) get three times that: each item's ⅓px adds to those before it (3px after seven). A
+ *   legend anchored at its center or right moves by half or all of its width's, and its items with it.
+ *   On macOS the tolerances above suffice.
  *
  * Accepted divergences go in `EXPECTED_DIFFS` (per case, a path pattern + reason); each is asserted
  * to still occur, so a fix surfaces as a failure prompting removal.
@@ -65,14 +66,23 @@ const isTextBox = (path: string) => /\.labels\[\d+\]\.box\.|^annotations\[/.test
 const isTitle = (path: string) => /^(x|y|y2)\.title\./.test(path)
 const isBarText = (path: string) => /^bars\[\d+\]\.texts\[/.test(path)
 
-/** Px added to the tolerances, for text measured differently: everywhere, or along a legend's rows. */
-interface Slop { all: number, legendRow: number }
+/** A legend's left edge: a horizontal one's `x`, with plotly's `'auto'` anchor. */
+const isLegendX = (path: string) => /^legend\.(box|bg|scroll\.clip)\.x$/.test(path)
+
+/** Px added to the tolerances, for text measured differently: everywhere, along a legend's rows, and where the
+ *  legend sits when anchored on its width. */
+interface Slop { all: number, legendRow: number, legendShift: number }
 
 function slopOf({ layout }: SvgConfig, hasLegend: boolean): Slop {
   const horizontal = hasLegend && layout.legend?.orientation === 'h'
   const textSetsMargin = layout.xaxis?.automargin || layout.yaxis?.automargin || layout.yaxis2?.automargin || (hasLegend && !horizontal)
   const all = textSetsMargin ? TEXT_SLOP : 0
-  return { all, legendRow: horizontal ? 3 * TEXT_SLOP : all }
+  // plotly `getXanchor`: `'auto'` is left of a third, right past two thirds, else center
+  const x = layout.legend?.x ?? (horizontal ? 0 : 1.02)
+  const xanchor = layout.legend?.xanchor ?? 'auto'
+  const shift = xanchor === 'right' || (xanchor === 'auto' && x >= 2 / 3) ? 1 : xanchor === 'center' || (xanchor === 'auto' && x > 1 / 3) ? 0.5 : 0
+  const legendRow = horizontal ? 3 * TEXT_SLOP : all
+  return { all, legendRow, legendShift: horizontal ? legendRow * shift : 0 }
 }
 
 interface Diff { path: string, ours: unknown, plotly: unknown }
@@ -90,7 +100,9 @@ function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[
       if (legend) dev.legend = Math.max(dev.legend, d)
       else if (text) dev.text = Math.max(dev.text, d)
       else dev.max = Math.max(dev.max, d)
-      const slop = isLegendRowX(path) ? slops.legendRow : text || isTitle(path) || isBarText(path) ? TEXT_SLOP : slops.all
+      const slop = isLegendRowX(path) ? slops.legendRow + slops.legendShift
+        : isLegendX(path) ? slops.all + slops.legendShift
+          : text || isTitle(path) || isBarText(path) ? TEXT_SLOP : slops.all
       if (!(d <= (legend ? LEGEND_PX_TOL : text ? TEXT_PX_TOL : PX_TOL) + slop)) out.push({ path, ours, plotly })
     }
     return

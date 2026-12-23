@@ -621,7 +621,9 @@ test.describe('custom legend items (`legendItem`, SVG only)', () => {
       ['leave', () => page.mouse.move(0, 0)],
       ['click B', () => item('B').click()],
       ['hover A', () => item('A').hover()],
-      ['leave', () => page.mouse.move(0, 0)],
+      // (onto B first: a click that also moves onto the item races its mouseover, which decides whether the unpin
+      // keeps the item's hover suppressed)
+      ['hover B', () => item('B').hover()],
       ['click B', () => item('B').click()],
       ['leave', () => page.mouse.move(0, 0)],
     ]
@@ -645,9 +647,9 @@ test.describe('custom legend items (`legendItem`, SVG only)', () => {
       // (the pointer stays on B)
       ['click B', [['A', 'dimmed'], ['B', 'hovered pinned active'], ['C', 'dimmed']]],
       ['hover A', [['A', 'hovered dimmed'], ['B', 'pinned active'], ['C', 'dimmed']]],
-      ['leave', [['A', 'dimmed'], ['B', 'pinned active'], ['C', 'dimmed']]],
-      // unpinned, but still hovered, so still active
-      ['click B', [['A', 'dimmed'], ['B', 'hovered active'], ['C', 'dimmed']]],
+      ['hover B', [['A', 'dimmed'], ['B', 'hovered pinned active'], ['C', 'dimmed']]],
+      // unpinned: still hovered, but not active until the pointer leaves it (`useSoloTrace`)
+      ['click B', [['A', ''], ['B', 'hovered'], ['C', '']]],
       ['leave', [['A', ''], ['B', ''], ['C', '']]],
     ])
   })
