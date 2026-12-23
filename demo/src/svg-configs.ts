@@ -1292,6 +1292,22 @@ function stackConfigs(): SvgConfig[] {
   ]
 }
 
+function symbolConfigs(): SvgConfig[] {
+  const symbols = ['circle', 'square', 'diamond', 'cross', 'x', 'triangle-up', 'triangle-down', 'triangle-left', 'triangle-right', 'star', 'line-ns', 'line-ew'] as const
+  const x6 = range(6, i => i + 1)
+  return [
+    {
+      name: 'marker symbols (hbt CrowdingChart)',
+      note: "each symbol plotly's way, on lines+markers; outlines on every other; sizes 7 and 12; the legend's at its capped size",
+      data: symbols.map((symbol, k): Trace => ({
+        type: 'scatter', mode: 'lines+markers', name: symbol, x: x6, y: x6.map(v => k + (v % 2) * 0.4),
+        marker: { symbol, size: k % 3 ? 7 : 12, ...k % 2 ? { line: { width: 1.5, color: '#333' } } : {} },
+      })),
+      layout: base({ showlegend: true, height: 420 }),
+    },
+  ]
+}
+
 function plotKitConfigs(): SvgConfig[] {
   const years = range(11, i => 2014 + i)
   const SERIES = [
@@ -1843,6 +1859,8 @@ export const CONFIGS: SvgConfig[] = [
   ...fillConfigs(),
   // --- stacked areas ---------------------------------------------------------
   ...stackConfigs(),
+  // --- marker symbols ----------------------------------------------------------
+  ...symbolConfigs(),
   // --- scatter labels, marker outlines ----------------------------------------
   ...scatterTextConfigs(),
   // --- tick prefixes / suffixes, text shadows --------------------------------
