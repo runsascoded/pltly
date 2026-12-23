@@ -203,11 +203,10 @@ export function SvgPlot({
   const clickEnabled = !disableSoloTrace || !!onActiveTraceChange
   const fadeEnabled = !(disableLegendHover && disableSoloTrace)
   const boldEnabled = !(disableLegendHover && disableSoloTrace && !onActiveTraceChange && !onHoverTraceChange)
+  // as on the plotly backend, clicking an annotation isn't a click outside (`KEEP_PIN_SELECTOR`)
   useOutsideDismiss(
     !disableSoloDismiss && !(disableSoloTrace && !onActiveTraceChange),
     () => { resetSolo(); onResetSolo?.() },
-    // as on the plotly backend, clicking an annotation isn't a click outside
-    target => !!target.closest('.pltly-annotation'),
   )
 
   const linkedRef = useRef(linkedTraces)

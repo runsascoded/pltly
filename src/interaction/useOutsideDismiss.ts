@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { pointOf, movedBeyondTap, type Point } from './tap'
 
-/** Elements whose clicks never dismiss: either backend's legend items, and consumer opt-outs. */
-export const KEEP_PIN_SELECTOR = '.legend .traces, .pltly-legend-item, [data-pltly-keep-pin]'
+/** Elements whose clicks never dismiss: either backend's legend items and annotations, and consumer opt-outs. Apps
+ *  with a document click handler of their own (e.g. "unpin all") can skip the same targets with it. */
+export const KEEP_PIN_SELECTOR = '.legend .traces, .pltly-legend-item, .js-plotly-plot .annotation, .pltly-annotation, [data-pltly-keep-pin]'
 
 /**
  * Outside-click/tap dismiss, renderer-agnostic: a document-level click whose target isn't a legend
- * item, a `[data-pltly-keep-pin]` region (or descendant), or anything `keep(target)` claims calls
+ * item, an annotation, a `[data-pltly-keep-pin]` region (or descendant), or anything `keep(target)` claims calls
  * `onDismiss`. Only genuine taps/clicks count: the `touchend` ending a page scroll (or the
  * `mouseup` ending a drag) moved beyond the tap threshold (`./tap`) and is ignored.
  *
