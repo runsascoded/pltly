@@ -1,8 +1,8 @@
 import { Fragment as _Fragment, jsx as _jsx } from "react/jsx-runtime";
-import { LINE_SPACING, lineRuns } from './text.js';
+import { LINE_SPACING, convertEntities, lineRuns } from './text.js';
 function Runs({ line }) {
     if (!line.includes('<'))
-        return _jsx(_Fragment, { children: line });
+        return _jsx(_Fragment, { children: convertEntities(line) });
     return _jsx(_Fragment, { children: lineRuns(line).map(({ text, bold, size, color, family }, i) => bold || size || color || family
             ? _jsx("tspan", { fontWeight: bold ? 'bold' : undefined, fontSize: size, fill: color, fontFamily: family, children: text }, i)
             : text) });

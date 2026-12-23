@@ -318,6 +318,7 @@ export const LAYOUT_SPEC = {
     annotations: (v) => Array.isArray(v),
     annotationoverlap: ['show', 'hide'],
     dragmode: ['pan', 'zoom', 'select', 'lasso', false],
+    clickmode: ['event', 'none'],
     uirevision: IGNORED,
     datarevision: IGNORED,
     revision: IGNORED,

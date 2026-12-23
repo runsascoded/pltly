@@ -17,7 +17,10 @@ export interface TextRun {
 }
 /** `<span style>`'s CSS declarations, by property. */
 export declare function spanStyle(tag: string): Record<string, string>;
-/** The runs of one line from `splitLines`, with their fonts. */
+/** Text with plotly's entities decoded: `&lt;` `&gt;` `&amp;` `&nbsp;` `&mu;` `&times;` `&plusmn;` `&deg;`, and
+ *  numeric ones (`&#946;`, `&#x3b2;`). Others stay as written. */
+export declare function convertEntities(text: string): string;
+/** The runs of one line from `splitLines`, with their fonts; entities decoded (`convertEntities`). */
 export declare function lineRuns(line: string): TextRun[];
 /** Measure one line from `splitLines`, each run in its font: as wide as its runs, as tall as the tallest. */
 export declare function measureLine(line: string, font: {

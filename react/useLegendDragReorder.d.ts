@@ -5,9 +5,15 @@ export interface LegendSelectors {
 }
 export declare const PLOTLY_LEGEND: LegendSelectors;
 export declare const SVG_LEGEND: LegendSelectors;
+/** How long a touch must hold still on a legend item before it drags (ms); moving sooner scrolls the page. */
+export declare const LEGEND_LONG_PRESS_MS = 400;
 /**
  * Make legend items drag-reorderable via pointer events.
  * After each render, call `handlers.onUpdate()` to re-attach listeners.
+ *
+ * The mouse (or pen) drags as soon as it moves. A touch drags only after holding still for
+ * `LEGEND_LONG_PRESS_MS`: a swipe that starts on the legend scrolls the page, in any direction and
+ * whatever the legend's shape.
  *
  * The hook reads trace names from the items' text (`selectors`, plotly's legend by default) and
  * reports the new order via `onReorder` when a drag completes.
