@@ -232,10 +232,17 @@ const FIXTURE_LIST: InteractFixture[] = [
     svgOnly: true,
     props: { data: Array.from({ length: 14 }, (_, i) => ({ type: 'scatter', mode: 'lines', name: `${2013 + i}`, x: [1, 2, 3], y: [i, i + 3, i + 1] })), layout: { ...baseLayout, legend: { overflow: 'shrink' } } },
   },
-  ...([['lines', 14], ['bars', 10]] as const).map(([kind, itemwidth]): InteractFixture => ({
-    id: `narrow-legend-${kind}`,
-    title: `A year legend on a phone, narrow ${kind} symbols (SVG only)`,
-    note: `412px wide, 25 years ('01–'25) below the plot; \`itemwidth: ${itemwidth}\`, \`itemtextgap: 4\`, so each entry is its symbol, 4px, and its text`,
+  ...([
+    ['lines', 'lines', 14, undefined],
+    ['bars', 'bars', 10, undefined],
+    ['balanced', 'lines', 14, 'balanced'],
+    ['fill', 'lines', 14, 'fill'],
+  ] as const).map(([id, kind, itemwidth, rows]): InteractFixture => ({
+    id: `narrow-legend-${id}`,
+    title: `A year legend on a phone: narrow ${kind} symbols${rows ? `, \`rows: '${rows}'\`` : ''} (SVG only)`,
+    note: `412px wide, 25 years ('01–'25) below the plot; \`itemwidth: ${itemwidth}\`, \`itemtextgap: 4\`, so each entry is its symbol, 4px, and its text${
+      rows ? `. Centered on the figure (\`xref\` / \`yref: 'container'\`), so rows can use its full width; ${rows === 'fill' ? 'each row spread across it' : 'rows evenly filled'}` : ''
+    }`,
     svgOnly: true,
     width: 412,
     props: {
@@ -246,7 +253,20 @@ const FIXTURE_LIST: InteractFixture[] = [
         x: [1, 2, 3],
         y: [i, i + 3, i + 1],
       })),
-      layout: { ...baseLayout, height: 420, ...kind === 'bars' && { barmode: 'stack' }, legend: { orientation: 'h', itemwidth, itemtextgap: 4 } },
+      layout: {
+        ...baseLayout,
+        height: 420,
+        ...kind === 'bars' && { barmode: 'stack' },
+        // (a container-referenced legend reserves the bottom as if the requested margin were free: the x axis's
+        // labels need their own push, as in plotly)
+        ...rows && { xaxis: { automargin: true } },
+        legend: {
+          orientation: 'h',
+          itemwidth,
+          itemtextgap: 4,
+          ...rows && { rows, xref: 'container', yref: 'container', x: 0.5, xanchor: 'center', y: 0, yanchor: 'bottom' },
+        },
+      },
     },
   })),
   ...(['pct', 'count'] as const).map(view => ({

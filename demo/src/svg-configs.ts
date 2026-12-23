@@ -182,6 +182,24 @@ function legendConfigs(): SvgConfig[] {
       layout: withLegend({ legend: { orientation: 'h', itemwidth: 44 } }),
     },
     {
+      name: 'legend container-referenced, at the bottom',
+      note: "`xref` / `yref: 'container'`, `x: 0.5` centered, `y: 0` bottom-anchored: placed on the figure, it reserves the bottom margin (plotly `expandMargin`) instead of pushing",
+      data: yearLines(12),
+      layout: withLegend({ legend: { orientation: 'h', xref: 'container', yref: 'container', x: 0.5, xanchor: 'center', y: 0, yanchor: 'bottom' } }),
+    },
+    {
+      name: 'legend paper x, container y',
+      note: "`x: 0` at the plot's left (paper), `yref: 'container'` `y: 0.02` from the figure's bottom: it reserves the bottom margin. (Container x with paper y below the plot is unstable in plotly: each redraw reserves more)",
+      data: yearLines(8),
+      layout: withLegend({ legend: { orientation: 'h', x: 0, yref: 'container', y: 0.02, yanchor: 'bottom' } }),
+    },
+    {
+      name: 'legend container-referenced, vertical, right',
+      note: "`xref` / `yref: 'container'`, `x: 1` right-anchored, `y: 0.5`: a vertical legend reserves the right margin",
+      data: lines3(),
+      layout: withLegend({ legend: { xref: 'container', yref: 'container', x: 1, xanchor: 'right', y: 0.5, yanchor: 'middle' } }),
+    },
+    {
       name: 'legend styled (font, bg, border)',
       note: 'legend font size/color, `bgcolor`, `bordercolor` + `borderwidth`',
       data: lines3(),

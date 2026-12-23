@@ -91,7 +91,7 @@ src/
 │   ├── schema.ts        # Supported plotly-subset attributes; UnsupportedFeatureError
 │   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port)
 │   ├── LegendLayer.tsx  # Renders the legend; scrolls it when taller than `maxheight`
-│   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes → plot area
+│   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes (and reserved margins) → plot area
 │   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge
 │   ├── text.ts          # `<br>` / `<b>` / `<span style>` line runs, text boxes, `%{…}` templates
 │   ├── TextLines.tsx    # Renders `text.ts` lines (bold and styled runs) inside a `<text>`

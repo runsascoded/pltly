@@ -39,11 +39,15 @@ Today a horizontal legend at 412px fits 5 line entries per row, or 6 bar entries
 - **`legend.itemtextgap`** (pltly-only) is the px from each entry's symbol *as drawn* to its text: a line's end, a square's or marker's right edge (outline included). In a horizontal legend each entry has its own text position. In a vertical or grouped legend the texts line up at the farthest one, so mixed lines and squares stay aligned. Unset, the text sits where plotly puts it.
 - Interaction fixtures `narrow-legend-lines` (`itemwidth: 14`) and `narrow-legend-bars` (`itemwidth: 10`), both with `itemtextgap: 4` at 412px, fit 7 and 8 entries per row. Unit tests in `legend.test.ts` cover the geometry.
 
-### Part 2: balanced, filled rows; `xref: 'container'` (next)
+### Part 2: balanced, filled rows; `xref: 'container'` (done)
 
-Planned as pltly-only `legend.rows`:
-- `'balanced'` keeps plotly's per-row count but spreads entries evenly over the rows (26 at up to 7 per row: 7, 7, 6, 6).
-- `'fill'` also spreads each row across the legend's width ("all"-justified).
-- `legend.xref: 'container'` positions as in plotly (including its reserved margin), and with `rows` set the rows span the figure's width.
+- **`legend.xref` / `yref: 'container'`** follow plotly. `x` / `y` are fractions of the figure, and the legend reserves one side of the margins (plotly's `expandMargin` + `doAutoMargin`'s `reservedMargin`) instead of pushing. Scene-parity configs "legend container-referenced, at the bottom" / "…, vertical, right" and "legend paper x, container y" match stock and the fork.
+  - As in plotly, the reserved side treats the requested margin as free unless another push claims it. A bottom legend therefore overlaps the x tick labels unless the x axis has `automargin: true`.
+  - Plotly's container x with paper y below the plot is unstable: each redraw reserves more. Don't use that combination.
+- **`legend.rows`** (pltly-only, horizontal legends without groups):
+  - `'balanced'` keeps plotly's count per row (its fixed `maxItemWidth + itemGap` columns) and spreads the entries evenly over that many rows, larger rows first. At 412px, 25 years go 7, 6, 6, 6 where plotly gives 8, 8, 8, 1.
+  - `'fill'` also justifies each row: its first entry at the legend's left, its last `itemGap` short of the right. Hit areas run to the next entry.
+  - With `xref: 'container'` the rows may use the figure's width from the anchor (centered: all of it) rather than the plot's.
+- Fixtures `narrow-legend-balanced` and `narrow-legend-fill` (container-referenced at the bottom, x `automargin`) show both. Unit tests: `legend.test.ts` "`rows` (pltly)".
 
-### Part 3: `renderLegendItem` (after)
+### Part 3: `renderLegendItem` (next)

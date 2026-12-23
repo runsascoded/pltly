@@ -9,8 +9,9 @@
  * - `plots/plots.ts#doAutoMargin`: the l/r and t/b pair solve over every pair of pushes (plus the
  *   requested margins as the `base` push), the `minreducedwidth/height` clamp, rounding;
  *   `#initMargins` (the requested margins, rounded); `#didMarginChange` (1px tolerance).
- * - `reservedMargin` is always empty here (it's only set by container-referenced title automargin and
- *   shifted axes, neither of which is modeled).
+ * - `#doAutoMargin`'s `reservedMargin`: what container-referenced legends reserve on one side (plotly
+ *   `legend/draw.ts#expandMargin`), less what the requested margin already leaves past the pushes. (Title
+ *   automargin and shifted axes, which also reserve, aren't modeled.)
  */
 const { abs, max, min, round } = Math
 
@@ -50,7 +51,7 @@ export function baseSize(margin: Margins, size: { width: number, height: number 
  * plotly: plots.ts#autoMargin (per push) + #doAutoMargin (all pushes). `autoexpand: false` isn't
  * handled here: callers pass no pushes (plotly records none).
  */
-export function autoMargins(margin: Margins, size: { width: number, height: number }, pushList: readonly MarginPush[]): PlotSize {
+export function autoMargins(margin: Margins, size: { width: number, height: number }, pushList: readonly MarginPush[], reservedList: readonly Partial<Margins>[] = []): PlotSize {
   const { width, height } = size
   const constrain = (v: number, lo: number, hi: number) => min(max(v, lo), hi)
   const maxSpaceW = max(0, width - constrain(width - margin.l - margin.r, MIN_SPECIFIED, MIN_REDUCED))
@@ -80,6 +81,16 @@ export function autoMargins(margin: Margins, size: { width: number, height: numb
       t: { val: push.yt ?? push.y, size: t + pad },
     })
   }
+  const sides = ['l', 'r', 't', 'b'] as const
+  const reserved: Margins = { l: 0, r: 0, t: 0, b: 0 }
+  for (const s of sides) {
+    reserved[s] = max(0, ...reservedList.map(m => m[s] ?? 0))
+    // only what the requested margin doesn't already leave past the largest push
+    const pushed = max(0, ...pushes.slice(1).map(p => p[s].size))
+    reserved[s] = max(0, reserved[s] - max(0, margin[s] - pushed))
+  }
+  const availW = width - reserved.l - reserved.r
+  const availH = height - reserved.t - reserved.b
   let { l: ml, r: mr, t: mt, b: mb } = margin
   for (const p1 of pushes) {
     const { val: fl, size: pl } = p1.l
@@ -87,14 +98,14 @@ export function autoMargins(margin: Margins, size: { width: number, height: numb
     for (const p2 of pushes) {
       const { val: fr, size: pr } = p2.r
       if (fr > fl) {
-        const newL = (pl * fr + (pr - width) * fl) / (fr - fl)
-        const newR = (pr * (1 - fl) + (pl - width) * (1 - fr)) / (fr - fl)
+        const newL = (pl * fr + (pr - availW) * fl) / (fr - fl)
+        const newR = (pr * (1 - fl) + (pl - availW) * (1 - fr)) / (fr - fl)
         if (newL + newR > ml + mr) { ml = newL; mr = newR }
       }
       const { val: ft, size: pt } = p2.t
       if (ft > fb) {
-        const newB = (pb * ft + (pt - height) * fb) / (ft - fb)
-        const newT = (pt * (1 - fb) + (pb - height) * (1 - ft)) / (ft - fb)
+        const newB = (pb * ft + (pt - availH) * fb) / (ft - fb)
+        const newT = (pt * (1 - fb) + (pb - availH) * (1 - ft)) / (ft - fb)
         if (newB + newT > mb + mt) { mb = newB; mt = newT }
       }
     }
@@ -107,7 +118,7 @@ export function autoMargins(margin: Margins, size: { width: number, height: numb
     const rH = (mb + mt) / maxSpaceH
     if (rH > 1) { mb /= rH; mt /= rH }
   }
-  const l = round(ml), r = round(mr), t = round(mt), b = round(mb)
+  const l = round(ml) + reserved.l, r = round(mr) + reserved.r, t = round(mt) + reserved.t, b = round(mb) + reserved.b
   return { l, r, t, b, w: round(width) - l - r, h: round(height) - t - b }
 }
 

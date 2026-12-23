@@ -263,6 +263,11 @@ export interface LegendLayout {
   orientation?: 'v' | 'h'
   x?: number
   y?: number
+  /** `'paper'` (default): `x` / `y` are fractions of the plot area, and the legend pushes the margins to fit.
+   *  `'container'`: fractions of the figure, and the legend reserves its side of the margins (plotly's
+   *  `expandMargin`). */
+  xref?: 'paper' | 'container'
+  yref?: 'paper' | 'container'
   xanchor?: 'auto' | 'left' | 'center' | 'right'
   yanchor?: 'auto' | 'top' | 'middle' | 'bottom'
   /** Height to scroll past: px, or up to 1 a share of the plot's height (the figure's, if horizontal or
@@ -287,6 +292,11 @@ export interface LegendLayout {
    *  line's end, a square's edge). In a vertical or grouped legend, the texts line up at the farthest of them.
    *  Default: plotly's text position, 10px past the slot. */
   itemtextgap?: number
+  /** pltly's (plotly ignores it), for horizontal legends without groups: `'balanced'` keeps plotly's number of
+   *  entries per row but spreads them evenly over the rows (26 at up to 7 a row: 7, 7, 6, 6, not 7, 7, 7, 5);
+   *  `'fill'` also spreads each row's entries across the legend's width. With `xref: 'container'`, the rows can
+   *  run to the figure's edge (from the anchor), not only the plot area's width. */
+  rows?: 'balanced' | 'fill'
   font?: { size?: number, color?: string, family?: string }
   bgcolor?: string
   bordercolor?: string
@@ -685,8 +695,7 @@ const TITLE_SPEC: SpecNode = {
 /** pltly's floor for `legend.itemwidth` (plotly's is 30). */
 export const MIN_LEGEND_ITEM_WIDTH = 8
 
-/** Paper-referenced legends only (`xref`/`yref: 'container'` and titles, `itemgap`,
- *  `valign`, `indentation`, `itemsizing` are not modeled). Click behavior attrs are
+/** Legend titles, `itemgap`, `valign`, `indentation` and `itemsizing` are not modeled. Click behavior attrs are
  *  ignored: legend clicks are pltly's (hover/pin/solo), not plotly's toggle. */
 const LEGEND_SPEC: SpecNode = {
   orientation: ['v', 'h'],
@@ -694,14 +703,15 @@ const LEGEND_SPEC: SpecNode = {
   y: isNumber,
   xanchor: ['auto', 'left', 'center', 'right'],
   yanchor: ['auto', 'top', 'middle', 'bottom'],
-  xref: ['paper'],
-  yref: ['paper'],
+  xref: ['paper', 'container'],
+  yref: ['paper', 'container'],
   traceorder: ['normal', 'reversed', 'grouped', 'reversed+grouped', 'grouped+reversed'],
   tracegroupgap: isNonNegNumber,
   entrywidth: isNonNegNumber,
   entrywidthmode: ['pixels', 'fraction'],
   itemwidth: (v: unknown) => isNumber(v) && (v as number) >= MIN_LEGEND_ITEM_WIDTH,
   itemtextgap: isNonNegNumber,
+  rows: ['balanced', 'fill'],
   font: isFont,
   bgcolor: isString,
   bordercolor: isString,

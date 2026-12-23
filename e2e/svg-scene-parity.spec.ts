@@ -139,6 +139,8 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   'legend horizontal below (pltly demo)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend horizontal wrapping': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend itemwidth, horizontal': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'legend container-referenced, at the bottom': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'legend paper x, container y': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend horizontal scrolls': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'stacked areas (hbt HistoryChart)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'stacked areas, `groupnorm: percent` (hbt)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },

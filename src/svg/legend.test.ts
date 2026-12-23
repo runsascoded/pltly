@@ -190,6 +190,37 @@ describe('layoutScene legend', () => {
     })
   })
 
+  describe('`rows` (pltly): balanced, filled', () => {
+    const names = Array.from({ length: 20 }, (_, i) => `n${String(i).padStart(2, '0')}`)
+    // rows of [name, x from the legend's left]
+    const legendRows = (legend: Layout['legend']) => {
+      const l = scene(names.map(n => line(n)), { margin, legend: { orientation: 'h', ...legend } }).legend!
+      const byY = new Map<number, [string, number][]>()
+      for (const i of l.items) byY.set(i.y, [...byY.get(i.y) ?? [], [i.name, r2(i.x - l.x)]])
+      return { counts: [...byY.values()].map(r => r.length), rows: [...byY.values()], width: l.width }
+    }
+
+    it("balanced: plotly's count per row (58px items in 63px columns, 6 within the plot's 410px), spread evenly", () => {
+      expect(legendRows({}).counts).toEqual([6, 6, 6, 2])
+      const { counts, rows, width } = legendRows({ rows: 'balanced' })
+      expect([counts, rows[0].map(([, x]) => x), width]).toEqual([[5, 5, 5, 5], [0, 63, 126, 189, 252], 315])
+    })
+
+    it("fill: each row spans the legend's width, its first entry at the left and its last `itemGap` short of the right", () => {
+      // (410 − 5 − 5 · 58) / 4 = 28.75 between entries
+      const { counts, rows, width } = legendRows({ rows: 'fill' })
+      expect([counts, rows[3], width]).toEqual([[5, 5, 5, 5], [['n15', 0], ['n16', 86.75], ['n17', 173.5], ['n18', 260.25], ['n19', 347]], 410])
+    })
+
+    it("with `xref: 'container'`, rows run to the figure's edge from the anchor", () => {
+      const bottom = { xref: 'container', yref: 'container', y: 0, yanchor: 'bottom' } as const
+      // 500px from x 0: 8 columns, so 3 rows
+      expect(legendRows({ ...bottom, rows: 'balanced', x: 0 }).counts).toEqual([7, 7, 6])
+      // centered at 0.5: the whole width too
+      expect(legendRows({ ...bottom, rows: 'fill', x: 0.5, xanchor: 'center' }).width).toEqual(500)
+    })
+  })
+
   it('names unnamed traces `trace <i>`', () => {
     expect(scene([{ x: [1], y: [1] }, { x: [1], y: [2] }], { margin }).legend!.items.map(i => i.name)).toEqual(['trace 0', 'trace 1'])
   })

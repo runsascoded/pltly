@@ -220,8 +220,10 @@ export function getAutoRange(extremes: Extremes, length: number, rangemode: Rang
     return [lower, upper]
   }
 
-  let lo = minbest!
-  let hi = maxbest!
+  // (no pair: an axis with no length, e.g. margins that overran the figure; plotly would throw)
+  if (!minbest || !maxbest) return [minmin, maxmax]
+  let lo = minbest
+  let hi = maxbest
   if (toZero) {
     if (lo.val >= 0) lo = { val: 0, pad: 0, extrapad: false, nopad: true }
     if (hi.val <= 0) hi = { val: 0, pad: 0, extrapad: false, nopad: true }

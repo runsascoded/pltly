@@ -32,7 +32,7 @@ import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combi
 import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type YAxisId } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
-import { autoMargins, baseSize, didMarginChange, type MarginPush, type PlotSize } from './margins'
+import { autoMargins, baseSize, didMarginChange, type MarginPush, type Margins, type PlotSize } from './margins'
 import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot, type AxisSide, type Box, type LabelRotation } from './axisLabels'
 import { defaultMeasureText } from './measure'
 import { patternScene, type PatternLayout, type PatternScene } from './pattern'
@@ -929,8 +929,11 @@ function layoutPasses(args: {
 }): { gs: PlotSize, legend: LegendScene | null, axes: DrawnAxes } {
   const { margin, autoexpand, size, legend: L, axes, measure, report } = args
   let legendPush: MarginPush | null = null
+  let legendReserved: Partial<Margins> | null = null
   let axisPushes: (MarginPush | null)[] = []
-  const doAutoMargin = () => autoMargins(margin, size, autoexpand ? [legendPush, ...axisPushes].filter((p): p is MarginPush => !!p) : [])
+  const doAutoMargin = () => autoexpand
+    ? autoMargins(margin, size, [legendPush, ...axisPushes].filter((p): p is MarginPush => !!p), legendReserved ? [legendReserved] : [])
+    : autoMargins(margin, size, [])
   // plotly `_pushmarginIds`: the legend (registered when it pushes) and every `automargin` axis
   const nIds = (L && autoexpand ? 1 : 0) + axes.filter(ax => ax.automargin).length
   const maxRedraws = 3 * (1 + nIds)
@@ -944,7 +947,10 @@ function layoutPasses(args: {
       if (L) {
         const r = layoutLegend(L, gs, size, autoexpand, measure)
         legend = r.scene
-        if (autoexpand) legendPush = r.push
+        if (autoexpand) {
+          legendPush = r.push
+          legendReserved = r.reserved
+        }
       }
       gs = doAutoMargin()
     }

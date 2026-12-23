@@ -20,7 +20,7 @@
  */
 import { textShadow } from './color'
 import { dashStyle } from './dash'
-import type { MarginPush, PlotSize } from './margins'
+import type { MarginPush, Margins, PlotSize } from './margins'
 import { patternScene, type PatternLayout, type PatternScene } from './pattern'
 import type { Layout, LegendLayout, Trace } from './schema'
 import type { MarkerSymbol } from './symbols'
@@ -151,6 +151,9 @@ export interface ResolvedLegend {
   orientation: 'v' | 'h'
   x: number
   y: number
+  /** `'paper'`: `x` / `y` are plot-area fractions; `'container'`: figure fractions. */
+  xref: 'paper' | 'container'
+  yref: 'paper' | 'container'
   xanchor: XAnchor
   yanchor: YAnchor
   grouped: boolean
@@ -167,6 +170,9 @@ export interface ResolvedLegend {
   itemwidth: number
   /** pltly's: px from each entry's drawn symbol to its text; `undefined`: plotly's text position. */
   itemtextgap: number | undefined
+  /** pltly's, for horizontal legends: `'balanced'` spreads entries evenly over the rows, `'fill'` also spreads
+   *  each row across the legend's width; `undefined`: plotly's rows. */
+  rows: 'balanced' | 'fill' | undefined
   tracegroupgap: number
   /** Entries in draw order, grouped (plotly `legendData`). */
   groups: LegendTraceInput[][]
@@ -274,6 +280,8 @@ export function resolveLegend(
     orientation,
     x,
     y,
+    xref: legend.xref ?? 'paper',
+    yref: legend.yref ?? 'paper',
     xanchor,
     yanchor,
     grouped,
@@ -288,6 +296,7 @@ export function resolveLegend(
     entrywidthmode: legend.entrywidthmode ?? 'pixels',
     itemwidth: legend.itemwidth ?? ITEM_WIDTH,
     itemtextgap: legend.itemtextgap,
+    rows: legend.rows,
     tracegroupgap: legend.tracegroupgap ?? TRACE_GROUP_GAP,
     groups,
   }
@@ -295,7 +304,10 @@ export function resolveLegend(
 
 export interface LegendLayoutResult {
   scene: LegendScene
-  push: MarginPush
+  /** A paper-referenced legend's margin push. */
+  push: MarginPush | null
+  /** A container-referenced one's reserved margin, on one side. */
+  reserved: Partial<Margins> | null
 }
 
 /** plotly: lib/index.ts#constrain — with the bounds swapped (a legend bigger than the figure), `v`
@@ -376,10 +388,13 @@ export function layoutLegend(
   const isLeftOf = L.x < 0 || (L.x === 0 && L.xanchor === 'right')
   const isRightOf = L.x > 1 || (L.x === 1 && L.xanchor === 'left')
   const hw = size.width / 2
+  // (pltly's `rows`, on a container-referenced legend: as far as the figure's edge from its anchor)
+  const containerWidth = L.xanchor === 'left' ? size.width * (1 - L.x) : L.xanchor === 'right' ? size.width * L.x : 2 * size.width * min(L.x, 1 - L.x)
   const legendMaxWidth = max(
-    isLeftOf ? ((isBelow || isAbove) && L.xanchor === 'left' ? gs.l + gs.w : hw)
-      : isRightOf ? ((isBelow || isAbove) && L.xanchor === 'right' ? gs.r + gs.w : hw)
-        : gs.w,
+    L.rows && L.xref === 'container' ? containerWidth
+      : isLeftOf ? ((isBelow || isAbove) && L.xanchor === 'left' ? gs.l + gs.w : hw)
+        : isRightOf ? ((isBelow || isAbove) && L.xanchor === 'right' ? gs.r + gs.w : hw)
+          : gs.w,
     2 * textGap,
   )
 
@@ -389,6 +404,8 @@ export function layoutLegend(
   let height = 0
   let toggleRectWidth = 0
   const groupWidths = new Map<string, number>()
+  /** With `rows`: each item's hit width, to the next item in its row. */
+  const rowHits = new Map<Row, number>()
   if (isVertical) {
     rows.forEach((g, gi) => {
       const gy = L.grouped ? gi * L.tracegroupgap : 0
@@ -431,6 +448,44 @@ export function layoutLegend(
     }
     width = max(maxRowWidth, groupOffsetX) + bw
     height = groupOffsetY + maxGroupHeightInRow + endPad
+  } else if (L.rows && !isFraction) {
+    // pltly's `rows`: plotly's count per row (fixed `maxItemWidth + itemGap` columns, or one row when all fit),
+    // spread evenly over the rows; `'fill'` justifies each row to the legend's width
+    const all = rows.flat()
+    const widths = all.map(traceWidth)
+    const maxItemWidth = max(0, ...widths)
+    const pitch = maxItemWidth + itemGap
+    const combined = widths.reduce((a, b) => a + b, 0)
+    const oneRow = combined + bw2 + (all.length - 1) * itemGap < legendMaxWidth
+    let perRow = all.length
+    if (!oneRow) {
+      perRow = 1
+      while ((perRow + 1) * pitch + bw - itemGap < legendMaxWidth) perRow++
+    }
+    const nRows = ceil(all.length / perRow)
+    const counts = Array.from({ length: nRows }, (_, k) => floor(all.length / nRows) + (k < all.length % nRows ? 1 : 0))
+    const fill = L.rows === 'fill'
+    const innerWidth = legendMaxWidth - bw2 - itemGap
+    let start = 0
+    let maxRowWidth = 0
+    for (const count of counts) {
+      const row = all.slice(start, start + count)
+      const rowWidths = widths.slice(start, start + count)
+      start += count
+      const gap = fill && count > 1 ? (innerWidth - rowWidths.reduce((a, b) => a + b, 0)) / (count - 1) : itemGap
+      let x = 0
+      row.forEach((r, j) => {
+        pos.set(r, [bw + x, bw + height + r.height / 2 + itemGap])
+        const next = fill || oneRow ? rowWidths[j] + gap : pitch
+        // (to the next item; the last, `itemGap` past its own width)
+        rowHits.set(r, j < count - 1 ? next : rowWidths[j] + itemGap)
+        if (j === count - 1) maxRowWidth = max(maxRowWidth, x + rowWidths[j] + itemGap)
+        x += next
+      })
+      height += max(0, ...row.map(r => r.height))
+    }
+    width = fill ? legendMaxWidth : maxRowWidth + bw2
+    height += endPad
   } else {
     const all = rows.flat()
     let maxItemWidth = 0
@@ -474,12 +529,16 @@ export function layoutLegend(
   height = ceil(max(height, 2 * (bw + itemGap)))
   const effHeight = min(height, maxHeight)
 
-  // drawOne: anchoring (paper x/y), optional autoexpand constraint
-  let lx = gs.l + gs.w * L.x - FROM_TL[L.xanchor] * width
-  let ly = gs.t + gs.h * (1 - L.y) - FROM_TL[L.yanchor] * effHeight
+  // drawOne: anchoring (paper or container x/y), the autoexpand constraint (paper refs only)
+  const paperX = L.xref === 'paper'
+  const paperY = L.yref === 'paper'
+  let lx = (paperX ? gs.l + gs.w * L.x : size.width * L.x) - FROM_TL[L.xanchor] * width
+  let ly = (paperY ? gs.t + gs.h * (1 - L.y) : size.height * (1 - L.y)) - FROM_TL[L.yanchor] * effHeight
+  // (expandMargin reserves from the unconstrained position)
+  const reservable = { r: size.width - lx, l: lx + width, b: size.height - ly, t: ly + effHeight }
   if (autoexpand) {
-    lx = constrain(lx, 0, size.width - width)
-    ly = constrain(ly, 0, size.height - effHeight)
+    if (paperX) lx = constrain(lx, 0, size.width - width)
+    if (paperY) ly = constrain(ly, 0, size.height - effHeight)
   }
 
   // setupTraceToggle / computeLegendDimensions toggle rects
@@ -490,8 +549,8 @@ export function layoutLegend(
       const ox = lx + px
       const oy = ly + py
       const t = r.t
-      let hitW = toggleRectWidth || (L.grouped && t.legendgroup !== '' && groupWidths.has(t.legendgroup) ? groupWidths.get(t.legendgroup)! : traceWidth(r))
-      if (!isVertical && !isFraction) hitW += itemGap
+      let hitW = rowHits.get(r) ?? (toggleRectWidth || (L.grouped && t.legendgroup !== '' && groupWidths.has(t.legendgroup) ? groupWidths.get(t.legendgroup)! : traceWidth(r)))
+      if (!isVertical && !isFraction && !rowHits.has(r)) hitW += itemGap
       items.push({
         trace: t.index,
         name: t.name,
@@ -529,16 +588,22 @@ export function layoutLegend(
       startAtEnd: L.scrollstart === 'end',
     }
   }
-  // expandMargin (paper x and y)
-  const push: MarginPush = {
-    x: L.x,
-    y: L.y,
-    l: width * FROM_TL[L.xanchor],
-    r: width * FROM_BR[L.xanchor],
-    b: effHeight * FROM_BR[L.yanchor],
-    t: effHeight * FROM_TL[L.yanchor],
+  // expandMargin: paper x and y push; otherwise the legend reserves one side, by its container-referenced position
+  if (paperX && paperY) {
+    const push: MarginPush = {
+      x: L.x,
+      y: L.y,
+      l: width * FROM_TL[L.xanchor],
+      r: width * FROM_BR[L.xanchor],
+      b: effHeight * FROM_BR[L.yanchor],
+      t: effHeight * FROM_TL[L.yanchor],
+    }
+    return { scene, push, reserved: null }
   }
-  return { scene, push }
+  const sideY = L.y < 0.5 ? 'b' : 't'
+  const sideX = L.x < 0.5 ? 'l' : 'r'
+  const side = paperX ? sideY : paperY ? sideX : isVertical ? sideX : sideY
+  return { scene, push: null, reserved: { [side]: reservable[side] } }
 }
 
 /**
