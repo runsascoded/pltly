@@ -20,7 +20,7 @@
  */
 import { dashStyle } from './dash.js';
 import { patternScene } from './pattern.js';
-import { LINE_SPACING, measureLine, splitLines } from './text.js';
+import { LINE_SPACING, measureLine, pointTextOffset, splitLines } from './text.js';
 const { abs, ceil, max, min } = Math;
 // plotly: components/legend/constants.ts, attributes.ts, style.ts
 const ITEM_GAP = 5;
@@ -359,6 +359,8 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
  * opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides the bar fill (unified
  * hover uses the hovered bar's color).
  */
+/** plotly: legend/style.ts#stylePoints — the "Aa" sample's font size. */
+const TEXT_SAMPLE_SIZE = 10;
 export function legendSymbol(t, ox, oy, barColor) {
     const centerX = (ITEM_WIDTH + ITEM_GAP * 2) / 2;
     const lw = min(t.lineWidth, MAX_LINE_WIDTH);
@@ -371,12 +373,17 @@ export function legendSymbol(t, ox, oy, barColor) {
             ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: y0, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
             : null,
         marker: t.kind === 'scatter' && t.hasMarkers
-            ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor, opacity: max(t.markerOpacity, 0.2) }
+            ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor, opacity: max(t.markerOpacity, 0.2), lineColor: t.markerLineColor, lineWidth: min(t.markerLineWidth, MAX_MARKER_LINE_WIDTH) }
             : null,
         bar: t.kind === 'bar'
             ? { x: ox + centerX - 6, y: oy - 6, width: 12, height: 12, fill: barColor ?? t.barColor, pattern: t.barPattern && { ...t.barPattern, x: ox + centerX, y: oy }, stroke: barLw ? t.barLineColor : null, strokeWidth: barLw }
             : null,
+        sample: t.kind === 'scatter' && t.textSample && !t.hasMarkers && !t.hasLines && !scatterFill ? textSample(t.textSample, ox + centerX, oy) : null,
     };
+}
+function textSample({ position, color, family }, x, y) {
+    const { dx, dy, anchor } = pointTextOffset(position, TEXT_SAMPLE_SIZE, 0, 1);
+    return { x: x + dx, y: y + dy, anchor, lines: ['Aa'], font: { family, size: TEXT_SAMPLE_SIZE, color } };
 }
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
 export function legendInput(t, index, r) {
@@ -400,6 +407,9 @@ export function legendInput(t, index, r) {
         markerColor: r.markerColor ?? '',
         markerSize: r.markerSize ?? 6,
         markerOpacity: r.markerOpacity ?? 1,
+        markerLineColor: r.markerLineColor ?? '',
+        markerLineWidth: r.markerLineWidth ?? 0,
+        textSample: r.textSample ?? null,
         fill: r.fill ?? null,
         fillsToNext: !!r.fillsToNext,
         barColor: firstColor(r.color),

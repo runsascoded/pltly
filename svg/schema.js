@@ -29,6 +29,11 @@ const isHoverText = (v) => (isScalar(v) && (typeof v !== 'string' || isPlainHove
 const isPlainHoverText = (v) => [...v.matchAll(HOVER_TAGS)].every(m => /^(br|b)$/i.test(m[2]));
 const oneOrEach = (check) => (v) => Array.isArray(v) ? v.every(check) : check(v);
 const isFraction = (v) => isNumber(v) && v >= 0 && v <= 1;
+/** plotly's flaglist: any of the flags, each once, or `'none'`. */
+const isScatterMode = (v) => v === 'none' || (isString(v) && (() => {
+    const flags = v.split('+');
+    return new Set(flags).size === flags.length && flags.every(f => ['lines', 'markers', 'text'].includes(f));
+})());
 const isSpikemode = (v) => isString(v) && v.split('+').every(f => ['toaxis', 'across', 'marker'].includes(f));
 const DASHES = ['solid', 'dot', 'dash', 'longdash', 'dashdot', 'longdashdot'];
 const HOVERLABEL_SPEC = {
@@ -61,15 +66,19 @@ const TRACE_COMMON = {
     meta: IGNORED,
     uid: IGNORED,
 };
+const SCATTER_TEXT_POSITIONS = ['top', 'middle', 'bottom'].flatMap(v => ['left', 'center', 'right'].map(h => `${v} ${h}`));
 export const SCATTER_SPEC = {
     ...TRACE_COMMON,
     type: ['scatter'],
-    mode: ['lines', 'markers', 'lines+markers', 'none'],
+    mode: isScatterMode,
     line: { color: isString, width: isNonNegNumber, dash: DASHES, shape: ['linear', 'hv', 'vh', 'hvh', 'vhv'] },
-    marker: { color: isString, size: isNonNegNumber, opacity: isFraction },
+    marker: { color: isString, size: isNonNegNumber, opacity: isFraction, line: { color: isString, width: isNonNegNumber } },
     connectgaps: [true, false],
-    // hover-only without a `text` mode
     text: isHoverText,
+    texttemplate: (v) => isString(v) && isPlainHoverText(v),
+    textposition: oneOrEach(v => SCATTER_TEXT_POSITIONS.includes(v)),
+    textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString },
+    cliponaxis: [true, false],
     fill: ['none', 'tozeroy', 'tozerox', 'tonexty', 'tonextx', 'toself', 'tonext'],
     fillcolor: isString,
     hoveron: ['points', 'fills', 'points+fills', 'fills+points'],

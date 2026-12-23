@@ -36,7 +36,7 @@ import { autoMargins, baseSize, didMarginChange } from './margins.js';
 import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot } from './axisLabels.js';
 import { defaultMeasureText } from './measure.js';
 import { patternScene } from './pattern.js';
-import { splitLines } from './text.js';
+import { pointTextOffset, splitLines, templateString } from './text.js';
 import { barText, hasBarText, uniformBarTexts } from './barText.js';
 import { annotationExtremes, layoutAnnotations, resolveAnnotations } from './annotations.js';
 import { layoutShapes, resolveShapes, shapeExtremes } from './shapes.js';
@@ -349,7 +349,7 @@ export function layoutScene(data, layout, opts) {
         const convs = [converters.x.conv, converters[yAxisIdOf(trace)].conv];
         if (typeOf(trace) === 'bar')
             return resolveBar(trace, index, visible, dfltColor, converters.x, converters[yAxisIdOf(trace)], report);
-        return resolveScatter(trace, index, visible, dfltColor, ...convs, layout.hovermode !== false, report);
+        return resolveScatter(trace, index, visible, dfltColor, ...convs, layout.hovermode !== false, font, report);
     });
     // plotly: scatter/grouping_defaults.ts — offset groups, per alignment group of bars along one position
     // axis, over the bar traces that aren't `visible: false`, in data order. In `group` mode only traces
@@ -441,7 +441,7 @@ export function layoutScene(data, layout, opts) {
         const first = firstScatter.get(t.yaxis) === t.index;
         if (openEnded && (fill === 'tozerox' || (fill === 'tonextx' && first)))
             xOpts.tozero = true;
-        else if (fill === 'tonexty' || fill === 'tozeroy' || !t.hasMarkers) {
+        else if (fill === 'tonexty' || fill === 'tozeroy' || (!t.hasMarkers && !t.hasText)) {
             xOpts.padded = false;
             xOpts.ppad = 0;
         }
@@ -531,21 +531,24 @@ export function layoutScene(data, layout, opts) {
         },
     });
     const { plot, mapped, results } = passes.axes;
-    // plotly: `_hasClipOnAxisFalse` — labels of out-of-range bars are hidden on every bar trace
-    const hideOutside = data.some((t, i) => t.type === 'bar' && resolved[i].visible && t.cliponaxis === false && t.textposition !== 'none');
+    // plotly: plots.ts `_hasClipOnAxisFalse`, per subplot: a trace that reads `cliponaxis` (a bar with labels, a
+    // scatter with markers or labels) sets it false. Labels of out-of-range bars and points are then hidden, on
+    // every trace of the subplot.
+    const clipOnAxisFalse = new Set(resolved.filter(r => data[r.index].visible !== false && data[r.index].cliponaxis === false && (r.kind === 'bar' ? data[r.index].textposition !== 'none' : r.hasMarkers || r.hasText)).map(r => r.yaxis));
     const { uniformtext } = layout;
-    const textArgs = { font, measure, hideOutside, minSize: uniformtext?.mode ? uniformtext.minsize : undefined };
+    const textArgs = { font, measure, minSize: uniformtext?.mode ? uniformtext.minsize : undefined };
     const barMarks = [];
     const scatterMarks = [];
     const filled = [];
     for (const t of resolved) {
         if (!t.visible)
             continue;
+        const formats = { hideOutside: clipOnAxisFalse.has(t.yaxis), xFormat: results.x.tickState, yFormat: results[t.yaxis].tickState };
         if (t.kind === 'bar')
-            barMarks.push(barMark(t, data[t.index], barResults.get(t.index), mapped.x, mapped[t.yaxis], barOpts, { ...textArgs, xFormat: results.x.tickState, yFormat: results[t.yaxis].tickState }));
+            barMarks.push(barMark(t, data[t.index], barResults.get(t.index), mapped.x, mapped[t.yaxis], barOpts, { ...textArgs, ...formats }));
         else {
             const segments = scatterSegments(t, mapped.x, mapped[t.yaxis]);
-            const mark = scatterMark(t, data[t.index].zorder ?? 0, segments, mapped.x, mapped[t.yaxis]);
+            const mark = scatterMark(t, data[t.index], data[t.index].zorder ?? 0, segments, mapped.x, mapped[t.yaxis], { font, ...formats });
             scatterMarks.push(mark);
             filled.push({ r: t, mark, segments, zero: { x: mapped.x.abs(0), y: mapped[t.yaxis].abs(0) } });
         }
@@ -693,21 +696,22 @@ function toCalc(values, conv, n) {
         return Array.from({ length: n }, (_, i) => i);
     return values.slice(0, n).map(conv);
 }
-function resolveScatter(t, index, visible, dfltColor, xConv, yConv, hoverable, report) {
+function resolveScatter(t, index, visible, dfltColor, xConv, yConv, hoverable, font, report) {
     const n = min(t.x?.length ?? Infinity, t.y?.length ?? Infinity);
     const len = isFinite(n) ? n : 0;
     // plotly: scatter/defaults.ts — lines+markers below PTS_LINESONLY (20) points
     const mode = t.mode ?? (len < 20 ? 'lines+markers' : 'lines');
-    const hasLines = mode.includes('lines');
-    const hasMarkers = mode.includes('markers');
+    const flags = mode.split('+');
+    const hasLines = flags.includes('lines');
+    const hasMarkers = flags.includes('markers');
     // plotly: scatter/line_defaults.ts — the line defaults to a scalar `marker.color`
     const lineColor = t.line?.color ?? t.marker?.color ?? dfltColor;
     const lineWidth = t.line?.width ?? 2;
     // plotly: scatter/marker_defaults.ts — marker color inherits an explicit line color
     const markerColor = t.marker?.color ?? t.line?.color ?? dfltColor;
     const fill = t.fill ?? 'none';
-    // plotly: scatter/defaults.ts — `hoveron` defaults to points with markers, and fills for `toself` / `tonext`
-    const hoveron = t.hoveron ?? ([hasMarkers && 'points', (fill === 'toself' || fill === 'tonext') && 'fills'].filter(Boolean).join('+') || 'points');
+    // plotly: scatter/defaults.ts — `hoveron` defaults to points with markers or labels, and fills for `toself` / `tonext`
+    const hoveron = t.hoveron ?? ([(hasMarkers || flags.includes('text')) && 'points', (fill === 'toself' || fill === 'tonext') && 'fills'].filter(Boolean).join('+') || 'points');
     if (visible && hoverable && fill !== 'none' && hoveron.includes('fills') && t.hoverinfo !== 'skip')
         report('scatter.hoveron', 'hover on fills');
     return {
@@ -721,6 +725,7 @@ function resolveScatter(t, index, visible, dfltColor, xConv, yConv, hoverable, r
         y: toCalc(t.y, yConv, len),
         hasLines,
         hasMarkers,
+        hasText: flags.includes('text'),
         lineColor,
         lineWidth,
         dash: dashStyle(t.line?.dash ?? 'solid', lineWidth),
@@ -728,6 +733,13 @@ function resolveScatter(t, index, visible, dfltColor, xConv, yConv, hoverable, r
         markerColor,
         markerSize: t.marker?.size ?? 6,
         markerOpacity: t.marker?.opacity ?? 1,
+        // plotly: scatter/marker_defaults.ts — an explicit line color that differs from the marker's (with lines or not)
+        markerLineColor: t.marker?.line?.color ?? (t.line?.color !== undefined && t.line.color !== markerColor ? t.line.color : DEFAULT_LINE),
+        markerLineWidth: t.marker?.line?.width ?? 0,
+        // plotly: legend/style.ts#stylePoints — the first label's position and font (`textfont` defaults to `layout.font`)
+        textSample: flags.includes('text')
+            ? { position: at(t.textposition, 0) ?? 'middle center', color: at(t.textfont?.color, 0) ?? font.color, family: t.textfont?.family ?? font.family }
+            : null,
         // (plotly reads `connectgaps` only with lines)
         connectgaps: hasLines && (t.connectgaps ?? false),
         mode,
@@ -1000,7 +1012,6 @@ function barMark(t, input, calc, X, Y, opts, textArgs) {
     const texts = [];
     const labeled = hasBarText(input);
     const format = (A, state, v) => isNum(v) ? hoverLabelText(state, v, A.ax.input.hoverformat) : '';
-    const inRange = ({ range: [a, b] }, v) => min(a, b) <= v && v <= max(a, b);
     for (const di of calc.bars) {
         const fill = Array.isArray(t.color) ? t.color[di.i] : t.color;
         const p0 = P.l2p(di.p0), p1 = P.l2p(di.p1);
@@ -1109,20 +1120,64 @@ function scatterSegments(t, X, Y) {
         segments.push(cur);
     return segments;
 }
-function scatterMark(t, zorder, segments, X, Y) {
+const at = (v, i) => Array.isArray(v) ? v[i] : v;
+const inRange = ({ range: [a, b] }, v) => min(a, b) <= v && v <= max(a, b);
+/** plotly: drawing#textPointStyle — a label's text (`texttemplate` over the point's values, else its `text`). */
+function scatterLabel(input, t, i, X, Y, args) {
+    if (!input.texttemplate) {
+        const v = at(input.text, i);
+        return typeof v === 'number' ? String(v) : typeof v === 'string' ? v : '';
+    }
+    // plotly: lib#appendArrayPointValue — the trace's arrays, at the point; `%{x}` / `%{y}` without a format are
+    // labelled as on hover (scatter/format_labels.ts)
+    const data = { x: input.x?.[i], y: input.y?.[i] };
+    if (Array.isArray(input.text))
+        data.text = input.text[i];
+    if (input.customdata)
+        data.customdata = input.customdata[i];
+    return templateString(input.texttemplate, data, {
+        xLabel: hoverLabelText(args.xFormat, t.x[i], X.ax.input.hoverformat),
+        yLabel: hoverLabelText(args.yFormat, t.y[i], Y.ax.input.hoverformat),
+    });
+}
+function scatterMark(t, input, zorder, segments, X, Y, args) {
     const n = min(t.x.length, t.y.length);
-    const valid = (i) => isNum(t.x[i]) && isNum(t.y[i]);
+    // plotly: drawing#hideOutsideRangePoint, on every trace of a subplot with a `cliponaxis: false` one
+    const shown = (i) => isNum(t.x[i]) && isNum(t.y[i]) && !(args.hideOutside && !(inRange(X, t.x[i]) && inRange(Y, t.y[i])));
     const line = t.hasLines ? { segments, color: t.lineColor, width: t.lineWidth, dasharray: t.dash } : null;
     let markers = null;
     if (t.hasMarkers) {
         const points = [];
         for (let i = 0; i < n; i++) {
-            if (valid(i))
+            if (shown(i))
                 points.push({ i, x: X.abs(t.x[i]), y: Y.abs(t.y[i]) });
         }
-        markers = { points, r: t.markerSize / 2, color: t.markerColor, opacity: t.markerOpacity };
+        markers = { points, r: t.markerSize / 2, color: t.markerColor, opacity: t.markerOpacity, line: { color: t.markerLineColor, width: t.markerLineWidth } };
     }
-    return { kind: 'scatter', trace: t.index, fills: [], line, markers, opacity: t.opacity, zorder, yaxis: t.yaxis };
+    const texts = [];
+    if (t.hasText) {
+        const { textfont: tf } = input;
+        for (let i = 0; i < n; i++) {
+            if (!shown(i))
+                continue;
+            const text = scatterLabel(input, t, i, X, Y, args);
+            const size = at(tf?.size, i) ?? args.font.size;
+            if (!text || !(size > 0))
+                continue;
+            const lines = splitLines(text);
+            // plotly: the marker's radius (`d.mrc`, drawing#makePointStyleFns), which labels stay clear of
+            const { dx, dy, anchor } = pointTextOffset(at(input.textposition, i) ?? 'middle center', size, t.hasMarkers ? (t.markerSize || 6) / 2 : 0, lines.length);
+            texts.push({
+                i,
+                x: X.abs(t.x[i]) + dx,
+                y: Y.abs(t.y[i]) + dy,
+                anchor,
+                lines,
+                font: { family: tf?.family ?? args.font.family, size, color: at(tf?.color, i) ?? args.font.color },
+            });
+        }
+    }
+    return { kind: 'scatter', trace: t.index, fills: [], line, markers, texts, clip: input.cliponaxis !== false, opacity: t.opacity, zorder, yaxis: t.yaxis };
 }
 const LINKED_FILLS = new Set(['tonext', 'tonextx', 'tonexty']);
 /**
@@ -1197,18 +1252,18 @@ function combineColors(front, back) {
 /** plotly: scatter/get_trace_color.ts (scalar marker colors, no marker lines); the fill's color when nothing else shows. */
 function scatterTraceColor(r) {
     const fillcolor = r.fill === 'none' ? '' : r.fillcolor;
-    if (r.mode === 'lines')
+    if (r.hasLines && !r.hasMarkers && !r.hasText)
         return opacity(r.lineColor) ? r.lineColor : fillcolor;
-    if (r.mode === 'none')
+    if (!r.hasLines && !r.hasMarkers && !r.hasText)
         return fillcolor;
-    if (opacity(r.markerColor)) {
-        const op = opacity(r.markerColor);
-        if (op < 0.3) {
-            const c = parseColor(r.markerColor);
-            return `rgba(${round(c.r)}, ${round(c.g)}, ${round(c.b)}, 0.3)`;
-        }
-        return r.markerColor;
-    }
+    // the markers, else their outline (plotly has no `marker` without them)
+    const tc = !r.hasMarkers ? ''
+        : opacity(r.markerColor) ? r.markerColor
+            : opacity(r.markerLineColor) && r.markerLineWidth ? r.markerLineColor
+                : '';
+    // not too transparent
+    if (tc)
+        return opacity(tc) < 0.3 ? addOpacity(tc, 0.3) : tc;
     return opacity(r.lineColor) && r.hasLines && r.lineWidth ? r.lineColor : fillcolor;
 }
 /** plotly: bar/hover.ts#getTraceColor */
@@ -1422,5 +1477,11 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, bar
 function legendInputFor(t, r) {
     return legendInput(t, r.index, r.kind === 'bar'
         ? { kind: 'bar', color: r.color, pattern: r.pattern, barLineColor: r.lineColor, barLineWidth: r.lineWidth }
-        : { kind: 'scatter', hasLines: r.hasLines, hasMarkers: r.hasMarkers, lineColor: r.lineColor, lineWidth: r.lineWidth, dash: r.dashName, markerColor: r.markerColor, markerSize: r.markerSize, markerOpacity: r.markerOpacity, fill: r.fill === 'none' ? null : r.fillcolor, fillsToNext: r.fill === 'tonextx' || r.fill === 'tonexty' });
+        : {
+            kind: 'scatter', hasLines: r.hasLines, hasMarkers: r.hasMarkers, lineColor: r.lineColor, lineWidth: r.lineWidth, dash: r.dashName,
+            markerColor: r.markerColor, markerSize: r.markerSize, markerOpacity: r.markerOpacity,
+            markerLineColor: r.markerLineColor, markerLineWidth: r.markerLineWidth,
+            textSample: r.textSample,
+            fill: r.fill === 'none' ? null : r.fillcolor, fillsToNext: r.fill === 'tonextx' || r.fill === 'tonexty',
+        });
 }

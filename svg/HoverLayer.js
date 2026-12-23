@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { defaultMeasureText } from './measure.js';
 import { hoverChanged, hoverPoints, placedEventPoint } from './hover.js';
 import { hoverLabels } from './hoverLabels.js';
-import { BarSwatch } from './PatternFill.js';
+import { SymbolShapes } from './LegendLayer.js';
 import { TextAt } from './TextLines.js';
 import { listenHoverDismiss } from '../interaction/hoverDismiss.js';
 import { movedBeyondTap, pointOf } from '../interaction/tap.js';
@@ -131,10 +131,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         labels.labels.forEach(l => parts.push(_jsxs("g", { className: "pltly-hover-label", "data-trace": l.trace, transform: `translate(${l.x},${l.y})`, children: [l.nameRect && _jsx("rect", { x: l.nameRect.x, y: l.nameRect.y, width: l.nameRect.width, height: l.nameRect.height, fill: l.nameRect.fill }), l.name && _jsx(TextAt, { t: l.name, className: "name" }), _jsx("path", { d: l.path, fill: l.fill, stroke: l.stroke, strokeWidth: 1 }), _jsx(TextAt, { t: l.nums, className: "nums" })] }, `l${l.trace}-${l.index}`)));
         const u = labels.unified;
         if (u) {
-            parts.push(_jsxs("g", { className: "pltly-hover-unified", transform: `translate(${u.x},${u.y})`, children: [_jsx("rect", { className: "bg", x: u.bg.x, y: u.bg.y, width: u.bg.width, height: u.bg.height, fill: u.bg.fill, stroke: u.bg.stroke, strokeWidth: u.bg.strokeWidth, shapeRendering: "crispEdges" }), u.title && _jsx(TextAt, { t: u.title, className: "title" }), u.items.map(it => {
-                        const { fill, line, marker, bar } = it.symbol;
-                        return (_jsxs("g", { className: "pltly-hover-item", "data-trace": it.trace, transform: `translate(${it.x},${it.y})`, children: [_jsxs("g", { className: "symbol", opacity: it.symbolOpacity === 1 ? undefined : it.symbolOpacity, children: [fill && _jsx("rect", { className: "pltly-fill-swatch", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: fill.color }), line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined }), bar && _jsx(BarSwatch, { bar: bar }), marker && _jsx("circle", { cx: marker.x, cy: marker.y, r: marker.r, fill: marker.color, opacity: marker.opacity === 1 ? undefined : marker.opacity })] }), _jsx(TextAt, { t: it.text })] }, it.trace));
-                    })] }, "unified"));
+            parts.push(_jsxs("g", { className: "pltly-hover-unified", transform: `translate(${u.x},${u.y})`, children: [_jsx("rect", { className: "bg", x: u.bg.x, y: u.bg.y, width: u.bg.width, height: u.bg.height, fill: u.bg.fill, stroke: u.bg.stroke, strokeWidth: u.bg.strokeWidth, shapeRendering: "crispEdges" }), u.title && _jsx(TextAt, { t: u.title, className: "title" }), u.items.map(it => (_jsxs("g", { className: "pltly-hover-item", "data-trace": it.trace, transform: `translate(${it.x},${it.y})`, children: [_jsx("g", { className: "symbol", opacity: it.symbolOpacity === 1 ? undefined : it.symbolOpacity, children: _jsx(SymbolShapes, { symbol: it.symbol }) }), _jsx(TextAt, { t: it.text })] }, it.trace)))] }, "unified"));
         }
     }
     return _jsx("g", { ref: gRef, className: "pltly-hover", pointerEvents: "none", children: parts });

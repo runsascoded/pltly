@@ -1,16 +1,20 @@
-import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 /** Renders the legend, and scrolls it when it's taller than `maxheight`. */
 import { useEffect, useId, useRef, useState } from 'react';
 import { BarSwatch } from './PatternFill.js';
-import { TextLines } from './TextLines.js';
+import { TextAt, TextLines } from './TextLines.js';
 const { max, min } = Math;
 // plotly: components/legend/constants.ts
 const SCROLLBAR_COLOR = '#808BA4';
+/** A legend item's symbol, drawn as plotly layers it: fill, line, bar, marker, "Aa" (also in the unified hover box). */
+export function SymbolShapes({ symbol: { fill, line, marker, bar, sample } }) {
+    return (_jsxs(_Fragment, { children: [fill && _jsx("rect", { className: "pltly-fill-swatch", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: fill.color }), line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined }), bar && _jsx(BarSwatch, { bar: bar }), marker && _jsx("circle", { cx: marker.x, cy: marker.y, r: marker.r, fill: marker.color, opacity: marker.opacity === 1 ? undefined : marker.opacity, stroke: marker.lineWidth ? marker.lineColor : undefined, strokeWidth: marker.lineWidth || undefined }), sample && _jsx(TextAt, { t: sample, className: "pltly-text-sample" })] }));
+}
 function LegendItem({ item, font, opts }) {
-    const { fill, line, marker, bar, text, hit } = item;
+    const { text, hit } = item;
     const h = opts?.handlers;
     const weight = opts?.fontWeight?.(item.trace);
-    return (_jsxs("g", { className: "pltly-legend-item", "data-trace": item.trace, opacity: item.opacity === 1 ? undefined : item.opacity, onMouseOver: h?.onMouseOver && (() => h.onMouseOver(item.trace)), onMouseOut: h?.onMouseOut && (() => h.onMouseOut(item.trace)), onClick: h?.onClick && (() => h.onClick(item.trace)), onDoubleClick: h?.onDoubleClick && (() => h.onDoubleClick(item.trace)), children: [_jsxs("g", { className: "pltly-legend-symbol", opacity: item.symbolOpacity === 1 ? undefined : item.symbolOpacity, children: [fill && _jsx("rect", { className: "pltly-fill-swatch", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: fill.color }), line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined }), bar && _jsx(BarSwatch, { bar: bar }), marker && _jsx("circle", { cx: marker.x, cy: marker.y, r: marker.r, fill: marker.color, opacity: marker.opacity === 1 ? undefined : marker.opacity })] }), _jsx("text", { x: text.x, y: text.y, textAnchor: "start", fontSize: font.size, fill: font.color, fontFamily: font.family, fontWeight: weight, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: text.lines, x: text.x, y: text.y }) }), _jsx("rect", { className: "pltly-legend-hit", x: hit.x, y: hit.y, width: hit.width, height: hit.height, fill: "transparent", pointerEvents: "all", style: { cursor: 'pointer' } })] }));
+    return (_jsxs("g", { className: "pltly-legend-item", "data-trace": item.trace, opacity: item.opacity === 1 ? undefined : item.opacity, onMouseOver: h?.onMouseOver && (() => h.onMouseOver(item.trace)), onMouseOut: h?.onMouseOut && (() => h.onMouseOut(item.trace)), onClick: h?.onClick && (() => h.onClick(item.trace)), onDoubleClick: h?.onDoubleClick && (() => h.onDoubleClick(item.trace)), children: [_jsx("g", { className: "pltly-legend-symbol", opacity: item.symbolOpacity === 1 ? undefined : item.symbolOpacity, children: _jsx(SymbolShapes, { symbol: item }) }), _jsx("text", { x: text.x, y: text.y, textAnchor: "start", fontSize: font.size, fill: font.color, fontFamily: font.family, fontWeight: weight, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: text.lines, x: text.x, y: text.y }) }), _jsx("rect", { className: "pltly-legend-hit", x: hit.x, y: hit.y, width: hit.width, height: hit.height, fill: "transparent", pointerEvents: "all", style: { cursor: 'pointer' } })] }));
 }
 /**
  * Wheel, touch drag, and scrollbar drag. Past either end, wheel and touch go on to scroll the page.

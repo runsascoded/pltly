@@ -24,7 +24,7 @@ import { AnnotationLayer } from './AnnotationLayer.js';
 import { HoverLayer } from './HoverLayer.js';
 import { LegendLayer } from './LegendLayer.js';
 import { PatternDef } from './PatternFill.js';
-import { TextLines } from './TextLines.js';
+import { TextAt, TextLines } from './TextLines.js';
 import { usePan } from './usePan.js';
 /** plotly: plots/layout_attributes.ts default `height` (used when the container has no height). */
 const DEFAULT_HEIGHT = 450;
@@ -198,8 +198,10 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
         return (_jsx("g", { className: "pltly-bars", "data-trace": bar.trace, opacity: bar.opacity === 1 ? undefined : bar.opacity, stroke: bar.line.width ? bar.line.color : undefined, strokeWidth: bar.line.width || undefined, clipPath: bar.clipTexts ? clip : undefined, children: children.sort((a, b) => a.i - b.i).flatMap(c => c.nodes) }, `b${bar.trace}`));
     };
     const scatterNode = (sc) => {
-        const { fills, line, markers } = sc;
-        return (_jsxs("g", { className: "pltly-scatter", "data-trace": sc.trace, opacity: sc.opacity === 1 ? undefined : sc.opacity, clipPath: clip, children: [fills.map(f => _jsx("path", { className: "pltly-fill", "data-trace": f.trace, d: f.d, fill: f.color, stroke: "none" }, `f${f.trace}`)), line && line.segments.map((seg, i) => (_jsx("polyline", { points: seg.map(([x, y]) => `${x},${y}`).join(' '), fill: "none", stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined, strokeLinejoin: "round" }, i))), markers && markers.points.map(p => _jsx("circle", { cx: p.x, cy: p.y, r: markers.r, fill: markers.color, opacity: markers.opacity === 1 ? undefined : markers.opacity }, p.i))] }, `s${sc.trace}`));
+        const { fills, line, markers, texts } = sc;
+        // `cliponaxis: false`: only the fills and line are clipped
+        const lineClip = sc.clip ? undefined : clip;
+        return (_jsxs("g", { className: "pltly-scatter", "data-trace": sc.trace, opacity: sc.opacity === 1 ? undefined : sc.opacity, clipPath: sc.clip ? clip : undefined, children: [fills.map(f => _jsx("path", { className: "pltly-fill", "data-trace": f.trace, d: f.d, fill: f.color, stroke: "none", clipPath: lineClip }, `f${f.trace}`)), line && line.segments.map((seg, i) => (_jsx("polyline", { points: seg.map(([x, y]) => `${x},${y}`).join(' '), fill: "none", stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined, strokeLinejoin: "round", clipPath: lineClip }, i))), markers && markers.points.map(p => (_jsx("circle", { cx: p.x, cy: p.y, r: markers.r, fill: markers.color, opacity: markers.opacity === 1 ? undefined : markers.opacity, stroke: markers.line.width ? markers.line.color : undefined, strokeWidth: markers.line.width || undefined }, p.i))), texts.map(t => _jsx(TextAt, { t: t, className: "pltly-scattertext" }, `t${t.i}`))] }, `s${sc.trace}`));
     };
     const marks = marksInOrder(scene).map(m => m.kind === 'bar' ? barNode(m) : scatterNode(m));
     const gridLayer = (axis) => axis.grid && (_jsx("g", { className: `pltly-${axis.id}grid`, opacity: axisOpacity(axis), children: axis.grid.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: axis.grid.color, width: axis.grid.width }, i)) }, axis.id));

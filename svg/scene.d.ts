@@ -171,6 +171,7 @@ export interface ScatterMark {
         segments: [number, number][][];
         dasharray: string;
     } & Stroke | null;
+    /** `line`: the outline (`width` 0: none). */
     markers: {
         points: {
             i: number;
@@ -180,11 +181,30 @@ export interface ScatterMark {
         r: number;
         color: string;
         opacity: number;
+        line: Stroke;
     } | null;
+    /** Labels (`text` mode), over the markers. */
+    texts: ScatterText[];
+    /** Whether markers and labels are clipped to the plot area (`cliponaxis`); lines and fills always are. */
+    clip: boolean;
     /** Trace `opacity` (plotly applies it to the trace group). */
     opacity: number;
     zorder: number;
     yaxis: YAxisId;
+}
+/** A scatter label (plotly `g.textpoint`): a `<text>` at `(x, y)`, its first line's baseline. */
+export interface ScatterText {
+    /** Index into the trace's data arrays. */
+    i: number;
+    x: number;
+    y: number;
+    anchor: 'start' | 'middle' | 'end';
+    lines: string[];
+    font: {
+        family: string;
+        size: number;
+        color: string;
+    };
 }
 export interface Scene {
     width: number;

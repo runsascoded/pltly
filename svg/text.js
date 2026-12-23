@@ -166,3 +166,20 @@ export function templateString(template, data, labels) {
         return String(value);
     });
 }
+const TEXT_OFFSET_SIGN = { start: 1, end: -1, middle: 0, bottom: 1, top: -1 };
+/**
+ * Where a scatter label sits around its point (plotly: drawing#textPointPosition): the offset of its first line's
+ * baseline, and its anchor. `markerRadius`: the drawn marker's (0 without markers), which labels stay clear of.
+ */
+export function pointTextOffset(position, fontSize, markerRadius, nLines) {
+    const v = position.includes('top') ? 'top' : position.includes('bottom') ? 'bottom' : 'middle';
+    const anchor = position.includes('left') ? 'end' : position.includes('right') ? 'start' : 'middle';
+    const r = markerRadius ? markerRadius / 0.8 + 1 : 0;
+    const numLines = (nLines - 1) * LINE_SPACING + 1;
+    const sv = TEXT_OFFSET_SIGN[v];
+    return {
+        dx: TEXT_OFFSET_SIGN[anchor] * r,
+        dy: fontSize * 0.75 + sv * r + ((sv - 1) * numLines * fontSize) / 2,
+        anchor,
+    };
+}

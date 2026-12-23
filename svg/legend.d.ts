@@ -34,6 +34,14 @@ export interface LegendTraceInput {
     markerColor: string;
     markerSize: number;
     markerOpacity: number;
+    markerLineColor: string;
+    markerLineWidth: number;
+    /** A scatter with labels and nothing else: its first label's position and font (plotly's "Aa" sample). */
+    textSample: {
+        position: string;
+        color: string;
+        family: string;
+    } | null;
     /** `fillcolor`, for a scatter with a `fill`. */
     fill: string | null;
     /** `fill: 'tonextx'` or `'tonexty'` (reverses the legend by default). */
@@ -78,12 +86,15 @@ export interface LegendItemScene {
         width: number;
         dasharray: string;
     } | null;
+    /** `lineWidth` 0: no outline. */
     marker: {
         x: number;
         y: number;
         r: number;
         color: string;
         opacity: number;
+        lineColor: string;
+        lineWidth: number;
     } | null;
     bar: {
         x: number;
@@ -94,6 +105,18 @@ export interface LegendItemScene {
         pattern: PatternScene | null;
         stroke: string | null;
         strokeWidth: number;
+    } | null;
+    /** plotly's "Aa", for a scatter with labels and nothing else. */
+    sample: {
+        x: number;
+        y: number;
+        anchor: 'start' | 'middle' | 'end';
+        lines: string[];
+        font: {
+            family: string;
+            size: number;
+            color: string;
+        };
     } | null;
     /** Hover/click target (plotly's `legendtoggle` rect), absolute. */
     hit: {
@@ -204,14 +227,7 @@ export declare function layoutLegend(L: ResolvedLegend, gs: PlotSize, size: {
     width: number;
     height: number;
 }, autoexpand: boolean, measure: MeasureText): LegendLayoutResult;
-/**
- * A legend item's symbol, at item origin `(ox, oy)` (the row's left edge, vertical center).
- * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), fill `M5,0h30v6h-30z` under it (both raised 2px
- * without markers, the fill 3px without a line too), marker at `(itemwidth + textgap) / 2` (size clamped to 2–16,
- * opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides the bar fill (unified
- * hover uses the hovered bar's color).
- */
-export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar'>;
+export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'>;
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
 export declare function legendInput(t: Trace, index: number, r: {
     kind: 'scatter' | 'bar';
@@ -223,6 +239,9 @@ export declare function legendInput(t: Trace, index: number, r: {
     markerColor?: string;
     markerSize?: number;
     markerOpacity?: number;
+    markerLineColor?: string;
+    markerLineWidth?: number;
+    textSample?: LegendTraceInput['textSample'];
     fill?: string | null;
     fillsToNext?: boolean;
     color?: string | string[];

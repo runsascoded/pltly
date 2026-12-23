@@ -32,3 +32,12 @@ export declare function textBox(text: string, font: {
 export declare function plainText(str: string, len: number): string;
 /** plotly: lib/index.ts#templateFormatString, as `hovertemplateString` / `texttemplateString` call it. */
 export declare function templateString(template: string, data: Record<string, unknown>, labels: Record<string, unknown>): string;
+/**
+ * Where a scatter label sits around its point (plotly: drawing#textPointPosition): the offset of its first line's
+ * baseline, and its anchor. `markerRadius`: the drawn marker's (0 without markers), which labels stay clear of.
+ */
+export declare function pointTextOffset(position: string, fontSize: number, markerRadius: number, nLines: number): {
+    dx: number;
+    dy: number;
+    anchor: 'start' | 'middle' | 'end';
+};
