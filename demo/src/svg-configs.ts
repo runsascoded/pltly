@@ -632,6 +632,12 @@ function dualAxisConfigs(): SvgConfig[] {
       data: [{ type: 'scatter', mode: 'lines+markers', x: [2010, 2012, 2014], y: [3, 9, 6] }] as Trace[],
       layout: base({ yaxis: { range: [...range] } }),
     })),
+    ...([5, 2] as const).map(t => ({
+      name: `a tick label on the top edge, ${t}px from the paper's (hbt Unified)`,
+      note: "`margin.t` small enough that the top label nears the paper's edge: plotly hides one reaching past it (`ticklabeloverflow: 'hide past div'`)",
+      data: [{ type: 'scatter', mode: 'lines', x: [2015, 2023], y: [0.1, 0.3] }] as Trace[],
+      layout: base({ margin: { ...MARGIN, t }, yaxis: { range: [0, 0.4], tickformat: ',.0%' } }),
+    })),
     {
       name: 'yaxis2: stacked below, with lines, ticks and shapes',
       note: "`x` anchored to `y` (its line and ticks under `y`'s panel, above the gap); `y2` on the right below; `showline` and outside ticks on each; zerolines in each panel; a rect on `y2` (clipped to its panel, plotly `xy2`) and a line across the paper at a `y2` value (clip `y2`)",
