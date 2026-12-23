@@ -82,7 +82,7 @@ src/
 │   ├── pattern.ts       # `marker.pattern`: tile geometry and colors
 │   ├── PatternFill.tsx  # Renders patterns, and bar swatches for legend / unified hover
 │   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts
-│   ├── shapes.ts        # `layout.shapes`: lines and rects on axis or paper coordinates
+│   ├── shapes.ts        # `layout.shapes`: lines, rects and paths on axis or paper coordinates, sized in their units or px
 │   ├── images.ts        # `layout.images`: pictures on axis or paper coordinates, by layer
 │   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels
 │   ├── AnnotationLayer.tsx  # Renders annotations; click / hover events

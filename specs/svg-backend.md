@@ -622,7 +622,7 @@ From [crashes-gaps.md](./done/crashes-gaps.md): the attributes blocking the most
 - **Default line color** is black: plotly declares none, so it isn't the `#444` of axis lines. It follows `--pltly-line` when set.
 - **Differs from plotly**: a shape missing a coordinate (or naming an unknown category) isn't drawn; plotly puts it at 1/4 and 3/4 of the axis.
 - **Parity**: 6 scene fixtures in crashes', path's and hbt's shapes; path data, clip rects, paints, layers and the stretched ranges match on both builds.
-- **Not covered**: `circle`, `path`, `layer: 'between'`, `label`, pixel sizing, `'x domain'` refs, `xshift`s, legend entries, editing.
+- **Not covered**: `circle`, `layer: 'between'`, `label`, `'x domain'` refs, `xshift`s, legend entries, editing. (Paths and pixel sizing came later, for hbt.)
 
 ## crashes features, part 3: `layout.annotations` and their events
 
@@ -838,6 +838,7 @@ hbt's HistoryChart: people entering the Hub by mode, as stacked areas (`stackgro
 - **`legend.itemwidth`** follows plotly (lines and fills span the slot; squares and markers are centered; text 10px past it). It goes down to 8 as pltly's extension below plotly's minimum of 30, with squares and markers shrinking to fit. **`legend.itemtextgap`** (pltly-only) measures the text's distance from each symbol as drawn. In a vertical or grouped legend the texts line up at the farthest. From crashes' `specs/done/legend-items.md` (part 1).
 - **`legend.xref` / `yref: 'container'`** follow plotly: figure fractions, with the legend reserving its side of the margins (`margins.ts` ports `doAutoMargin`'s `reservedMargin`). **`legend.rows`** (pltly-only): `'balanced'` spreads plotly's per-row count evenly over the rows, and `'fill'` also justifies each row. On a container-referenced legend, rows may span the figure. From crashes' `specs/done/legend-items.md` (part 2).
 - **Custom legend items** (`<SvgPlot legendItem={{ size, render }}>`, pltly-only): `size(entry)` declares each item's box, which layout uses in place of plotly's symbol and text. `render(entry, state)` draws it, given the trace's kinds, colors, dash and opacity, and whether it's hovered, pinned, active or dimmed. Hover, pin and drag stay pltly's; `toImage(figureOf(el))` and `sceneToSvg(…, { legendItem })` draw them too. From crashes' `specs/done/legend-items.md` (part 3).
+- **Path shapes and pixel sizing** (hbt's CrowdingChart: a zigzag "tear" across the plot, 5px tall at a paper y). `type: 'path'` (the default when a `path` is given) takes plotly's absolute commands `M L H V Q C T S Z`, each param on the x or y of its command (`shapes/constants.js`); params past a command's count are dropped, and dates may use `_` for the space. `xsizemode` / `ysizemode: 'pixel'` make `x0` / `x1` (`y0` / `y1`, or a path's values) px right of `xanchor` (up from `yanchor`), which sits on the shape's axis or the plot area. Autorange follows `calcPaddingOptions`: a path counts its drawn points, not its control points; a px-sized shape counts its anchor, padded by the px it reaches each way plus half the line. Fill is `fillcolor` even for an open path, as in plotly. A path with a param that isn't a number on its axis isn't drawn. Scene-parity config "shapes: paths, and sizes in px (hbt Crowding tear)" matches stock and the fork.
 
 [`stack.ts`]: ../src/svg/stack.ts
 [`interest.ts`]: ../src/core/interest.ts

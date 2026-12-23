@@ -330,8 +330,8 @@ export interface TitleLayout {
 
 /** One of `layout.shapes`: a line or a rect. */
 export interface ShapeLayout {
-  /** Default `'rect'`. */
-  type?: 'line' | 'rect'
+  /** Default `'path'` with a `path`, else `'rect'`. */
+  type?: 'line' | 'rect' | 'path'
   /** The axis (default), or `'paper'`: fractions of the plot area, from its left / bottom. */
   xref?: 'x' | 'paper'
   yref?: YAxisId | 'paper'
@@ -339,6 +339,15 @@ export interface ShapeLayout {
   x1?: AxisInput | null
   y0?: AxisInput | null
   y1?: AxisInput | null
+  /** `type: 'path'`: an SVG path of absolute `M L H V Q C T S Z` commands, in the refs' units (dates with `_` for the
+   *  space), or px with `*sizemode: 'pixel'`. */
+  path?: string
+  /** `'pixel'`: `x0` / `x1` (a path's x values) are px right of `xanchor`; `ysizemode`'s, px up from `yanchor`.
+   *  Default `'scaled'`: in the ref's units. */
+  xsizemode?: 'scaled' | 'pixel'
+  ysizemode?: 'scaled' | 'pixel'
+  xanchor?: AxisInput
+  yanchor?: AxisInput
   /** `'below'`: under the gridlines. `'above'` (default): over the traces and axes. */
   layer?: 'above' | 'below'
   opacity?: number
@@ -729,13 +738,18 @@ const LEGEND_SPEC: SpecNode = {
 const isCoordinate = (v: unknown) => v === null || isAxisInput(v)
 
 const SHAPE_SPEC: SpecNode = {
-  type: ['line', 'rect'],
+  type: ['line', 'rect', 'path'],
   xref: ['x', 'paper'],
   yref: ['y', 'y2', 'paper'],
   x0: isCoordinate,
   x1: isCoordinate,
   y0: isCoordinate,
   y1: isCoordinate,
+  path: isString,
+  xsizemode: ['scaled', 'pixel'],
+  ysizemode: ['scaled', 'pixel'],
+  xanchor: isCoordinate,
+  yanchor: isCoordinate,
   layer: ['above', 'below'],
   opacity: isFraction,
   fillcolor: isString,

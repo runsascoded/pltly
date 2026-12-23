@@ -755,6 +755,20 @@ function shapeConfigs(): SvgConfig[] {
         ],
       }),
     },
+    {
+      name: 'shapes: paths, and sizes in px (hbt Crowding tear)',
+      note: "a zigzag across the plot in paper x and px about a paper y (`ysizemode: 'pixel'`); a filled path and a curve on the axes, widening autorange to their drawn points (not the curve's control point); px-sized marks on data anchors, padding the range by what they reach",
+      data: [{ type: 'scatter', mode: 'lines', x: x8, y: [5, 4, 6, 3, 7, 5, 4, 6] }],
+      layout: base({
+        shapes: [
+          { type: 'path', xref: 'paper', yref: 'paper', ysizemode: 'pixel', yanchor: 0.55, path: 'M 0,0 ' + Array.from({ length: 40 }, (_, i) => `L ${(i + 1) / 40},${i % 2 ? 2.5 : -2.5}`).join(' '), line: { color: '#444', width: 1 }, opacity: 0.6 },
+          { type: 'path', path: 'M 2,3 L 4,3 L 3,1.5 Z', fillcolor: 'rgba(200, 80, 80, 0.4)', line: { width: 1 } },
+          { type: 'path', path: 'M 5,6 Q 6.5,12 9,7', line: { color: '#36c', width: 2, dash: 'dot' }, layer: 'below' },
+          { type: 'line', ysizemode: 'pixel', yanchor: 7, x0: 5, x1: 5, y0: 0, y1: 30, line: { color: '#2a2', width: 3 } },
+          { type: 'rect', xsizemode: 'pixel', ysizemode: 'pixel', xanchor: 1, yanchor: 4, x0: -6, x1: 6, y0: -6, y1: 6, fillcolor: '#fc0', line: { width: 0 } },
+        ],
+      }),
+    },
   ]
 }
 

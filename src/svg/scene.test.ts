@@ -352,6 +352,40 @@ describe('shapes', () => {
     expect(ranges([{ type: 'line', yref: 'paper', x0: 20, x1: 20, y0: 0, y1: 1, line: { width: 0 }, visible: false }])).toEqual([x, y])
   })
 
+  it("draws paths, and sizes in px from an anchor (`*sizemode: 'pixel'`)", () => {
+    // 40px per unit on both axes
+    expect(shapes([
+      { type: 'path', path: 'M 1,1 L 3,1 L 2,3 Z', fillcolor: '#abc' },
+      // hbt's tear: across the plot, 2.5px either side of its middle
+      { type: 'path', xref: 'paper', yref: 'paper', ysizemode: 'pixel', yanchor: 0.5, path: 'M 0,0 L 0.5,2.5 L 1,-2.5', line: { width: 1 } },
+      // 10px either side of x 5, 4px either side of y 2.5
+      { type: 'line', xsizemode: 'pixel', ysizemode: 'pixel', xanchor: 5, yanchor: 2.5, x0: -10, x1: 10, y0: -4, y1: 4 },
+      // a path without `type`; params past a command's count are dropped
+      { path: 'M 0,0 L 10,5,7' },
+    ]).above.map(s => [s.d, s.fill, s.clip])).toEqual([
+      ['M90,210L170,210L130,130Z', '#abc', 'xy'],
+      ['M50,150L250,147.5L450,152.5', 'rgba(0,0,0,0)', null],
+      ['M240,154L260,146', 'none', 'xy'],
+      ['M50,250L450,50', 'rgba(0,0,0,0)', 'xy'],
+    ])
+  })
+
+  it("doesn't draw a path it can't read", () => {
+    expect(shapes([{ path: 'M 1' }, { path: 'M 1,a' }, { type: 'path' }, { path: 'M 1,1', xsizemode: 'pixel' }]).above).toEqual([])
+  })
+
+  it("autorange: a path's drawn points (not its control points); px-sized shapes, the anchor, padded by the px they reach", () => {
+    const ranges = (list: ShapeLayout[]) => {
+      const s = scene([{ mode: 'lines', x: [0, 10], y: [1, 5] }], { shapes: list })
+      return [s.xaxis.range, s.yaxis.range].map(r => r.map(v => +v.toFixed(4)))
+    }
+    // the `Q`'s control point (30, 30) is past both
+    expect(ranges([{ type: 'path', path: 'M 0,0 Q 30,30 20,0', line: { width: 0 } }])).toEqual(ranges([{ x0: 0, x1: 20, y0: 0, y1: 0, line: { width: 0 } }]))
+    // y 8, and 31px above it (30, and half the line): y spans 1 (with its 5%, 10px) to 8 in 200 - 10 - 31 px
+    const m = 7 / 159
+    expect(ranges([{ type: 'line', ysizemode: 'pixel', yanchor: 8, y0: 0, y1: 30, x0: 1, x1: 2 }])[1]).toEqual([1 - 10 * m, 8 + 31 * m].map(v => +v.toFixed(4)))
+  })
+
   it('on category axes, numbers are positions and names their category', () => {
     const d = (x0: number | string) => scene([{ type: 'bar', x: ['a', 'b', 'c'], y: [1, 2, 3] }], { shapes: [{ type: 'line', x0, x1: x0, y0: 0, y1: 1, yref: 'paper' }] }).shapes.above[0]?.d
     expect(d('b')).toEqual(d(1))
@@ -367,9 +401,9 @@ describe('shapes', () => {
       try { shapes([{ x0: 1, x1: 2, y0: 1, y1: 2 }, s as ShapeLayout]) } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }
     }
     expect([
-      { type: 'circle' }, { type: 'path', path: 'M0,0' }, { yref: 'y3' }, { xref: 'x domain' }, { xsizemode: 'pixel' }, { label: { text: 'a' } }, { layer: 'between' }, { line: { shape: 'x' } },
+      { type: 'circle' }, { fillrule: 'evenodd' }, { yref: 'y3' }, { xref: 'x domain' }, { x0shift: 0.5 }, { label: { text: 'a' } }, { layer: 'between' }, { line: { shape: 'x' } },
     ].map(error)).toEqual([
-      'layout.shapes[1].type', 'layout.shapes[1].type', 'layout.shapes[1].yref', 'layout.shapes[1].xref', 'layout.shapes[1].xsizemode', 'layout.shapes[1].label', 'layout.shapes[1].layer', 'layout.shapes[1].line.shape',
+      'layout.shapes[1].type', 'layout.shapes[1].fillrule', 'layout.shapes[1].yref', 'layout.shapes[1].xref', 'layout.shapes[1].x0shift', 'layout.shapes[1].label', 'layout.shapes[1].layer', 'layout.shapes[1].line.shape',
     ])
   })
 })
