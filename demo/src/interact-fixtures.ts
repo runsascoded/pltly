@@ -52,6 +52,9 @@ const avgLine = (extra: Record<string, unknown>, fallback: (all: any[]) => numbe
   return [{ type: 'scatter', mode: 'lines', name: a ? `${a.name} avg` : 'avg', x: xs, y: xs.map(() => avg), showlegend: false, line: { color: '#000000', width: 2, dash: 'dash' }, ...extra } as any]
 }
 
+/** Zoom left on where `<Plot>`'s mobile layout would turn it off (an app's own `dragmode` and `fixedrange`). */
+const TOUCH_ZOOM_LAYOUT = { ...baseLayout, dragmode: 'zoom', xaxis: { fixedrange: false }, yaxis: { fixedrange: false } }
+
 const FIXTURE_LIST: InteractFixture[] = [
   { id: 'default-fade', title: 'Default opacity fade', note: 'no styles: inactive traces fade to opacity 0.3', props: { data: lineData, layout: baseLayout } },
   {
@@ -114,6 +117,20 @@ const FIXTURE_LIST: InteractFixture[] = [
     title: "box zoom (plotly's default `dragmode`)",
     note: 'drag a box: both axes zoom to it; a drag mostly along x zooms x only (the box spans the height); double-click autoranges',
     props: { data: lineData, layout: baseLayout },
+  },
+  {
+    id: 'zoom-touch',
+    title: 'box zoom an app keeps on touch devices (SVG only)',
+    note: "`dragmode: 'zoom'` and `fixedrange: false`, over `<Plot>`'s mobile layout (which turns dragging off on touch-primary devices). A swipe over the plot still scrolls the page; the mouse zooms. plotly's touch drags zoom",
+    svgOnly: true,
+    props: { data: lineData, layout: TOUCH_ZOOM_LAYOUT },
+  },
+  {
+    id: 'zoom-touch-drag',
+    title: 'box zoom by touch too: `config.touchDrag` (SVG only)',
+    note: "`zoom-touch`, with pltly's `touchDrag`: a touch drag zooms, as the mouse's does, instead of scrolling the page",
+    svgOnly: true,
+    props: { data: lineData, layout: TOUCH_ZOOM_LAYOUT, config: { touchDrag: true } as PlotProps['config'] },
   },
   {
     id: 'zoom-date',

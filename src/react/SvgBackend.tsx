@@ -48,16 +48,19 @@ export const SVG_UNSUPPORTED_PROPS = [
   'onAfterPlot',
 ] as const satisfies readonly (keyof PlotProps)[]
 
-/** `config` keys that are no-ops for the SVG backend (no modebar, always responsive, no zoom). */
+/** `config` keys that are no-ops for the SVG backend (no modebar, always responsive). */
 const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', 'showTips', 'doubleClickDelay', 'deferAutoMargin'])
 
 const DOUBLE_CLICKS: unknown[] = [false, 'reset', 'autosize', 'reset+autosize']
 
-/** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive, no zoom), and
- *  `doubleClick`. */
+/** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive, no scroll zoom),
+ *  `doubleClick`, and `touchDrag` (pltly's). */
 export interface SvgConfig {
   /** On the plot area, after a pan or zoom: see `DoubleClick`. */
   doubleClick?: DoubleClick
+  /** Not plotly's: touch drags pan / zoom (per `dragmode`), and so don't scroll the page. Default `false`: a swipe
+   *  over the plot always scrolls the page; only the mouse (and pen) zoom. */
+  touchDrag?: boolean
   displayModeBar?: boolean | 'hover'
   displaylogo?: boolean
   responsive?: boolean
@@ -101,6 +104,7 @@ export function checkSvgProps(props: SvgCheckedProps, provider: { legendLetterSp
     if (v === undefined || IGNORED_CONFIG.has(k)) continue
     if (k === 'scrollZoom' && v === false) continue
     if (k === 'doubleClick' && DOUBLE_CLICKS.includes(v)) continue
+    if (k === 'touchDrag' && typeof v === 'boolean') continue
     throw new UnsupportedFeatureError(`<SvgBackend> config.${k}`)
   }
 }
@@ -213,6 +217,7 @@ export function SvgBackend(props: SvgBackendProps) {
         onScene={onScene}
         onRelayout={onRelayout}
         doubleClick={props.config?.doubleClick}
+        touchDrag={props.config?.touchDrag}
       />
       {legendRow}
     </div>

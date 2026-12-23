@@ -106,6 +106,9 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   onRelayout?: (update: RelayoutUpdate) => void
   /** plotly's `config.doubleClick` (default `'reset+autosize'`); `false` keeps the ranges. See `DoubleClick`. */
   doubleClick?: DoubleClick
+  /** Touch drags pan / zoom (per `dragmode`), as the mouse's do, and so don't scroll the page. Default `false`: a
+   *  swipe over the plot always scrolls the page (plotly's touch drags pan / zoom wherever `dragmode` allows). */
+  touchDrag?: boolean
 }
 
 function useContainerSize(enabled: boolean) {
@@ -181,6 +184,7 @@ export function SvgPlot({
   linkedTraces,
   onRelayout,
   doubleClick,
+  touchDrag,
 }: SvgPlotProps) {
   const fixedW = width ?? layout.width
   const fixedH = height ?? layout.height
@@ -223,7 +227,7 @@ export function SvgPlot({
 
   // `dragmode` `'pan'` / `'zoom'`: `view` is `layout` with the panned or zoomed ranges
   const sceneRef = useRef<Scene | null>(null)
-  const { layout: view, dragging, zoom } = usePan(ref, layout, sceneRef, onRelayout, doubleClick)
+  const { layout: view, dragging, zoom } = usePan(ref, layout, sceneRef, onRelayout, doubleClick, touchDrag)
 
   const scene = useMemo(() => {
     if (!w) return null
