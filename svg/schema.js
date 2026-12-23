@@ -70,6 +70,9 @@ export const SCATTER_SPEC = {
     connectgaps: [true, false],
     // hover-only without a `text` mode
     text: isHoverText,
+    fill: ['none', 'tozeroy', 'tozerox', 'tonexty', 'tonextx', 'toself', 'tonext'],
+    fillcolor: isString,
+    hoveron: ['points', 'fills', 'points+fills', 'fills+points'],
 };
 export const BAR_SPEC = {
     ...TRACE_COMMON,

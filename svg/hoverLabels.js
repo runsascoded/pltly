@@ -26,7 +26,7 @@
  *   (`LINE_SPACING` 1.3).
  */
 import { legendGroups, legendSymbol } from './legend.js';
-import { BACKGROUND, DEFAULT_LINE, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color.js';
+import { BACKGROUND, DEFAULT_LINE, addOpacity, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color.js';
 import { LINE_SPACING, plainText, splitLines, templateString, textBox } from './text.js';
 import { dashStyle } from './dash.js';
 import { eventPoint, yAxisOf } from './hover.js';
@@ -48,11 +48,6 @@ const UNIFIED_GROUP_GAP = 7;
 /** `Color.combine` on strings: opaque `front` as-is (normalized), else over `back`. */
 function combineStr(front, back) {
     return toRgbString(combine(rgbOf(front), parseColor(back) ?? undefined));
-}
-/** `Color.addOpacity` */
-function addOpacity(c, op) {
-    const { r, g, b } = rgbOf(c);
-    return `rgba(${round(r)}, ${round(g)}, ${round(b)}, ${op})`;
 }
 /** tinycolor2 `readability` (WCAG contrast ratio). */
 function readability(c1, c2) {

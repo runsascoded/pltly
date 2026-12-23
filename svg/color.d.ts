@@ -22,6 +22,8 @@ export declare function mix(c1: Rgba, c2: Rgba, amount: number): Rgba;
 export declare function combine(front: Rgba, back?: Rgba): Rgba;
 /** plotly: color/index.ts#opacity — alpha of a color string; unparseable (named) colors count as opaque. */
 export declare function opacity(c: string | undefined): number;
+/** plotly: color/index.ts#addOpacity (tinycolor's rounded RGB; unparseable colors count as black). */
+export declare function addOpacity(c: string, op: number): string;
 /** A color string's RGBA; unparseable (named) colors count as black. */
 export declare function rgbOf(c: string): Rgba;
 /** plotly: color/index.ts#contrast (no lighten/darken amounts): white on dark (tinycolor `isDark`:

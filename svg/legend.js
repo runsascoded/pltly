@@ -65,7 +65,7 @@ export function legendTraceorder(inputs, legend, barmode) {
     let reversedDflt = false;
     let groupedDflt = false;
     for (const t of inputs) {
-        if (t.kind === 'bar' && barmode === 'stack')
+        if ((t.kind === 'bar' && barmode === 'stack') || t.fillsToNext)
             reversedDflt = true;
         if (t.legendgroup !== '')
             groupedDflt = true;
@@ -354,17 +354,21 @@ export function layoutLegend(L, gs, size, autoexpand, measure) {
 }
 /**
  * A legend item's symbol, at item origin `(ox, oy)` (the row's left edge, vertical center).
- * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), marker at `(itemwidth + textgap) / 2`
- * (size clamped to 2–16, opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides
- * the bar fill (unified hover uses the hovered bar's color).
+ * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), fill `M5,0h30v6h-30z` under it (both raised 2px
+ * without markers, the fill 3px without a line too), marker at `(itemwidth + textgap) / 2` (size clamped to 2–16,
+ * opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides the bar fill (unified
+ * hover uses the hovered bar's color).
  */
 export function legendSymbol(t, ox, oy, barColor) {
     const centerX = (ITEM_WIDTH + ITEM_GAP * 2) / 2;
     const lw = min(t.lineWidth, MAX_LINE_WIDTH);
     const barLw = t.barLineWidth > 0 ? min(t.barLineWidth, MAX_MARKER_LINE_WIDTH) : 0;
+    const scatterFill = t.kind === 'scatter' ? t.fill : null;
+    const y0 = oy + (t.hasMarkers || !scatterFill ? 0 : t.hasLines ? -2 : -3);
     return {
+        fill: scatterFill ? { x: ox + 5, y: y0, width: ITEM_WIDTH, height: 6, color: scatterFill } : null,
         line: t.kind === 'scatter' && t.hasLines
-            ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: oy, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
+            ? { x1: ox + 5, x2: ox + 5 + ITEM_WIDTH, y: y0, color: t.lineColor, width: lw, dasharray: dashStyle(t.dash, lw) }
             : null,
         marker: t.kind === 'scatter' && t.hasMarkers
             ? { x: ox + centerX, y: oy, r: max(min(max(t.markerSize, 2), 16) / 2, 1), color: t.markerColor, opacity: max(t.markerOpacity, 0.2) }
@@ -396,6 +400,8 @@ export function legendInput(t, index, r) {
         markerColor: r.markerColor ?? '',
         markerSize: r.markerSize ?? 6,
         markerOpacity: r.markerOpacity ?? 1,
+        fill: r.fill ?? null,
+        fillsToNext: !!r.fillsToNext,
         barColor: firstColor(r.color),
         barPattern: patternScene(r.pattern, 0, r.color ?? '', { x: 0, y: 0 }, { legend: true }),
         barLineColor: r.barLineColor ?? '',

@@ -34,6 +34,10 @@ export interface LegendTraceInput {
     markerColor: string;
     markerSize: number;
     markerOpacity: number;
+    /** `fillcolor`, for a scatter with a `fill`. */
+    fill: string | null;
+    /** `fill: 'tonextx'` or `'tonexty'` (reverses the legend by default). */
+    fillsToNext: boolean;
     barColor: string;
     barPattern: PatternScene | null;
     barLineColor: string;
@@ -58,6 +62,14 @@ export interface LegendItemScene {
         y: number;
         lines: string[];
     };
+    /** A scatter's fill, under its line. */
+    fill: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        color: string;
+    } | null;
     line: {
         x1: number;
         x2: number;
@@ -194,11 +206,12 @@ export declare function layoutLegend(L: ResolvedLegend, gs: PlotSize, size: {
 }, autoexpand: boolean, measure: MeasureText): LegendLayoutResult;
 /**
  * A legend item's symbol, at item origin `(ox, oy)` (the row's left edge, vertical center).
- * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), marker at `(itemwidth + textgap) / 2`
- * (size clamped to 2–16, opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides
- * the bar fill (unified hover uses the hovered bar's color).
+ * plotly: legend/style.ts — line `M5,0h30` (width capped at 10), fill `M5,0h30v6h-30z` under it (both raised 2px
+ * without markers, the fill 3px without a line too), marker at `(itemwidth + textgap) / 2` (size clamped to 2–16,
+ * opacity at least 0.2), bar square `M6,6H-6V-6H6Z` (outline capped at 5). `barColor` overrides the bar fill (unified
+ * hover uses the hovered bar's color).
  */
-export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'line' | 'marker' | 'bar'>;
+export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar'>;
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
 export declare function legendInput(t: Trace, index: number, r: {
     kind: 'scatter' | 'bar';
@@ -210,6 +223,8 @@ export declare function legendInput(t: Trace, index: number, r: {
     markerColor?: string;
     markerSize?: number;
     markerOpacity?: number;
+    fill?: string | null;
+    fillsToNext?: boolean;
     color?: string | string[];
     pattern?: PatternLayout;
     barLineColor?: string;

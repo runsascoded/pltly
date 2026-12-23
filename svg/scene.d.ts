@@ -157,6 +157,14 @@ export interface BarMark {
 export interface ScatterMark {
     kind: 'scatter';
     trace: number;
+    /** Fills drawn under this trace's line, in its opacity: its own (`toself`, `tozero*`, or `tonext*` with no
+     *  trace before it), then the `tonext*` fill of the trace linked to it, in that trace's color (plotly's `g.fills`).
+     *  `d`: SVG path data, built as plotly builds it (`scatter/plot.ts`). */
+    fills: {
+        trace: number;
+        d: string;
+        color: string;
+    }[];
     /** Polyline segments (split at gaps unless `connectgaps`), pixel `[x, y]` points, with a
      *  `line.shape`'s corners. */
     line: {
