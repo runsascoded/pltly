@@ -144,8 +144,10 @@ export function usePan(
     }
     // plotly's `doubleClick` (default `'reset+autosize'`: after a pan or zoom, back to the layout's ranges; else autorange)
     const onDoubleClick = (e: MouseEvent) => {
-      if (!doubleClick || !inPlot(e)) return
+      if (!inPlot(e)) return
       const { keys, stillKept, layout, onRelayout } = live.current
+      // plotly relayouts with nothing (`plotly_relayout` gets `{}`)
+      if (!doubleClick) return onRelayout?.({})
       const panned = ids.some(id => stillKept?.[id] !== undefined && stillKept[id] !== 'auto')
       const reset = doubleClick === 'reset' || (doubleClick === 'reset+autosize' && panned)
       const update: RelayoutUpdate = {}

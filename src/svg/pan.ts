@@ -7,8 +7,8 @@ import type { AxisId, Layout } from './schema'
 import type { AxisType } from './ticks'
 
 /** plotly's `config.doubleClick`, on the plot area: `'reset'` goes back to the layout's ranges (autoranging axes it
- *  gives none), `'autosize'` autoranges, and `'reset+autosize'` (the default) resets after a pan and autoranges
- *  otherwise. */
+ *  gives none), `'autosize'` autoranges, and `'reset+autosize'` (the default) resets after a pan or zoom and
+ *  autoranges otherwise. `false` keeps the ranges (`onRelayout` still gets `{}`, as plotly's `plotly_relayout`). */
 export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize'
 
 export const AXIS_KEYS = { x: 'xaxis', y: 'yaxis', y2: 'yaxis2' } as const

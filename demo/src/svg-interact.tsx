@@ -183,7 +183,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     return { onClickAnnotation: log('click'), onHoverAnnotation: log('hover'), onUnhoverAnnotation: log('unhover') }
   }, [fx, key])
   const [relayoutLog, setRelayoutLog] = useState<string[]>([])
-  const onRelayout = useMemo(() => fx.props.layout?.dragmode !== 'pan' && !fx.id.startsWith('zoom') ? undefined : (update: object) => {
+  const onRelayout = useMemo(() => fx.props.layout?.dragmode !== 'pan' && !/^(zoom|dblclick)/.test(fx.id) ? undefined : (update: object) => {
     ;(window.relayoutLogs[key] ??= []).push(update as Record<string, unknown>)
     setRelayoutLog(l => [...l, JSON.stringify(update)])
   }, [fx, key])

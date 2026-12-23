@@ -482,6 +482,44 @@ test.describe('box zoom', () => {
   }
 })
 
+test.describe('`config.doubleClick`', () => {
+  // `false` keeps the zoom, but plotly still relayouts, with nothing
+  const RESET = { 'xaxis.range': [2, 8], 'yaxis.autorange': true }
+  const AUTO = { 'xaxis.autorange': true, 'yaxis.autorange': true }
+  const cases = [
+    ['default', [RESET, AUTO]],
+    ['reset', [RESET, RESET]],
+    ['autosize', [AUTO, AUTO]],
+    ['off', [{}, {}]],
+  ] as const
+  for (const backend of ['plotly', 'svg'] as const) {
+    for (const [mode, updates] of cases) {
+      test(`${mode}: after a zoom, then again (${backend})`, async ({ page }) => {
+        const id = `dblclick-${mode}`
+        await open(page, id, backend)
+        const initial = await settle(page, id, backend, 'initial', MIN_MS)
+        await zoomDrag(page, await plotBox(page, id, backend), [100, 50])
+        await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(1)
+        const zoomed = await settle(page, id, backend, 'zoomed', MIN_MS)
+        const ranges = [zoomed]
+        for (let i = 0; i < 2; i++) {
+          const [cx, cy] = await plotCenter(page, id, backend)
+          await page.mouse.dblclick(cx, cy)
+          await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(2 + i)
+          ranges.push(await settle(page, id, backend, `double-click ${i + 1}`, MIN_MS))
+        }
+        expect((await relayouts(page, id, backend)).slice(1)).toEqual(updates)
+        const xy = (s: typeof initial) => [s.state.x.range, s.state.y.range]
+        // `reset`: the layout's x range; `autosize`: the data's x (1 to 10, lines only). y autoranges in both (it
+        // doesn't depend on x's range).
+        const expected = (u: object) => u === RESET ? [[2, 8], initial.state.y.range] : u === AUTO ? [[1, 10], initial.state.y.range] : xy(zoomed)
+        expect(xy(initial)[0]).toEqual([2, 8])
+        expect(ranges.slice(1).map(xy)).toEqual(updates.map(expected))
+      })
+    }
+  }
+})
+
 test.describe('touch', () => {
   test.use({ hasTouch: true })
 

@@ -104,7 +104,7 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
    *  (`'xaxis.autorange': true` where it has none); else
    *  `{ 'xaxis.autorange': true }`. */
   onRelayout?: (update: RelayoutUpdate) => void
-  /** plotly's `config.doubleClick` (default `'reset+autosize'`); `false` leaves double-clicks alone. */
+  /** plotly's `config.doubleClick` (default `'reset+autosize'`); `false` keeps the ranges. See `DoubleClick`. */
   doubleClick?: DoubleClick
 }
 

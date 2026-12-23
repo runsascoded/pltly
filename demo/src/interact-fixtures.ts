@@ -128,6 +128,13 @@ const FIXTURE_LIST: InteractFixture[] = [
     note: "a vertical drag zooms `yaxis2` only (path's EntriesVsExits: its wrapper fixes x and y)",
     props: { data: dualAxisData, layout: { ...dualAxisLayout, xaxis: { fixedrange: true }, yaxis: { ...dualAxisLayout.yaxis, fixedrange: true } } },
   },
+  ...(['reset+autosize', 'reset', 'autosize', false] as const).map(doubleClick => ({
+    // (not `reset+autosize`: a `+` in the URL reads as a space)
+    id: `dblclick-${doubleClick === 'reset+autosize' ? 'default' : doubleClick || 'off'}`,
+    title: `\`config.doubleClick: ${doubleClick === false ? 'false' : `'${doubleClick}'`}\``,
+    note: 'x has a range in the layout, y autoranges: zoom, then double-click twice',
+    props: { data: lineData, layout: { ...baseLayout, xaxis: { range: [2, 8] } }, config: { doubleClick } },
+  })),
   {
     id: 'pan-date',
     title: "`dragmode: 'pan'` on a date axis, both axes",
