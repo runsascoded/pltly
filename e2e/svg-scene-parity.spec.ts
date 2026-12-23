@@ -164,9 +164,9 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   'legend entrywidth': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'automargin + legend below (hhvs shape)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'offset groups, stacked; base out of the stack': { paths: /^(bars\[|x\.)/, reason: STOCK_OFFSETGROUP },
-  'yaxis2: ratio (crashes Homicides)': { paths: /^(plot\.|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
-  'yaxis2 hidden (crashes Homicides, no ratios)': { paths: /^(plot\.|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
-  'yaxis2: slanted right labels': { paths: /^(plot\.|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
+  'yaxis2: ratio (crashes Homicides)': { paths: /^(plot\.|subplots\[|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
+  'yaxis2 hidden (crashes Homicides, no ratios)': { paths: /^(plot\.|subplots\[|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
+  'yaxis2: slanted right labels': { paths: /^(plot\.|subplots\[|x\.|y\.|y2\.|bars\[|scatters\[)/, reason: STOCK_HIDDEN_LABELS },
   ...Object.fromEntries([
     'stacked, labels inside', 'stacked, labels inside, narrow', 'stacked %, narrow',
     'stacked, totals above', 'stacked, totals above, narrow', 'stacked, totals above, very narrow',

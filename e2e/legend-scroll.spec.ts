@@ -63,6 +63,9 @@ for (const backend of ['plotly', 'svg'] as const) {
     expect(await reachable(page, backend)).toEqual(ALL.slice(-SHOWN))
     const last = await center(page, backend, '2026')
     await page.mouse.move(...last)
+    // (let the hover render first: a click right after the move can be handled before it, as React runs the discrete
+    // click ahead of the continuous mouseover)
+    await page.evaluate(() => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
     await page.mouse.click(...last)
     await page.mouse.move(5, 5)
     await page.waitForTimeout(100)

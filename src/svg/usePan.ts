@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { AXIS_KEYS, dragAxes, dragMode, keptRanges, panKeys, panRange, relayoutUpdate, zoomBox, zoomRanges, type DoubleClick, type ZoomBox } from './pan'
 import type { AxisId, AxisInput, Layout } from './schema'
-import { layoutRange, type Scene } from './scene'
+import { layoutRange, subplotAt, type Scene, type Subplot } from './scene'
 
 /** Per axis: the range to show, as `layout` input (`layoutRange`: date axes' as date strings), or `'auto'` to
  *  autorange (after a double-click on an axis the layout gives a range). */
@@ -21,8 +21,9 @@ type Keys = Record<AxisId, string>
  *  thresholds). */
 const MIN_DRAG = 1
 
-/** A zoom drag under way: its box, and where it began (plot-area px). */
-export interface ZoomDrag { box: ZoomBox, start: [number, number] }
+/** A zoom drag under way: its box, and where it began (px in `area`, the plot area it's in: stacked panels each have
+ *  their own). */
+export interface ZoomDrag { box: ZoomBox, start: [number, number], area: { x: number, y: number, width: number, height: number } }
 
 function withRanges(layout: Layout, ranges: Ranges): Layout {
   const out = { ...layout }
@@ -62,33 +63,35 @@ export function usePan(
     const el = ref.current
     if (!el || !axes) return
     const ids = axes.split(',') as AxisId[]
-    const x = ids.includes('x')
-    const y = ids.some(id => id !== 'x')
-    const cursor = mode === 'zoom' ? 'crosshair' : x && y ? 'move' : x ? 'ew-resize' : 'ns-resize'
-    /** The scene, if `e` is over its plot area (not the legend or an annotation). */
-    const inPlot = (e: MouseEvent) => {
+    /** The scene, the plot area (panel) `e` is over (not the legend or an annotation), and the axes a drag there
+     *  moves: x and the panel's y axes (plotly: each subplot's drag cover). */
+    const inPlot = (e: MouseEvent): { scene: Scene, panel: Subplot, pids: AxisId[], x: boolean, y: boolean } | null => {
       const scene = sceneRef.current
       const svg = el.querySelector('svg')
       const t = e.target as Element | null
       if (!scene || !svg || !t || !svg.contains(t) || t.closest('.pltly-legend, .pltly-annotation')) return null
       const r = svg.getBoundingClientRect()
-      const [px, py] = [e.clientX - r.left, e.clientY - r.top]
-      const { plot } = scene
-      return px >= plot.x && px <= plot.x + plot.width && py >= plot.y && py <= plot.y + plot.height ? scene : null
+      const panel = subplotAt(scene, e.clientX - r.left, e.clientY - r.top)
+      const pids = panel ? ids.filter(id => id === 'x' || panel.yaxes.includes(id)) : []
+      return panel && pids.length ? { scene, panel, pids, x: pids.includes('x'), y: pids.some(id => id !== 'x') } : null
     }
-    const onHover = (e: MouseEvent) => { el.style.cursor = inPlot(e) ? cursor : '' }
+    const onHover = (e: MouseEvent) => {
+      const hit = inPlot(e)
+      el.style.cursor = !hit ? '' : mode === 'zoom' ? 'crosshair' : hit.x && hit.y ? 'move' : hit.x ? 'ew-resize' : 'ns-resize'
+    }
     const onLeave = () => { el.style.cursor = '' }
     // no text selection (not on `pointerdown`: that would suppress the `mousedown` / `click` hover listens to)
     const onMouseDown = (e: MouseEvent) => { if (e.button === 0 && inPlot(e)) e.preventDefault() }
     const onPointerDown = (down: PointerEvent) => {
-      const scene = down.button === 0 && (touchDrag || down.pointerType !== 'touch') ? inPlot(down) : null
-      if (!scene) return
+      const hit = down.button === 0 && (touchDrag || down.pointerType !== 'touch') ? inPlot(down) : null
+      if (!hit) return
+      const { scene, panel, pids, x, y } = hit
       const base: Partial<Record<AxisId, [number, number]>> = { x: scene.xaxis.range, y: scene.yaxis.range, ...scene.yaxis2 && { y2: scene.yaxis2.range } }
       const at = (e: PointerEvent) => {
         const out: Partial<Record<AxisId, [number, number]>> = {}
-        for (const id of ids) {
+        for (const id of pids) {
           const b = base[id]
-          if (b) out[id] = id === 'x' ? panRange(b, id, e.clientX - down.clientX, scene.plot.width) : panRange(b, id, e.clientY - down.clientY, scene.plot.height)
+          if (b) out[id] = id === 'x' ? panRange(b, id, e.clientX - down.clientX, panel.width) : panRange(b, id, e.clientY - down.clientY, panel.height)
         }
         return out
       }
@@ -115,19 +118,19 @@ export function usePan(
       }
       if (mode === 'zoom') {
         const r = el.querySelector('svg')!.getBoundingClientRect()
-        const { plot } = scene
-        const local = (e: PointerEvent): [number, number] => [e.clientX - r.left - plot.x, e.clientY - r.top - plot.y]
+        const area = { x: panel.x, y: panel.y, width: panel.width, height: panel.height }
+        const local = (e: PointerEvent): [number, number] => [e.clientX - r.left - area.x, e.clientY - r.top - area.y]
         const start = local(down)
-        const size = [plot.width, plot.height] as const
+        const size = [area.width, area.height] as const
         let box: ZoomBox | null = null
         listen(e => {
           if (!box && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < MIN_DRAG) return
           box = zoomBox(start, local(e), size, x, y)
-          setZoom({ box, start })
+          setZoom({ box, start, area })
         }, e => {
           if (!box) return
           setZoom(null)
-          if (e.type === 'pointerup') keep(zoomRanges(zoomBox(start, local(e), size, x, y), base, ids, size))
+          if (e.type === 'pointerup') keep(zoomRanges(zoomBox(start, local(e), size, x, y), base, pids, size))
         })
         return
       }
@@ -146,15 +149,18 @@ export function usePan(
     }
     // plotly's `doubleClick` (default `'reset+autosize'`: after a pan or zoom, back to the layout's ranges; else autorange)
     const onDoubleClick = (e: MouseEvent) => {
-      if (!inPlot(e)) return
+      const hit = inPlot(e)
+      if (!hit) return
+      const { pids } = hit
       const { keys, stillKept, layout, onRelayout } = live.current
       // plotly relayouts with nothing (`plotly_relayout` gets `{}`)
       if (!doubleClick) return onRelayout?.({})
-      const panned = ids.some(id => stillKept?.[id] !== undefined && stillKept[id] !== 'auto')
+      // (the panel's axes: plotly's `axList`)
+      const panned = pids.some(id => stillKept?.[id] !== undefined && stillKept[id] !== 'auto')
       const reset = doubleClick === 'reset' || (doubleClick === 'reset+autosize' && panned)
       const update: RelayoutUpdate = {}
       const autoranged: Ranges = {}
-      for (const id of ids) {
+      for (const id of pids) {
         const k = AXIS_KEYS[id]
         const range = layout[k]?.range
         if (reset && range) update[`${k}.range`] = [range[0], range[1]]
@@ -163,7 +169,10 @@ export function usePan(
           if (range) autoranged[id] = 'auto'
         }
       }
-      setKept(reset || !Object.keys(autoranged).length ? null : { keys, ranges: autoranged })
+      // other panels' axes keep their pans and zooms
+      const others: Ranges = Object.fromEntries(Object.entries(stillKept ?? {}).filter(([id]) => !pids.includes(id as AxisId)))
+      const next = reset ? others : { ...others, ...autoranged }
+      setKept(Object.keys(next).length ? { keys, ranges: next } : null)
       onRelayout?.(update)
     }
     // with `touchDrag`, touch drags pan / zoom instead of scrolling the page (as plotly's do)

@@ -852,7 +852,8 @@ export function fromPlotly(gd: any): Comparable {
     size: { width: fl.width, height: fl.height },
     plot: { x: gs.l, y: gs.t, width: gs.w, height: gs.h },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    subplots: (fl._subplots.cartesian as string[]).filter(id => !fl._plots[id].mainplot).map(id => {
+    // (not overlaid ones, nor `zorder`'s layers: `xyz2`, …)
+    subplots: (fl._subplots.cartesian as string[]).filter(id => !fl._plots[id].mainplot && !/z\d+$/.test(id)).map(id => {
       const { xaxis, yaxis } = fl._plots[id]
       return { x: xaxis._offset, y: yaxis._offset, width: xaxis._length, height: yaxis._length }
     }),

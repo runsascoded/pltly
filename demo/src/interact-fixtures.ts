@@ -154,6 +154,15 @@ const FIXTURE_LIST: InteractFixture[] = [
     note: "a vertical drag zooms `yaxis2` only (path's EntriesVsExits: its wrapper fixes x and y)",
     props: { data: dualAxisData, layout: { ...dualAxisLayout, xaxis: { fixedrange: true }, yaxis: { ...dualAxisLayout.yaxis, fixedrange: true } } },
   },
+  ...(['zoom', 'pan'] as const).map(dragmode => ({
+    id: `${dragmode}-stacked`,
+    title: `${dragmode === 'zoom' ? 'box zoom' : "`dragmode: 'pan'`"}, stacked panels`,
+    note: "a `yaxis2` without `overlaying`, a band above: a drag in a panel moves x and that panel's y axis, by that panel's size; a double-click resets them",
+    props: {
+      data: [lineData[0], { ...lineData[1], yaxis: 'y2' }],
+      layout: { ...baseLayout, height: 320, dragmode, yaxis: { domain: [0, 0.55] }, yaxis2: { domain: [0.65, 1], anchor: 'x' } },
+    },
+  })),
   ...(['reset+autosize', 'reset', 'autosize', false] as const).map(doubleClick => ({
     // (not `reset+autosize`: a `+` in the URL reads as a space)
     id: `dblclick-${doubleClick === 'reset+autosize' ? 'default' : doubleClick || 'off'}`,

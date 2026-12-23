@@ -380,10 +380,10 @@ function BarLabel({ t }: { t: BarText }) {
 
 /** plotly's zoom box (`dragbox#makeZoombox`, `makeCorners`): the plot area outside the box dimmed, dark over a light
  *  plot background and light over a dark one, and corner marks. */
-function ZoomLayer({ scene: { plot, plotBg }, zoom: { box, start } }: { scene: Scene, zoom: ZoomDrag }) {
+function ZoomLayer({ scene: { plotBg }, zoom: { box, start, area } }: { scene: Scene, zoom: ZoomDrag }) {
   return (
-    <g className="pltly-zoomlayer" transform={`translate(${plot.x},${plot.y})`} pointerEvents="none">
-      <path className="pltly-zoombox" d={zoomboxPath(box, [plot.width, plot.height])} fill={luminance(plotBg) > 0.2 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.3)'} strokeWidth={0} />
+    <g className="pltly-zoomlayer" transform={`translate(${area.x},${area.y})`} pointerEvents="none">
+      <path className="pltly-zoombox" d={zoomboxPath(box, [area.width, area.height])} fill={luminance(plotBg) > 0.2 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.3)'} strokeWidth={0} />
       <path className="pltly-zoombox-corners" d={zoomCorners(box, start)} fill={BACKGROUND} stroke={DEFAULT_LINE} strokeWidth={1} />
     </g>
   )

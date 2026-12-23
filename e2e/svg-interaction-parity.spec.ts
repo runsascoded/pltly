@@ -393,9 +393,9 @@ test.describe("`dragmode: 'pan'`", () => {
   }
 })
 
-/** The plot area's page box. */
-const plotBox = (page: Page, id: string, backend: Backend) =>
-  page.locator(`[data-plot="${id}"] ${backend === 'plotly' ? '.nsewdrag' : '.pltly-plot-bg'}`).first().boundingBox().then(b => b!)
+/** The plot area's page box (stacked panels: `subplot`'s). */
+const plotBox = (page: Page, id: string, backend: Backend, subplot?: 'xy' | 'xy2') =>
+  page.locator(`[data-plot="${id}"] ${backend === 'plotly' ? '.nsewdrag' : '.pltly-plot-bg'}${subplot ? `[data-subplot="${subplot}"]` : ''}`).first().boundingBox().then(b => b!)
 type Box = { x: number, y: number, width: number, height: number }
 /** A drag by `[dx, dy]` from the whole px nearest the plot area's center (mouse events report whole px), and the
  *  fractions of the axes it spans: x from the left, y from the bottom. */
@@ -482,6 +482,58 @@ test.describe('box zoom', () => {
       expect([update['yaxis2.range[0]'] - ey2[0], update['yaxis2.range[1]'] - ey2[1]].map(d => Math.abs(d) < 1e-6)).toEqual([true, true])
       const after = await settle(page, id, backend, 'zoomed', MIN_MS)
       expect([after.state.x.range, after.state.y.range]).toEqual([before.state.x.range, before.state.y.range])
+    })
+  }
+})
+
+test.describe('stacked panels (`yaxis2` without `overlaying`)', () => {
+  for (const backend of ['plotly', 'svg'] as const) {
+    test(`a box in a panel zooms x and that panel's y; a pan moves them by its height; a double-click resets them (${backend})`, async ({ page }) => {
+      const id = 'zoom-stacked'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      // the band above (`y2`): x and `y2` zoom, `y` stays
+      const band = await plotBox(page, id, backend, 'xy2')
+      const f = await zoomDrag(page, band, [120, 30])
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(1)
+      const [update] = await relayouts(page, id, backend) as Record<string, number>[]
+      expect(Object.keys(update)).toEqual(['xaxis.range[0]', 'xaxis.range[1]', 'yaxis2.range[0]', 'yaxis2.range[1]'])
+      const [ex, ey2] = [part(before.state.x.range, f.x), part(before.state.y2!.range, f.y)]
+      expect([update['xaxis.range[0]'] - ex[0], update['xaxis.range[1]'] - ex[1], update['yaxis2.range[0]'] - ey2[0], update['yaxis2.range[1]'] - ey2[1]].map(d => Math.abs(d) < 1e-6)).toEqual([true, true, true, true])
+      const zoomed = await settle(page, id, backend, 'zoomed', MIN_MS)
+      expect(zoomed.state.y.range).toEqual(before.state.y.range)
+
+      // the main panel: a box along y only zooms `y`, by the main panel's height
+      const main = await plotBox(page, id, backend, 'xy')
+      const fy = await zoomDrag(page, main, [3, 40])
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(2)
+      const yOnly = (await relayouts(page, id, backend))[1] as Record<string, number>
+      expect(Object.keys(yOnly)).toEqual(['yaxis.range[0]', 'yaxis.range[1]'])
+      const ey = part(before.state.y.range, fy.y)
+      expect([yOnly['yaxis.range[0]'] - ey[0], yOnly['yaxis.range[1]'] - ey[1]].map(d => Math.abs(d) < 1e-6)).toEqual([true, true])
+
+      // double-click in the band: x and `y2` back (x was zoomed: plotly's 'reset+autosize' resets), `y` stays zoomed
+      await page.mouse.dblclick(Math.round(band.x + band.width / 2), Math.round(band.y + band.height / 2))
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(3)
+      expect((await relayouts(page, id, backend))[2]).toEqual({ 'xaxis.autorange': true, 'yaxis2.autorange': true })
+      const reset = await settle(page, id, backend, 'reset', MIN_MS)
+      expect([reset.state.x.range, reset.state.y2!.range]).toEqual([before.state.x.range, before.state.y2!.range])
+      expect(reset.state.y.range.map((v, i) => Math.abs(v - ey[i]) < 1e-6)).toEqual([true, true])
+    })
+
+    test(`a pan in the band moves x and \`y2\` by the band's size (${backend})`, async ({ page }) => {
+      const id = 'pan-stacked'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      const band = await plotBox(page, id, backend, 'xy2')
+      await zoomDrag(page, band, [80, 20])
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(1)
+      const [update] = await relayouts(page, id, backend) as Record<string, number>[]
+      expect(Object.keys(update)).toEqual(['xaxis.range[0]', 'xaxis.range[1]', 'yaxis2.range[0]', 'yaxis2.range[1]'])
+      const [ex, ey2] = [panned(before.state.x.range, 80, band.width, -1), panned(before.state.y2!.range, 20, band.height, 1)]
+      expect([update['xaxis.range[0]'] - ex[0], update['xaxis.range[1]'] - ex[1], update['yaxis2.range[0]'] - ey2[0], update['yaxis2.range[1]'] - ey2[1]].map(d => Math.abs(d) < 1e-6)).toEqual([true, true, true, true])
+      const after = await settle(page, id, backend, 'panned', MIN_MS)
+      expect(after.state.y.range).toEqual(before.state.y.range)
     })
   }
 })
