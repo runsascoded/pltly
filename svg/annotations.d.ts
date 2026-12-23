@@ -6,7 +6,7 @@
  * `common_defaults.ts`, `calc_autorange.ts#calcAxisExpansion`, `draw.ts#drawRaw`
  * (`drawGraphicalElements`, `drawArrow`), `draw_arrow_head.ts` (`standoff`).
  *
- * Not covered (callers reject them): arrowheads (`arrowhead` other than 0), `arrowside` /
+ * Not covered (callers reject them): arrowheads (`arrowhead` other than 0, unless the arrow is transparent), `arrowside` /
  * `startstandoff`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, links,
  * editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
  * (plotly centers it), and one with neither `text` nor a line is blank (plotly writes "new text").
@@ -60,11 +60,14 @@ export interface ResolvedAnnotation {
         width: number;
         pad: number;
     };
+    /** `drawn: false`: a head (`arrowhead` other than 0) on a transparent arrow, which nothing of shows (plotly hides
+     *  one shorter than its head with dashes); it only pads the autoranges. */
     arrow: {
         color: string;
         width: number;
         size: number;
         standoff: number;
+        drawn: boolean;
     } | null;
     captureEvents: boolean;
     hovertext: string;

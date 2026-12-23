@@ -1,4 +1,5 @@
 import { MARKER_SYMBOLS } from './symbols.js';
+import { parseColor } from './color.js';
 import { spanStyle } from './text.js';
 export class UnsupportedFeatureError extends Error {
     constructor(attribute, detail) {
@@ -154,7 +155,9 @@ const AXIS_SPEC = {
     categoryorder: ['trace'],
     tickangle: (v) => v === 'auto' || isAngle(v),
     autotickangles: (v) => Array.isArray(v) && v.length > 0 && v.every(isAngle),
-    range: (v) => Array.isArray(v) && v.length === 2 && v.every(isAxisInput),
+    // (plotly takes any values: one that isn't two finite ones autoranges, `scene.ts#isValidRange`. A single `null` is
+    // its partial autorange, which isn't supported)
+    range: (v) => Array.isArray(v) && v.length === 2 && (v.every(x => x === null) || v.every(x => isAxisInput(x) || typeof x === 'number')),
     autorange: [true, false],
     rangemode: ['normal', 'tozero', 'nonnegative'],
     tickmode: ['auto', 'linear', 'array'],
@@ -433,8 +436,10 @@ export function validate(data, layout, report = (attr, detail) => { throw new Un
         walk(a, ANNOTATION_SPEC, path, report);
         if (a.visible === false || a.showarrow === false)
             return;
-        if (a.arrowhead !== 0)
-            report(`${path}.arrowhead`, `${a.arrowhead === undefined ? 'default 1' : `value ${describe(a.arrowhead)}`}; only 0, a plain line, or \`showarrow: false\``);
+        // (plotly draws the arrow at its color's opacity, so a transparent one hides any head)
+        const unseen = a.arrowcolor !== undefined && parseColor(a.arrowcolor)?.a === 0;
+        if (a.arrowhead !== 0 && !unseen)
+            report(`${path}.arrowhead`, `${a.arrowhead === undefined ? 'default 1' : `value ${describe(a.arrowhead)}`}; only 0, a plain line, \`showarrow: false\`, or a transparent \`arrowcolor\``);
         if (a.axref === 'x' && a.xref === 'paper')
             report(`${path}.axref`, 'differs from xref');
         if (a.ayref !== undefined && a.ayref !== 'pixel' && a.ayref !== (a.yref ?? defaultYRef(used)))

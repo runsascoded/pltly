@@ -434,10 +434,11 @@ export interface AnnotationLayout {
     /** Pixels right / up. */
     xshift?: number;
     yshift?: number;
-    /** Line from the box to `(x, y)`. Default `true` (plotly's), which needs `arrowhead: 0`. */
+    /** Line from the box to `(x, y)`. Default `true` (plotly's), which needs `arrowhead: 0`, or a fully transparent
+     *  `arrowcolor` (nothing of the arrow shows, so its head can be any). */
     showarrow?: boolean;
-    /** Only `0`, no head. */
-    arrowhead?: 0;
+    /** Only `0`, no head (any value passes with a fully transparent `arrowcolor`). */
+    arrowhead?: number;
     /** Where the box is: pixels right / down of `(x, y)` (default `-10`, `-30`), or with `axref: 'x'` /
      *  `ayref` the same as `yref`, a position on the axis. */
     ax?: AxisInput;

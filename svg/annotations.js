@@ -6,7 +6,7 @@
  * `common_defaults.ts`, `calc_autorange.ts#calcAxisExpansion`, `draw.ts#drawRaw`
  * (`drawGraphicalElements`, `drawArrow`), `draw_arrow_head.ts` (`standoff`).
  *
- * Not covered (callers reject them): arrowheads (`arrowhead` other than 0), `arrowside` /
+ * Not covered (callers reject them): arrowheads (`arrowhead` other than 0, unless the arrow is transparent), `arrowside` /
  * `startstandoff`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, links,
  * editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
  * (plotly centers it), and one with neither `text` nor a line is blank (plotly writes "new text").
@@ -113,6 +113,7 @@ export function resolveAnnotations(annotations, opts) {
                         width: a.arrowwidth ?? ((borderShows && border.width) || 1) * 2,
                         size: a.arrowsize ?? 1,
                         standoff: a.standoff ?? 0,
+                        drawn: (a.arrowhead ?? 1) === 0 || a.arrowcolor === undefined || opacity(a.arrowcolor) !== 0,
                     }
                     : null,
                 captureEvents: a.captureevents ?? !!a.hovertext,
@@ -224,7 +225,7 @@ export function layoutAnnotations(annotations, opts) {
         const [x, y] = [round(px.text - a.width / 2), round(py.text - a.height / 2)];
         const rotate = a.angle ? { angle: a.angle, cx: px.text, cy: py.text } : null;
         const inset = border.width + border.pad;
-        const line = a.arrow && arrowLine({ x: px.head, y: py.head }, { x: px.tail, y: py.tail }, corners({ x: px.text, y: py.text }, bg.width, bg.height, a.angle), a.arrow.standoff);
+        const line = !a.arrow?.drawn ? null : arrowLine({ x: px.head, y: py.head }, { x: px.tail, y: py.tail }, corners({ x: px.text, y: py.text }, bg.width, bg.height, a.angle), a.arrow.standoff);
         let hover = null;
         if (a.hovertext) {
             // plotly: common_defaults.ts — the annotation's `hoverlabel`, then the layout's; the box's color, opaque

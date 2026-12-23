@@ -292,6 +292,9 @@ export interface LayoutSceneOpts {
  *  local time (plotly's `dt2ms`), not ms since the epoch; on others, the numbers. */
 export declare function layoutRange({ range, type }: Pick<AxisScene, 'range' | 'type'>): [AxisInput, AxisInput];
 export declare function layoutScene(data: readonly Trace[], layout: Layout, opts: LayoutSceneOpts): Scene;
+/** plotly `isValidRange`: two values an axis can read (strings and dates are checked as they're read). A `range`
+ *  that isn't (e.g. `[Infinity, -Infinity]`, from an empty `Math.min` / `max`) autoranges, unless `autorange: false`. */
+export declare function isValidRange(range: readonly unknown[] | undefined): boolean;
 /** The marks in paint order: by `zorder`, within one by axis (`yaxis2`'s on top), then bars before
  *  scatters. */
 export declare function marksInOrder(scene: Pick<Scene, 'bars' | 'scatters'>): (BarMark | ScatterMark)[];

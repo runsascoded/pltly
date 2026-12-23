@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AXIS_KEYS, dragAxes, dragMode, keptRanges, panKeys, panRange, relayoutUpdate, zoomBox, zoomRanges } from './pan.js';
-import { layoutRange, subplotAt } from './scene.js';
+import { isValidRange, layoutRange, subplotAt } from './scene.js';
 /** plotly pans and zooms from the first px of movement (`dragbox`'s `minDrag: 1`; `zoomBox` has the zoom's
  *  thresholds). */
 const MIN_DRAG = 1;
@@ -153,7 +153,7 @@ export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+a
             const autoranged = {};
             for (const id of pids) {
                 const k = AXIS_KEYS[id];
-                const range = layout[k]?.range;
+                const range = isValidRange(layout[k]?.range) ? layout[k].range : undefined;
                 if (reset && range)
                     update[`${k}.range`] = [range[0], range[1]];
                 else {
