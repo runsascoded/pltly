@@ -20,6 +20,7 @@ src/
 │   ├── plot-modes.ts    # Plot / value / label / legend-click modes, what each offers, URL codecs
 │   ├── series-icons.ts  # Plot mode icons, as shapes and SVG markup
 │   ├── fmt.ts           # fmtNum, fmtPct (short labels)
+│   ├── interest.ts      # interestOrder / interestPriority: which points most deserve a label (last, max, min, first, peaks)
 │   ├── theme.ts         # PlotTheme, DARK_THEME, LIGHT_THEME (no plotly types; `plotly/theme.ts` re-exports)
 │   ├── dates.ts         # Date axis values → wall-clock ms, as plotly reads them (both backends, and fitted ticks)
 │   └── index.ts
@@ -95,7 +96,7 @@ src/
 │   ├── TextLines.tsx    # Renders `text.ts` lines (bold and styled runs) inside a `<text>`
 │   ├── measure.ts       # Canvas text measurement (injected into layoutScene)
 │   ├── fontMeasure.ts   # fontMeasureText: the same from TTF / OTF files, outside a browser
-│   ├── sfnt.ts          # Reads a font file's glyph widths, kerning, ascent / descent
+│   ├── sfnt.ts          # Reads a font file's glyph widths, kerning, ascent / descent, outline bounds
 │   ├── static.ts        # `pltly/svg/static`: sceneToSvg, a Scene as an SVG document (react-dom/server); toImage, a figure as an image in a browser
 │   ├── figure.ts        # figureOf: what an <SvgPlot> last drew (plotly's gd.data / gd.layout), for toImage
 │   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / y / y2 axes, categories, automargin passes, title); layoutRange

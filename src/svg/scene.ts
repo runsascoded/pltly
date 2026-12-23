@@ -827,7 +827,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     r.kind === 'bar' ? (data[r.index] as BarTrace).textposition !== 'none' : r.hasMarkers || r.hasText
   )).map(r => r.yaxis))
   const { uniformtext } = layout
-  const textArgs = { font, measure, minSize: uniformtext?.mode ? uniformtext.minsize : undefined }
+  const textArgs = { font, measure, minSize: uniformtext?.mode ? uniformtext.minsize : undefined, scaledPad: layout.bartextpad === 'scaled' }
   const barMarks: BarMark[] = []
   const scatterMarks: ScatterMark[] = []
   const filled: Filled[] = []
@@ -870,7 +870,14 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     bars: barMarks,
     scatters: scatterMarks,
     shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),
-    annotations: layoutAnnotations(annotations, { axes: mapped, gs: passes.gs, size, hoverlabel: layout.hoverlabel, measure }),
+    annotations: layoutAnnotations(annotations, {
+      axes: mapped,
+      gs: passes.gs,
+      size,
+      hoverlabel: layout.hoverlabel,
+      measure,
+      hideOverlaps: layout.annotationoverlap === 'hide' ? i => layout.annotations![i].priority ?? 0 : undefined,
+    }),
     legend: passes.legend,
     title: mainTitle(layout, font, passes.gs, size),
     hover,
@@ -1383,7 +1390,7 @@ function barMark(
   X: Mapped,
   Y: Mapped,
   opts: { gap: number, groupgap: number },
-  textArgs: { font: Scene['font'], measure: MeasureText, minSize: number | undefined, hideOutside: boolean, xFormat: TickState, yFormat: TickState },
+  textArgs: { font: Scene['font'], measure: MeasureText, minSize: number | undefined, scaledPad: boolean, hideOutside: boolean, xFormat: TickState, yFormat: TickState },
 ): BarMark {
   const isH = t.orientation === 'h'
   const [P, S] = isH ? [Y, X] : [X, Y]
@@ -1431,6 +1438,7 @@ function barMark(
         }),
         pos: di.p,
         size: di.s,
+        scaledPad: textArgs.scaledPad,
       }, textArgs.font, textArgs.measure, textArgs.minSize)
       if (text) texts.push(text)
     }

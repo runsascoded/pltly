@@ -25,6 +25,12 @@ describe('fontMeasureText', () => {
     expect([at('To', 100)[0], at('T,', 100, 'bold')[0], at('1.5M', 11)[0], at('', 10)[0]]).toEqual([116.69921875, 94.53125, 23.94970703125, 0])
   })
 
+  it("how far the glyphs reach above and below the baseline (`glyf` bounds, as fontTools reads them)", () => {
+    const ink = (text: string) => { const { inkAscent, inkDescent } = measure(text, { family: 'Inter', size: 2048 }); return [inkAscent, inkDescent] }
+    // at 2048px, font units: digits' tops at 1510, the 0's overshoot 20 below; the comma to 359 below
+    expect(['707', '1,234', 'gy', 'Rides', ' '].map(ink)).toEqual([[1510, 20], [1510, 359], [1132, 442], [1539, 24], [0, 0]])
+  })
+
   it('a missing character is as wide as `.notdef`', () => {
     // Inter's is 1344 units of 2048
     expect([at('漢', 2048)[0], at('😀', 2048)[0]]).toEqual([1344, 1344])

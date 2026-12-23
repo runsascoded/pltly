@@ -89,10 +89,11 @@ function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendS
  * Wheel, touch drag, and scrollbar drag. Past either end, wheel and touch go on to scroll the page.
  * (Unlike plotly, the items follow the wheel and finger 1:1; plotly scales by the scrollbar's travel.)
  */
-function useLegendScroll(maxTop: number, barMax: number) {
+function useLegendScroll(maxTop: number, barMax: number, startAtEnd: boolean) {
   const ref = useRef<SVGGElement>(null)
-  const [scrolled, setScrolled] = useState(0)
-  const top = min(scrolled, maxTop)
+  // `null` until scrolled by hand: at the start, or the end (`scrollstart: 'end'`), as the legend changes
+  const [scrolled, setScrolled] = useState<number | null>(null)
+  const top = scrolled === null ? (startAtEnd ? maxTop : 0) : min(scrolled, maxTop)
   const topRef = useRef(top)
   topRef.current = top
   useEffect(() => {
@@ -153,7 +154,7 @@ function useLegendScroll(maxTop: number, barMax: number) {
 export function LegendLayer({ legend, opts }: { legend: LegendScene, opts?: LegendRenderOpts }) {
   const { bg, scroll } = legend
   const clipId = `pltly-legend-${useId().replace(/:/g, '')}`
-  const { ref, top, bar } = useLegendScroll(scroll?.max ?? 0, scroll?.barMax ?? 0)
+  const { ref, top, bar } = useLegendScroll(scroll?.max ?? 0, scroll?.barMax ?? 0, scroll?.startAtEnd ?? false)
   const items = legend.items.map(item => <LegendItem key={item.trace} item={item} font={legend.font} opts={opts} />)
   return (
     <g ref={ref} className="pltly-legend">

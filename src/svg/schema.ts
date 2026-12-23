@@ -258,6 +258,13 @@ export interface LegendLayout {
    *  above / below the plot). Default 1, or 0.5 for the figure's. A px value over the figure's height
    *  lets the legend run past its bottom. */
   maxheight?: number
+  /** pltly's (plotly ignores it): what a vertical legend taller than `maxheight` does. `'scroll'` (default, as
+   *  plotly); `'shrink'` first takes the space between rows down (to their text's height), then the font (to
+   *  9px, or the legend's own size if smaller), and scrolls only if that isn't enough. */
+  overflow?: 'scroll' | 'shrink'
+  /** pltly's (plotly ignores it): where a scrolling legend starts, until scrolled by hand. `'end'` shows the
+   *  last entries (e.g. the latest year). Default `'start'`. */
+  scrollstart?: 'start' | 'end'
   traceorder?: 'normal' | 'reversed' | 'grouped' | 'reversed+grouped' | 'grouped+reversed'
   tracegroupgap?: number
   entrywidth?: number
@@ -361,6 +368,10 @@ export interface AnnotationLayout {
   hoverlabel?: { bgcolor?: string, bordercolor?: string, font?: { size?: number, color?: string, family?: string } }
   /** Emit click / hover events (default: with `hovertext`). */
   captureevents?: boolean
+  /** pltly's (plotly ignores it): with `layout.annotationoverlap: 'hide'`, which annotations stay when they
+   *  overlap. Higher first; default 0, and ties go to the earlier annotation. `interestPriority` (`pltly/core`)
+   *  ranks a series' points: the last, the max and min, the first, then peaks and troughs. */
+  priority?: number
 }
 
 export interface Layout {
@@ -382,6 +393,10 @@ export interface Layout {
   bargroupgap?: number
   /** One size for all bar labels. */
   uniformtext?: UniformText
+  /** pltly's (plotly ignores it): `'scaled'` pads inside bar labels by at most a tenth of the bar's thickness,
+   *  rather than plotly's 3px, so a label turned to fit a thin bar can fill most of its width. Default
+   *  `'fixed'`. */
+  bartextpad?: 'fixed' | 'scaled'
   showlegend?: boolean
   legend?: LegendLayout
   /** Default `'closest'` (plotly's). `'y'` (rotated per-trace labels) is not supported. */
@@ -394,6 +409,9 @@ export interface Layout {
   title?: string | TitleLayout
   shapes?: ShapeLayout[]
   annotations?: AnnotationLayout[]
+  /** pltly's (plotly ignores it, drawing them all): `'hide'` drops each annotation whose text (or box, with a
+   *  background or border) overlaps one with a higher `priority`. Default `'show'`. */
+  annotationoverlap?: 'show' | 'hide'
   /** `'pan'`: dragging the plot area pans the axes without `fixedrange` (`<SvgPlot>`'s `onRelayout` gets the new
    *  ranges). The others (plotly's default `'zoom'`, `'select'`, …) do nothing. */
   dragmode?: 'pan' | 'zoom' | 'select' | 'lasso' | false
@@ -627,6 +645,8 @@ const LEGEND_SPEC: SpecNode = {
   bordercolor: isString,
   borderwidth: isNonNegNumber,
   maxheight: isNonNegNumber,
+  overflow: ['scroll', 'shrink'],
+  scrollstart: ['start', 'end'],
   visible: [true],
   itemclick: IGNORED,
   itemdoubleclick: IGNORED,
@@ -686,6 +706,7 @@ const ANNOTATION_SPEC: SpecNode = {
   hovertext: (v: unknown) => isString(v) && isPlainHoverText(v as string),
   hoverlabel: { bgcolor: isString, bordercolor: isString, font: isFont },
   captureevents: [true, false],
+  priority: isNumber,
   name: IGNORED,
 }
 
@@ -706,6 +727,7 @@ export const LAYOUT_SPEC: SpecNode = {
   bargap: isFraction,
   bargroupgap: isFraction,
   uniformtext: { mode: [false, 'hide', 'show'], minsize: isNonNegNumber },
+  bartextpad: ['fixed', 'scaled'],
   showlegend: [true, false],
   legend: LEGEND_SPEC,
   hovermode: ['x', 'closest', 'x unified', 'y unified', false],
@@ -716,6 +738,7 @@ export const LAYOUT_SPEC: SpecNode = {
   // items are checked one by one in `validate`
   shapes: (v: unknown) => Array.isArray(v),
   annotations: (v: unknown) => Array.isArray(v),
+  annotationoverlap: ['show', 'hide'],
   dragmode: ['pan', 'zoom', 'select', 'lasso', false],
   uirevision: IGNORED,
   datarevision: IGNORED,

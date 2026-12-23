@@ -9,6 +9,8 @@ const measureText: MeasureText = (text, font) => ({ width: text.length * font.si
 const scene = (data: Trace[], layout: Layout) => layoutScene(data, { width: 500, height: 300, ...layout }, { width: 500, height: 300, measureText })
 const line = (name: string, extra: Partial<Trace> = {}): Trace => ({ type: 'scatter', mode: 'lines', name, x: [0, 1], y: [0, 1], ...extra } as Trace)
 
+const r2 = (v: number) => Math.round(v * 100) / 100
+
 /** Item order + positions, for compact assertions. */
 const items = (legend: LegendScene | null) => legend!.items.map(i => [i.name, i.x, i.y])
 
@@ -60,6 +62,24 @@ describe('a legend taller than `maxheight`', () => {
       return [l.y, l.height, l.scroll]
     }
     expect([fit(12), fit(14), fit(26)]).toEqual([[50, 238, null], [300 - 276, 276, null], [0, 504, null]])
+  })
+  it("`overflow: 'shrink'`: the rows' space goes, then the font, down to 9px; past that it scrolls", () => {
+    // [height, font size, row step, scroll]: rows are 15.6px of text (12px font) + 3.4px of space
+    const shrunk = (n: number, legend: Layout['legend'] = {}) => {
+      const l = scene(Array.from({ length: n }, (_, i) => line(`${i}`)), { margin: { l: 50, r: 100, t: 50, b: 50 }, legend: { overflow: 'shrink', ...legend } }).legend!
+      return [l.height, r2(l.font.size), r2(l.items[1].y - l.items[0].y), l.scroll && [l.scroll.max, l.scroll.startAtEnd]]
+    }
+    expect([shrunk(10), shrunk(12), shrunk(14), shrunk(30), shrunk(30, { scrollstart: 'end' })]).toEqual([
+      // fits as is
+      [200, 12, 19, null],
+      // 187.2px of text: less space
+      [200, 12, r2(190 / 12), null],
+      // 218.4px of text: no space, a 12 × 190 / 218.4 px font
+      [200, r2(12 * 190 / 218.4), r2(12 * 190 / 218.4 * 1.3), null],
+      // 9px: 351px of text, scrolling
+      [200, 9, 11.7, [161, false]],
+      [200, 9, 11.7, [161, true]],
+    ])
   })
   it('at least 30px; half the figure when horizontal', () => {
     expect([tall({ maxheight: 5 }).height, tall({ orientation: 'h', entrywidth: 400, y: -0.1 }).height]).toEqual([30, 150])

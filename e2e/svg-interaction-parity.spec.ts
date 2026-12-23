@@ -13,8 +13,11 @@
  * drag/tap, which are synthetic `TouchEvent`s on `document.body` (as in `scroll-solo-dismiss`).
  */
 import { test, expect, type Page } from '@playwright/test'
-import { FIXTURES } from '../demo/src/interact-fixtures'
+import { FIXTURES as ALL_FIXTURES } from '../demo/src/interact-fixtures'
 import type { InteractState } from '../demo/src/svg-interact'
+
+/** The SVG-only fixtures (`legend-scroll.spec.ts` covers their legends) differ from plotly on purpose. */
+const FIXTURES = ALL_FIXTURES.filter(fx => !fx.svgOnly)
 
 type Backend = 'plotly' | 'svg'
 type Step =

@@ -786,6 +786,31 @@ describe('annotations', () => {
     }])
   })
 
+  it("`annotationoverlap: 'hide'`: from the highest `priority` down, each one overlapping one kept is dropped", () => {
+    // 40px per x unit: 'abcd' is 24px wide, so labels 20px apart overlap, 40px apart don't
+    const at = (x: number, priority?: number): AnnotationLayout => ({ x, y: 2.5, text: 'abcd', showarrow: false, priority })
+    const kept = (list: AnnotationLayout[], extra: Layout = {}) => annotate(list, { ...xy, annotationoverlap: 'hide', ...extra }).annotations.map(a => a.i)
+    const list = [at(5), at(5.5, 1), at(6.5)]
+    expect([
+      annotate(list).annotations.map(a => a.i),
+      kept(list, { annotationoverlap: 'show' }),
+      kept(list),
+      // ties: the earlier one
+      kept([at(5), at(5.5)]),
+    ]).toEqual([[0, 1, 2], [0, 1, 2], [1, 2], [0]])
+  })
+
+  it("`annotationoverlap: 'hide'` compares text, or the whole box when it has a background or border", () => {
+    // 24px apart: the texts touch, their boxes (2px more per side) overlap
+    const at = (x: number, extra: Partial<AnnotationLayout> = {}): AnnotationLayout => ({ x, y: 2.5, text: 'abcd', showarrow: false, ...extra })
+    const kept = (list: AnnotationLayout[]) => annotate(list, { ...xy, annotationoverlap: 'hide' }).annotations.map(a => a.i)
+    expect([
+      kept([at(5), at(5.6)]),
+      kept([at(5, { bgcolor: '#fff' }), at(5.6)]),
+      kept([at(5), at(5.6, { bordercolor: '#000' })]),
+    ]).toEqual([[0, 1], [0], [0]])
+  })
+
   it('anchors, shifts, and picks `auto` anchors by thirds of the paper', () => {
     const at = { text: 'abcd', showarrow: false, x: 5, y: 2.5 } as const
     const paper = { text: 'abcd', showarrow: false, xref: 'paper', yref: 'paper' } as const

@@ -679,6 +679,18 @@ From [crashes-gaps.md](./done/crashes-gaps.md): the attributes blocking the most
 - On the plotly backend, [`useUnifiedHoverY.ts`] overrides the box's `transform` with a CSS one whenever plotly moves it. A `MutationObserver` runs before paint, so the box never shows elsewhere: an e2e test samples every frame on both backends.
 - It's taken literally: a box too tall for the space below runs past the figure's bottom.
 
+## crashes features, part 8: crowded labels and tall legends on phones
+
+From the user's review of crashes' charts on a phone ([`crowded-labels-and-legends.md`]). Each is opt-in through a layout key plotly doesn't have (and ignores, so the plotly backend draws as before); the SVG schema takes them.
+
+- **`layout.annotationoverlap: 'hide'`**, with a `priority` per annotation (default 0): from the highest priority down (ties: the earlier annotation), each annotation that overlaps one already kept is dropped. Text counts, or the whole box when it has a background or border; lines to points don't. It runs on every layout, so as the plot narrows, fewer labels stay.
+- **`interestPriority(ys)`** / **`interestOrder(ys)`** (`pltly/core`, [`interest.ts`]): which points most deserve a label. The last point, the max, the min (the latest, on ties), the first; then the other peaks and troughs, most prominent first (scipy's `peak_prominences`); then the rest from the last back. Missing values are left out (priority -1). crashes passes its totals' priorities to their annotations.
+- **`layout.bartextpad: 'scaled'`**: inside bar labels are padded by at most a tenth of the bar's thickness (not plotly's 3px), and fitted by how far their glyphs reach (canvas `actualBoundingBox*`; `glyf` bounds in `fontMeasureText`), not their line, and centered on them. In an 11px bar a turned label's digits fill about 80% of its width, where plotly's leave about 5px of line. With `uniformtext: { mode: 'hide', minsize: 7 }` the labels share a size and the short segments drop theirs. Bars 30px or more across keep plotly's padding. A CFF (`OTTO`) font file has no `glyf`, so `fontMeasureText` falls back to the line there.
+- **`legend.overflow: 'shrink'`**: a vertical legend taller than `maxheight` first loses the space between its rows (plotly's 16px floor and 3px), then its font, down to 9px (`LEGEND_SHRINK_MIN_FONT`, or the legend's own size if smaller), and scrolls only past that. Horizontal legends already pack by width.
+- **`legend.scrollstart: 'end'`**: a scrolling legend starts at its last entries (the latest year), and stays there as it changes until scrolled by hand.
+- **Tests**: unit tests for each (`interest.test.ts`, `annotationoverlap` in `scene.test.ts`, `barText.test.ts`, `legend.test.ts`, glyph bounds against fontTools in `fontMeasure.test.ts`); e2e for the legend's start and shrinking (`legend-scroll.spec.ts`). `svg-interact.html` has `crowded-bars` (Car Crash Deaths at 360px: totals that give way, filled inside labels) and the two legend fixtures, beside plotly drawing the same props without them.
+- **Not covered**: the same hiding for bar labels with `textposition: 'outside'` (crashes' HomicidesComparisonPlot; its labels can be annotations meanwhile), and hiding annotations that overlap bar labels or other text.
+
 ## `uniformtext`, rotated annotations
 
 What `seriesTraces` ([plot-kit.md](plot-kit.md)) emits beyond the above. ctbk's `SmgByHour` uses `uniformtext` too.
@@ -811,6 +823,8 @@ hbt's HistoryChart: people entering the Hub by mode, as stacked areas (`stackgro
 - **Not covered**: `orientation: 'h'`, stacks on log or date y axes (plotly stacks on log ones; the SVG backend has none yet), symbols beyond those above. Traces of different stacks interleaved in `data` draw in data order here; plotly draws each stack's traces together.
 
 [`stack.ts`]: ../src/svg/stack.ts
+[`interest.ts`]: ../src/core/interest.ts
+[`crowded-labels-and-legends.md`]: done/crowded-labels-and-legends.md
 [`symbols.ts`]: ../src/svg/symbols.ts
 [`legend-drag-click.spec.ts`]: ../e2e/legend-drag-click.spec.ts
 [`plot-props.ts`]: ../src/react/plot-props.ts

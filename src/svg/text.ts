@@ -94,11 +94,19 @@ export function measureLine(line: string, font: { family: string, size: number }
     ...r.bold && { weight: 'bold' as const },
   }))
   if (!ms.length) return measure('', font)
-  const most = (k: 'ascent' | 'descent') => ms.some(m => m[k] !== undefined) ? max(...ms.map(m => m[k] ?? 0)) : undefined
-  return { width: ms.reduce((w, m) => w + m.width, 0), height: max(...ms.map(m => m.height)), ascent: most('ascent'), descent: most('descent') }
+  const most = (k: 'ascent' | 'descent' | 'inkAscent' | 'inkDescent') => ms.some(m => m[k] !== undefined) ? max(...ms.map(m => m[k] ?? 0)) : undefined
+  const ink = ms.every(m => m.inkAscent !== undefined && m.inkDescent !== undefined) && { inkAscent: most('inkAscent'), inkDescent: most('inkDescent') }
+  return { width: ms.reduce((w, m) => w + m.width, 0), height: max(...ms.map(m => m.height)), ascent: most('ascent'), descent: most('descent'), ...ink }
 }
 
-export interface TextBox { width: number, height: number, ascent: number, lines: string[] }
+export interface TextBox {
+  width: number
+  height: number
+  ascent: number
+  lines: string[]
+  /** How far the glyphs reach above the first baseline, and below the last one (when the measure tells). */
+  ink?: { ascent: number, descent: number }
+}
 
 /** SVG bounding box of `text` (lines at `LINE_SPACING` em), from the injected measurement. */
 export function textBox(text: string, font: { family: string, size: number }, measure: MeasureText): TextBox {
@@ -106,11 +114,13 @@ export function textBox(text: string, font: { family: string, size: number }, me
   const ms = lines.map(line => measureLine(line, font, measure))
   const ascent = ms[0].ascent ?? 0.8 * font.size
   const descent = ms[0].descent ?? 0.2 * font.size
+  const [first, last] = [ms[0], ms[ms.length - 1]]
   return {
     width: max(...ms.map(m => m.width)),
     height: (lines.length - 1) * LINE_SPACING * font.size + ascent + descent,
     ascent,
     lines,
+    ...first.inkAscent !== undefined && last.inkDescent !== undefined && { ink: { ascent: first.inkAscent, descent: last.inkDescent } },
   }
 }
 

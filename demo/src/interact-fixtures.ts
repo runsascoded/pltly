@@ -3,6 +3,7 @@
 import type { PlotProps } from 'pltly/react'
 import { lineData, shadowData, recolorData, multiData, barData, baseLayout } from './fixtures'
 import { HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
+import { interestPriority } from 'pltly/core'
 
 export interface InteractFixture {
   id: string
@@ -11,6 +12,8 @@ export interface InteractFixture {
   props: Omit<PlotProps, 'backend' | 'onActiveTraceChange'>
   /** Container width (default 600). */
   width?: number
+  /** Shows SVG-only layout keys, which plotly ignores: the backends differ on purpose, so the parity spec skips it. */
+  svgOnly?: true
   /** The props after the panel's "next" button is pressed `n` times (an app changing them after mount). */
   next?: (props: InteractFixture['props'], n: number) => InteractFixture['props']
 }
@@ -181,6 +184,21 @@ const FIXTURE_LIST: InteractFixture[] = [
     note: 'scrolls by wheel, swipe, or its scrollbar; entries keep hovering and pinning. At either end, the page scrolls',
     props: { data: Array.from({ length: 26 }, (_, i) => ({ type: 'scatter', mode: 'lines', name: `${2001 + i}`, x: [1, 2, 3], y: [i, i + 3, i + 1] })), layout: { ...baseLayout, legend: {} } },
   },
+  crowdedBars(),
+  {
+    id: 'tall-legend-end',
+    title: "A legend taller than the plot, `scrollstart: 'end'` (SVG only)",
+    note: 'starts scrolled to the last entries (the latest years); plotly ignores `scrollstart`',
+    svgOnly: true,
+    props: { data: Array.from({ length: 26 }, (_, i) => ({ type: 'scatter', mode: 'lines', name: `${2001 + i}`, x: [1, 2, 3], y: [i, i + 3, i + 1] })), layout: { ...baseLayout, legend: { scrollstart: 'end' } } },
+  },
+  {
+    id: 'tall-legend-shrink',
+    title: "A legend taller than the plot, `overflow: 'shrink'` (SVG only)",
+    note: '14 entries: tighter rows and a smaller font, so all fit without scrolling; plotly ignores `overflow`',
+    svgOnly: true,
+    props: { data: Array.from({ length: 14 }, (_, i) => ({ type: 'scatter', mode: 'lines', name: `${2013 + i}`, x: [1, 2, 3], y: [i, i + 3, i + 1] })), layout: { ...baseLayout, legend: { overflow: 'shrink' } } },
+  },
   ...(['pct', 'count'] as const).map(view => ({
     id: `hhvs-${view}`,
     title: `household-vehicles Explorer, view \`${view}\``,
@@ -189,5 +207,34 @@ const FIXTURE_LIST: InteractFixture[] = [
     width: HHVS_WIDTH,
   })),
 ]
+
+/** crashes' Car Crash Deaths on a phone: 26 stacked bars, inside labels, a total above each (an annotation). */
+function crowdedBars(): InteractFixture {
+  const years = Array.from({ length: 26 }, (_, i) => 2001 + i)
+  const wave = (k: number, amp: number, base: number) => years.map((y, i) => Math.round(base + amp * Math.sin(i * 0.7 + k) - (y === 2020 ? base * 0.25 : 0) + ((i * 37 + k * 11) % 23)))
+  const kinds: [string, number[]][] = [['Drivers', wave(0, 40, 330)], ['Passengers', wave(1, 25, 120)], ['Pedestrians', wave(2, 20, 150)], ['Cyclists', wave(3, 4, 14)]]
+  const totals = years.map((_, i) => kinds.reduce((s, [, ys]) => s + ys[i], 0))
+  const priority = interestPriority(totals)
+  return {
+    id: 'crowded-bars',
+    title: "Crowded labels on a phone: `annotationoverlap`, `bartextpad`, `uniformtext` (SVG only)",
+    note: "totals that would overlap give way, keeping the latest year, the max and min, then peaks and troughs (`interestPriority`); inside labels fill the thin bars (`bartextpad: 'scaled'`), too-short segments drop (`uniformtext` hide, 7px). plotly ignores the first two",
+    width: 360,
+    svgOnly: true,
+    props: {
+      data: kinds.map(([name, y]) => ({ type: 'bar', name, x: years, y, texttemplate: '%{y}', textposition: 'inside' })),
+      layout: {
+        ...baseLayout,
+        barmode: 'stack',
+        showlegend: false,
+        margin: { l: 30, r: 5, t: 20, b: 30 },
+        uniformtext: { mode: 'hide', minsize: 7 },
+        bartextpad: 'scaled',
+        annotationoverlap: 'hide',
+        annotations: years.map((x, i) => ({ x, y: totals[i], text: `${totals[i]}`, showarrow: false, yanchor: 'bottom', font: { size: 10 }, priority: priority[i] })),
+      },
+    },
+  }
+}
 
 export const FIXTURES: InteractFixture[] = FIXTURE_LIST.map(fx => ({ ...fx, props: { ...fx.props, config: { ...config, ...fx.props.config } } }))

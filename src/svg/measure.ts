@@ -24,7 +24,7 @@ export const canvasMeasureText: MeasureText = (text, font) => {
     // small sizes, which made widths up to ~0.9px wider than plotly's `getBoundingClientRect`
     if ('textRendering' in ctx) ctx.textRendering = 'geometricPrecision'
     const tm = ctx.measureText(text)
-    m = { width: tm.width, height: font.size, ascent: tm.fontBoundingBoxAscent, descent: tm.fontBoundingBoxDescent }
+    m = { width: tm.width, height: font.size, ascent: tm.fontBoundingBoxAscent, descent: tm.fontBoundingBoxDescent, inkAscent: tm.actualBoundingBoxAscent, inkDescent: tm.actualBoundingBoxDescent }
     cache.set(key, m)
   }
   return m

@@ -28,6 +28,20 @@ Last 12 Months / YTD Deaths (`YtdDeathsPlot.tsx`) has one legend entry per year,
 - **Shrink to fit (opt-in):** before scrolling, tighten the entry spacing, then the font, down to a floor (about 9px), so the legend fits `maxheight`. Ryan: "can legend be sized down slightly so its total height equals available height above controls?"
 - **Initial scroll position:** when it still scrolls, a way to start it scrolled to the end, e.g. `legend.scrollstart: 'end'`, so the newest year shows without scrolling.
 
+## As implemented
+
+All opt-in, through layout keys plotly doesn't have (it ignores them, so the plotly backend draws as before). The SVG schema takes them. Details in [`svg-backend.md`, part 8][part 8].
+
+1. **Overlapping annotations:** `layout.annotationoverlap: 'hide'` and `annotations[].priority` (default 0). From the highest priority down (ties: the earlier annotation), an annotation that overlaps one already kept is dropped. Its footprint is its text, or its whole box when it has a background or border; lines to points don't count. It runs on every layout, so it follows resizes.
+   - **Ranking:** `interestPriority(ys)` / `interestOrder(ys)` from `pltly/core` (plotly-free). Last point, max, min (the latest, on ties), first; then the other peaks and troughs by prominence (scipy's `peak_prominences`), the more prominent first; then the rest from the end back. Missing values get priority -1. The last point always has the top priority, so it's never the one dropped.
+   - **Not done:** the same for bar `text` with `textposition: 'outside'` (`HomicidesComparisonPlot`). Its labels could be annotations meanwhile. Nor does hiding consider bar labels or other text, only other annotations.
+2. **Inside labels in narrow bars:** `layout.bartextpad: 'scaled'`. Padding is `min(3px, 10% of the bar's thickness)`, and a label is fitted by how far its glyphs reach rather than by its line's height (canvas `actualBoundingBox*` in browsers; `glyf` bounds in `fontMeasureText`), centered on them. In an 11px bar, a turned label's digits fill about 80% of the width (previously about 5px of line). Pair it with `uniformtext: { mode: 'hide', minsize: 7 }`, as planned. Bars 30px or more across are unchanged.
+3. **Tall vertical legends:**
+   - `legend.overflow: 'shrink'`: a vertical legend taller than `maxheight` first loses the space between its rows, then its font, down to 9px (`LEGEND_SHRINK_MIN_FONT`, or its own size if smaller), and scrolls only past that. Horizontal legends are unaffected.
+   - `legend.scrollstart: 'end'`: a scrolling legend starts at its last entries, and stays there as it re-renders until scrolled by hand.
+
+**Checking it in pltly's demo:** `svg-interact.html?fixture=crowded-bars` (Car Crash Deaths-like, 360px wide), `?fixture=tall-legend-shrink` and `?fixture=tall-legend-end`, each beside plotly drawing the same props.
+
 ## Not needed
 
 - Horizontal legends already pack entries by their own width (63px for "'02" with its line sample; 5 per row in 380px).
@@ -36,3 +50,5 @@ Last 12 Months / YTD Deaths (`YtdDeathsPlot.tsx`) has one legend entry per year,
 ## How crashes will check
 
 Pixel 7 at 412px and 360px, plus desktop: FPY's and CrashPlot's totals, no two overlapping, with the current year, the max and the min always labelled; FPY's inside labels readable; YTD's right legend fits or starts at '26. Tell crashes the dist SHA and it'll bump.
+
+[part 8]: ../svg-backend.md#crashes-features-part-8-crowded-labels-and-tall-legends-on-phones

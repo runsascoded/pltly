@@ -121,3 +121,33 @@ test('svg: a swipe scrolls the legend and keeps the pin; at the end, the page', 
   await swipe(await center(page, 'svg', '2025'), -100)
   expect(await pageY(page)).toBeGreaterThan(before)
 })
+
+test("svg: `scrollstart: 'end'` starts at the last entries; the wheel goes back up", async ({ page }) => {
+  await page.goto('/svg-interact.html?fixture=tall-legend-end&backend=svg')
+  const sel = '[data-plot="tall-legend-end"][data-backend="svg"] .pltly-legend-item'
+  await page.locator(sel).first().waitFor()
+  const shown = () => page.evaluate(s => Array.from(document.querySelectorAll(s)).flatMap(item => {
+    const r = item.querySelector('rect')!.getBoundingClientRect()
+    return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(s) === item ? [item.querySelector('text')!.textContent!] : []
+  }), sel)
+  const atEnd = await shown()
+  const box = (await page.locator(sel).filter({ hasText: '2024' }).locator('rect').first().boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -400)
+  await page.waitForTimeout(100)
+  expect([atEnd, await shown()]).toEqual([ALL.slice(-SHOWN), ALL.slice(0, SHOWN)])
+})
+
+test("svg: `overflow: 'shrink'` fits 14 entries without scrolling, in a smaller font", async ({ page }) => {
+  await page.goto('/svg-interact.html?fixture=tall-legend-shrink&backend=svg')
+  const root = '[data-plot="tall-legend-shrink"][data-backend="svg"]'
+  await page.locator(`${root} .pltly-legend-item`).first().waitFor()
+  const { names, scrollbars, sizes } = await page.evaluate(r => ({
+    names: Array.from(document.querySelectorAll(`${r} .pltly-legend-item text`), t => t.textContent),
+    scrollbars: document.querySelectorAll(`${r} .pltly-legend-scrollbar`).length,
+    sizes: [...new Set(Array.from(document.querySelectorAll(`${r} .pltly-legend-item text`), t => parseFloat(getComputedStyle(t).fontSize)))],
+  }), root)
+  expect({ names, scrollbars, small: sizes.length === 1 && sizes[0] < 12 && sizes[0] >= 9 }).toEqual({
+    names: Array.from({ length: 14 }, (_, i) => `${2013 + i}`), scrollbars: 0, small: true,
+  })
+})

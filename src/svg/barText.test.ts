@@ -27,8 +27,31 @@ const placed = (t: Partial<BarTrace>, args: Partial<BarTextArgs> = {}) => {
   return r && { position: r.position, x: r.x + r.scale * r.cx, y: r.y + r.scale * r.cy, scale: r.scale, angle: r.angle }
 }
 const short = { box: { ...bar.box, y1: 190 } }
+/** Without float residue (a turned label's size has `cos(90°)` in it). */
+const round6 = (v: number) => Math.round(v * 1e6) / 1e6
 
 describe('barText: placement', () => {
+  it("`scaledPad` (`layout.bartextpad: 'scaled'`): a label turned in a thin bar fills all but a tenth on each side", () => {
+    // 11px wide: plotly's 3px pads leave 5px for the 13px-high line; a tenth leaves 8.8px
+    const thin = { box: { x0: 100, x1: 111, y0: 200, y1: 100 } }
+    const scale = (args: Partial<BarTextArgs>) => { const r = placed({ text: '707', textposition: 'inside' }, { ...thin, ...args }); return r && [r.angle, round6(r.scale)] }
+    expect([scale({}), scale({ scaledPad: true })]).toEqual([[90, round6(5 / 13)], [90, round6((11 - 2 * 1.1) / 13)]])
+    // 30px or more across: plotly's 3px
+    expect(placed({ text: 'abcdefghij' }, { scaledPad: true })).toEqual(placed({ text: 'abcdefghij' }))
+  })
+
+  it("`scaledPad` fits a label's glyphs, when the measure gives them, not its line", () => {
+    // digits reach 7px above the baseline, none below; the line is 13px
+    const inked: MeasureText = text => ({ ...measure(text, { family: 'Arial', size: 10 }), inkAscent: 7, inkDescent: 0 })
+    const thin = { ...bar, box: { x0: 100, x1: 111, y0: 200, y1: 100 } }
+    const fit = (scaledPad: boolean) => {
+      const r = barText({ type: 'bar', x: ['Jan'], y: [1234], text: '707', textposition: 'inside' }, { ...thin, scaledPad }, font, inked)!
+      return [r.angle, round6(r.scale), r.cy]
+    }
+    // 8.8px across for 7px of glyphs: no shrinking, centered on the glyphs (3.5px above the baseline)
+    expect([fit(false), fit(true)]).toEqual([[90, round6(5 / 13), 6.5 - 10], [90, 1, 3.5 - 7]])
+  })
+
   it("`'auto'`: inside at the end if it fits, else outside", () => {
     expect(placed({})).toEqual({ position: 'inside', x: 120, y: 109.5, scale: 1, angle: 0 })
     expect(placed({}, short)).toEqual({ position: 'outside', x: 120, y: 180.5, scale: 1, angle: 0 })

@@ -14,6 +14,9 @@ export interface SfntFont {
   advance: (glyph: number) => number
   /** Added to `left`'s advance when `right` follows it. */
   kern: (left: number, right: number) => number
+  /** How far a glyph's outline reaches above and below the baseline (`null`: it has none, e.g. a space).
+   *  TrueType outlines (`glyf`) only: absent for CFF fonts. */
+  bounds?: (glyph: number) => { yMin: number, yMax: number } | null
 }
 
 interface Reader {
@@ -189,5 +192,20 @@ export function parseSfnt(data: ArrayBuffer | Uint8Array): SfntFont {
     // glyphs past the last width share it
     advance: glyph => u16(hmtx + 4 * Math.min(glyph, widths - 1)),
     kern: (gpos !== undefined && gposKern(r, gpos)) || (kern !== undefined && u16(kern) === 0 && kernTable(r, kern)) || (() => 0),
+    ...glyfBounds(r, tables),
+  }
+}
+
+/** `glyf` outlines' bounding boxes, located by `loca` (short or long offsets, per `head`). */
+function glyfBounds({ u16, u32, i16 }: Reader, tables: Map<string, number>): Pick<SfntFont, 'bounds'> {
+  const [glyf, loca, head] = [tables.get('glyf'), tables.get('loca'), tables.get('head')]
+  if (glyf === undefined || loca === undefined || head === undefined) return {}
+  const long = i16(head + 50) === 1
+  const offset = (g: number) => long ? u32(loca + 4 * g) : 2 * u16(loca + 2 * g)
+  return {
+    bounds: glyph => {
+      const [start, end] = [offset(glyph), offset(glyph + 1)]
+      return start === end ? null : { yMin: i16(glyf + start + 4), yMax: i16(glyf + start + 8) }
+    },
   }
 }
