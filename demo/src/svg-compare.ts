@@ -131,8 +131,8 @@ export interface ScatterC {
   dash: number[] | null
   /** Drawn markers (plotly hides out-of-range ones on a subplot with a `cliponaxis: false` trace). */
   markers: Pt[] | null
-  /** A circle's radius, or another symbol's path. */
-  markerR: number | string | null
+  /** Each drawn marker's circle radius, or another symbol's path. */
+  markerR: (number | string)[] | null
   markerColor: string | null
   markerOpacity: number | null
   /** The first marker's outline (`color` only when it has a width). */
@@ -301,7 +301,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       lineWidth: s.line?.segments.length ? s.line.width : null,
       dash: s.line?.segments.length ? dashNums(s.line.dasharray) : null,
       markers: s.markers ? s.markers.points.map(p => [p.x, p.y] as Pt) : null,
-      markerR: s.markers ? markerShape(s.markers.symbol, s.markers.r) : null,
+      markerR: s.markers ? s.markers.points.map(p => markerShape(s.markers!.symbol, p.r ?? s.markers!.r)) : null,
       markerColor: s.markers ? normColor(s.markers.color) : null,
       markerOpacity: s.markers ? s.markers.opacity : null,
       markerLine: s.markers?.points.length ? { color: s.markers.line.width ? normColor(s.markers.line.color) : null, width: s.markers.line.width } : null,
@@ -806,7 +806,7 @@ export function fromPlotly(gd: any): Comparable {
       lineWidth: hasLines && firstLine ? px(firstLine.style.strokeWidth) : null,
       dash: hasLines && firstLine ? dashNums(firstLine.style.strokeDasharray) : null,
       markers: hasMarkers ? pointPaths.map(p => { const [x, y] = translateOf(p); return [x + gs.l, y + gs.t] as Pt }) : null,
-      markerR: hasMarkers && firstPoint ? plotlyMarkerShape(firstPoint) : null,
+      markerR: hasMarkers ? pointPaths.map(plotlyMarkerShape) : null,
       markerColor: hasMarkers && firstPoint ? fillOf(firstPoint) : null,
       markerOpacity: hasMarkers && firstPoint ? opacityOf(firstPoint) : null,
       markerLine: hasMarkers && firstPoint ? { color: px(firstPoint.style.strokeWidth) ? fillOf(firstPoint, 'stroke') : null, width: px(firstPoint.style.strokeWidth) } : null,
@@ -1011,8 +1011,9 @@ export function legendFromPlotly(gd: any): LegendC | null {
 }
 
 /** A circle marker's radius, or another symbol's path (as plotly draws it). */
+/** (A circle's radius rounded as plotly's path, `round(r, 2)`.) */
 function markerShape(symbol: MarkerSymbol, r: number): number | string {
-  return symbolPath(symbol, r) ?? r
+  return symbolPath(symbol, r) ?? Math.round(r * 100) / 100
 }
 
 /** A plotly marker's radius (its circle path, `M<r>,0A…`), or its path. */

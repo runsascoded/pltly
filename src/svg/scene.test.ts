@@ -577,6 +577,23 @@ describe('stacked scatters', () => {
       { x: 420.88, y: 64.5, r: 3, symbol: 'line-ns', color: '#1f77b4', opacity: 1, lineColor: '#444', lineWidth: 1 },
     ])
   })
+
+  it("bubbles: a radius per point, by `sizemode` / `sizeref` / `sizemin`; plotly's bubble defaults; the legend at the sizes' mean", () => {
+    const bubble = (marker: ScatterTrace['marker']): ScatterTrace => ({ type: 'scatter', mode: 'markers', x: [1, 2, 3, 4], y: [1, 2, 3, 4], marker })
+    const s = scene([
+      bubble({ size: [10, null, 0, 40] }),
+      bubble({ size: [9, 16, 4, 0], sizemode: 'area', sizeref: 0.5, sizemin: 3 }),
+    ], { ...sq, showlegend: true })
+    // diameters / 2; areas: √(size / 2 / sizeref), at least `sizemin`; a missing or zero size: no marker
+    const radii = [[5, 0, 0, 20], [3, 4, 3, 0]]
+    expect(s.scatters.map(m => [m.markers!.points.map(p => p.r), m.markers!.opacity, m.markers!.line])).toEqual([
+      [radii[0], 0.7, { color: '#fff', width: 1 }],
+      [radii[1], 0.7, { color: '#fff', width: 1 }],
+    ])
+    expect(s.hover.traces.map(t => t.kind === 'scatter' && t.mrc)).toEqual(radii)
+    // means of the numbers (50 / 3, 29 / 4), bounded to 16, halved
+    expect(s.legend?.items.map(i => i.marker?.r)).toEqual([8, 3.625])
+  })
 })
 
 describe('scatter labels, marker outlines', () => {

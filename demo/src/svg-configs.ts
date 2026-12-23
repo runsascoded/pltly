@@ -1093,6 +1093,24 @@ function scatterTextConfigs(): SvgConfig[] {
       ],
       layout: base({ showlegend: true, legend: { orientation: 'h' }, xaxis: { type: 'date' }, yaxis: { range: [0, 1], tickformat: '.0%' } }),
     },
+    {
+      name: 'bubbles: per-point `marker.size` (hbt)',
+      note: "`markers+text`, a diameter per point (hbt's NycBubbleChart): the big ones at the edges widen the ranges, a missing or zero size draws no marker, and labels sit inside; the legend draws the sizes' mean, bounded to 16",
+      data: [
+        { type: 'scatter', mode: 'markers+text', name: 'Transit', x: [2, 4, 6, 8, 10], y: [30, 52, 41, 64, 58], marker: { size: [12, 40, 22, 60, null], color: '#1f77b4', line: { width: 0 } }, text: ['12', '40', '22', '60', '—'], textposition: 'middle center', textfont: { size: 11, color: '#fff' } },
+        { type: 'scatter', mode: 'markers+text', name: 'Car', x: [1, 3, 5, 7, 9], y: [12, 20, 0, 18, 26], marker: { size: [8, 0, 30, 16, 44], color: '#ff7f0e', line: { width: 0 } }, text: ['8', '0', '30', '16', '44'], textposition: 'top center', textfont: { size: 10 } },
+      ],
+      layout: base({ showlegend: true, legend: { orientation: 'h' } }),
+    },
+    {
+      name: "bubbles: `sizemode: 'area'`, `sizeref`, `sizemin`",
+      note: "areas scaled by plotly's suggested `sizeref` (2 · max / 40²: the largest 40px across), small ones held at `sizemin`; lines between the markers, and a diameter trace with `sizeref: 2`",
+      data: [
+        { type: 'scatter', mode: 'lines+markers', name: 'area', x: x10, y: x10.map(v => 10 + 3 * v), marker: { size: x10.map(v => v * v * 10), sizemode: 'area', sizeref: 2 * 1000 / 40 ** 2, sizemin: 4, color: '#2ca02c' } },
+        { type: 'scatter', mode: 'markers', name: 'diameter / 2', x: x10, y: x10.map(v => 40 - 2 * v), marker: { size: x10.map(v => 6 * v), sizeref: 2, symbol: 'diamond', color: '#d62728', line: { width: 1, color: '#333' } } },
+      ],
+      layout: base({ showlegend: true, legend: { orientation: 'h' } }),
+    },
   ]
 }
 

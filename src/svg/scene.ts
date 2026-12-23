@@ -45,7 +45,7 @@ import { stackOpts, stackTraces } from './stack'
 import type { MarkerSymbol } from './symbols'
 import type { HoverAxis, HoverBarTrace, HoverMode, HoverModel, HoverScatterTrace, HoverTrace, SpikeSettings, TraceHoverLabel } from './hover'
 
-const { abs, ceil, floor, max, min, round } = Math
+const { abs, ceil, floor, max, min, round, sqrt } = Math
 
 // plotly: src/constants/alignment.ts
 const MID_SHIFT = 0.35
@@ -179,7 +179,8 @@ export interface ScatterMark {
    *  `line.shape`'s corners. */
   line: { segments: [number, number][][], dasharray: string } & Stroke | null
   /** `line`: the outline (`width` 0: none). */
-  markers: { points: { i: number, x: number, y: number }[], r: number, symbol: MarkerSymbol, color: string, opacity: number, line: Stroke } | null
+  /** `r`: the markers' radius; a bubble trace's points each have their own. */
+  markers: { points: { i: number, x: number, y: number, r?: number }[], r: number, symbol: MarkerSymbol, color: string, opacity: number, line: Stroke } | null
   /** Labels (`text` mode), over the markers. */
   texts: ScatterText[]
   /** Whether markers and labels are clipped to the plot area (`cliponaxis`); lines and fills always are. */
@@ -388,7 +389,13 @@ interface ResolvedScatter {
   dash: string
   shape: LineShape
   markerColor: string
+  /** The marker's diameter; for a bubble trace, its sizes' mean (what the legend draws, as plotly's `boundVal`). */
   markerSize: number
+  /** A bubble trace's (`marker.size` per point), per point: the marker's radius (plotly `ms2mrc`, `d.mrc`), and its
+   *  autorange pad (`calcMarkerSize`). */
+  bubble: { mrc: number[], ppad: number[] } | null
+  /** Otherwise, the markers' autorange pad. */
+  markerPad: number
   markerOpacity: number
   markerLineColor: string
   markerLineWidth: number
@@ -721,7 +728,10 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     // plotly: scatter/calc.ts#calcAxisExpansion — cancels bars' min-dtick forcing on both axes
     forcing.x.minDtick = 0
     forcing[t.yaxis].minDtick = 0
-    const ppad = t.hasMarkers ? max(t.markerSize / 1.6, 3) : 0
+    // plotly: scatter/calc.ts#calcMarkerSize (a point the stack added pads by the minimum)
+    const ppad = !t.hasMarkers ? 0
+      : t.bubble ? (t.stack ? t.stack.i.map(di => di === null ? 3 : t.bubble!.ppad[di]) : t.bubble.ppad)
+        : t.markerPad
     const xOpts = { padded: true, ppad, tozero: false }
     const yOpts = { padded: true, ppad, tozero: false }
     // fills reach zero on their axis (`tonext*` too, on the first trace), unless the trace closes on itself;
@@ -1029,6 +1039,7 @@ function resolveScatter(
   const lineWidth = t.line?.width ?? 2
   // plotly: scatter/marker_defaults.ts — marker color inherits an explicit line color
   const markerColor = t.marker?.color ?? t.line?.color ?? dfltColor
+  const isBubble = Array.isArray(t.marker?.size)
   // plotly: scatter/stack_defaults.ts — a stack fills down to the trace below
   const fill = t.fill ?? (t.stackgroup ? 'tonexty' : 'none')
   // plotly: scatter/defaults.ts — `hoveron` defaults to points with markers or labels, and fills for `toself` / `tonext`
@@ -1051,11 +1062,14 @@ function resolveScatter(
     dash: dashStyle(t.line?.dash ?? 'solid', lineWidth),
     shape: t.line?.shape ?? 'linear',
     markerColor,
-    markerSize: t.marker?.size ?? 6,
-    markerOpacity: t.marker?.opacity ?? 1,
-    // plotly: scatter/marker_defaults.ts — an explicit line color that differs from the marker's (with lines or not)
-    markerLineColor: t.marker?.line?.color ?? (t.line?.color !== undefined && t.line.color !== markerColor ? t.line.color : DEFAULT_LINE),
-    markerLineWidth: t.marker?.line?.width ?? 0,
+    markerSize: isBubble ? meanSize(t.marker!.size as (number | null)[]) : t.marker?.size as number | undefined ?? 6,
+    bubble: isBubble ? bubbleSizes(t.marker!, len) : null,
+    markerPad: markerPad(isBubble ? null : t.marker?.size as number | undefined ?? 6, t.marker),
+    // plotly: scatter/marker_defaults.ts — bubbles default to 0.7 opacity and a 1px outline in the background color
+    markerOpacity: t.marker?.opacity ?? (isBubble ? 0.7 : 1),
+    // (an explicit line color that differs from the marker's outlines it, with lines or not)
+    markerLineColor: t.marker?.line?.color ?? (t.line?.color !== undefined && t.line.color !== markerColor ? t.line.color : isBubble ? '#fff' : DEFAULT_LINE),
+    markerLineWidth: t.marker?.line?.width ?? (isBubble ? 1 : 0),
     markerSymbol: t.marker?.symbol ?? 'circle',
     // plotly: legend/style.ts#stylePoints — the first label's position and font (`textfont` defaults to `layout.font`)
     textSample: flags.includes('text')
@@ -1545,6 +1559,36 @@ interface ScatterTextArgs {
 }
 
 /** plotly: drawing#textPointStyle — a label's text (`texttemplate` over the point's values, else its `text`). */
+
+type MarkerIn = NonNullable<ScatterTrace['marker']>
+
+/** plotly: lib#mean, as legend/style.ts#boundVal reads an array `marker.size`: the numbers' mean (else 6). */
+function meanSize(sizes: readonly (number | null)[]): number {
+  const nums = sizes.filter(isNum)
+  return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 6
+}
+
+/** plotly: scatter/calc.ts#calcMarkerSize's `markerTrans`: a marker's autorange pad (px). */
+function markerPad(size: number | null | undefined, marker: MarkerIn | undefined): number {
+  const ref = 1.6 * (marker?.sizeref || 1)
+  const v = isNum(size) ? size : 0
+  return max(marker?.sizemode === 'area' ? sqrt(v / ref) : v / ref, 3)
+}
+
+/** plotly: scatter/make_bubble_size_func.ts and `calcMarkerSize`, over a trace's `len` points. */
+function bubbleSizes(marker: MarkerIn, len: number): { mrc: number[], ppad: number[] } {
+  const sizes = marker.size as (number | null)[]
+  const ref = marker.sizeref || 1
+  const min = marker.sizemin || 0
+  const radius = (v: number | null | undefined) => {
+    if (!isNum(v)) return 0
+    const r = marker.sizemode === 'area' ? sqrt(v / 2 / ref) : v / 2 / ref
+    return r > 0 ? max(r, min) : 0
+  }
+  const at = Array.from({ length: len }, (_, i) => sizes[i])
+  return { mrc: at.map(radius), ppad: at.map(v => markerPad(v, marker)) }
+}
+
 /** The label at point `i` of `t`, the data's point `di` (they differ when stacked). */
 function scatterLabel(input: ScatterTrace, t: ResolvedScatter, i: number, di: number, X: Mapped, Y: Mapped, args: ScatterTextArgs): string {
   if (!input.texttemplate) {
@@ -1573,9 +1617,11 @@ function scatterMark(t: ResolvedScatter, input: ScatterTrace, zorder: number, se
   const line: ScatterMark['line'] = t.hasLines ? { segments, color: t.lineColor, width: t.lineWidth, dasharray: t.dash } : null
   let markers: ScatterMark['markers'] = null
   if (t.hasMarkers) {
-    const points: { i: number, x: number, y: number }[] = []
+    const points: { i: number, x: number, y: number, r?: number }[] = []
     for (let i = 0; i < n; i++) {
-      if (shown(i)) points.push({ i, x: X.abs(t.x[i]!), y: Y.abs(t.y[i]!) })
+      if (!shown(i)) continue
+      const di = dataIndex(i)
+      points.push({ i, x: X.abs(t.x[i]!), y: Y.abs(t.y[i]!), ...t.bubble && { r: di === null ? 0 : t.bubble.mrc[di] } })
     }
     markers = { points, r: t.markerSize / 2, symbol: t.markerSymbol, color: t.markerColor, opacity: t.markerOpacity, line: { color: t.markerLineColor, width: t.markerLineWidth } }
   }
@@ -1590,7 +1636,7 @@ function scatterMark(t: ResolvedScatter, input: ScatterTrace, zorder: number, se
       if (!text || !(size > 0)) continue
       const lines = splitLines(text)
       // plotly: the marker's radius (`d.mrc`, drawing#makePointStyleFns), which labels stay clear of
-      const { dx, dy, anchor } = pointTextOffset(at(input.textposition, di) ?? 'middle center', size, t.hasMarkers ? (t.markerSize || 6) / 2 : 0, lines.length)
+      const { dx, dy, anchor } = pointTextOffset(at(input.textposition, di) ?? 'middle center', size, !t.hasMarkers ? 0 : t.bubble ? t.bubble.mrc[di] : (t.markerSize || 6) / 2, lines.length)
       texts.push({
         i: di,
         x: X.abs(t.x[i]!) + dx,
@@ -1867,8 +1913,8 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, bar
         x,
         y,
         hasMarkers: r.hasMarkers,
-        // plotly: drawing#makePointStyleFns `ms2mrc` (non-bubble): `(size || 6) / 2`
-        mrc: r.hasMarkers ? (r.markerSize || 6) / 2 : 0,
+        // plotly: drawing#makePointStyleFns `ms2mrc`: `(size || 6) / 2`, or a bubble's per point
+        mrc: !r.hasMarkers ? 0 : r.bubble ? (stack ? stack.i.map(di => di === null ? 0 : r.bubble!.mrc[di]) : r.bubble.mrc) : (r.markerSize || 6) / 2,
         color: scatterTraceColor(r),
         sortedX,
         ...stack && { stack: { i: stack.i, s: stack.s } },

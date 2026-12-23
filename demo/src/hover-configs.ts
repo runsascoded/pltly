@@ -28,6 +28,12 @@ const months = ['2024-01-01', '2024-02-01', '2024-03-01', '2024-04-01', '2024-05
 const days = Array.from({ length: 12 }, (_, i) => `2024-03-${String(i + 1).padStart(2, '0')}`)
 const big = [12500, 18200, 9400, 22100, 30400, 27800, 16600, 21000]
 const markers = (d: typeof lineData) => d.map(t => ({ ...t, mode: 'lines+markers' }))
+/** Two of `lineData`'s traces as bubbles: sizes that alternate big and small, so neighbors overlap. */
+const bubbleData = lineData.slice(0, 2).map((t, k) => ({
+  ...t,
+  mode: 'markers',
+  marker: { size: k ? [30, 12, 48, 16, 24, 70, 10, 36, 20, 44] : [10, 70, 14, 90, 20, 60, 8, 50, 30, 76], color: t.line.color },
+}))
 const hbarData = [
   { type: 'bar', orientation: 'h', name: 'Harmonized', y: [1, 2, 3, 4, 5], x: [30, 12, 22, 8, 17], marker: { color: '#1f77b4' } },
   { type: 'bar', orientation: 'h', name: 'Raw', y: [1, 2, 3, 4, 5], x: [25, 15, 20, 11, 9], marker: { color: '#ff7f0e' } },
@@ -59,6 +65,13 @@ export const HOVER_FIXTURES: HoverFixture[] = [
   { id: 'x-close-traces', title: "'x', close traces", note: 'labels pushed apart (hoverAvoidOverlaps)', props: { data: [0, 1, 2, 3, 4].map(k => ({ type: 'scatter', mode: 'lines', name: `T${k}`, x, y: x.map(v => v + k * 0.15) })), layout: layout({ hovermode: 'x' }) } },
   { id: 'closest-lines', title: "'closest', lines", note: 'default hovermode', props: { data: lineData, layout: layout() } },
   { id: 'closest-markers', title: "'closest', markers", note: 'marker radius in the distance', props: { data: lineData.map(t => ({ ...t, mode: 'markers', marker: { size: 10 } })), layout: layout({ hovermode: 'closest' }) } },
+  {
+    id: 'closest-bubbles',
+    title: "'closest', bubbles",
+    note: "each point's own radius in the distance (a midpoint is inside the bigger neighbor), and the label at its edge",
+    props: { data: bubbleData, layout: layout({ hovermode: 'closest' }) },
+  },
+  { id: 'x-unified-bubbles', title: "'x unified', bubbles", note: "row symbols at the sizes' mean, bounded to 16", props: { data: bubbleData, layout: layout({ hovermode: 'x unified' }) } },
   { id: 'x-unified-bars-group', title: "'x unified', grouped bars", note: 'bars win: box beside the group', props: { data: barData, layout: layout({ hovermode: 'x unified' }) } },
   { id: 'x-unified-bars-stack', title: "'x unified', stacked bars", note: 'default traceorder reversed', props: { data: barData, layout: layout({ hovermode: 'x unified', barmode: 'stack' }) } },
   { id: 'x-bars-group', title: "'x', grouped bars", note: 'labels at the group extent', props: { data: barData, layout: layout({ hovermode: 'x' }) } },

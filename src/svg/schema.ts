@@ -79,9 +79,20 @@ export interface ScatterTrace extends TraceBase {
   line?: { color?: string, width?: number, dash?: Dash, shape?: LineShape }
   /** `line`: the markers' outline; `color` defaults to a line color that differs from the marker's, else `#444`,
    *  and `width` to 0. */
-  /** `symbol`: `'circle'` (default), or the line symbols `'line-ns'` / `'line-ew'`, drawn by `line` alone (its width
-   *  defaults to 0, as in plotly). */
-  marker?: { color?: string, size?: number, opacity?: number, symbol?: MarkerSymbol, line?: { color?: string, width?: number } }
+  /** `symbol`: `'circle'` (default), or another of `MARKER_SYMBOLS`; the line symbols (`'line-ns'`, `'line-ew'`) are
+   *  drawn by `line` alone (its width defaults to 0, as in plotly). `size`: the diameter in px (default 6), or one per
+   *  point (a bubble chart), scaled by `sizeref` (default 1) as a diameter (`sizemode: 'diameter'`, the default) or an
+   *  area (`'area'`), at least `sizemin`; a missing or non-positive size draws no marker. */
+  marker?: {
+    color?: string
+    size?: number | (number | null)[]
+    sizemode?: 'diameter' | 'area'
+    sizeref?: number
+    sizemin?: number
+    opacity?: number
+    symbol?: MarkerSymbol
+    line?: { color?: string, width?: number }
+  }
   connectgaps?: boolean
   /** Labels at the points, with a `text` mode (and hover text either way). */
   text?: Datum | Datum[]
@@ -509,7 +520,16 @@ export const SCATTER_SPEC: SpecNode = {
   type: ['scatter'],
   mode: isScatterMode,
   line: { color: isString, width: isNonNegNumber, dash: DASHES, shape: ['linear', 'hv', 'vh', 'hvh', 'vhv'] },
-  marker: { color: isString, size: isNonNegNumber, opacity: isFraction, symbol: MARKER_SYMBOLS, line: { color: isString, width: isNonNegNumber } },
+  marker: {
+    color: isString,
+    size: (v: unknown) => isNonNegNumber(v) || (Array.isArray(v) && v.every(s => s === null || isNumber(s))),
+    sizemode: ['diameter', 'area'],
+    sizeref: (v: unknown) => isNumber(v) && (v as number) > 0,
+    sizemin: isNonNegNumber,
+    opacity: isFraction,
+    symbol: MARKER_SYMBOLS,
+    line: { color: isString, width: isNonNegNumber },
+  },
   connectgaps: [true, false],
   text: isHoverText,
   texttemplate: (v: unknown) => isString(v) && isPlainHoverText(v as string),
