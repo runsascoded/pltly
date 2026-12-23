@@ -885,6 +885,17 @@ function annotationConfigs(): SvgConfig[] {
       }),
     },
     {
+      name: 'annotations: boxes on a hidden arrow (hbt Unified)',
+      note: "plotly's default arrowhead, on a zero-length arrow in `rgba(0,0,0,0)`: nothing of the arrow shows, and the boxes sit by their `yanchor` at `ax` / `ay` on the axes",
+      data: [line],
+      layout: base({
+        annotations: ([['top', 640, '1 bus lane:<br>~4k / lane-hr<br>~50 / vehicle'], ['bottom', 560, '2+2 car lanes:<br>&lt; 2k / lane-hr<br>1.3 / vehicle']] as const).map(([yanchor, y, text]) => ({
+          text, x: 2018, y, ax: 2018, ay: y, axref: 'x' as const, ayref: 'y' as const, yanchor,
+          font: { color: '#333', size: 10 }, arrowcolor: 'rgba(0,0,0,0)', bgcolor: 'rgba(255, 255, 255, 0.8)', borderpad: 4,
+        })),
+      }),
+    },
+    {
       name: 'annotations: HTML entities (hbt)',
       note: "plotly's entities (`&lt;`, `&amp;`, `&deg;`, numeric) decode, after the tags are read: `&lt;b&gt;` is text, not bold; unknown ones stay as written",
       data: [line],

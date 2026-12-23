@@ -18,6 +18,7 @@ import { MARKER_SYMBOLS, type MarkerSymbol } from './symbols'
 import type { AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks'
 import type { RangeMode } from './autorange'
 import type { PatternLayout } from './pattern'
+import { parseColor } from './color'
 import { spanStyle } from './text'
 
 export class UnsupportedFeatureError extends Error {
@@ -400,10 +401,11 @@ export interface AnnotationLayout {
   /** Pixels right / up. */
   xshift?: number
   yshift?: number
-  /** Line from the box to `(x, y)`. Default `true` (plotly's), which needs `arrowhead: 0`. */
+  /** Line from the box to `(x, y)`. Default `true` (plotly's), which needs `arrowhead: 0`, or a fully transparent
+   *  `arrowcolor` (nothing of the arrow shows, so its head can be any). */
   showarrow?: boolean
-  /** Only `0`, no head. */
-  arrowhead?: 0
+  /** Only `0`, no head (any value passes with a fully transparent `arrowcolor`). */
+  arrowhead?: number
   /** Where the box is: pixels right / down of `(x, y)` (default `-10`, `-30`), or with `axref: 'x'` /
    *  `ayref` the same as `yref`, a position on the axis. */
   ax?: AxisInput
@@ -927,7 +929,9 @@ export function validate(
     const path = `layout.annotations[${i}]`
     walk(a as Record<string, unknown>, ANNOTATION_SPEC, path, report)
     if (a.visible === false || a.showarrow === false) return
-    if (a.arrowhead !== 0) report(`${path}.arrowhead`, `${a.arrowhead === undefined ? 'default 1' : `value ${describe(a.arrowhead)}`}; only 0, a plain line, or \`showarrow: false\``)
+    // (plotly draws the arrow at its color's opacity, so a transparent one hides any head)
+    const unseen = a.arrowcolor !== undefined && parseColor(a.arrowcolor)?.a === 0
+    if (a.arrowhead !== 0 && !unseen) report(`${path}.arrowhead`, `${a.arrowhead === undefined ? 'default 1' : `value ${describe(a.arrowhead)}`}; only 0, a plain line, \`showarrow: false\`, or a transparent \`arrowcolor\``)
     if (a.axref === 'x' && a.xref === 'paper') report(`${path}.axref`, 'differs from xref')
     if (a.ayref !== undefined && a.ayref !== 'pixel' && a.ayref !== (a.yref ?? defaultYRef(used))) report(`${path}.ayref`, 'differs from yref')
   })

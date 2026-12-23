@@ -1056,6 +1056,16 @@ describe('annotations', () => {
     ])
   })
 
+  it("draws no line for a head on a transparent arrow, which still pads the autoranges (hbt's UnifiedChart)", () => {
+    const hidden = (arrowhead?: number) => {
+      const s = scene([{ mode: 'lines', x: [0, 10], y: [0, 5] }], { annotations: [{ x: 5, y: 4.9, ax: 5, ay: 4.9, axref: 'x', ayref: 'y', yanchor: 'top', text: 'a', arrowcolor: 'rgba(0,0,0,0)', arrowhead }] })
+      return [s.annotations.map(a => a.arrow), s.yaxis.range]
+    }
+    const [lines, range] = hidden(0)
+    expect(lines).toEqual([{ x1: 250, y1: 63.6, x2: 250, y2: 63.6, color: 'rgba(0,0,0,0)', width: 2 }])
+    expect([hidden(), hidden(3)]).toEqual([[[null], range], [[null], range]])
+  })
+
   it('rejects what it cannot draw, naming the annotation', () => {
     const at = { x: 1, y: 1, text: 'a' }
     const error = (a: object) => {
@@ -1063,14 +1073,19 @@ describe('annotations', () => {
     }
     expect([
       {}, { arrowhead: 2 }, { arrowhead: 2, showarrow: false }, { showarrow: false, width: 45 }, { showarrow: false, text: '<i>a</i>' }, { showarrow: false, yref: 'y3' }, { arrowhead: 0, xref: 'paper', axref: 'x' },
+      // an arrow that can't be seen can have any head (hbt's UnifiedChart: a zero-length arrow in `rgba(0,0,0,0)`)
+      { arrowcolor: 'rgba(0,0,0,0)' }, { arrowhead: 3, arrowcolor: 'transparent' }, { arrowcolor: 'rgba(0,0,0,0.5)' },
     ].map(error)).toEqual([
-      'layout.annotations[1].arrowhead (default 1; only 0, a plain line, or `showarrow: false`)',
-      'layout.annotations[1].arrowhead (value 2; only 0, a plain line, or `showarrow: false`)',
+      'layout.annotations[1].arrowhead (default 1; only 0, a plain line, `showarrow: false`, or a transparent `arrowcolor`)',
+      'layout.annotations[1].arrowhead (value 2; only 0, a plain line, `showarrow: false`, or a transparent `arrowcolor`)',
       undefined,
       'layout.annotations[1].width',
       'layout.annotations[1].text (value "<i>a</i>")',
       'layout.annotations[1].yref (value "y3")',
       'layout.annotations[1].axref (differs from xref)',
+      undefined,
+      undefined,
+      'layout.annotations[1].arrowhead (default 1; only 0, a plain line, `showarrow: false`, or a transparent `arrowcolor`)',
     ])
   })
 })
