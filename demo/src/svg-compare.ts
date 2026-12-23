@@ -3,6 +3,7 @@
 // `e2e/svg-scene-parity.spec.ts`. Runs in the browser (colors are normalized via computed styles).
 import { marksInOrder, type AxisScene, type Scene } from '../../src/svg/scene'
 import type { ShapeScene } from '../../src/svg/shapes'
+import type { ImageScene } from '../../src/svg/images'
 import type { PatternScene } from '../../src/svg/pattern'
 import type { BarText } from '../../src/svg/barText'
 import type { Trace } from '../../src/svg/schema'
@@ -170,6 +171,18 @@ export interface LegendC {
   scroll: { bar: Box, clip: Box } | null
 }
 
+/** A `layout.images` picture, with its clip rect. */
+export interface ImageC {
+  href: string
+  x: number
+  y: number
+  width: number
+  height: number
+  preserveAspectRatio: string
+  opacity: number
+  clip: Box | null
+}
+
 /** A `layout.shapes` path, with its clip rect. */
 export interface ShapeC {
   /** Path commands and coordinates. */
@@ -217,6 +230,8 @@ export interface Comparable {
   bars: BarsC[]
   scatters: ScatterC[]
   shapes: { below: ShapeC[], above: ShapeC[] }
+  /** In paint order: `below` on paper, `below` on the axes, `above`. */
+  images: { belowPaper: ImageC[], belowAxes: ImageC[], above: ImageC[] }
   annotations: AnnotationC[]
   legend: LegendC | null
   title: MainTitleC | null
@@ -245,14 +260,12 @@ export const dashNums = (s: string | null | undefined) => !s || s === 'none' ? [
 
 export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
   const { plot } = scene
-  const shape = ({ clip, dasharray, ...s }: ShapeScene): ShapeC => shapeC({
-    ...s,
-    dash: dashNums(dasharray),
-    clip: clip && {
-      ...(clip === 'y' ? { x: 0, width: scene.width } : { x: plot.x, width: plot.width }),
-      ...(clip === 'x' ? { y: 0, height: scene.height } : { y: plot.y, height: plot.height }),
-    },
-  })
+  const clipBox = (clip: ShapeScene['clip']): Box | null => clip && {
+    ...(clip === 'y' ? { x: 0, width: scene.width } : { x: plot.x, width: plot.width }),
+    ...(clip === 'x' ? { y: 0, height: scene.height } : { y: plot.y, height: plot.height }),
+  }
+  const shape = ({ clip, dasharray, ...s }: ShapeScene): ShapeC => shapeC({ ...s, dash: dashNums(dasharray), clip: clipBox(clip) })
+  const image = ({ i: _, clip, ...img }: ImageScene): ImageC => ({ ...img, clip: clipBox(clip) })
   const axis = (a: AxisScene): AxisC => ({
     side: a.side,
     range: a.range,
@@ -308,6 +321,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       texts: s.texts.map(pointTextC),
     })),
     shapes: { below: scene.shapes.below.map(shape), above: scene.shapes.above.map(shape) },
+    images: { belowPaper: scene.images.belowPaper.map(image), belowAxes: scene.images.belowAxes.map(image), above: scene.images.above.map(image) },
     annotations: scene.annotations.map(a => ({
       index: a.i,
       opacity: a.opacity,
@@ -829,6 +843,7 @@ export function fromPlotly(gd: any): Comparable {
     scatters,
     legend: legendFromPlotly(gd),
     shapes: shapesFromPlotly(root),
+    images: imagesFromPlotly(root),
     annotations: annotationsFromPlotly(root),
     title: mainTitleFromPlotly(root),
   }
@@ -898,6 +913,27 @@ function shapesFromPlotly(root: Element): Comparable['shapes'] {
     })
   })
   return { below: [...draw('.layer-below'), ...draw('.layer-subplot')], above: draw('.layer-above') }
+}
+
+/** plotly's images, by layer (`images/draw.ts`). */
+function imagesFromPlotly(root: Element): Comparable['images'] {
+  const num = (el: Element, attr: string) => parseFloat(el.getAttribute(attr)!)
+  const draw = (layer: string) => Array.from(root.querySelectorAll(`${layer} > .imagelayer image`), img => {
+    const clipId = /url\(["']?[^#]*#([^"')]+)/.exec(img.getAttribute('clip-path') ?? '')?.[1]
+    const rect = clipId ? root.querySelector(`[id="${clipId}"] > rect`) : null
+    if (clipId && !rect) throw new Error(`no clip rect for ${clipId}`)
+    return {
+      href: img.getAttribute('href') ?? img.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ?? '',
+      x: num(img, 'x'),
+      y: num(img, 'y'),
+      width: num(img, 'width'),
+      height: num(img, 'height'),
+      preserveAspectRatio: img.getAttribute('preserveAspectRatio') ?? '',
+      opacity: num(img, 'opacity'),
+      clip: rect && { x: num(rect, 'x'), y: num(rect, 'y'), width: num(rect, 'width'), height: num(rect, 'height') },
+    }
+  })
+  return { belowPaper: draw('.layer-below'), belowAxes: draw('.layer-subplot'), above: draw('.layer-above') }
 }
 
 /** plotly's `text.gtitle` (`drawMainTitle`). */

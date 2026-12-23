@@ -331,6 +331,32 @@ export interface ShapeLayout {
   visible?: boolean
 }
 
+/** One of `layout.images`: a picture placed on the axes or the plot area. */
+export interface ImageLayout {
+  /** A URL; plotly inlines non-`data:` ones, this links them. Without one, the image isn't drawn. */
+  source?: string
+  /** `'paper'` (default): fractions of the plot area, from its left / bottom; or an axis, whose units `sizex` /
+   *  `sizey` are then in too. */
+  xref?: 'x' | 'paper'
+  yref?: YAxisId | 'paper'
+  /** Default 0. */
+  x?: AxisInput
+  y?: AxisInput
+  /** The box the image fits in (default 0: not drawn). */
+  sizex?: number
+  sizey?: number
+  /** Which side of the box `x` / `y` is. Defaults `'left'`, `'top'`. */
+  xanchor?: 'left' | 'center' | 'right'
+  yanchor?: 'top' | 'middle' | 'bottom'
+  /** How the image fills its box: `'contain'` (default; whole, aspect kept, aligned to the anchors), `'fill'`
+   *  (covers it, aspect kept, cropped), `'stretch'`. */
+  sizing?: 'contain' | 'fill' | 'stretch'
+  /** `'above'` (default): over the traces and axes. `'below'`: under the gridlines. */
+  layer?: 'above' | 'below'
+  opacity?: number
+  visible?: boolean
+}
+
 /** One of `layout.annotations`: a text box, optionally with a plain line to the point it labels. */
 export interface AnnotationLayout {
   /** `<br>` and `<b>` (other pseudo-HTML isn't supported). */
@@ -419,6 +445,7 @@ export interface Layout {
   hoverlabel?: HoverLabel
   title?: string | TitleLayout
   shapes?: ShapeLayout[]
+  images?: ImageLayout[]
   annotations?: AnnotationLayout[]
   /** pltly's (plotly ignores it, drawing them all): `'hide'` drops each annotation whose text (or box, with a
    *  background or border) overlaps one with a higher `priority`. Default `'show'`. */
@@ -696,6 +723,23 @@ const SHAPE_SPEC: SpecNode = {
   editable: [false],
 }
 
+const IMAGE_SPEC: SpecNode = {
+  source: isString,
+  xref: ['x', 'paper'],
+  yref: ['y', 'y2', 'paper'],
+  x: isCoordinate,
+  y: isCoordinate,
+  sizex: isNonNegNumber,
+  sizey: isNonNegNumber,
+  xanchor: ['left', 'center', 'right'],
+  yanchor: ['top', 'middle', 'bottom'],
+  sizing: ['contain', 'fill', 'stretch'],
+  layer: ['above', 'below'],
+  opacity: isFraction,
+  visible: [true, false],
+  name: IGNORED,
+}
+
 const ANNOTATION_SPEC: SpecNode = {
   text: (v: unknown) => isString(v) && isPlainHoverText(v as string),
   x: isCoordinate,
@@ -760,6 +804,7 @@ export const LAYOUT_SPEC: SpecNode = {
   title: TITLE_SPEC,
   // items are checked one by one in `validate`
   shapes: (v: unknown) => Array.isArray(v),
+  images: (v: unknown) => Array.isArray(v),
   annotations: (v: unknown) => Array.isArray(v),
   annotationoverlap: ['show', 'hide'],
   dragmode: ['pan', 'zoom', 'select', 'lasso', false],
@@ -833,6 +878,7 @@ export function validate(
   walk(layout as Record<string, unknown>, LAYOUT_SPEC, 'layout', report)
   const used = usedYAxes(data, layout)
   layout.shapes?.forEach((s, i) => walk(s as Record<string, unknown>, SHAPE_SPEC, `layout.shapes[${i}]`, report))
+  layout.images?.forEach((img, i) => walk(img as Record<string, unknown>, IMAGE_SPEC, `layout.images[${i}]`, report))
   layout.annotations?.forEach((a, i) => {
     const path = `layout.annotations[${i}]`
     walk(a as Record<string, unknown>, ANNOTATION_SPEC, path, report)

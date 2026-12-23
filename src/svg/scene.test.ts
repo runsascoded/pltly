@@ -596,6 +596,37 @@ describe('stacked scatters', () => {
   })
 })
 
+describe('layout.images', () => {
+  // the plot area spans x 50–450, y 50–250: 100px per x unit, 50px per y unit
+  const sq: Layout = { xaxis: { range: [0, 4] }, yaxis: { range: [0, 4] } }
+  const line: Trace = { type: 'scatter', mode: 'lines', x: [0, 4], y: [0, 4] }
+
+  it('sizes and anchors, by layer; sizing → `preserveAspectRatio`; clipped to the axes they sit on', () => {
+    const s = scene([line], {
+      ...sq,
+      images: [
+        { source: 'a.png', xref: 'x', yref: 'y', x: 1, y: 2, sizex: 1, sizey: 2, xanchor: 'center', yanchor: 'middle' },
+        { source: 'b.png', x: 1, y: 1, sizex: 0.25, sizey: 0.5, xanchor: 'right', yanchor: 'bottom', sizing: 'fill', opacity: 0.5 },
+        { source: 'c.png', xref: 'x', y: 0, sizex: 2, sizey: 0.5, layer: 'below', sizing: 'stretch' },
+        { source: 'd.png', xref: 'x', yref: 'y', x: 3, y: 1, sizex: 1, sizey: 1, layer: 'below' },
+        { x: 0.5, y: 0.5, sizex: 1, sizey: 1 },
+        { source: 'e.png', visible: false },
+      ],
+    })
+    const img = (i: number, href: string, x: number, y: number, width: number, height: number, preserveAspectRatio: string, clip: 'x' | 'xy' | null, opacity = 1) =>
+      ({ i, href, x, y, width, height, preserveAspectRatio, opacity, clip })
+    expect(s.images).toEqual({
+      // x 0 at the left edge, y 0 (paper) at the bottom: the box hangs below it from its top
+      belowPaper: [img(2, 'c.png', 50, 250, 200, 100, 'none', 'x')],
+      belowAxes: [img(3, 'd.png', 350, 200, 100, 50, 'xMinYMin', 'xy')],
+      above: [
+        img(0, 'a.png', 100, 100, 100, 100, 'xMidYMid', 'xy'),
+        img(1, 'b.png', 350, -50, 100, 100, 'xMaxYMax slice', null, 0.5),
+      ],
+    })
+  })
+})
+
 describe('scatter labels, marker outlines', () => {
   // the plot area spans x 50–450, y 50–250: 100px per x unit, 50px per y unit
   const sq: Layout = { xaxis: { range: [0, 4] }, yaxis: { range: [0, 4] }, hovermode: false, font: { family: 'f', size: 10, color: '#000' } }

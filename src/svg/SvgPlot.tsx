@@ -15,6 +15,7 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { yAxisIdOf, type AxisId, type Layout, type Trace } from './schema'
 import { layoutRange, layoutScene, marksInOrder, type AxisScene, type BarMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
+import type { ImageScene } from './images'
 import type { MeasureText } from './legend'
 import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, type StyleFn } from '../interaction/fade'
 import { useActiveTrace } from '../interaction/useActiveTrace'
@@ -455,7 +456,26 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
   const zeroLayer = (axis: AxisScene) => axis.zeroline && (
     <SegmentLine key={axis.id} s={axis.zeroline.segment} stroke={axis.zeroline.color} width={axis.zeroline.width} />
   )
-  const shapeClips = new Set([...scene.shapes.below, ...scene.shapes.above].map(s => s.clip))
+  const { images } = scene
+  const shapeClips = new Set([...scene.shapes.below, ...scene.shapes.above, ...images.belowPaper, ...images.belowAxes, ...images.above].map(s => s.clip))
+  const clipOf = (c: 'x' | 'y' | 'xy' | null) => c === null ? undefined : c === 'xy' ? clip : `url(#${clipId}-${c})`
+  const imageLayer = (list: ImageScene[], name: string) => list.length > 0 && (
+    <g className={`pltly-images-${name}`} pointerEvents="none">
+      {list.map(img => (
+        <image
+          key={img.i}
+          href={img.href}
+          x={img.x}
+          y={img.y}
+          width={img.width}
+          height={img.height}
+          preserveAspectRatio={img.preserveAspectRatio}
+          opacity={img.opacity === 1 ? undefined : img.opacity}
+          clipPath={clipOf(img.clip)}
+        />
+      ))}
+    </g>
+  )
   const shapeLayer = (layer: 'below' | 'above') => scene.shapes[layer].length > 0 && (
     <g className={`pltly-shapes-${layer}`} pointerEvents="none">
       {scene.shapes[layer].map(s => (
@@ -467,7 +487,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
           strokeWidth={s.strokeWidth}
           strokeDasharray={s.dasharray || undefined}
           opacity={s.opacity === 1 ? undefined : s.opacity}
-          clipPath={s.clip === null ? undefined : s.clip === 'xy' ? clip : `url(#${clipId}-${s.clip})`}
+          clipPath={clipOf(s.clip)}
         />
       ))}
     </g>
@@ -493,11 +513,14 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       </defs>
       <rect className="pltly-paper" width={scene.width} height={scene.height} fill={scene.paperBg} />
       <rect className="pltly-plot-bg" x={plot.x} y={plot.y} width={plot.width} height={plot.height} fill={scene.plotBg} />
+      {imageLayer(images.belowPaper, 'below-paper')}
       {shapeLayer('below')}
+      {imageLayer(images.belowAxes, 'below')}
       {axes.map(gridLayer)}
       {axes.map(zeroLayer)}
       <g className="pltly-marks">{marks}</g>
       {axes.map(axis => <AxisLayer key={axis.id} axis={axis} opacity={axisOpacity(axis)} />)}
+      {imageLayer(images.above, 'above')}
       {shapeLayer('above')}
       {scene.title && <MainTitle title={scene.title} />}
       {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}

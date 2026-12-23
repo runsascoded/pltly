@@ -617,7 +617,48 @@ function shapeConfigs(): SvgConfig[] {
   const x8 = range(8, i => i + 1)
   const months = range(12, i => `2024-${String(i + 1).padStart(2, '0')}-01`)
   const monthly = (name: string, k: number) => ({ type: 'scatter' as const, mode: 'lines' as const, name, x: months, y: range(12, i => 0.6 + k * 0.1 + ((i * 7 + k * 3) % 5) * 0.06) })
+  const icon = (color: string, shape: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20">${shape.replace(/C/g, color)}</svg>`)}`
+  const bus = (color: string) => icon(color, '<rect x="2" y="3" width="36" height="12" rx="3" fill="C"/><circle cx="10" cy="16" r="3" fill="#333"/><circle cx="30" cy="16" r="3" fill="#333"/>')
+  const badge = icon('#9467bd', '<rect width="40" height="20" rx="10" fill="C"/><text x="20" y="14" font-size="11" text-anchor="middle" fill="#fff">pltly</text>')
+  const years = range(8, i => 2017 + i)
+  const COLORS = ['#1f77b4', '#ff7f0e', '#2ca02c']
+  const share = (k: number) => years.map((_, i) => 20 + 12 * k + ((i * 5 + k * 3) % 7))
   return [
+    {
+      name: 'images: icons at line ends (hbt UnifiedChart)',
+      note: "data-URI icons on the axes (`xanchor: 'left'`, `yanchor: 'middle'`, `sizex` / `sizey` in axis units, `opacity: 0.6`), past each line's last point, in an x range set to fit them (images don't widen it); one runs past the plot's right edge and is clipped there",
+      data: [0, 1, 2].map(k => ({ type: 'scatter' as const, mode: 'lines' as const, name: `m${k}`, x: years, y: share(k), line: { color: COLORS[k] } })),
+      layout: base({
+        xaxis: { range: [2016.7, 2024.8] },
+        images: [0, 1, 2].map(k => ({
+          source: bus(COLORS[k]),
+          x: 2024.1 + (k === 2 ? 0.25 : 0),
+          y: share(k)[7],
+          xref: 'x' as const,
+          yref: 'y' as const,
+          xanchor: 'left' as const,
+          yanchor: 'middle' as const,
+          sizex: 0.6,
+          sizey: 6,
+          opacity: 0.6,
+        })),
+      }),
+    },
+    {
+      name: 'images: paper, layers, sizing',
+      note: "a paper badge above the plot's top right (unclipped); a stretched paper watermark and a `fill`ed axis image under the gridlines; `contain` aligned by `center` / `bottom` anchors; one without a `source`, not drawn",
+      data: [{ type: 'bar', x: range(6, i => 2018 + i), y: [5, 7, 4, 8, 6, 3] }],
+      layout: base({
+        margin: { ...MARGIN, t: 40 },
+        images: [
+          { source: badge, x: 1, y: 1.02, xanchor: 'right', yanchor: 'bottom', sizex: 0.15, sizey: 0.1 },
+          { source: bus('#cccccc'), x: 0, y: 1, sizex: 1, sizey: 1, sizing: 'stretch', layer: 'below', opacity: 0.3 },
+          { source: bus('#2ca02c'), xref: 'x', yref: 'y', x: 2019.5, y: 6, sizex: 1, sizey: 1, sizing: 'fill', layer: 'below' },
+          { source: badge, xref: 'x', yref: 'y', x: 2022, y: 1, xanchor: 'center', yanchor: 'bottom', sizex: 1.5, sizey: 2.5 },
+          { x: 0.5, y: 0.5, sizex: 0.2, sizey: 0.2 },
+        ],
+      }),
+    },
     {
       name: 'shapes: today line (crashes YTD)',
       note: 'dotted full-height line at a date, over the traces; default `xref`',

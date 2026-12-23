@@ -40,6 +40,7 @@ import { pointTextOffset, splitLines, templateString } from './text'
 import { barText, hasBarText, uniformBarTexts, type BarText } from './barText'
 import { annotationExtremes, layoutAnnotations, resolveAnnotations, type AnnotationScene } from './annotations'
 import { layoutShapes, resolveShapes, shapeExtremes, type ShapeScene, type ToCalc } from './shapes'
+import { layoutImages, resolveImages, type ImageLayers } from './images'
 import { computeTicksWithState, dateInputToMs, dateToMs, hoverLabelText, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
 import { stackOpts, stackTraces } from './stack'
 import type { MarkerSymbol } from './symbols'
@@ -221,6 +222,8 @@ export interface Scene {
   scatters: ScatterMark[]
   /** `layout.shapes`: under the gridlines, and over the traces and axes. */
   shapes: { below: ShapeScene[], above: ShapeScene[] }
+  /** `layout.images`, around the shapes of their layer (they don't widen the axes). */
+  images: ImageLayers
   /** `layout.annotations`, over everything but the hover labels. */
   annotations: AnnotationScene[]
   /** `null` when plotly wouldn't draw a legend. */
@@ -785,6 +788,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const measure = opts.measureText ?? defaultMeasureText()
   const positions = byAxis(id => axisPosition(axes[id]))
   const shapes = resolveShapes(layout.shapes ?? [], positions, defaultYRef(used), themed('line', SHAPE_LINE))
+  const images = resolveImages(layout.images ?? [], positions)
   const annotations = resolveAnnotations(layout.annotations ?? [], { toCalc: positions, dfltYRef: defaultYRef(used), font, dfltLineColor: themed('line', DEFAULT_LINE), measure })
   if (data.length) {
     for (const id of axisIds) {
@@ -880,6 +884,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     bars: barMarks,
     scatters: scatterMarks,
     shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),
+    images: layoutImages(images, byAxis(id => mapped[id].abs), passes.gs),
     annotations: layoutAnnotations(annotations, {
       axes: mapped,
       gs: passes.gs,
