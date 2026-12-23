@@ -8,7 +8,7 @@
  * is (plotly loads it and inlines it as a PNG data URL, for export).
  */
 import type { PlotSize } from './margins'
-import { paperPosition, type PositionRef, type ToCalc } from './shapes'
+import { clipAxes, paperPosition, type ClipAxes, type PositionRef, type ToCalc } from './shapes'
 import type { AxisId, ImageLayout } from './schema'
 
 export interface ResolvedImage {
@@ -35,7 +35,7 @@ export interface ImageScene {
   preserveAspectRatio: string
   opacity: number
   /** The axes it's clipped to: both, one, or `null`. */
-  clip: 'x' | 'y' | 'xy' | null
+  clip: ClipAxes | null
 }
 
 /** Images by where they're drawn: `below` on paper (under the `below` shapes), `below` on both axes (over
@@ -86,7 +86,6 @@ function imageScene(img: ResolvedImage, abs: Record<AxisId, ToPx>, gs: PlotSize)
   const [xAlign, xOff] = X_ANCHOR[img.xanchor]
   const [yAlign, yOff] = Y_ANCHOR[img.yanchor]
   const align = `${xAlign}${yAlign}`
-  const clip = `${img.x.ref === 'paper' ? '' : 'x'}${img.y.ref === 'paper' ? '' : 'y'}`
   return {
     i: img.i,
     href: img.source,
@@ -96,7 +95,7 @@ function imageScene(img: ResolvedImage, abs: Record<AxisId, ToPx>, gs: PlotSize)
     height: y.len,
     preserveAspectRatio: img.sizing === 'stretch' ? 'none' : img.sizing === 'fill' ? `${align} slice` : align,
     opacity: img.opacity,
-    clip: clip ? clip as 'x' | 'y' | 'xy' : null,
+    clip: clipAxes(img.x.ref, img.y.ref),
   }
 }
 

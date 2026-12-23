@@ -29,7 +29,8 @@ export interface AxisC {
   labels: LabelC[]
   tickMarks: { segments: Seg[], color: string, width: number } | null
   grid: { segments: Seg[], color: string, width: number } | null
-  zeroline: { segment: Seg, color: string, width: number } | null
+  /** One per panel that draws it. */
+  zeroline: { segments: Seg[], color: string, width: number } | null
   line: { segment: Seg, color: string, width: number } | null
   title: { lines: string[], x: number, y: number, fontSize: number } | null
   font: { size: number, color: string } | null
@@ -219,6 +220,8 @@ export interface AnnotationC {
 export interface Comparable {
   size: { width: number, height: number }
   plot: { x: number, y: number, width: number, height: number }
+  /** Every plot area (plotly subplot not overlaid on another), in plotly's order. */
+  subplots: Box[]
   paperBg: string
   plotBg: string
   x: AxisC
@@ -260,9 +263,14 @@ export const dashNums = (s: string | null | undefined) => !s || s === 'none' ? [
 
 export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
   const { plot } = scene
-  const clipBox = (clip: ShapeScene['clip']): Box | null => clip && {
-    ...(clip === 'y' ? { x: 0, width: scene.width } : { x: plot.x, width: plot.width }),
-    ...(clip === 'x' ? { y: 0, height: scene.height } : { y: plot.y, height: plot.height }),
+  const panelOf = (y: string) => scene.subplots.find(s => (s.yaxes as string[]).includes(y)) ?? plot
+  const clipBox = (clip: ShapeScene['clip']): Box | null => {
+    if (!clip) return null
+    const y = clip === 'x' ? null : clip.replace(/^x/, '')
+    return {
+      ...(y && clip === y ? { x: 0, width: scene.width } : { x: plot.x, width: plot.width }),
+      ...(y ? { y: panelOf(y).y, height: panelOf(y).height } : { y: 0, height: scene.height }),
+    }
   }
   const shape = ({ clip, dasharray, ...s }: ShapeScene): ShapeC => shapeC({ ...s, dash: dashNums(dasharray), clip: clipBox(clip) })
   const image = ({ i: _, clip, ...img }: ImageScene): ImageC => ({ ...img, clip: clipBox(clip) })
@@ -280,7 +288,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
     }),
     tickMarks: a.tickMarks && { segments: a.tickMarks.segments, color: normColor(a.tickMarks.color), width: a.tickMarks.width },
     grid: a.grid && a.grid.segments.length ? { segments: a.grid.segments, color: normColor(a.grid.color), width: a.grid.width } : null,
-    zeroline: a.zeroline && { segment: a.zeroline.segment, color: normColor(a.zeroline.color), width: a.zeroline.width },
+    zeroline: a.zeroline && { segments: a.zeroline.segments, color: normColor(a.zeroline.color), width: a.zeroline.width },
     line: a.line && { segment: a.line.segment, color: normColor(a.line.color), width: a.line.width },
     title: a.title && { lines: canonLines(a.title.lines), x: a.title.x, y: a.title.y, fontSize: a.title.font.size },
     font: a.font ? { size: a.font.size, color: normColor(a.font.color) } : null,
@@ -290,6 +298,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
   return {
     size: { width: scene.width, height: scene.height },
     plot: scene.plot,
+    subplots: scene.subplots.map(({ x, y, width, height }) => ({ x, y, width, height })),
     paperBg: normColor(scene.paperBg),
     plotBg: normColor(scene.plotBg),
     x: axis(scene.xaxis),
@@ -676,8 +685,10 @@ export function fromPlotly(gd: any): Comparable {
     const tickPaths = Array.from(root.querySelectorAll(`path.${id}tick`))
     const tickFirst = tickPaths[0] as SVGPathElement | undefined
     const gridPaths = Array.from(root.querySelectorAll(`.gridlayer path.${id}grid`))
-    const zl = root.querySelector(`.zerolinelayer path.${id}zl`) as SVGPathElement | null
-    const lineEl = root.querySelector(id === 'y2' && fl.yaxis ? '.overlines-above path.xy2-y' : `path.${letter}lines-above`) as SVGPathElement | null
+    const zls = Array.from(root.querySelectorAll(`.zerolinelayer path.${id}zl`)) as SVGPathElement[]
+    const zl = zls[0] as SVGPathElement | undefined
+    // an overlaying `y2`'s line is drawn with `y`'s subplot; a stacked one's, with its own
+    const lineEl = root.querySelector(id !== 'y2' || !fl.yaxis ? `path.${letter}lines-above` : fl.yaxis2.overlaying ? '.overlines-above path.xy2-y' : '.subplot.xy2 path.ylines-above') as SVGPathElement | null
     const lineD = lineEl?.getAttribute('d') ?? ''
     const titleEl = root.querySelector(`text.${id}title`)
     const [titleDx, titleDy] = translateOf(titleEl?.parentElement ?? null)
@@ -719,7 +730,7 @@ export function fromPlotly(gd: any): Comparable {
           width: px((gridPaths[0] as SVGPathElement).style.strokeWidth),
         }
         : null,
-      zeroline: zl ? { segment: relSegment(zl.getAttribute('d')!, translateOf(zl)), color: normColor(zl.style.stroke), width: px(zl.style.strokeWidth) } : null,
+      zeroline: zl ? { segments: zls.map(z => relSegment(z.getAttribute('d')!, translateOf(z))), color: normColor(zl.style.stroke), width: px(zl.style.strokeWidth) } : null,
       line: lineEl && lineD && lineD !== 'M0,0'
         ? { segment: absSegment(lineD), color: normColor(lineEl.style.stroke), width: px(lineEl.style.strokeWidth) }
         : null,
@@ -733,7 +744,14 @@ export function fromPlotly(gd: any): Comparable {
 
   // one layer per `zorder` and type, in paint order: `barlayer`, `scatterlayer`, `barlayer2`, …
   const traceEls = Array.from(root.querySelectorAll('g.mlayer:not(.rangeplot)')).flatMap(l => Array.from(l.querySelectorAll('.trace.bars, .trace.scatter')))
+  /** A trace's plot-area offsets: `x`'s, and its y axis's (a stacked `y2` has a panel of its own). */
+  const offsetsOf = (tr: Element): [number, number] => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const ya = (tr as any).__data__[0].trace.yaxis === 'y2' ? fl.yaxis2 : fl.yaxis
+    return [fl.xaxis._offset, ya._offset]
+  }
   const bars: BarsC[] = traceEls.filter(el => el.matches('.bars')).map(tr => {
+    const [ox, oy] = offsetsOf(tr)
     const paths = Array.from(tr.querySelectorAll('g.point > path')) as SVGPathElement[]
     const rects = paths.flatMap(p => {
       const d = p.getAttribute('d') ?? ''
@@ -744,11 +762,11 @@ export function fromPlotly(gd: any): Comparable {
       if (!m) throw new Error(`unexpected bar path ${JSON.stringify(d)}`)
       const [x0, y0, y1, x1] = [m[1], m[2], m[3], m[4]].map(parseFloat)
       return [{
-        x: gs.l + Math.min(x0, x1),
-        y: gs.t + Math.min(y0, y1),
+        x: ox + Math.min(x0, x1),
+        y: oy + Math.min(y0, y1),
         width: Math.abs(x1 - x0),
         height: Math.abs(y1 - y0),
-        ...fillFromDom(p, [gs.l, gs.t]),
+        ...fillFromDom(p, [ox, oy]),
         opacity: opacityOf(p),
       }]
     })
@@ -792,10 +810,11 @@ export function fromPlotly(gd: any): Comparable {
   const scatters: ScatterC[] = traceEls.filter(el => el.matches('.scatter')).map((tr, k) => {
     const trace = scatterCd[k][0].trace
     const ya = trace.yaxis === 'y2' ? fl.yaxis2 : fl.yaxis
+    const [ox, oy] = offsetsOf(tr)
     const hasLines = trace.mode.includes('lines')
     const hasMarkers = trace.mode.includes('markers')
     const linePaths = Array.from(tr.querySelectorAll('path.js-line')) as SVGPathElement[]
-    const segs = linePaths.map(p => polyline(p.getAttribute('d')!).map(([x, y]) => [x + gs.l, y + gs.t] as Pt))
+    const segs = linePaths.map(p => polyline(p.getAttribute('d')!).map(([x, y]) => [x + ox, y + oy] as Pt))
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const validPts = (scatterCd[k] as any[])
       .filter(di => typeof di.x === 'number' && typeof di.y === 'number')
@@ -809,7 +828,7 @@ export function fromPlotly(gd: any): Comparable {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const fills = (Array.from(tr.querySelectorAll('g.fills path.js-fill')) as any[])
       .filter(p => p.getAttribute('d') && p.getAttribute('d') !== 'M0,0Z')
-      .map(p => fillPathC(p.__data__[0].trace.index, p.getAttribute('d'), fillOf(p), [gs.l, gs.t]))
+      .map(p => fillPathC(p.__data__[0].trace.index, p.getAttribute('d'), fillOf(p), [ox, oy]))
     return {
       opacity: opacityOf(tr),
       fills,
@@ -819,19 +838,24 @@ export function fromPlotly(gd: any): Comparable {
       lineColor: hasLines && firstLine ? fillOf(firstLine, 'stroke') : null,
       lineWidth: hasLines && firstLine ? px(firstLine.style.strokeWidth) : null,
       dash: hasLines && firstLine ? dashNums(firstLine.style.strokeDasharray) : null,
-      markers: hasMarkers ? pointPaths.map(p => { const [x, y] = translateOf(p); return [x + gs.l, y + gs.t] as Pt }) : null,
+      markers: hasMarkers ? pointPaths.map(p => { const [x, y] = translateOf(p); return [x + ox, y + oy] as Pt }) : null,
       markerR: hasMarkers ? pointPaths.map(plotlyMarkerShape) : null,
       markerColor: hasMarkers && firstPoint ? fillOf(firstPoint) : null,
       markerOpacity: hasMarkers && firstPoint ? opacityOf(firstPoint) : null,
       markerLine: hasMarkers && firstPoint ? { color: px(firstPoint.style.strokeWidth) ? fillOf(firstPoint, 'stroke') : null, width: px(firstPoint.style.strokeWidth) } : null,
       // (plotly keeps a `<text>` whose template comes out empty: it checks for no text before filling the template)
-      texts: textEls.map(t => pointTextFromPlotly(t, [gs.l, gs.t])).filter(t => t.lines.some(Boolean)),
+      texts: textEls.map(t => pointTextFromPlotly(t, [ox, oy])).filter(t => t.lines.some(Boolean)),
     }
   })
 
   return {
     size: { width: fl.width, height: fl.height },
     plot: { x: gs.l, y: gs.t, width: gs.w, height: gs.h },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    subplots: (fl._subplots.cartesian as string[]).filter(id => !fl._plots[id].mainplot).map(id => {
+      const { xaxis, yaxis } = fl._plots[id]
+      return { x: xaxis._offset, y: yaxis._offset, width: xaxis._length, height: yaxis._length }
+    }),
     paperBg: normColor(fl.paper_bgcolor),
     plotBg: normColor(fl.plot_bgcolor),
     x: axis('x'),

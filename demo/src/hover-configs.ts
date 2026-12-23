@@ -3,7 +3,7 @@
 import type { PlotProps } from 'pltly/react'
 import { x, lineData, shadowData, multiData, barData, baseLayout } from './fixtures'
 import { HHVS_VIEWS, HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
-import { hubHistory } from './svg-configs'
+import { crowding, hubHistory } from './svg-configs'
 
 export interface HoverFixture {
   id: string
@@ -476,6 +476,50 @@ export const HOVER_FIXTURES: HoverFixture[] = [
         { type: 'bar', name: 'Overlaid', x: [1, 2, 3, 4, 5], y: [2, 2, 1, 1, 2], marker: { color: '#636EFA', pattern: { shape: ['x', '', 'x', '', 'x'], fillmode: 'overlay' } } },
       ],
       layout: layout({ hovermode: 'x unified', barmode: 'stack' }),
+    },
+  },
+  // --- stacked panels (a `yaxis2` without `overlaying`) ---
+  {
+    id: 'stacked-x-unified-axis',
+    title: "stacked panels, 'x unified', `hoversubplots: 'axis'`",
+    note: "hbt CrowdingChart: the band's copies skip hover, so hovering the band lists the main panel's points; nothing in the gap",
+    props: { data: crowding().data, layout: layout({ ...crowding().layout, height: 360, hovermode: 'x unified', hoversubplots: 'axis' }) },
+  },
+  {
+    id: 'stacked-x-unified',
+    title: "stacked panels, 'x unified'",
+    note: "default `hoversubplots: 'overlaying'`: the band hovers only its own (skipped) copies, so nothing",
+    props: { data: crowding().data, layout: layout({ ...crowding().layout, height: 360, hovermode: 'x unified' }) },
+  },
+  {
+    id: 'stacked-x-spikes',
+    title: "stacked panels, 'x', `'axis'`, spikes",
+    note: "a line in each panel, labels each at its own panel; `x` spikes across both panels, `y` spikes to each panel's axis",
+    props: {
+      data: [
+        { type: 'scatter', mode: 'lines+markers', name: 'Low', x, y: x.map(v => 3 + (v % 4)) },
+        { type: 'scatter', mode: 'lines+markers', name: 'High', x, y: x.map(v => 1000 * (2 + (v % 3))), yaxis: 'y2' },
+      ],
+      layout: layout({
+        height: 360,
+        hovermode: 'x',
+        hoversubplots: 'axis',
+        xaxis: spiked('data'),
+        yaxis: { domain: [0, 0.55], ...spiked('data') },
+        yaxis2: { domain: [0.65, 1], ...spiked('cursor') },
+      }),
+    },
+  },
+  {
+    id: 'stacked-closest',
+    title: "stacked panels, 'closest'",
+    note: "each panel's own points; `'axis'` doesn't apply to 'closest'",
+    props: {
+      data: [
+        { type: 'scatter', mode: 'lines+markers', name: 'Low', x, y: x.map(v => 3 + (v % 4)) },
+        { type: 'scatter', mode: 'lines+markers', name: 'High', x, y: x.map(v => 1000 * (2 + (v % 3))), yaxis: 'y2' },
+      ],
+      layout: layout({ height: 360, hovermode: 'closest', hoversubplots: 'axis', yaxis: { domain: [0, 0.55] }, yaxis2: { domain: [0.65, 1] } }),
     },
   },
   // --- `unifiedHoverY` ---

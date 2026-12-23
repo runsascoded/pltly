@@ -56,7 +56,17 @@ export interface ShapeScene {
   dasharray: string
   opacity: number
   /** The axes it's clipped to: both, one (free along the other), or `null`. */
-  clip: 'x' | 'y' | 'xy' | null
+  clip: ClipAxes | null
+}
+
+/** plotly's clip ids (`clip<uid><id>`): `x` and a y axis (a subplot's plot area), or one of them, spanning the paper
+ *  the other way. */
+export type ClipAxes = 'x' | YAxisId | `x${YAxisId}`
+
+/** The clip for something on `x` / a y axis or paper, each way (`null`: paper both ways). */
+export function clipAxes(x: AxisId | 'paper', y: AxisId | 'paper'): ClipAxes | null {
+  const id = `${x === 'paper' ? '' : 'x'}${y === 'paper' ? '' : y}`
+  return id ? id as ClipAxes : null
 }
 
 /** A layout coordinate on an axis → calc units; `undefined` if it has no place there. */
@@ -181,7 +191,6 @@ function shapeScene(s: ResolvedShape, abs: Record<AxisId, ToPx>, gs: PlotSize): 
     return dim === 'x' ? (v: number) => at + v : (v: number) => at - v
   }
   const X = px('x'), Y = px('y')
-  const clip = `${s.x.ref === 'paper' ? '' : 'x'}${s.y.ref === 'paper' ? '' : 'y'}`
   const [x0, x1, y0, y1] = [X(s.x.v0), X(s.x.v1), Y(s.y.v0), Y(s.y.v1)]
   const d = s.path
     ? s.path.map(({ cmd, params }) => cmd + params.map(({ dim, v }) => (dim === 'x' ? X : Y)(v)).join(',')).join('')
@@ -194,7 +203,7 @@ function shapeScene(s: ResolvedShape, abs: Record<AxisId, ToPx>, gs: PlotSize): 
     strokeWidth: s.line.width,
     dasharray: dashStyle(s.line.dash, s.line.width),
     opacity: s.opacity,
-    clip: clip ? clip as 'x' | 'y' | 'xy' : null,
+    clip: clipAxes(s.x.ref, s.y.ref),
   }
 }
 

@@ -24,7 +24,9 @@
  *   (`layoutPasses`); tick labels / automargin / axis-title nudge in `axisLabels.ts`; `layout.title`
  *   from `plot_api/subroutines.ts#drawMainTitle`.
  * - `yaxis2`: `plots/plots.ts#linkSubplots` (an overlaying axis has the main one's `domain`),
- *   `plots/cartesian/index.ts#drawFramework` (paint order), `plots/cartesian/position_defaults.ts`.
+ *   `plots/cartesian/index.ts#drawFramework` (paint order), `plots/cartesian/position_defaults.ts`. Without
+ *   `overlaying`, a panel of its own (subplot `xy2`): `plot_api/subroutines.ts#lsInner` (a background per
+ *   subplot), `axes.ts#drawOne` (an axis's grid and zeroline in each subplot it crosses, `finishedGrids`).
  */
 import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from './bars'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
@@ -119,8 +121,10 @@ export interface AxisScene {
   /** Tick label font (`null` when `showticklabels: false`). */
   font: { size: number, color: string, family: string } | null
   tickMarks: { segments: Segment[] } & Stroke | null
+  /** Across each panel the axis crosses (`x` both, with a stacked `yaxis2`). */
   grid: { segments: Segment[] } & Stroke | null
-  zeroline: { segment: Segment } & Stroke | null
+  /** One per panel that draws it. */
+  zeroline: { segments: Segment[] } & Stroke | null
   line: { segment: Segment } & Stroke | null
   /** Axis title; `x`/`y` include plotly's nudge away from overlapping tick labels. */
   title: { text: string, lines: string[], x: number, y: number, rotate: number, font: { size: number, color: string, family: string } } | null
@@ -204,13 +208,27 @@ export interface ScatterText {
   font: { family: string, size: number, color: string, shadow?: string }
 }
 
+/** A plot area (plotly subplot): what `x` and its y axes span, with a background, clipping their traces. */
+export interface Subplot {
+  /** plotly's subplot id. */
+  id: 'xy' | 'xy2'
+  /** The y axes drawn in it: `y2` with `y` when it's `overlaying`, else in a panel of its own. */
+  yaxes: YAxisId[]
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export interface Scene {
   width: number
   height: number
   paperBg: string
   plotBg: string
-  /** Plot area: what the axes span. */
+  /** The main plot area (`subplots[0]`'s): what `x` and the first y axis in use span. */
   plot: { x: number, y: number, width: number, height: number }
+  /** Every plot area, in plotly's order: one, or two with a `yaxis2` not `overlaying` (stacked panels). */
+  subplots: Subplot[]
   font: { family: string, size: number, color: string }
   xaxis: AxisScene
   /** Without labels or lines when everything is on `yaxis2`. */
@@ -233,6 +251,11 @@ export interface Scene {
   /** Everything hover needs (`hover.ts#hoverPoints`, `hoverLabels.ts`), so a pointer move never
    *  recomputes the scene. */
   hover: HoverModel
+}
+
+/** The plot area at `(x, y)` (SVG px), if any. */
+export function subplotAt(scene: Pick<Scene, 'subplots'>, x: number, y: number): Subplot | null {
+  return scene.subplots.find(s => x >= s.x && x <= s.x + s.width && y >= s.y && y <= s.y + s.height) ?? null
 }
 
 export interface LayoutSceneOpts {
@@ -799,7 +822,13 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   }
   // plotly: axes.ts#hasBarsOrFill — over the axis's main subplot (for x, the one with the first y axis)
   const hasBarsAlong = byAxis(id => resolved.some(t => t.kind === 'bar' && t.visible && t.orientation === (id === 'x' ? 'h' : 'v') && t.yaxis === (id !== 'x' ? id : used.has('y') ? 'y' : 'y2')))
-  const domains = { x: layout.xaxis?.domain ?? [0, 1], y: (used.has('y') && layout.yaxis?.domain) || [0, 1] }
+  // plotly: position_defaults.ts — a `yaxis2` that doesn't overlay `y` has a `domain` (a panel) of its own
+  const overlaying = layout.yaxis2?.overlaying === 'y'
+  const domainY = (used.has('y') && layout.yaxis?.domain) || [0, 1]
+  const domains = { x: layout.xaxis?.domain ?? [0, 1], y: domainY, y2: overlaying ? domainY : layout.yaxis2?.domain ?? [0, 1] }
+  /** The y axes in use, by subplot: together when `y2` overlays `y`, else a panel each. */
+  const ys = axisIds.filter((id): id is YAxisId => id !== 'x' && used.has(id))
+  const subplotAxes: YAxisId[][] = overlaying || ys.length < 2 ? [ys] : ys.map(id => [id])
 
   const passes = layoutPasses({
     margin,
@@ -811,19 +840,20 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     itemSize: opts.legendItemSize,
     report,
     drawAxes: (gs, prev) => {
-      const plot = {
+      const panel = (dy: readonly number[]) => ({
         x: gs.l + gs.w * domains.x[0],
-        y: gs.t + gs.h * (1 - domains.y[1]),
+        y: gs.t + gs.h * (1 - dy[1]),
         width: gs.w * (domains.x[1] - domains.x[0]),
-        height: gs.h * (domains.y[1] - domains.y[0]),
-      }
+        height: gs.h * (dy[1] - dy[0]),
+      })
+      const panels = { y: panel(domains.y), y2: panel(domains.y2) }
+      const plot = panels[ys[0]]
       const mapped = byAxis(id => id === 'x'
         ? mapAxis(xa, resolveRange(xa, extremes.x, plot.width), plot.x, plot.width)
-        : mapAxis(axes[id], resolveRange(axes[id], extremes[id], plot.height), plot.y, plot.height))
-      const ys = axisIds.filter((id): id is YAxisId => id !== 'x' && used.has(id)).map(id => mapped[id])
+        : mapAxis(axes[id], resolveRange(axes[id], extremes[id], panels[id].height), panels[id].y, panels[id].height))
       const results = byAxis(id => axisScene(mapped[id], {
-        counters: id === 'x' ? ys : [mapped.x],
-        edges: id === 'x' ? domains.y : domains.x,
+        counters: id === 'x' ? subplotAxes.map(g => g.map(y => mapped[y])) : [[mapped.x]],
+        edges: id === 'x' ? domains[ys[0]] : domains.x,
         forcing: forcing[id],
         hasBarsAlong: hasBarsAlong[id],
         measure,
@@ -832,10 +862,11 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
         // plotly: axes.ts#drawOne returns early for a hidden axis (`axis_defaults.ts` doesn't even read its lines, ticks or title)
         drawn: (id === 'x' || used.has(id)) && axes[id].input.visible !== false,
       }))
-      return { plot, mapped, results }
+      const subplots = subplotAxes.map((yaxes): Subplot => ({ id: yaxes[0] === 'y' ? 'xy' : 'xy2', yaxes, ...panels[yaxes[0]] }))
+      return { plot, subplots, mapped, results }
     },
   })
-  const { plot, mapped, results } = passes.axes
+  const { plot, subplots, mapped, results } = passes.axes
 
   // plotly: plots.ts `_hasClipOnAxisFalse`, per subplot: a trace that reads `cliponaxis` (a bar with labels, a
   // scatter with markers or labels) sets it false. Labels of out-of-range bars and points are then hidden, on
@@ -869,6 +900,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     barResults,
     axes: byAxis(id => ({ mapped: mapped[id], ...results[id] })),
     hasY2: used.has('y2'),
+    subplots: subplotAxes,
     font,
     barmode,
     size: { width, height },
@@ -880,6 +912,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     paperBg,
     plotBg,
     plot,
+    subplots,
     font,
     xaxis: results.x.scene,
     yaxis: results.y.scene,
@@ -904,6 +937,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
 
 interface DrawnAxes {
   plot: Scene['plot']
+  subplots: Subplot[]
   mapped: Record<AxisId, Mapped>
   results: Record<AxisId, AxisResult>
 }
@@ -1204,8 +1238,8 @@ interface AxisResult {
  * placement, rotation, overflow, automargin push and title nudge in `axisLabels.ts`.
  */
 function axisScene(A: Mapped, { counters, edges, forcing, hasBarsAlong, measure, paper, prev, drawn }: {
-  /** The other letter's axes (all the same size). */
-  counters: Mapped[]
+  /** The other letter's axes, by the panel they share with this one; the first panel's first is its anchor. */
+  counters: Mapped[][]
   /** Their `domain`: where this axis's two possible sides are, for margin pushes. */
   edges: readonly number[]
   forcing: TickForcing
@@ -1217,7 +1251,7 @@ function axisScene(A: Mapped, { counters, edges, forcing, hasBarsAlong, measure,
   drawn: boolean
 }): AxisResult {
   const ax = A.ax
-  const C = counters[0]
+  const C = counters[0][0]
   const { side } = ax
   const isX = ax.letter === 'x'
   const input = ax.input
@@ -1293,48 +1327,53 @@ function axisScene(A: Mapped, { counters, edges, forcing, hasBarsAlong, measure,
     tickMarks = { segments, color: ax.tickcolor, width: ax.tickwidth }
   }
 
-  // Zeroline: plotly axes.ts#shouldShowZeroLine
+  // Zeroline: plotly axes.ts#shouldShowZeroLine, in each panel (`drawOne`'s `finishedGrids`)
   const [r0, r1] = A.range
   const clipEnds = (v: number) => { const p = A.l2p(v); return p > 1 && p < A.length - 1 }
-  let showZero = r0 * r1 <= 0 && ax.zeroline && ax.type === 'linear'
-  if (showZero && !clipEnds(0) && !hasBarsAlong) {
-    // hidden when the counter axis's line sits at the zero end (`anyCounterAxLineAtZero`)
+  const zeroInRange = r0 * r1 <= 0 && ax.zeroline && ax.type === 'linear'
+  /** Hidden when one of the panel's counter axes has its line at the zero end (`anyCounterAxLineAtZero`). */
+  const showZeroIn = (panel: Mapped[]) => {
+    if (!zeroInRange) return false
+    if (clipEnds(0) || hasBarsAlong) return true
     const zeroPosition = A.offset + (((abs(r0) < abs(r1)) === isX) ? 0 : A.length)
-    for (const { ax: counter } of counters) {
-      if (!counter.showline || !counter.linewidth) continue
+    return !panel.some(({ ax: counter }) => {
+      if (!counter.showline || !counter.linewidth) return false
       const tolerance = max((counter.linewidth + ax.zerolinewidth) / 2, 1)
       const counterLw = crispRound(counter.linewidth, 1)
       const counterMainLinePos = counter.side === 'left' ? A.offset - counterLw / 2 : A.offset + A.length + counterLw / 2
-      if (abs(counterMainLinePos - zeroPosition) < tolerance) showZero = false
-    }
+      return abs(counterMainLinePos - zeroPosition) < tolerance
+    })
   }
-  const across = (pos: number): Segment => isX
-    ? { x1: pos, y1: C.offset, x2: pos, y2: C.offset + C.length }
-    : { x1: C.offset, y1: pos, x2: C.offset + C.length, y2: pos }
+  const across = (pos: number, { offset, length }: Mapped): Segment => isX
+    ? { x1: pos, y1: offset, x2: pos, y2: offset + length }
+    : { x1: offset, y1: pos, x2: offset + length, y2: pos }
   const gw = crispRound(ax.gridwidth, 1)
-  const zeroline = showZero
-    ? { segment: across(A.abs(0)), color: ax.zerolinecolor, width: crispRound(ax.zerolinewidth, gw) }
+  const panels = counters.map(panel => ({ across: panel[0], showZero: showZeroIn(panel) }))
+  const zeroPanels = panels.filter(p => p.showZero)
+  const zeroline = zeroPanels.length
+    ? { segments: zeroPanels.map(p => across(A.abs(0), p.across)), color: ax.zerolinecolor, width: crispRound(ax.zerolinewidth, gw) }
     : null
 
-  // Gridlines: plotly axes.ts#drawGrid over `clipEnds`-filtered ticks, minus the one at zero
+  // Gridlines: plotly axes.ts#drawGrid over `clipEnds`-filtered ticks, minus the one at zero where the panel has it
   let grid: AxisScene['grid'] = null
   if (ax.showgrid) {
-    let gridTicks = sceneTicks.filter(t => clipEnds(t.value))
-    if (showZero) {
-      const isArray = (input.tickmode ?? (input.tickvals ? 'array' : 'auto')) === 'array'
-      const dtick = typeof ticks.dtick === 'number' ? ticks.dtick : NaN
-      const k = gridTicks.findIndex(t => isArray ? !t.value : abs(t.value) < dtick / 100)
-      if (isArray) gridTicks = gridTicks.filter(t => t.value)
-      else if (k >= 0) gridTicks = gridTicks.filter((_, j) => j !== k)
+    const gridTicks = sceneTicks.filter(t => clipEnds(t.value))
+    const isArray = (input.tickmode ?? (input.tickvals ? 'array' : 'auto')) === 'array'
+    const dtick = typeof ticks.dtick === 'number' ? ticks.dtick : NaN
+    const k = gridTicks.findIndex(t => isArray ? !t.value : abs(t.value) < dtick / 100)
+    const withoutZero = isArray ? gridTicks.filter(t => t.value) : gridTicks.filter((_, j) => j !== k)
+    grid = {
+      segments: panels.flatMap(p => (p.showZero ? withoutZero : gridTicks).map(t => across(t.pos, p.across))),
+      color: ax.gridcolor,
+      width: gw,
     }
-    grid = { segments: gridTicks.map(t => across(t.pos)), color: ax.gridcolor, width: gw }
   }
 
   // Axis line: plotly subroutines.ts#lsInner — x lines extend over the y lines' widths at the corners
   let line: AxisScene['line'] = null
   if (ax.showline) {
     const counterLw = (at: AxisSide) => {
-      const counter = counters.find(c => c.ax.side === at && c.ax.showline)
+      const counter = counters[0].find(c => c.ax.side === at && c.ax.showline)
       return counter ? crispRound(counter.ax.linewidth, 1) : 0
     }
     line = {
@@ -1788,6 +1827,8 @@ interface HoverModelArgs {
   barResults: Map<number, ReturnType<typeof barCrossTraceCalc>[number]>
   axes: Record<AxisId, { mapped: Mapped, tickState: TickState, mainLinePosition: number }>
   hasY2: boolean
+  /** The y axes in use, by panel. */
+  subplots: YAxisId[][]
   font: { family: string, size: number, color: string }
   barmode: BarMode
   size: { width: number, height: number }
@@ -1800,7 +1841,7 @@ interface HoverModelArgs {
  * paper_bgcolor)` and border color), `fx/defaults.ts` (traces inherit the layout `hoverlabel`;
  * `namelength` -1 with a `hovertemplate`), `lib/coerce.ts#coerceHoverinfo`.
  */
-function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, barmode, size }: HoverModelArgs): HoverModel {
+function hoverModel({ data, layout, resolved, barResults, axes, hasY2, subplots, font, barmode, size }: HoverModelArgs): HoverModel {
   const hovermode: HoverMode | false = layout.hovermode === undefined ? 'closest' : layout.hovermode
   const unified = hovermode === 'x unified' || hovermode === 'y unified'
   const paper = layout.paper_bgcolor ?? BACKGROUND
@@ -1823,6 +1864,13 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, bar
     align: hl.align ?? 'auto' as const,
   }
 
+  // plotly `_counterDomainMin` / `Max` (`plots.ts#linkSubplots`), as px: `x`'s spans its y axes' panels, a y axis's
+  // `x`'s domain
+  const ys = subplots.flat().map(id => axes[id].mapped)
+  const across = {
+    x: [min(...ys.map(a => a.offset)), max(...ys.map(a => a.offset + a.length))] as [number, number],
+    y: [axes.x.mapped.offset, axes.x.mapped.offset + axes.x.mapped.length] as [number, number],
+  }
   const axis = (id: AxisId): HoverAxis => {
     const A = axes[id]
     const { ax, offset, length, m, b, range } = A.mapped
@@ -1832,6 +1880,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, bar
       type: ax.type,
       offset,
       length,
+      across: across[ax.letter],
       m,
       b,
       range,
@@ -1964,6 +2013,8 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, font, bar
     xaxis: axis('x'),
     yaxis: axis('y'),
     yaxis2: hasY2 ? axis('y2') : null,
+    subplots,
+    hoversubplots: layout.hoversubplots ?? 'overlaying',
     traces,
     hoverlabel,
     bgColor: combineColors(layout.plot_bgcolor ?? BACKGROUND, paper),

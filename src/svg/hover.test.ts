@@ -128,6 +128,42 @@ describe('hoverPoints', () => {
   })
 })
 
+describe('stacked panels (`yaxis2` without `overlaying`)', () => {
+  // `y` below over [0, 0.5] (y 150–250), `y2` above over [0.75, 1] (y 50–100): a gap at y 100–150. A at x = 3
+  // (170px) is y 3 → 220px; B, y 7 → 65px.
+  const panels: Layout = { hovermode: 'x unified', xaxis: { range: [0, 10] }, yaxis: { domain: [0, 0.5], range: [0, 10] }, yaxis2: { domain: [0.75, 1], range: [0, 10] } }
+  const data: Trace[] = [lines[0], { ...lines[1], yaxis: 'y2' }]
+  const m = (layout: Layout = {}) => model(data, { ...panels, ...layout })
+  const at = (y: number, layout: Layout = {}) => hovered(hoverPoints(m(layout), { x: 170, y }))
+
+  it('searches the panel under the pointer; nothing in the gap', () => {
+    expect([at(200), at(75), at(125)]).toEqual([[[0, 3]], [[1, 3]], null])
+  })
+
+  it("`hoversubplots: 'axis'`: every panel along `x`, in `x` modes", () => {
+    const axis: Layout = { hoversubplots: 'axis' }
+    // the hovered panel's points first (plotly `sortHoverData`)
+    expect([at(75, axis), at(200, axis), at(66, { ...axis, hovermode: 'closest' })]).toEqual([[[1, 3], [0, 3]], [[0, 3], [1, 3]], [[1, 3]]])
+  })
+
+  it("draws each point's label at its own panel, and `'across'` spikes over both panels", () => {
+    const xMode = m({ hovermode: 'x', hoversubplots: 'axis', xaxis: { range: [0, 10], showspikes: true, spikemode: 'across' } })
+    const s = hoverLabels(hoverPoints(xMode, { x: 170, y: 75 })!, xMode, measure)
+    expect(s.labels.map(l => [l.trace, l.y])).toEqual([[1, 65], [0, 220]])
+    expect(s.spikes.flatMap(sp => sp.kind === 'line' ? [[sp.x1, sp.y1, sp.x2, sp.y2]] : [])).toEqual([[170, 50, 170, 250], [170, 50, 170, 250]])
+  })
+
+  it("`'axis'`: spikes only for the hovered panel's points (plotly `selectClosestPoint`)", () => {
+    // hbt's band: the top panel's line skips hover, so hovering there lists B (below), without a spike
+    const m2 = model([{ ...lines[0], yaxis: 'y2', hoverinfo: 'skip' }, lines[1]], { ...panels, hoversubplots: 'axis' })
+    const spikes = (y: number) => {
+      const r = hoverPoints(m2, { x: 170, y })!
+      return [hovered(r), hoverLabels(r, m2, measure).spikes.length]
+    }
+    expect([spikes(75), spikes(200)]).toEqual([[[[1, 3]], 0], [[[1, 3]], 2]])
+  })
+})
+
 describe('hover labels', () => {
   it('unified box: title, "name : value" rows in legend order', () => {
     const m = model(lines, { hovermode: 'x unified' })

@@ -100,7 +100,7 @@ src/
 │   ├── sfnt.ts          # Reads a font file's glyph widths, kerning, ascent / descent, outline bounds
 │   ├── static.ts        # `pltly/svg/static`: sceneToSvg, a Scene as an SVG document (react-dom/server); toImage, a figure as an image in a browser
 │   ├── figure.ts        # figureOf: what an <SvgPlot> last drew (plotly's gd.data / gd.layout), for toImage
-│   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / y / y2 axes, categories, automargin passes, title); layoutRange
+│   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / y / y2 axes, overlaid or stacked panels, categories, automargin passes, title); layoutRange
 │   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
 │   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene

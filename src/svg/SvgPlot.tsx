@@ -13,9 +13,10 @@
  * relayout.
  */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { yAxisIdOf, type AxisId, type Layout, type Trace } from './schema'
+import { yAxisIdOf, type AxisId, type Layout, type Trace, type YAxisId } from './schema'
 import { layoutRange, layoutScene, marksInOrder, type AxisScene, type BarMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
 import type { ImageScene } from './images'
+import type { ClipAxes } from './shapes'
 import type { MeasureText } from './legend'
 import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity, type StyleFn } from '../interaction/fade'
 import { useActiveTrace } from '../interaction/useActiveTrace'
@@ -409,11 +410,26 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
   const { plot } = scene
   const axes = [scene.xaxis, scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])]
   const axisOpacity = (axis: AxisScene) => axis.id === fadedAxis ? FADED_AXIS_OPACITY : undefined
-  const clip = `url(#${clipId})`
+  /** The plot area a y axis is drawn in. */
+  const panelOf = (y: YAxisId) => scene.subplots.find(s => s.yaxes.includes(y)) ?? plot
+  /** plotly's clip rects: a plot area, or the paper's width / height along one axis. */
+  const clipRect = (c: ClipAxes) => {
+    if (c === 'x') return { x: plot.x, y: 0, width: plot.width, height: scene.height }
+    if (c.startsWith('x')) return panelOf(c.slice(1) as YAxisId)
+    const { y, height } = panelOf(c as YAxisId)
+    return { x: 0, y, width: scene.width, height }
+  }
+  const usedClips = new Set<ClipAxes>()
+  const clipOf = (c: ClipAxes | null) => {
+    if (c === null) return undefined
+    usedClips.add(c)
+    return `url(#${clipId}-${c})`
+  }
   const patternKey = (p: PatternScene) => JSON.stringify(p)
   const patterns = new Map(scene.bars.flatMap(b => b.rects).flatMap(r => r.pattern ? [[patternKey(r.pattern), r.pattern]] : []))
   const patternIds = new Map([...patterns.keys()].map((key, i) => [key, `${clipId}-pattern${i}`]))
   const barNode = (bar: BarMark) => {
+    const clip = clipOf(`x${bar.yaxis}`)
     // unclipped labels: clip the bars one by one instead of the trace
     const rectClip = bar.clipTexts ? undefined : clip
     const texts = new Map(bar.texts.map(t => [t.i, t]))
@@ -431,6 +447,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
   }
   const scatterNode = (sc: ScatterMark) => {
     const { fills, line, markers, texts } = sc
+    const clip = clipOf(`x${sc.yaxis}`)
     // `cliponaxis: false`: only the fills and line are clipped
     const lineClip = sc.clip ? undefined : clip
     return (
@@ -472,12 +489,10 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       {axis.grid.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={axis.grid!.color} width={axis.grid!.width} />)}
     </g>
   )
-  const zeroLayer = (axis: AxisScene) => axis.zeroline && (
-    <SegmentLine key={axis.id} s={axis.zeroline.segment} stroke={axis.zeroline.color} width={axis.zeroline.width} />
-  )
+  const zeroLayer = (axis: AxisScene) => axis.zeroline && axis.zeroline.segments.map((s, i) => (
+    <SegmentLine key={`${axis.id}${i}`} s={s} stroke={axis.zeroline!.color} width={axis.zeroline!.width} />
+  ))
   const { images } = scene
-  const shapeClips = new Set([...scene.shapes.below, ...scene.shapes.above, ...images.belowPaper, ...images.belowAxes, ...images.above].map(s => s.clip))
-  const clipOf = (c: 'x' | 'y' | 'xy' | null) => c === null ? undefined : c === 'xy' ? clip : `url(#${clipId}-${c})`
   const imageLayer = (list: ImageScene[], name: string) => list.length > 0 && (
     <g className={`pltly-images-${name}`} pointerEvents="none">
       {list.map(img => (
@@ -511,6 +526,14 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       ))}
     </g>
   )
+  // (before the `<defs>`: they note the clips they use)
+  const layers = {
+    imagesBelowPaper: imageLayer(images.belowPaper, 'below-paper'),
+    shapesBelow: shapeLayer('below'),
+    imagesBelowAxes: imageLayer(images.belowAxes, 'below'),
+    imagesAbove: imageLayer(images.above, 'above'),
+    shapesAbove: shapeLayer('above'),
+  }
   return (
     <svg
       xmlns={standalone ? 'http://www.w3.org/2000/svg' : undefined}
@@ -523,24 +546,23 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       style={standalone ? undefined : { display: 'block', overflow: 'visible' }}
     >
       <defs>
-        <clipPath id={clipId}>
-          <rect x={plot.x} y={plot.y} width={plot.width} height={plot.height} />
-        </clipPath>
+        {[...usedClips].map(c => {
+          const r = clipRect(c)
+          return <clipPath key={c} id={`${clipId}-${c}`}><rect x={r.x} y={r.y} width={r.width} height={r.height} /></clipPath>
+        })}
         {[...patterns].map(([key, p]) => <PatternDef key={key} id={patternIds.get(key)!} pattern={p} />)}
-        {shapeClips.has('x') && <clipPath id={`${clipId}-x`}><rect x={plot.x} y={0} width={plot.width} height={scene.height} /></clipPath>}
-        {shapeClips.has('y') && <clipPath id={`${clipId}-y`}><rect x={0} y={plot.y} width={scene.width} height={plot.height} /></clipPath>}
       </defs>
       <rect className="pltly-paper" width={scene.width} height={scene.height} fill={scene.paperBg} />
-      <rect className="pltly-plot-bg" x={plot.x} y={plot.y} width={plot.width} height={plot.height} fill={scene.plotBg} />
-      {imageLayer(images.belowPaper, 'below-paper')}
-      {shapeLayer('below')}
-      {imageLayer(images.belowAxes, 'below')}
+      {scene.subplots.map(s => <rect key={s.id} className="pltly-plot-bg" data-subplot={s.id} x={s.x} y={s.y} width={s.width} height={s.height} fill={scene.plotBg} />)}
+      {layers.imagesBelowPaper}
+      {layers.shapesBelow}
+      {layers.imagesBelowAxes}
       {axes.map(gridLayer)}
       {axes.map(zeroLayer)}
       <g className="pltly-marks">{marks}</g>
       {axes.map(axis => <AxisLayer key={axis.id} axis={axis} opacity={axisOpacity(axis)} />)}
-      {imageLayer(images.above, 'above')}
-      {shapeLayer('above')}
+      {layers.imagesAbove}
+      {layers.shapesAbove}
       {scene.title && <MainTitle title={scene.title} />}
       {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}
       {scene.annotations.length > 0 && <AnnotationLayer annotations={scene.annotations} {...annotationOpts} />}

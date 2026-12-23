@@ -171,7 +171,8 @@ export interface BarTrace extends TraceBase {
 
 export type Trace = ScatterTrace | BarTrace
 
-/** The axes a plot can have. `y2` shares the plot area with `y` (`yaxis2: { overlaying: 'y' }`). */
+/** The axes a plot can have. `y2` shares the plot area with `y` (`yaxis2: { overlaying: 'y' }`), or has a panel of its
+ *  own (its `domain`) along the same `x`. */
 export type AxisId = 'x' | 'y' | 'y2'
 export type YAxisId = Exclude<AxisId, 'x'>
 
@@ -238,9 +239,10 @@ export interface AxisLayout {
   /** y axes: which side the labels and title go on (default `'left'`). */
   side?: 'left' | 'right' | 'bottom'
   anchor?: 'x' | 'y'
-  /** `yaxis2` only, where it's required: the same plot area as `y`, on its own scale. */
+  /** `yaxis2` only: `'y'` draws it in `y`'s plot area, on its own scale. Without, it's a panel of its own (plotly
+   *  subplot `xy2`), spanning its `domain`, e.g. stacked above or below `y`'s. */
   overlaying?: 'y' | false
-  /** Fraction of the area inside the margins that the axis spans (default `[0, 1]`). `yaxis2` has
+  /** Fraction of the area inside the margins that the axis spans (default `[0, 1]`). An overlaying `yaxis2` has
    *  `yaxis`'s. */
   domain?: [number, number]
   /** Axis-wide default color (lines, ticks, labels), plotly `ax.color`. */
@@ -464,6 +466,9 @@ export interface Layout {
   legend?: LegendLayout
   /** Default `'closest'` (plotly's). `'y'` (rotated per-trace labels) is not supported. */
   hovermode?: 'x' | 'closest' | 'x unified' | 'y unified' | false
+  /** Which panels a hover searches besides the one under the pointer: none (`'single'`), the axes overlaying its own
+   *  (`'overlaying'`, the default), or in `x` modes every panel along `x` too (`'axis'`, for stacked panels). */
+  hoversubplots?: 'single' | 'overlaying' | 'axis'
   /** Pixels (`-1`: unlimited). Default 20. */
   hoverdistance?: number
   /** Pixels (`-1`: unlimited). Default -1. */
@@ -686,7 +691,7 @@ const AXIS_SPEC: SpecNode = {
 const isDomain = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isFraction) && v[0] < v[1]
 const X_AXIS_SPEC: SpecNode = { ...AXIS_SPEC, side: ['bottom'], anchor: ['y'], domain: isDomain }
 const Y_AXIS_SPEC: SpecNode = { ...AXIS_SPEC, side: ['left', 'right'], anchor: ['x'], overlaying: [false], domain: isDomain }
-const Y2_AXIS_SPEC: SpecNode = { ...AXIS_SPEC, side: ['left', 'right'], anchor: ['x'], overlaying: ['y'] }
+const Y2_AXIS_SPEC: SpecNode = { ...AXIS_SPEC, side: ['left', 'right'], anchor: ['x'], overlaying: ['y', false], domain: isDomain }
 
 const TITLE_SPEC: SpecNode = {
   text: (v: unknown) => isString(v) && isPlainHoverText(v as string),
@@ -834,6 +839,7 @@ export const LAYOUT_SPEC: SpecNode = {
   showlegend: [true, false],
   legend: LEGEND_SPEC,
   hovermode: ['x', 'closest', 'x unified', 'y unified', false],
+  hoversubplots: ['single', 'overlaying', 'axis'],
   hoverlabel: HOVERLABEL_SPEC,
   hoverdistance: (v: unknown) => Number.isInteger(v) && (v as number) >= -1,
   spikedistance: (v: unknown) => Number.isInteger(v) && (v as number) >= -1,
@@ -923,8 +929,4 @@ export function validate(
     if (a.axref === 'x' && a.xref === 'paper') report(`${path}.axref`, 'differs from xref')
     if (a.ayref !== undefined && a.ayref !== 'pixel' && a.ayref !== (a.yref ?? defaultYRef(used))) report(`${path}.ayref`, 'differs from yref')
   })
-  // (alone, plotly draws it as a main axis, whatever it's set to overlay)
-  if (used.size === 2 && layout.yaxis2?.overlaying !== 'y') {
-    report('layout.yaxis2.overlaying', "only `'y'`: the second y axis shares the first one's plot area")
-  }
 }

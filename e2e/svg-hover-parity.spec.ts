@@ -50,14 +50,17 @@ async function open(page: Page, id: string, backend: Backend) {
 }
 
 async function positions(page: Page, id: string): Promise<Pos[]> {
-  const { points, plot } = await page.evaluate(id => window.hoverTargets(id), id)
-  const { width: w, height: h } = plot
+  const { points, plot, others } = await page.evaluate(id => window.hoverTargets(id), id)
   // the grid's edges stay 0.5px inside: exactly on the border, plotly's axis drag handles (drawn
   // over the plot area's edge when axes aren't `fixedrange`) take the pointer
   const inset = (v: number, len: number) => Math.min(Math.max(v, 0.5), len - 0.5)
-  const grid = GRID_Y.flatMap(fy => GRID_X.map(fx => [inset(fx * w, w), inset(fy * h, h)] as Pos))
-  const borders: Pos[] = [[1, h / 2], [w - 1, h / 2], [w / 2, 1], [w / 2, h - 1]]
-  return [...grid, ...borders, ...points]
+  const area = ({ x, y, width: w, height: h }: { x: number, y: number, width: number, height: number }): Pos[] => [
+    ...GRID_Y.flatMap(fy => GRID_X.map(fx => [x + inset(fx * w, w), y + inset(fy * h, h)] as Pos)),
+    [x + 1, y + h / 2], [x + w - 1, y + h / 2], [x + w / 2, y + 1], [x + w / 2, y + h - 1],
+  ]
+  // and between stacked panels, where nothing hovers
+  const gaps: Pos[] = others.map(o => [o.x + o.width / 2, o.y < 0 ? (o.y + o.height) / 2 : (plot.height + o.y) / 2])
+  return [...area({ x: 0, y: 0, ...plot }), ...others.flatMap(area), ...gaps, ...points]
 }
 
 const frames = (page: Page) => page.evaluate(() => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
@@ -128,7 +131,7 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
     'x-unified-lines', 'x-unified-markers', 'x-unified-bars-group', 'y-unified-hbars', 'x-unified-relative-line', 'date-x-unified',
     'template-y-fmt', 'template-date', 'tickformat-pct', 'skip-shadows', 'legend-grouped', 'legend-fade', 'legend-hide', 'gaps',
     'category-hbars-y-unified', 'zorder-x-unified', 'y2-x-unified', 'marker-opacity-x-unified', 'fill-unified', 'text-unified', 'affix-x-unified',
-    'stack-gaps-unified', 'x-unified-bubbles',
+    'stack-gaps-unified', 'x-unified-bubbles', 'stacked-x-unified-axis', 'stacked-x-unified',
   ].map(id => [id, { paths: BG, reason: STOCK_UNIFIED_BG }])),
   ...Object.fromEntries(['x-unified-bars-stack', 'y-unified-hbars-stack', 'date-monthly-bars', 'category-x-unified-stack', 'category-rotated-automargin', 'barnorm-x-unified', 'pattern-x-unified', 'pinned-x-unified']
     .map(id => [id, { paths: BG_AND_ORDER, reason: `${STOCK_UNIFIED_BG}; ${STOCK_UNIFIED_ORDER}` }])),

@@ -180,7 +180,7 @@ describe('layoutScene', () => {
 
   it('bars: no gridlines on the position axis, zeroline on the value axis', () => {
     const s = scene([{ type: 'bar', x: [1, 2, 3], y: [3, 1, 2] }])
-    expect([s.xaxis.grid, s.xaxis.zeroline, s.yaxis.zeroline!.segment]).toEqual([null, null, { x1: 50, y1: 250, x2: 450, y2: 250 }])
+    expect([s.xaxis.grid, s.xaxis.zeroline, s.yaxis.zeroline!.segments]).toEqual([null, null, [{ x1: 50, y1: 250, x2: 450, y2: 250 }]])
     // x range [0.5, 3.5] over 400px; bars 0.8 wide (bargap 0.2), unsnapped since the gap is nonzero
     const r2 = (v: number) => Math.round(v * 100) / 100
     expect(s.bars[0].rects.map(r => [r.x, r2(r.x + r.width), r.y, r2(r.y + r.height)])).toEqual([
@@ -843,13 +843,52 @@ describe('yaxis2', () => {
     ])
   })
 
-  it('has to overlay `yaxis` when both are used', () => {
-    const error = (data: Trace[], layout: Layout) => {
-      try { scene(data, layout) } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }
+  it("overlaying, takes `yaxis`'s domain over its own (plotly `linkSubplots`)", () => {
+    const s = scene([line([0, 1]), line([0, 1], 'y2')], { yaxis: { domain: [0, 0.5] }, yaxis2: { ...right, domain: [0.5, 1] } })
+    expect([s.subplots, s.yaxis2!.ticks.map(t => t.pos)]).toEqual([[{ id: 'xy', yaxes: ['y', 'y2'], x: 50, y: 150, width: 400, height: 100 }], s.yaxis.ticks.map(t => t.pos)])
+  })
+
+  describe('without `overlaying`: a panel of its own', () => {
+    // `y` over [0, 0.6] of the plot height (y 130–250), `y2` over [0.75, 1] (y 50–100)
+    const stacked: Layout = {
+      xaxis: { range: [0, 1], dtick: 0.5 },
+      yaxis: { domain: [0, 0.6], range: [0, 10], dtick: 5 },
+      yaxis2: { domain: [0.75, 1], range: [100, 200], dtick: 50 },
     }
-    const both = [line([0, 1]), line([0, 1], 'y2')]
-    expect([error(both, {}), error(both, { yaxis2: { side: 'right' } }), error(both.slice(1), {}), error(both, { yaxis2: { ...right, domain: [0, 0.5] } })])
-      .toEqual(['layout.yaxis2.overlaying', 'layout.yaxis2.overlaying', undefined, 'layout.yaxis2.domain'])
+    const s = scene([line([0, 10]), line([100, 200], 'y2')], stacked)
+
+    it('lays the panels out by their domains, `y2` on the left by default', () => {
+      expect([s.subplots, s.plot]).toEqual([[
+        { id: 'xy', yaxes: ['y'], x: 50, y: 130, width: 400, height: 120 },
+        { id: 'xy2', yaxes: ['y2'], x: 50, y: 50, width: 400, height: 50 },
+      ], { x: 50, y: 130, width: 400, height: 120 }])
+      expect({ side: s.yaxis2!.side, ticks: s.yaxis2!.ticks.map(t => [t.text, t.pos, t.label?.anchor]) }).toEqual({
+        side: 'left',
+        ticks: [['100', 100, 'end'], ['150', 75, 'end'], ['200', 50, 'end']],
+      })
+      expect(s.scatters.map(m => m.line!.segments[0].map(p => p[1]))).toEqual([[250, 130], [100, 50]])
+    })
+
+    it("draws `x`'s gridlines and zeroline in both panels, each y axis's in its own", () => {
+      expect([s.xaxis, s.yaxis, s.yaxis2!].map(a => [a.grid?.segments, a.zeroline?.segments])).toEqual([
+        [
+          [{ x1: 250, y1: 130, x2: 250, y2: 250 }, { x1: 250, y1: 50, x2: 250, y2: 100 }],
+          [{ x1: 50, y1: 130, x2: 50, y2: 250 }, { x1: 50, y1: 50, x2: 50, y2: 100 }],
+        ],
+        [[{ x1: 50, y1: 190, x2: 450, y2: 190 }], [{ x1: 50, y1: 250, x2: 450, y2: 250 }]],
+        [[{ x1: 50, y1: 75, x2: 450, y2: 75 }], undefined],
+      ])
+    })
+
+    it("hides `x`'s zeroline in a panel whose y axis has its line there", () => {
+      const s = scene([line([0, 10]), line([100, 200], 'y2')], { ...stacked, yaxis2: { ...stacked.yaxis2, showline: true } })
+      expect(s.xaxis.zeroline?.segments).toEqual([{ x1: 50, y1: 130, x2: 50, y2: 250 }])
+    })
+
+    it("clips shapes on `y2` to its panel (plotly's `xy2`)", () => {
+      const s = scene([line([0, 10]), line([100, 200], 'y2')], { ...stacked, shapes: [{ yref: 'y2', x0: 0, x1: 1, y0: 120, y1: 180 }, { xref: 'paper', yref: 'y2', x0: 0, x1: 1, y0: 120, y1: 180 }] })
+      expect(s.shapes.above.map(sh => [sh.d, sh.clip])).toEqual([['M50,90H450V60H50Z', 'xy2'], ['M50,90H450V60H50Z', 'y2']])
+    })
   })
 })
 

@@ -621,6 +621,30 @@ function dualAxisConfigs(): SvgConfig[] {
       layout: base({ margin: { ...MARGIN, r: 60 }, yaxis2: { ...right } }),
     },
     {
+      name: 'yaxis2: stacked, a band above (hbt Crowding)',
+      note: "`yaxis2` without `overlaying`: a panel of its own over `domain` [0.6, 1], on the left, with its own background, clip and gridlines, and `x`'s gridlines; each line on both axes, clipped to each panel; a zigzag tear in the gap",
+      ...crowding(),
+      layout: base(crowding().layout),
+    },
+    {
+      name: 'yaxis2: stacked below, with lines, ticks and shapes',
+      note: "`x` anchored to `y` (its line and ticks under `y`'s panel, above the gap); `y2` on the right below; `showline` and outside ticks on each; zerolines in each panel; a rect on `y2` (clipped to its panel, plotly `xy2`) and a line across the paper at a `y2` value (clip `y2`)",
+      data: [
+        { type: 'scatter', mode: 'lines', x: range(9, i => i - 2), y: [3, 5, 4, 6, 5, 7, 6, 8, 7] },
+        { type: 'bar', x: range(9, i => i - 2), y: [-3, 2, -1, 4, 3, -2, 5, 1, -4], yaxis: 'y2' },
+      ],
+      layout: base({
+        margin: { ...MARGIN, r: 60 },
+        xaxis: { showline: true, ticks: 'outside', title: { text: 'Step' } },
+        yaxis: { domain: [0.45, 1], showline: true, ticks: 'outside', rangemode: 'tozero' },
+        yaxis2: { domain: [0, 0.3], showline: true, ticks: 'outside', side: 'right', title: { text: 'Delta' } },
+        shapes: [
+          { yref: 'y2', x0: 1, x1: 3, y0: -6, y1: 2, fillcolor: 'rgba(200, 0, 0, 0.2)', line: { width: 1 } },
+          { type: 'line', xref: 'paper', yref: 'y2', x0: -0.1, x1: 1.1, y0: 3, y1: 3, line: { width: 2, dash: 'dot' } },
+        ],
+      }),
+    },
+    {
       name: 'domain: both axes',
       note: "`xaxis.domain` / `yaxis.domain` (with `yaxis2` following `yaxis`), axis pushes from inside the paper, legend, paper shapes",
       data: [bar('a', deaths, '#EF553B'), line('b', population)],
@@ -1324,6 +1348,35 @@ function fillConfigs(): SvgConfig[] {
 }
 
 /** hbt's HistoryChart: people entering the Hub by mode, from irregular survey years to yearly ones. */
+/** hbt's CrowdingChart: 2020's outliers in a band (a stacked `yaxis2`) above a break, each line drawn on both axes,
+ *  the copies `hoverinfo: 'skip'`; a zigzag tear in the gap. */
+export function crowding(): { data: Trace[], layout: Layout } {
+  const years = range(15, i => 2010 + i)
+  const series = [
+    { name: 'Rail', y: [9.1, 9.0, 8.8, 8.6, 8.5, 8.4, 8.2, 8.0, 7.9, 7.8, 33, 14, 10.5, 9.6, 9.2], color: '#1f77b4' },
+    { name: 'Bus', y: [7.5, 7.4, 7.3, 7.3, 7.2, 7.0, 6.9, 6.8, 6.7, 6.6, 26, 12.5, 9.1, 8.2, 7.9], color: '#ff7f0e' },
+  ]
+  const zigs = 40
+  return {
+    data: series.flatMap(({ name, y, color }): Trace[] => {
+      const trace: Trace = { type: 'scatter', mode: 'lines+markers', name, x: years, y, line: { color, width: 2 }, marker: { color, size: 7 } }
+      return [trace, { ...trace, yaxis: 'y2', showlegend: false, hoverinfo: 'skip' }]
+    }),
+    layout: {
+      plot_bgcolor: '#f3f3f7',
+      xaxis: { range: [2009.5, 2024.5], dtick: 2 },
+      yaxis: { domain: [0, 0.5], range: [6, 11], dtick: 1, title: { text: 'Sq ft per rider' } },
+      yaxis2: { domain: [0.6, 1], range: [12, 36], dtick: 6, anchor: 'x' },
+      shapes: [{
+        type: 'path', xref: 'paper', yref: 'paper', ysizemode: 'pixel', yanchor: 0.55,
+        path: 'M 0,0 ' + range(zigs, i => `L ${(i + 1) / zigs},${i % 2 ? 2.5 : -2.5}`).join(' '),
+        line: { color: '#444', width: 1 },
+        opacity: 0.6,
+      }],
+    },
+  }
+}
+
 export function hubHistory(groupnorm: '' | 'percent'): { data: Trace[], layout: Layout } {
   const years = [1956, 1960, 1963, 1968, 1971, 1975, 1977, 1980, 1982, 1984, 1986, 1988, 1990, ...range(16, i => 1992 + i)]
   const modes: [string, string, number, number][] = [

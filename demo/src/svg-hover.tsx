@@ -27,8 +27,9 @@ declare global {
   interface Window {
     hoverLogs: Record<string, HoverLogEntry[]>
     hoverSnapshot: (id: string, backend: Backend) => HoverSnapshot
-    /** Plot-area-relative pixel positions of trace 0's first points and the midpoints between them. */
-    hoverTargets: (id: string) => { points: Pt[], plot: { width: number, height: number } }
+    /** Plot-area-relative pixel positions of trace 0's first points and the midpoints between them; the main plot
+     *  area's size; other plot areas (stacked panels), relative to it. */
+    hoverTargets: (id: string) => { points: Pt[], plot: { width: number, height: number }, others: { x: number, y: number, width: number, height: number }[] }
     /** Number of hover elements drawn (labels, spikes). */
     hoverParts: (id: string, backend: Backend) => number
     plotlyVersion?: string
@@ -80,7 +81,13 @@ window.hoverTargets = id => {
       ? (isH ? [xa.c2p(di.x) / 2, ya.c2p(di.p)] : [xa.c2p(di.p), (ya.c2p(di.y) + ya._length) / 2])
       : [xa.c2p(di.x), ya.c2p(di.y)])
   const mids: Pt[] = pts.slice(1).map((p, i) => [(p[0] + pts[i][0]) / 2, (p[1] + pts[i][1]) / 2])
-  return { points: [...pts, ...mids], plot: { width: xa._length, height: ya._length } }
+  const mainY = fl.yaxis ?? fl.yaxis2
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const others = (fl._subplots.cartesian as string[]).filter(sp => !fl._plots[sp].mainplot).slice(1).map((sp: any) => {
+    const p = fl._plots[sp]
+    return { x: p.xaxis._offset - xa._offset, y: p.yaxis._offset - mainY._offset, width: p.xaxis._length, height: p.yaxis._length }
+  })
+  return { points: [...pts, ...mids], plot: { width: xa._length, height: mainY._length }, others }
 }
 
 function Panel({ fx, backend }: { fx: HoverFixture, backend: Backend }) {
