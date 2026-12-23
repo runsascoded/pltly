@@ -18,6 +18,7 @@
  * - The push feeds `margins.ts` (plotly `autoMargin` / `doAutoMargin`); `scene.ts#layoutPasses` runs
  *   `_doPlot`'s draw/push sequence.
  */
+import { textShadow } from './color.js';
 import { dashStyle } from './dash.js';
 import { patternScene } from './pattern.js';
 import { LINE_SPACING, measureLine, pointTextOffset, splitLines } from './text.js';
@@ -381,9 +382,10 @@ export function legendSymbol(t, ox, oy, barColor) {
         sample: t.kind === 'scatter' && t.textSample && !t.hasMarkers && !t.hasLines && !scatterFill ? textSample(t.textSample, ox + centerX, oy) : null,
     };
 }
-function textSample({ position, color, family }, x, y) {
+function textSample({ position, color, family, shadow }, x, y) {
     const { dx, dy, anchor } = pointTextOffset(position, TEXT_SAMPLE_SIZE, 0, 1);
-    return { x: x + dx, y: y + dy, anchor, lines: ['Aa'], font: { family, size: TEXT_SAMPLE_SIZE, color } };
+    const s = textShadow(shadow, color);
+    return { x: x + dx, y: y + dy, anchor, lines: ['Aa'], font: s ? { family, size: TEXT_SAMPLE_SIZE, color, shadow: s } : { family, size: TEXT_SAMPLE_SIZE, color } };
 }
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
 export function legendInput(t, index, r) {

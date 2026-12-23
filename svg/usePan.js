@@ -1,14 +1,13 @@
 /**
  * `<SvgPlot>`'s `dragmode: 'pan'`: dragging the plot area pans the axes `panAxes` names, previewing each move, and
- * `onRelayout` gets plotly's update at the end. As with a truthy plotly `uirevision`, the panned ranges stay until
- * `layout.uirevision`, an axis's `uirevision`, or an axis's `range` changes. A double-click is plotly's default
+ * `onRelayout` gets plotly's update at the end. As with a truthy plotly `uirevision`, an axis's panned range stays
+ * until its `uirevision` (default `layout.uirevision`), `range` or `autorange` changes (`panKeys`). A double-click is plotly's default
  * `'reset+autosize'`: after a pan, back to the layout's ranges (`'xaxis.range': [a, b]`, or `'xaxis.autorange': true`
  * for an axis the layout doesn't give one); else autorange (`'xaxis.autorange': true`).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { panAxes, panRange, relayoutUpdate } from './pan.js';
+import { AXIS_KEYS, keptRanges, panAxes, panKeys, panRange, relayoutUpdate } from './pan.js';
 import { layoutRange } from './scene.js';
-const AXIS_KEYS = { x: 'xaxis', y: 'yaxis', y2: 'yaxis2' };
 /** plotly pans from the first px of movement (`dragbox`'s `minDrag: 1` in pan mode). */
 const MIN_DRAG = 1;
 function withRanges(layout, ranges) {
@@ -23,15 +22,16 @@ function withRanges(layout, ranges) {
  *  last scene drawn: drags start from its ranges and plot area. */
 export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+autosize') {
     const axes = panAxes(layout).join();
-    const key = JSON.stringify([layout.uirevision, ...Object.values(AXIS_KEYS).map(k => [layout[k]?.range, layout[k]?.uirevision])]);
+    const keys = panKeys(layout);
+    const keysStr = JSON.stringify(keys);
     const [kept, setKept] = useState(null);
     const [dragged, setDragged] = useState(null);
-    const ranges = dragged ?? (kept?.key === key ? kept.ranges : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const stillKept = useMemo(() => keptRanges(kept, keys), [kept, keysStr]);
+    const ranges = dragged ?? stillKept;
     const view = useMemo(() => ranges ? withRanges(layout, ranges) : layout, [layout, ranges]);
-    const keptRef = useRef(kept);
-    keptRef.current = kept;
-    const live = useRef({ key, layout, onRelayout });
-    live.current = { key, layout, onRelayout };
+    const live = useRef({ keys, stillKept, layout, onRelayout });
+    live.current = { keys, stillKept, layout, onRelayout };
     useEffect(() => {
         const el = ref.current;
         if (!el || !axes)
@@ -90,7 +90,7 @@ export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+a
                 if (e.type !== 'pointerup')
                     return;
                 const panned = at(e);
-                setKept({ key: live.current.key, ranges: asLayout(panned) });
+                setKept({ keys: live.current.keys, ranges: asLayout(panned) });
                 live.current.onRelayout?.(relayoutUpdate(panned, types));
             };
             document.addEventListener('pointermove', onMove);
@@ -101,8 +101,8 @@ export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+a
         const onDoubleClick = (e) => {
             if (!doubleClick || !inPlot(e))
                 return;
-            const { key, layout, onRelayout } = live.current;
-            const panned = keptRef.current?.key === key && ids.some(id => keptRef.current.ranges[id] !== undefined && keptRef.current.ranges[id] !== 'auto');
+            const { keys, stillKept, layout, onRelayout } = live.current;
+            const panned = ids.some(id => stillKept?.[id] !== undefined && stillKept[id] !== 'auto');
             const reset = doubleClick === 'reset' || (doubleClick === 'reset+autosize' && panned);
             const update = {};
             const autoranged = {};
@@ -117,7 +117,7 @@ export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+a
                         autoranged[id] = 'auto';
                 }
             }
-            setKept(reset || !Object.keys(autoranged).length ? null : { key, ranges: autoranged });
+            setKept(reset || !Object.keys(autoranged).length ? null : { keys, ranges: autoranged });
             onRelayout?.(update);
         };
         // touch drags pan instead of scrolling the page (as on plotly; `<Plot>`'s mobile layout turns panning off)

@@ -161,7 +161,7 @@ function BarLabel({ t }) {
         ...(scale === 1 ? [] : [`scale(${scale})`]),
         ...(angle ? [`rotate(${angle},${cx},${cy})`] : []),
     ].join(' ');
-    return (_jsx("text", { className: `pltly-bartext pltly-bartext-${t.position}`, textAnchor: "middle", fontSize: font.size, fill: font.color, stroke: "none", fontFamily: font.family, transform: transform, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: lines, x: 0, y: 0 }) }));
+    return (_jsx("text", { className: `pltly-bartext pltly-bartext-${t.position}`, textAnchor: "middle", fontSize: font.size, fill: font.color, stroke: "none", fontFamily: font.family, transform: transform, style: { whiteSpace: 'pre', textShadow: font.shadow }, children: _jsx(TextLines, { lines: lines, x: 0, y: 0 }) }));
 }
 /** `layout.title`: plotly's `<text dy>`; multi-line titles as `<tspan>`s (their `dy` wins on line 1). */
 function MainTitle({ title }) {

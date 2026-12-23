@@ -1,3 +1,22 @@
+export const AXIS_KEYS = { x: 'xaxis', y: 'yaxis', y2: 'yaxis2' };
+/**
+ * Per axis, what a pan of it is kept under (plotly `applyUIRevisions`, scoped per axis): its `uirevision` (default
+ * the layout's) and its `range` / `autorange` input. Unlike plotly, pans are kept without any `uirevision` too.
+ */
+export function panKeys(layout) {
+    const key = (id) => {
+        const ax = layout[AXIS_KEYS[id]];
+        return JSON.stringify([ax?.uirevision ?? layout.uirevision, ax?.range, ax?.autorange]);
+    };
+    return { x: key('x'), y: key('y'), y2: key('y2') };
+}
+/** The kept ranges whose axes' keys haven't changed (null if none). */
+export function keptRanges(kept, keys) {
+    if (!kept)
+        return null;
+    const out = Object.fromEntries(Object.entries(kept.ranges).filter(([id]) => kept.keys[id] === keys[id]));
+    return Object.keys(out).length ? out : null;
+}
 /** The axes a drag on the plot area pans: those the layout has, without `fixedrange`. */
 export function panAxes(layout) {
     if (layout.dragmode !== 'pan')

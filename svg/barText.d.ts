@@ -4,6 +4,8 @@ export interface BarTextFont {
     family: string;
     size: number;
     color: string;
+    /** CSS `text-shadow` (`textfont.shadow`). */
+    shadow?: string;
 }
 /** A bar's label: drawn at `(0, 0)`, `text-anchor: middle`, under
  *  `translate(x, y) scale(scale) rotate(angle, cx, cy)`. */
@@ -51,7 +53,6 @@ export interface BarTextArgs {
 }
 /** Whether `t` can have labels at all (plotly's default `textposition` is `'auto'`). */
 export declare const hasBarText: (t: BarTrace) => boolean;
-/** `minSize`: at least this font size (`uniformtext.minsize`), before shrinking to fit. */
 export declare function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont, measure: MeasureText, minSize?: number): BarText | null;
 /**
  * `layout.uniformtext`: every label (of all bar traces) at the size of the smallest. Labels that had to

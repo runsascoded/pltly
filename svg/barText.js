@@ -10,7 +10,7 @@
  * Not covered (callers reject these attributes): `marker.cornerradius`, `insidetextfont` /
  * `outsidetextfont`, per-bar `textposition` / `texttemplate`, log axes.
  */
-import { contrast } from './color.js';
+import { contrast, textShadow } from './color.js';
 import { templateString, textBox } from './text.js';
 const { PI, abs, cos, max, min, sin } = Math;
 /** plotly: traces/bar/constants.ts */
@@ -92,6 +92,10 @@ function placeOutside({ x0, x1, y0, y1 }, w, h, isHorizontal, constrained, texta
 /** Whether `t` can have labels at all (plotly's default `textposition` is `'auto'`). */
 export const hasBarText = (t) => t.textposition !== 'none' && (!!t.texttemplate || (t.text !== undefined && t.text !== ''));
 /** `minSize`: at least this font size (`uniformtext.minsize`), before shrinking to fit. */
+const textFont = (family, size, color, shadow) => {
+    const s = textShadow(shadow, color);
+    return s ? { family, size, color, shadow: s } : { family, size, color };
+};
 export function barText(t, args, layoutFont, measure, minSize = 0) {
     const { i, box, isHorizontal, isBlank, outmost, barColor } = args;
     const wanted = t.textposition ?? 'auto';
@@ -127,7 +131,7 @@ export function barText(t, args, layoutFont, measure, minSize = 0) {
         i,
         position,
         lines,
-        font: { family, size, color: at(t.textfont?.color, i) ?? (position === 'inside' ? contrast(barColor) : layoutFont.color) },
+        font: textFont(family, size, at(t.textfont?.color, i) ?? (position === 'inside' ? contrast(barColor) : layoutFont.color), at(t.textfont?.shadow, i)),
         x: targetX + scale * dx,
         y: targetY + scale * (dy - cy),
         scale,

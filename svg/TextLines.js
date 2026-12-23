@@ -14,5 +14,5 @@ export function TextLines({ lines, x, y }) {
 /** A `<text>` with its position, font and lines. */
 export function TextAt({ t, className }) {
     const { x, y, lines, font } = t;
-    return (_jsx("text", { className: className, x: x, y: y, textAnchor: t.anchor, fontFamily: font.family, fontSize: font.size, fill: font.color, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: lines, x: x, y: y }) }));
+    return (_jsx("text", { className: className, x: x, y: y, textAnchor: t.anchor, fontFamily: font.family, fontSize: font.size, fill: font.color, style: { whiteSpace: 'pre', textShadow: font.shadow }, children: _jsx(TextLines, { lines: lines, x: x, y: y }) }));
 }

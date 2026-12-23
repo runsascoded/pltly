@@ -9,6 +9,21 @@ import type { AxisType } from './ticks.js';
  *  gives none), `'autosize'` autoranges, and `'reset+autosize'` (the default) resets after a pan and autoranges
  *  otherwise. */
 export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize';
+export declare const AXIS_KEYS: {
+    readonly x: "xaxis";
+    readonly y: "yaxis";
+    readonly y2: "yaxis2";
+};
+/**
+ * Per axis, what a pan of it is kept under (plotly `applyUIRevisions`, scoped per axis): its `uirevision` (default
+ * the layout's) and its `range` / `autorange` input. Unlike plotly, pans are kept without any `uirevision` too.
+ */
+export declare function panKeys(layout: Layout): Record<AxisId, string>;
+/** The kept ranges whose axes' keys haven't changed (null if none). */
+export declare function keptRanges<R>(kept: {
+    keys: Record<AxisId, string>;
+    ranges: Partial<Record<AxisId, R>>;
+} | null, keys: Record<AxisId, string>): Partial<Record<AxisId, R>> | null;
 /** The axes a drag on the plot area pans: those the layout has, without `fixedrange`. */
 export declare function panAxes(layout: Layout): AxisId[];
 /** `range` after a drag of `px` along an axis `length` px long: the data moves with the pointer, so dragging right

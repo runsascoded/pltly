@@ -7,8 +7,8 @@
  * (`drawGraphicalElements`, `drawArrow`), `draw_arrow_head.ts` (`standoff`).
  *
  * Not covered (callers reject them): arrowheads (`arrowhead` other than 0), `arrowside` /
- * `startstandoff`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, per-annotation
- * `hoverlabel`, links, editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
+ * `startstandoff`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, links,
+ * editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
  * (plotly centers it), and one with neither `text` nor a line is blank (plotly writes "new text").
  */
 import { type AxisKind, type Extremes } from './autorange.js';
@@ -68,6 +68,7 @@ export interface ResolvedAnnotation {
     } | null;
     captureEvents: boolean;
     hovertext: string;
+    hoverlabel: NonNullable<AnnotationLayout['hoverlabel']> | undefined;
 }
 export interface AnnotationScene {
     i: number;

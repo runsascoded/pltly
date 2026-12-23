@@ -31,6 +31,8 @@ export interface HoverFont {
     family: string;
     size: number;
     color: string;
+    /** CSS `text-shadow` (scatter labels' `textfont.shadow`). */
+    shadow?: string;
 }
 export interface HoverText {
     /** `<text>` x/y (first line's baseline), relative to the containing group. */

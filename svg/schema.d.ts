@@ -13,7 +13,7 @@
  * `hovertemplate` / `hovertext` / scatter `text` (only `<br>`, `<b>` and `<extra>` markup), `hoverlabel`,
  * axis `hoverformat` and spikes.
  */
-import type { AxisValue, ExponentFormat, TickMode } from './ticks.js';
+import type { AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks.js';
 import type { RangeMode } from './autorange.js';
 import type { PatternLayout } from './pattern.js';
 export declare class UnsupportedFeatureError extends Error {
@@ -94,10 +94,12 @@ export interface ScatterTrace extends TraceBase {
     /** Where a label sits around its point (default `'middle center'`), clear of its marker. */
     textposition?: ScatterTextPosition | ScatterTextPosition[];
     /** Defaults: `layout.font`'s. */
+    /** `shadow`: CSS `text-shadow`, `'auto'` (an outline in a contrasting color) or `'none'`; one or per point. */
     textfont?: {
         size?: number | number[];
         color?: string | string[];
         family?: string;
+        shadow?: string | string[];
     };
     /** `false`: markers and labels aren't clipped to the plot area. Those outside the axes' ranges are hidden instead,
      *  on every trace on those axes (lines and fills are clipped either way). */
@@ -147,10 +149,12 @@ export interface BarTrace extends TraceBase {
     /** Default `'auto'`: inside if it fits (turned or shrunk if need be), else outside. */
     textposition?: 'inside' | 'outside' | 'auto' | 'none';
     /** Default color: inside, white or `#444` by contrast with the bar; outside, `layout.font.color`. */
+    /** `shadow`: CSS `text-shadow`, `'auto'` (an outline in a contrasting color) or `'none'`; one or per point. */
     textfont?: {
         size?: number | number[];
         color?: string | string[];
         family?: string;
+        shadow?: string | string[];
     };
     /** Degrees, or `'auto'` (default): inside labels turn 90° if that fits better. */
     textangle?: number | 'auto';
@@ -197,6 +201,11 @@ export interface AxisLayout {
     exponentformat?: ExponentFormat;
     separatethousands?: boolean;
     minexponent?: number;
+    /** Before / after each tick and hover label, except `ticktext`. */
+    tickprefix?: string;
+    ticksuffix?: string;
+    showtickprefix?: ShowAffix;
+    showticksuffix?: ShowAffix;
     showgrid?: boolean;
     gridcolor?: string;
     gridwidth?: number;
@@ -377,6 +386,16 @@ export interface AnnotationLayout {
     visible?: boolean;
     /** Shown in a label on hover. */
     hovertext?: string;
+    /** The `hovertext` label's colors and font, over `layout.hoverlabel`'s. */
+    hoverlabel?: {
+        bgcolor?: string;
+        bordercolor?: string;
+        font?: {
+            size?: number;
+            color?: string;
+            family?: string;
+        };
+    };
     /** Emit click / hover events (default: with `hovertext`). */
     captureevents?: boolean;
 }

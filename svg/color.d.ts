@@ -26,6 +26,9 @@ export declare function opacity(c: string | undefined): number;
 export declare function addOpacity(c: string, op: number): string;
 /** A color string's RGBA; unparseable (named) colors count as black. */
 export declare function rgbOf(c: string): Rgba;
+/** A `textfont.shadow` as CSS `text-shadow` (plotly drawing#font): `'auto'` is a 1px outline in the text color's
+ *  `contrast` (svg_text_utils#makeTextShadow), `'none'` / unset none, else the CSS as given. */
+export declare function textShadow(shadow: string | undefined, color: string): string | undefined;
 /** plotly: color/index.ts#contrast (no lighten/darken amounts): white on dark (tinycolor `isDark`:
  *  perceived brightness < 128), `#444` on light. */
 export declare function contrast(c: string): string;

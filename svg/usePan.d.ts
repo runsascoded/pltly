@@ -1,7 +1,7 @@
 /**
  * `<SvgPlot>`'s `dragmode: 'pan'`: dragging the plot area pans the axes `panAxes` names, previewing each move, and
- * `onRelayout` gets plotly's update at the end. As with a truthy plotly `uirevision`, the panned ranges stay until
- * `layout.uirevision`, an axis's `uirevision`, or an axis's `range` changes. A double-click is plotly's default
+ * `onRelayout` gets plotly's update at the end. As with a truthy plotly `uirevision`, an axis's panned range stays
+ * until its `uirevision` (default `layout.uirevision`), `range` or `autorange` changes (`panKeys`). A double-click is plotly's default
  * `'reset+autosize'`: after a pan, back to the layout's ranges (`'xaxis.range': [a, b]`, or `'xaxis.autorange': true`
  * for an axis the layout doesn't give one); else autorange (`'xaxis.autorange': true`).
  */

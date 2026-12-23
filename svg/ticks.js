@@ -520,6 +520,18 @@ function formatCategory(x, ax) {
     const c = (ax.categories ?? [])[round(x)];
     return c === undefined ? '' : String(c);
 }
+/**
+ * `tickprefix` / `ticksuffix` around a label (plotly axes.ts#tickText): on hover unless `'none'`; on ticks for
+ * `'all'`, or the first / last tick. Never on `ticktext`, nor on array-mode ticks (plotly passes `noSuffixPrefix`).
+ */
+function withAffixes(text, ax, at) {
+    const hidden = (show) => at === 'hover' ? show === 'none' : show !== 'all' && !(show === 'first' && at.first) && !(show === 'last' && at.last);
+    if (ax.tickprefix && !hidden(ax.showtickprefix))
+        text = ax.tickprefix + text;
+    if (ax.ticksuffix && !hidden(ax.showticksuffix))
+        text += ax.ticksuffix;
+    return text;
+}
 function tickLabel(x, ax, extraPrecision, state) {
     if (ax.type === 'category')
         return formatCategory(x, ax);
@@ -540,11 +552,10 @@ export function hoverLabelText(ax, v, hoverformat) {
         if (i >= 0)
             return String(ax.ticktext[i]);
     }
-    if (ax.type === 'category')
-        return formatCategory(v, ax);
-    if (ax.type === 'date')
-        return formatDateTick(v, ax, true, null, hoverformat);
-    return numFormat(v, ax, true, true, hoverformat);
+    const text = ax.type === 'category'
+        ? formatCategory(v, ax)
+        : ax.type === 'date' ? formatDateTick(v, ax, true, null, hoverformat) : numFormat(v, ax, true, true, hoverformat);
+    return withAffixes(text, ax, 'hover');
 }
 // ---------------------------------------------------------------------------
 // Entry point
@@ -644,6 +655,11 @@ export function computeTicksWithState(cfg) {
         tickvals: tickmode === 'array' ? (cfg.tickvals ?? []).map(v => toLinear(v, type, cfg.categories)) : undefined,
         ticktext: tickmode === 'array' ? cfg.ticktext : undefined,
         categories: type === 'category' ? (cfg.categories ?? []) : undefined,
+        tickprefix: cfg.tickprefix,
+        ticksuffix: cfg.ticksuffix,
+        // plotly: show_dflt.ts — one unset `show*` defaults to the other's value
+        showtickprefix: cfg.showtickprefix ?? cfg.showticksuffix ?? 'all',
+        showticksuffix: cfg.showticksuffix ?? cfg.showtickprefix ?? 'all',
     };
     const state = { prevHead: '' };
     if (tickmode === 'array') {
@@ -683,6 +699,6 @@ export function computeTicksWithState(cfg) {
             values.push(x);
         }
     }
-    const labels = values.map(v => tickLabel(v, ax, false, state));
+    const labels = values.map((v, i) => withAffixes(tickLabel(v, ax, false, state), ax, { first: i === 0, last: i === values.length - 1 }));
     return { ticks: { values, labels, range, dtick }, state: ax };
 }

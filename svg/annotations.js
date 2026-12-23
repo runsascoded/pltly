@@ -7,13 +7,13 @@
  * (`drawGraphicalElements`, `drawArrow`), `draw_arrow_head.ts` (`standoff`).
  *
  * Not covered (callers reject them): arrowheads (`arrowhead` other than 0), `arrowside` /
- * `startstandoff`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, per-annotation
- * `hoverlabel`, links, editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
+ * `startstandoff`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, links,
+ * editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
  * (plotly centers it), and one with neither `text` nor a line is blank (plotly writes "new text").
  */
 import { findExtremes } from './autorange.js';
 import { rotateBox } from './axisLabels.js';
-import { contrast, DEFAULT_LINE, opacity } from './color.js';
+import { contrast, DEFAULT_LINE, opacity, rgbOf, toRgbString } from './color.js';
 import { loneLabel } from './hoverLabels.js';
 import { paperPosition } from './shapes.js';
 import { textBox } from './text.js';
@@ -117,6 +117,7 @@ export function resolveAnnotations(annotations, opts) {
                     : null,
                 captureEvents: a.captureevents ?? !!a.hovertext,
                 hovertext: a.hovertext ?? '',
+                hoverlabel: a.hoverlabel,
             }];
     });
 }
@@ -226,9 +227,14 @@ export function layoutAnnotations(annotations, opts) {
         const line = a.arrow && arrowLine({ x: px.head, y: py.head }, { x: px.tail, y: py.tail }, corners({ x: px.text, y: py.text }, bg.width, bg.height, a.angle), a.arrow.standoff);
         let hover = null;
         if (a.hovertext) {
-            // plotly: common_defaults.ts
-            const fill = hoverlabel?.bgcolor ?? (opacity(a.bg) ? a.bg : DEFAULT_LINE);
-            const stroke = hoverlabel?.bordercolor ?? contrast(fill);
+            // plotly: common_defaults.ts — the annotation's `hoverlabel`, then the layout's; the box's color, opaque
+            const own = a.hoverlabel;
+            const fill = own?.bgcolor ?? hoverlabel?.bgcolor ?? (opacity(a.bg) ? toRgbString({ ...rgbOf(a.bg), a: 1 }) : DEFAULT_LINE);
+            const stroke = own?.bordercolor ?? hoverlabel?.bordercolor ?? contrast(fill);
+            const font = { ...hoverlabel?.font };
+            for (const [k, v] of Object.entries(own?.font ?? {}))
+                if (v !== undefined)
+                    Object.assign(font, { [k]: v });
             const [left, top] = [x + bg.x, y + bg.y];
             const painted = rotateBox({ left, right: left + bg.width, top, bottom: top + bg.height }, rotate);
             hover = loneLabel({
@@ -238,7 +244,7 @@ export function layoutAnnotations(annotations, opts) {
                 text: a.hovertext,
                 fill,
                 stroke,
-                font: hoverlabel?.font,
+                font,
             }, size.width, measure);
         }
         return [{

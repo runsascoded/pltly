@@ -37,10 +37,12 @@ export interface LegendTraceInput {
     markerLineColor: string;
     markerLineWidth: number;
     /** A scatter with labels and nothing else: its first label's position and font (plotly's "Aa" sample). */
+    /** The first point's `textposition` and `textfont`. */
     textSample: {
         position: string;
         color: string;
         family: string;
+        shadow?: string;
     } | null;
     /** `fillcolor`, for a scatter with a `fill`. */
     fill: string | null;
@@ -116,6 +118,7 @@ export interface LegendItemScene {
             family: string;
             size: number;
             color: string;
+            shadow?: string;
         };
     } | null;
     /** Hover/click target (plotly's `legendtoggle` rect), absolute. */

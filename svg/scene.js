@@ -28,7 +28,7 @@
  */
 import { barCrossTraceCalc } from './bars.js';
 import { concatExtremes, findExtremes, getAutoRange } from './autorange.js';
-import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, toRgbString } from './color.js';
+import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from './color.js';
 import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError } from './schema.js';
 import { dashStyle } from './dash.js';
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName } from './legend.js';
@@ -738,7 +738,12 @@ function resolveScatter(t, index, visible, dfltColor, xConv, yConv, hoverable, f
         markerLineWidth: t.marker?.line?.width ?? 0,
         // plotly: legend/style.ts#stylePoints — the first label's position and font (`textfont` defaults to `layout.font`)
         textSample: flags.includes('text')
-            ? { position: at(t.textposition, 0) ?? 'middle center', color: at(t.textfont?.color, 0) ?? font.color, family: t.textfont?.family ?? font.family }
+            ? {
+                position: at(t.textposition, 0) ?? 'middle center',
+                color: at(t.textfont?.color, 0) ?? font.color,
+                family: t.textfont?.family ?? font.family,
+                shadow: at(t.textfont?.shadow, 0),
+            }
             : null,
         // (plotly reads `connectgaps` only with lines)
         connectgaps: hasLines && (t.connectgaps ?? false),
@@ -846,6 +851,10 @@ function axisScene(A, { counters, edges, forcing, hasBarsAlong, measure, paper, 
         exponentformat: input.exponentformat,
         separatethousands: input.separatethousands,
         minexponent: input.minexponent,
+        tickprefix: input.tickprefix,
+        ticksuffix: input.ticksuffix,
+        showtickprefix: input.showtickprefix,
+        showticksuffix: input.showticksuffix,
         minDtick: forcing.minDtick ? { dtick: forcing.minDtick, tick0: tick0Of(forcing.forceTick0, ax.type) } : undefined,
         categories: ax.categories ?? undefined,
         tickfontSize: ax.tickfont.size,
@@ -1122,6 +1131,10 @@ function scatterSegments(t, X, Y) {
 }
 const at = (v, i) => Array.isArray(v) ? v[i] : v;
 const inRange = ({ range: [a, b] }, v) => min(a, b) <= v && v <= max(a, b);
+function labelFont(family, size, color, shadow) {
+    const s = textShadow(shadow, color);
+    return s ? { family, size, color, shadow: s } : { family, size, color };
+}
 /** plotly: drawing#textPointStyle — a label's text (`texttemplate` over the point's values, else its `text`). */
 function scatterLabel(input, t, i, X, Y, args) {
     if (!input.texttemplate) {
@@ -1173,7 +1186,7 @@ function scatterMark(t, input, zorder, segments, X, Y, args) {
                 y: Y.abs(t.y[i]) + dy,
                 anchor,
                 lines,
-                font: { family: tf?.family ?? args.font.family, size, color: at(tf?.color, i) ?? args.font.color },
+                font: labelFont(tf?.family ?? args.font.family, size, at(tf?.color, i) ?? args.font.color, at(tf?.shadow, i)),
             });
         }
     }

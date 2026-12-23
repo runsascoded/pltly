@@ -4,6 +4,8 @@ export type AxisType = 'linear' | 'date' | 'category';
 export type TickMode = 'auto' | 'linear' | 'array';
 /** plotly `exponentformat` subset (`'power'` emits `<sup>` markup; not supported here). */
 export type ExponentFormat = 'B' | 'SI' | 'e' | 'E' | 'none';
+/** Which tick labels get `tickprefix` / `ticksuffix` (hover labels get them unless `'none'`). */
+export type ShowAffix = 'all' | 'first' | 'last' | 'none';
 /** Linear axes: numbers. Date axes: ms since epoch (timezone-naive) or a plotly date string. */
 export type AxisValue = number | string;
 export interface TickAxisConfig {
@@ -36,6 +38,12 @@ export interface TickAxisConfig {
     separatethousands?: boolean;
     /** Default 3. */
     minexponent?: number;
+    /** Text before / after each label, except `ticktext` (plotly `tickprefix` / `ticksuffix`). */
+    tickprefix?: string;
+    ticksuffix?: string;
+    /** Default: the other one's value if it's set, else `'all'` (plotly `show_dflt`). */
+    showtickprefix?: ShowAffix;
+    showticksuffix?: ShowAffix;
     /**
      * Forced minimum auto `dtick` + its `tick0` (plotly `ax._minDtick` / `ax._forceTick0`, set by
      * grouped/stacked bars on their position axis so ticks don't fall between bars).
@@ -81,6 +89,10 @@ export interface TickState {
     ticktext?: string[];
     /** Category axes: category names by index. */
     categories?: string[];
+    tickprefix?: string;
+    ticksuffix?: string;
+    showtickprefix?: ShowAffix;
+    showticksuffix?: ShowAffix;
 }
 export { dateInputToMs, dateToMs } from '../core/dates.js';
 /** ms → shortest plotly date string. plotly: src/lib/dates.ts#ms2DateTime (:251), `r = 0`, gregorian. */

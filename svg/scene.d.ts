@@ -200,10 +200,12 @@ export interface ScatterText {
     y: number;
     anchor: 'start' | 'middle' | 'end';
     lines: string[];
+    /** `shadow`: CSS `text-shadow`. */
     font: {
         family: string;
         size: number;
         color: string;
+        shadow?: string;
     };
 }
 export interface Scene {
