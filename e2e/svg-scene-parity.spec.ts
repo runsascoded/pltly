@@ -157,6 +157,7 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   ].map(name => [`seriesTraces: ${name}`, { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE }])),
   'hhvs pct': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'hhvs count': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
+  'scatter labels: legend samples, outlines, dates': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
 }
 
 /** Cases stock plotly 2.x can't be compared on at all, and why. */

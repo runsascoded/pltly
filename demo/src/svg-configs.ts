@@ -973,14 +973,14 @@ function scatterTextConfigs(): SvgConfig[] {
     },
     {
       name: 'scatter labels: legend samples, outlines, dates',
-      note: 'text-only traces get an "Aa" in their first position and font; outlines: from a differing line color, #444 by default, capped at 5px in the legend; `texttemplate` with `%{x}` / `%{y:.0%}` on a date axis',
+      note: 'text-only traces get an "Aa" in their first position and font; outlines: from a differing line color, #444 by default, capped at 5px in the legend; `texttemplate` with `%{x}` / `%{y:.0%}` on a date axis; a horizontal legend, so the plot\'s width (which sets the padded x range) doesn\'t depend on measured text',
       data: [
         { type: 'scatter', mode: 'text', name: 'top', x: months('2024-01', 6), y: [0.2, 0.4, 0.3, 0.5, 0.6, 0.4], texttemplate: '%{x}<br>%{y:.0%}', textposition: 'top center', textfont: { color: '#9467bd', family: 'Georgia, serif' } },
         { type: 'scatter', mode: 'text', name: 'bottom right', x: months('2024-01', 6), y: [0.1, 0.15, 0.1, 0.2, 0.25, 0.2], text: range(6, i => `b${i}`), textposition: ['bottom right', 'top left'] },
         { type: 'scatter', mode: 'lines+markers', name: 'line-colored outline', x: months('2024-01', 6), y: [0.7, 0.75, 0.8, 0.7, 0.85, 0.9], line: { color: '#2ca02c' }, marker: { color: '#ffffff', size: 10, line: { width: 2 } } },
         { type: 'scatter', mode: 'markers', name: 'thick outline', x: months('2024-01', 6), y: [0.55, 0.6, 0.65, 0.6, 0.7, 0.75], marker: { color: 'rgba(0, 0, 0, 0)', size: 14, line: { width: 8 } } },
       ],
-      layout: base({ showlegend: true, xaxis: { type: 'date' }, yaxis: { range: [0, 1], tickformat: '.0%' } }),
+      layout: base({ showlegend: true, legend: { orientation: 'h' }, xaxis: { type: 'date' }, yaxis: { range: [0, 1], tickformat: '.0%' } }),
     },
   ]
 }
