@@ -768,6 +768,16 @@ path's last strict-mode throws: HourlyPlot's peak / trough labels on lines (`lin
 - **Parity**: 5 scene fixtures (path's two charts, all nine positions with and without markers, out-of-range points with `cliponaxis: false` across traces and `y2`, legend samples and outlines on a date axis) and 2 hover fixtures, none with accepted differences on the fork. The harness compares labels by baseline, anchor, lines and font, and markers' outlines.
 - **Not covered**: `textfont` `weight` / `style` / `variant`, `texttemplate` arrays, `marker.symbol`, `marker.size` arrays, `selectedpoints`.
 
+## App gaps, part 4: ctbk
+
+ctbk's strict-mode throws: SmgByHour's `yaxis.ticksuffix: '%'` and `textfont.shadow` (a halo on labels over hatched bars), and YmrgtbChart's inactive-span notes, whose `hovertext` has its own `hoverlabel`. From plotly's `axes.ts#tickText`, `show_dflt.ts`, `drawing#font`, `svg_text_utils#makeTextShadow` and `annotations/common_defaults.ts`.
+
+- **`tickprefix` / `ticksuffix`** on every axis, with `showtickprefix` / `showticksuffix` (`all`, `first`, `last`, `none`; one unset defaults to the other's value). Tick labels get them per `show*`; hover labels (and `%{x}` / `%{y}` in templates) unless `none`. Neither goes on `ticktext`, nor on array-mode ticks without it (plotly passes `noSuffixPrefix` there). Label widths, and so automargins, include them.
+- **`textfont.shadow`** on bar and scatter labels, one or per point: CSS `text-shadow` as given, `'auto'` for a 1px outline in the contrast of the text color, `'none'`. A labels-only trace's legend "Aa" takes its first point's.
+- **Annotation `hoverlabel`** (`bgcolor`, `bordercolor`, `font`): over `layout.hoverlabel`, field by field. **Also fixed**: the default background is the annotation's `bgcolor` made opaque (plotly's `Color.rgb`); it was blended with white.
+- **Parity**: 4 scene fixtures (SmgByHour's hatched stacked percents with haloed labels and `uniformtext`; affixes on dates, linear and array ticks; shadows on labels and the legend sample; an inactive-span note) and 2 hover fixtures, none with accepted differences on the fork. The harness compares labels' `text-shadow` as the browser serializes it. Annotation hover labels only show on hover, which the scene harness doesn't drive: unit tests and a manual check cover them.
+- **Not covered**: per-axis `uirevision` in pan (next), `labelalias`, `showexponent`.
+
 [`legend-drag-click.spec.ts`]: ../e2e/legend-drag-click.spec.ts
 [`plot-props.ts`]: ../src/react/plot-props.ts
 [`backend-types.test.ts`]: ../src/plotly/backend-types.test.ts

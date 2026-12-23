@@ -727,6 +727,21 @@ function annotationConfigs(): SvgConfig[] {
       }),
     },
     {
+      name: 'annotations: an inactive-span note with its own hoverlabel (ctbk)',
+      note: "a shaded span, its ⓘ at the span's right edge; the hover label is the note's `hoverlabel` (translucent white, dark text), over the layout's dark one",
+      data: [monthly],
+      layout: base({
+        hoverlabel: { bgcolor: '#222', font: { color: '#eee' } },
+        shapes: [{ type: 'rect', xref: 'x', x0: new Date(2024, 4, 1).getTime(), x1: new Date(2024, 7, 1).getTime(), yref: 'paper', y0: 0, y1: 1, fillcolor: 'rgba(96, 144, 216, 0.13)', line: { width: 0 } }],
+        annotations: [{
+          xref: 'x', x: new Date(2024, 7, 1).getTime(), xanchor: 'right', yref: 'paper', y: 0.99, yanchor: 'top', text: 'ⓘ', showarrow: false,
+          font: { size: 16, color: '#4a78c0' },
+          hovertext: '<b>Station inactive</b>: no rides May–Jul 2024.<br>No trips start or end here.',
+          hoverlabel: { bgcolor: 'rgba(255,255,255,0.95)', font: { color: '#333' } },
+        }],
+      }),
+    },
+    {
       name: 'annotations: lines to points (hbt)',
       note: '`showarrow` with `arrowhead: 0` and pixel `ax` / `ay`, two lines, a background; they widen both autoranges',
       data: [line],
@@ -908,6 +923,65 @@ function markStyleConfigs(): SvgConfig[] {
 
 /** `seriesTraces` + `legendBelow` figures, and the layout attributes they need: `uniformtext`, rotated annotations. */
 /** Scatter `fill`: each mode, linking (`tonext*` to the trace before it), autorange, legend swatches. */
+function affixShadowConfigs(): SvgConfig[] {
+  const hours = range(24, h => `${h % 12 || 12}${h < 12 ? 'a' : 'p'}`)
+  // ctbk's station states, as % of live stations per hour; two hatched
+  const states = [
+    { label: 'OK', color: '#2ca02c', hatch: false },
+    { label: 'Low', color: '#bcbd22', hatch: false },
+    { label: 'Empty', color: '#d62728', hatch: true },
+    { label: 'Full', color: '#1f77b4', hatch: true },
+  ]
+  const shares = range(24, h => {
+    const w = [60 + 20 * Math.sin(h / 4), 15 + 5 * Math.cos(h / 3), 12 + 10 * Math.sin(h / 5 + 1) ** 2, 6 + 4 * Math.cos(h / 2) ** 2]
+    const total = w.reduce((a, b) => a + b, 0)
+    return w.map(v => 100 * v / total)
+  })
+  const halo = '0 0 2px #000, 0 0 3px #000'
+  return [
+    {
+      name: 'stacked % by hour, hatched, haloed labels (ctbk SmgByHour)',
+      note: "white labels, a dark `textfont.shadow` on the hatched states and `'none'` on the rest; `uniformtext` hides those that don't fit; y `ticksuffix: '%'`",
+      data: states.map((st, k) => ({
+        type: 'bar' as const, name: st.label, x: hours, y: shares.map(s => s[k]),
+        marker: st.hatch ? { color: st.color, pattern: { shape: '/' as const, fgcolor: '#222', bgcolor: st.color, size: 6, solidity: 0.35 } } : { color: st.color },
+        texttemplate: '%{y:.0f}%', textposition: 'inside' as const, insidetextanchor: 'middle' as const,
+        textfont: { size: 10, color: '#fff', shadow: st.hatch ? halo : 'none' },
+      })),
+      layout: base({
+        barmode: 'stack', uniformtext: { minsize: 9, mode: 'hide' }, bargap: 0.08,
+        xaxis: { type: 'category', tickfont: { size: 11 } },
+        yaxis: { range: [0, 100], ticksuffix: '%', tickfont: { size: 11 } },
+        margin: { t: 8, r: 8, b: 30, l: 40 },
+      }),
+    },
+    {
+      name: 'tick prefixes and suffixes',
+      note: "y: `$…k` with the `$` on the first tick only; x (dates): ` ET` on the last tick; y2: array ticks, whose labels get neither (as in plotly)",
+      data: [
+        { type: 'scatter', mode: 'lines', name: 'revenue', x: months('2024-01', 12), y: walk(12, 7, 30, 120) },
+        { type: 'scatter', mode: 'lines', name: 'share', x: months('2024-01', 12), y: walk(12, 3, 8, 50), yaxis: 'y2' },
+      ],
+      layout: base({
+        xaxis: { ticksuffix: ' ET', showticksuffix: 'last' },
+        yaxis: { tickprefix: '$', ticksuffix: 'k', showtickprefix: 'first', showticksuffix: 'all' },
+        yaxis2: { overlaying: 'y', side: 'right', tickvals: [0, 25, 50, 75, 100], ticksuffix: '%', range: [0, 100] },
+        margin: { ...MARGIN, r: 50 },
+      }),
+    },
+    {
+      name: 'text shadows on labels and the legend sample',
+      note: "`'auto'` (an outline in the contrast of the text color), CSS, per point; a labels-only trace's \"Aa\" takes its first point's shadow; legend below, so the padded x range doesn't depend on measured text",
+      data: [
+        { type: 'scatter', mode: 'markers+text', name: 'auto', x: range(5, i => i), y: [3, 4, 3.5, 4.5, 4], text: range(5, i => `p${i}`), textposition: 'top center', marker: { size: 10 }, textfont: { size: 14, color: '#ffeb3b', shadow: 'auto' } },
+        { type: 'scatter', mode: 'text', name: 'css', x: range(5, i => i), y: [2, 2.5, 2, 2.5, 2], text: range(5, i => `q${i}`), textfont: { size: 14, color: '#fff', shadow: '1px 1px 2px #000' } },
+        { type: 'scatter', mode: 'text', name: 'per point', x: range(5, i => i), y: [1, 1, 1, 1, 1], text: range(5, i => `r${i}`), textfont: { size: 14, color: '#fff', shadow: ['auto', 'none', '0 0 3px red', 'auto', 'none'] } },
+      ],
+      layout: base({ showlegend: true, legend: { orientation: 'h' }, yaxis: { range: [0, 5.5] } }),
+    },
+  ]
+}
+
 function scatterTextConfigs(): SvgConfig[] {
   const hours = range(24, h => `${h}`)
   const wave = (phase: number, amp: number, base: number) => range(24, h => Math.round(base + amp * Math.sin((h + phase) / 24 * 2 * Math.PI) + amp / 3 * Math.sin((h + phase) / 6 * 2 * Math.PI)))
@@ -1656,6 +1730,8 @@ export const CONFIGS: SvgConfig[] = [
   ...fillConfigs(),
   // --- scatter labels, marker outlines ----------------------------------------
   ...scatterTextConfigs(),
+  // --- tick prefixes / suffixes, text shadows --------------------------------
+  ...affixShadowConfigs(),
 
   // --- seriesTraces, legendBelow, uniformtext, rotated annotations -----------
   ...plotKitConfigs(),

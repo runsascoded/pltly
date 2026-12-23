@@ -210,6 +210,40 @@ describe('computeTicks: date', () => {
   })
 })
 
+describe('tickprefix / ticksuffix', () => {
+  const ax: TickAxisConfig = { range: [0, 40], length: 400, dtick: 10, tickprefix: '~', ticksuffix: '%' }
+  const labels = (c: Partial<TickAxisConfig>) => computeTicks({ ...ax, ...c }).labels
+  it("on every tick by default; `'first'` / `'last'` / `'none'` pick ticks, one setting defaulting the other (plotly `show_dflt`)", () => {
+    expect([
+      labels({}),
+      labels({ showticksuffix: 'last' }),
+      labels({ showtickprefix: 'first', showticksuffix: 'none' }),
+      labels({ showtickprefix: 'all', showticksuffix: 'first' }),
+    ]).toEqual([
+      ['~0%', '~10%', '~20%', '~30%', '~40%'],
+      ['0', '10', '20', '30', '~40%'],
+      ['~0', '10', '20', '30', '40'],
+      ['~0%', '~10', '~20', '~30', '~40'],
+    ])
+  })
+  it('not on array ticks, with or without `ticktext`', () => {
+    expect([labels({ tickvals: [10, 20], ticktext: ['ten'] })]).toEqual([['ten', '20']])
+  })
+  it("hover labels get them unless `'none'`; matched `ticktext` doesn't; dates and categories do", () => {
+    const hover = (c: Partial<TickAxisConfig>, v: number) => hoverLabelText(computeTicksWithState({ ...ax, ...c }).state, v)
+    expect([
+      hover({}, 12.5),
+      hover({ showticksuffix: 'first' }, 12.5),
+      hover({ showticksuffix: 'none' }, 12.5),
+      hover({ showtickprefix: 'all', showticksuffix: 'none' }, 12.5),
+      hover({ tickvals: [10], ticktext: ['ten'] }, 10),
+      hover({ tickvals: [10], ticktext: ['ten'] }, 15),
+      hover({ type: 'category', categories: ['a', 'b'], range: [-0.5, 1.5], dtick: undefined }, 1),
+      hover({ type: 'date', range: ['2024-01-01', '2024-03-01'], dtick: undefined, tickprefix: undefined, ticksuffix: ' UTC' }, Date.UTC(2024, 1, 3)),
+    ]).toEqual(['~12.5%', '~12.5%', '12.5', '~12.5', 'ten', '~15%', '~b%', 'Feb 3, 2024 UTC'])
+  })
+})
+
 describe('computeTicks: category', () => {
   const cats = (n: number) => Array.from({ length: n }, (_, i) => `C${String(i + 1).padStart(2, '0')}`)
   const cat = (cfg: Partial<TickAxisConfig> & { length: number, categories: string[] }) =>

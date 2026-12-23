@@ -150,6 +150,27 @@ export const HOVER_FIXTURES: HoverFixture[] = [
     },
   },
   {
+    id: 'affix-x-unified',
+    title: 'tick prefix / suffix, x unified',
+    note: "hover labels get `tickprefix` / `ticksuffix` wherever ticks would, and also where `show*` hides them on ticks (unless `'none'`)",
+    props: {
+      data: [
+        { type: 'scatter', mode: 'lines+markers', name: 'A', x: months, y: big },
+        { type: 'scatter', mode: 'lines+markers', name: 'B', x: months, y: big.map(v => v / 2) },
+      ],
+      layout: layout({ hovermode: 'x unified', xaxis: { type: 'date', ticksuffix: ' ET', showticksuffix: 'last' }, yaxis: { tickprefix: '$', showtickprefix: 'first', ticksuffix: 'k' } }),
+    },
+  },
+  {
+    id: 'affix-closest',
+    title: 'tick prefix / suffix, closest',
+    note: "per-point labels and the x axis label, `ticksuffix: '%'` with `showticksuffix: 'none'` on x",
+    props: {
+      data: [{ type: 'bar', name: 'A', x: ['a', 'b', 'c', 'd'], y: [12, 40, 25, 33] }],
+      layout: layout({ xaxis: { ticksuffix: '%', showticksuffix: 'none' }, yaxis: { ticksuffix: '%' } }),
+    },
+  },
+  {
     id: 'template-customdata',
     title: 'hovertemplate customdata / fullData.name',
     note: "'x' mode: `%{customdata[0]}`, `%{customdata[1]:.1%}`, `%{fullData.name}`, `<br>`",

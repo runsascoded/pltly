@@ -28,7 +28,7 @@
  */
 import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from './bars'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
-import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, toRgbString } from './color'
+import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from './color'
 import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type YAxisId } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
@@ -196,7 +196,8 @@ export interface ScatterText {
   y: number
   anchor: 'start' | 'middle' | 'end'
   lines: string[]
-  font: { family: string, size: number, color: string }
+  /** `shadow`: CSS `text-shadow`. */
+  font: { family: string, size: number, color: string, shadow?: string }
 }
 
 export interface Scene {
@@ -1039,7 +1040,12 @@ function resolveScatter(
     markerLineWidth: t.marker?.line?.width ?? 0,
     // plotly: legend/style.ts#stylePoints — the first label's position and font (`textfont` defaults to `layout.font`)
     textSample: flags.includes('text')
-      ? { position: at(t.textposition, 0) ?? 'middle center', color: at(t.textfont?.color, 0) ?? font.color, family: t.textfont?.family ?? font.family }
+      ? {
+        position: at(t.textposition, 0) ?? 'middle center',
+        color: at(t.textfont?.color, 0) ?? font.color,
+        family: t.textfont?.family ?? font.family,
+        shadow: at(t.textfont?.shadow, 0),
+      }
       : null,
     // (plotly reads `connectgaps` only with lines)
     connectgaps: hasLines && (t.connectgaps ?? false),
@@ -1181,6 +1187,10 @@ function axisScene(A: Mapped, { counters, edges, forcing, hasBarsAlong, measure,
     exponentformat: input.exponentformat,
     separatethousands: input.separatethousands,
     minexponent: input.minexponent,
+    tickprefix: input.tickprefix,
+    ticksuffix: input.ticksuffix,
+    showtickprefix: input.showtickprefix,
+    showticksuffix: input.showticksuffix,
     minDtick: forcing.minDtick ? { dtick: forcing.minDtick, tick0: tick0Of(forcing.forceTick0!, ax.type) } : undefined,
     categories: ax.categories ?? undefined,
     tickfontSize: ax.tickfont.size,
@@ -1475,6 +1485,11 @@ function scatterSegments(t: ResolvedScatter, X: Mapped, Y: Mapped): Pt[][] {
 const at = <T>(v: T | T[] | undefined, i: number): T | undefined => Array.isArray(v) ? v[i] : v
 const inRange = ({ range: [a, b] }: Mapped, v: number) => min(a, b) <= v && v <= max(a, b)
 
+function labelFont(family: string, size: number, color: string, shadow: string | undefined): ScatterText['font'] {
+  const s = textShadow(shadow, color)
+  return s ? { family, size, color, shadow: s } : { family, size, color }
+}
+
 interface ScatterTextArgs {
   font: Scene['font']
   /** plotly `_hasClipOnAxisFalse`: markers and labels at points outside the axes' ranges are hidden. */
@@ -1530,7 +1545,7 @@ function scatterMark(t: ResolvedScatter, input: ScatterTrace, zorder: number, se
         y: Y.abs(t.y[i]!) + dy,
         anchor,
         lines,
-        font: { family: tf?.family ?? args.font.family, size, color: at(tf?.color, i) ?? args.font.color },
+        font: labelFont(tf?.family ?? args.font.family, size, at(tf?.color, i) ?? args.font.color, at(tf?.shadow, i)),
       })
     }
   }

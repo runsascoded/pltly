@@ -257,7 +257,7 @@ export function hoverFromSvg(root: Element): HoverC {
             y: o[1] + num(s.getAttribute('y')),
             anchor: s.getAttribute('text-anchor') ?? 'start',
             lines: lines(s),
-            font: { family: s.getAttribute('font-family') ?? '', size: num(s.getAttribute('font-size')), color: s.getAttribute('fill') ?? '' },
+            font: { family: s.getAttribute('font-family') ?? '', size: num(s.getAttribute('font-size')), color: s.getAttribute('fill') ?? '', shadow: s.style.textShadow || undefined },
           }),
         }
       }),

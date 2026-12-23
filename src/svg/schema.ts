@@ -13,7 +13,7 @@
  * `hovertemplate` / `hovertext` / scatter `text` (only `<br>`, `<b>` and `<extra>` markup), `hoverlabel`,
  * axis `hoverformat` and spikes.
  */
-import type { AxisValue, ExponentFormat, TickMode } from './ticks'
+import type { AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks'
 import type { RangeMode } from './autorange'
 import type { PatternLayout } from './pattern'
 
@@ -85,7 +85,8 @@ export interface ScatterTrace extends TraceBase {
   /** Where a label sits around its point (default `'middle center'`), clear of its marker. */
   textposition?: ScatterTextPosition | ScatterTextPosition[]
   /** Defaults: `layout.font`'s. */
-  textfont?: { size?: number | number[], color?: string | string[], family?: string }
+  /** `shadow`: CSS `text-shadow`, `'auto'` (an outline in a contrasting color) or `'none'`; one or per point. */
+  textfont?: { size?: number | number[], color?: string | string[], family?: string, shadow?: string | string[] }
   /** `false`: markers and labels aren't clipped to the plot area. Those outside the axes' ranges are hidden instead,
    *  on every trace on those axes (lines and fills are clipped either way). */
   cliponaxis?: boolean
@@ -130,7 +131,8 @@ export interface BarTrace extends TraceBase {
   /** Default `'auto'`: inside if it fits (turned or shrunk if need be), else outside. */
   textposition?: 'inside' | 'outside' | 'auto' | 'none'
   /** Default color: inside, white or `#444` by contrast with the bar; outside, `layout.font.color`. */
-  textfont?: { size?: number | number[], color?: string | string[], family?: string }
+  /** `shadow`: CSS `text-shadow`, `'auto'` (an outline in a contrasting color) or `'none'`; one or per point. */
+  textfont?: { size?: number | number[], color?: string | string[], family?: string, shadow?: string | string[] }
   /** Degrees, or `'auto'` (default): inside labels turn 90° if that fits better. */
   textangle?: number | 'auto'
   /** Which labels shrink to fit their bar (default `'both'`). */
@@ -180,6 +182,11 @@ export interface AxisLayout {
   exponentformat?: ExponentFormat
   separatethousands?: boolean
   minexponent?: number
+  /** Before / after each tick and hover label, except `ticktext`. */
+  tickprefix?: string
+  ticksuffix?: string
+  showtickprefix?: ShowAffix
+  showticksuffix?: ShowAffix
   showgrid?: boolean
   gridcolor?: string
   gridwidth?: number
@@ -334,6 +341,8 @@ export interface AnnotationLayout {
   visible?: boolean
   /** Shown in a label on hover. */
   hovertext?: string
+  /** The `hovertext` label's colors and font, over `layout.hoverlabel`'s. */
+  hoverlabel?: { bgcolor?: string, bordercolor?: string, font?: { size?: number, color?: string, family?: string } }
   /** Emit click / hover events (default: with `hovertext`). */
   captureevents?: boolean
 }
@@ -452,7 +461,7 @@ export const SCATTER_SPEC: SpecNode = {
   text: isHoverText,
   texttemplate: (v: unknown) => isString(v) && isPlainHoverText(v as string),
   textposition: oneOrEach(v => SCATTER_TEXT_POSITIONS.includes(v as string)),
-  textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString },
+  textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString, shadow: isStringOrStringArray },
   cliponaxis: [true, false],
   fill: ['none', 'tozeroy', 'tozerox', 'tonexty', 'tonextx', 'toself', 'tonext'],
   fillcolor: isString,
@@ -485,7 +494,7 @@ export const BAR_SPEC: SpecNode = {
   text: isHoverText,
   texttemplate: (v: unknown) => isString(v) && isPlainHoverText(v as string),
   textposition: ['inside', 'outside', 'auto', 'none'],
-  textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString },
+  textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString, shadow: isStringOrStringArray },
   textangle: (v: unknown) => v === 'auto' || isAngle(v),
   constraintext: ['inside', 'outside', 'both', 'none'],
   insidetextanchor: ['end', 'middle', 'start'],
@@ -511,6 +520,10 @@ const AXIS_SPEC: SpecNode = {
   exponentformat: ['B', 'SI', 'e', 'E', 'none'],
   separatethousands: [true, false],
   minexponent: isNonNegNumber,
+  tickprefix: isString,
+  ticksuffix: isString,
+  showtickprefix: ['all', 'first', 'last', 'none'],
+  showticksuffix: ['all', 'first', 'last', 'none'],
   showgrid: [true, false],
   gridcolor: isString,
   gridwidth: isNonNegNumber,
@@ -635,6 +648,7 @@ const ANNOTATION_SPEC: SpecNode = {
   opacity: isFraction,
   visible: [true, false],
   hovertext: (v: unknown) => isString(v) && isPlainHoverText(v as string),
+  hoverlabel: { bgcolor: isString, bordercolor: isString, font: isFont },
   captureevents: [true, false],
   name: IGNORED,
 }

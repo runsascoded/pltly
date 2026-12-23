@@ -795,6 +795,23 @@ describe('annotations', () => {
     ])
   })
 
+  it("`hoverlabel`: the annotation's, then the layout's, field by field; the default background is the box's, opaque", () => {
+    const at = { x: 5, y: 2.5, text: 'abcd', showarrow: false, hovertext: 'h' }
+    const labels = (list: AnnotationLayout[], hoverlabel?: Layout['hoverlabel']) =>
+      annotate(list, { ...xy, hoverlabel }).annotations.map(a => a.hover && [a.hover.fill, a.hover.stroke, a.hover.text.font])
+    expect([
+      ...labels([
+        { ...at, bgcolor: 'rgba(255, 0, 0, 0.5)' },
+        { ...at, hoverlabel: { bgcolor: 'rgba(255,255,255,0.95)', font: { color: '#333' } } },
+      ]),
+      ...labels([{ ...at, hoverlabel: { bordercolor: '#0f0', font: { family: 'x' } } }], { bgcolor: '#000', font: { size: 15 } }),
+    ]).toEqual([
+      ['rgb(255, 0, 0)', '#fff', { family: 'Arial, sans-serif', size: 13, color: '#fff' }],
+      ['rgb(255, 255, 255)', '#444', { family: 'Arial, sans-serif', size: 13, color: '#333' }],
+      ['rgb(0, 0, 0)', '#0f0', { family: 'x', size: 15, color: '#0f0' }],
+    ])
+  })
+
   it('rejects what it cannot draw, naming the annotation', () => {
     const at = { x: 1, y: 1, text: 'a' }
     const error = (a: object) => {
@@ -833,6 +850,18 @@ describe('bar labels, zorder', () => {
     ], { yaxis: { range: [0, 10] } }).bars.map(b => [b.clipTexts, b.texts.map(t => t.i)])
     expect(labels(false)).toEqual([[false, [0, 2]], [true, [1, 2]]])
     expect(labels(true)).toEqual([[true, [0, 1, 2]], [true, [0, 1, 2]]])
+  })
+
+  it("`textfont.shadow`: CSS as given, per bar or point; `'auto'` outlines in the text color's contrast; `'none'` none", () => {
+    const outline = (c: string) => `1px 1px 1px ${c}, -1px -1px 1px ${c}, 1px -1px 1px ${c}, -1px 1px 1px ${c}`
+    const s = scene([
+      { type: 'bar', x: [1, 2, 3], y: [5, 5, 5], text: 'a', textposition: 'inside', textfont: { color: ['#fff', '#000', '#fff'], shadow: ['0 0 2px #000', 'auto', 'none'] } },
+      { type: 'scatter', mode: 'text', x: [1, 2], y: [1, 2], text: 'b', textfont: { color: '#fff', shadow: 'auto' } },
+    ], {})
+    expect([s.bars[0].texts.map(t => t.font.shadow), s.scatters[0].texts.map(t => t.font.shadow)]).toEqual([
+      ['0 0 2px #000', outline('#fff'), undefined],
+      [outline('#444'), outline('#444')],
+    ])
   })
 
   it('`uniformtext`: one size for the labels of all bar traces', () => {

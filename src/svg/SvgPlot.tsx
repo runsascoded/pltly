@@ -340,7 +340,7 @@ function BarLabel({ t }: { t: BarText }) {
     ...(angle ? [`rotate(${angle},${cx},${cy})`] : []),
   ].join(' ')
   return (
-    <text className={`pltly-bartext pltly-bartext-${t.position}`} textAnchor="middle" fontSize={font.size} fill={font.color} stroke="none" fontFamily={font.family} transform={transform} style={{ whiteSpace: 'pre' }}>
+    <text className={`pltly-bartext pltly-bartext-${t.position}`} textAnchor="middle" fontSize={font.size} fill={font.color} stroke="none" fontFamily={font.family} transform={transform} style={{ whiteSpace: 'pre', textShadow: font.shadow }}>
       <TextLines lines={lines} x={0} y={0} />
     </text>
   )

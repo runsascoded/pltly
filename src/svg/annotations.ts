@@ -7,13 +7,13 @@
  * (`drawGraphicalElements`, `drawArrow`), `draw_arrow_head.ts` (`standoff`).
  *
  * Not covered (callers reject them): arrowheads (`arrowhead` other than 0), `arrowside` /
- * `startstandoff`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, per-annotation
- * `hoverlabel`, links, editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
+ * `startstandoff`, fixed `width` / `height`, `clicktoshow`, `* domain` refs, links,
+ * editing. Unlike plotly, an annotation without a usable `x` and `y` isn't drawn
  * (plotly centers it), and one with neither `text` nor a line is blank (plotly writes "new text").
  */
 import { findExtremes, type AxisKind, type Extremes } from './autorange'
 import { rotateBox, type LabelRotation } from './axisLabels'
-import { contrast, DEFAULT_LINE, opacity } from './color'
+import { contrast, DEFAULT_LINE, opacity, rgbOf, toRgbString } from './color'
 import { loneLabel, type LoneLabel } from './hoverLabels'
 import type { MeasureText } from './legend'
 import type { PlotSize } from './margins'
@@ -59,6 +59,7 @@ export interface ResolvedAnnotation {
   arrow: { color: string, width: number, size: number, standoff: number } | null
   captureEvents: boolean
   hovertext: string
+  hoverlabel: NonNullable<AnnotationLayout['hoverlabel']> | undefined
 }
 
 export interface AnnotationScene {
@@ -181,6 +182,7 @@ export function resolveAnnotations(annotations: readonly AnnotationLayout[], opt
         : null,
       captureEvents: a.captureevents ?? !!a.hovertext,
       hovertext: a.hovertext ?? '',
+      hoverlabel: a.hoverlabel,
     }]
   })
 }
@@ -300,9 +302,12 @@ export function layoutAnnotations(annotations: readonly ResolvedAnnotation[], op
     const line = a.arrow && arrowLine({ x: px.head, y: py.head }, { x: px.tail, y: py.tail }, corners({ x: px.text, y: py.text }, bg.width, bg.height, a.angle), a.arrow.standoff)
     let hover: LoneLabel | null = null
     if (a.hovertext) {
-      // plotly: common_defaults.ts
-      const fill = hoverlabel?.bgcolor ?? (opacity(a.bg) ? a.bg : DEFAULT_LINE)
-      const stroke = hoverlabel?.bordercolor ?? contrast(fill)
+      // plotly: common_defaults.ts — the annotation's `hoverlabel`, then the layout's; the box's color, opaque
+      const own = a.hoverlabel
+      const fill = own?.bgcolor ?? hoverlabel?.bgcolor ?? (opacity(a.bg) ? toRgbString({ ...rgbOf(a.bg), a: 1 }) : DEFAULT_LINE)
+      const stroke = own?.bordercolor ?? hoverlabel?.bordercolor ?? contrast(fill)
+      const font = { ...hoverlabel?.font }
+      for (const [k, v] of Object.entries(own?.font ?? {})) if (v !== undefined) Object.assign(font, { [k]: v })
       const [left, top] = [x + bg.x, y + bg.y]
       const painted = rotateBox({ left, right: left + bg.width, top, bottom: top + bg.height }, rotate)
       hover = loneLabel({
@@ -312,7 +317,7 @@ export function layoutAnnotations(annotations: readonly ResolvedAnnotation[], op
         text: a.hovertext,
         fill,
         stroke,
-        font: hoverlabel?.font,
+        font,
       }, size.width, measure)
     }
     return [{

@@ -16,7 +16,7 @@ export function TextLines({ lines, x, y }: { lines: string[], x: number, y: numb
 export function TextAt({ t, className }: { t: HoverText, className?: string }) {
   const { x, y, lines, font } = t
   return (
-    <text className={className} x={x} y={y} textAnchor={t.anchor} fontFamily={font.family} fontSize={font.size} fill={font.color} style={{ whiteSpace: 'pre' }}>
+    <text className={className} x={x} y={y} textAnchor={t.anchor} fontFamily={font.family} fontSize={font.size} fill={font.color} style={{ whiteSpace: 'pre', textShadow: font.shadow }}>
       <TextLines lines={lines} x={x} y={y} />
     </text>
   )

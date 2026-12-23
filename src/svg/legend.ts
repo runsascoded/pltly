@@ -18,6 +18,7 @@
  * - The push feeds `margins.ts` (plotly `autoMargin` / `doAutoMargin`); `scene.ts#layoutPasses` runs
  *   `_doPlot`'s draw/push sequence.
  */
+import { textShadow } from './color'
 import { dashStyle } from './dash'
 import type { MarginPush, PlotSize } from './margins'
 import { patternScene, type PatternLayout, type PatternScene } from './pattern'
@@ -68,7 +69,8 @@ export interface LegendTraceInput {
   markerLineColor: string
   markerLineWidth: number
   /** A scatter with labels and nothing else: its first label's position and font (plotly's "Aa" sample). */
-  textSample: { position: string, color: string, family: string } | null
+  /** The first point's `textposition` and `textfont`. */
+  textSample: { position: string, color: string, family: string, shadow?: string } | null
   /** `fillcolor`, for a scatter with a `fill`. */
   fill: string | null
   /** `fill: 'tonextx'` or `'tonexty'` (reverses the legend by default). */
@@ -101,7 +103,7 @@ export interface LegendItemScene {
   marker: { x: number, y: number, r: number, color: string, opacity: number, lineColor: string, lineWidth: number } | null
   bar: { x: number, y: number, width: number, height: number, fill: string, pattern: PatternScene | null, stroke: string | null, strokeWidth: number } | null
   /** plotly's "Aa", for a scatter with labels and nothing else. */
-  sample: { x: number, y: number, anchor: 'start' | 'middle' | 'end', lines: string[], font: { family: string, size: number, color: string } } | null
+  sample: { x: number, y: number, anchor: 'start' | 'middle' | 'end', lines: string[], font: { family: string, size: number, color: string, shadow?: string } } | null
   /** Hover/click target (plotly's `legendtoggle` rect), absolute. */
   hit: { x: number, y: number, width: number, height: number }
 }
@@ -520,9 +522,10 @@ export function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barCol
   }
 }
 
-function textSample({ position, color, family }: NonNullable<LegendTraceInput['textSample']>, x: number, y: number): LegendItemScene['sample'] {
+function textSample({ position, color, family, shadow }: NonNullable<LegendTraceInput['textSample']>, x: number, y: number): LegendItemScene['sample'] {
   const { dx, dy, anchor } = pointTextOffset(position, TEXT_SAMPLE_SIZE, 0, 1)
-  return { x: x + dx, y: y + dy, anchor, lines: ['Aa'], font: { family, size: TEXT_SAMPLE_SIZE, color } }
+  const s = textShadow(shadow, color)
+  return { x: x + dx, y: y + dy, anchor, lines: ['Aa'], font: s ? { family, size: TEXT_SAMPLE_SIZE, color, shadow: s } : { family, size: TEXT_SAMPLE_SIZE, color } }
 }
 
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */

@@ -64,6 +64,8 @@ export interface BarTextC {
   angle: number
   fontSize: number
   color: string
+  /** CSS `text-shadow`, as the browser serializes it. */
+  shadow: string | null
 }
 
 /** A bar's `marker.pattern`: the tile, where one starts, and its marks. */
@@ -109,6 +111,8 @@ export interface PointTextC {
   fontSize: number
   fontFamily: string
   color: string
+  /** CSS `text-shadow`, as the browser serializes it. */
+  shadow: string | null
 }
 
 export interface ScatterC {
@@ -361,8 +365,8 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
   }
 }
 
-export const pointTextC = (t: { x: number, y: number, anchor: string, lines: string[], font: { family: string, size: number, color: string } }): PointTextC =>
-  ({ lines: t.lines, x: t.x, y: t.y, anchor: t.anchor, fontSize: t.font.size, fontFamily: t.font.family.replace(/'/g, '"'), color: normColor(t.font.color) })
+export const pointTextC = (t: { x: number, y: number, anchor: string, lines: string[], font: { family: string, size: number, color: string, shadow?: string } }): PointTextC =>
+  ({ lines: t.lines, x: t.x, y: t.y, anchor: t.anchor, fontSize: t.font.size, fontFamily: t.font.family.replace(/'/g, '"'), color: normColor(t.font.color), shadow: cssShadow(t.font.shadow) })
 
 /** plotly's scatter labels and legend "Aa": a `<text>` (`x` / `y`, and a translate in the legend) in a `<g>` translated by
  *  the label's offset (drawing#textPointPosition). */
@@ -377,6 +381,7 @@ export function pointTextFromPlotly(t: SVGTextElement, [ox, oy]: Pt): PointTextC
     fontSize: px(t.style.fontSize),
     fontFamily: t.style.fontFamily.replace(/'/g, '"'),
     color: normColor(t.style.fill),
+    shadow: t.style.textShadow || null,
   }
 }
 
@@ -473,7 +478,16 @@ function barTextC(t: BarText): BarTextC {
     angle: t.angle,
     fontSize: t.font.size,
     color: normColor(t.font.color),
+    shadow: cssShadow(t.font.shadow),
   }
+}
+
+/** A `text-shadow` as the browser serializes it (plotly's are read back from the DOM). */
+function cssShadow(s: string | undefined): string | null {
+  if (!s) return null
+  const el = document.createElement('span')
+  el.style.textShadow = s
+  return el.style.textShadow || null
 }
 
 /** `(x, y)` after SVG `rotate(angle, cx, cy)`. */
@@ -714,6 +728,7 @@ export function fromPlotly(gd: any): Comparable {
           angle: rot ? parseFloat(rot[1]) : 0,
           fontSize: px(t.style.fontSize),
           color: fillOf(t),
+          shadow: t.style.textShadow || null,
         }
       })
     return { opacity: opacityOf(tr), texts, rects, lineWidth, lineColor: lineWidth > 0 ? normColor(first.style.stroke) : null }

@@ -33,6 +33,8 @@ export type AxisType = 'linear' | 'date' | 'category'
 export type TickMode = 'auto' | 'linear' | 'array'
 /** plotly `exponentformat` subset (`'power'` emits `<sup>` markup; not supported here). */
 export type ExponentFormat = 'B' | 'SI' | 'e' | 'E' | 'none'
+/** Which tick labels get `tickprefix` / `ticksuffix` (hover labels get them unless `'none'`). */
+export type ShowAffix = 'all' | 'first' | 'last' | 'none'
 /** Linear axes: numbers. Date axes: ms since epoch (timezone-naive) or a plotly date string. */
 export type AxisValue = number | string
 
@@ -66,6 +68,12 @@ export interface TickAxisConfig {
   separatethousands?: boolean
   /** Default 3. */
   minexponent?: number
+  /** Text before / after each label, except `ticktext` (plotly `tickprefix` / `ticksuffix`). */
+  tickprefix?: string
+  ticksuffix?: string
+  /** Default: the other one's value if it's set, else `'all'` (plotly `show_dflt`). */
+  showtickprefix?: ShowAffix
+  showticksuffix?: ShowAffix
   /**
    * Forced minimum auto `dtick` + its `tick0` (plotly `ax._minDtick` / `ax._forceTick0`, set by
    * grouped/stacked bars on their position axis so ticks don't fall between bars).
@@ -132,6 +140,10 @@ export interface TickState {
   ticktext?: string[]
   /** Category axes: category names by index. */
   categories?: string[]
+  tickprefix?: string
+  ticksuffix?: string
+  showtickprefix?: ShowAffix
+  showticksuffix?: ShowAffix
 }
 type Resolved = TickState
 
@@ -621,6 +633,18 @@ function formatCategory(x: number, ax: Resolved): string {
   return c === undefined ? '' : String(c)
 }
 
+/**
+ * `tickprefix` / `ticksuffix` around a label (plotly axes.ts#tickText): on hover unless `'none'`; on ticks for
+ * `'all'`, or the first / last tick. Never on `ticktext`, nor on array-mode ticks (plotly passes `noSuffixPrefix`).
+ */
+function withAffixes(text: string, ax: Resolved, at: 'hover' | { first: boolean, last: boolean }): string {
+  const hidden = (show: ShowAffix | undefined) =>
+    at === 'hover' ? show === 'none' : show !== 'all' && !(show === 'first' && at.first) && !(show === 'last' && at.last)
+  if (ax.tickprefix && !hidden(ax.showtickprefix)) text = ax.tickprefix + text
+  if (ax.ticksuffix && !hidden(ax.showticksuffix)) text += ax.ticksuffix
+  return text
+}
+
 function tickLabel(x: number, ax: Resolved, extraPrecision: boolean, state: { prevHead: string }): string {
   if (ax.type === 'category') return formatCategory(x, ax)
   if (ax.type === 'date') return formatDateTick(x, ax, extraPrecision, state)
@@ -639,9 +663,10 @@ export function hoverLabelText(ax: TickState, v: number, hoverformat?: string): 
     const i = ax.ticktext.findIndex((_, k) => abs(v - ax.tickvals![k]) < minDiff)
     if (i >= 0) return String(ax.ticktext[i])
   }
-  if (ax.type === 'category') return formatCategory(v, ax)
-  if (ax.type === 'date') return formatDateTick(v, ax, true, null, hoverformat)
-  return numFormat(v, ax, true, true, hoverformat)
+  const text = ax.type === 'category'
+    ? formatCategory(v, ax)
+    : ax.type === 'date' ? formatDateTick(v, ax, true, null, hoverformat) : numFormat(v, ax, true, true, hoverformat)
+  return withAffixes(text, ax, 'hover')
 }
 
 // ---------------------------------------------------------------------------
@@ -739,6 +764,11 @@ export function computeTicksWithState(cfg: TickAxisConfig): { ticks: Ticks, stat
     tickvals: tickmode === 'array' ? (cfg.tickvals ?? []).map(v => toLinear(v, type, cfg.categories)) : undefined,
     ticktext: tickmode === 'array' ? cfg.ticktext : undefined,
     categories: type === 'category' ? (cfg.categories ?? []) : undefined,
+    tickprefix: cfg.tickprefix,
+    ticksuffix: cfg.ticksuffix,
+    // plotly: show_dflt.ts — one unset `show*` defaults to the other's value
+    showtickprefix: cfg.showtickprefix ?? cfg.showticksuffix ?? 'all',
+    showticksuffix: cfg.showticksuffix ?? cfg.showtickprefix ?? 'all',
   }
   const state = { prevHead: '' }
 
@@ -779,6 +809,6 @@ export function computeTicksWithState(cfg: TickAxisConfig): { ticks: Ticks, stat
       values.push(x)
     }
   }
-  const labels = values.map(v => tickLabel(v, ax, false, state))
+  const labels = values.map((v, i) => withAffixes(tickLabel(v, ax, false, state), ax, { first: i === 0, last: i === values.length - 1 }))
   return { ticks: { values, labels, range, dtick }, state: ax }
 }

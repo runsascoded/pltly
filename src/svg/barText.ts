@@ -10,7 +10,7 @@
  * Not covered (callers reject these attributes): `marker.cornerradius`, `insidetextfont` /
  * `outsidetextfont`, per-bar `textposition` / `texttemplate`, log axes.
  */
-import { contrast } from './color'
+import { contrast, textShadow } from './color'
 import type { MeasureText } from './legend'
 import type { BarTrace, Datum, UniformText } from './schema'
 import { templateString, textBox } from './text'
@@ -20,7 +20,13 @@ const { PI, abs, cos, max, min, sin } = Math
 /** plotly: traces/bar/constants.ts */
 const TEXTPAD = 3
 
-export interface BarTextFont { family: string, size: number, color: string }
+export interface BarTextFont {
+  family: string
+  size: number
+  color: string
+  /** CSS `text-shadow` (`textfont.shadow`). */
+  shadow?: string
+}
 
 /** A bar's label: drawn at `(0, 0)`, `text-anchor: middle`, under
  *  `translate(x, y) scale(scale) rotate(angle, cx, cy)`. */
@@ -144,6 +150,11 @@ function placeOutside({ x0, x1, y0, y1 }: BarBox, w: number, h: number, isHorizo
 export const hasBarText = (t: BarTrace) => t.textposition !== 'none' && (!!t.texttemplate || (t.text !== undefined && t.text !== ''))
 
 /** `minSize`: at least this font size (`uniformtext.minsize`), before shrinking to fit. */
+const textFont = (family: string, size: number, color: string, shadow: string | undefined): BarTextFont => {
+  const s = textShadow(shadow, color)
+  return s ? { family, size, color, shadow: s } : { family, size, color }
+}
+
 export function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont, measure: MeasureText, minSize = 0): BarText | null {
   const { i, box, isHorizontal, isBlank, outmost, barColor } = args
   const wanted = t.textposition ?? 'auto'
@@ -175,7 +186,7 @@ export function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont,
     i,
     position,
     lines,
-    font: { family, size, color: at(t.textfont?.color, i) ?? (position === 'inside' ? contrast(barColor) : layoutFont.color) },
+    font: textFont(family, size, at(t.textfont?.color, i) ?? (position === 'inside' ? contrast(barColor) : layoutFont.color), at(t.textfont?.shadow, i)),
     x: targetX + scale * dx,
     y: targetY + scale * (dy - cy),
     scale,

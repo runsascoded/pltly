@@ -46,7 +46,13 @@ const ITEM_WIDTH = 30
 const UNIFIED_BORDER = 1
 const UNIFIED_GROUP_GAP = 7
 
-export interface HoverFont { family: string, size: number, color: string }
+export interface HoverFont {
+  family: string
+  size: number
+  color: string
+  /** CSS `text-shadow` (scatter labels' `textfont.shadow`). */
+  shadow?: string
+}
 
 export interface HoverText {
   /** `<text>` x/y (first line's baseline), relative to the containing group. */

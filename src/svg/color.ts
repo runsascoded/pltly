@@ -115,6 +115,15 @@ export function rgbOf(c: string): Rgba {
   return parseColor(c) ?? { r: 0, g: 0, b: 0, a: 1 }
 }
 
+/** A `textfont.shadow` as CSS `text-shadow` (plotly drawing#font): `'auto'` is a 1px outline in the text color's
+ *  `contrast` (svg_text_utils#makeTextShadow), `'none'` / unset none, else the CSS as given. */
+export function textShadow(shadow: string | undefined, color: string): string | undefined {
+  if (!shadow || shadow === 'none') return undefined
+  if (shadow !== 'auto') return shadow
+  const c = contrast(color)
+  return `1px 1px 1px ${c}, -1px -1px 1px ${c}, 1px -1px 1px ${c}, -1px 1px 1px ${c}`
+}
+
 /** plotly: color/index.ts#contrast (no lighten/darken amounts): white on dark (tinycolor `isDark`:
  *  perceived brightness < 128), `#444` on light. */
 export function contrast(c: string): string {
