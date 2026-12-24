@@ -4,8 +4,8 @@
 import { useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { autoMobileConfig } from 'pltly/mobile'
-import { legendBelow, repelLabels, seriesTraces, themedLayout, yearTicks } from 'pltly/plotly'
-import { HoverBox, SeriesIcon, SvgBackend, useCustomHover, usePlotAreaWidth, useTheme, useTraceHighlight } from 'pltly/react/svg'
+import { legendBelow, noteHoverTrace, repelLabels, seriesTraces, themedLayout, withNotes, yearTicks } from 'pltly/plotly'
+import { HoverBox, PlotNotes, SeriesIcon, SvgBackend, useCustomHover, useNotes, usePlotAreaWidth, useTheme, useTraceHighlight } from 'pltly/react/svg'
 import { layoutScene, type Layout, type Trace } from 'pltly/svg'
 import { sceneToSvg } from 'pltly/svg/static'
 
@@ -27,6 +27,8 @@ const notTraces: number = series.traces
 const labels = repelLabels([{ x: 2021, y: 2, markerSize: 6, text: 'a' }], { plotWidth: 300, plotHeight: 200, xRange: [2020, 2022], yRange: [0, 3], margin: { t: 10, r: 10, b: 30, l: 40 } })
 // @ts-expect-error `repelLabels`' annotations are typed, not `any`.
 const notAnnotations: string = labels.annotations
+const notes = [{ id: 'gap', title: 'Data gap', severity: 'warning' as const, x0: 2020, x1: 2021 }]
+const noteTrace = noteHoverTrace(notes, years)
 
 function App() {
   const { theme } = useTheme()
@@ -35,9 +37,12 @@ function App() {
   const highlight = useTraceHighlight(['a'])
   const hover = useCustomHover({ data })
   const { legend, marginB } = legendBelow({ names: ['a'], plotWidth, plotHeight: 200 })
+  const noteState = useNotes(notes)
   return (
     <div ref={ref}>
       <SvgBackend data={data} layout={{ height: 200, font: { color: theme.font } }} onTraceReorder={order => console.log(order)} />
+      <SvgBackend data={noteTrace ? [...data, noteTrace] : data} layout={withNotes({ height: 200 }, notes, { period: 'year' })} {...noteState.handlers} />
+      <PlotNotes state={noteState} />
       <SvgBackend
         data={highlight.fadeTraces(series.traces)}
         layout={{

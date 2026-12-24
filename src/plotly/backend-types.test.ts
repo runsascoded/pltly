@@ -13,6 +13,7 @@ import { alignDualAxes } from './dual-axis'
 import { createLayout } from './layout'
 import { fittedXTicks, hourTicks, monthTicks, yearTicks } from './fit-ticks'
 import { legendBelow } from './legend-below'
+import { noteHoverTrace, noteLayers } from './notes'
 import { repelLabels, repelToAnnotations } from './repel'
 import { narrowYearTicks, responsiveMargins } from './responsive'
 import { seriesTraces } from './series-traces'
@@ -84,6 +85,22 @@ describe('helper outputs fit both backends', () => {
     both<PL['annotations'], Layout['annotations']>(repelToAnnotations(points, {}, repelOpts))
     const connected = repelLabels(points, { ...repelOpts, connectors: { color: '#888', width: 1 } }).annotations
     expect(unsupported([], { annotations: [...annotations, ...connected] })).toEqual([])
+  })
+
+  it('notes', () => {
+    const notes = [
+      { id: 'w', title: 'W', severity: 'warning' as const, x0: '2013-02', x1: '2014-06' },
+      { id: 'p', title: 'P', x: '2015-03-16', marker: { xshift: 4 } },
+    ]
+    for (const marker of ['glyph', 'number'] as const) {
+      const { shapes, annotations } = noteLayers(notes, { period: 'month', marker })
+      both<PL['shapes'], Layout['shapes']>(shapes)
+      both<PL['annotations'], Layout['annotations']>(annotations)
+      expect(unsupported([], { shapes, annotations })).toEqual([])
+    }
+    const trace = noteHoverTrace(notes, ['2013-01', '2013-02'])!
+    both<Data[], Trace[]>([trace])
+    expect(unsupported([trace], { hovermode: 'x unified' })).toEqual([])
   })
 
   it('traces', () => {

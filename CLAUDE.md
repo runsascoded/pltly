@@ -22,9 +22,10 @@ src/
 │   ├── fmt.ts           # fmtNum, fmtPct (short labels)
 │   ├── interest.ts      # interestOrder / interestPriority: which points most deserve a label (last, max, min, first, peaks)
 │   ├── theme.ts         # PlotTheme, DARK_THEME, LIGHT_THEME (no plotly types; `plotly/theme.ts` re-exports)
-│   ├── dates.ts         # Date axis values → wall-clock ms, as plotly reads them (both backends, and fitted ticks)
+│   ├── dates.ts         # Date axis values → wall-clock ms, as plotly reads them (both backends, and fitted ticks), and back (ms2DateTime)
 │   ├── defined.ts       # defined: an object without its `undefined` values, for `{ ...dflt, ...defined(own) }` (plotly reads `undefined` as unset)
 │   ├── errors.ts        # errorReporter: `onError` once per failure, until the plot draws (both backends)
+│   ├── notes.ts         # PlotNote (a shaded x-range or a point, with text): which notes cover an x, their dates, severity colors
 │   └── index.ts
 ├── react/             # React hooks and components
 │   ├── Plot.tsx         # Composed <Plot> with all features wired together; `backend` takes another renderer
@@ -48,6 +49,8 @@ src/
 │   ├── SeriesIcon.tsx       # SeriesIcon, LabelIcon
 │   ├── useUnifiedHoverY.ts  # Plotly side of `unifiedHoverY` (fixed unified hover box)
 │   ├── useRepelLabels.ts
+│   ├── useNotes.ts          # Which plot notes are open: hovered (marker, covered point, row) or pinned; handlers for either backend's <Plot>
+│   ├── PlotNotes.tsx        # <PlotNotes>: the open notes' text below the plot
 │   └── index.ts
 ├── plotly/            # Plotly layout/trace helpers
 │   ├── traces.ts        # Build Plotly traces (line + stddev bands)
@@ -63,6 +66,7 @@ src/
 │   ├── series-traces.ts # seriesTraces: stack / group / lines, counts / %, value labels
 │   ├── label-fit.ts     # Where value labels fit: across / along a bar, or above those that stand clear
 │   ├── legend-below.ts  # legendBelow: fixed distance under the axis, and its margin
+│   ├── notes.ts         # noteLayers / withNotes: plot notes' bands, lines and markers (by year / month / day); noteHoverTrace: their line in the unified hover box
 │   ├── colorscale.ts    # Built-in colorscales + sampling utilities
 │   └── index.ts
 ├── mobile/            # Mobile-specific fixes
