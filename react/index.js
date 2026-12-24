@@ -28,4 +28,6 @@ export * from './LegendRow.js';
 export * from './PlotlyProvider.js';
 export * from './usePlotAreaWidth.js';
 export * from './SeriesIcon.js';
+export * from './useNotes.js';
+export * from './PlotNotes.js';
 export * from './Plot.js';

@@ -5,6 +5,8 @@
  */
 import type { AxisId, Layout } from './schema.js';
 import type { AxisType } from './ticks.js';
+import { ms2DateTime } from '../core/dates.js';
+export { ms2DateTime };
 /** plotly's `config.doubleClick`, on the plot area: `'reset'` goes back to the layout's ranges (autoranging axes it
  *  gives none), `'autosize'` autoranges, and `'reset+autosize'` (the default) resets after a pan or zoom and
  *  autoranges otherwise. `false` keeps the ranges (`onRelayout` still gets `{}`, as plotly's `plotly_relayout`). */
@@ -31,9 +33,6 @@ export declare function dragAxes(layout: Layout): AxisId[];
 /** `range` after a drag of `px` along an axis `length` px long: the data moves with the pointer, so dragging right
  *  (x) shows lower values, and dragging down (y) higher ones. */
 export declare function panRange(range: readonly [number, number], id: AxisId, px: number, length: number): [number, number];
-/** plotly's `Lib.ms2DateTime(ms)` (full precision, Gregorian): `'YYYY-MM-DD'`, then ` HH:MM`, `:SS` and up to 4
- *  fraction digits (tenths of ms), each only when it or a later part isn't zero. */
-export declare function ms2DateTime(ms: number): string;
 /** plotly's `plotly_relayout` update for panned `ranges`: `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }` per axis. */
 export declare function relayoutUpdate(ranges: Partial<Record<AxisId, readonly [number, number]>>, types: Record<AxisId, AxisType>): Record<string, number | string>;
 /** plotly `cartesian/constants`: a zoom box narrower than `MINDRAG` px in a direction doesn't zoom it; past `MINZOOM`

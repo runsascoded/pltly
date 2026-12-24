@@ -26,4 +26,6 @@ export * from './LegendItem.js';
 export * from './LegendRow.js';
 export * from './usePlotAreaWidth.js';
 export * from './SeriesIcon.js';
+export * from './useNotes.js';
+export * from './PlotNotes.js';
 export { mergePlotLayouts } from './mergePlotLayouts.js';

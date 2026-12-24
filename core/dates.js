@@ -47,3 +47,29 @@ export function dateInputToMs(v) {
 export function msToDateString(ms) {
     return new Date(ms).toISOString().slice(0, 23).replace('T', ' ');
 }
+const pad = (n, w) => String(n).padStart(w, '0');
+/** plotly's `Lib.ms2DateTime(ms)` (full precision, Gregorian): `'YYYY-MM-DD'`, then ` HH:MM`, `:SS` and up to 4
+ *  fraction digits (tenths of ms), each only when it or a later part isn't zero. */
+export function ms2DateTime(ms) {
+    const tenths = Math.floor((((ms + 0.05) % 1) + 1) % 1 * 10);
+    const d = new Date(Math.round(ms - tenths / 10));
+    const y = d.getUTCFullYear();
+    let s = `${y < 0 ? '-' : ''}${pad(Math.abs(y), 4)}-${pad(d.getUTCMonth() + 1, 2)}-${pad(d.getUTCDate(), 2)}`;
+    const [h, m, sec] = [d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()];
+    let msec10 = d.getUTCMilliseconds() * 10 + tenths;
+    if (h || m || sec || msec10) {
+        s += ` ${pad(h, 2)}:${pad(m, 2)}`;
+        if (sec || msec10) {
+            s += `:${pad(sec, 2)}`;
+            if (msec10) {
+                let digits = 4;
+                while (msec10 % 10 === 0) {
+                    digits -= 1;
+                    msec10 /= 10;
+                }
+                s += `.${pad(msec10, digits)}`;
+            }
+        }
+    }
+    return s;
+}

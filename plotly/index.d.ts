@@ -15,3 +15,4 @@ export * from './dual-axis.js';
 export * from './fit-ticks.js';
 export * from './legend-below.js';
 export * from './series-traces.js';
+export * from './notes.js';

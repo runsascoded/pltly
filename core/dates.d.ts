@@ -14,3 +14,6 @@ export declare function dateToMs(s: string): number;
 export declare function dateInputToMs(v: number | string | Date): number;
 /** Wall-clock ms → a date string axes read back as the same ms: `2024-01-01 03:30:08.400`. */
 export declare function msToDateString(ms: number): string;
+/** plotly's `Lib.ms2DateTime(ms)` (full precision, Gregorian): `'YYYY-MM-DD'`, then ` HH:MM`, `:SS` and up to 4
+ *  fraction digits (tenths of ms), each only when it or a later part isn't zero. */
+export declare function ms2DateTime(ms: number): string;
