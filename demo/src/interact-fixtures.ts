@@ -22,6 +22,8 @@ export interface InteractFixture {
   legendItem?: LegendItemRenderer
   /** The props after the panel's "next" button is pressed `n` times (an app changing them after mount). */
   next?: (props: InteractFixture['props'], n: number) => InteractFixture['props']
+  /** Each render passes `data` as a new array, as an app writing it inline does. */
+  inlineData?: true
 }
 
 /** plotly's legend treats a second click within `doubleClickDelay` (default 300ms) as a double-click;
@@ -298,7 +300,25 @@ const FIXTURE_LIST: InteractFixture[] = [
     props: hhvsProps(view),
     width: HHVS_WIDTH,
   })),
+  onError(),
 ]
+
+/** `onError`: props the SVG backend can't draw, then can, in turn (plotly draws all four). */
+function onError(): InteractFixture {
+  const line = { type: 'scatter' as const, mode: 'lines+markers' as const, name: 'A', x: [1, 2, 3], y: [2, 1, 3] }
+  const props: InteractFixture['props'] = { data: [{ ...line, error_y: { type: 'data' as const, array: [0.5, 0.5, 0.5] } }], layout: baseLayout }
+  const fixed = { ...props, data: [line] }
+  const steps = [props, fixed, { ...fixed, onDoubleClick: () => {} }, fixed]
+  return {
+    id: 'on-error',
+    title: "`onError`: what the SVG backend can't draw (SVG only)",
+    note: "`error_y` (which `<SvgPlot>` rejects), then drawable data, then an unsupported prop (which `<SvgBackend>` rejects), then drawable again, in turn (\"next\"). Each failure goes to `onError`, once, and an empty box stands in for the plot; the app re-renders on each (its log), with `data` written inline",
+    svgOnly: true,
+    inlineData: true,
+    props,
+    next: (_, n) => steps[n % steps.length],
+  }
+}
 
 /** crashes' Car Crash Deaths on a phone: 26 stacked bars, inside labels, a total above each (an annotation). */
 function crowdedBars(): InteractFixture {

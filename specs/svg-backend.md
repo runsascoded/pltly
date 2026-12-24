@@ -843,6 +843,17 @@ hbt's HistoryChart: people entering the Hub by mode, as stacked areas (`stackgro
 - **Stacked panels** (hbt's CrowdingChart: 2020's outliers in a band above a break). A `yaxis2` without `overlaying` is a panel of its own over its `domain`, sharing `x`, with its own background, clip, gridlines and zeroline; `x`'s gridlines and zeroline are drawn in each panel, and a y axis's `side` defaults to `'left'`, as plotly's. `Scene.subplots` lists the panels (`xy`, `xy2`) and the axes on each; `Scene.plot` is the main one. Shapes and images clip to their panel. Hover follows plotly's `hoversubplots`: `'overlaying'` (the default) searches the panel under the pointer, `'single'` only its main axis, and `'axis'` (in `x` modes) every panel along `x`, the hovered panel's points first and only they get spikes; each label sits at its own panel, and `'across'` spikes span every panel. Nothing hovers in the gap between panels. Scene-parity configs "yaxis2: stacked, a band above (hbt Crowding)" and "yaxis2: stacked below, with lines, ticks and shapes", and hover fixtures `stacked-x-unified-axis`, `stacked-x-unified`, `stacked-x-spikes` and `stacked-closest` match the fork exactly (stock: only the unified box's background). Pan and zoom work per panel, as plotly's per-subplot drag covers do: a drag in a panel pans or box-zooms `x` and that panel's y axes, by that panel's size, and a double-click resets just those, leaving the other panels' zooms. Interaction-parity fixtures `zoom-stacked` and `pan-stacked` give the same `onRelayout` updates on both backends, on stock and the fork.
 - **An invalid `range` autoranges** (hbt's CrowdingChart, when no series matches its filters: an empty `Math.min` / `max` gives `[Infinity, -Infinity]`, or `[0, -Infinity]` from 0). As plotly's `getAutorangeDflt`, a `range` that isn't two finite values (or `[null, null]`) defaults `autorange` to `true`; strict mode threw on it. With an explicit `autorange: false`, plotly's `cleanRange` fallbacks (the other end ×10 / ×0.1, or the default range) aren't modeled, so that still throws, as does a single `null` (plotly's partial autorange). Scene-parity configs "invalid range […] autoranges" match stock and the fork.
 
+## `onError`: a chart that can't draw
+
+A render error unmounts the whole React root, so one chart the SVG backend couldn't draw (strict mode's `UnsupportedFeatureError`, or a layout bug) blanked crashes' page. `onError`, on `<SvgPlot>` and in `<Plot>`'s props (both backends), reports it instead ([`PlotErrorBoundary.tsx`]):
+
+- **SVG**: an error boundary around the plot hands the error to `onError`, and an empty box the plot's size (`data-pltly-error="<name>: <message>"`) stands in, so the page doesn't reflow. The plot draws again when `data`, `layout`, `config` or `strict` changes (`<SvgPlot>`'s: `data`, `layout`, `width`, `height`, `strict`, `measureText`, `legendItem`). Under `<SvgBackend>`, `<SvgPlot>`'s boundary catches the plot's failures (so the app's `legendRow` stays), and `<SvgBackend>`'s own its unsupported props (`SVG_UNSUPPORTED_PROPS`).
+- **Without `onError`**, errors throw as before: a chart that quietly draws nothing would hide the gaps strict mode is there to surface, and an app can still catch them in its own error boundary.
+- **Plotly backend**: loading plotly.js, or `Plotly.react`, rejecting goes to `onError` (as react-plotly.js's `onError`); without it, the rejection goes unhandled, as before. plotly draws what it can, so there's no box.
+- **Once per failure**: a failure like the last one reported (same name and message) isn't reported again until the plot draws ([`errors.ts`]'s `errorReporter`). An `onError` that sets the app's state re-renders it, which, with `data` or `layout` written inline, retries the plot; without this, it reported and re-rendered without end. "Draws" means a laid-out scene, not a successful render: a plot remounted after an error renders once before it has a size, and fails only after.
+- **In dev**, React still logs a render error its boundary caught, and reports it to `window`.
+- **Tests**: [`svg-on-error.spec.ts`], on `svg-interact.html`'s `on-error` fixture: `error_y` (`<SvgPlot>`'s boundary), drawable data, an unsupported prop (`<SvgBackend>`'s), drawable data and `error_y` again, with the app re-rendering on each report and passing `data` inline (plotly draws all four); `errors.test.ts`.
+
 [`stack.ts`]: ../src/svg/stack.ts
 [`interest.ts`]: ../src/core/interest.ts
 [`svg-touch-scroll.spec.ts`]: ../e2e/svg-touch-scroll.spec.ts
@@ -869,3 +880,6 @@ hbt's HistoryChart: people entering the Hub by mode, as stacked areas (`stackgro
 [`text.ts`]: ../src/svg/text.ts
 [`margins.ts`]: ../src/svg/margins.ts
 [`hhvs-fixtures.ts`]: ../demo/src/hhvs-fixtures.ts
+[`PlotErrorBoundary.tsx`]: ../src/svg/PlotErrorBoundary.tsx
+[`errors.ts`]: ../src/core/errors.ts
+[`svg-on-error.spec.ts`]: ../e2e/svg-on-error.spec.ts

@@ -23,6 +23,8 @@ declare global {
     annotationLogs: Record<string, string[]>
     /** `onRelayout` updates per `<id>:<backend>`. */
     relayoutLogs: Record<string, Record<string, unknown>[]>
+    /** `onError` calls per `<id>:<backend>`, as `'<name>: <message>'`. */
+    errorLogs: Record<string, string[]>
     interactState: (id: string, backend: Backend) => InteractState
     /** JSON of a fixture's `data` prop, including `_`-prefixed keys (to catch in-place mutation). */
     interactDataJson: (id: string) => string
@@ -34,6 +36,7 @@ declare global {
 window.interactLogs = {}
 window.annotationLogs = {}
 window.relayoutLogs = {}
+window.errorLogs = {}
 window.exportPlot = async (id, opts, layout) => {
   const figure = figureOf(document.querySelector(`[data-plot="${id}"][data-backend="svg"]`))
   if (!figure) throw new Error(`no SVG plot ${id}`)
@@ -187,13 +190,19 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     ;(window.relayoutLogs[key] ??= []).push(update as Record<string, unknown>)
     setRelayoutLog(l => [...l, JSON.stringify(update)])
   }, [fx, key])
+  const [errorLog, setErrorLog] = useState<string[]>([])
+  const onError = useCallback((e: Error) => {
+    const entry = `${e.name}: ${e.message}`
+    ;(window.errorLogs[key] ??= []).push(entry)
+    setErrorLog(l => [...l, entry])
+  }, [key])
   const names = useMemo(() => props.data.map(t => (t as { name?: string }).name ?? ''), [props.data])
   const highlight = useTraceHighlight(names)
   return (
     <div className="panel">
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
-        <Plot {...props} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} />
+        <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onError={onError} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} />
       </div>
       {fx.customLegend && (
         <div className="custom-legend">
@@ -203,6 +212,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       {fx.next && <button className="next" onClick={() => setN(n => n + 1)}>next ({n})</button>}
       {onRelayout && <div className="log">onRelayout: {relayoutLog.join(' → ')}</div>}
       {annotationHandlers && <div className="log">annotations: {annotationLog.join(' → ')}</div>}
+      {errorLog.length > 0 && <div className="log">onError: {errorLog.join(' → ')}</div>}
       <div className="log">onActiveTraceChange: {log.map(v => v ?? 'null').join(' → ')}</div>
     </div>
   )

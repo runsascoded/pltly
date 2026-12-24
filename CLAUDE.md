@@ -24,6 +24,7 @@ src/
 │   ├── theme.ts         # PlotTheme, DARK_THEME, LIGHT_THEME (no plotly types; `plotly/theme.ts` re-exports)
 │   ├── dates.ts         # Date axis values → wall-clock ms, as plotly reads them (both backends, and fitted ticks)
 │   ├── defined.ts       # defined: an object without its `undefined` values, for `{ ...dflt, ...defined(own) }` (plotly reads `undefined` as unset)
+│   ├── errors.ts        # errorReporter: `onError` once per failure, until the plot draws (both backends)
 │   └── index.ts
 ├── react/             # React hooks and components
 │   ├── Plot.tsx         # Composed <Plot> with all features wired together; `backend` takes another renderer
@@ -108,6 +109,7 @@ src/
 │   ├── pan.ts           # `dragmode` `'pan'` / `'zoom'`: which axes move, pan and zoom-box math, plotly's `onRelayout` update
 │   ├── usePan.ts        # The drag: pan previews, the zoom box, keeps the ranges, double-click reset
 │   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG, legend + hover interactions
+│   ├── PlotErrorBoundary.tsx  # `onError`: catches a plot's errors, and an empty box its size stands in
 │   └── index.ts
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)

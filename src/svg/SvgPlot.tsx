@@ -32,6 +32,8 @@ import { zoomCorners, zoomboxPath, type DoubleClick } from './pan'
 import { usePan, type RelayoutUpdate, type ZoomDrag } from './usePan'
 import { BACKGROUND, DEFAULT_LINE, luminance } from './color'
 import { recordFigure, SVG_PLOT_CLASS } from './figure'
+import { ErrorFrame, PlotErrorBoundary } from './PlotErrorBoundary'
+import { errorReporter } from '../core/errors'
 import type { BarText } from './barText'
 import type { PatternScene } from './pattern'
 
@@ -116,6 +118,12 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   /** Touch drags pan / zoom (per `dragmode`), as the mouse's do, and so don't scroll the page. Default `false`: a
    *  swipe over the plot always scrolls the page (plotly's touch drags pan / zoom wherever `dragmode` allows). */
   touchDrag?: boolean
+  /** The plot failed to draw (e.g. `strict`'s `UnsupportedFeatureError`): called with the error, in place of throwing
+   *  it, and an empty box the plot's size (`data-pltly-error`) stands in until `data`, `layout`, `width`, `height`,
+   *  `strict`, `measureText` or `legendItem` changes, when it draws again. A failure like the last one isn't
+   *  reported again until the plot draws. Without it, the error throws, as any component's (to the app's error
+   *  boundary, or React unmounts the page). */
+  onError?: (error: Error) => void
 }
 
 function useContainerSize(enabled: boolean) {
@@ -154,7 +162,26 @@ function pinRanges(layout: Layout, scene: Scene): Layout {
   }
 }
 
-export function SvgPlot({
+export function SvgPlot(props: SvgPlotProps) {
+  const { onError, onScene, data, layout = EMPTY_LAYOUT, width, height, strict, measureText, legendItem, className, style } = props
+  const [errors] = useState(errorReporter)
+  const drew = useCallback((scene: Scene) => { errors.clear(); onScene?.(scene) }, [errors, onScene])
+  if (!onError) return <SvgPlotView {...props} />
+  return (
+    <PlotErrorBoundary
+      onError={onError}
+      reporter={errors}
+      resetKeys={[data, layout, width, height, strict, measureText, legendItem]}
+      fallback={error => (
+        <ErrorFrame error={error} className={className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS} width={width ?? layout.width} height={height ?? layout.height} style={style} />
+      )}
+    >
+      <SvgPlotView {...props} onScene={drew} />
+    </PlotErrorBoundary>
+  )
+}
+
+function SvgPlotView({
   data,
   layout = EMPTY_LAYOUT,
   width,

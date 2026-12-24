@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useRef, useCallback } from 'react'
+import React, { useMemo, useEffect, useRef, useCallback, useState } from 'react'
 import type { ComponentType, CSSProperties } from 'react'
 import type { Data, Layout, Config, PlotRelayoutEvent } from 'plotly.js'
 import { useContainerWidth } from './useContainerWidth'
@@ -11,6 +11,7 @@ import { useLegendHover } from './useLegendHover'
 import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import { mergePlotLayouts } from './mergePlotLayouts'
+import { errorReporter } from '../core/errors'
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss'
 import { useUnifiedHoverY } from './useUnifiedHoverY'
 import { usePlotlyBrush } from './usePlotlyBrush'
@@ -204,9 +205,13 @@ export function PlotlyPlot({
   onUnhoverAnnotation,
   activeStyle,
   inactiveStyle,
+  onError,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
+  const onErrorRef = useRef(onError)
+  onErrorRef.current = onError
+  const [errors] = useState(errorReporter)
   const fittedTicks = useFittedTicks(fitTicks, data as FitTicksTrace[], userLayout as FittedTicksLayout | undefined, ref)
   const applyTicks = fittedTicks.apply
   const initializedRef = useRef(false)
@@ -807,7 +812,7 @@ export function PlotlyPlot({
       // re-fading via `afterRender`'s restyle.
       applyFadeSoloRef.current(plotData)
       remeasure()
-      P.react(plotDivRef.current, plotData, mergedLayout, mergedConfig).then(() => {
+      return P.react(plotDivRef.current, plotData, mergedLayout, mergedConfig).then(() => {
         if (!initializedRef.current) {
           initializedRef.current = true
           bindEvents(plotDivRef.current!)
@@ -815,14 +820,18 @@ export function PlotlyPlot({
         } else {
           afterRender(false)
         }
+        errors.clear()
       })
+    }).catch((e: unknown) => {
+      if (!onErrorRef.current) throw e
+      errors.report(e, onErrorRef.current)
     })
 
     // Reset initialized flag on cleanup so bindEvents runs again after
     // StrictMode remount or dep change (Plotly.purge in the unmount effect
     // removes all event bindings, so they must be re-bound).
     return () => { initializedRef.current = false }
-  }, [plotData, mergedLayout, mergedConfig, width, resizes, remeasure, afterRender, bindEvents, loadPlotly])
+  }, [plotData, mergedLayout, mergedConfig, width, resizes, remeasure, afterRender, bindEvents, loadPlotly, errors])
 
   // (Removed: the prior `useEffect` that dispatched `Plotly.update` for
   // linked traces on `activeTrace` change. `linkedData` now depends on

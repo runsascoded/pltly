@@ -9,7 +9,7 @@
  * Its props (`SvgBackendProps`) are typed by the SVG schema, not plotly.js, so an app rendering it directly
  * needn't install plotly.js; through `<Plot>`, it gets `<Plot>`'s and checks them at render.
  */
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { PlotProps } from './Plot'
 import type { PlotBaseProps } from './plot-props'
@@ -24,6 +24,8 @@ import { themedLayout } from '../plotly/theme'
 import { autoMobileLayout } from '../mobile/touch'
 import type { DoubleClick } from '../svg/pan'
 import { SvgPlot, type SvgPlotProps } from '../svg/SvgPlot'
+import { ErrorFrame, PlotErrorBoundary } from '../svg/PlotErrorBoundary'
+import { errorReporter } from '../core/errors'
 import { UnsupportedFeatureError, type Layout as SvgLayout, type Trace as SvgTrace } from '../svg/schema'
 
 /** Same as the plotly backend's container. */
@@ -116,6 +118,23 @@ export function checkSvgProps(props: SvgCheckedProps, provider: { legendLetterSp
 }
 
 export function SvgBackend(props: SvgBackendProps) {
+  const { onError, data, layout, config, strict, style } = props
+  const [errors] = useState(errorReporter)
+  if (!onError) return <SvgBackendView {...props} />
+  // (catches an unsupported prop, here; `<SvgPlot>` catches its own failures, which keeps `legendRow`)
+  return (
+    <PlotErrorBoundary
+      onError={onError}
+      reporter={errors}
+      resetKeys={[data, layout, config, strict]}
+      fallback={error => <ErrorFrame error={error} height={layout?.height} style={style} />}
+    >
+      <SvgBackendView {...props} onDrawn={errors.clear} />
+    </PlotErrorBoundary>
+  )
+}
+
+function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () => void }) {
   const providerConfig = usePlotlyConfig()
   checkSvgProps(props, providerConfig)
   const {
@@ -157,7 +176,10 @@ export function SvgBackend(props: SvgBackendProps) {
   const isDraggingRef = useRef(isDragging)
   isDraggingRef.current = isDragging
   const reorderable = !!props.onTraceReorder
-  const onScene = useCallback(() => { if (reorderable) attachDrag() }, [reorderable, attachDrag])
+  const onScene = useCallback(() => {
+    onDrawn?.()
+    if (reorderable) attachDrag()
+  }, [onDrawn, reorderable, attachDrag])
   useEffect(() => {
     const el = ref.current
     if (!el || !reorderable) return
@@ -226,6 +248,7 @@ export function SvgBackend(props: SvgBackendProps) {
         onRelayout={onRelayout}
         doubleClick={props.config?.doubleClick}
         touchDrag={props.config?.touchDrag}
+        onError={props.onError}
       />
       {legendRow}
     </div>
