@@ -26,6 +26,8 @@ const TOUCH_SAFE_STYLE = {
     userSelect: 'none',
     WebkitTapHighlightColor: 'transparent',
 };
+/** The plotly backend's default `onError`, as React logs an error its boundary catches (the SVG backend's). */
+const logError = (error) => console.error('pltly: plotly.js failed to draw a plot:', error);
 /** Read a dot-path on a (possibly nested) trace object. Returns undefined
  *  if any segment is missing. */
 /** Copy a trace so pltly owns the objects it hands plotly: `Plotly.restyle`
@@ -712,9 +714,10 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
                 errors.clear();
             });
         }).catch((e) => {
-            if (!onErrorRef.current)
+            const onError = onErrorRef.current;
+            if (onError === false)
                 throw e;
-            errors.report(e, onErrorRef.current);
+            errors.report(e, onError ?? logError);
         });
         // Reset initialized flag on cleanup so bindEvents runs again after
         // StrictMode remount or dep change (Plotly.purge in the unmount effect

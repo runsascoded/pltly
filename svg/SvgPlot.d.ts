@@ -22,6 +22,7 @@ import { type HoverEvent } from './HoverLayer.js';
 import { type LegendItemRenderer, type LegendRenderOpts } from './LegendLayer.js';
 import { type DoubleClick } from './pan.js';
 import { type RelayoutUpdate } from './usePan.js';
+import { type ErrorFallback } from './PlotErrorBoundary.js';
 /** Legend interaction props, with `<Plot>`'s semantics (see `PlotProps`). */
 export interface SvgInteractionProps {
     /** Disable legend hover highlight. */
@@ -99,12 +100,17 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     /** Touch drags pan / zoom (per `dragmode`), as the mouse's do, and so don't scroll the page. Default `false`: a
      *  swipe over the plot always scrolls the page (plotly's touch drags pan / zoom wherever `dragmode` allows). */
     touchDrag?: boolean;
-    /** The plot failed to draw (e.g. `strict`'s `UnsupportedFeatureError`): called with the error, in place of throwing
-     *  it, and an empty box the plot's size (`data-pltly-error`) stands in until `data`, `layout`, `width`, `height`,
-     *  `strict`, `measureText` or `legendItem` changes, when it draws again. A failure like the last one isn't
-     *  reported again until the plot draws. Without it, the error throws, as any component's (to the app's error
-     *  boundary, or React unmounts the page). */
-    onError?: (error: Error) => void;
+    /** The plot failed to draw (e.g. `strict`'s `UnsupportedFeatureError`). Whether or not this is passed, the error
+     *  doesn't throw: a box the plot's size (`data-pltly-error`) says so (`errorFallback`) until `data`, `layout`,
+     *  `width`, `height`, `strict`, `measureText` or `legendItem` changes, when it draws again, and React logs it
+     *  (`console.error`, or a React 19 root's `onCaughtError`). This is called with each failure, but not one like the
+     *  last until the plot draws. `false`: the error throws, as any component's (to the app's error boundary, or React
+     *  unmounts the page). */
+    onError?: ((error: Error) => void) | false;
+    /** What a plot that failed to draw shows, centered in a box its size: content, or a function of the error.
+     *  Default: a line saying the chart couldn't be drawn, and the error below it, in `layout.font`'s color; `null`:
+     *  nothing. */
+    errorFallback?: ErrorFallback;
 }
 export declare function SvgPlot(props: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
 /**

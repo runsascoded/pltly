@@ -68,12 +68,12 @@ function pinRanges(layout, scene) {
     };
 }
 export function SvgPlot(props) {
-    const { onError, onScene, data, layout = EMPTY_LAYOUT, width, height, strict, measureText, legendItem, className, style } = props;
+    const { onError, errorFallback, onScene, data, layout = EMPTY_LAYOUT, width, height, strict, measureText, legendItem, className, style } = props;
     const [errors] = useState(errorReporter);
     const drew = useCallback((scene) => { errors.clear(); onScene?.(scene); }, [errors, onScene]);
-    if (!onError)
+    if (onError === false)
         return _jsx(SvgPlotView, { ...props });
-    return (_jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, width, height, strict, measureText, legendItem], fallback: error => (_jsx(ErrorFrame, { error: error, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, width: width ?? layout.width, height: height ?? layout.height, style: style })), children: _jsx(SvgPlotView, { ...props, onScene: drew }) }));
+    return (_jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, width, height, strict, measureText, legendItem], fallback: error => (_jsx(ErrorFrame, { error: error, fallback: errorFallback, font: layout.font, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, width: width ?? layout.width, height: height ?? layout.height, style: style })), children: _jsx(SvgPlotView, { ...props, onScene: drew }) }));
 }
 function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touchDrag, }) {
     const fixedW = width ?? layout.width;

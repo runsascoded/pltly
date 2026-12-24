@@ -10,6 +10,7 @@ export type { AnnotationScene } from './annotations.js';
 export type { AnnotationEvent, AnnotationHandlers } from './AnnotationLayer.js';
 export type { LegendItemRenderer, LegendItemState } from './LegendLayer.js';
 export type { ShapeScene } from './shapes.js';
+export type { ErrorFallback } from './PlotErrorBoundary.js';
 export * from './schema.js';
 export * from './scene.js';
 export * from './SvgPlot.js';
