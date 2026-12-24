@@ -94,7 +94,7 @@ src/
 │   ├── AnnotationLayer.tsx  # Renders annotations; click / hover events
 │   ├── color.ts         # Color parse/mix (default grid color, bar opacity)
 │   ├── dash.ts          # line.dash → stroke-dasharray (plotly dashStyle)
-│   ├── schema.ts        # Supported plotly-subset attributes; UnsupportedFeatureError
+│   ├── schema.ts        # Supported plotly-subset attributes, as TS types and the runtime spec strict mode checks (`schema-parity.test.ts` keeps them in step); UnsupportedFeatureError
 │   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port)
 │   ├── LegendLayer.tsx  # Renders the legend (and custom items, `legendItem`); scrolls it when taller than `maxheight`
 │   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes (and reserved margins) → plot area

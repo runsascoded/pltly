@@ -70,6 +70,10 @@ interface TraceBase {
   hoverlabel?: HoverLabel
   xhoverformat?: string
   yhoverformat?: string
+  /** @deprecated No effect in pltly: plotly matches traces across updates by it, pltly redraws from `data`. */
+  uid?: string
+  /** @deprecated No effect in pltly: templates don't read `%{meta}`. */
+  meta?: unknown
 }
 
 export interface ScatterTrace extends TraceBase {
@@ -180,6 +184,8 @@ export type YAxisId = Exclude<AxisId, 'x'>
 /** The y axis a trace is on. */
 export const yAxisIdOf = (t: Trace): YAxisId => t.yaxis === 'y2' ? 'y2' : 'y'
 
+/** What every axis takes (`layout.xaxis`, `yaxis` and `yaxis2`); each adds its own `side`, `anchor` and
+ *  `overlaying` (`XAxisLayout`, `YAxisLayout`, `Y2AxisLayout`). */
 export interface AxisLayout {
   /** `false`: no ticks, labels, lines or title, and no margin for them; the range (and panning) stay. */
   visible?: boolean
@@ -237,12 +243,6 @@ export interface AxisLayout {
     /** Pixels between the tick labels and the title (default: a fixed distance from the axis). */
     standoff?: number
   }
-  /** y axes: which side the labels and title go on (default `'left'`). */
-  side?: 'left' | 'right' | 'bottom'
-  anchor?: 'x' | 'y'
-  /** `yaxis2` only: `'y'` draws it in `y`'s plot area, on its own scale. Without, it's a panel of its own (plotly
-   *  subplot `xy2`), spanning its `domain`, e.g. stacked above or below `y`'s. */
-  overlaying?: 'y' | false
   /** Fraction of the area inside the margins that the axis spans (default `[0, 1]`). An overlaying `yaxis2` has
    *  `yaxis`'s. */
   domain?: [number, number]
@@ -260,6 +260,32 @@ export interface AxisLayout {
   spikecolor?: string
   spikedash?: Dash
   spikesnap?: 'data' | 'cursor' | 'hovered data'
+}
+
+/** `layout.xaxis`. */
+export interface XAxisLayout extends AxisLayout {
+  /** Only `'bottom'` (plotly's default for x). */
+  side?: 'bottom'
+  anchor?: 'y'
+}
+
+interface YAxisBase extends AxisLayout {
+  /** Which side the labels and title go on (default `'left'`). */
+  side?: 'left' | 'right'
+  anchor?: 'x'
+}
+
+/** `layout.yaxis`. */
+export interface YAxisLayout extends YAxisBase {
+  /** Only `false`: `yaxis2` can overlay `yaxis`, not the other way around. */
+  overlaying?: false
+}
+
+/** `layout.yaxis2`. */
+export interface Y2AxisLayout extends YAxisBase {
+  /** `'y'` draws it in `y`'s plot area, on its own scale. Without, it's a panel of its own (plotly subplot `xy2`),
+   *  spanning its `domain`, e.g. stacked above or below `y`'s. */
+  overlaying?: 'y' | false
 }
 
 export interface LegendLayout {
@@ -304,6 +330,20 @@ export interface LegendLayout {
   bgcolor?: string
   bordercolor?: string
   borderwidth?: number
+  /** `false`: no legend, as `layout.showlegend: false` (the unified hover box still takes its `font`, `bgcolor` and
+   *  `bordercolor`). */
+  visible?: boolean
+  /** What clicking an entry does: `'toggleothers'` (pltly's default) solos its trace, which a second click (or
+   *  clicking outside) undoes; `false`, nothing (as `disableSoloTrace`). plotly's default, `'toggle'` (hiding the
+   *  clicked trace), isn't supported. */
+  itemclick?: 'toggleothers' | false
+  /** `false`: double-clicking an entry doesn't un-solo. */
+  itemdoubleclick?: false
+  /** @deprecated No effect in pltly: clicks solo a trace (with the traces of its `legendgroup` that aren't in the
+   *  legend), and grouped entries aren't clicked as a group. */
+  groupclick?: 'toggleitem' | 'togglegroup'
+  /** @deprecated No effect in pltly: legend clicks don't change traces' `visible`, so there's nothing to keep. */
+  uirevision?: unknown
 }
 
 /** `layout.uniformtext`: bar labels take the size of the one that shrinks most to fit its bar. */
@@ -358,6 +398,10 @@ export interface ShapeLayout {
   /** Default: 2px, solid, black. */
   line?: { color?: string, width?: number, dash?: Dash }
   visible?: boolean
+  /** Not drawn: the app's own label, e.g. to find its shapes in the layout. */
+  name?: string
+  /** Only `false`: shapes can't be dragged. */
+  editable?: false
 }
 
 /** One of `layout.images`: a picture placed on the axes or the plot area. */
@@ -384,6 +428,8 @@ export interface ImageLayout {
   layer?: 'above' | 'below'
   opacity?: number
   visible?: boolean
+  /** Not drawn: the app's own label, e.g. to find its images in the layout. */
+  name?: string
 }
 
 /** One of `layout.annotations`: a text box, optionally with a plain line to the point it labels. */
@@ -439,16 +485,19 @@ export interface AnnotationLayout {
    *  overlap. Higher first; default 0, and ties go to the earlier annotation. `interestPriority` (`pltly/core`)
    *  ranks a series' points: the last, the max and min, the first, then peaks and troughs. */
   priority?: number
+  /** Not drawn: the app's own label, which click / hover events pass back (`e.annotation.name`). */
+  name?: string
 }
 
 export interface Layout {
   width?: number
   height?: number
-  margin?: { l?: number, r?: number, t?: number, b?: number, pad?: number, autoexpand?: boolean }
-  xaxis?: AxisLayout
-  yaxis?: AxisLayout
+  /** `pad`: only 0 (the axes sit on the plot area's edges). */
+  margin?: { l?: number, r?: number, t?: number, b?: number, pad?: 0, autoexpand?: boolean }
+  xaxis?: XAxisLayout
+  yaxis?: YAxisLayout
   /** Drawn when a trace, shape or annotation is on it. */
-  yaxis2?: AxisLayout
+  yaxis2?: Y2AxisLayout
   paper_bgcolor?: string
   plot_bgcolor?: string
   font?: { family?: string, size?: number, color?: string }
@@ -491,6 +540,12 @@ export interface Layout {
   clickmode?: 'event' | 'none'
   /** A pan's ranges stay until this or an axis's `range` changes. */
   uirevision?: unknown
+  /** @deprecated No effect in pltly: `<SvgPlot>` draws at `width` / `height`, else its container's size. */
+  autosize?: boolean
+  /** @deprecated No effect in pltly: it redraws whenever `data` or `layout` is a new object. */
+  datarevision?: number | string
+  /** @deprecated No effect in pltly: it redraws whenever `data` or `layout` is a new object. */
+  revision?: number | string
 }
 
 type Check = true | readonly unknown[] | ((v: unknown) => boolean)
@@ -713,8 +768,8 @@ const TITLE_SPEC: SpecNode = {
 /** pltly's floor for `legend.itemwidth` (plotly's is 30). */
 export const MIN_LEGEND_ITEM_WIDTH = 8
 
-/** Legend titles, `itemgap`, `valign`, `indentation` and `itemsizing` are not modeled. Click behavior attrs are
- *  ignored: legend clicks are pltly's (hover/pin/solo), not plotly's toggle. */
+/** Legend titles, `itemgap`, `valign`, `indentation` and `itemsizing` are not modeled. Legend clicks are pltly's
+ *  (hover / pin / solo): `itemclick` takes plotly's `'toggleothers'` (the same) or `false`. */
 const LEGEND_SPEC: SpecNode = {
   orientation: ['v', 'h'],
   x: isNumber,
@@ -737,9 +792,9 @@ const LEGEND_SPEC: SpecNode = {
   maxheight: isNonNegNumber,
   overflow: ['scroll', 'shrink'],
   scrollstart: ['start', 'end'],
-  visible: [true],
-  itemclick: IGNORED,
-  itemdoubleclick: IGNORED,
+  visible: [true, false],
+  itemclick: ['toggleothers', false],
+  itemdoubleclick: [false],
   groupclick: IGNORED,
   uirevision: IGNORED,
 }
@@ -764,7 +819,7 @@ const SHAPE_SPEC: SpecNode = {
   fillcolor: isString,
   line: { color: isString, width: isNonNegNumber, dash: DASHES },
   visible: [true, false],
-  name: IGNORED,
+  name: isString,
   editable: [false],
 }
 
@@ -782,7 +837,7 @@ const IMAGE_SPEC: SpecNode = {
   layer: ['above', 'below'],
   opacity: isFraction,
   visible: [true, false],
-  name: IGNORED,
+  name: isString,
 }
 
 const ANNOTATION_SPEC: SpecNode = {
@@ -819,7 +874,7 @@ const ANNOTATION_SPEC: SpecNode = {
   hoverlabel: { bgcolor: isString, bordercolor: isString, font: isFont },
   captureevents: [true, false],
   priority: isNumber,
-  name: IGNORED,
+  name: isString,
 }
 
 export const LAYOUT_SPEC: SpecNode = {

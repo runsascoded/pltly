@@ -721,16 +721,21 @@ export function PlotlyPlot({
       pltlyHandlersRef.current.set(evt, fn)
     }
 
+    // `legend.itemclick: false` / `itemdoubleclick: false`: no solo, as on the SVG backend (plotly fires these events
+    // either way, then does nothing itself)
+    const itemClick = userLayout?.legend?.itemclick !== false
+    const itemDoubleClick = userLayout?.legend?.itemdoubleclick !== false
     bind('plotly_legendclick', (event: any) => {
       if (isDragging()) return false
       // Always intercept clicks when callbacks are provided (prevents Plotly's native toggle)
-      if (useInternalLegend && (!disableSoloTrace || onActiveTraceChange)) {
+      if (itemClick && useInternalLegend && (!disableSoloTrace || onActiveTraceChange)) {
         return onLegendClick(event)
       }
       return userOnLegendClick?.(event) ?? true
     })
     bind('plotly_legenddoubleclick', () => {
       if (isDragging()) return false
+      if (!itemDoubleClick) return userOnLegendDoubleClick?.() ?? true
       userOnResetSolo?.()
       if (useInternalLegend && (!disableSoloTrace || onActiveTraceChange)) {
         return onLegendDoubleClick()

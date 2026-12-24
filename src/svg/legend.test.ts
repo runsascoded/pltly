@@ -15,7 +15,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100
 const items = (legend: LegendScene | null) => legend!.items.map(i => [i.name, i.x, i.y])
 
 describe('showsLegend (plotly legend defaults)', () => {
-  it('shows with ≥2 legend traces, or one explicit `showlegend: true`', () => {
+  it('shows with ≥2 legend traces, or one explicit `showlegend: true`; never with `legend.visible: false`', () => {
     expect([
       showsLegend([line('a')], {}),
       showsLegend([line('a'), line('b')], {}),
@@ -24,7 +24,9 @@ describe('showsLegend (plotly legend defaults)', () => {
       showsLegend([line('a'), line('b', { visible: 'legendonly' })], {}),
       showsLegend([line('a', { showlegend: true })], {}),
       showsLegend([line('a'), line('b')], { showlegend: false }),
-    ]).toEqual([false, true, false, false, true, true, false])
+      showsLegend([line('a'), line('b')], { showlegend: true, legend: { visible: false } }),
+      showsLegend([line('a'), line('b')], { legend: { visible: true } }),
+    ]).toEqual([false, true, false, false, true, true, false, false, true])
   })
 })
 

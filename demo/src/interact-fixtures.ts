@@ -68,6 +68,12 @@ const TOUCH_ZOOM_LAYOUT = { ...baseLayout, dragmode: 'zoom', xaxis: { fixedrange
 const FIXTURE_LIST: InteractFixture[] = [
   { id: 'default-fade', title: 'Default opacity fade', note: 'no styles: inactive traces fade to opacity 0.3', props: { data: lineData, layout: baseLayout } },
   {
+    id: 'item-click-off',
+    title: '`legend.itemclick: false`',
+    note: 'clicking an entry pins nothing; hovering still fades',
+    props: { data: lineData, layout: { ...baseLayout, legend: { ...baseLayout.legend, itemclick: false } } },
+  },
+  {
     id: 'line-emphasis',
     title: 'activeStyle / inactiveStyle',
     note: 'active line width 5; inactive grey width 1',

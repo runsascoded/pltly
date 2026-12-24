@@ -57,6 +57,8 @@ All features can be individually disabled:
 />
 ```
 
+As in plotly, `layout.legend.itemclick: false` turns legend clicks off too (and `itemdoubleclick: false`, double-clicks), on either backend.
+
 ### Custom Plotly builds
 
 Pass a pre-loaded Plotly instance or async loader to skip the default `import('plotly.js')`:

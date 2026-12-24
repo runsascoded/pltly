@@ -31,7 +31,7 @@
 import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from './bars'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from './color'
-import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type YAxisId } from './schema'
+import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type XAxisLayout, type Y2AxisLayout, type YAxisId, type YAxisLayout } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendItemSize, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type Margins, type PlotSize } from './margins'
@@ -465,11 +465,13 @@ interface ResolvedBar {
 
 type Resolved = ResolvedScatter | ResolvedBar
 
+type AxisLayouts = XAxisLayout | YAxisLayout | Y2AxisLayout
+
 interface ResolvedAxis {
   id: AxisId
   letter: 'x' | 'y'
   side: AxisSide
-  input: AxisLayout
+  input: AxisLayouts
   type: AxisType
   color: string
   showgrid: boolean
@@ -509,7 +511,7 @@ function given<T>(v: T | undefined | null): T | undefined {
 
 function resolveAxis(
   id: AxisId,
-  input: AxisLayout,
+  input: AxisLayouts,
   type: AxisType,
   categories: string[] | null,
   font: { family: string, size: number, color: string },

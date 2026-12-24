@@ -254,7 +254,9 @@ function SvgPlotView({
     onHoverTraceChange,
   })
   const hoverEnabled = !disableLegendHover || !!onActiveTraceChange || !!onHoverTraceChange
-  const clickEnabled = !disableSoloTrace || !!onActiveTraceChange
+  // `legend.itemclick: false`: clicks do nothing; `itemdoubleclick: false`, double-clicks
+  const clickEnabled = layout.legend?.itemclick !== false && (!disableSoloTrace || !!onActiveTraceChange)
+  const doubleClickEnabled = layout.legend?.itemdoubleclick !== false
   const fadeEnabled = !(disableLegendHover && disableSoloTrace)
   const boldEnabled = !(disableLegendHover && disableSoloTrace && !onActiveTraceChange && !onHoverTraceChange)
   // as on the plotly backend, clicking an annotation isn't a click outside (`KEEP_PIN_SELECTOR`)
@@ -316,7 +318,7 @@ function SvgPlotView({
       onMouseOver: hoverEnabled ? (i: number) => { const n = nameOf(i); if (n) over(n) } : undefined,
       onMouseOut: hoverEnabled ? () => out() : undefined,
       onClick: clickEnabled ? (i: number) => { onLegendClick({ data: all as LegendClickEvent['data'], curveNumber: i }) } : undefined,
-      onDoubleClick: () => { onResetSolo?.(); if (clickEnabled) onLegendDoubleClick() },
+      onDoubleClick: doubleClickEnabled ? () => { onResetSolo?.(); if (clickEnabled) onLegendDoubleClick() } : undefined,
     },
     fontWeight: (i: number) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
     ...legendItem && {
@@ -331,7 +333,7 @@ function SvgPlotView({
         }
       },
     },
-  }), [hoverEnabled, clickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity])
+  }), [hoverEnabled, clickEnabled, doubleClickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity])
 
   return (
     <div ref={ref} className={className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS} style={{ width: fixedW ?? '100%', ...style }}>

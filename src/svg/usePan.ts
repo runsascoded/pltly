@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { AXIS_KEYS, dragAxes, dragMode, keptRanges, panKeys, panRange, relayoutUpdate, zoomBox, zoomRanges, type DoubleClick, type ZoomBox } from './pan'
-import type { AxisId, AxisInput, Layout } from './schema'
+import type { AxisId, AxisInput, AxisLayout, Layout } from './schema'
 import { isValidRange, layoutRange, subplotAt, type Scene, type Subplot } from './scene'
 
 /** Per axis: the range to show, as `layout` input (`layoutRange`: date axes' as date strings), or `'auto'` to
@@ -27,9 +27,11 @@ export interface ZoomDrag { box: ZoomBox, start: [number, number], area: { x: nu
 
 function withRanges(layout: Layout, ranges: Ranges): Layout {
   const out = { ...layout }
+  // (each axis keeps its own attributes, so its own type)
+  const axes: Partial<Record<typeof AXIS_KEYS[AxisId], AxisLayout>> = out
   for (const [id, range] of Object.entries(ranges) as [AxisId, [AxisInput, AxisInput] | 'auto'][]) {
     const k = AXIS_KEYS[id]
-    out[k] = range === 'auto' ? { ...layout[k], range: undefined, autorange: true } : { ...layout[k], range, autorange: false }
+    axes[k] = range === 'auto' ? { ...layout[k], range: undefined, autorange: true } : { ...layout[k], range, autorange: false }
   }
   return out
 }

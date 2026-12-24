@@ -247,6 +247,17 @@ test.describe('mouse', () => {
     // `null` (the 16ms mouseout debounce).
     expect(svg.at(-1)!.log).toEqual([null, 'A', null, 'B', 'A', 'B', null, 'C', null, 'A', null])
   })
+
+  test('`legend.itemclick: false`: a click pins nothing (item-click-off, svg)', async ({ page }) => {
+    const svg = await run(page, 'item-click-off', 'svg', [{ kind: 'click', item: 0 }, { kind: 'out' }, { kind: 'click', item: 1 }, { kind: 'out' }])
+    expect(svg.map(s => [s.step, s.log.at(-1) ?? null, s.state.traces.map(t => t.opacity), s.state.legend.map(l => l.bold)])).toEqual([
+      ['initial', null, [1, 1, 1], [false, false, false]],
+      ['click A', 'A', [1, 0.3, 0.3], [false, false, false]],
+      ['out', null, [1, 1, 1], [false, false, false]],
+      ['click B', 'B', [0.3, 1, 0.3], [false, false, false]],
+      ['out', null, [1, 1, 1], [false, false, false]],
+    ])
+  })
 })
 
 test('svg pins axis ranges across a layout-affecting active style (bar-active-wide)', async ({ page }) => {

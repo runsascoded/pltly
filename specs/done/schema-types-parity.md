@@ -2,6 +2,8 @@
 
 From ctbk, 2026-12-24, after it moved its charts' types from plotly's `Data` / `Layout` to `pltly/svg`'s `Trace` / `Layout`.
 
+**Status:** done (see "As built", at the end).
+
 ## Why
 
 `src/svg/schema.ts` keeps two descriptions of the same schema by hand:
@@ -54,3 +56,41 @@ The script compares keys only. Value sets can drift too. For example, `AxisLayou
 ## Then in ctbk
 
 Bump pltly (`pds gh pltly`). ctbk sets none of these attributes now, so nothing else changes there.
+
+## As built
+
+**The parity test** is `src/svg/schema-parity.test.ts`, the script made a vitest test:
+- It walks `SCATTER_SPEC`, `BAR_SPEC` and `LAYOUT_SPEC`, plus `SHAPE_SPEC`, `IMAGE_SPEC` and `ANNOTATION_SPEC`, which the script missed because `LAYOUT_SPEC` checks `shapes` / `images` / `annotations` with a function.
+- It compares literal value sets wherever the runtime check is a list of literals. A list against an open type counts too: `margin.pad: [0]` against `pad?: number` is a difference.
+- A row names the side and the path: `runtime only: layout.legend.visible`, `types only: layout.xaxis.side = "left"`.
+- It passes with `[]`, in about 0.3 s.
+- A self-test on an inline fixture asserts the exact rows for each kind of difference (key, value, `IGNORED`, nested object, open type). So a broken walker fails, rather than passing by finding nothing. The walker also throws when a named spec or type is missing.
+
+Before the fixes it found 26 differences: the 13 above, plus these.
+- x / y `side` and `anchor` value sets, as the spec expected.
+- `yaxis.overlaying = 'y'`: types only; the runtime takes only `false`.
+- `margin.pad`: the types took any number, the runtime only `0`. It's now typed `pad?: 0`.
+- `name` on shapes, images and annotations, and `editable` on shapes: runtime only. They're now typed `name?: string` and `editable?: false`.
+  - `name` isn't `@deprecated`: an annotation's comes back in click / hover events, and pltly's own notes name their shapes and markers `pltly-note:<id>`.
+  - The runtime now checks it's a string, where it was `IGNORED`.
+
+**Changes 1–4**, as specced:
+- **No-ops:** `uid` and `meta` on traces; `autosize`, `datarevision` and `revision` on the layout; `legend.uirevision` and `legend.groupclick`. Each is typed with a `@deprecated` note saying why it does nothing.
+- **Legend clicks:** `itemclick?: 'toggleothers' | false` and `itemdoubleclick?: false`. The runtime rejects other values: `itemclick: 'toggle'` throws in strict mode, and so does `itemdoubleclick: 'toggleothers'`.
+  - `false` turns clicks off in `<SvgPlot>`, and in `<Plot>` on the plotly backend too.
+  - plotly fires `plotly_legendclick` whatever `itemclick` is. So `<Plot>`'s own handler soloed there anyway, and the backends would have disagreed.
+- **`legend.visible: false`:** `showsLegend` returns `false` (plotly's `groupDefaults`). The unified hover box still takes the legend's colors, as in plotly.
+- **Axes:**
+  - `AxisLayout` is now what every axis takes.
+  - `XAxisLayout` (`side?: 'bottom'`, `anchor?: 'y'`), `YAxisLayout` (`side?: 'left' | 'right'`, `anchor?: 'x'`, `overlaying?: false`) and `Y2AxisLayout` (`overlaying?: 'y' | false`) add their own fields.
+  - Keeping `AxisLayout` as the shared part keeps hbt compiling: its `yearTicks(): AxisLayout` is spread into an `xaxis`, which a wide `side` would break.
+
+**Tests:**
+- Unit: the parity test and its self-test.
+- Type tests (`@ts-expect-error`), each also checked against strict mode's verdict: `xaxis: { overlaying: false }`, `xaxis: { side: 'left' }`, `xaxis: { anchor: 'x' }`, `yaxis: { overlaying: 'y' }`, `yaxis2: { side: 'bottom' }`, `itemclick: 'toggle'`, `itemdoubleclick: 'toggleothers'`.
+- Strict mode passes a figure that sets every no-op, and `showsLegend` is checked with `legend.visible`.
+- e2e: a new `item-click-off` interaction fixture.
+  - The mouse and touch parity suites run it on both backends.
+  - A state-machine test asserts that a click pins nothing (hover still fades).
+  - Negative controls: without the `SvgPlot` change, all three fail; without the `<Plot>` change, both parity tests fail.
+- hbt, ctbk (`wt/alerts-cas`) and crashes (`wt/svg`): 0 new type errors (`pnpm check-consumer`).
