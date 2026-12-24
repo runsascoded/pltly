@@ -72,8 +72,10 @@ export function legendEntry(t) {
 export function traceName(name, index) {
     return name ?? `trace ${index}`;
 }
-/** Whether plotly draws a legend (defaults.ts#groupDefaults `showlegend` default). */
+/** Whether plotly draws a legend (defaults.ts#groupDefaults: `legend.visible`, and the `showlegend` default). */
 export function showsLegend(data, layout) {
+    if (layout.legend?.visible === false)
+        return false;
     if (layout.showlegend !== undefined)
         return layout.showlegend;
     let count = 0;

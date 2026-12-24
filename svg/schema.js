@@ -221,8 +221,8 @@ const TITLE_SPEC = {
 };
 /** pltly's floor for `legend.itemwidth` (plotly's is 30). */
 export const MIN_LEGEND_ITEM_WIDTH = 8;
-/** Legend titles, `itemgap`, `valign`, `indentation` and `itemsizing` are not modeled. Click behavior attrs are
- *  ignored: legend clicks are pltly's (hover/pin/solo), not plotly's toggle. */
+/** Legend titles, `itemgap`, `valign`, `indentation` and `itemsizing` are not modeled. Legend clicks are pltly's
+ *  (hover / pin / solo): `itemclick` takes plotly's `'toggleothers'` (the same) or `false`. */
 const LEGEND_SPEC = {
     orientation: ['v', 'h'],
     x: isNumber,
@@ -245,9 +245,9 @@ const LEGEND_SPEC = {
     maxheight: isNonNegNumber,
     overflow: ['scroll', 'shrink'],
     scrollstart: ['start', 'end'],
-    visible: [true],
-    itemclick: IGNORED,
-    itemdoubleclick: IGNORED,
+    visible: [true, false],
+    itemclick: ['toggleothers', false],
+    itemdoubleclick: [false],
     groupclick: IGNORED,
     uirevision: IGNORED,
 };
@@ -270,7 +270,7 @@ const SHAPE_SPEC = {
     fillcolor: isString,
     line: { color: isString, width: isNonNegNumber, dash: DASHES },
     visible: [true, false],
-    name: IGNORED,
+    name: isString,
     editable: [false],
 };
 const IMAGE_SPEC = {
@@ -287,7 +287,7 @@ const IMAGE_SPEC = {
     layer: ['above', 'below'],
     opacity: isFraction,
     visible: [true, false],
-    name: IGNORED,
+    name: isString,
 };
 const ANNOTATION_SPEC = {
     text: (v) => isString(v) && isPlainHoverText(v),
@@ -323,7 +323,7 @@ const ANNOTATION_SPEC = {
     hoverlabel: { bgcolor: isString, bordercolor: isString, font: isFont },
     captureevents: [true, false],
     priority: isNumber,
-    name: IGNORED,
+    name: isString,
 };
 export const LAYOUT_SPEC = {
     width: isNonNegNumber,

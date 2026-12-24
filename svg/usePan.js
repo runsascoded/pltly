@@ -14,9 +14,11 @@ import { isValidRange, layoutRange, subplotAt } from './scene.js';
 const MIN_DRAG = 1;
 function withRanges(layout, ranges) {
     const out = { ...layout };
+    // (each axis keeps its own attributes, so its own type)
+    const axes = out;
     for (const [id, range] of Object.entries(ranges)) {
         const k = AXIS_KEYS[id];
-        out[k] = range === 'auto' ? { ...layout[k], range: undefined, autorange: true } : { ...layout[k], range, autorange: false };
+        axes[k] = range === 'auto' ? { ...layout[k], range: undefined, autorange: true } : { ...layout[k], range, autorange: false };
     }
     return out;
 }

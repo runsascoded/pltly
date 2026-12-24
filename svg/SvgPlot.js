@@ -92,7 +92,9 @@ function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true
         onHoverTraceChange,
     });
     const hoverEnabled = !disableLegendHover || !!onActiveTraceChange || !!onHoverTraceChange;
-    const clickEnabled = !disableSoloTrace || !!onActiveTraceChange;
+    // `legend.itemclick: false`: clicks do nothing; `itemdoubleclick: false`, double-clicks
+    const clickEnabled = layout.legend?.itemclick !== false && (!disableSoloTrace || !!onActiveTraceChange);
+    const doubleClickEnabled = layout.legend?.itemdoubleclick !== false;
     const fadeEnabled = !(disableLegendHover && disableSoloTrace);
     const boldEnabled = !(disableLegendHover && disableSoloTrace && !onActiveTraceChange && !onHoverTraceChange);
     // as on the plotly backend, clicking an annotation isn't a click outside (`KEEP_PIN_SELECTOR`)
@@ -148,8 +150,8 @@ function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true
                 over(n); } : undefined,
             onMouseOut: hoverEnabled ? () => out() : undefined,
             onClick: clickEnabled ? (i) => { onLegendClick({ data: all, curveNumber: i }); } : undefined,
-            onDoubleClick: () => { onResetSolo?.(); if (clickEnabled)
-                onLegendDoubleClick(); },
+            onDoubleClick: doubleClickEnabled ? () => { onResetSolo?.(); if (clickEnabled)
+                onLegendDoubleClick(); } : undefined,
         },
         fontWeight: (i) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
         ...legendItem && {
@@ -164,7 +166,7 @@ function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true
                 };
             },
         },
-    }), [hoverEnabled, clickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity]);
+    }), [hoverEnabled, clickEnabled, doubleClickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity]);
     return (_jsx("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging })] }) })) }));
 }
 const crisp = { shapeRendering: 'crispEdges' };

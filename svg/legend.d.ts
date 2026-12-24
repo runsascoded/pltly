@@ -260,7 +260,7 @@ export interface ResolvedLegend {
 }
 /** plotly: plots.ts `supplyDataDefaults` — unnamed traces are called `trace <index>`. */
 export declare function traceName(name: string | undefined, index: number): string;
-/** Whether plotly draws a legend (defaults.ts#groupDefaults `showlegend` default). */
+/** Whether plotly draws a legend (defaults.ts#groupDefaults: `legend.visible`, and the `showlegend` default). */
 export declare function showsLegend(data: readonly Trace[], layout: Layout): boolean;
 /** plotly: defaults.ts#groupDefaults — `traceorder`, defaulting to `reversed` for stacked bars and
  *  `grouped` with any legendgroup. */
