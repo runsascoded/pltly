@@ -26,13 +26,18 @@ export interface PlotBaseProps {
   /** SVG backend only: `false` downgrades unsupported `data`/`layout` attributes from throwing
    *  `UnsupportedFeatureError` to warnings. Default `true`. */
   strict?: boolean
-  /** The plot failed to draw. SVG backend: called in place of throwing (e.g. `strict`'s `UnsupportedFeatureError`),
-   *  and an empty box the plot's size (`data-pltly-error`) stands in until `data`, `layout`, `config` or `strict`
-   *  changes, when it draws again; without it, the error throws, as any component's (to the app's error boundary,
-   *  or React unmounts the page). Plotly backend: loading plotly.js or `Plotly.react` rejected (react-plotly.js's
-   *  `onError`); without it, the rejection goes unhandled. Either way, a failure like the last one reported (same
-   *  name and message) isn't reported again until the plot draws. */
-  onError?: (error: Error) => void
+  /** The plot failed to draw; called with each failure, but not one like the last (same name and message) until the
+   *  plot draws. SVG backend (e.g. `strict`'s `UnsupportedFeatureError`): whether or not this is passed, the error
+   *  doesn't throw: a box the plot's size (`data-pltly-error`) says so (`errorFallback`) until `data`, `layout`,
+   *  `config` or `strict` changes, when it draws again, and React logs it (`console.error`, or a React 19 root's
+   *  `onCaughtError`). Plotly backend: loading plotly.js or `Plotly.react` rejected (react-plotly.js's `onError`);
+   *  without this, pltly `console.error`s it. `false`: the error throws (SVG: to the app's error boundary, or React
+   *  unmounts the page; plotly: an unhandled rejection). */
+  onError?: ((error: Error) => void) | false
+  /** SVG backend: what a plot that failed to draw shows, centered in a box its size: content, or a function of the
+   *  error. Default: a line saying the chart couldn't be drawn, and the error below it, in `layout.font`'s color;
+   *  `null`: nothing. (plotly draws what it can, so there's no box.) */
+  errorFallback?: ReactNode | ((error: Error) => ReactNode)
   style?: CSSProperties
   /** Disable automatic mobile touch fixes (default: false) */
   disableMobileFix?: boolean

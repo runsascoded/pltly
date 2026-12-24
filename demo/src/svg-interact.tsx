@@ -1,10 +1,10 @@
 // Backend interaction parity: the same `<Plot>` props rendered by the plotly backend and by
-// `<Plot backend={SvgBackend}>`. With `?fixture=<id>&backend=<plotly|svg>` only that plot renders (what
+// `<Plot backend={SvgBackend}>`. With `?fixture=<id>[,<id>…]&backend=<plotly|svg>` only those plots render (what
 // `e2e/svg-interaction-parity.spec.ts` drives); otherwise every fixture renders side by side for
 // hovering/clicking by hand. Exposes `window.interactState(id, backend)` and
 // `window.interactLogs` (`onActiveTraceChange` calls per `<id>:<backend>`) and
 // `window.annotationLogs` (annotation events, as `'<event> <index>'`).
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Plot, PlotlyProvider, useTraceHighlight } from 'pltly/react'
 import { FIXTURES, type InteractFixture } from './interact-fixtures'
@@ -166,6 +166,16 @@ window.interactState = (id, backend) => {
   return backend === 'plotly' ? plotlyState(root, fx.props.data.length) : svgState(root, fx.props.data.length)
 }
 
+/** The app's error boundary, around each panel's plot: what `onError={false}` throws to. */
+class AppBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null }
+  static getDerivedStateFromError(error: Error) { return { error } }
+  render() {
+    const { error } = this.state
+    return error ? <div className="app-error">{`app's error boundary: ${error.name}: ${error.message}`}</div> : this.props.children
+  }
+}
+
 function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
   const key = `${fx.id}:${backend}`
   const [n, setN] = useState(0)
@@ -202,7 +212,9 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     <div className="panel">
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
-        <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onError={onError} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} />
+        <AppBoundary>
+          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} />
+        </AppBoundary>
       </div>
       {fx.customLegend && (
         <div className="custom-legend">
@@ -224,7 +236,7 @@ function App() {
   const onlyBackend = params.get('backend') as Backend | null
   const [version, setVersion] = useState<string | null>(null)
   useEffect(() => { loadPlotly().then(P => { window.plotlyVersion = P.version; setVersion(P.version) }) }, [])
-  const fixtures = only ? FIXTURES.filter(f => f.id === only) : FIXTURES
+  const fixtures = only ? only.split(',').map(id => FIXTURES.find(f => f.id === id)!) : FIXTURES
   const backends: Backend[] = onlyBackend ? [onlyBackend] : ['plotly', 'svg']
   return (
     <PlotlyProvider loader={loadPlotly}>

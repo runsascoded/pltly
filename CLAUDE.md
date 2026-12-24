@@ -109,7 +109,7 @@ src/
 │   ├── pan.ts           # `dragmode` `'pan'` / `'zoom'`: which axes move, pan and zoom-box math, plotly's `onRelayout` update
 │   ├── usePan.ts        # The drag: pan previews, the zoom box, keeps the ranges, double-click reset
 │   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG, legend + hover interactions
-│   ├── PlotErrorBoundary.tsx  # `onError`: catches a plot's errors, and an empty box its size stands in
+│   ├── PlotErrorBoundary.tsx  # A plot that fails to draw: caught (by default; `onError`), and a box its size says so (`errorFallback`)
 │   └── index.ts
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)

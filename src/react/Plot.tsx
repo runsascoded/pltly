@@ -35,6 +35,8 @@ const TOUCH_SAFE_STYLE: CSSProperties = {
   WebkitTapHighlightColor: 'transparent',
 }
 
+/** The plotly backend's default `onError`, as React logs an error its boundary catches (the SVG backend's). */
+const logError = (error: Error) => console.error('pltly: plotly.js failed to draw a plot:', error)
 
 /** Read a dot-path on a (possibly nested) trace object. Returns undefined
  *  if any segment is missing. */
@@ -823,8 +825,9 @@ export function PlotlyPlot({
         errors.clear()
       })
     }).catch((e: unknown) => {
-      if (!onErrorRef.current) throw e
-      errors.report(e, onErrorRef.current)
+      const onError = onErrorRef.current
+      if (onError === false) throw e
+      errors.report(e, onError ?? logError)
     })
 
     // Reset initialized flag on cleanup so bindEvents runs again after

@@ -118,16 +118,16 @@ export function checkSvgProps(props: SvgCheckedProps, provider: { legendLetterSp
 }
 
 export function SvgBackend(props: SvgBackendProps) {
-  const { onError, data, layout, config, strict, style } = props
+  const { onError, errorFallback, data, layout, config, strict, style } = props
   const [errors] = useState(errorReporter)
-  if (!onError) return <SvgBackendView {...props} />
+  if (onError === false) return <SvgBackendView {...props} />
   // (catches an unsupported prop, here; `<SvgPlot>` catches its own failures, which keeps `legendRow`)
   return (
     <PlotErrorBoundary
       onError={onError}
       reporter={errors}
       resetKeys={[data, layout, config, strict]}
-      fallback={error => <ErrorFrame error={error} height={layout?.height} style={style} />}
+      fallback={error => <ErrorFrame error={error} fallback={errorFallback} font={layout?.font} height={layout?.height} style={style} />}
     >
       <SvgBackendView {...props} onDrawn={errors.clear} />
     </PlotErrorBoundary>
@@ -249,6 +249,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         doubleClick={props.config?.doubleClick}
         touchDrag={props.config?.touchDrag}
         onError={props.onError}
+        errorFallback={props.errorFallback}
       />
       {legendRow}
     </div>

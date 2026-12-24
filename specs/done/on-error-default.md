@@ -1,6 +1,6 @@
 # `onError` on by default: one chart's failure never blanks the page
 
-From the hbt session (`~/c/hccs/hbt`), after `b0cd4ae` (`onError`, opt-in).
+From the hbt session (`~/c/hccs/hbt`), after `b0cd4ae` (`onError`, opt-in). **Done**; as built, in [`svg-backend.md`]'s `onError` section. Where it differs from what's proposed below: see "As built".
 
 ## Why
 
@@ -32,3 +32,12 @@ This changes what an app without `onError` sees (a frame instead of a throw). hb
 ## hbt side, once a dist has this
 
 Bump pltly. hbt's `Plot` wrapper (`www/src/components/Plot.tsx`) needs no props. Add an e2e test: a chart forced to fail (e.g. a test-only query param feeding it an unsupported attribute) leaves the rest of the page drawn and its frame showing the message.
+
+## As built
+
+- **Logged by React, not pltly (SVG)**: React logs an error its boundary catches in production builds too, not only in dev: React 18's `logCapturedError` and React 19's `defaultOnCaughtError` both `console.error` it (or a React 19 root's `onCaughtError` gets it). So pltly's default adds no `console.error` of its own there; it would log each failure twice. hbt's e2e still fails on a strict-mode gap (React's log). The plotly backend's default does `console.error` (`pltly: plotly.js failed to draw a plot:`), since a rejection has no React log.
+- **The box**: "This chart couldn't be drawn", and below it `<name>: <message>` (e.g. `UnsupportedFeatureError: scatter.error_y`: the name says more than `scatter.error_y` alone), centered, muted (opacity), in `layout.font`'s color and family, else the page's. `errorFallback`'s content is centered in the box too; `errorFallback={null}` leaves it empty.
+- **No plot title in a log**: the box on the page shows which plot failed, and React's dev log gives the component stack.
+- **Tests**: `on-error-default` (no `onError`, beside a plot that draws; then `errorFallback` as content and as a function) and `on-error-throw` (`onError={false}`, the demo app's boundary) in `svg-on-error.spec.ts`, and `PlotErrorBoundary.test.tsx` (the box's markup). The console check: one React log per failure, none when only `errorFallback` changes (no retry).
+
+[`svg-backend.md`]: ../svg-backend.md

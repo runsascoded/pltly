@@ -845,14 +845,15 @@ hbt's HistoryChart: people entering the Hub by mode, as stacked areas (`stackgro
 
 ## `onError`: a chart that can't draw
 
-A render error unmounts the whole React root, so one chart the SVG backend couldn't draw (strict mode's `UnsupportedFeatureError`, or a layout bug) blanked crashes' page. `onError`, on `<SvgPlot>` and in `<Plot>`'s props (both backends), reports it instead ([`PlotErrorBoundary.tsx`]):
+A render error unmounts the whole React root, so one chart the SVG backend couldn't draw (strict mode's `UnsupportedFeatureError`, or a layout bug) blanked crashes' page, and then hbt's. pltly contains it, by default ([`PlotErrorBoundary.tsx`], [`on-error-default.md`]):
 
-- **SVG**: an error boundary around the plot hands the error to `onError`, and an empty box the plot's size (`data-pltly-error="<name>: <message>"`) stands in, so the page doesn't reflow. The plot draws again when `data`, `layout`, `config` or `strict` changes (`<SvgPlot>`'s: `data`, `layout`, `width`, `height`, `strict`, `measureText`, `legendItem`). Under `<SvgBackend>`, `<SvgPlot>`'s boundary catches the plot's failures (so the app's `legendRow` stays), and `<SvgBackend>`'s own its unsupported props (`SVG_UNSUPPORTED_PROPS`).
-- **Without `onError`**, errors throw as before: a chart that quietly draws nothing would hide the gaps strict mode is there to surface, and an app can still catch them in its own error boundary.
-- **Plotly backend**: loading plotly.js, or `Plotly.react`, rejecting goes to `onError` (as react-plotly.js's `onError`); without it, the rejection goes unhandled, as before. plotly draws what it can, so there's no box.
-- **Once per failure**: a failure like the last one reported (same name and message) isn't reported again until the plot draws ([`errors.ts`]'s `errorReporter`). An `onError` that sets the app's state re-renders it, which, with `data` or `layout` written inline, retries the plot; without this, it reported and re-rendered without end. "Draws" means a laid-out scene, not a successful render: a plot remounted after an error renders once before it has a size, and fails only after.
-- **In dev**, React still logs a render error its boundary caught, and reports it to `window`.
-- **Tests**: [`svg-on-error.spec.ts`], on `svg-interact.html`'s `on-error` fixture: `error_y` (`<SvgPlot>`'s boundary), drawable data, an unsupported prop (`<SvgBackend>`'s), drawable data and `error_y` again, with the app re-rendering on each report and passing `data` inline (plotly draws all four); `errors.test.ts`.
+- **SVG**: an error boundary around the plot catches the error, and a box the plot's size (`data-pltly-error="<name>: <message>"`) stands in, so the page doesn't reflow: "This chart couldn't be drawn", and the error below it, muted, in `layout.font`'s color and family. `errorFallback` (on `<SvgPlot>`, and in `<Plot>`'s props) replaces those contents: content, a function of the error, or `null` for an empty box. The plot draws again when `data`, `layout`, `config` or `strict` changes (`<SvgPlot>`'s: `data`, `layout`, `width`, `height`, `strict`, `measureText`, `legendItem`). Under `<SvgBackend>`, `<SvgPlot>`'s boundary catches the plot's failures (so the app's `legendRow` stays), and `<SvgBackend>`'s own its unsupported props (`SVG_UNSUPPORTED_PROPS`).
+- **Logged**: React logs an error its boundary caught, in production builds too (`console.error`: React 18's `logCapturedError`, React 19's `defaultOnCaughtError`; or a React 19 root's `onCaughtError`), so pltly doesn't log it again. Containing a strict-mode gap doesn't hide it: an app's e2e that fails on console errors (hbt's) still fails.
+- **`onError`**, if passed, is called with each failure too. **`onError={false}`** turns this off: the error throws, as any component's, to the app's error boundary (or React unmounts the page).
+- **Plotly backend**: loading plotly.js, or `Plotly.react`, rejecting goes to `onError` (as react-plotly.js's `onError`), else to `console.error`; with `onError={false}` the rejection goes unhandled. plotly draws what it can, so there's no box, and `errorFallback` doesn't apply.
+- **Once per failure**: a failure like the last one reported (same name and message) isn't reported again until the plot draws ([`errors.ts`]'s `errorReporter`). An `onError` that sets the app's state re-renders it, which, with `data` or `layout` written inline, retries the plot; without this, it reported and re-rendered without end. "Draws" means a laid-out scene, not a successful render: a plot remounted after an error renders once before it has a size, and fails only after. (React logs each failed retry: there's none without a re-render.)
+- **In dev**, React also reports a caught render error to `window`, twice (it retries the render once).
+- **Tests**: [`svg-on-error.spec.ts`], on `svg-interact.html`'s `on-error*` fixtures. `on-error`: `error_y` (`<SvgPlot>`'s boundary), drawable data, an unsupported prop (`<SvgBackend>`'s), drawable data and `error_y` again, with the app re-rendering on each report and passing `data` inline (plotly draws all four). `on-error-default`, beside a plot that draws: no `onError` (the box's text, React's one log per failure), then `errorFallback` as content and as a function. `on-error-throw`: `onError={false}` reaches the app's boundary. [`errors.test.ts`], [`PlotErrorBoundary.test.tsx`].
 
 [`stack.ts`]: ../src/svg/stack.ts
 [`interest.ts`]: ../src/core/interest.ts
@@ -880,6 +881,9 @@ A render error unmounts the whole React root, so one chart the SVG backend could
 [`text.ts`]: ../src/svg/text.ts
 [`margins.ts`]: ../src/svg/margins.ts
 [`hhvs-fixtures.ts`]: ../demo/src/hhvs-fixtures.ts
+[`on-error-default.md`]: done/on-error-default.md
+[`PlotErrorBoundary.test.tsx`]: ../src/svg/PlotErrorBoundary.test.tsx
 [`PlotErrorBoundary.tsx`]: ../src/svg/PlotErrorBoundary.tsx
 [`errors.ts`]: ../src/core/errors.ts
+[`errors.test.ts`]: ../src/core/errors.test.ts
 [`svg-on-error.spec.ts`]: ../e2e/svg-on-error.spec.ts

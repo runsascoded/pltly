@@ -24,6 +24,8 @@ export interface InteractFixture {
   next?: (props: InteractFixture['props'], n: number) => InteractFixture['props']
   /** Each render passes `data` as a new array, as an app writing it inline does. */
   inlineData?: true
+  /** `onError` as `props` has it (pltly's default, or `false`), not the panel's logger. */
+  ownOnError?: true
 }
 
 /** plotly's legend treats a second click within `doubleClickDelay` (default 300ms) as a double-click;
@@ -301,6 +303,7 @@ const FIXTURE_LIST: InteractFixture[] = [
     width: HHVS_WIDTH,
   })),
   onError(),
+  ...onErrorDefault(),
 ]
 
 /** `onError`: props the SVG backend can't draw, then can, in turn (plotly draws all four). */
@@ -312,12 +315,39 @@ function onError(): InteractFixture {
   return {
     id: 'on-error',
     title: "`onError`: what the SVG backend can't draw (SVG only)",
-    note: "`error_y` (which `<SvgPlot>` rejects), then drawable data, then an unsupported prop (which `<SvgBackend>` rejects), then drawable again, in turn (\"next\"). Each failure goes to `onError`, once, and an empty box stands in for the plot; the app re-renders on each (its log), with `data` written inline",
+    note: "`error_y` (which `<SvgPlot>` rejects), then drawable data, then an unsupported prop (which `<SvgBackend>` rejects), then drawable again, in turn (\"next\"). Each failure goes to `onError`, once, and a box the plot's size says so; the app re-renders on each (its log), with `data` written inline",
     svgOnly: true,
     inlineData: true,
     props,
     next: (_, n) => steps[n % steps.length],
   }
+}
+
+/** `onError`'s default (none passed), `errorFallback`, and `onError={false}`. */
+function onErrorDefault(): InteractFixture[] {
+  const line = { type: 'scatter' as const, mode: 'lines+markers' as const, name: 'A', x: [1, 2, 3], y: [2, 1, 3] }
+  const props: InteractFixture['props'] = { data: [{ ...line, error_y: { type: 'data' as const, array: [0.5, 0.5, 0.5] } }], layout: baseLayout }
+  const fixed = { ...props, data: [line] }
+  const steps = [props, fixed, { ...props, errorFallback: 'No chart here' }, { ...props, errorFallback: (e: Error) => `No chart: ${e.message}` }]
+  return [
+    {
+      id: 'on-error-default',
+      title: "No `onError`: what the SVG backend can't draw (SVG only)",
+      note: "`error_y`, then drawable data, then `error_y` with an `errorFallback` (content, then a function of the error), in turn (\"next\"): a box the plot's size says it couldn't be drawn (or shows `errorFallback`), React logs the error, and the rest of the page stays up",
+      svgOnly: true,
+      ownOnError: true,
+      props,
+      next: (_, n) => steps[n % steps.length],
+    },
+    {
+      id: 'on-error-throw',
+      title: "`onError={false}`: the error throws, to the app's boundary (SVG only)",
+      note: "`error_y`: the app's error boundary (around each panel's plot) catches it",
+      svgOnly: true,
+      ownOnError: true,
+      props: { ...props, onError: false },
+    },
+  ]
 }
 
 /** crashes' Car Crash Deaths on a phone: 26 stacked bars, inside labels, a total above each (an annotation). */
