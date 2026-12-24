@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useMemo, useEffect, useRef, useCallback } from 'react';
+import { useMemo, useEffect, useRef, useCallback, useState } from 'react';
 import { useContainerWidth } from './useContainerWidth.js';
 import { useFittedTicks } from './useFittedTicks.js';
 import { usePlotlyAutosize } from './usePlotlyAutosize.js';
@@ -9,6 +9,7 @@ import { useLegendHover } from './useLegendHover.js';
 import { useActiveTrace } from '../interaction/useActiveTrace.js';
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
 import { mergePlotLayouts } from './mergePlotLayouts.js';
+import { errorReporter } from '../core/errors.js';
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss.js';
 import { useUnifiedHoverY } from './useUnifiedHoverY.js';
 import { usePlotlyBrush } from './usePlotlyBrush.js';
@@ -95,9 +96,12 @@ export function Plot(props) {
  *
  * All features can be individually disabled.
  */
-export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, fitTicks = true, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, unifiedHoverY, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, }) {
+export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, fitTicks = true, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, unifiedHoverY, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, onError, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
+    const onErrorRef = useRef(onError);
+    onErrorRef.current = onError;
+    const [errors] = useState(errorReporter);
     const fittedTicks = useFittedTicks(fitTicks, data, userLayout, ref);
     const applyTicks = fittedTicks.apply;
     const initializedRef = useRef(false);
@@ -696,7 +700,7 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
             // re-fading via `afterRender`'s restyle.
             applyFadeSoloRef.current(plotData);
             remeasure();
-            P.react(plotDivRef.current, plotData, mergedLayout, mergedConfig).then(() => {
+            return P.react(plotDivRef.current, plotData, mergedLayout, mergedConfig).then(() => {
                 if (!initializedRef.current) {
                     initializedRef.current = true;
                     bindEvents(plotDivRef.current);
@@ -705,13 +709,18 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
                 else {
                     afterRender(false);
                 }
+                errors.clear();
             });
+        }).catch((e) => {
+            if (!onErrorRef.current)
+                throw e;
+            errors.report(e, onErrorRef.current);
         });
         // Reset initialized flag on cleanup so bindEvents runs again after
         // StrictMode remount or dep change (Plotly.purge in the unmount effect
         // removes all event bindings, so they must be re-bound).
         return () => { initializedRef.current = false; };
-    }, [plotData, mergedLayout, mergedConfig, width, resizes, remeasure, afterRender, bindEvents, loadPlotly]);
+    }, [plotData, mergedLayout, mergedConfig, width, resizes, remeasure, afterRender, bindEvents, loadPlotly, errors]);
     // (Removed: the prior `useEffect` that dispatched `Plotly.update` for
     // linked traces on `activeTrace` change. `linkedData` now depends on
     // `activeTrace` and is part of `plotData`, so the main `Plotly.react`

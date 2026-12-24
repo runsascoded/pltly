@@ -29,6 +29,8 @@ import { zoomCorners, zoomboxPath } from './pan.js';
 import { usePan } from './usePan.js';
 import { BACKGROUND, DEFAULT_LINE, luminance } from './color.js';
 import { recordFigure, SVG_PLOT_CLASS } from './figure.js';
+import { ErrorFrame, PlotErrorBoundary } from './PlotErrorBoundary.js';
+import { errorReporter } from '../core/errors.js';
 /** plotly: plots/layout_attributes.ts default `height` (used when the container has no height). */
 const DEFAULT_HEIGHT = 450;
 function useContainerSize(enabled) {
@@ -65,7 +67,15 @@ function pinRanges(layout, scene) {
         ...(scene.yaxis2 && { yaxis2: { ...layout.yaxis2, range: layoutRange(scene.yaxis2), autorange: false } }),
     };
 }
-export function SvgPlot({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touchDrag, }) {
+export function SvgPlot(props) {
+    const { onError, onScene, data, layout = EMPTY_LAYOUT, width, height, strict, measureText, legendItem, className, style } = props;
+    const [errors] = useState(errorReporter);
+    const drew = useCallback((scene) => { errors.clear(); onScene?.(scene); }, [errors, onScene]);
+    if (!onError)
+        return _jsx(SvgPlotView, { ...props });
+    return (_jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, width, height, strict, measureText, legendItem], fallback: error => (_jsx(ErrorFrame, { error: error, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, width: width ?? layout.width, height: height ?? layout.height, style: style })), children: _jsx(SvgPlotView, { ...props, onScene: drew }) }));
+}
+function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touchDrag, }) {
     const fixedW = width ?? layout.width;
     const fixedH = height ?? layout.height;
     const { ref, size } = useContainerSize(fixedW === undefined || fixedH === undefined);

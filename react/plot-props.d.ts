@@ -24,6 +24,13 @@ export interface PlotBaseProps {
     /** SVG backend only: `false` downgrades unsupported `data`/`layout` attributes from throwing
      *  `UnsupportedFeatureError` to warnings. Default `true`. */
     strict?: boolean;
+    /** The plot failed to draw. SVG backend: called in place of throwing (e.g. `strict`'s `UnsupportedFeatureError`),
+     *  and an empty box the plot's size (`data-pltly-error`) stands in until `data`, `layout`, `config` or `strict`
+     *  changes, when it draws again; without it, the error throws, as any component's (to the app's error boundary,
+     *  or React unmounts the page). Plotly backend: loading plotly.js or `Plotly.react` rejected (react-plotly.js's
+     *  `onError`); without it, the rejection goes unhandled. Either way, a failure like the last one reported (same
+     *  name and message) isn't reported again until the plot draws. */
+    onError?: (error: Error) => void;
     style?: CSSProperties;
     /** Disable automatic mobile touch fixes (default: false) */
     disableMobileFix?: boolean;

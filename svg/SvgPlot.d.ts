@@ -99,8 +99,14 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     /** Touch drags pan / zoom (per `dragmode`), as the mouse's do, and so don't scroll the page. Default `false`: a
      *  swipe over the plot always scrolls the page (plotly's touch drags pan / zoom wherever `dragmode` allows). */
     touchDrag?: boolean;
+    /** The plot failed to draw (e.g. `strict`'s `UnsupportedFeatureError`): called with the error, in place of throwing
+     *  it, and an empty box the plot's size (`data-pltly-error`) stands in until `data`, `layout`, `width`, `height`,
+     *  `strict`, `measureText` or `legendItem` changes, when it draws again. A failure like the last one isn't
+     *  reported again until the plot draws. Without it, the error throws, as any component's (to the app's error
+     *  boundary, or React unmounts the page). */
+    onError?: (error: Error) => void;
 }
-export declare function SvgPlot({ data, layout, width, height, strict, className, style, measureText, legendItem, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss, unifiedHoverY, disableLegendHover, disableSoloTrace, disableSoloDismiss, soloMode, traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight, fadeInactiveAxis, linkedTraces, onRelayout, doubleClick, touchDrag, }: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
+export declare function SvgPlot(props: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render
