@@ -45,7 +45,7 @@ import { layoutShapes, resolveShapes, shapeExtremes } from './shapes.js';
 import { layoutImages, resolveImages } from './images.js';
 import { computeTicksWithState, dateInputToMs, dateToMs, hoverLabelText, msToDate } from './ticks.js';
 import { stackOpts, stackTraces } from './stack.js';
-const { abs, ceil, floor, max, min, round, sqrt } = Math;
+const { abs, ceil, floor, log, max, min, round, sqrt, LN10 } = Math;
 // plotly: src/constants/alignment.ts
 const MID_SHIFT = 0.35;
 const CAP_SHIFT = 0.7;
@@ -94,6 +94,13 @@ function d2c(v, type) {
     const n = typeof v === 'number' ? v : Number(v.trim());
     return isFinite(n) ? n : undefined;
 }
+/** plotly `ax.c2l` on log axes (`toLog`): positive values → log10, others → `undefined` (plotly `BADNUM`). Log axes
+ *  keep their data in log10 units, as linear space, so ranges, pixels and padding work as on linear axes. */
+function toLog(n) {
+    return n !== undefined && n > 0 ? log(n) / LN10 : undefined;
+}
+/** plotly `LOG_CLIP`: where a log axis puts zero for a fill (`c2p(0, true)`), in range lengths below its middle. */
+const LOG_CLIP = 10;
 /** plotly: lib/dates.ts#isDateTime (4-digit years only; numbers are tried as strings, as plotly does). */
 function isDateTime(v) {
     if (v instanceof Date)
@@ -310,6 +317,12 @@ function mapAxis(ax, range, offset, length) {
     const l2p = (v) => round2(b + m * v);
     return { ax, range, offset, length, m, b, l2p, abs: v => offset + l2p(v) };
 }
+/** A fill's zero line (plotly `c2p(0, true)`): on a log axis, `LOG_CLIP` range lengths below its middle, so the fill
+ *  runs off the plot. */
+function zeroPx(A) {
+    const [r0, r1] = A.range;
+    return A.abs(A.ax.type === 'log' ? 0.5 * (r0 + r1 - 2 * LOG_CLIP * abs(r0 - r1)) : 0);
+}
 // ---------------------------------------------------------------------------
 // Entry point
 /** An axis's range as `layout` input: on date axes plotly's date strings (`msToDate`), since a number there reads as
@@ -340,6 +353,8 @@ export function layoutScene(data, layout, opts) {
         const letter = id === 'x' ? 'x' : 'y';
         const on = id === 'x' ? data : data.filter(t => yAxisIdOf(t) === id);
         const type = layout[AXIS_KEY[id]]?.type ?? autoType(firstAxisData(on, letter));
+        if (type === 'log')
+            return { type, conv: v => toLog(d2c(v, 'linear')), categories: null };
         if (type !== 'category')
             return { type, conv: v => d2c(v, type), categories: null };
         const { categories, index } = registerCategories(on, letter);
@@ -349,14 +364,23 @@ export function layoutScene(data, layout, opts) {
     // plotly: plots.ts#supplyDataDefaults — default colors skip traces with `visible: false`
     let colorCnt = 0;
     const typeOf = (t) => t.type ?? 'scatter';
+    // log axes hold log10 values, which bars' sizes and stacks' sums can't add up (plotly sums data, then logs it)
+    for (const t of data) {
+        if (t.visible === false || (converters.x.type !== 'log' && converters[yAxisIdOf(t)].type !== 'log'))
+            continue;
+        if (typeOf(t) === 'bar')
+            report('bar', 'on a log axis');
+        else if (t.stackgroup)
+            report('scatter.stackgroup', 'on a log axis');
+    }
     const resolved = data.map((trace, index) => {
         const dfltColor = colorway[colorCnt % colorway.length];
         if (trace.visible !== false)
             colorCnt++;
         const visible = trace.visible === undefined || trace.visible === true;
-        const convs = [converters.x.conv, converters[yAxisIdOf(trace)].conv];
+        const convs = [converters.x, converters[yAxisIdOf(trace)]];
         if (typeOf(trace) === 'bar')
-            return resolveBar(trace, index, visible, dfltColor, converters.x, converters[yAxisIdOf(trace)], report);
+            return resolveBar(trace, index, visible, dfltColor, ...convs, report);
         return resolveScatter(trace, index, visible, dfltColor, ...convs, layout.hovermode !== false, font, report);
     });
     stackScatters(resolved, data, converters);
@@ -500,7 +524,9 @@ export function layoutScene(data, layout, opts) {
     }
     const measure = opts.measureText ?? defaultMeasureText();
     const positions = byAxis(id => axisPosition(axes[id]));
-    const shapes = resolveShapes(layout.shapes ?? [], positions, defaultYRef(used), themed('line', SHAPE_LINE));
+    // plotly `shapePositionToRange`: on log axes, shapes take data values (annotations and images, log10 units)
+    const shapePositions = byAxis(id => axes[id].type === 'log' ? (v) => toLog(positions[id](v)) : positions[id]);
+    const shapes = resolveShapes(layout.shapes ?? [], shapePositions, defaultYRef(used), themed('line', SHAPE_LINE));
     const images = resolveImages(layout.images ?? [], positions);
     const annotations = resolveAnnotations(layout.annotations ?? [], { toCalc: positions, dfltYRef: defaultYRef(used), font, dfltLineColor: themed('line', DEFAULT_LINE), measure });
     if (data.length) {
@@ -573,7 +599,7 @@ export function layoutScene(data, layout, opts) {
             const segments = scatterSegments(t, mapped.x, mapped[t.yaxis]);
             const mark = scatterMark(t, data[t.index], data[t.index].zorder ?? 0, segments, mapped.x, mapped[t.yaxis], { font, ...formats });
             scatterMarks.push(mark);
-            filled.push({ r: t, mark, segments, zero: { x: mapped.x.abs(0), y: mapped[t.yaxis].abs(0) } });
+            filled.push({ r: t, mark, segments, zero: { x: zeroPx(mapped.x), y: zeroPx(mapped[t.yaxis]) } });
         }
     }
     scatterFills(filled);
@@ -728,13 +754,14 @@ function firstAxisData(data, letter) {
     }
     return undefined;
 }
-function toCalc(values, conv, n) {
-    // plotly: missing `x` / `y` default to the point index (`x0: 0`, `dx: 1`)
+function toCalc(values, conv, n, type) {
+    // plotly: missing `x` / `y` default to the point index (`x0: 0`, `dx: 1`), in calc space (which on a log axis is
+    // the data's, and 0 is invalid)
     if (!values)
-        return Array.from({ length: n }, (_, i) => i);
+        return Array.from({ length: n }, (_, i) => type === 'log' ? toLog(i) : i);
     return values.slice(0, n).map(conv);
 }
-function resolveScatter(t, index, visible, dfltColor, xConv, yConv, hoverable, font, report) {
+function resolveScatter(t, index, visible, dfltColor, X, Y, hoverable, font, report) {
     const n = min(t.x?.length ?? Infinity, t.y?.length ?? Infinity);
     const len = isFinite(n) ? n : 0;
     // plotly: scatter/defaults.ts — lines+markers below PTS_LINESONLY (20) points, unless stacked
@@ -761,8 +788,8 @@ function resolveScatter(t, index, visible, dfltColor, xConv, yConv, hoverable, f
         visible,
         opacity: t.opacity ?? 1,
         dashName: t.line?.dash ?? 'solid',
-        x: toCalc(t.x, xConv, len),
-        y: toCalc(t.y, yConv, len),
+        x: toCalc(t.x, X.conv, len, X.type),
+        y: toCalc(t.y, Y.conv, len, Y.type),
         hasLines,
         hasMarkers,
         hasText: flags.includes('text'),
@@ -822,8 +849,8 @@ function resolveBar(t, index, visible, dfltColor, X, Y, report) {
         visible,
         opacity: t.opacity ?? 1,
         orientation,
-        x: toCalc(t.x, X.conv, len),
-        y: toCalc(t.y, Y.conv, len),
+        x: toCalc(t.x, X.conv, len, X.type),
+        y: toCalc(t.y, Y.conv, len, Y.type),
         width: t.width,
         offset: t.offset,
         base,
@@ -940,7 +967,7 @@ function axisScene(A, { counters, edges, forcing, hasBarsAlong, measure, paper, 
     labelStandoff += (ax.linewidth || 1) / 2;
     const positions = ticks.values.map(value => A.abs(value));
     const withText = ticks.values.flatMap((value, k) => ax.showticklabels && ticks.labels[k]
-        ? [{ k, value, pos: positions[k], rel: A.l2p(value), lines: splitLines(ticks.labels[k]) }]
+        ? [{ k, value, pos: positions[k], rel: A.l2p(value), lines: splitLines(ticks.labels[k]), style: ticks.styles?.[k] }]
         : []);
     const placed = placeTickLabels({
         side,
@@ -949,7 +976,8 @@ function axisScene(A, { counters, edges, forcing, hasBarsAlong, measure, paper, 
         mainLinePos,
         labelStandoff,
         tickangle: ax.tickangle,
-        autotickangles: ax.autotickangles,
+        // plotly `drawLabels`: no auto angle for log axes' digit ticks (`D1` / `D2`)
+        autotickangles: ax.type === 'log' && String(ticks.dtick).charAt(0) === 'D' ? null : ax.autotickangles,
         m: A.m,
         overflow: ax.type === 'category' ? 'allow' : 'hide past div',
         paper,
@@ -959,7 +987,9 @@ function axisScene(A, { counters, edges, forcing, hasBarsAlong, measure, paper, 
     const labelAt = new Map(withText.map((l, j) => [l.k, placed.labels[j]]));
     const sceneTicks = ticks.values.map((value, k) => {
         const p = labelAt.get(k);
-        const label = p && !p.hidden ? { x: p.x, y: p.y, anchor: p.anchor, lines: p.lines, rotate: p.rotate, box: p.box } : null;
+        const label = p && !p.hidden
+            ? { x: p.x, y: p.y, anchor: p.anchor, lines: p.lines, ...p.size !== fs && { size: p.size }, rotate: p.rotate, box: p.box }
+            : null;
         return { value, pos: positions[k], text: ticks.labels[k], label };
     });
     // Tick marks: plotly axes.ts#makeTickPath — from the line edge outward, `ticklen` long
@@ -1574,11 +1604,18 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, subplots,
                     prev = r.x[i];
                 }
             }
+            // (log axes: the data, for events; a missing `x` / `y` is the point index, plotly's `x0: 0`, `dx: 1`)
+            const dataOf = (id, values) => axes[id].tickState.type !== 'log' ? undefined
+                : x.map((v, i) => v === undefined ? undefined : values ? d2c(values[i], 'linear') : i);
+            const xData = dataOf('x', t.x);
+            const yData = dataOf(r.yaxis, t.y);
             traces.push({
                 ...base,
                 kind: 'scatter',
                 x,
                 y,
+                ...xData && { xData },
+                ...yData && { yData },
                 hasMarkers: r.hasMarkers,
                 // plotly: drawing#makePointStyleFns `ms2mrc`: `(size || 6) / 2`, or a bubble's per point
                 mrc: !r.hasMarkers ? 0 : r.bubble ? (stack ? stack.i.map(di => di === null ? 0 : r.bubble.mrc[di]) : r.bubble.mrc) : (r.markerSize || 6) / 2,

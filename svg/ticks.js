@@ -45,7 +45,9 @@ const SIPREFIXES = ['f', 'p', 'n', 'μ', 'm', '', 'k', 'M', 'G', 'T'];
 // ---------------------------------------------------------------------------
 // Value conversion
 export { dateInputToMs, dateToMs } from '../core/dates.js';
-function toLinear(v, type, categories) {
+/** An axis value → linear space. On log axes `data` values (plotly `d2l`) are log10'd (non-positive ones: `NaN`,
+ *  plotly's `BADNUM`); `range` and `tick0` values are log10 units already (plotly `r2l`). */
+function toLinear(v, type, categories, data = false) {
     if (type === 'date' && typeof v === 'string')
         return dateToMs(v);
     if (type === 'category' && typeof v === 'string') {
@@ -58,7 +60,11 @@ function toLinear(v, type, categories) {
     const n = Number(v);
     if (!isFinite(n))
         throw new Error(`pltly/svg: non-numeric axis value ${JSON.stringify(v)}`);
-    return n;
+    return type === 'log' && data ? n > 0 ? log10p(n) : NaN : n;
+}
+/** plotly: set_convert.ts `fromLog` (log axes' `l2c`). */
+function fromLog(v) {
+    return pow(10, v);
 }
 function lpad(val, digits) {
     return String(val + pow(10, digits)).substr(1);
@@ -109,21 +115,32 @@ const roundBase24 = [1, 2, 3, 6, 12];
 const roundBase60 = [1, 2, 5, 10, 15, 30];
 const roundDays = [1, 2, 3, 7, 14];
 /**
- * Smallest element of sorted `arr` strictly greater than `val` (else the last element).
- * plotly: src/lib/search.ts#roundUp (:105), non-reversed.
+ * Smallest element of sorted `arr` strictly greater than `val` (else the last element); `reverse`: the largest
+ * strictly less. plotly: src/lib/search.ts#roundUp (:105).
  */
-function roundUp(val, arr) {
+function roundUp(val, arr, reverse = false) {
     let low = 0;
     let high = arr.length - 1;
     let c = 0;
+    const dlow = reverse ? 0 : 1;
+    const dhigh = reverse ? 1 : 0;
+    const rounded = reverse ? ceil : floor;
     while (low < high && c++ < 100) {
-        const mid = floor((low + high) / 2);
+        const mid = rounded((low + high) / 2);
         if (arr[mid] <= val)
-            low = mid + 1;
+            low = mid + dlow;
         else
-            high = mid;
+            high = mid - dhigh;
     }
     return arr[low];
+}
+// plotly: axes.ts — log10 of the digits 1-10 (`D1`) and of 2, 5 (`D2`), with one below 1 so reversed axes round
+// down past it
+const roundLog1 = [-0.046, 0, 0.301, 0.477, 0.602, 0.699, 0.778, 0.845, 0.903, 0.954, 1];
+const roundLog2 = [-0.301, 0, 0.301, 0.699, 1];
+/** d3 v3's `d3.round` (plotly axes.ts#d3Round). */
+function d3Round(x, n) {
+    return n ? round(x * (n = pow(10, n))) / n : round(x);
 }
 /** plotly: axes.ts#roundDTick (:1383) */
 function roundDTick(roughDTick, base, roundingSet) {
@@ -137,11 +154,24 @@ function log10p(x) {
     return log(x) / LN10;
 }
 /**
- * "Nice" dtick + tick0 from a rough spacing. plotly: axes.ts#autoTicks (:1403-1508), linear + date
- * branches (log / category / angular omitted).
+ * "Nice" dtick + tick0 from a rough spacing. plotly: axes.ts#autoTicks (:1403-1508), linear, log, date and
+ * category branches (angular omitted).
  */
-function autoTicks(type, roughDTick, tickformat) {
+function autoTicks(type, roughDTick, range, tickformat) {
     const getBase = (v) => pow(v, floor(log10p(roughDTick)));
+    if (type === 'log') {
+        // over 0.7 decades a tick: only powers of 10
+        if (roughDTick > 0.7)
+            return { dtick: ceil(roughDTick), tick0: 0 };
+        // a span under a decade: ticks evenly spaced in data units, labeled in full
+        if (abs(range[1] - range[0]) < 1) {
+            const nt = 1.5 * abs((range[1] - range[0]) / roughDTick);
+            const rough = abs(pow(10, range[1]) - pow(10, range[0])) / nt;
+            return { dtick: 'L' + roundDTick(rough, pow(10, floor(log10p(rough))), roundBase10), tick0: 0 };
+        }
+        // the digits between powers of 10: 2 and 5, or all of them
+        return { dtick: roughDTick > 0.3 ? 'D2' : 'D1', tick0: 0 };
+    }
     if (type === 'date') {
         const roughX2 = 2 * roughDTick;
         if (roughX2 > ONEAVGYEAR) {
@@ -187,6 +217,9 @@ function beyondSI(exponent) {
 function autoTickRound(type, dtick, tick0, range, exponentformat, minexponent) {
     if (type === 'category')
         return { tickround: null, tickexponent: 0 };
+    // log digits (`D1` / `D2`): no rounding (labels are whole digits, or powers formatted on their own)
+    if (typeof dtick === 'string' && dtick.charAt(0) === 'D')
+        return { tickround: null, tickexponent: 0 };
     if (type === 'date') {
         const tick0str = msToDate(tick0).replace(/(^-|i)/g, '');
         const tick0len = tick0str.length;
@@ -211,9 +244,11 @@ function autoTickRound(type, dtick, tick0, range, exponentformat, minexponent) {
         }
         return { tickround, tickexponent: 0 };
     }
-    const d = Number(dtick);
+    // linear; log with a numeric or `L<f>` dtick, rounded in data units (plotly `ax.range.map(ax.r2d)`)
+    const d = typeof dtick === 'string' ? Number(dtick.slice(1)) : dtick;
+    const rng = type === 'log' ? range.map(fromLog) : range;
     const tickround = 2 - floor(log10p(d) + 0.01);
-    const maxend = max(abs(range[0]), abs(range[1]));
+    const maxend = max(abs(rng[0]), abs(rng[1]));
     const rangeexp = floor(log10p(maxend) + 0.01);
     let tickexponent = 0;
     if (abs(rangeexp) > minexponent) {
@@ -259,12 +294,23 @@ function incrementMonth(ms, dMonth) {
 function monthsOf(dtick) {
     return Number(dtick.substr(1));
 }
-/** Step one tick. plotly: axes.ts#tickIncrement (:1577), numeric + `'M<n>'` branches. */
+/** Step one tick. plotly: axes.ts#tickIncrement (:1577). */
 function tickIncrement(x, dtick, axrev) {
     const sign = axrev ? -1 : 1;
     if (typeof dtick === 'number')
         return increment(x, sign * dtick);
-    return incrementMonth(x, sign * monthsOf(dtick));
+    const tType = dtick.charAt(0);
+    const dtSigned = sign * Number(dtick.slice(1));
+    if (tType === 'M')
+        return incrementMonth(x, dtSigned);
+    // log, `L<f>`: the next multiple in data units
+    if (tType === 'L')
+        return log(pow(10, x) + dtSigned) / LN10;
+    // log, `D1` / `D2`: the next digit's log10 (the table's are only close enough to round)
+    const tickset = dtick === 'D2' ? roundLog2 : roundLog1;
+    const x2 = x + sign * 0.01;
+    const frac = roundUp(mod(x2, 1), tickset, axrev);
+    return floor(x2) + log(d3Round(pow(10, frac), 1)) / LN10;
 }
 /** plotly: axes.ts#expandRange (:84) — pad by 1e-4 of the span so edge ticks survive rounding. */
 function expandRange([r0, r1]) {
@@ -273,13 +319,22 @@ function expandRange([r0, r1]) {
 }
 /**
  * First tick at or inside `r0` (the expanded range start, in axis direction).
- * plotly: axes.ts#tickFirst (:1608-1655), numeric + `'M<n>'` branches (the latter walks from tick0
- * in growing month jumps until two steps straddle `r0`).
+ * plotly: axes.ts#tickFirst (:1608-1655): numeric, log (`'L<f>'`, `'D1'` / `'D2'`), and `'M<n>'` (which walks
+ * from tick0 in growing month jumps until two steps straddle `r0`).
  */
 function tickFirst(r0, dtick, tick0, axrev) {
-    if (typeof dtick === 'number') {
-        const sRound = axrev ? floor : ceil;
+    const sRound = axrev ? floor : ceil;
+    if (typeof dtick === 'number')
         return sRound((r0 - tick0) / dtick) * dtick + tick0;
+    const tType = dtick.charAt(0);
+    // log: `L<f>` (`tick0` in data units), `D1` / `D2`
+    if (tType === 'L') {
+        const dtNum = Number(dtick.slice(1));
+        return log(sRound((pow(10, r0) - tick0) / dtNum) * dtNum + tick0) / LN10;
+    }
+    if (tType === 'D') {
+        const frac = roundUp(mod(r0, 1), dtick === 'D2' ? roundLog2 : roundLog1, axrev);
+        return floor(r0) + log(d3Round(pow(10, frac), 1)) / LN10;
     }
     const dtNum = monthsOf(dtick);
     let t0 = tick0;
@@ -335,10 +390,8 @@ function numSeparate(value, separatethousands) {
 /**
  * Default (no `tickformat`) numeric label. plotly: axes.ts#numFormat (:2067-2165), minus `'power'`
  * exponentformat and `showexponent` variants (all exponents shown, plotly's default).
- * `extraPrecision` is plotly's `hover` rounding path, which array-mode ticks without `ticktext` also
- * take; `hover` (hover labels proper) also prefers `hoverformat` and never hides the exponent.
  */
-function numFormat(v, ax, extraPrecision, hover = false, hoverformat) {
+function numFormat(v, ax, { extraPrecision = false, hover = false, hoverformat, hideExp = false } = {}) {
     const tickformat = (hover && hoverformat) || ax.tickformat;
     if (tickformat)
         return d3NumFormat(tickformat)(v);
@@ -346,9 +399,6 @@ function numFormat(v, ax, extraPrecision, hover = false, hoverformat) {
     let tickRound = ax.tickround;
     let exponent = ax.tickexponent;
     const exponentFormat = ax.exponentformat;
-    // plotly axes.ts#formatLinear (:1963): with `showexponent: 'all'`, zero never gets an exponent
-    // (hover labels never hide it: `hideexp = 'never'`)
-    const hideExp = !hover && abs(v / Number(ax.dtick)) < 1e-6;
     if (extraPrecision) {
         const ah = autoTickRound('linear', abs(v) || 1, 0, [0, v || 1], exponentFormat, ax.minexponent);
         tickRound = (Number(ah.tickround) || 0) + 4;
@@ -532,17 +582,75 @@ function withAffixes(text, ax, at) {
         text += ax.ticksuffix;
     return text;
 }
+/** A linear axis's label. plotly: axes.ts#formatLinear — with `showexponent: 'all'`, zero gets no exponent. */
+function formatLinear(x, ax, extraPrecision) {
+    return numFormat(x, ax, { extraPrecision, hideExp: abs(x / Number(ax.dtick)) < 1e-6 });
+}
+/**
+ * A log axis's label for `x` (log10 units), with its size and shift (`size`: the tick font size). plotly:
+ * axes.ts#formatLog, `minorloglabels: 'small digits'`. Powers of 10 (and numeric dticks' ticks) are numbers, or
+ * `<n>e±<p>` with `exponentformat: 'e'` past 10³; with `'L<f>'` ticks, `tickformat`, or extra precision (hover,
+ * array ticks), every label is the number; the digits between powers are ¾-size digits.
+ */
+function formatLog(x, ax, size, { extraPrecision = false, hover = false, hoverformat } = {}) {
+    const out = { text: '', size, dx: 0, dy: 0 };
+    let dtick = ax.dtick;
+    let dt0 = typeof dtick === 'string' ? dtick.charAt(0) : '';
+    if (extraPrecision && dt0 !== 'L') {
+        dtick = 'L3';
+        dt0 = 'L';
+    }
+    if (ax.tickformat || dt0 === 'L') {
+        out.text = numFormat(fromLog(x), ax, { extraPrecision, hover, hoverformat });
+    }
+    else if (typeof dtick === 'number' || (dt0 === 'D' && mod(x + 0.01, 1) < 0.1)) {
+        const [mantissa, exp] = fromLog(x).toExponential(0).split('e');
+        const p = +exp;
+        const absP = abs(p);
+        const ef = ax.exponentformat;
+        if (isSIFormat(ef) && beyondSI(p)) {
+            throw new Error(`pltly/svg: a log tick at 10^${p} needs exponentformat 'power' (unsupported)`);
+        }
+        else if ((ef === 'e' || ef === 'E') && absP > 2) {
+            out.text = mantissa + ef + (p > 0 ? '+' : MINUS_SIGN) + absP;
+        }
+        else {
+            // plotly's `'fakehover'`: rounded as a hover label is
+            out.text = numFormat(fromLog(x), ax, { extraPrecision: true });
+            if (dtick === 'D1' && ax.letter === 'y')
+                out.dy -= out.size / 6;
+        }
+    }
+    else {
+        out.text = String(round(fromLog(mod(x, 1))));
+        out.size *= 0.75;
+    }
+    // with every digit labeled, the powers of 10 move aside, so they don't run into the 9s before them
+    if (ax.dtick === 'D1') {
+        const c = out.text.charAt(0);
+        if (c === '0' || c === '1') {
+            if (ax.letter === 'y') {
+                out.dx -= out.size / 4;
+            }
+            else {
+                out.dy += out.size / 2;
+                out.dx += (ax.range[1] > ax.range[0] ? 1 : -1) * out.size * (x < 0 ? 0.5 : 0.25);
+            }
+        }
+    }
+    return out;
+}
 function tickLabel(x, ax, extraPrecision, state) {
     if (ax.type === 'category')
         return formatCategory(x, ax);
     if (ax.type === 'date')
         return formatDateTick(x, ax, extraPrecision, state);
-    return numFormat(x, ax, extraPrecision);
+    return formatLinear(x, ax, extraPrecision);
 }
 /**
- * Hover label text for linear value `v` (ms on date axes): the tick formatter with `hover = true`
- * (extra precision, one-line dates, `hoverformat` over `tickformat`). plotly: axes.ts#hoverLabelText
- * → `tickText(ax, v, 'hover')` → `formatDate` / `formatLinear` → `numFormat` (hover branch). In array
+ * Hover label text for linear value `v` (ms on date axes, log10 units on log axes): the tick formatter with
+ * `hover = true` (extra precision, one-line dates, `hoverformat` over `tickformat`). plotly: axes.ts#hoverLabelText
+ * → `tickText(ax, v, 'hover')` → `formatDate` / `formatLog` / `formatLinear` → `numFormat` (hover branch). In array
  * tick mode, a value within 1/10000 of the range from a `tickval` shows its `ticktext`.
  */
 export function hoverLabelText(ax, v, hoverformat) {
@@ -552,9 +660,12 @@ export function hoverLabelText(ax, v, hoverformat) {
         if (i >= 0)
             return String(ax.ticktext[i]);
     }
+    const hover = { extraPrecision: true, hover: true, hoverformat };
     const text = ax.type === 'category'
         ? formatCategory(v, ax)
-        : ax.type === 'date' ? formatDateTick(v, ax, true, null, hoverformat) : numFormat(v, ax, true, true, hoverformat);
+        : ax.type === 'date'
+            ? formatDateTick(v, ax, true, null, hoverformat)
+            : ax.type === 'log' ? formatLog(v, ax, 0, hover).text : numFormat(v, ax, hover);
     return withAffixes(text, ax, 'hover');
 }
 // ---------------------------------------------------------------------------
@@ -563,7 +674,9 @@ function resolveRange(cfg, type) {
     if (cfg.range)
         return [toLinear(cfg.range[0], type, cfg.categories), toLinear(cfg.range[1], type, cfg.categories)];
     if (cfg.extent) {
-        const extent = [toLinear(cfg.extent[0], type, cfg.categories), toLinear(cfg.extent[1], type, cfg.categories)];
+        const extent = [toLinear(cfg.extent[0], type, cfg.categories, true), toLinear(cfg.extent[1], type, cfg.categories, true)];
+        if (extent.some(isNaN))
+            throw new Error(`pltly/svg: a log axis's extent must be positive (${JSON.stringify(cfg.extent)})`);
         const rangemode = type === 'linear' ? cfg.rangemode : 'normal';
         return autoRange(extent, cfg.length, cfg.padded ?? true, rangemode);
     }
@@ -587,11 +700,13 @@ function cleanDtick(dtick, type) {
     }
     if (type === 'date' && /^M\d+$/.test(dtick) && monthsOf(dtick) > 0)
         return dtick;
+    if (type === 'log' && ((/^L/.test(dtick) && Number(dtick.slice(1)) > 0) || dtick === 'D1' || dtick === 'D2'))
+        return dtick;
     return dflt;
 }
 /**
  * Compute tick values + labels for a plotly-style axis. Mirrors plotly's `prepTicks` → `calcTicks`
- * (axes.ts :665-718, :908-1275) / `arrayTicks` (:1323) for linear + date axes, major ticks only.
+ * (axes.ts :665-718, :908-1275) / `arrayTicks` (:1323) for linear, log, date and category axes, major ticks only.
  */
 export function computeTicks(cfg) {
     return computeTicksWithState(cfg).ticks;
@@ -629,7 +744,7 @@ export function computeTicksWithState(cfg) {
         }
         if (tickmode === 'array')
             nt *= 100;
-        const auto = autoTicks(type, abs(range[1] - range[0]) / nt, cfg.tickformat);
+        const auto = autoTicks(type, abs(range[1] - range[0]) / nt, range, cfg.tickformat);
         dtick = auto.dtick;
         tick0 = auto.tick0;
         // plotly: axes.ts#prepTicks — "check for a forced minimum dtick"
@@ -643,6 +758,7 @@ export function computeTicksWithState(cfg) {
         dtick = 0.1;
     const ax = {
         type,
+        letter: cfg.letter ?? 'x',
         range,
         dtick,
         tick0,
@@ -652,7 +768,7 @@ export function computeTicksWithState(cfg) {
         separatethousands: cfg.separatethousands ?? false,
         minexponent,
         tickmode,
-        tickvals: tickmode === 'array' ? (cfg.tickvals ?? []).map(v => toLinear(v, type, cfg.categories)) : undefined,
+        tickvals: tickmode === 'array' ? (cfg.tickvals ?? []).map(v => toLinear(v, type, cfg.categories, true)) : undefined,
         ticktext: tickmode === 'array' ? cfg.ticktext : undefined,
         categories: type === 'category' ? (cfg.categories ?? []) : undefined,
         tickprefix: cfg.tickprefix,
@@ -662,6 +778,8 @@ export function computeTicksWithState(cfg) {
         showticksuffix: cfg.showticksuffix ?? cfg.showtickprefix ?? 'all',
     };
     const state = { prevHead: '' };
+    const fontSize = cfg.tickfontSize ?? 12;
+    const isLog = type === 'log';
     if (tickmode === 'array') {
         const [e0, e1] = expandRange(range);
         const tickMin = min(e0, e1);
@@ -670,14 +788,18 @@ export function computeTicksWithState(cfg) {
         const ticktext = cfg.ticktext ?? [];
         const values = [];
         const labels = [];
+        // plotly `arrayTicks`: log labels format with an `'L<f>'` dtick (no `D1` shifts), and extra precision
+        if (isLog && !(typeof ax.dtick === 'string' && ax.dtick.charAt(0) === 'L'))
+            ax.dtick = 'L' + pow(10, floor(min(range[0], range[1])) - 1);
         tickvals.forEach((tv, i) => {
-            const v = toLinear(tv, type, cfg.categories);
+            const v = toLinear(tv, type, cfg.categories, true);
             if (v > tickMin && v < tickMax) {
                 values.push(v);
-                labels.push(i < ticktext.length ? String(ticktext[i]) : tickLabel(v, ax, true, state));
+                labels.push(i < ticktext.length ? String(ticktext[i]) : isLog ? formatLog(v, ax, fontSize, { extraPrecision: true }).text : tickLabel(v, ax, true, state));
             }
         });
-        return { ticks: { values, labels, range, dtick: null }, state: ax };
+        const styles = isLog ? values.map(() => ({ size: fontSize, dx: 0, dy: 0 })) : undefined;
+        return { ticks: { values, labels, range, dtick: null, ...styles && { styles } }, state: ax };
     }
     const [startTick, endTickIn] = expandRange(range);
     let endTick = endTickIn;
@@ -699,6 +821,15 @@ export function computeTicksWithState(cfg) {
             values.push(x);
         }
     }
-    const labels = values.map((v, i) => withAffixes(tickLabel(v, ax, false, state), ax, { first: i === 0, last: i === values.length - 1 }));
+    const at = (i) => ({ first: i === 0, last: i === values.length - 1 });
+    if (isLog) {
+        // plotly `calcTicks`' `simpleLabel`: the digits between powers of 10 get no prefix / suffix
+        const isDLog = typeof dtick === 'string' && dtick.charAt(0) === 'D';
+        const texts = values.map(v => formatLog(v, ax, fontSize));
+        const labels = texts.map(({ text }, i) => isDLog && values[i] !== (values[i] | 0) ? text : withAffixes(text, ax, at(i)));
+        const styles = texts.map(({ size, dx, dy }) => ({ size, dx, dy }));
+        return { ticks: { values, labels, range, dtick, styles }, state: ax };
+    }
+    const labels = values.map((v, i) => withAffixes(tickLabel(v, ax, false, state), ax, at(i)));
     return { ticks: { values, labels, range, dtick }, state: ax };
 }

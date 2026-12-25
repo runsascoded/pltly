@@ -6,7 +6,7 @@ import { type PlacedEventPoint } from './hover.js';
 export interface HoverEvent {
     points: PlacedEventPoint[];
     event?: Event;
-    /** Pointer position in data space (linear; ms on date axes), plotly `xvals` / `yvals`. */
+    /** Pointer position in data space (ms on date axes, the data on log axes), plotly `xvals` / `yvals`. */
     xvals?: number[];
     yvals?: number[];
 }

@@ -182,7 +182,7 @@ function SegmentLine({ s, stroke, width, dasharray }) {
 }
 function Label({ label, font }) {
     const { x, y, anchor, lines, rotate } = label;
-    return (_jsx("text", { x: x, y: y, textAnchor: anchor, fontSize: font.size, fill: font.color, fontFamily: font.family, transform: rotate ? `rotate(${rotate.angle},${rotate.cx},${rotate.cy})` : undefined, children: _jsx(TextLines, { lines: lines, x: x, y: y }) }));
+    return (_jsx("text", { x: x, y: y, textAnchor: anchor, fontSize: label.size ?? font.size, fill: font.color, fontFamily: font.family, transform: rotate ? `rotate(${rotate.angle},${rotate.cx},${rotate.cy})` : undefined, children: _jsx(TextLines, { lines: lines, x: x, y: y }) }));
 }
 /** The axis `fadeInactiveAxis` dims (the plotly backend's value). */
 const FADED_AXIS_OPACITY = 0.2;

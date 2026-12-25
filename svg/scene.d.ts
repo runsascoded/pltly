@@ -55,6 +55,8 @@ export interface TickLabel {
     y: number;
     anchor: 'start' | 'middle' | 'end';
     lines: string[];
+    /** Its font size, when not the axis's (log axes' small digits, ¾ size). */
+    size?: number;
     /** SVG `rotate(angle, cx, cy)` on the text (`tickangle`, or plotly's auto angle), or `null`. */
     rotate: LabelRotation | null;
     /** The drawn text's axis-aligned bounding box. */

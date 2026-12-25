@@ -43,6 +43,8 @@ export interface PlacedLabel {
     y: number;
     anchor: 'start' | 'middle' | 'end';
     lines: string[];
+    /** Its font size (the axis's, but for log axes' small digits). */
+    size: number;
     /** SVG `rotate(angle, cx, cy)` applied to the text, or `null`. */
     rotate: LabelRotation | null;
     /** Axis-aligned bounding box of the (rotated) text, absolute. */
@@ -58,6 +60,12 @@ export interface TickLabelInput {
     /** Tick value (linear space). */
     value: number;
     lines: string[];
+    /** Its own font size and shift, px (log axes; plotly `tickText`'s `fontSize`, `dx`, `dy`). */
+    style?: {
+        size: number;
+        dx: number;
+        dy: number;
+    };
 }
 export interface PlaceLabelsInput {
     side: AxisSide;

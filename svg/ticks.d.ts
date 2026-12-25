@@ -1,12 +1,12 @@
 import { type RangeMode } from './autorange.js';
 export type { RangeMode };
-export type AxisType = 'linear' | 'date' | 'category';
+export type AxisType = 'linear' | 'log' | 'date' | 'category';
 export type TickMode = 'auto' | 'linear' | 'array';
 /** plotly `exponentformat` subset (`'power'` emits `<sup>` markup; not supported here). */
 export type ExponentFormat = 'B' | 'SI' | 'e' | 'E' | 'none';
 /** Which tick labels get `tickprefix` / `ticksuffix` (hover labels get them unless `'none'`). */
 export type ShowAffix = 'all' | 'first' | 'last' | 'none';
-/** Linear axes: numbers. Date axes: ms since epoch (timezone-naive) or a plotly date string. */
+/** Linear and log axes: numbers. Date axes: ms since epoch (timezone-naive) or a plotly date string. */
 export type AxisValue = number | string;
 export interface TickAxisConfig {
     /** Default `'linear'`. */
@@ -15,9 +15,10 @@ export interface TickAxisConfig {
     length: number;
     /** `'x'` → ≈80px/tick, `'y'` → ≈40px/tick (plotly `prepTicks`). Default `'x'`. */
     letter?: 'x' | 'y';
-    /** Explicit range. If omitted, `extent` is autoranged. Reversed (`range[0] > range[1]`) is supported. */
+    /** Explicit range (log axes: in log10 units, as plotly's). If omitted, `extent` is autoranged. Reversed
+     *  (`range[0] > range[1]`) is supported. */
     range?: [AxisValue, AxisValue];
-    /** Data extent `[min, max]`, autoranged when `range` is absent. */
+    /** Data extent `[min, max]` (log axes: data units, positive), autoranged when `range` is absent. */
     extent?: [AxisValue, AxisValue];
     /** Whether the extent gets plotly's 5%-of-length `extrapad` (scatter y, bars' value axis). Default `true`. */
     padded?: boolean;
@@ -26,11 +27,14 @@ export interface TickAxisConfig {
     /** Defaults like plotly: `'array'` if `tickvals`, `'linear'` if `dtick`, else `'auto'`. */
     tickmode?: TickMode;
     nticks?: number;
-    /** Number (linear units / ms), or `'M<n>'` for date axes. */
+    /** Number (linear units / ms; log axes: log10 units), `'M<n>'` for date axes, or on log axes `'L<f>'` (every `f`
+     *  in data units), `'D1'` (every digit between powers of 10) or `'D2'` (2 and 5). */
     dtick?: number | string;
+    /** Log axes: log10 units, except with an `'L<f>'` dtick (data units); `'D1'` / `'D2'` ignore it (plotly's). */
     tick0?: AxisValue;
     /** d3-format (linear) or d3-time-format (date) string. */
     tickformat?: string;
+    /** In data units (log axes too; non-positive ones are dropped there). */
     tickvals?: AxisValue[];
     ticktext?: string[];
     /** Default `'B'` (plotly default). */
@@ -54,8 +58,14 @@ export interface TickAxisConfig {
     };
     /** Category axes: the category names, in axis order (plotly `ax._categories`); values are indices. */
     categories?: string[];
-    /** Category axes: tick label font size, which sets the auto tick count (default 12). */
+    /** Tick label font size (default 12): category axes' auto tick count, and log axes' label `styles`. */
     tickfontSize?: number;
+}
+/** A tick label's font size and shift, px (plotly `tickText`'s `fontSize`, `dx`, `dy`). */
+export interface TickStyle {
+    size: number;
+    dx: number;
+    dy: number;
 }
 export interface Ticks {
     /** Tick positions in linear space (numbers; ms for date axes), in axis order. */
@@ -66,6 +76,10 @@ export interface Ticks {
     range: [number, number];
     /** Resolved `dtick` (`null` in array mode). */
     dtick: number | string | null;
+    /** Log axes: each label's size and shift. The digits between powers of 10 (`'D1'` / `'D2'`) are ¾ size, and
+     *  with `'D1'` the powers of 10 move aside for the 9s. Other axes' labels are all at the tick font size, in
+     *  place. */
+    styles?: TickStyle[];
 }
 /** Tick rounding precision (plotly `ax._tickround`): date field letter, or # of digits. */
 export type TickRound = 'y' | 'm' | 'd' | 'M' | 'S' | number | null;
@@ -75,6 +89,8 @@ export type TickRound = 'y' | 'm' | 'd' | 'M' | 'S' | number | null;
  */
 export interface TickState {
     type: AxisType;
+    /** plotly `ax._id`'s letter (log labels' shifts differ by it). */
+    letter: 'x' | 'y';
     range: [number, number];
     dtick: number | string;
     tick0: number;
@@ -111,15 +127,15 @@ export declare function templateNumberFormat(format: string): (n: number) => str
  *  `hovertemplate`'s `%{x|%b %Y}` does (plotly `lib/dates.ts#formatDate` with a format). */
 export declare function formatDateWith(ms: number, fmt: string): string;
 /**
- * Hover label text for linear value `v` (ms on date axes): the tick formatter with `hover = true`
- * (extra precision, one-line dates, `hoverformat` over `tickformat`). plotly: axes.ts#hoverLabelText
- * → `tickText(ax, v, 'hover')` → `formatDate` / `formatLinear` → `numFormat` (hover branch). In array
+ * Hover label text for linear value `v` (ms on date axes, log10 units on log axes): the tick formatter with
+ * `hover = true` (extra precision, one-line dates, `hoverformat` over `tickformat`). plotly: axes.ts#hoverLabelText
+ * → `tickText(ax, v, 'hover')` → `formatDate` / `formatLog` / `formatLinear` → `numFormat` (hover branch). In array
  * tick mode, a value within 1/10000 of the range from a `tickval` shows its `ticktext`.
  */
 export declare function hoverLabelText(ax: TickState, v: number, hoverformat?: string): string;
 /**
  * Compute tick values + labels for a plotly-style axis. Mirrors plotly's `prepTicks` → `calcTicks`
- * (axes.ts :665-718, :908-1275) / `arrayTicks` (:1323) for linear + date axes, major ticks only.
+ * (axes.ts :665-718, :908-1275) / `arrayTicks` (:1323) for linear, log, date and category axes, major ticks only.
  */
 export declare function computeTicks(cfg: TickAxisConfig): Ticks;
 /** `computeTicks`, plus the resolved `TickState` (for `hoverLabelText`). */

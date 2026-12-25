@@ -88,15 +88,16 @@ export function placeTickLabels(input, measure) {
         const a = typeof angle === 'number' ? angle : 0;
         const anchor = fns.anchorFn(a);
         const placed = labels.map(l => {
-            // plotly `transFn`: translate(pos, 0) (x) / translate(0, pos) (y)
+            // plotly `transFn`: translate(pos, 0) (x) / translate(0, pos) (y); `labelFns` at the label's own size and shift
+            const { size, dx, dy } = l.style ?? { size: fs, dx: 0, dy: 0 };
             const [tx, ty] = isX ? [l.pos, 0] : [0, l.pos];
-            const x = tx + fns.xFn(fs);
-            const y0 = ty + fns.yFn(fs);
-            const anchorHeight = fns.heightFn(a, (l.lines.length - 1) * LINE_SPACING * fs);
-            const rotate = a !== 0 ? { angle: a, cx: x, cy: y0 - fs / 2 } : null;
+            const x = tx + dx + fns.xFn(size);
+            const y0 = ty + dy + fns.yFn(size);
+            const anchorHeight = fns.heightFn(a, (l.lines.length - 1) * LINE_SPACING * size);
+            const rotate = a !== 0 ? { angle: a, cx: x, cy: y0 - size / 2 } : null;
             const y = y0 + anchorHeight;
-            const box = rotateBox(textBox(l.lines, x, y, anchor, font, measure), rotate);
-            return { x, y, anchor, lines: l.lines, rotate, box, hidden: false };
+            const box = rotateBox(textBox(l.lines, x, y, anchor, { family: font.family, size }, measure), rotate);
+            return { x, y, anchor, lines: l.lines, size, rotate, box, hidden: false };
         });
         // plotly `_adjustTickLabelsOverflow`, 'hide past div' (the figure bounds)
         if (input.overflow !== 'allow') {
@@ -104,7 +105,7 @@ export function placeTickLabels(input, measure) {
                 const bb = p.box;
                 p.hidden = isX
                     ? bb.right > paper.width || bb.left < 0
-                    : bb.bottom > paper.height || bb.top + (tickangle !== 0 ? 0 : fs / 4) < 0;
+                    : bb.bottom > paper.height || bb.top + (tickangle !== 0 ? 0 : p.size / 4) < 0;
             }
         }
         return placed;
@@ -119,7 +120,7 @@ export function placeTickLabels(input, measure) {
         const maxLines = max(1, ...labels.map(l => l.lines.length));
         // unrotated widths (a hidden label measures 0: plotly measures its `display: none` clone)
         const lbb = labels.map((l, i) => {
-            const w = placed[i].hidden ? 0 : max(...l.lines.map(line => measureLine(line, font, measure).width));
+            const w = placed[i].hidden ? 0 : max(...l.lines.map(line => measureLine(line, { family: font.family, size: placed[i].size }, measure).width));
             return { top: 0, bottom: 10, left: l.rel - w / 2, right: l.rel + w / 2 + 2 };
         });
         const n = labels.length;

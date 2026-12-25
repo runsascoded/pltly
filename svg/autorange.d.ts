@@ -23,7 +23,7 @@ export interface FindExtremesOpts {
     ppadMin?: number;
     ppadMax?: number;
 }
-export type AxisKind = 'linear' | 'date' | 'category';
+export type AxisKind = 'linear' | 'log' | 'date' | 'category';
 export declare function collapseMin(array: Extreme[], val: number, pad: number, opts: {
     tozero: boolean;
     extrapad: boolean;

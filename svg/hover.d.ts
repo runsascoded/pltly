@@ -114,6 +114,10 @@ export interface HoverScatterTrace extends HoverTraceBase {
         i: (number | null)[];
         s: number[];
     };
+    /** On a log axis, the data as given (`x` / `y` are its log10): events report it (plotly keeps log axes' calcdata
+     *  in data units). */
+    xData?: (number | undefined)[];
+    yData?: (number | undefined)[];
 }
 export interface HoverBar {
     i: number;
@@ -253,13 +257,15 @@ export interface HoverResult {
         x: number;
         y: number;
     };
+    /** The pointer on the x axis, plotly `xvals` (`p2c`: ms on date axes, the data on log axes). */
     xval: number;
-    /** On `yaxis`. */
+    /** The same on `yaxis`. */
     yval: number;
 }
 /** plotly: set_convert.ts `_l2p` — rounded to 2 decimals. */
 export declare function l2p(ax: HoverAxis, v: number): number;
-/** plotly `ax.c2d`: linear values as numbers, dates as date strings, category indices as names. */
+/** plotly `ax.c2d`: linear values as numbers, dates as date strings, category indices as names (on log axes,
+ *  events report the data itself: `xData` / `yData`). */
 export declare function c2d(ax: HoverAxis, v: number): number | string;
 /**
  * Hover at `pointer` (absolute SVG pixels). `null` when the pointer is off the plot area or hover

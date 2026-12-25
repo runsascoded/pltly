@@ -41,11 +41,16 @@ export function l2p(ax, v) {
 function p2l(ax, px) {
     return (px - ax.b) / ax.m;
 }
-/** plotly `ax.c2d`: linear values as numbers, dates as date strings, category indices as names. */
+/** plotly `ax.c2d`: linear values as numbers, dates as date strings, category indices as names (on log axes,
+ *  events report the data itself: `xData` / `yData`). */
 export function c2d(ax, v) {
     if (ax.type === 'category')
         return (ax.ticks.categories ?? [])[Math.round(v)];
-    return ax.type === 'date' ? msToDate(v) : v;
+    return ax.type === 'date' ? msToDate(v) : l2c(ax, v);
+}
+/** plotly `ax.l2c`: a log axis's log10 values back to data (`10^v`); other axes' are the same. */
+function l2c(ax, v) {
+    return ax.type === 'log' ? 10 ** v : v;
 }
 const isNum = (v) => typeof v === 'number' && isFinite(v);
 /** plotly: fx/helpers.ts#inbox */
@@ -148,6 +153,8 @@ function scatterHover(t, xa, ya, xval, yval, mode, pd) {
         y1: yc + rad,
         xLabelVal: t.x[i],
         yLabelVal: t.stack ? t.stack.s[i] : t.y[i],
+        ...t.xData && { xData: t.xData[i] },
+        ...t.yData && { yData: t.yData[i] },
         color: t.color,
         text: fillText(t, di),
     };
@@ -304,8 +311,8 @@ function cleanPoint(p, model) {
         yLabelVal: p.yLabelVal,
         xLabel: hoverLabelText(xa.ticks, p.xLabelVal, t.xhoverformat || xa.hoverformat),
         yLabel: hoverLabelText(ya.ticks, p.yLabelVal, t.yhoverformat || ya.hoverformat),
-        xVal: c2d(xa, p.xLabelVal),
-        yVal: c2d(ya, p.yLabelVal),
+        xVal: p.xData ?? c2d(xa, p.xLabelVal),
+        yVal: p.yData ?? c2d(ya, p.yLabelVal),
         name: t.name,
         text: p.text,
         hoverinfo: t.hoverinfo,
@@ -488,7 +495,7 @@ export function hoverPoints(model, pointer) {
             insert(hoverData[k]);
         hoverData = sortHoverData(finalPoints, first);
     }
-    return { mode: hovermode, points: hoverData, hLinePoint, vLinePoint, pointer, xval, yval: p2l(ya, ypx) };
+    return { mode: hovermode, points: hoverData, hLinePoint, vLinePoint, pointer, xval: l2c(xa, xval), yval: l2c(ya, p2l(ya, ypx)) };
 }
 /** plotly: fx/hover.ts#hoverChanged — whether a new result should emit `onHover`. */
 export function hoverChanged(prev, next) {

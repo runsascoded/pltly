@@ -152,7 +152,7 @@ export const BAR_SPEC = {
 };
 const AXIS_SPEC = {
     visible: [true, false],
-    type: ['linear', 'date', 'category'],
+    type: ['linear', 'log', 'date', 'category'],
     categoryorder: ['trace'],
     tickangle: (v) => v === 'auto' || isAngle(v),
     autotickangles: (v) => Array.isArray(v) && v.length > 0 && v.every(isAngle),
