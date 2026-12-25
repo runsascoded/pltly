@@ -68,7 +68,8 @@ export interface PlotBaseProps {
      *  and `autorange`. A pan or zoom along x previews the move, then asks for the new range (`onXRangeChange`), and the
      *  axis shows `xRange` again: what the app passes back, so a range it snaps, clamps or keeps holds, with no
      *  `uirevision` bumps. On a date axis: `Date`s, plotly's date strings or epoch ms, read as local time (as plotly
-     *  reads them); on others, numbers (category positions on a category axis). The x axis' `uirevision` is pltly's. */
+     *  reads them); on others, numbers (category positions on a category axis; on a log axis, log10 of the ends, as
+     *  in plotly's `range`). The x axis' `uirevision` is pltly's. */
     xRange?: XRangeInput | null;
     /** A pan, box zoom or double-click asks for an x range other than `xRange`, once the drag ends: `Date`s on a date
      *  axis, numbers on others, or `null` to autorange. A double-click asks for `null` (x has no range of its own to go
