@@ -26,5 +26,7 @@ export interface HoverLayerProps {
     unifiedHoverY?: number;
     /** No hover while set (e.g. during a pan). */
     paused?: boolean;
+    /** One finger dragged sideways moves the hover (`touch: 'scrub'`). */
+    scrub?: boolean;
 }
-export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss, unifiedHoverY, paused }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;
+export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss, unifiedHoverY, paused, scrub }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;

@@ -4,7 +4,7 @@ import { pointOf, movedBeyondTap } from './tap.js';
  * threshold, `./tap`) clears the hover even when it ends on the plot; a genuine tap/click clears it
  * unless `keep` claims the target. Returns a cleanup function.
  */
-export function listenHoverDismiss({ clear, keep, settleMs }) {
+export function listenHoverDismiss({ clear, keep, settleMs, keepDrag }) {
     let settleTimer;
     // Captured so a `stopPropagation` in plotly's drag cover can't leave a
     // stale start point from an earlier gesture.
@@ -15,6 +15,8 @@ export function listenHoverDismiss({ clear, keep, settleMs }) {
         down = null;
         const end = pointOf(e);
         if (movedBeyondTap(start, end)) {
+            if (keepDrag?.())
+                return;
             clear();
             if (settleMs !== undefined) {
                 clearTimeout(settleTimer);

@@ -1,17 +1,20 @@
 import type { PlotBaseProps } from './plot-props.js';
 import type { UseTraceHighlightReturn } from './useTraceHighlight.js';
-import type { DoubleClick } from '../svg/pan.js';
+import type { DoubleClick, TouchMode } from '../svg/pan.js';
 import { type SvgPlotProps } from '../svg/SvgPlot.js';
 import { type Layout as SvgLayout, type Trace as SvgTrace } from '../svg/schema.js';
 /** `<Plot>` props with no SVG-backend implementation yet (any value throws). */
 export declare const SVG_UNSUPPORTED_PROPS: readonly ["brush", "onBrushChange", "onDoubleClick", "onLegendClick", "onLegendDoubleClick", "onInitialized", "onUpdate", "onAfterPlot"];
-/** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive, no scroll zoom),
- *  `doubleClick`, and `touchDrag` (pltly's). */
+/** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive), `doubleClick`,
+ *  `scrollZoom`, and `touch` (pltly's). */
 export interface SvgConfig {
     /** On the plot area, after a pan or zoom: see `DoubleClick`. */
     doubleClick?: DoubleClick;
-    /** Not plotly's: touch drags pan / zoom (per `dragmode`), and so don't scroll the page. Default `false`: a swipe
-     *  over the plot always scrolls the page; only the mouse (and pen) zoom. */
+    /** Not plotly's: what touch does on the plot area (default `'scroll'`); see `<SvgPlot touch>`. With `'drag'` or
+     *  `'scrub'`, `<Plot>`'s mobile layout (`dragmode: false`, `fixedrange` axes on touch-primary devices) is left
+     *  out: the app has opted into touch gestures, and that layout exists to keep touch scrolling. */
+    touch?: TouchMode;
+    /** @deprecated `touch: 'drag'` (`true`) or `'scroll'`. */
     touchDrag?: boolean;
     displayModeBar?: boolean | 'hover';
     displaylogo?: boolean;
@@ -19,7 +22,9 @@ export interface SvgConfig {
     showTips?: boolean;
     doubleClickDelay?: number;
     deferAutoMargin?: boolean;
-    scrollZoom?: false;
+    /** The wheel zooms the hovered panel's axes without `fixedrange`, about the pointer (see `<SvgPlot scrollZoom>`).
+     *  Default `false`. */
+    scrollZoom?: boolean;
 }
 /** `<SvgBackend>`'s props: `<Plot>`'s, with the SVG schema's `data` / `layout` (`pltly/svg`'s `Trace` / `Layout`) in
  *  place of plotly's, and without the props in `SVG_UNSUPPORTED_PROPS`. */

@@ -9,7 +9,7 @@
  * `x.range`, which has no range of its own to reset to (a double-click asks for `null`).
  */
 import { type RefObject } from 'react';
-import { type DoubleClick, type ZoomBox } from './pan.js';
+import { type DoubleClick, type TouchMode, type ZoomBox } from './pan.js';
 import type { Layout } from './schema.js';
 import { type Scene } from './scene.js';
 import { type XRange, type XRangeInput } from '../core/x-range.js';
@@ -19,6 +19,19 @@ export type RelayoutUpdate = Record<string, unknown>;
 export interface XControl {
     range: XRangeInput | null;
     onChange?: (range: XRange | null) => void;
+}
+/** `usePan`'s options. */
+export interface PanOptions {
+    onRelayout?: (update: RelayoutUpdate) => void;
+    /** plotly's `config.doubleClick` (default `'reset+autosize'`). */
+    doubleClick?: DoubleClick;
+    /** What touch does on the plot area (default `'scroll'`); see `TouchMode`. */
+    touch?: TouchMode;
+    /** plotly's `config.scrollZoom`: the wheel zooms the hovered panel's axes without `fixedrange`, about the pointer,
+     *  whatever the `dragmode`. */
+    scrollZoom?: boolean;
+    /** A controlled x range. */
+    x?: XControl;
 }
 /** A zoom drag under way: its box, and where it began (px in `area`, the plot area it's in: stacked panels each have
  *  their own). */
@@ -32,10 +45,11 @@ export interface ZoomDrag {
         height: number;
     };
 }
-/** The layout to draw (`layout`, with any pan's or zoom's ranges), whether a drag is under way, and a zoom drag's
- *  box. `sceneRef` holds the last scene drawn: drags start from its ranges and plot area. Touch drags pan or zoom
- *  only with `touchDrag`; otherwise a swipe over the plot scrolls the page. */
-export declare function usePan(ref: RefObject<HTMLDivElement | null>, layout: Layout, sceneRef: RefObject<Scene | null>, onRelayout?: (update: RelayoutUpdate) => void, doubleClick?: DoubleClick, touchDrag?: boolean, x?: XControl): {
+/** The layout to draw (`layout`, with any pan's, zoom's, wheel zoom's or pinch's ranges), whether a drag (or wheel
+ *  zoom, or pinch) is under way, and a zoom drag's box. `sceneRef` holds the last scene drawn: drags start from its
+ *  ranges and plot area. Touch follows `touch`: one finger pans or zooms only with `'drag'`; with `'scrub'`, two
+ *  fingers pan and pinch x, and a double tap is a double-click. */
+export declare function usePan(ref: RefObject<HTMLDivElement | null>, layout: Layout, sceneRef: RefObject<Scene | null>, { onRelayout, doubleClick, touch, scrollZoom, x }?: PanOptions): {
     layout: Layout;
     dragging: boolean;
     zoom: ZoomDrag | null;

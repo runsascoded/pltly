@@ -10,6 +10,9 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * - touch: a tap on the plot area shows the hover at the tap point (without an `onHover` event,
  *   as plotly's tap-to-click path); a drag/scroll clears it, even when it ends on the plot; a tap
  *   off the plot clears it (`src/interaction/hoverDismiss.ts`, shared with the plotly backend).
+ * - touch, `scrub` (`touch: 'scrub'`): one finger dragged mostly sideways from the plot area moves
+ *   the hover with it (with `onHover` events), and the hover stays when it lifts. A swipe the
+ *   browser takes as a scroll (`pointercancel`), or a second finger, clears it.
  * - a click or tap on the plot area emits `onClick` with the points it hovers (a drag doesn't).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -21,7 +24,8 @@ import { SymbolShapes } from './LegendLayer.js';
 import { TextAt } from './TextLines.js';
 import { listenHoverDismiss } from '../interaction/hoverDismiss.js';
 import { movedBeyondTap, pointOf } from '../interaction/tap.js';
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false }) {
+const { abs, max } = Math;
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false }) {
     const gRef = useRef(null);
     const [pointer, setPointer] = useState(null);
     const model = scene.hover;
@@ -69,7 +73,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
                 setPointer({ ...local(start), silent: true, event: e });
         };
         let mouseDown = null;
-        const onMouseDown = (e) => { mouseDown = pointOf(e); };
+        // (a mouse drag after a scrub is no scrub)
+        const onMouseDown = (e) => { mouseDown = pointOf(e); scrubbed = false; };
         const onPlotClick = (e) => {
             const p = { x: e.clientX, y: e.clientY };
             const { onClick, toEvent } = handlers.current;
@@ -79,6 +84,56 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             if (r?.points.length)
                 onClick({ points: toEvent(r), event: e, xvals: [r.xval], yvals: [r.yval] });
         };
+        // scrub: the first finger's sideways drag moves the hover; it stays on lift, and the dismissal (a drag) keeps it
+        let finger = null;
+        let fingers = 0;
+        let scrubbing = false;
+        let scrubbed = false;
+        const onFingerDown = (e) => {
+            if (e.pointerType !== 'touch')
+                return;
+            fingers++;
+            if (fingers > 1) {
+                // (two fingers pan and pinch: no hover)
+                if (finger)
+                    setPointer(null);
+                finger = null;
+                scrubbing = scrubbed = false;
+                return;
+            }
+            scrubbed = false;
+            const p = { x: e.clientX, y: e.clientY };
+            finger = onPlotArea(e.target, p) ? { id: e.pointerId, start: p } : null;
+        };
+        const onFingerMove = (e) => {
+            if (!finger || e.pointerId !== finger.id)
+                return;
+            const p = { x: e.clientX, y: e.clientY };
+            // (mostly vertical is the browser's: a scroll, then `pointercancel`)
+            if (!scrubbing && abs(p.x - finger.start.x) < abs(p.y - finger.start.y))
+                return;
+            scrubbing = scrubbed = true;
+            setPointer({ ...local(p), silent: false, event: e });
+        };
+        const onFingerUp = (e) => {
+            if (e.pointerType !== 'touch')
+                return;
+            fingers = max(0, fingers - 1);
+            if (!finger || e.pointerId !== finger.id)
+                return;
+            if (e.type === 'pointercancel' && scrubbing) {
+                setPointer(null);
+                scrubbed = false;
+            }
+            finger = null;
+            scrubbing = false;
+        };
+        if (scrub) {
+            svg.addEventListener('pointerdown', onFingerDown);
+            document.addEventListener('pointermove', onFingerMove);
+            document.addEventListener('pointerup', onFingerUp);
+            document.addEventListener('pointercancel', onFingerUp);
+        }
         svg.addEventListener('mousedown', onMouseDown);
         svg.addEventListener('click', onPlotClick);
         svg.addEventListener('mousemove', onMove);
@@ -88,6 +143,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         const stopDismiss = disableDismiss ? undefined : listenHoverDismiss({
             clear: () => setPointer(null),
             keep: (target, p) => onPlotArea(target, p),
+            keepDrag: () => scrubbed,
         });
         return () => {
             svg.removeEventListener('mousedown', onMouseDown);
@@ -96,9 +152,13 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             svg.removeEventListener('mouseleave', onLeave);
             svg.removeEventListener('touchstart', onTouchStart);
             document.removeEventListener('touchend', onTouchEnd);
+            svg.removeEventListener('pointerdown', onFingerDown);
+            document.removeEventListener('pointermove', onFingerMove);
+            document.removeEventListener('pointerup', onFingerUp);
+            document.removeEventListener('pointercancel', onFingerUp);
             stopDismiss?.();
         };
-    }, [disableDismiss]);
+    }, [disableDismiss, scrub]);
     // Events (plotly `_hover`'s tail + `unhover.raw`)
     const emitted = useRef(null);
     useEffect(() => {

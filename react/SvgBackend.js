@@ -46,6 +46,7 @@ export const SVG_UNSUPPORTED_PROPS = [
 /** `config` keys that are no-ops for the SVG backend (no modebar, always responsive). */
 const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', 'showTips', 'doubleClickDelay', 'deferAutoMargin']);
 const DOUBLE_CLICKS = [false, 'reset', 'autosize', 'reset+autosize'];
+const TOUCH_MODES = ['scroll', 'drag', 'scrub'];
 /** Throw `UnsupportedFeatureError` for props the SVG backend can't honor. */
 export function checkSvgProps(props, provider = {}) {
     for (const k of SVG_UNSUPPORTED_PROPS) {
@@ -59,11 +60,13 @@ export function checkSvgProps(props, provider = {}) {
     for (const [k, v] of Object.entries(props.config ?? {})) {
         if (v === undefined || IGNORED_CONFIG.has(k))
             continue;
-        if (k === 'scrollZoom' && v === false)
+        if (k === 'scrollZoom' && typeof v === 'boolean')
             continue;
         if (k === 'doubleClick' && DOUBLE_CLICKS.includes(v))
             continue;
         if (k === 'touchDrag' && typeof v === 'boolean')
+            continue;
+        if (k === 'touch' && TOUCH_MODES.includes(v))
             continue;
         throw new UnsupportedFeatureError(`<SvgBackend> config.${k}`);
     }
@@ -82,6 +85,9 @@ function SvgBackendView({ onDrawn, ...props }) {
     const { data, layout: userLayout, style, strict, disableMobileFix = false, disableTheme = false, fitTicks = true, legendRow, boldWeight, customHover, xRange, } = props;
     const { theme } = useTheme();
     const isTouch = !useMatchMedia('(hover: hover)');
+    const touch = props.config?.touch ?? (props.config?.touchDrag ? 'drag' : 'scroll');
+    // (touch gestures opted into: the mobile layout, which turns dragging off on touch devices, steps aside)
+    const mobileFix = !disableMobileFix && touch === 'scroll';
     // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
     const hasCustomHover = !!customHover;
     const ref = useRef(null);
@@ -93,9 +99,9 @@ function SvgBackendView({ onDrawn, ...props }) {
     const fittedTicks = useFittedTicks(fitTicks, data, rangedLayout, ref);
     const applyTicks = fittedTicks.apply;
     const layout = useMemo(() => {
-        const merged = applyTicks(mergePlotLayouts(disableTheme ? {} : themedLayout(theme), disableMobileFix ? {} : autoMobileLayout(isTouch), rangedLayout));
+        const merged = applyTicks(mergePlotLayouts(disableTheme ? {} : themedLayout(theme), mobileFix ? autoMobileLayout(isTouch) : {}, rangedLayout));
         return hasCustomHover ? { ...merged, hovermode: 'x' } : merged;
-    }, [disableTheme, disableMobileFix, theme, isTouch, rangedLayout, hasCustomHover, applyTicks]);
+    }, [disableTheme, mobileFix, theme, isTouch, rangedLayout, hasCustomHover, applyTicks]);
     const userOnRelayout = props.onRelayout;
     const onRelayout = useCallback(update => {
         if (!controlledX)
@@ -149,5 +155,5 @@ function SvgBackendView({ onDrawn, ...props }) {
     return (_jsxs("div", { ref: ref, onMouseLeave: customHover?.handleMouseLeave, style: { width: '100%', ...(disableMobileFix ? {} : TOUCH_SAFE_STYLE), ...style }, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), children: [_jsx(SvgPlot, { data: plotData, layout: layout, 
                 // fill the container, as the plotly backend's graph div does (`style={{ height: 540 }}`
                 // sizes the plot; with no container height, the default 450 applies)
-                style: FILL_HEIGHT, strict: strict, disableLegendHover: highlight ? true : props.disableLegendHover, disableSoloTrace: highlight ? true : props.disableSoloTrace, disableSoloDismiss: props.disableSoloDismiss, soloMode: highlight ? undefined : props.soloMode, traceNames: props.traceNames, soloTrace: props.soloTrace, onSoloTraceChange: props.onSoloTraceChange, externalActiveTrace: highlight ? highlight.activeTrace : props.externalActiveTrace, onActiveTraceChange: highlight ? undefined : props.onActiveTraceChange, onHoverTraceChange: highlight ? undefined : props.onHoverTraceChange, onResetSolo: props.onResetSolo, fadeOpacity: props.fadeOpacity, activeStyle: props.activeStyle, inactiveStyle: props.inactiveStyle, fadeInactiveAxis: props.fadeInactiveAxis, boldWeight: boldWeight ?? providerConfig.boldWeight ?? 600, onHover: customHover?.handleHover ?? props.onHover, onUnhover: customHover?.handleUnhover ?? props.onUnhover, onClick: customHover?.handleClick, onClickAnnotation: props.onClickAnnotation, onHoverAnnotation: props.onHoverAnnotation, onUnhoverAnnotation: props.onUnhoverAnnotation, disableHoverDismiss: props.disableHoverDismiss, unifiedHoverY: props.unifiedHoverY, linkedTraces: props.linkedTraces, legendItem: props.legendItem, onScene: onScene, onRelayout: onRelayout, doubleClick: props.config?.doubleClick, touchDrag: props.config?.touchDrag, xRange: xRange, onXRangeChange: props.onXRangeChange, onError: props.onError, errorFallback: props.errorFallback }), legendRow] }));
+                style: FILL_HEIGHT, strict: strict, disableLegendHover: highlight ? true : props.disableLegendHover, disableSoloTrace: highlight ? true : props.disableSoloTrace, disableSoloDismiss: props.disableSoloDismiss, soloMode: highlight ? undefined : props.soloMode, traceNames: props.traceNames, soloTrace: props.soloTrace, onSoloTraceChange: props.onSoloTraceChange, externalActiveTrace: highlight ? highlight.activeTrace : props.externalActiveTrace, onActiveTraceChange: highlight ? undefined : props.onActiveTraceChange, onHoverTraceChange: highlight ? undefined : props.onHoverTraceChange, onResetSolo: props.onResetSolo, fadeOpacity: props.fadeOpacity, activeStyle: props.activeStyle, inactiveStyle: props.inactiveStyle, fadeInactiveAxis: props.fadeInactiveAxis, boldWeight: boldWeight ?? providerConfig.boldWeight ?? 600, onHover: customHover?.handleHover ?? props.onHover, onUnhover: customHover?.handleUnhover ?? props.onUnhover, onClick: customHover?.handleClick, onClickAnnotation: props.onClickAnnotation, onHoverAnnotation: props.onHoverAnnotation, onUnhoverAnnotation: props.onUnhoverAnnotation, disableHoverDismiss: props.disableHoverDismiss, unifiedHoverY: props.unifiedHoverY, linkedTraces: props.linkedTraces, legendItem: props.legendItem, onScene: onScene, onRelayout: onRelayout, doubleClick: props.config?.doubleClick, touch: touch, scrollZoom: props.config?.scrollZoom, xRange: xRange, onXRangeChange: props.onXRangeChange, onError: props.onError, errorFallback: props.errorFallback }), legendRow] }));
 }

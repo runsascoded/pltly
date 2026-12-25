@@ -76,7 +76,7 @@ export function SvgPlot(props) {
         return _jsx(SvgPlotView, { ...props });
     return (_jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, xRangeKey(props.xRange), width, height, strict, measureText, legendItem], fallback: error => (_jsx(ErrorFrame, { error: error, fallback: errorFallback, font: layout.font, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, width: width ?? layout.width, height: height ?? layout.height, style: style })), children: _jsx(SvgPlotView, { ...props, onScene: drew }) }));
 }
-function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touchDrag, xRange, onXRangeChange, }) {
+function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touch: touchMode, touchDrag, scrollZoom, xRange, onXRangeChange, }) {
     const fixedW = width ?? layout.width;
     const fixedH = height ?? layout.height;
     const { ref, size } = useContainerSize(fixedW === undefined || fixedH === undefined);
@@ -113,7 +113,8 @@ function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const ranged = useMemo(() => withXRange(layout, xRange), [layout, xKey]);
     const xControl = xRange === undefined ? undefined : { range: xRange, onChange: onXRangeChange };
-    const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, onRelayout, doubleClick, touchDrag, xControl);
+    const touch = touchMode ?? (touchDrag ? 'drag' : 'scroll');
+    const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl });
     const scene = useMemo(() => {
         if (!w)
             return null;
@@ -173,7 +174,7 @@ function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true
             },
         },
     }), [hoverEnabled, clickEnabled, doubleClickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity]);
-    return (_jsx("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging })] }) })) }));
+    return (_jsx("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging, scrub: touch === 'scrub' })] }) })) }));
 }
 const crisp = { shapeRendering: 'crispEdges' };
 function SegmentLine({ s, stroke, width, dasharray }) {

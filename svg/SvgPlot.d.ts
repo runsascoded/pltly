@@ -20,7 +20,7 @@ import { type StyleFn } from '../interaction/fade.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
 import { type HoverEvent } from './HoverLayer.js';
 import { type LegendItemRenderer, type LegendRenderOpts } from './LegendLayer.js';
-import { type DoubleClick } from './pan.js';
+import { type DoubleClick, type TouchMode } from './pan.js';
 import { type RelayoutUpdate } from './usePan.js';
 import { type ErrorFallback } from './PlotErrorBoundary.js';
 import { type XRange, type XRangeInput } from '../core/x-range.js';
@@ -105,9 +105,18 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     /** A pan, box zoom or double-click (which asks for `null`, autorange) asks for an x range other than `xRange`:
      *  `Date`s on a date axis, numbers on others. See `<Plot onXRangeChange>`. */
     onXRangeChange?: (range: XRange | null) => void;
-    /** Touch drags pan / zoom (per `dragmode`), as the mouse's do, and so don't scroll the page. Default `false`: a
-     *  swipe over the plot always scrolls the page (plotly's touch drags pan / zoom wherever `dragmode` allows). */
+    /** What touch does on the plot area (default `'scroll'`: a swipe scrolls the page, a tap shows the hover there).
+     *  `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does. `'scrub'`: one finger dragged sideways
+     *  moves the hover (`onHover` fires; the hover stays when it lifts), a vertical swipe scrolls the page, two fingers
+     *  pan and pinch x (unless `fixedrange`, whatever the `dragmode`), and a double tap is a double-click. See
+     *  `TouchMode`. plotly's touch drags pan or zoom wherever `dragmode` allows. */
+    touch?: TouchMode;
+    /** @deprecated `touch: 'drag'` (`true`) or `'scroll'`. */
     touchDrag?: boolean;
+    /** plotly's `config.scrollZoom`: the wheel zooms the hovered panel's axes without `fixedrange`, about the pointer,
+     *  whatever the `dragmode` (plotly's factor, `exp(deltaY / 200)` with `deltaY` clamped to ±20). Each step shows at
+     *  once; `onRelayout` / `onXRangeChange` get the range 50ms after the last wheel event. Default `false`. */
+    scrollZoom?: boolean;
     /** The plot failed to draw (e.g. `strict`'s `UnsupportedFeatureError`). Whether or not this is passed, the error
      *  doesn't throw: a box the plot's size (`data-pltly-error`) says so (`errorFallback`) until `data`, `layout`,
      *  `xRange`, `width`, `height`, `strict`, `measureText` or `legendItem` changes, when it draws again, and React logs it

@@ -11,6 +11,13 @@ export { ms2DateTime };
  *  gives none), `'autosize'` autoranges, and `'reset+autosize'` (the default) resets after a pan or zoom and
  *  autoranges otherwise. `false` keeps the ranges (`onRelayout` still gets `{}`, as plotly's `plotly_relayout`). */
 export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize';
+/** What touch does on the plot area (pltly's; plotly's touch drags pan or zoom wherever `dragmode` allows):
+ *  - `'scroll'` (default): a swipe scrolls the page; a tap shows the hover there.
+ *  - `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does, and the page doesn't scroll.
+ *  - `'scrub'`: one finger dragged sideways moves the hover with it (no pan, no scroll), and the hover stays when it
+ *    lifts; a vertical swipe scrolls the page (`touch-action: pan-y`); two fingers pan and pinch x; a double tap is a
+ *    double-click. */
+export type TouchMode = 'scroll' | 'drag' | 'scrub';
 export declare const AXIS_KEYS: {
     readonly x: "xaxis";
     readonly y: "yaxis";
@@ -30,6 +37,20 @@ export declare function keptRanges<R>(kept: {
 export declare function dragMode(layout: Layout): 'pan' | 'zoom' | null;
 /** The axes a drag on the plot area pans or zooms: those the layout has, without `fixedrange`. */
 export declare function dragAxes(layout: Layout): AxisId[];
+/** The axes a wheel zooms (`config.scrollZoom`): those the layout has, without `fixedrange`, whatever the `dragmode`
+ *  (plotly attaches its wheel handler to every drag cover). */
+export declare function zoomAxes(layout: Layout): AxisId[];
+/** plotly `dragbox#zoomWheel`: how much a wheel event's `deltaY` scales the ranges (over 1 zooms out). */
+export declare function wheelZoom(deltaY: number): number;
+/** `range` scaled by `zoom` about the value at fraction `f` of it (from its start: x's left, y's bottom), which
+ *  stays put (plotly `zoomWheelOneAxis`). */
+export declare function zoomAbout(range: readonly [number, number], f: number, zoom: number): [number, number];
+/** Fingers closer than this (px, horizontally) only pan a pinch: they're stacked, not spread along x. */
+export declare const MIN_PINCH = 24;
+/** x's range during a two-finger gesture: `range` when the fingers were at `start` (px along an axis `length` px
+ *  long), now at `now`. The midpoint pans, and the change in their spacing zooms about it, so the values under the
+ *  fingers stay under them. Fingers that start under `MIN_PINCH` apart only pan. */
+export declare function pinchRange(range: readonly [number, number], start: readonly [number, number], now: readonly [number, number], length: number): [number, number];
 /** `range` after a drag of `px` along an axis `length` px long: the data moves with the pointer, so dragging right
  *  (x) shows lower values, and dragging down (y) higher ones. */
 export declare function panRange(range: readonly [number, number], id: AxisId, px: number, length: number): [number, number];

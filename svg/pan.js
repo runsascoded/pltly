@@ -37,6 +37,41 @@ export function dragAxes(layout) {
         ids.push('y2');
     return ids;
 }
+/** The axes a wheel zooms (`config.scrollZoom`): those the layout has, without `fixedrange`, whatever the `dragmode`
+ *  (plotly attaches its wheel handler to every drag cover). */
+export function zoomAxes(layout) {
+    const ids = [];
+    if (!layout.xaxis?.fixedrange)
+        ids.push('x');
+    if (!layout.yaxis?.fixedrange)
+        ids.push('y');
+    if (layout.yaxis2 && !layout.yaxis2.fixedrange)
+        ids.push('y2');
+    return ids;
+}
+/** plotly `dragbox#zoomWheel`: how much a wheel event's `deltaY` scales the ranges (over 1 zooms out). */
+export function wheelZoom(deltaY) {
+    return Math.exp(Math.min(Math.max(deltaY, -20), 20) / 200);
+}
+/** `range` scaled by `zoom` about the value at fraction `f` of it (from its start: x's left, y's bottom), which
+ *  stays put (plotly `zoomWheelOneAxis`). */
+export function zoomAbout(range, f, zoom) {
+    const v0 = range[0] + (range[1] - range[0]) * f;
+    return [v0 + (range[0] - v0) * zoom, v0 + (range[1] - v0) * zoom];
+}
+/** Fingers closer than this (px, horizontally) only pan a pinch: they're stacked, not spread along x. */
+export const MIN_PINCH = 24;
+/** x's range during a two-finger gesture: `range` when the fingers were at `start` (px along an axis `length` px
+ *  long), now at `now`. The midpoint pans, and the change in their spacing zooms about it, so the values under the
+ *  fingers stay under them. Fingers that start under `MIN_PINCH` apart only pan. */
+export function pinchRange(range, start, now, length) {
+    const s0 = Math.abs(start[1] - start[0]);
+    const zoom = s0 < MIN_PINCH ? 1 : s0 / Math.max(Math.abs(now[1] - now[0]), MIN_PINCH);
+    const span = range[1] - range[0];
+    const v = range[0] + span * (start[0] + start[1]) / 2 / length;
+    const lo = v - span * zoom * (now[0] + now[1]) / 2 / length;
+    return [lo, lo + span * zoom];
+}
 /** `range` after a drag of `px` along an axis `length` px long: the data moves with the pointer, so dragging right
  *  (x) shows lower values, and dragging down (y) higher ones. */
 export function panRange(range, id, px, length) {

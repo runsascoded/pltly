@@ -6,10 +6,12 @@ export interface HoverDismissOpts {
     keep: (target: Element, point: Point | null) => boolean;
     /** Clear again this long after a drag ends (plotly draws a late hover at the release point). */
     settleMs?: number;
+    /** A drag that ends now keeps the hover (e.g. it scrubbed the hover along the plot). */
+    keepDrag?: () => boolean;
 }
 /**
  * Document-level hover dismissal, renderer-agnostic: a drag/scroll (pointer moved beyond the tap
  * threshold, `./tap`) clears the hover even when it ends on the plot; a genuine tap/click clears it
  * unless `keep` claims the target. Returns a cleanup function.
  */
-export declare function listenHoverDismiss({ clear, keep, settleMs }: HoverDismissOpts): () => void;
+export declare function listenHoverDismiss({ clear, keep, settleMs, keepDrag }: HoverDismissOpts): () => void;
