@@ -1,4 +1,4 @@
-import { pointOf, movedBeyondTap, type Point } from './tap'
+import { isTouchEvent, pointOf, movedBeyondTap, touchSequence, type Point } from './tap'
 
 export interface HoverDismissOpts {
   /** Remove the hover (labels, spikes). */
@@ -13,20 +13,30 @@ export interface HoverDismissOpts {
 
 /**
  * Document-level hover dismissal, renderer-agnostic: a drag/scroll (pointer moved beyond the tap
- * threshold, `./tap`) clears the hover even when it ends on the plot; a genuine tap/click clears it
- * unless `keep` claims the target. Returns a cleanup function.
+ * threshold, `./tap`) or a gesture with two fingers clears the hover even when it ends on the plot; a
+ * genuine tap/click clears it unless `keep` claims the target. Returns a cleanup function.
  */
 export function listenHoverDismiss({ clear, keep, settleMs, keepDrag }: HoverDismissOpts): () => void {
   let settleTimer: ReturnType<typeof setTimeout> | undefined
   // Captured so a `stopPropagation` in plotly's drag cover can't leave a
   // stale start point from an earlier gesture.
   let down: Point | null = null
-  const onDown = (e: Event) => { down = pointOf(e) }
+  // (touch: decided when the last finger lifts)
+  const touches = touchSequence()
+  const onDown = (e: Event) => {
+    if (isTouchEvent(e)) touches.down(e)
+    else down = pointOf(e)
+  }
   const handler = (e: Event) => {
-    const start = down
-    down = null
-    const end = pointOf(e)
-    if (movedBeyondTap(start, end)) {
+    let start = down
+    let end = pointOf(e)
+    let multi = false
+    if (isTouchEvent(e)) {
+      const seq = touches.up(e)
+      if (!seq) return
+      ;({ start, end, multi } = seq)
+    } else down = null
+    if (multi || movedBeyondTap(start, end)) {
       if (keepDrag?.()) return
       clear()
       if (settleMs !== undefined) {

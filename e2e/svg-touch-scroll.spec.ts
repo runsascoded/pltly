@@ -131,6 +131,21 @@ test.describe("`touch: 'scrub'` (awair)", () => {
     })
   }
 
+  test('no hover after two fingers, even when one lifts where the other landed (awair)', async ({ page }) => {
+    await open(page, id)
+    const { at } = await area(page)
+    const f = await fingers(page)
+    // (A ends at 0.5, where B landed: a gesture that had two fingers down is never a tap)
+    const a = [at(0.3), at(0.5)]
+    const b = [at(0.5), at(0.7)]
+    await f.down(a)
+    for (const pts of path(a, b)) await f.move(pts)
+    await f.up()
+    await page.waitForTimeout(300)
+    const { xRanges, relayouts, ...rest } = await seen(page)
+    expect({ ...rest, xRanges: xRanges.length, relayouts: relayouts.length }).toEqual({ ...NOTHING, xRanges: 1, relayouts: 1 })
+  })
+
   test('a double tap autoranges x (once: no second reset from the browser\'s `dblclick`); taps 500ms apart don\'t', async ({ page }) => {
     await open(page, id)
     const { at } = await area(page)

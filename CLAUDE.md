@@ -79,7 +79,7 @@ src/
 │   ├── useActiveTrace.ts   # pinned ?? hovered, external active, change callbacks
 │   ├── useOutsideDismiss.ts  # outside tap/click dismiss (tap threshold, keep-pin)
 │   ├── hoverDismiss.ts  # listenHoverDismiss: drag clears hover, tap keeps it (both backends)
-│   └── tap.ts
+│   └── tap.ts           # Tap vs. drag: the tap threshold, pointOf, touchSequence (two fingers are never a tap)
 ├── svg/               # SVG backend (experimental; specs/svg-backend.md)
 │   ├── ticks.ts         # Axis ticks: plotly-parity values/labels via d3-format/d3-time-format
 │   ├── autorange.ts     # Multi-trace autorange (plotly extremes model)
