@@ -31,7 +31,7 @@
 import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from './bars'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from './color'
-import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Datum, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type XAxisLayout, type Y2AxisLayout, type YAxisId, type YAxisLayout } from './schema'
+import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Dash, type Datum, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type XAxisLayout, type Y2AxisLayout, type YAxisId, type YAxisLayout } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendItemSize, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type Margins, type PlotSize } from './margins'
@@ -71,6 +71,7 @@ export const THEME_VARS = {
   plot: '--pltly-plot-bg',
   text: '--pltly-text',
   grid: '--pltly-grid',
+  minorgrid: '--pltly-minor-grid',
   line: '--pltly-line',
   zeroline: '--pltly-zeroline',
 } as const
@@ -84,6 +85,9 @@ type Themed = (name: keyof typeof THEME_VARS, fallback: string) => string
 export interface Segment { x1: number, y1: number, x2: number, y2: number }
 
 export interface Stroke { color: string, width: number }
+
+/** Gridlines: `dasharray` is `griddash`'s `stroke-dasharray` (none when solid). */
+export interface GridScene extends Stroke { segments: Segment[], dasharray?: string }
 
 export interface TickLabel {
   /** Anchor point of the first line's baseline (SVG `x`/`y` of the `<text>`), before `rotate`. */
@@ -123,8 +127,12 @@ export interface AxisScene {
   /** Tick label font (`null` when `showticklabels: false`). */
   font: { size: number, color: string, family: string } | null
   tickMarks: { segments: Segment[] } & Stroke | null
+  /** Drawn first, under the major ones (plotly `minor.ticks`). */
+  minorTickMarks: { segments: Segment[] } & Stroke | null
   /** Across each panel the axis crosses (`x` both, with a stacked `yaxis2`). */
-  grid: { segments: Segment[] } & Stroke | null
+  grid: GridScene | null
+  /** Under the major gridlines (plotly `minor.showgrid`). */
+  minorGrid: GridScene | null
   /** One per panel that draws it. */
   zeroline: { segments: Segment[] } & Stroke | null
   line: { segment: Segment } & Stroke | null
@@ -388,6 +396,8 @@ function registerCategories(data: readonly Trace[], letter: 'x' | 'y'): { catego
 }
 
 const AXIS_KEY = { x: 'xaxis', y: 'yaxis', y2: 'yaxis2' } as const
+const WHITE = 'rgb(255, 255, 255)'
+const BLACK = { r: 0, g: 0, b: 0, a: 1 }
 
 /** A value per axis. (`y2`'s goes unused when nothing is on it.) */
 const byAxis = <T>(f: (id: AxisId) => T): Record<AxisId, T> => ({ x: f('x'), y: f('y'), y2: f('y2') })
@@ -490,6 +500,7 @@ interface ResolvedAxis {
   showgrid: boolean
   gridcolor: string
   gridwidth: number
+  griddash: Dash
   zeroline: boolean
   zerolinecolor: string
   zerolinewidth: number
@@ -500,6 +511,8 @@ interface ResolvedAxis {
   ticklen: number
   tickwidth: number
   tickcolor: string
+  /** plotly's `ax.minor`: only when it draws ticks or a grid. */
+  minor: ResolvedMinor | null
   showticklabels: boolean
   tickfont: { size: number, color: string, family: string }
   title: { text: string, font: { size: number, color: string, family: string }, standoff: number | undefined } | null
@@ -510,6 +523,17 @@ interface ResolvedAxis {
   automargin: boolean
   /** Category axes: names by index. */
   categories: string[] | null
+}
+
+interface ResolvedMinor {
+  ticks: 'outside' | ''
+  ticklen: number
+  tickwidth: number
+  tickcolor: string
+  showgrid: boolean
+  gridcolor: string
+  gridwidth: number
+  griddash: Dash
 }
 
 /** plotly: lib/index.ts#modHalf — angles into (-180, 180]. */
@@ -544,8 +568,11 @@ function resolveAxis(
   const showline = input.showline ?? (!!lineColorIn || !!lineWidthIn)
   const gridColorIn = given(input.gridcolor)
   const gridWidthIn = given(input.gridwidth)
-  const showgrid = input.showgrid ?? (showGridDflt || !!gridColorIn || !!gridWidthIn)
+  const gridDashIn = given(input.griddash)
+  const showgrid = input.showgrid ?? (showGridDflt || !!gridColorIn || !!gridWidthIn || !!gridDashIn)
   let gridcolor = gridColorIn ?? (input.color === undefined ? themeColors?.grid : undefined)
+  /** Unthemed: what the minor grid's default mixes from. */
+  let gridColorValue = gridcolor
   if (gridcolor === undefined) {
     const c = parseColor(color)
     if (bgColor === null || !c) {
@@ -554,8 +581,9 @@ function resolveAxis(
     } else {
       gridcolor = toRgbString(mix(c, parseColor(bgColor)!, LIGHT_FRACTION))
     }
+    gridColorValue = gridcolor
     // default grid color is themeable; an explicit axis `color` / background makes it concrete
-    if (!themeColors && input.color === undefined && bgColor === 'rgb(255, 255, 255)') gridcolor = themed('grid', gridcolor)
+    if (!themeColors && input.color === undefined && bgColor === WHITE) gridcolor = themed('grid', gridcolor)
   }
   const zeroColorIn = given(input.zerolinecolor)
   const zeroWidthIn = given(input.zerolinewidth)
@@ -566,6 +594,44 @@ function resolveAxis(
   const tickColorIn = given(input.tickcolor)
   const ticks = input.ticks ?? ((tickLenIn || tickWidthIn || tickColorIn) ? 'outside' : '')
   const dfltLine = input.color === undefined ? themed('line', DEFAULT_LINE) : color
+  const tickcolor = tickColorIn ?? dfltLine
+  // plotly: axis_defaults.ts — `minor`, through tick_mark_defaults.ts and line_grid_defaults.ts; its defaults are the
+  // axis's (which plotly deletes, without ticks / a grid)
+  const minorIn = input.minor ?? {}
+  const minorLenIn = given(minorIn.ticklen)
+  const minorWidthIn = given(minorIn.tickwidth)
+  const minorColorIn = given(minorIn.tickcolor)
+  const minorTicks = minorIn.ticks ?? ((minorLenIn || minorWidthIn || minorColorIn) ? 'outside' : '')
+  const minorGridColorIn = given(minorIn.gridcolor)
+  const minorGridWidthIn = given(minorIn.gridwidth)
+  const minorGridDashIn = given(minorIn.griddash)
+  const minorShowgrid = minorIn.showgrid ?? (!!minorGridColorIn || !!minorGridWidthIn || !!minorGridDashIn)
+  let minor: ResolvedMinor | null = null
+  if (minorTicks || minorShowgrid) {
+    let minorGridColor = minorGridColorIn
+    if (minorGridColor === undefined) {
+      // 67% of the way from the grid color (black, without a grid) to the background
+      const c = showgrid ? parseColor(gridColorValue ?? '') : BLACK
+      if (bgColor === null || !c) {
+        if (minorShowgrid) throw new UnsupportedFeatureError(`layout.${AXIS_KEY[id]}.minor.gridcolor`, 'default minor grid color needs hex/rgb/hsl grid and background colors; set `minor.gridcolor` explicitly')
+        minorGridColor = ''
+      } else {
+        minorGridColor = toRgbString(mix(c, parseColor(bgColor)!, 67))
+        // themeable when the grid color is
+        if (gridColorIn === undefined && input.color === undefined && (themeColors || bgColor === WHITE)) minorGridColor = themed('minorgrid', minorGridColor)
+      }
+    }
+    minor = {
+      ticks: minorTicks,
+      ticklen: minorLenIn ?? (ticks && tickLenIn || 5) * 0.6,
+      tickwidth: minorWidthIn ?? (ticks && tickWidthIn || 1),
+      tickcolor: minorColorIn ?? (ticks ? tickcolor : themed('line', DEFAULT_LINE)),
+      showgrid: minorShowgrid,
+      gridcolor: minorGridColor,
+      gridwidth: minorGridWidthIn ?? (showgrid && gridWidthIn || 1),
+      griddash: minorGridDashIn ?? (showgrid && gridDashIn || 'solid'),
+    }
+  }
   const titleIn = typeof input.title === 'string' ? { text: input.title } : input.title
   const titleText = titleIn?.text
   // plotly: tick_label_defaults.ts — `tickangle` (default 'auto'); `autotickangles` for x only
@@ -584,6 +650,7 @@ function resolveAxis(
     showgrid,
     gridcolor,
     gridwidth: gridWidthIn ?? 1,
+    griddash: gridDashIn ?? 'solid',
     zeroline,
     zerolinecolor: zeroColorIn ?? (input.color === undefined ? themed('zeroline', DEFAULT_LINE) : color),
     zerolinewidth: zeroWidthIn ?? 1,
@@ -593,7 +660,8 @@ function resolveAxis(
     ticks,
     ticklen: tickLenIn ?? 5,
     tickwidth: tickWidthIn ?? 1,
-    tickcolor: tickColorIn ?? dfltLine,
+    tickcolor,
+    minor,
     showticklabels: input.showticklabels ?? true,
     tickfont: {
       size: input.tickfont?.size ?? font.size,
@@ -1332,6 +1400,13 @@ function axisScene(A: Mapped, { counters, edges, forcing, hasBarsAlong, measure,
     minDtick: forcing.minDtick ? { dtick: forcing.minDtick, tick0: tick0Of(forcing.forceTick0!, ax.type) } : undefined,
     categories: ax.categories ?? undefined,
     tickfontSize: ax.tickfont.size,
+    minor: ax.minor ? {
+      tickmode: input.minor?.tickmode,
+      nticks: input.minor?.nticks,
+      dtick: input.minor?.dtick,
+      tick0: tickInput(input.minor?.tick0),
+      tickvals: input.minor?.tickvals?.map(v => tickInput(v)!),
+    } : undefined,
   })
 
   // plotly: subroutines.ts#getLinePosition — `_lw` is the crisp-rounded line width (default 1)
@@ -1374,15 +1449,17 @@ function axisScene(A: Mapped, { counters, edges, forcing, hasBarsAlong, measure,
     return { value, pos: positions[k], text: ticks.labels[k], label }
   })
 
-  // Tick marks: plotly axes.ts#makeTickPath — from the line edge outward, `ticklen` long
-  let tickMarks: AxisScene['tickMarks'] = null
-  if (ax.ticks === 'outside') {
+  // Tick marks: plotly axes.ts#makeTickPath — from the line edge outward, `ticklen` long; `drawTicks`' widths
+  const minorPositions = (ticks.minor ?? []).map(v => ({ value: v, pos: A.abs(v) }))
+  const tickMarksAt = (ts: { pos: number }[], { ticklen, tickcolor, tickwidth }: { ticklen: number, tickcolor: string, tickwidth: number }) => {
     const pad = (ax.linewidth || 1) / 2
     const sign = side === 'left' ? -1 : 1
-    const [start, end] = [mainLinePos + sign * pad, mainLinePos + sign * (pad + ax.ticklen)]
-    const segments = sceneTicks.map(({ pos }) => isX ? { x1: pos, y1: start, x2: pos, y2: end } : { x1: start, y1: pos, x2: end, y2: pos })
-    tickMarks = { segments, color: ax.tickcolor, width: ax.tickwidth }
+    const [start, end] = [mainLinePos + sign * pad, mainLinePos + sign * (pad + ticklen)]
+    const segments = ts.map(({ pos }) => isX ? { x1: pos, y1: start, x2: pos, y2: end } : { x1: start, y1: pos, x2: end, y2: pos })
+    return { segments, color: tickcolor, width: crispRound(tickwidth, 1) }
   }
+  const tickMarks = ax.ticks === 'outside' ? tickMarksAt(sceneTicks, ax) : null
+  const minorTickMarks = ax.minor?.ticks === 'outside' ? tickMarksAt(minorPositions, ax.minor) : null
 
   // Zeroline: plotly axes.ts#shouldShowZeroLine, in each panel (`drawOne`'s `finishedGrids`)
   const [r0, r1] = A.range
@@ -1412,6 +1489,10 @@ function axisScene(A: Mapped, { counters, edges, forcing, hasBarsAlong, measure,
     : null
 
   // Gridlines: plotly axes.ts#drawGrid over `clipEnds`-filtered ticks, minus the one at zero where the panel has it
+  const dasharray = (dash: Dash, width: number) => {
+    const d = dashStyle(dash, width)
+    return d ? { dasharray: d } : {}
+  }
   let grid: AxisScene['grid'] = null
   if (ax.showgrid) {
     const gridTicks = sceneTicks.filter(t => clipEnds(t.value))
@@ -1423,8 +1504,18 @@ function axisScene(A: Mapped, { counters, edges, forcing, hasBarsAlong, measure,
       segments: panels.flatMap(p => (p.showZero ? withoutZero : gridTicks).map(t => across(t.pos, p.across))),
       color: ax.gridcolor,
       width: gw,
+      ...dasharray(ax.griddash, ax.gridwidth),
     }
   }
+  const minorGridTicks = ax.minor?.showgrid ? minorPositions.filter(t => clipEnds(t.value)) : []
+  const minorGrid: AxisScene['minorGrid'] = ax.minor?.showgrid
+    ? {
+      segments: panels.flatMap(p => minorGridTicks.map(t => across(t.pos, p.across))),
+      color: ax.minor.gridcolor,
+      width: crispRound(ax.minor.gridwidth, 1),
+      ...dasharray(ax.minor.griddash, ax.minor.gridwidth),
+    }
+    : null
 
   // Axis line: plotly subroutines.ts#lsInner — x lines extend over the y lines' widths at the corners
   let line: AxisScene['line'] = null
@@ -1484,8 +1575,8 @@ function axisScene(A: Mapped, { counters, edges, forcing, hasBarsAlong, measure,
 
   const base = { id: ax.id, letter: ax.letter, side, type: ax.type, range: A.range, categories: ax.categories, tickAngle: placed.angle }
   const scene: AxisScene = drawn
-    ? { ...base, ticks: sceneTicks, font: ax.showticklabels ? ax.tickfont : null, tickMarks, grid, zeroline, line, title }
-    : { ...base, ticks: [], font: null, tickMarks: null, grid: null, zeroline: null, line: null, title: null }
+    ? { ...base, ticks: sceneTicks, font: ax.showticklabels ? ax.tickfont : null, tickMarks, minorTickMarks, grid, minorGrid, zeroline, line, title }
+    : { ...base, ticks: [], font: null, tickMarks: null, minorTickMarks: null, grid: null, minorGrid: null, zeroline: null, line: null, title: null }
   return { scene, tickState, mainLinePosition: mainLinePos, push }
 }
 

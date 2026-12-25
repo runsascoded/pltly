@@ -239,6 +239,7 @@ export interface AxisLayout {
   showgrid?: boolean
   gridcolor?: string
   gridwidth?: number
+  griddash?: Dash
   zeroline?: boolean
   zerolinecolor?: string
   zerolinewidth?: number
@@ -274,6 +275,38 @@ export interface AxisLayout {
   spikecolor?: string
   spikedash?: Dash
   spikesnap?: 'data' | 'cursor' | 'hovered data'
+  /** Minor ticks and gridlines, between the major ones (drawn when `ticks` or `showgrid` is, or a style of theirs is
+   *  set). */
+  minor?: MinorAxisLayout
+}
+
+/** An axis's `minor`. */
+export interface MinorAxisLayout {
+  /** Default: `'array'` if `tickvals`, `'linear'` if `dtick`, else `'auto'`. */
+  tickmode?: TickMode
+  /** `'auto'`: about this many per major interval (default 5). */
+  nticks?: number
+  /** As the axis's `dtick`; `'auto'` fits one that divides the major ticks' (log axes: `'D1'` under powers of 10). */
+  dtick?: number | string
+  /** Default: the major ticks' (`'auto'`), or 0 (`'linear'`). */
+  tick0?: AxisInput
+  tickvals?: AxisInput[]
+  /** Default `'outside'` if `ticklen`, `tickwidth` or `tickcolor` is set, else none. */
+  ticks?: 'outside' | ''
+  /** Default: the axis's `ticklen` × 0.6. */
+  ticklen?: number
+  /** Default: the axis's `tickwidth`. */
+  tickwidth?: number
+  /** Default: the axis's `tickcolor`. */
+  tickcolor?: string
+  /** Default `true` if `gridcolor`, `gridwidth` or `griddash` is set. */
+  showgrid?: boolean
+  /** Default: the axis's `gridcolor`, 67% of the way to the background (themeable: `--pltly-minor-grid`). */
+  gridcolor?: string
+  /** Default: the axis's `gridwidth`. */
+  gridwidth?: number
+  /** Default: the axis's `griddash`. */
+  griddash?: Dash
 }
 
 /** `layout.xaxis`. */
@@ -736,6 +769,7 @@ const AXIS_SPEC: SpecNode = {
   showgrid: [true, false],
   gridcolor: isString,
   gridwidth: isNonNegNumber,
+  griddash: DASHES,
   zeroline: [true, false],
   zerolinecolor: isString,
   zerolinewidth: isNonNegNumber,
@@ -761,6 +795,21 @@ const AXIS_SPEC: SpecNode = {
   spikesnap: ['data', 'cursor', 'hovered data'],
   automargin: [true, false],
   uirevision: IGNORED,
+  minor: {
+    tickmode: ['auto', 'linear', 'array'],
+    nticks: isNonNegNumber,
+    dtick: (v: unknown) => isNumber(v) || isString(v),
+    tick0: isAxisInput,
+    tickvals: isDataArray,
+    ticks: ['outside', ''],
+    ticklen: isNonNegNumber,
+    tickwidth: isNonNegNumber,
+    tickcolor: isString,
+    showgrid: [true, false],
+    gridcolor: isString,
+    gridwidth: isNonNegNumber,
+    griddash: DASHES,
+  },
 }
 const isDomain = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isFraction) && v[0] < v[1]
 const X_AXIS_SPEC: SpecNode = { ...AXIS_SPEC, side: ['bottom'], anchor: ['y'], domain: isDomain }

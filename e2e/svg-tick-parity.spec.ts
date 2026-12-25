@@ -13,7 +13,7 @@ import type { PlotlyTicks } from '../demo/src/svg-ticks'
 
 type AxisLayout = Pick<
   TickAxisConfig,
-  'range' | 'rangemode' | 'tickmode' | 'nticks' | 'dtick' | 'tick0' | 'tickformat' | 'tickvals' | 'ticktext' | 'exponentformat' | 'separatethousands'
+  'range' | 'rangemode' | 'tickmode' | 'nticks' | 'dtick' | 'tick0' | 'tickformat' | 'tickvals' | 'ticktext' | 'exponentformat' | 'separatethousands' | 'minor'
 >
 
 interface Case {
@@ -136,6 +136,28 @@ const CASES: Case[] = [
   { name: 'log y D2 exponentformat power', letter: 'y', type: 'log', axis: { range: [-2, 2], dtick: 'D2', exponentformat: 'power' } },
   { name: 'log y SI past its prefixes (power)', letter: 'y', type: 'log', axis: { range: [10, 20] } },
   { name: 'log y under a decade, power (L: numbers)', letter: 'y', type: 'log', data: [2e6, 3.3e6, 7e6], axis: { exponentformat: 'power' } },
+  // Minor ticks (`minor`): values only, none where there's a major tick
+  { name: 'minor linear y auto', letter: 'y', axis: { range: [0, 10], minor: {} } },
+  { name: 'minor linear x auto, reversed', letter: 'x', axis: { range: [37, -4], minor: {} } },
+  { name: 'minor linear x nticks 3 under 5s (2.5)', letter: 'x', axis: { range: [0, 30], dtick: 5, minor: { nticks: 3 } } },
+  { name: 'minor linear x nticks 2 under 3s (not a divisor: none)', letter: 'x', axis: { range: [0, 30], dtick: 3, minor: { nticks: 2 } } },
+  { name: 'minor linear x nticks 0 (by length)', letter: 'x', axis: { range: [0, 10], minor: { nticks: 0 } } },
+  { name: 'minor linear x dtick, tick0', letter: 'x', axis: { range: [0, 10], minor: { dtick: 0.75, tick0: 0.25 } } },
+  { name: 'minor linear x tickvals', letter: 'x', axis: { range: [0, 10], minor: { tickvals: [1, 2, 4, 6, 6.5, 11] } } },
+  { name: 'minor under array ticks (first fifth; kept at majors)', letter: 'x', axis: { range: [0, 2.2], tickvals: [0, 0.5, 1.25, 2], minor: {} } },
+  { name: 'minor log y dtick 1, D1 (apvd)', letter: 'y', type: 'log', data: [0.004, 0.3, 12, 80], axis: { dtick: 1, exponentformat: 'power', minor: { dtick: 'D1' } } },
+  { name: 'minor log y dtick 1, auto (D1)', letter: 'y', type: 'log', data: [0.004, 0.3, 12, 80], axis: { dtick: 1, minor: {} } },
+  { name: 'minor log x every other power, auto (1)', letter: 'x', type: 'log', axis: { range: [-3, 12], minor: {} } },
+  { name: 'minor log y D2, auto', letter: 'y', type: 'log', data: [1.3, 40, 2_000, 87_000], axis: { minor: {} } },
+  { name: 'minor log x dtick L, auto', letter: 'x', type: 'log', axis: { range: [1, 2], dtick: 'L20', minor: {} } },
+  { name: 'minor log x tickvals (labels in full)', letter: 'x', type: 'log', axis: { range: [0, 3], minor: { tickvals: [2, 30, 400] } } },
+  { name: 'minor date x 5.5y auto (quarters)', letter: 'x', type: 'date', axis: { range: ['2019-01-01', '2024-06-01'], minor: {} } },
+  { name: 'minor date x 14mo auto', letter: 'x', type: 'date', axis: { range: ['2023-11-15', '2025-01-10'], minor: {} } },
+  { name: 'minor date x 2mo auto (days under weeks)', letter: 'x', type: 'date', axis: { range: ['2024-01-01', '2024-03-01'], minor: {} } },
+  { name: 'minor date x 2mo nticks 3 (weeks)', letter: 'x', type: 'date', axis: { range: ['2024-01-01', '2024-03-01'], minor: { nticks: 3 } } },
+  { name: 'minor date x 1d auto (hours)', letter: 'x', type: 'date', axis: { range: ['2024-01-01', '2024-01-02'], minor: {} } },
+  { name: 'minor date x M12, dtick M1', letter: 'x', type: 'date', axis: { range: ['2019-06-01', '2024-06-01'], dtick: 'M12', minor: { dtick: 'M1' } } },
+  { name: 'minor date x dtick 1 week, tick0', letter: 'x', type: 'date', axis: { range: ['2024-01-01', '2024-03-01'], minor: { dtick: 7 * 86_400_000, tick0: '2024-01-03' } } },
   { name: 'log y tickformat', letter: 'y', type: 'log', axis: { range: [0, 4], tickformat: ',.0f' } },
   { name: 'log y D1 ticksuffix (only on powers)', letter: 'y', type: 'log', length: 600, axis: { range: [0, 2], ticksuffix: ' ms' } },
   { name: 'log x array no ticktext', letter: 'x', type: 'log', axis: { range: [0, 2], tickvals: [1, 3, 10, 30, 100, 0, -5] } },
@@ -157,7 +179,8 @@ function plotlyFigure(c: Case): { data: unknown[], layout: Record<string, unknow
   const trace = c.trace === 'bar'
     ? { type: 'bar', x: idx, y: vals }
     : { type: 'scatter', mode: 'lines', ...(letter === 'x' ? { x: vals, y: idx } : { x: idx, y: vals }) }
-  const axis = { ...c.axis, ...(c.type ? { type: c.type } : {}) }
+  // (plotly drops a `minor` that draws neither ticks nor a grid)
+  const axis = { ...c.axis, ...(c.type ? { type: c.type } : {}), ...c.axis.minor && { minor: { ...c.axis.minor, ticks: 'outside' } } }
   return {
     data: [trace],
     layout: {
@@ -209,8 +232,8 @@ async function checkParity(page: Page, c: Case) {
   const { ours, plotly, length } = await compute(page, c)
   expect(plotly.length).toBe(length)
   // log labels' sizes and shifts (small digits, the `D1` nudges); the other axis types have none
-  const actual = { values: ours.values, labels: ours.labels, range: ours.range, ...c.type === 'log' && { styles: ours.styles } }
-  const expected = { values: plotly.values, labels: plotly.labels, range: plotly.range, ...c.type === 'log' && { styles: plotly.styles } }
+  const actual = { values: ours.values, labels: ours.labels, range: ours.range, ...c.type === 'log' && { styles: ours.styles }, ...c.axis.minor && { minor: ours.minor } }
+  const expected = { values: plotly.values, labels: plotly.labels, range: plotly.range, ...c.type === 'log' && { styles: plotly.styles }, ...c.axis.minor && { minor: plotly.minor } }
   const reason = EXPECTED_DIFFS[c.name]
   if (reason) {
     expect(actual, `expected diff no longer differs (${reason}); remove from EXPECTED_DIFFS`).not.toEqual(expected)

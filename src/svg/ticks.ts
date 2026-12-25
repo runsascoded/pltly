@@ -87,6 +87,22 @@ export interface TickAxisConfig {
   categories?: string[]
   /** Tick label font size (default 12): category axes' auto tick count, and log axes' label `styles`. */
   tickfontSize?: number
+  /** Minor ticks (plotly `minor`, when it draws ticks or a grid): their values are `Ticks.minor`. */
+  minor?: MinorTickConfig
+}
+
+/** Where an axis's minor ticks go (plotly `minor`'s `tickmode`, `nticks`, `dtick`, `tick0`, `tickvals`). */
+export interface MinorTickConfig {
+  /** Defaults like the major ticks': `'array'` if `tickvals`, `'linear'` if `dtick`, else `'auto'`. */
+  tickmode?: TickMode
+  /** `'auto'`: about this many minor ticks per major one (default 5; 0: as many as the axis's length fits). */
+  nticks?: number
+  /** As the major `dtick`. */
+  dtick?: number | string
+  /** As the major `tick0`; default 0 (dates: 2000-01-01, or the Sunday after with weekly `dtick`s). `'auto'`: the
+   *  major ticks'. */
+  tick0?: AxisValue
+  tickvals?: AxisValue[]
 }
 
 /** A tick label's font size and shift, px (plotly `tickText`'s `fontSize`, `dx`, `dy`). */
@@ -105,6 +121,9 @@ export interface Ticks {
    *  with `'D1'` the powers of 10 move aside for the 9s. Other axes' labels are all at the tick font size, in
    *  place. */
   styles?: TickStyle[]
+  /** With `TickAxisConfig.minor`: the minor ticks' values (linear space, in axis order; none where there's a
+   *  major tick, unless either is `'array'`). */
+  minor?: number[]
 }
 
 // plotly: src/constants/numerical.ts
@@ -299,9 +318,11 @@ function log10p(x: number): number {
  * "Nice" dtick + tick0 from a rough spacing. plotly: axes.ts#autoTicks (:1403-1508), linear, log, date and
  * category branches (angular omitted).
  */
-function autoTicks(type: AxisType, roughDTick: number, range: [number, number], tickformat?: string): { dtick: number | string, tick0: number } {
+function autoTicks(type: AxisType, roughDTick: number, range: [number, number], tickformat?: string, minor = false): { dtick: number | string, tick0: number } {
   const getBase = (v: number) => pow(v, floor(log10p(roughDTick)))
   if (type === 'log') {
+    // (log axes get more ticks than `nticks` asks for; minor ones, under the major ones, needn't)
+    if (minor) roughDTick *= 1.5
     // over 0.7 decades a tick: only powers of 10
     if (roughDTick > 0.7) return { dtick: ceil(roughDTick), tick0: 0 }
     // a span under a decade: ticks evenly spaced in data units, labeled in full
@@ -839,7 +860,7 @@ function cleanDtick(dtick: number | string | undefined, type: AxisType): number 
 
 /**
  * Compute tick values + labels for a plotly-style axis. Mirrors plotly's `prepTicks` → `calcTicks`
- * (axes.ts :665-718, :908-1275) / `arrayTicks` (:1323) for linear, log, date and category axes, major ticks only.
+ * (axes.ts :665-718, :908-1275) / `arrayTicks` (:1323) for linear, log, date and category axes; with `minor`, the minor ticks' values too.
  */
 export function computeTicks(cfg: TickAxisConfig): Ticks {
   return computeTicksWithState(cfg).ticks
@@ -859,23 +880,11 @@ export function computeTicksWithState(cfg: TickAxisConfig): { ticks: Ticks, stat
   let tick0: number
   if (tickmode === 'linear') {
     dtick = cleanDtick(cfg.dtick, type)
-    tick0 = cfg.tick0 !== undefined
-      ? toLinear(cfg.tick0, type)
-      : type === 'date'
-        ? (typeof dtick === 'number' && dtick % ONEWEEK === 0 ? DATE_TICK0_SUNDAY : DATE_TICK0)
-        : 0
+    tick0 = linearTick0(cfg.tick0, dtick, type)
   } else {
-    let nt = cfg.nticks
-    if (!nt) {
-      if (type === 'category') {
-        // plotly: axes.ts#prepTicks — one category label per `bigFont(tickfont.size)` px
-        nt = cfg.length / round(1.2 * (cfg.tickfontSize || 12))
-      } else {
-        const minPx = (cfg.letter ?? 'x') === 'y' ? 40 : 80
-        nt = min(max(cfg.length / minPx, 4), 9) + 1
-      }
-    }
-    if (tickmode === 'array') nt *= 100
+    let nt = cfg.nticks || autoNticks(cfg, type)
+    // (plotly's `prepTicks` skips this for an axis with minor ticks, unless they're `'array'` too)
+    if (tickmode === 'array' && !(cfg.minor && minorMode(cfg.minor) !== 'array')) nt *= 100
     const auto = autoTicks(type, abs(range[1] - range[0]) / nt, range, cfg.tickformat)
     dtick = auto.dtick
     tick0 = auto.tick0
@@ -930,7 +939,9 @@ export function computeTicksWithState(cfg: TickAxisConfig): { ticks: Ticks, stat
       }
     })
     const styles = isLog ? values.map(() => ({ size: fontSize, dx: 0, dy: 0 })) : undefined
-    return { ticks: { values, labels, range, dtick: null, ...styles && { styles } }, state: ax }
+    // (no major ticks to fit the minor ones to, nor to make way for)
+    const minor = cfg.minor && minorTickValues(cfg, cfg.minor, type, range, { dtick: ax.dtick, tick0 })
+    return { ticks: { values, labels, range, dtick: null, ...styles && { styles }, ...minor && { minor } }, state: ax }
   }
 
   const [startTick, endTickIn] = expandRange(range)
@@ -943,13 +954,26 @@ export function computeTicksWithState(cfg: TickAxisConfig): { ticks: Ticks, stat
     endTick = axrev ? max(-0.5, endTick) : min(nCat - 0.5, endTick)
   }
   const values: number[] = []
-  if ((x0 < startTick) === axrev) {
+  const visible = (x0 < startTick) === axrev
+  if (visible) {
     const maxTicks = max(1000, cfg.length)
     let prevX: number | null = null
     for (let x = x0; axrev ? x >= endTick : x <= endTick; x = tickIncrement(x, dtick, axrev)) {
       if (values.length > maxTicks || x === prevX) break
       prevX = x
       values.push(x)
+    }
+  }
+  let minor: number[] | undefined
+  if (cfg.minor) {
+    // (plotly's major pass quits when no tick is in range, before the minor one)
+    minor = visible ? minorTickValues(cfg, cfg.minor, type, range, { dtick, tick0, tmin: x0 }) : []
+    if (minorMode(cfg.minor) === 'array') {
+      // plotly `arrayTicks` sets the axis's `'L<f>'` dtick, which the major labels then format with
+      if (visible && isLog && !(typeof dtick === 'string' && dtick.charAt(0) === 'L')) ax.dtick = 'L' + pow(10, floor(min(range[0], range[1])) - 1)
+    } else {
+      // none where there's a major tick (plotly adds `10e6` to drop digits that differ)
+      minor = minor.filter(v => !values.some(u => 10e6 + u === 10e6 + v))
     }
   }
   const at = (i: number) => ({ first: i === 0, last: i === values.length - 1 })
@@ -959,8 +983,119 @@ export function computeTicksWithState(cfg: TickAxisConfig): { ticks: Ticks, stat
     const texts = values.map(v => formatLog(v, ax, fontSize))
     const labels = texts.map(({ text }, i) => isDLog && values[i] !== (values[i] | 0) ? text : withAffixes(text, ax, at(i)))
     const styles = texts.map(({ size, dx, dy }) => ({ size, dx, dy }))
-    return { ticks: { values, labels, range, dtick, styles }, state: ax }
+    return { ticks: { values, labels, range, dtick, styles, ...minor && { minor } }, state: ax }
   }
   const labels = values.map((v, i) => withAffixes(tickLabel(v, ax, false, state), ax, at(i)))
-  return { ticks: { values, labels, range, dtick }, state: ax }
+  return { ticks: { values, labels, range, dtick, ...minor && { minor } }, state: ax }
+}
+
+/** plotly: axes.ts#prepTicks — the auto tick count: about one per 80px (x) or 40px (y), 5 to 10; category axes,
+ *  one label per `bigFont(tickfont.size)` px. */
+function autoNticks(cfg: TickAxisConfig, type: AxisType): number {
+  if (type === 'category') return cfg.length / round(1.2 * (cfg.tickfontSize || 12))
+  const minPx = (cfg.letter ?? 'x') === 'y' ? 40 : 80
+  return min(max(cfg.length / minPx, 4), 9) + 1
+}
+
+/** plotly: clean_ticks.ts#tick0 — a `'linear'` tick mode's `tick0`: default 0, and on date axes 2000-01-01 (the
+ *  Sunday after, with weekly `dtick`s). */
+function linearTick0(tick0: AxisValue | undefined, dtick: number | string, type: AxisType): number {
+  if (tick0 !== undefined) return toLinear(tick0, type)
+  if (type === 'date') return typeof dtick === 'number' && dtick % ONEWEEK === 0 ? DATE_TICK0_SUNDAY : DATE_TICK0
+  return 0
+}
+
+/** plotly: tick_value_defaults.ts — `minor.tickmode`; `'array'` without `tickvals` is `'auto'`. */
+function minorMode(m: MinorTickConfig): TickMode {
+  const mode = m.tickmode ?? (m.tickvals ? 'array' : m.dtick ? 'linear' : 'auto')
+  return mode === 'array' && !m.tickvals ? 'auto' : mode
+}
+
+/**
+ * Minor tick values, before dropping those at major ticks. plotly: axes.ts#calcTicks' minor pass, with
+ * `prepMinorTicks` and `arrayTicks`. `'auto'` aims for `nticks` (default 5) in one major interval (the range's first
+ * fifth, under `'array'` major ticks), then fits the dtick to the major one's (`fitMinorDtick`); its `tick0` is the
+ * major ticks'.
+ */
+function minorTickValues(
+  cfg: TickAxisConfig,
+  m: MinorTickConfig,
+  type: AxisType,
+  range: [number, number],
+  major: { dtick: number | string, tick0: number, tmin?: number },
+): number[] {
+  const [startTick, endTick] = expandRange(range)
+  const mode = minorMode(m)
+  if (mode === 'array') {
+    const lo = min(startTick, endTick)
+    const hi = max(startTick, endTick)
+    return (m.tickvals ?? []).map(v => toLinear(v, type, cfg.categories, true)).filter(v => v > lo && v < hi)
+  }
+  let dtick: number | string
+  let tick0: number
+  if (mode === 'linear') {
+    dtick = cleanDtick(m.dtick, type)
+    tick0 = dtick === 'D1' || dtick === 'D2' ? major.tick0 : linearTick0(m.tick0, dtick, type)
+  } else {
+    const { tmin } = major
+    const mockRange: [number, number] = tmin !== undefined
+      ? [tmin, tickIncrement(tmin, major.dtick, true) * 0.99 + tmin * 0.01]
+      : [range[0], 0.8 * range[0] + 0.2 * range[1]]
+    const nt = (m.nticks ?? 5) || autoNticks(cfg, type)
+    dtick = autoTicks(type, abs(mockRange[1] - mockRange[0]) / nt, mockRange, cfg.tickformat, true).dtick
+    const force = type === 'category' ? undefined : cfg.minDtick
+    if (force && force.dtick > 0 && typeof dtick === 'number' && dtick < force.dtick * 2) dtick = force.dtick
+    if (type === 'date' && typeof dtick === 'number' && dtick < 0.1) dtick = 0.1
+    if (tmin !== undefined) dtick = fitMinorDtick(major.dtick, dtick, !!m.nticks)
+    tick0 = major.tick0
+  }
+  const axrev = range[1] < range[0]
+  let x0 = tickFirst(startTick, dtick, tick0, axrev)
+  if (type === 'category') x0 = min(max(x0, 0), (cfg.categories ?? []).length - 1)
+  const values: number[] = []
+  // (plotly caps the major ticks' count, but not these)
+  const maxTicks = max(1000, cfg.length)
+  let prevX: number | null = null
+  for (let x = x0; axrev ? x >= endTick : x <= endTick; x = tickIncrement(x, dtick, axrev)) {
+    if (values.length > maxTicks || x === prevX) break
+    prevX = x
+    values.push(x)
+  }
+  return values
+}
+
+const isMultiple = (bigger: number, smaller: number) => abs((bigger / smaller + 0.5) % 1 - 0.5) < 0.001
+const isClose = (a: number, b: number) => abs(a / b - 1) < 0.001
+
+/**
+ * An auto minor dtick, fitted to the major one. plotly: axes.ts#prepMinorTicks — numbers that don't divide the major
+ * dtick fall back to it (or half of it, for 2.5×); weeks get days; months under months (quarters under years); digits
+ * (`'D1'`) under log axes' powers of 10, and no `'D2'` under steps of more than one.
+ */
+function fitMinorDtick(major: number | string, minor: number | string, nticksGiven: boolean): number | string {
+  const majorNum = typeof major === 'number' ? major : Number(major.slice(1))
+  const minorNum = typeof minor === 'number' ? minor : Number(minor.slice(1))
+  if (typeof major === 'number' && typeof minor === 'number') {
+    if (!isMultiple(majorNum, minorNum)) {
+      if (majorNum === 2 * ONEWEEK && minorNum === 3 * ONEDAY) return ONEWEEK
+      // every day of the week
+      if (majorNum === ONEWEEK && !nticksGiven) return ONEDAY
+      if (isClose(majorNum / minorNum, 2.5)) return majorNum / 2
+      return majorNum
+    }
+    return majorNum === 2 * ONEWEEK && minorNum === 2 * ONEDAY ? ONEWEEK : minor
+  }
+  if (typeof major === 'string' && major.charAt(0) === 'M') {
+    if (typeof minor === 'number') return 'M1'
+    if (!isMultiple(majorNum, minorNum)) return major
+    return majorNum >= 12 && minorNum === 2 ? 'M3' : minor
+  }
+  if (typeof minor === 'string' && minor.charAt(0) === 'L') {
+    if (typeof major === 'string' && major.charAt(0) === 'L') {
+      // (plotly halves the string `ax.dtick`, getting `NaN`)
+      return isMultiple(majorNum, minorNum) ? minor : isClose(majorNum / minorNum, 2.5) ? `L${majorNum / 2}` : major
+    }
+    return 'D1'
+  }
+  return minor === 'D2' && typeof major === 'number' && major > 1 ? 1 : minor
 }

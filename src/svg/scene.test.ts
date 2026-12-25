@@ -246,6 +246,38 @@ describe('layoutScene', () => {
     expect(colors({ paper: '#111', text: '#ddd', grid: '#333' }, { paper_bgcolor: '#eee', font: { color: 'red' }, yaxis: { gridcolor: 'blue', showline: true, ticks: 'outside' } }))
       .toEqual(['#eee', '#fff', 'red', 'red', 'blue', '#444', '#444', '#444'])
   })
+
+  it("minor gridlines' default color: the grid's, 67% of the way to the background (black's, without a grid); themeable when the grid's is", () => {
+    const line: Trace[] = [{ type: 'scatter', mode: 'lines', x: [0, 1], y: [0, 1] }]
+    const minorGrid = (yaxis: Layout['yaxis'], opts: Partial<LayoutSceneOpts> = {}) =>
+      scene(line, { yaxis: { ...yaxis, minor: { showgrid: true } } }, opts).yaxis.minorGrid!.color
+    expect([
+      minorGrid({}),
+      minorGrid({}, { themeColors: {} }),
+      minorGrid({}, { themeColors: { grid: '#333', plot: '#000', paper: '#000' } }),
+      minorGrid({}, { themeColors: { minorgrid: '#123' } }),
+      minorGrid({ gridcolor: '#ccc' }),
+      minorGrid({ gridcolor: '#ccc' }, { themeColors: { minorgrid: '#123' } }),
+      minorGrid({ showgrid: false }),
+    ]).toEqual([
+      'var(--pltly-minor-grid, rgb(249, 249, 249))',
+      'rgb(249, 249, 249)',
+      'rgb(17, 17, 17)',
+      '#123',
+      'rgb(238, 238, 238)',
+      'rgb(238, 238, 238)',
+      'var(--pltly-minor-grid, rgb(171, 171, 171))',
+    ])
+    // (a color it can't mix, as plotly can't)
+    const msg = (f: () => unknown) => { try { f(); return null } catch (e) { return String(e) } }
+    expect([
+      msg(() => minorGrid({ gridcolor: 'var(--my-grid)' })),
+      msg(() => scene(line, { yaxis: { gridcolor: 'var(--my-grid)', minor: { showgrid: true, gridcolor: '#eee' } } })),
+    ]).toEqual([
+      'UnsupportedFeatureError: layout.yaxis.minor.gridcolor (default minor grid color needs hex/rgb/hsl grid and background colors; set `minor.gridcolor` explicitly)',
+      null,
+    ])
+  })
 })
 
 describe('layoutScene: category axes, tick angles, automargin, title', () => {

@@ -1804,17 +1804,54 @@ export const CONFIGS: SvgConfig[] = [
   },
   {
     name: 'log axes: an error curve (apvd)',
-    note: "log x and y; y's powers of 10 (`dtick: 1`) as `10<sup>p</sup>` (`exponentformat: 'power'`, at 1¼ size); lines at steps on the log x are shapes in data units (plotly `shapePositionToRange`)",
+    note: "apvd's `ErrorPlot`: log x and y; y's powers of 10 (`dtick: 1`) as `10<sup>p</sup>` (`exponentformat: 'power'`, at 1¼ size), with minor gridlines at every digit (`minor: { dtick: 'D1' }`); error on an overlaid log `y2`, its grids clear; lines at steps on the log x are shapes in data units (plotly `shapePositionToRange`)",
     data: [
       { type: 'scatter', mode: 'lines', name: 'loss', x: logSteps, y: logSteps.map(s => 4 * s ** -0.8 + 0.002) },
-      { type: 'scatter', mode: 'lines', name: 'error', x: logSteps, y: logSteps.map(s => 1.5 * s ** -0.6 + 0.004) },
+      { type: 'scatter', mode: 'lines', name: 'error', x: logSteps, y: logSteps.map(s => 1.5 * s ** -0.6 + 0.004), yaxis: 'y2' },
     ],
     layout: base({
       hovermode: 'x',
-      xaxis: { type: 'log', title: { text: 'Step' } },
-      yaxis: { type: 'log', dtick: 1, exponentformat: 'power', title: { text: 'Loss' } },
+      margin: { ...MARGIN, r: 60 },
+      showlegend: true,
+      legend: { x: 0.01, y: 0.99, bgcolor: 'rgba(0,0,0,0)' },
+      xaxis: { type: 'log', rangemode: 'tozero', title: { text: 'Step' }, gridcolor: '#ccc', linecolor: '#aaa' },
+      yaxis: { type: 'log', dtick: 1, exponentformat: 'power', title: { text: 'Loss' }, minor: { dtick: 'D1', gridcolor: '#e8e8e8', gridwidth: 1 }, gridcolor: '#ccc', linecolor: '#aaa' },
+      yaxis2: { type: 'log', dtick: 1, exponentformat: 'power', title: { text: 'Error' }, minor: { dtick: 'D1', gridcolor: 'rgba(0,0,0,0)' }, overlaying: 'y', side: 'right', gridcolor: 'rgba(0,0,0,0)', linecolor: '#aaa' },
       shapes: [50, 400].map(x => ({ type: 'line', x0: x, x1: x, xref: 'x', y0: 0, y1: 1, yref: 'paper', line: { color: 'rgba(0, 150, 0, 0.25)', width: 2 } })),
     }),
+  },
+  {
+    name: 'minor ticks and gridlines, defaults',
+    note: "`minor: { ticks: 'outside', showgrid: true }` on both axes: 5 per major interval (fitted to divide it), ticks 0.6× the major ones' length, gridlines 67% of the way from the grid color to the background, under the major grid; none where there's a major tick",
+    data: [{ type: 'scatter', mode: 'lines', x: x10, y: [3, 5, 4, 8, 12, 10, 15, 14, 18, 21] }],
+    layout: base({
+      xaxis: { ticks: 'outside', minor: { ticks: 'outside', showgrid: true } },
+      yaxis: { ticks: 'outside', minor: { ticks: 'outside', showgrid: true } },
+    }),
+  },
+  {
+    name: 'minor ticks and gridlines, styled; dashed grids',
+    note: "minor `ticklen` / `tickwidth` / `tickcolor` (which draw its ticks), `gridcolor` / `gridwidth` / `griddash`; the major grid's `griddash`; x's minor `nticks: 3` (2s don't divide 5s: 2.5s instead)",
+    data: [{ type: 'scatter', mode: 'lines', x: [0, 30], y: [0, 9] }],
+    layout: base({
+      xaxis: { dtick: 5, griddash: 'dash', minor: { nticks: 3, ticklen: 6, tickwidth: 2, tickcolor: '#c33', gridcolor: '#fcc', griddash: 'dot' } },
+      yaxis: { gridwidth: 2, minor: { dtick: 0.5, gridwidth: 0.5, ticklen: 4 } },
+    }),
+  },
+  {
+    name: 'minor ticks without major ticks or grid',
+    note: "major `ticks: ''` and `showgrid: false`: the minor ticks' defaults are plotly's own (3px, #444), and the minor grid mixes black with the background",
+    data: [{ type: 'scatter', mode: 'lines', x: x10, y: [3, 5, 4, 8, 12, 10, 15, 14, 18, 21] }],
+    layout: base({
+      xaxis: { showgrid: false, minor: { ticks: 'outside', showgrid: true } },
+      yaxis: { showgrid: false, zeroline: false, minor: { tickcolor: '#06c', tickvals: [2.5, 7.5, 12.5, 17.5] } },
+    }),
+  },
+  {
+    name: 'minor ticks on a date x: quarters under years',
+    note: "auto minor ticks fitted to months (`'M3'` under `'M12'`)",
+    data: [{ type: 'scatter', mode: 'lines', x: days('2019-01-01', 60, 30), y: range(60, i => 10 + 5 * Math.sin(i / 6)) }],
+    layout: base({ xaxis: { ticks: 'outside', minor: { ticks: 'outside', showgrid: true } } }),
   },
   {
     name: "exponentformat 'power': superscripts on a linear y and a log x (automargin)",

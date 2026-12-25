@@ -28,7 +28,10 @@ export interface AxisC {
    *  `text-anchor`, lines, and the rendered bounding box. */
   labels: LabelC[]
   tickMarks: { segments: Seg[], color: string, width: number } | null
-  grid: { segments: Seg[], color: string, width: number } | null
+  minorTickMarks: { segments: Seg[], color: string, width: number } | null
+  /** `dash`: `stroke-dasharray`'s numbers (`null` when solid). */
+  grid: GridC | null
+  minorGrid: GridC | null
   /** One per panel that draws it. */
   zeroline: { segments: Seg[], color: string, width: number } | null
   line: { segment: Seg, color: string, width: number } | null
@@ -37,6 +40,8 @@ export interface AxisC {
 }
 
 export interface BoxC { left: number, top: number, right: number, bottom: number }
+
+export interface GridC { segments: Seg[], color: string, width: number, dash: number[] | null }
 
 export interface LabelC {
   x: number
@@ -286,8 +291,10 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       const [x, y] = l.rotate ? rotatePoint(l.x, l.y, l.rotate.angle, l.rotate.cx, l.rotate.cy) : [l.x, l.y]
       return [{ x, y, angle: l.rotate?.angle ?? 0, anchor: l.anchor, lines: canonLines(l.lines), box: l.box }]
     }),
-    tickMarks: a.tickMarks && { segments: a.tickMarks.segments, color: normColor(a.tickMarks.color), width: a.tickMarks.width },
-    grid: a.grid && a.grid.segments.length ? { segments: a.grid.segments, color: normColor(a.grid.color), width: a.grid.width } : null,
+    tickMarks: a.tickMarks && a.tickMarks.segments.length ? { segments: a.tickMarks.segments, color: normColor(a.tickMarks.color), width: a.tickMarks.width } : null,
+    minorTickMarks: a.minorTickMarks && a.minorTickMarks.segments.length ? { segments: a.minorTickMarks.segments, color: normColor(a.minorTickMarks.color), width: a.minorTickMarks.width } : null,
+    grid: a.grid && a.grid.segments.length ? { segments: a.grid.segments, color: normColor(a.grid.color), width: a.grid.width, dash: dashNums(a.grid.dasharray) } : null,
+    minorGrid: a.minorGrid && a.minorGrid.segments.length ? { segments: a.minorGrid.segments, color: normColor(a.minorGrid.color), width: a.minorGrid.width, dash: dashNums(a.minorGrid.dasharray) } : null,
     zeroline: a.zeroline && { segments: a.zeroline.segments, color: normColor(a.zeroline.color), width: a.zeroline.width },
     line: a.line && { segment: a.line.segment, color: normColor(a.line.color), width: a.line.width },
     title: a.title && { lines: canonLines(a.title.lines), x: a.title.x, y: a.title.y, fontSize: a.title.font.size },
@@ -688,11 +695,17 @@ export function fromPlotly(gd: any): Comparable {
   const axis = (id: 'x' | 'y' | 'y2'): AxisC => {
     const letter = id[0]
     const ax = fl[`${letter}axis${id.slice(1)}`]
-    // a hidden axis still computes ticks, but draws none
-    const vals: { x: number, text: string }[] = ax.visible ? ax._vals : []
-    const tickPaths = Array.from(root.querySelectorAll(`path.${id}tick`))
-    const tickFirst = tickPaths[0] as SVGPathElement | undefined
-    const gridPaths = Array.from(root.querySelectorAll(`.gridlayer path.${id}grid`))
+    // a hidden axis still computes ticks, but draws none (and `_vals` has the minor ones after the major ones)
+    const vals: { x: number, text: string }[] = ax.visible ? ax._vals.filter((v: { minor?: boolean }) => !v.minor) : []
+    // (d3 keeps each path's datum on it)
+    const isMinor = (p: Element) => !!(p as Element & { __data__?: { minor?: boolean } }).__data__?.minor
+    const allTickPaths = Array.from(root.querySelectorAll(`path.${id}tick`)) as SVGPathElement[]
+    const marks = (paths: SVGPathElement[]) => paths.length
+      ? { segments: paths.map(p => relSegment(p.getAttribute('d')!, translateOf(p))), color: fillOf(paths[0], 'stroke'), width: px(paths[0].style.strokeWidth) }
+      : null
+    const gridOf = (paths: SVGPathElement[]): GridC | null => paths.length
+      ? { ...marks(paths)!, dash: dashNums(paths[0].style.strokeDasharray) }
+      : null
     const zls = Array.from(root.querySelectorAll(`.zerolinelayer path.${id}zl`)) as SVGPathElement[]
     const zl = zls[0] as SVGPathElement | undefined
     // an overlaying `y2`'s line is drawn with `y`'s subplot; a stacked one's, with its own
@@ -725,20 +738,10 @@ export function fromPlotly(gd: any): Comparable {
           box: { left: r.left - svgRect.left, top: r.top - svgRect.top, right: r.right - svgRect.left, bottom: r.bottom - svgRect.top },
         }
       }),
-      tickMarks: tickFirst
-        ? {
-          segments: tickPaths.map(p => relSegment(p.getAttribute('d')!, translateOf(p))),
-          color: normColor(tickFirst.style.stroke),
-          width: px(tickFirst.style.strokeWidth),
-        }
-        : null,
-      grid: gridPaths.length
-        ? {
-          segments: gridPaths.map(p => relSegment(p.getAttribute('d')!, translateOf(p))),
-          color: normColor((gridPaths[0] as SVGPathElement).style.stroke),
-          width: px((gridPaths[0] as SVGPathElement).style.strokeWidth),
-        }
-        : null,
+      tickMarks: marks(allTickPaths.filter(p => !isMinor(p))),
+      minorTickMarks: marks(allTickPaths.filter(isMinor)),
+      grid: gridOf(Array.from(root.querySelectorAll(`.gridlayer path.${id}grid`))),
+      minorGrid: gridOf(Array.from(root.querySelectorAll(`.minor-gridlayer path.${id}grid`))),
       zeroline: zl ? { segments: zls.map(z => relSegment(z.getAttribute('d')!, translateOf(z))), color: normColor(zl.style.stroke), width: px(zl.style.strokeWidth) } : null,
       line: lineEl && lineD && lineD !== 'M0,0'
         ? { segment: absSegment(lineD), color: normColor(lineEl.style.stroke), width: px(lineEl.style.strokeWidth) }

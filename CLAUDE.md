@@ -81,7 +81,7 @@ src/
 │   ├── hoverDismiss.ts  # listenHoverDismiss: drag clears hover, tap keeps it (both backends)
 │   └── tap.ts           # Tap vs. drag: the tap threshold, pointOf, touchSequence (two fingers are never a tap)
 ├── svg/               # SVG backend (experimental; specs/svg-backend.md)
-│   ├── ticks.ts         # Axis ticks (linear, log, date, category): plotly-parity values/labels via d3-format/d3-time-format
+│   ├── ticks.ts         # Axis ticks (linear, log, date, category): plotly-parity values/labels via d3-format/d3-time-format, and minor ticks
 │   ├── autorange.ts     # Multi-trace autorange (plotly extremes model)
 │   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve)
 │   ├── stack.ts         # Scatter `stackgroup`s: sums, `groupnorm`, `stackgaps` (plotly scatter cross_trace_calc)

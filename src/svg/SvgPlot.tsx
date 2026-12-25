@@ -14,7 +14,7 @@
  */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { yAxisIdOf, type AxisId, type Layout, type Trace, type YAxisId } from './schema'
-import { layoutRange, layoutScene, marksInOrder, type AxisScene, type BarMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
+import { layoutRange, layoutScene, marksInOrder, type AxisScene, type BarMark, type GridScene, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
 import type { ImageScene } from './images'
 import type { ClipAxes } from './shapes'
 import type { MeasureText } from './legend'
@@ -407,11 +407,12 @@ function Label({ label, font }: { label: TickLabel, font: NonNullable<AxisScene[
 const FADED_AXIS_OPACITY = 0.2
 
 function AxisLayer({ axis, opacity }: { axis: AxisScene, opacity?: number }) {
-  const { tickMarks, line, title } = axis
+  const { tickMarks, minorTickMarks, line, title } = axis
   return (
     <g className={`pltly-${axis.id}axis`} data-range={axis.range.join(',')}>
       {line && <SegmentLine s={line.segment} stroke={line.color} width={line.width} />}
       <g className="pltly-axis-labels" opacity={opacity}>
+        {minorTickMarks && minorTickMarks.segments.map((s, i) => <SegmentLine key={`m${i}`} s={s} stroke={minorTickMarks.color} width={minorTickMarks.width} />)}
         {tickMarks && tickMarks.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={tickMarks.color} width={tickMarks.width} />)}
         {axis.font && axis.ticks.map((t, i) => t.label && <Label key={i} label={t.label} font={axis.font!} />)}
         {title && (
@@ -553,9 +554,9 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     )
   }
   const marks = marksInOrder(scene).map(m => m.kind === 'bar' ? barNode(m) : scatterNode(m))
-  const gridLayer = (axis: AxisScene) => axis.grid && (
-    <g key={axis.id} className={`pltly-${axis.id}grid`} opacity={axisOpacity(axis)}>
-      {axis.grid.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={axis.grid!.color} width={axis.grid!.width} />)}
+  const gridLayer = (axis: AxisScene, grid: GridScene | null, className: string) => grid && (
+    <g key={axis.id} className={className} opacity={axisOpacity(axis)}>
+      {grid.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={grid.color} width={grid.width} dasharray={grid.dasharray} />)}
     </g>
   )
   const zeroLayer = (axis: AxisScene) => axis.zeroline && axis.zeroline.segments.map((s, i) => (
@@ -626,7 +627,8 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       {layers.imagesBelowPaper}
       {layers.shapesBelow}
       {layers.imagesBelowAxes}
-      {axes.map(gridLayer)}
+      {axes.map(axis => gridLayer(axis, axis.minorGrid, `pltly-${axis.id}minorgrid`))}
+      {axes.map(axis => gridLayer(axis, axis.grid, `pltly-${axis.id}grid`))}
       {axes.map(zeroLayer)}
       <g className="pltly-marks">{marks}</g>
       {axes.map(axis => <AxisLayer key={axis.id} axis={axis} opacity={axisOpacity(axis)} />)}

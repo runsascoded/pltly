@@ -288,6 +288,32 @@ describe('computeTicks: category', () => {
   })
 })
 
+describe('computeTicks: minor', () => {
+  const { log, LN10 } = Math
+  it("`'auto'`: 5 per major interval, fitted to divide it; none at the major ticks", () => {
+    const t = computeTicks({ range: [0, 10], length: 300, letter: 'y', minor: {} })
+    expect([t.values, t.minor]).toEqual([
+      [0, 2, 4, 6, 8, 10],
+      [0.5, 1, 1.5, 2.5, 3, 3.5, 4.5, 5, 5.5, 6.5, 7, 7.5, 8.5, 9, 9.5],
+    ])
+    // 3 per 5 rounds to 2s, which don't divide 5: half of it instead (plotly's rule for 5 over 2)
+    expect(computeTicks({ range: [0, 10], length: 600, dtick: 5, minor: { nticks: 3 } }).minor).toEqual([2.5, 7.5])
+  })
+
+  it("log: every digit under powers of 10 (apvd's `minor: { dtick: 'D1' }`, and `'auto'`'s fit)", () => {
+    const digits = [2, 3, 4, 5, 6, 7, 8, 9]
+    const expected = [...digits.map(d => log(d) / LN10), ...digits.map(d => 1 + log(d) / LN10)]
+    expect([
+      computeTicks({ type: 'log', range: [0, 2], length: 300, letter: 'y', dtick: 1, minor: { dtick: 'D1' } }).minor,
+      computeTicks({ type: 'log', range: [0, 2], length: 300, letter: 'y', dtick: 1, minor: {} }).minor,
+    ]).toEqual([expected, expected])
+  })
+
+  it("`'array'`: the `tickvals` in range, at major ticks too", () => {
+    expect(computeTicks({ range: [0, 10], length: 600, minor: { tickvals: [-1, 2, 3, 4, 11] } }).minor).toEqual([2, 3, 4])
+  })
+})
+
 describe("d3-array `ticks` is not plotly's tick selection (why `autoTicks` is extracted)", () => {
   it('plotly rounds the rough step *up* to 2/5/10; d3 rounds to the nearest', () => {
     // nticks 10 over [0, 12] → rough step 1.2: plotly → 2, d3 → 1
