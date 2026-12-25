@@ -207,6 +207,7 @@ function autoTicks(type, roughDTick, range, tickformat) {
 function isSIFormat(f) {
     return f === 'SI' || f === 'B';
 }
+/** Past SI's prefixes (10^-15 is `f`, 10^14 `100T`), `SI` and `B` labels switch to `power`. */
 function beyondSI(exponent) {
     return exponent > 14 || exponent < -15;
 }
@@ -436,15 +437,15 @@ function numFormat(v, ax, { extraPrecision = false, hover = false, hoverformat, 
         s = numSeparate(s, ax.separatethousands);
     }
     if (exponent && !hideExp) {
-        if (isSIFormat(exponentFormat) && beyondSI(exponent)) {
-            throw new Error(`pltly/svg: exponent ${exponent} needs exponentformat 'power' (unsupported)`);
-        }
-        const signed = exponent < 0 ? MINUS_SIGN + -exponent : '+' + exponent;
-        if (exponentFormat === 'e' || exponentFormat === 'E')
-            s += exponentFormat + signed;
-        else if (exponentFormat === 'B' && exponent === 9)
+        const ef = isSIFormat(exponentFormat) && beyondSI(exponent) ? 'power' : exponentFormat;
+        const signed = exponent < 0 ? MINUS_SIGN + -exponent : ef === 'power' ? String(exponent) : '+' + exponent;
+        if (ef === 'e' || ef === 'E')
+            s += ef + signed;
+        else if (ef === 'power')
+            s += `×10<sup>${signed}</sup>`;
+        else if (ef === 'B' && exponent === 9)
             s += 'B';
-        else if (isSIFormat(exponentFormat))
+        else if (isSIFormat(ef))
             s += SIPREFIXES[exponent / 3 + 5];
     }
     return isNeg ? MINUS_SIGN + s : s;
@@ -588,9 +589,10 @@ function formatLinear(x, ax, extraPrecision) {
 }
 /**
  * A log axis's label for `x` (log10 units), with its size and shift (`size`: the tick font size). plotly:
- * axes.ts#formatLog, `minorloglabels: 'small digits'`. Powers of 10 (and numeric dticks' ticks) are numbers, or
- * `<n>e±<p>` with `exponentformat: 'e'` past 10³; with `'L<f>'` ticks, `tickformat`, or extra precision (hover,
- * array ticks), every label is the number; the digits between powers are ¾-size digits.
+ * axes.ts#formatLog, `minorloglabels: 'small digits'`. Powers of 10 (and numeric dticks' ticks) are numbers,
+ * `<n>e±<p>` with `exponentformat: 'e'` past 10³, or `10<sup>p</sup>` at 1¼ size with `'power'`; with `'L<f>'`
+ * ticks, `tickformat`, or extra precision (hover, array ticks), every label is the number; the digits between
+ * powers are ¾-size digits.
  */
 function formatLog(x, ax, size, { extraPrecision = false, hover = false, hoverformat } = {}) {
     const out = { text: '', size, dx: 0, dy: 0 };
@@ -608,8 +610,16 @@ function formatLog(x, ax, size, { extraPrecision = false, hover = false, hoverfo
         const p = +exp;
         const absP = abs(p);
         const ef = ax.exponentformat;
-        if (isSIFormat(ef) && beyondSI(p)) {
-            throw new Error(`pltly/svg: a log tick at 10^${p} needs exponentformat 'power' (unsupported)`);
+        if (ef === 'power' || (isSIFormat(ef) && beyondSI(p))) {
+            // (the fork's: stock 2.x writes `10<sup>p</sup>` from `round(x)`, the same at powers of 10)
+            out.text = mantissa;
+            if (absP > 0)
+                out.text += 'x10';
+            if (out.text === '1x10')
+                out.text = '10';
+            if (p !== 0 && p !== 1)
+                out.text += `<sup>${p > 0 ? '' : MINUS_SIGN}${absP}</sup>`;
+            out.size *= 1.25;
         }
         else if ((ef === 'e' || ef === 'E') && absP > 2) {
             out.text = mantissa + ef + (p > 0 ? '+' : MINUS_SIGN) + absP;

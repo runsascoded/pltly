@@ -2,9 +2,10 @@
  * Text content: line breaks, bold and styled runs, and `%{…}` templates.
  *
  * Provenance (tripwire rule; paths in the `runsascoded/plotly.js` fork's `src/`):
- * - `lib/svg_text_utils.ts#buildSVGText` (`<br>`, `<b>`, `<span style>`; a tag spanning a `<br>` continues on
- *   the next line; a span's CSS goes on its `<tspan>`, `color` as `fill`; lines are `LINE_SPACING` em of the
- *   text's own font apart, whatever a span's `font-size`) and `#plainText` (truncation).
+ * - `lib/svg_text_utils.ts#buildSVGText` (`<br>`, `<b>`, `<sup>`, `<sub>`, `<span style>`; a tag spanning a
+ *   `<br>` continues on the next line; a span's CSS goes on its `<tspan>`, `color` as `fill`; lines are
+ *   `LINE_SPACING` em of the text's own font apart, whatever a span's `font-size`; `<sup>` / `<sub>` at 70% size,
+ *   shifted by `SHIFT_DY`, then back by `RESET_DY`) and `#plainText` (truncation).
  * - `lib/index.ts#templateFormatString`: `%{key}` lookup (nested `a.b[0]`), `%{key:d3format}`,
  *   `%{key|d3timeformat}`, the `*Label` fallback for unformatted keys, `xother`/`yother`, the fork's
  *   `hovertemplatefallback` / `texttemplatefallback` default `'-'`.
@@ -13,16 +14,21 @@ import { dateInputToMs, formatDateWith, templateNumberFormat } from './ticks.js'
 const { max } = Math;
 /** plotly: constants/alignment.ts */
 export const LINE_SPACING = 1.3;
-const MARKUP = /(<br\s*\/?>|<\/?b>|<span(?:\s[^<>]*)?>|<\/span>)/i;
+const MARKUP = /(<br\s*\/?>|<\/?b>|<\/?su[pb]>|<span(?:\s[^<>]*)?>|<\/span>)/i;
 const BR = /^<br\s*\/?>$/i;
 /** plotly: `svg_text_utils.ts` `STYLEMATCH` */
 const STYLE = /(^|[\s"'])style\s*=\s*("([^"]*);?"|'([^']*);?')/i;
+/** `<sup>` / `<sub>`: their size, their baseline's shift (em of their own size; down is positive), and the shift
+ *  back after them (em of the text around them). plotly: svg_text_utils.ts `TAG_STYLES`, `SHIFT_DY`, `RESET_DY`. */
+export const SHIFT_SIZE = 0.7;
+export const SHIFT_DY = { sup: -0.6, sub: 0.3 };
+export const RESET_DY = { sup: 0.42, sub: -0.21 };
 /** Updates the open tags (outermost first) for `tag`, and whether it was one. */
 function openClose(open, tag) {
     const t = tag.toLowerCase();
-    if (t === '<b>' || t.startsWith('<span'))
+    if (t === '<b>' || t === '<sup>' || t === '<sub>' || t.startsWith('<span'))
         open.push(tag);
-    else if (t === '</b>' || t === '</span>') {
+    else if (t === '</b>' || t === '</sup>' || t === '</sub>' || t === '</span>') {
         const kind = t.slice(2, -1);
         for (let i = open.length - 1; i >= 0; i--) {
             if (open[i].slice(1).toLowerCase().startsWith(kind)) {
@@ -35,7 +41,7 @@ function openClose(open, tag) {
         return false;
     return true;
 }
-const closing = (open) => open.map(t => t.toLowerCase() === '<b>' ? '</b>' : '</span>').reverse().join('');
+const closing = (open) => open.map(t => t.toLowerCase().startsWith('<span') ? '</span>' : `</${t.slice(1)}`).reverse().join('');
 /**
  * Split pseudo-HTML into lines. Each text piece is wrapped in the tags open around it, so every line is
  * balanced (`'a<b>b<br>c</b>'` → `['a<b>b</b>', '<b>c</b>']`); see `lineRuns`.
@@ -84,8 +90,13 @@ export function lineRuns(line) {
             continue;
         const run = { text: convertEntities(text), bold: false };
         for (const tag of open) {
-            if (tag.toLowerCase() === '<b>') {
+            const t = tag.toLowerCase();
+            if (t === '<b>') {
                 run.bold = true;
+                continue;
+            }
+            if (t === '<sup>' || t === '<sub>') {
+                run.shift = t === '<sup>' ? 'sup' : 'sub';
                 continue;
             }
             const css = spanStyle(tag);
@@ -102,15 +113,20 @@ export function lineRuns(line) {
     }
     return runs;
 }
-/** Measure one line from `splitLines`, each run in its font: as wide as its runs, as tall as the tallest. */
+/** Measure one line from `splitLines`, each run in its font: as wide as its runs, as tall as the tallest (a
+ *  `<sup>`'s reach above the baseline, and a `<sub>`'s below it, raised and lowered with them). */
 export function measureLine(line, font, measure) {
     if (!line.includes('<'))
         return measure(convertEntities(line), font);
-    const ms = lineRuns(line).map(r => measure(r.text, {
-        family: r.family ?? font.family,
-        size: r.size ?? font.size,
-        ...r.bold && { weight: 'bold' },
-    }));
+    const ms = lineRuns(line).map(r => {
+        const size = (r.size ?? font.size) * (r.shift ? SHIFT_SIZE : 1);
+        const m = measure(r.text, { family: r.family ?? font.family, size, ...r.bold && { weight: 'bold' } });
+        if (!r.shift)
+            return m;
+        const up = -SHIFT_DY[r.shift] * size;
+        const add = (v, d) => v === undefined ? undefined : v + d;
+        return { ...m, ascent: add(m.ascent, up), descent: add(m.descent, -up), inkAscent: add(m.inkAscent, up), inkDescent: add(m.inkDescent, -up) };
+    });
     if (!ms.length)
         return measure('', font);
     const most = (k) => ms.some(m => m[k] !== undefined) ? max(...ms.map(m => m[k] ?? 0)) : undefined;

@@ -25,8 +25,8 @@ const isAngle = (v) => isNumber(v);
 const isAngleInput = (v) => isAngle(v) || (isString(v) && v.trim() !== '' && isFinite(+v));
 const HOVERINFO_FLAGS = ['x', 'y', 'z', 'text', 'name'];
 const isHoverinfo = (v) => isString(v) && (['all', 'none', 'skip'].includes(v) || v.split('+').every(f => HOVERINFO_FLAGS.includes(f)));
-/** Pseudo-HTML that renders: line breaks, bold, `<span style>` with the CSS `lineRuns` reads, and in
- *  hovertemplates `<extra>` (the secondary label). */
+/** Pseudo-HTML that renders: line breaks, bold, superscripts and subscripts, `<span style>` with the CSS
+ *  `lineRuns` reads, and in hovertemplates `<extra>` (the secondary label). */
 const HOVER_TAGS = /<(\/?)([a-z]+)[^>]*>/gi;
 const SPAN_CSS = {
     'font-size': v => /^\d+(\.\d+)?px$/.test(v),
@@ -45,9 +45,9 @@ const isSpanOpen = (tag) => {
         return false;
     return Object.entries(spanStyle(tag)).every(([k, v]) => SPAN_CSS[k]?.(v));
 };
-const isHovertemplate = (v) => isString(v) && [...v.matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b|extra)$/i));
+const isHovertemplate = (v) => isString(v) && [...v.matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b|sup|sub|extra)$/i));
 const isHoverText = (v) => (isScalar(v) && (typeof v !== 'string' || isPlainHoverText(v))) || (Array.isArray(v) && v.every(x => isScalar(x) && (typeof x !== 'string' || isPlainHoverText(x))));
-const isPlainHoverText = (v) => [...v.matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b)$/i));
+const isPlainHoverText = (v) => [...v.matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b|sup|sub)$/i));
 const oneOrEach = (check) => (v) => Array.isArray(v) ? v.every(check) : check(v);
 const isFraction = (v) => isNumber(v) && v >= 0 && v <= 1;
 /** plotly's flaglist: any of the flags, each once, or `'none'`. */
@@ -168,7 +168,7 @@ const AXIS_SPEC = {
     tickformat: isString,
     tickvals: isDataArray,
     ticktext: (v) => Array.isArray(v) && v.every(isString),
-    exponentformat: ['B', 'SI', 'e', 'E', 'none'],
+    exponentformat: ['B', 'SI', 'e', 'E', 'power', 'none'],
     separatethousands: [true, false],
     minexponent: isNonNegNumber,
     tickprefix: isString,

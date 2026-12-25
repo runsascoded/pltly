@@ -2,8 +2,8 @@ import { type RangeMode } from './autorange.js';
 export type { RangeMode };
 export type AxisType = 'linear' | 'log' | 'date' | 'category';
 export type TickMode = 'auto' | 'linear' | 'array';
-/** plotly `exponentformat` subset (`'power'` emits `<sup>` markup; not supported here). */
-export type ExponentFormat = 'B' | 'SI' | 'e' | 'E' | 'none';
+/** plotly `exponentformat` (but the fork's `'SI extended'`): `'power'` labels are `×10<sup>p</sup>` markup. */
+export type ExponentFormat = 'B' | 'SI' | 'e' | 'E' | 'power' | 'none';
 /** Which tick labels get `tickprefix` / `ticksuffix` (hover labels get them unless `'none'`). */
 export type ShowAffix = 'all' | 'first' | 'last' | 'none';
 /** Linear and log axes: numbers. Date axes: ms since epoch (timezone-naive) or a plotly date string. */
