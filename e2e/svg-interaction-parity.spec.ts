@@ -422,6 +422,62 @@ async function zoomDrag(page: Page, box: Box, [dx, dy]: [number, number]) {
 }
 const part = ([r0, r1]: [number, number], [f0, f1]: number[]): [number, number] => [r0 + (r1 - r0) * f0, r0 + (r1 - r0) * f1]
 
+/** plotly `zoomWheelOneAxis`: `range` scaled by `zoom` about the value at fraction `f` of it. */
+const zoomedAbout = ([r0, r1]: [number, number], f: number, zoom: number): [number, number] => {
+  const v0 = r0 + (r1 - r0) * f
+  return [v0 + (r0 - v0) * zoom, v0 + (r1 - v0) * zoom]
+}
+
+test.describe('wheel zoom (`config.scrollZoom`)', () => {
+  /** A wheel turn of `deltaY` over the plot area, at fractions `[fx, fy]` of it (x from the left, y from the
+   *  bottom; whole px), and the fractions the pointer was at. */
+  async function wheelAt(page: Page, box: Box, [fx, fy]: [number, number], deltaY: number) {
+    const [px, py] = [Math.round(box.x + box.width * fx), Math.round(box.y + box.height * (1 - fy))]
+    await page.mouse.move(px, py)
+    await page.mouse.wheel(0, deltaY)
+    return [(px - box.x) / box.width, (box.y + box.height - py) / box.height]
+  }
+  const close = (a: number[], b: number[]) => a.map((v, i) => Math.abs(v - b[i]) < 1e-6)
+  for (const backend of ['plotly', 'svg'] as const) {
+    test(`zooms both axes about the pointer; \`onRelayout\` gets them once the wheel stops (${backend})`, async ({ page }) => {
+      const id = 'zoom-wheel'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      // in (deltaY clamped to -20: exp(-0.1)), then out by more than it came in
+      const [fx, fy] = await wheelAt(page, await plotBox(page, id, backend), [0.25, 0.25], -100)
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(1)
+      const [u] = await relayouts(page, id, backend) as Record<string, number>[]
+      const [ex, ey] = [zoomedAbout(before.state.x.range, fx, Math.exp(-0.1)), zoomedAbout(before.state.y.range, fy, Math.exp(-0.1))]
+      expect(Object.keys(u)).toEqual(['xaxis.range[0]', 'xaxis.range[1]', 'yaxis.range[0]', 'yaxis.range[1]'])
+      expect(close([u['xaxis.range[0]'], u['xaxis.range[1]'], u['yaxis.range[0]'], u['yaxis.range[1]']], [...ex, ...ey])).toEqual([true, true, true, true])
+      const zoomed = await settle(page, id, backend, 'zoomed in', MIN_MS)
+      expect([...close(zoomed.state.x.range, ex), ...close(zoomed.state.y.range, ey)]).toEqual([true, true, true, true])
+
+      const [gx, gy] = await wheelAt(page, await plotBox(page, id, backend), [0.75, 0.5], 15)
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(2)
+      const v = (await relayouts(page, id, backend))[1] as Record<string, number>
+      const [ex2, ey2] = [zoomedAbout(zoomed.state.x.range, gx, Math.exp(0.075)), zoomedAbout(zoomed.state.y.range, gy, Math.exp(0.075))]
+      expect(close([v['xaxis.range[0]'], v['xaxis.range[1]'], v['yaxis.range[0]'], v['yaxis.range[1]']], [...ex2, ...ey2])).toEqual([true, true, true, true])
+    })
+
+    test(`a controlled x: the wheel asks for x's range, y \`fixedrange\` stays (${backend})`, async ({ page }) => {
+      const id = 'zoom-wheel-x'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      expect(before.state.x.range).toEqual([2, 8])
+      const [fx] = await wheelAt(page, await plotBox(page, id, backend), [0.5, 0.5], 20)
+      await expect.poll(() => xRanges(page, id, backend).then(l => l.length)).toBe(1)
+      const [asked] = await xRanges(page, id, backend) as [number, number][]
+      const ex = zoomedAbout([2, 8], fx, Math.exp(0.1))
+      expect(close(asked, ex)).toEqual([true, true])
+      const [u] = await relayouts(page, id, backend) as Record<string, number>[]
+      expect(Object.keys(u)).toEqual(['xaxis.range[0]', 'xaxis.range[1]'])
+      const after = await settle(page, id, backend, 'zoomed', MIN_MS)
+      expect([...close(after.state.x.range, ex), ...close(after.state.y.range, before.state.y.range)]).toEqual([true, true, true, true])
+    })
+  }
+})
+
 test.describe('box zoom', () => {
   for (const backend of ['plotly', 'svg'] as const) {
     test(`a box zooms both axes, a drag along x only x; a double-click autoranges (${backend})`, async ({ page }) => {

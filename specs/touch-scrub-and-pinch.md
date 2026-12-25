@@ -67,3 +67,8 @@ Taken on, with these changes:
 - **Tests:**
   - Playwright has no multi-touch API, so the two-finger tests send Chrome DevTools Protocol `Input.dispatchTouchEvent` events with two touch points, which are Chromium-only.
   - Emulation doesn't apply `touch-action` exactly as a phone does, so a check on a real phone remains.
+
+## Progress
+
+- [x] Phase 1, wheel zoom: `config.scrollZoom: true` on the SVG backend ([svg-backend.md](svg-backend.md), "Wheel zoom").
+- [ ] Phase 2, `config.touch`: scrub, two-finger pan and pinch, double tap, and the mobile fix stepping aside.

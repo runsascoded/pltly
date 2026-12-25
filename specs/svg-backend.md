@@ -736,7 +736,7 @@ For ctbk, awair, apvd and tomat, which pan by drag. First, the plotly schema tho
 - **A double-click** on the plot area is plotly's default `'reset+autosize'`: after a pan, back to the layout's ranges (`{ 'xaxis.range': [a, b] }`, or `'xaxis.autorange': true` for an axis it gives none); otherwise autorange (`{ 'xaxis.autorange': true }`). `config.doubleClick` takes plotly's other values: `'reset'` always goes back to the layout's ranges, `'autosize'` always autoranges, `false` keeps the ranges (but `onRelayout` gets `{}`, as plotly's `plotly_relayout` does).
 - **No hover** during a drag; no text selection; the cursor is plotly's (`move`, `ew-resize`, `ns-resize`). Touch drags don't pan unless the app opts in (see box zoom's **Touch**, below).
 - **Date ranges** go back into the layout as date strings (`layoutRange`), as plotly keeps them: a number in a date axis's `range` reads as local time (plotly's `dt2ms`). The fade's pinned ranges had the same bug: in any zone but UTC, hovering a legend item moved a date x axis by the zone's offset. `tz.test.ts` runs in `America/New_York`, and so does the e2e browser (`timezoneId`), since CI runs in UTC.
-- **Not yet**: axis-end drags, wheel zoom, pinch. Box zoom: below.
+- **Not yet**: axis-end drags, pinch. Box zoom and wheel zoom: below.
 - **Tests**: `pan.test.ts` (range math, `ms2DateTime`, the update's keys). Interaction-parity fixtures `pan-x` (`yaxis.fixedrange`) and `pan-date`, in the mouse and touch parity runs. A test runs on both backends: drag, then check the update and the drawn ranges, then double-click. Plotly gives the same update and ranges, so the expected values hold for both.
 
 ## Box zoom
@@ -750,6 +750,16 @@ plotly's default `dragmode`, `'zoom'` (also when unset), for crashes and path (u
 - **Touch**: a swipe over the plot always scrolls the page; only the mouse and pen pan or zoom. That's on every device, and whatever the app's `dragmode` / `fixedrange`. plotly's touch drags pan or zoom where `dragmode` allows (its `preventDefault` keeps the page still), which is why `<Plot>`'s mobile layout sets `dragmode: false` on touch-primary devices. Not enough on its own: an app's own `dragmode` overrides it, a bare `<SvgPlot>` doesn't get it, and touchscreen laptops report `(hover: hover)`. Asked for via path: a vertical swipe on a phone must scroll, never zoom. `config.touchDrag: true` (pltly's; `<SvgPlot touchDrag>`) brings back plotly's behavior: touch drags pan or zoom, and the container takes `touch-action: none`. Pinch: none of the plot's own, so a pinch over the plot zooms the page. [`svg-touch-scroll.spec.ts`]: with `dragmode: 'zoom'` and both axes zoomable (fixture `zoom-touch`), a swipe scrolls the page and sends no update; with `touchDrag` (`zoom-touch-drag`), it zooms y and the page stays.
 - **Tests**: `pan.test.ts` (`dragAxes`, `zoomBox`, `zoomRanges`, the corner paths). Interaction-parity fixtures `zoom`, `zoom-date` and `zoom-y2`: on both backends, a box zooms both axes, a drag along x zooms only x (y stays zoomed), a double-click autoranges; a 5 × 4 px drag zooms nothing and sends no update; a date x range comes as date strings; with `yaxis` and x fixed, a vertical drag zooms `yaxis2` only. Fixtures `dblclick-{default,reset,autosize,off}` (x ranged in the layout, y autoranged): each `config.doubleClick` value after a zoom and again, on both backends. The expected ranges come from the drag's px over the plot area's box, so they hold for both backends; both give the same update to every digit, on stock plotly 2.35.3 and the fork (3.3.1). That first fork run of the interaction parity found a harness bug: the fork hides an overflowing tick label with `display: none` (stock: `opacity: 0`), which `svg-interact.tsx` counted as drawn (`svg-compare.ts` already didn't).
 - **Not covered**: shift-drag to pan, plotly's zoom-box transitions, axis-end and corner drags, `scaleanchor` / constrained zoom, `'select'` / `'lasso'` (no-ops).
+
+## Wheel zoom (`scrollZoom`)
+
+For awair, whose desktop zoom is ctrl+wheel through plotly's `config.scrollZoom` (which the SVG backend rejected), and a prerequisite of its move to the SVG backend ([`touch-scrub-and-pinch.md`]). `config.scrollZoom: true` on `<SvgBackend>`, `scrollZoom` on `<SvgPlot>` ([`pan.ts`] `wheelZoom` / `zoomAbout` / `zoomAxes`, [`usePan.ts`]).
+
+- **plotly's math** (`dragbox#zoomWheel`): each wheel event scales the hovered panel's axes without `fixedrange` by `exp(deltaY / 200)`, `deltaY` clamped to ±20 (down zooms out), about the pointer: the value under it stays. Raw `deltaY`, whatever its `deltaMode`, as plotly. Whatever the `dragmode`, as plotly attaches its wheel handler to every drag cover.
+- **Each step shows at once**; the zoom is kept (as a pan's, per-axis `uirevision`) and `onRelayout` gets plotly's update 50 ms after the last wheel event (plotly's `REDRAWDELAY`). Steps within that window build on each other, not on the scene drawn last. A controlled x asks for its range (`onXRangeChange`), as after a drag.
+- **Off by default**, as plotly's in pltly (`mobileSafeConfig`). A modifier gate (awair zooms only with ⌘ / ctrl) stays the app's: its own `wheel` listener, ahead of pltly's.
+- **Tests**: `pan.test.ts` (the factor, `zoomAbout`, `zoomAxes`). Interaction-parity fixtures `zoom-wheel` (both axes: in about a point a quarter in, then out about another) and `zoom-wheel-x` (`xRange`, y `fixedrange`): both backends give the same updates and ranges, to 1e-6. Negative control: zooming about the plot's center fails `zoom-wheel` (svg).
+- **Not covered**: plotly's corner and axis-end drag covers (which zoom one axis), `plotly_relayouting` events during the zoom, `layout._enablescrollzoom`, `scrollZoom` flag strings (`'cartesian'`: only booleans).
 
 ## Controlled x range (`xRange` / `onXRangeChange`)
 
@@ -774,7 +784,7 @@ The spec's controlled `xDomain` / `onDomainChange`, for x, on both backends ([`x
   - Plotly without skipping its own relayouts: `x-range-auto`.
   - SVG with x counted as moved only when kept: `x-range-y`.
   - SVG keeping the drag's x and not dropping kept ones: `x-range-kept`. (Either one alone holds it: dropping kept ones covers a pan from before x was controlled, not keeping one covers going back to uncontrolled.)
-- **Not covered**: a controlled y (`yRange`); previews reported during the drag; wheel zoom and pinch (no drag of their own yet).
+- **Not covered**: a controlled y (`yRange`); previews reported during the drag; pinch (no gesture of its own yet). Wheel zoom asks as a drag does (`zoom-wheel-x`).
 
 ## Without plotly.js
 
@@ -894,6 +904,7 @@ A render error unmounts the whole React root, so one chart the SVG backend could
 [`svg-touch-scroll.spec.ts`]: ../e2e/svg-touch-scroll.spec.ts
 [`crowded-labels-and-legends.md`]: done/crowded-labels-and-legends.md
 [`unified-hover-title-from-points.md`]: done/unified-hover-title-from-points.md
+[`touch-scrub-and-pinch.md`]: touch-scrub-and-pinch.md
 [`symbols.ts`]: ../src/svg/symbols.ts
 [`legend-drag-click.spec.ts`]: ../e2e/legend-drag-click.spec.ts
 [`plot-props.ts`]: ../src/react/plot-props.ts

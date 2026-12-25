@@ -111,8 +111,8 @@ src/
 │   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
 │   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene
-│   ├── pan.ts           # `dragmode` `'pan'` / `'zoom'`: which axes move, pan and zoom-box math, plotly's `onRelayout` update
-│   ├── usePan.ts        # The drag: pan previews, the zoom box, keeps the ranges, double-click reset
+│   ├── pan.ts           # `dragmode` `'pan'` / `'zoom'`: which axes move, pan and zoom-box math, wheel zoom and pinch math, plotly's `onRelayout` update
+│   ├── usePan.ts        # The drag: pan previews, the zoom box, wheel zoom (`scrollZoom`), keeps the ranges, double-click reset
 │   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG, legend + hover interactions
 │   ├── PlotErrorBoundary.tsx  # A plot that fails to draw: caught (by default; `onError`), and a box its size says so (`errorFallback`)
 │   └── index.ts

@@ -12,7 +12,7 @@ describe('checkSvgProps', () => {
     expect([
       msg({ brush: true }),
       msg({}, { legendLetterSpacing: 1 }),
-      msg({ config: { scrollZoom: true } }),
+      msg({ config: { scrollZoom: 'cartesian' } }),
       msg({ config: { editable: true } }),
     ]).toEqual([
       'UnsupportedFeatureError: <SvgBackend> brush',
@@ -34,5 +34,6 @@ describe('checkSvgProps', () => {
       legendLetterSpacing: 0,
       config: { displayModeBar: false, responsive: true, scrollZoom: false },
     })).toBe('ok')
+    expect(msg({ config: { scrollZoom: true } })).toBe('ok')
   })
 })

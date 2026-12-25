@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AxisId, Layout } from './schema'
-import { dragAxes, keptRanges, ms2DateTime, panKeys, panRange, relayoutUpdate, zoomBox, zoomCorners, zoomRanges, type ZoomBox } from './pan'
+import { dragAxes, keptRanges, ms2DateTime, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, zoomAbout, zoomAxes, zoomBox, zoomCorners, zoomRanges, type ZoomBox } from './pan'
 
 const ms = (s: string) => Date.parse(`${s}Z`)
 
@@ -45,6 +45,40 @@ describe('dragAxes', () => {
       dragAxes({ dragmode: 'pan', xaxis: { fixedrange: true }, yaxis: { fixedrange: true } }),
       dragAxes({ yaxis: { fixedrange: true }, yaxis2: { overlaying: 'y' } }),
     ]).toEqual([['x', 'y'], ['x', 'y'], [], [], ['x', 'y'], ['x'], [], ['x', 'y2']])
+  })
+})
+
+describe('wheel zoom (plotly `dragbox#zoomWheel`)', () => {
+  it('a factor of exp(deltaY / 200), deltaY clamped to ±20: down zooms out, up zooms in', () => {
+    expect([wheelZoom(100), wheelZoom(20), wheelZoom(-20), wheelZoom(-100), wheelZoom(0)]).toEqual([Math.exp(0.1), Math.exp(0.1), Math.exp(-0.1), Math.exp(-0.1), 1])
+  })
+  it('zooms about the pointer: the value under it stays', () => {
+    // pointer at 1/4 of [0, 8]: the value 2 stays where it was
+    expect(zoomAbout([0, 8], 0.25, 0.5)).toEqual([1, 5])
+    expect(zoomAbout([0, 8], 0.25, 2)).toEqual([-2, 14])
+    expect(zoomAbout([10, 20], 1, 0.5)).toEqual([15, 20])
+  })
+  it("zooms every axis the layout has without `fixedrange`, whatever the `dragmode`", () => {
+    expect(zoomAxes({ dragmode: false, yaxis2: {} })).toEqual(['x', 'y', 'y2'])
+    expect(zoomAxes({ xaxis: { fixedrange: true }, yaxis2: { fixedrange: true } })).toEqual(['y'])
+  })
+})
+
+describe('pinchRange: two fingers on x', () => {
+  // x in [0, 100] over 400px: 4px per unit
+  it('the midpoint pans: both fingers moved 40px right show values 10 lower', () => {
+    expect(pinchRange([0, 100], [100, 300], [140, 340], 400)).toEqual([-10, 90])
+  })
+  it('spreading zooms in about the midpoint, and the values under the fingers stay under them', () => {
+    // fingers at x=25 and x=75 (100px, 300px) spread to 0px and 400px: the range becomes [25, 75]
+    expect(pinchRange([0, 100], [100, 300], [0, 400], 400)).toEqual([25, 75])
+    // pinching in zooms out
+    expect(pinchRange([0, 100], [100, 300], [150, 250], 400)).toEqual([-50, 150])
+  })
+  it("fingers stacked vertically (spacing under 24px) only pan; spacing that drops under it doesn't jump", () => {
+    // (the midpoint moves 60px: 15 units; the spacing's growth is ignored)
+    expect(pinchRange([0, 100], [200, 210], [240, 290], 400)).toEqual([-15, 85])
+    expect(pinchRange([0, 100], [100, 148], [124, 124], 400)).toEqual(pinchRange([0, 100], [100, 148], [112, 136], 400))
   })
 })
 

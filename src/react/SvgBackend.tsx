@@ -56,8 +56,8 @@ const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', '
 
 const DOUBLE_CLICKS: unknown[] = [false, 'reset', 'autosize', 'reset+autosize']
 
-/** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive, no scroll zoom),
- *  `doubleClick`, and `touchDrag` (pltly's). */
+/** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive), `doubleClick`,
+ *  `scrollZoom`, and `touchDrag` (pltly's). */
 export interface SvgConfig {
   /** On the plot area, after a pan or zoom: see `DoubleClick`. */
   doubleClick?: DoubleClick
@@ -70,7 +70,9 @@ export interface SvgConfig {
   showTips?: boolean
   doubleClickDelay?: number
   deferAutoMargin?: boolean
-  scrollZoom?: false
+  /** The wheel zooms the hovered panel's axes without `fixedrange`, about the pointer (see `<SvgPlot scrollZoom>`).
+   *  Default `false`. */
+  scrollZoom?: boolean
 }
 
 /** `<SvgBackend>`'s props: `<Plot>`'s, with the SVG schema's `data` / `layout` (`pltly/svg`'s `Trace` / `Layout`) in
@@ -111,7 +113,7 @@ export function checkSvgProps(props: SvgCheckedProps, provider: { legendLetterSp
   }
   for (const [k, v] of Object.entries(props.config ?? {})) {
     if (v === undefined || IGNORED_CONFIG.has(k)) continue
-    if (k === 'scrollZoom' && v === false) continue
+    if (k === 'scrollZoom' && typeof v === 'boolean') continue
     if (k === 'doubleClick' && DOUBLE_CLICKS.includes(v)) continue
     if (k === 'touchDrag' && typeof v === 'boolean') continue
     throw new UnsupportedFeatureError(`<SvgBackend> config.${k}`)
@@ -255,6 +257,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         onRelayout={onRelayout}
         doubleClick={props.config?.doubleClick}
         touchDrag={props.config?.touchDrag}
+        scrollZoom={props.config?.scrollZoom}
         xRange={xRange}
         onXRangeChange={props.onXRangeChange}
         onError={props.onError}

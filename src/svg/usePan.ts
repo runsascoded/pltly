@@ -9,7 +9,7 @@
  * `x.range`, which has no range of its own to reset to (a double-click asks for `null`).
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { AXIS_KEYS, dragAxes, dragMode, keptRanges, panKeys, panRange, relayoutUpdate, zoomBox, zoomRanges, type DoubleClick, type ZoomBox } from './pan'
+import { AXIS_KEYS, dragAxes, dragMode, keptRanges, panKeys, panRange, relayoutUpdate, wheelZoom, zoomAbout, zoomAxes, zoomBox, zoomRanges, type DoubleClick, type ZoomBox } from './pan'
 import type { AxisId, AxisInput, AxisLayout, Layout } from './schema'
 import { isValidRange, layoutRange, subplotAt, type Scene, type Subplot } from './scene'
 import { sameXRange, xRangeOf, type XRange, type XRangeInput } from '../core/x-range'
@@ -28,6 +28,26 @@ export interface XControl { range: XRangeInput | null, onChange?: (range: XRange
  *  thresholds). */
 const MIN_DRAG = 1
 
+/** plotly `cartesian/constants.REDRAWDELAY`: a wheel zoom is done (and `onRelayout` told) this long (ms) after its
+ *  last wheel event. */
+const REDRAW_DELAY = 50
+
+type AxisRanges = Partial<Record<AxisId, [number, number]>>
+
+/** `usePan`'s options. */
+export interface PanOptions {
+  onRelayout?: (update: RelayoutUpdate) => void
+  /** plotly's `config.doubleClick` (default `'reset+autosize'`). */
+  doubleClick?: DoubleClick
+  /** Touch drags pan / zoom (per `dragmode`) instead of scrolling the page. */
+  touchDrag?: boolean
+  /** plotly's `config.scrollZoom`: the wheel zooms the hovered panel's axes without `fixedrange`, about the pointer,
+   *  whatever the `dragmode`. */
+  scrollZoom?: boolean
+  /** A controlled x range. */
+  x?: XControl
+}
+
 /** A zoom drag under way: its box, and where it began (px in `area`, the plot area it's in: stacked panels each have
  *  their own). */
 export interface ZoomDrag { box: ZoomBox, start: [number, number], area: { x: number, y: number, width: number, height: number } }
@@ -43,19 +63,17 @@ function withRanges(layout: Layout, ranges: Ranges): Layout {
   return out
 }
 
-/** The layout to draw (`layout`, with any pan's or zoom's ranges), whether a drag is under way, and a zoom drag's
- *  box. `sceneRef` holds the last scene drawn: drags start from its ranges and plot area. Touch drags pan or zoom
- *  only with `touchDrag`; otherwise a swipe over the plot scrolls the page. */
+/** The layout to draw (`layout`, with any pan's, zoom's or wheel zoom's ranges), whether a drag (or wheel zoom) is
+ *  under way, and a zoom drag's box. `sceneRef` holds the last scene drawn: drags start from its ranges and plot
+ *  area. Touch drags pan or zoom only with `touchDrag`; otherwise a swipe over the plot scrolls the page. */
 export function usePan(
   ref: RefObject<HTMLDivElement | null>,
   layout: Layout,
   sceneRef: RefObject<Scene | null>,
-  onRelayout?: (update: RelayoutUpdate) => void,
-  doubleClick: DoubleClick = 'reset+autosize',
-  touchDrag = false,
-  x?: XControl,
+  { onRelayout, doubleClick = 'reset+autosize', touchDrag = false, scrollZoom = false, x }: PanOptions = {},
 ): { layout: Layout, dragging: boolean, zoom: ZoomDrag | null } {
   const axes = dragAxes(layout).join()
+  const wheelAxes = scrollZoom ? zoomAxes(layout).join() : ''
   const mode = dragMode(layout)
   const keys = panKeys(layout)
   const keysStr = JSON.stringify(keys)
@@ -78,8 +96,9 @@ export function usePan(
 
   useEffect(() => {
     const el = ref.current
-    if (!el || !axes) return
-    const ids = axes.split(',') as AxisId[]
+    if (!el || (!axes && !wheelAxes)) return
+    const ids = axes ? axes.split(',') as AxisId[] : []
+    const wheelIds = wheelAxes ? wheelAxes.split(',') as AxisId[] : []
     /** Asks for a controlled x range (`null`: autorange), unless it's the one shown. */
     const askX = (range: XRange | null | undefined) => {
       const { x } = live.current
@@ -87,14 +106,14 @@ export function usePan(
     }
     /** The scene, the plot area (panel) `e` is over (not the legend or an annotation), and the axes a drag there
      *  moves: x and the panel's y axes (plotly: each subplot's drag cover). */
-    const inPlot = (e: MouseEvent): { scene: Scene, panel: Subplot, pids: AxisId[], x: boolean, y: boolean } | null => {
+    const inPlot = (e: MouseEvent, axisIds = ids): { scene: Scene, panel: Subplot, pids: AxisId[], x: boolean, y: boolean } | null => {
       const scene = sceneRef.current
       const svg = el.querySelector('svg')
       const t = e.target as Element | null
       if (!scene || !svg || !t || !svg.contains(t) || t.closest('.pltly-legend, .pltly-annotation')) return null
       const r = svg.getBoundingClientRect()
       const panel = subplotAt(scene, e.clientX - r.left, e.clientY - r.top)
-      const pids = panel ? ids.filter(id => id === 'x' || panel.yaxes.includes(id)) : []
+      const pids = panel ? axisIds.filter(id => id === 'x' || panel.yaxes.includes(id)) : []
       return panel && pids.length ? { scene, panel, pids, x: pids.includes('x'), y: pids.some(id => id !== 'x') } : null
     }
     const onHover = (e: MouseEvent) => {
@@ -104,33 +123,36 @@ export function usePan(
     const onLeave = () => { el.style.cursor = '' }
     // no text selection (not on `pointerdown`: that would suppress the `mousedown` / `click` hover listens to)
     const onMouseDown = (e: MouseEvent) => { if (e.button === 0 && inPlot(e)) e.preventDefault() }
+    /** The scene's axes' ranges, and their types. */
+    const rangesOf = (scene: Scene): AxisRanges => ({ x: scene.xaxis.range, y: scene.yaxis.range, ...scene.yaxis2 && { y2: scene.yaxis2.range } })
+    const typesOf = (scene: Scene) => ({ x: scene.xaxis.type, y: scene.yaxis.type, y2: scene.yaxis2?.type ?? 'linear' } as const)
+    const asLayout = (r: AxisRanges, types: ReturnType<typeof typesOf>): Ranges =>
+      Object.fromEntries(Object.entries(r).map(([id, range]) => [id, layoutRange({ range, type: types[id as AxisId] })]))
+    /** Keeps `ranges` (over what's kept already: a zoom along x keeps an earlier zoom's y), and tells the app. A
+     *  controlled x isn't kept: the app gets the range it asks for. */
+    const keep = (ranges: AxisRanges, types: ReturnType<typeof typesOf>) => {
+      if (!Object.keys(ranges).length) return
+      const { keys, stillKept, onRelayout, x } = live.current
+      const { x: xr, ...rest } = ranges
+      setKept({ keys, ranges: { ...stillKept, ...asLayout(x ? rest : ranges, types) } })
+      const update = relayoutUpdate(ranges, types)
+      onRelayout?.(update)
+      if (xr) askX(xRangeOf(update))
+    }
     const onPointerDown = (down: PointerEvent) => {
       const hit = down.button === 0 && (touchDrag || down.pointerType !== 'touch') ? inPlot(down) : null
       if (!hit) return
       const { scene, panel, pids, x, y } = hit
-      const base: Partial<Record<AxisId, [number, number]>> = { x: scene.xaxis.range, y: scene.yaxis.range, ...scene.yaxis2 && { y2: scene.yaxis2.range } }
+      const base = rangesOf(scene)
       const at = (e: PointerEvent) => {
-        const out: Partial<Record<AxisId, [number, number]>> = {}
+        const out: AxisRanges = {}
         for (const id of pids) {
           const b = base[id]
           if (b) out[id] = id === 'x' ? panRange(b, id, e.clientX - down.clientX, panel.width) : panRange(b, id, e.clientY - down.clientY, panel.height)
         }
         return out
       }
-      const types = { x: scene.xaxis.type, y: scene.yaxis.type, y2: scene.yaxis2?.type ?? 'linear' } as const
-      const asLayout = (r: Partial<Record<AxisId, [number, number]>>): Ranges =>
-        Object.fromEntries(Object.entries(r).map(([id, range]) => [id, layoutRange({ range, type: types[id as AxisId] })]))
-      /** Keeps `ranges` (over what's kept already: a zoom along x keeps an earlier zoom's y), and tells the app. A
-       *  controlled x isn't kept: the app gets the range it asks for. */
-      const keep = (ranges: Partial<Record<AxisId, [number, number]>>) => {
-        if (!Object.keys(ranges).length) return
-        const { keys, stillKept, onRelayout, x } = live.current
-        const { x: xr, ...rest } = ranges
-        setKept({ keys, ranges: { ...stillKept, ...asLayout(x ? rest : ranges) } })
-        const update = relayoutUpdate(ranges, types)
-        onRelayout?.(update)
-        if (xr) askX(xRangeOf(update))
-      }
+      const types = typesOf(scene)
       const listen = (onMove: (e: PointerEvent) => void, onEnd: (e: PointerEvent) => void) => {
         const end = (e: PointerEvent) => {
           document.removeEventListener('pointermove', onMove)
@@ -156,7 +178,7 @@ export function usePan(
         }, e => {
           if (!box) return
           setZoom(null)
-          if (e.type === 'pointerup') keep(zoomRanges(zoomBox(start, local(e), size, x, y), base, pids, size))
+          if (e.type === 'pointerup') keep(zoomRanges(zoomBox(start, local(e), size, x, y), base, pids, size), types)
         })
         return
       }
@@ -164,14 +186,45 @@ export function usePan(
       const onMove = (e: PointerEvent) => {
         if (!moved && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < MIN_DRAG) return
         moved = true
-        setDragged(asLayout(at(e)))
+        setDragged(asLayout(at(e), types))
       }
       const onEnd = (e: PointerEvent) => {
         if (!moved) return
         setDragged(null)
-        if (e.type === 'pointerup') keep(at(e))
+        if (e.type === 'pointerup') keep(at(e), types)
       }
       listen(onMove, onEnd)
+    }
+    // plotly `dragbox#zoomWheel`: each wheel event zooms the hovered panel's axes about the pointer, previewed; the zoom
+    // is kept (and the app told) `REDRAW_DELAY` ms after the last one
+    let wheel: { ranges: AxisRanges, timer: ReturnType<typeof setTimeout> } | null = null
+    const onWheel = (e: WheelEvent) => {
+      const hit = inPlot(e, wheelIds)
+      if (!hit) return
+      e.preventDefault()
+      const { scene, panel, pids } = hit
+      const r = el.querySelector('svg')!.getBoundingClientRect()
+      const fx = (e.clientX - r.left - panel.x) / panel.width
+      const fy = (panel.y + panel.height - (e.clientY - r.top)) / panel.height
+      const zoom = wheelZoom(e.deltaY)
+      // (zooms during one wheel gesture build on each other, before the scene redraws)
+      const base = rangesOf(scene)
+      const ranges: AxisRanges = { ...wheel?.ranges }
+      for (const id of pids) {
+        const b = ranges[id] ?? base[id]
+        if (b) ranges[id] = zoomAbout(b, id === 'x' ? fx : fy, zoom)
+      }
+      const types = typesOf(scene)
+      if (wheel) clearTimeout(wheel.timer)
+      setDragged(asLayout(ranges, types))
+      wheel = {
+        ranges,
+        timer: setTimeout(() => {
+          wheel = null
+          setDragged(null)
+          keep(ranges, types)
+        }, REDRAW_DELAY),
+      }
     }
     // plotly's `doubleClick` (default `'reset+autosize'`: after a pan or zoom, back to the layout's ranges; else autorange)
     const onDoubleClick = (e: MouseEvent) => {
@@ -207,11 +260,14 @@ export function usePan(
     // with `touchDrag`, touch drags pan / zoom instead of scrolling the page (as plotly's do)
     const touchAction = el.style.touchAction
     if (touchDrag) el.style.touchAction = 'none'
-    el.addEventListener('mousemove', onHover)
-    el.addEventListener('mouseleave', onLeave)
-    el.addEventListener('mousedown', onMouseDown)
-    el.addEventListener('pointerdown', onPointerDown)
-    el.addEventListener('dblclick', onDoubleClick)
+    if (ids.length) {
+      el.addEventListener('mousemove', onHover)
+      el.addEventListener('mouseleave', onLeave)
+      el.addEventListener('mousedown', onMouseDown)
+      el.addEventListener('pointerdown', onPointerDown)
+      el.addEventListener('dblclick', onDoubleClick)
+    }
+    if (wheelIds.length) el.addEventListener('wheel', onWheel, { passive: false })
     return () => {
       el.style.touchAction = touchAction
       el.style.cursor = ''
@@ -220,8 +276,10 @@ export function usePan(
       el.removeEventListener('mousedown', onMouseDown)
       el.removeEventListener('pointerdown', onPointerDown)
       el.removeEventListener('dblclick', onDoubleClick)
+      el.removeEventListener('wheel', onWheel)
+      if (wheel) clearTimeout(wheel.timer)
     }
-  }, [ref, sceneRef, axes, mode, doubleClick, touchDrag])
+  }, [ref, sceneRef, axes, wheelAxes, mode, doubleClick, touchDrag])
 
   return { layout: view, dragging: dragged !== null || zoom !== null, zoom }
 }

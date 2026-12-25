@@ -138,6 +138,19 @@ const FIXTURE_LIST: InteractFixture[] = [
     props: { data: lineData, layout: baseLayout },
   },
   {
+    id: 'zoom-wheel',
+    title: 'wheel zoom: `config.scrollZoom`',
+    note: "the wheel zooms both axes about the pointer, each step at once; `onRelayout` gets the ranges once the wheel stops (plotly's 50ms)",
+    props: { data: lineData, layout: { ...baseLayout, dragmode: 'pan' }, config: { scrollZoom: true } },
+  },
+  {
+    id: 'zoom-wheel-x',
+    title: 'wheel zoom on a controlled x range, y fixed (awair)',
+    note: "`scrollZoom` with `xRange` / `onXRangeChange` and a `fixedrange` y: the wheel asks for an x range, which the app passes back",
+    props: { data: lineData, layout: { ...baseLayout, dragmode: 'pan', yaxis: { fixedrange: true } }, config: { scrollZoom: true } },
+    xRange: { initial: [2, 8] },
+  },
+  {
     id: 'zoom-touch',
     title: 'box zoom an app keeps on touch devices (SVG only)',
     note: "`dragmode: 'zoom'` and `fixedrange: false`, over `<Plot>`'s mobile layout (which turns dragging off on touch-primary devices). A swipe over the plot still scrolls the page; the mouse zooms. plotly's touch drags zoom",
