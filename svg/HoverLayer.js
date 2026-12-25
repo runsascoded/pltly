@@ -23,7 +23,7 @@ import { hoverLabels } from './hoverLabels.js';
 import { SymbolShapes } from './LegendLayer.js';
 import { TextAt } from './TextLines.js';
 import { listenHoverDismiss } from '../interaction/hoverDismiss.js';
-import { movedBeyondTap, pointOf } from '../interaction/tap.js';
+import { movedBeyondTap, pointOf, touchSequence } from '../interaction/tap.js';
 const { abs, max } = Math;
 export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false }) {
     const gRef = useRef(null);
@@ -60,17 +60,17 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
                 setPointer(null);
         };
         const onLeave = () => setPointer(null);
-        // touch: a tap on the plot area hovers at its start point (plotly: dragElement → clickFn → Fx.click)
-        let touchStart = null;
+        // touch: a tap on the plot area hovers at its start point (plotly: dragElement → clickFn → Fx.click); never after
+        // two fingers, wherever one lifts
+        const touches = touchSequence();
         const onTouchStart = (e) => {
             const p = pointOf(e);
-            touchStart = onPlotArea(e.target, p) ? p : null;
+            touches.down(e, onPlotArea(e.target, p) ? p : null);
         };
         const onTouchEnd = (e) => {
-            const start = touchStart;
-            touchStart = null;
-            if (start && !movedBeyondTap(start, pointOf(e)))
-                setPointer({ ...local(start), silent: true, event: e });
+            const seq = touches.up(e);
+            if (seq?.start && !seq.multi && !movedBeyondTap(seq.start, seq.end))
+                setPointer({ ...local(seq.start), silent: true, event: e });
         };
         let mouseDown = null;
         // (a mouse drag after a scrub is no scrub)

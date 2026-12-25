@@ -217,12 +217,16 @@ export interface AxisLayout {
     autotickangles?: number[];
     /** Push the margins to fit the tick labels and title (plotly `automargin: true`). */
     automargin?: boolean;
-    range?: [AxisInput, AxisInput];
+    /** One end `null`: that end autoranges and the other is fixed (plotly's partial autorange; `autorange` then defaults
+     *  to `'max'` / `'min'`). */
+    range?: [AxisInput | null, AxisInput | null];
     /** A drag (`layout.dragmode` `'pan'` / `'zoom'`) doesn't move this axis. */
     fixedrange?: boolean;
     /** A pan's or zoom's ranges stay until this (or `layout.uirevision`) or the axis's `range` changes. */
     uirevision?: unknown;
-    autorange?: boolean;
+    /** `'max'` / `'min'`: only that end autoranges, the other is `range`'s (when its other end is `null`: plotly
+     *  autoranges both ends otherwise). */
+    autorange?: boolean | 'min' | 'max';
     rangemode?: RangeMode;
     tickmode?: TickMode;
     nticks?: number;

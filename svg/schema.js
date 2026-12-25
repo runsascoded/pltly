@@ -157,9 +157,9 @@ const AXIS_SPEC = {
     tickangle: (v) => v === 'auto' || isAngle(v),
     autotickangles: (v) => Array.isArray(v) && v.length > 0 && v.every(isAngle),
     // (plotly takes any values: one that isn't two finite ones autoranges, `scene.ts#isValidRange`. A single `null` is
-    // its partial autorange, which isn't supported)
-    range: (v) => Array.isArray(v) && v.length === 2 && (v.every(x => x === null) || v.every(x => isAxisInput(x) || typeof x === 'number')),
-    autorange: [true, false],
+    // its partial autorange)
+    range: (v) => Array.isArray(v) && v.length === 2 && v.every(x => x === null || isAxisInput(x) || typeof x === 'number'),
+    autorange: [true, false, 'min', 'max'],
     rangemode: ['normal', 'tozero', 'nonnegative'],
     tickmode: ['auto', 'linear', 'array'],
     nticks: isNonNegNumber,

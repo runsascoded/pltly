@@ -18,3 +18,35 @@ export function pointOf(e) {
 export function movedBeyondTap(start, end) {
     return !!start && !!end && hypot(end.x - start.x, end.y - start.y) > TAP_MOVE_THRESHOLD;
 }
+/** Whether `e` is a `TouchEvent` (without the constructor, which desktop Firefox lacks). */
+export const isTouchEvent = (e) => 'touches' in e;
+/**
+ * One touch sequence, from its first finger down to its last finger up, for telling taps from drags. Call `down` on
+ * each `touchstart` (only the first finger's point counts; pass `null` to not count it), and `up` on each `touchend`:
+ * `undefined` while a finger is still down, then the sequence's `TouchSequenceEnd`. Two fingers (in one event, or
+ * one per finger, as Chrome sends them) make it `multi`, wherever one lifts.
+ */
+export function touchSequence() {
+    let start = null;
+    let multi = false;
+    return {
+        down(e, p = pointOf(e)) {
+            if (e.touches.length > 1)
+                multi = true;
+            else {
+                start = p;
+                multi = false;
+            }
+        },
+        up(e) {
+            if (e.touches.length) {
+                multi = true;
+                return undefined;
+            }
+            const out = { start, end: pointOf(e), multi };
+            start = null;
+            multi = false;
+            return out;
+        },
+    };
+}
