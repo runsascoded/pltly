@@ -143,7 +143,7 @@ pnpm install
 pnpm build
 pnpm check-dist  # after a build: every entry point loads in plain Node, no tests were built, no entry imports the other backend, and only `pltly/react` and `pltly` import plotly.js
 pnpm check-no-plotly <dir outside the repo>  # after a build: test/no-plotly installs, typechecks (skipLibCheck: false) and builds without plotly.js
-pnpm check-consumer <app dir> <scratch dir> [tsconfig]  # after a build: the type errors an app (e.g. ~/c/hccs/hbt/www) would get from this build, not on its pinned pltly
+pnpm check-consumer <app dir> <scratch dir> [tsconfig] [--no-unit]  # after a build: the type errors, and failing unit tests (Vitest), an app (e.g. ~/c/hccs/hbt/www) would get from this build, not on its pinned pltly
 pnpm typecheck   # tests too (the build leaves them out)
 scripts/test-fonts.py <dir with Inter-{400,600}.ttf>  # rebuild `src/svg/fixtures`
 pnpm test
