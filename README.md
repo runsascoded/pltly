@@ -115,7 +115,7 @@ For stacked bar charts, fading non-solo traces still takes up stack space. Use `
 
 ### A controlled x range
 
-`xRange` makes the x axis a controlled component, on both backends. The axis shows `xRange` (`null`: autorange), over `layout.xaxis.range`. A pan or box zoom previews the move; when the drag ends, `onXRangeChange` gets the range it asks for (`Date`s on a date axis, numbers on others), and the axis shows whatever `xRange` the app passes back: that range, one it snapped or clamped, or the one it had. So putting a range back needs no `uirevision` bumps. A double-click asks for `null`. On a date axis, `xRange` also takes plotly's date strings or epoch ms, read as local time (as plotly reads them). `onRelayout` still gets plotly's update.
+`xRange` makes the x axis a controlled component, on both backends. The axis shows `xRange` (`null`: autorange), over `layout.xaxis.range`. A pan or box zoom previews the move; when the drag ends, `onXRangeChange` gets the range it asks for (`Date`s on a date axis, numbers on others), and the axis shows whatever `xRange` the app passes back: that range, one it snapped or clamped, or the one it had. So putting a range back needs no `uirevision` bumps. A double-click asks for `null`. On a date axis, `xRange` also takes plotly's date strings or epoch ms, read as local time (as plotly reads them). On a log axis (plotly backend), both props use log10 of the ends, as plotly's `range` does. `onRelayout` still gets plotly's update.
 
 ```tsx
 const [range, setRange] = useState<XRange | null>([new Date(2024, 0, 1), new Date(2024, 6, 1)])
