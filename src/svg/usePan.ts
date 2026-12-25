@@ -9,7 +9,8 @@
  * `x.range`, which has no range of its own to reset to (a double-click asks for `null`).
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { AXIS_KEYS, dragAxes, dragMode, keptRanges, panKeys, panRange, relayoutUpdate, wheelZoom, zoomAbout, zoomAxes, zoomBox, zoomRanges, type DoubleClick, type ZoomBox } from './pan'
+import { AXIS_KEYS, dragAxes, dragMode, keptRanges, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, zoomAbout, zoomAxes, zoomBox, zoomRanges, type DoubleClick, type TouchMode, type ZoomBox } from './pan'
+import { movedBeyondTap, type Point } from '../interaction/tap'
 import type { AxisId, AxisInput, AxisLayout, Layout } from './schema'
 import { isValidRange, layoutRange, subplotAt, type Scene, type Subplot } from './scene'
 import { sameXRange, xRangeOf, type XRange, type XRangeInput } from '../core/x-range'
@@ -32,6 +33,9 @@ const MIN_DRAG = 1
  *  last wheel event. */
 const REDRAW_DELAY = 50
 
+/** Two taps this close in time (ms), each within the tap threshold of the other, are a double tap. */
+const DOUBLE_TAP_MS = 300
+
 type AxisRanges = Partial<Record<AxisId, [number, number]>>
 
 /** `usePan`'s options. */
@@ -39,8 +43,8 @@ export interface PanOptions {
   onRelayout?: (update: RelayoutUpdate) => void
   /** plotly's `config.doubleClick` (default `'reset+autosize'`). */
   doubleClick?: DoubleClick
-  /** Touch drags pan / zoom (per `dragmode`) instead of scrolling the page. */
-  touchDrag?: boolean
+  /** What touch does on the plot area (default `'scroll'`); see `TouchMode`. */
+  touch?: TouchMode
   /** plotly's `config.scrollZoom`: the wheel zooms the hovered panel's axes without `fixedrange`, about the pointer,
    *  whatever the `dragmode`. */
   scrollZoom?: boolean
@@ -63,17 +67,22 @@ function withRanges(layout: Layout, ranges: Ranges): Layout {
   return out
 }
 
-/** The layout to draw (`layout`, with any pan's, zoom's or wheel zoom's ranges), whether a drag (or wheel zoom) is
- *  under way, and a zoom drag's box. `sceneRef` holds the last scene drawn: drags start from its ranges and plot
- *  area. Touch drags pan or zoom only with `touchDrag`; otherwise a swipe over the plot scrolls the page. */
+/** The layout to draw (`layout`, with any pan's, zoom's, wheel zoom's or pinch's ranges), whether a drag (or wheel
+ *  zoom, or pinch) is under way, and a zoom drag's box. `sceneRef` holds the last scene drawn: drags start from its
+ *  ranges and plot area. Touch follows `touch`: one finger pans or zooms only with `'drag'`; with `'scrub'`, two
+ *  fingers pan and pinch x, and a double tap is a double-click. */
 export function usePan(
   ref: RefObject<HTMLDivElement | null>,
   layout: Layout,
   sceneRef: RefObject<Scene | null>,
-  { onRelayout, doubleClick = 'reset+autosize', touchDrag = false, scrollZoom = false, x }: PanOptions = {},
+  { onRelayout, doubleClick = 'reset+autosize', touch = 'scroll', scrollZoom = false, x }: PanOptions = {},
 ): { layout: Layout, dragging: boolean, zoom: ZoomDrag | null } {
   const axes = dragAxes(layout).join()
   const wheelAxes = scrollZoom ? zoomAxes(layout).join() : ''
+  // (two fingers move x, whatever the `dragmode`)
+  const pinchX = touch === 'scrub' && !layout.xaxis?.fixedrange
+  // a double-click resets what a drag, the wheel or a pinch can move
+  const resetAxes = [...new Set([...dragAxes(layout), ...scrollZoom ? zoomAxes(layout) : [], ...pinchX ? ['x'] : []])].join()
   const mode = dragMode(layout)
   const keys = panKeys(layout)
   const keysStr = JSON.stringify(keys)
@@ -96,9 +105,10 @@ export function usePan(
 
   useEffect(() => {
     const el = ref.current
-    if (!el || (!axes && !wheelAxes)) return
+    if (!el || !resetAxes) return
     const ids = axes ? axes.split(',') as AxisId[] : []
     const wheelIds = wheelAxes ? wheelAxes.split(',') as AxisId[] : []
+    const resetIds = resetAxes.split(',') as AxisId[]
     /** Asks for a controlled x range (`null`: autorange), unless it's the one shown. */
     const askX = (range: XRange | null | undefined) => {
       const { x } = live.current
@@ -140,7 +150,7 @@ export function usePan(
       if (xr) askX(xRangeOf(update))
     }
     const onPointerDown = (down: PointerEvent) => {
-      const hit = down.button === 0 && (touchDrag || down.pointerType !== 'touch') ? inPlot(down) : null
+      const hit = ids.length && down.button === 0 && (touch === 'drag' || down.pointerType !== 'touch') ? inPlot(down) : null
       if (!hit) return
       const { scene, panel, pids, x, y } = hit
       const base = rangesOf(scene)
@@ -227,8 +237,8 @@ export function usePan(
       }
     }
     // plotly's `doubleClick` (default `'reset+autosize'`: after a pan or zoom, back to the layout's ranges; else autorange)
-    const onDoubleClick = (e: MouseEvent) => {
-      const hit = inPlot(e)
+    const resetAt = (e: MouseEvent) => {
+      const hit = inPlot(e, resetIds)
       if (!hit) return
       const { pids } = hit
       const { keys, stillKept, layout, onRelayout, x } = live.current
@@ -257,17 +267,82 @@ export function usePan(
       onRelayout?.(update)
       if (pids.includes('x')) askX(null)
     }
-    // with `touchDrag`, touch drags pan / zoom instead of scrolling the page (as plotly's do)
+    let ignoreDblclickUntil = 0
+    const onDoubleClick = (e: MouseEvent) => {
+      // (after a double tap pltly saw itself: the browser's `dblclick` for it, if any)
+      if (performance.now() >= ignoreDblclickUntil) resetAt(e)
+    }
+
+    // `touch: 'scrub'`: two fingers pan and pinch x (`pinchRange`), previewed, kept when either lifts; a finger left
+    // down does nothing more. Two taps on the plot area are a double-click.
+    const touches = new Map<number, { start: Point, x: number }>()
+    let pinch: { ids: [number, number], start: [number, number], base: [number, number], panel: Subplot, left: number, types: ReturnType<typeof typesOf>, range?: [number, number] } | null = null
+    let multi = false
+    let lastTap: { t: number, p: Point } | null = null
+    const endTouch = (e: PointerEvent) => {
+      const t = touches.get(e.pointerId)
+      if (!t) return
+      touches.delete(e.pointerId)
+      if (pinch?.ids.includes(e.pointerId)) {
+        const { range, types } = pinch
+        pinch = null
+        setDragged(null)
+        if (range && e.type === 'pointerup') keep({ x: range }, types)
+      }
+      if (!touches.size) {
+        const tap = !multi && e.type === 'pointerup' && !movedBeyondTap(t.start, { x: e.clientX, y: e.clientY })
+        multi = false
+        if (!tap) return void (lastTap = null)
+        const now = performance.now()
+        if (lastTap && now - lastTap.t < DOUBLE_TAP_MS && !movedBeyondTap(lastTap.p, t.start)) {
+          lastTap = null
+          ignoreDblclickUntil = now + 500
+          resetAt(e)
+        } else lastTap = { t: now, p: t.start }
+      }
+    }
+    const onTouchMove = (e: PointerEvent) => {
+      const t = touches.get(e.pointerId)
+      if (!t) return
+      t.x = e.clientX
+      if (!pinch || !pinch.ids.includes(e.pointerId)) return
+      const [a, b] = pinch.ids.map(id => touches.get(id)!.x - pinch!.left)
+      pinch.range = pinchRange(pinch.base, pinch.start, [a, b], pinch.panel.width)
+      setDragged(asLayout({ x: pinch.range }, pinch.types))
+    }
+    const onTouchDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return
+      const hit = inPlot(e, resetIds)
+      if (!hit) return
+      touches.set(e.pointerId, { start: { x: e.clientX, y: e.clientY }, x: e.clientX })
+      if (touches.size < 2) return
+      multi = true
+      lastTap = null
+      if (pinch || touches.size !== 2 || !pinchX) return
+      const { scene, panel } = hit
+      const ids = [...touches.keys()] as [number, number]
+      const left = el.querySelector('svg')!.getBoundingClientRect().left + panel.x
+      pinch = { ids, start: [touches.get(ids[0])!.x - left, touches.get(ids[1])!.x - left], base: scene.xaxis.range, panel, left, types: typesOf(scene) }
+    }
+    // `'drag'`: touch drags pan / zoom instead of scrolling the page (as plotly's do). `'scrub'`: the browser keeps
+    // vertical swipes (the page scrolls), and leaves pltly horizontal ones and two fingers
     const touchAction = el.style.touchAction
-    if (touchDrag) el.style.touchAction = 'none'
+    if (touch === 'drag') el.style.touchAction = 'none'
+    else if (touch === 'scrub') el.style.touchAction = 'pan-y'
     if (ids.length) {
       el.addEventListener('mousemove', onHover)
       el.addEventListener('mouseleave', onLeave)
       el.addEventListener('mousedown', onMouseDown)
       el.addEventListener('pointerdown', onPointerDown)
-      el.addEventListener('dblclick', onDoubleClick)
     }
+    el.addEventListener('dblclick', onDoubleClick)
     if (wheelIds.length) el.addEventListener('wheel', onWheel, { passive: false })
+    if (touch === 'scrub') {
+      el.addEventListener('pointerdown', onTouchDown)
+      document.addEventListener('pointermove', onTouchMove)
+      document.addEventListener('pointerup', endTouch)
+      document.addEventListener('pointercancel', endTouch)
+    }
     return () => {
       el.style.touchAction = touchAction
       el.style.cursor = ''
@@ -278,8 +353,12 @@ export function usePan(
       el.removeEventListener('dblclick', onDoubleClick)
       el.removeEventListener('wheel', onWheel)
       if (wheel) clearTimeout(wheel.timer)
+      el.removeEventListener('pointerdown', onTouchDown)
+      document.removeEventListener('pointermove', onTouchMove)
+      document.removeEventListener('pointerup', endTouch)
+      document.removeEventListener('pointercancel', endTouch)
     }
-  }, [ref, sceneRef, axes, wheelAxes, mode, doubleClick, touchDrag])
+  }, [ref, sceneRef, axes, wheelAxes, pinchX, resetAxes, mode, doubleClick, touch])
 
   return { layout: view, dragging: dragged !== null || zoom !== null, zoom }
 }

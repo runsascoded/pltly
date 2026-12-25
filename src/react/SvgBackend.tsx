@@ -22,7 +22,7 @@ import { SVG_LEGEND, useLegendDragReorder } from './useLegendDragReorder'
 import type { UseTraceHighlightReturn } from './useTraceHighlight'
 import { themedLayout } from '../plotly/theme'
 import { autoMobileLayout } from '../mobile/touch'
-import type { DoubleClick } from '../svg/pan'
+import type { DoubleClick, TouchMode } from '../svg/pan'
 import { SvgPlot, type SvgPlotProps } from '../svg/SvgPlot'
 import { ErrorFrame, PlotErrorBoundary } from '../svg/PlotErrorBoundary'
 import { errorReporter } from '../core/errors'
@@ -55,14 +55,18 @@ export const SVG_UNSUPPORTED_PROPS = [
 const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', 'showTips', 'doubleClickDelay', 'deferAutoMargin'])
 
 const DOUBLE_CLICKS: unknown[] = [false, 'reset', 'autosize', 'reset+autosize']
+const TOUCH_MODES: unknown[] = ['scroll', 'drag', 'scrub']
 
 /** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive), `doubleClick`,
- *  `scrollZoom`, and `touchDrag` (pltly's). */
+ *  `scrollZoom`, and `touch` (pltly's). */
 export interface SvgConfig {
   /** On the plot area, after a pan or zoom: see `DoubleClick`. */
   doubleClick?: DoubleClick
-  /** Not plotly's: touch drags pan / zoom (per `dragmode`), and so don't scroll the page. Default `false`: a swipe
-   *  over the plot always scrolls the page; only the mouse (and pen) zoom. */
+  /** Not plotly's: what touch does on the plot area (default `'scroll'`); see `<SvgPlot touch>`. With `'drag'` or
+   *  `'scrub'`, `<Plot>`'s mobile layout (`dragmode: false`, `fixedrange` axes on touch-primary devices) is left
+   *  out: the app has opted into touch gestures, and that layout exists to keep touch scrolling. */
+  touch?: TouchMode
+  /** @deprecated `touch: 'drag'` (`true`) or `'scroll'`. */
   touchDrag?: boolean
   displayModeBar?: boolean | 'hover'
   displaylogo?: boolean
@@ -116,6 +120,7 @@ export function checkSvgProps(props: SvgCheckedProps, provider: { legendLetterSp
     if (k === 'scrollZoom' && typeof v === 'boolean') continue
     if (k === 'doubleClick' && DOUBLE_CLICKS.includes(v)) continue
     if (k === 'touchDrag' && typeof v === 'boolean') continue
+    if (k === 'touch' && TOUCH_MODES.includes(v)) continue
     throw new UnsupportedFeatureError(`<SvgBackend> config.${k}`)
   }
 }
@@ -155,6 +160,9 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
   } = props
   const { theme } = useTheme()
   const isTouch = !useMatchMedia('(hover: hover)')
+  const touch: TouchMode = props.config?.touch ?? (props.config?.touchDrag ? 'drag' : 'scroll')
+  // (touch gestures opted into: the mobile layout, which turns dragging off on touch devices, steps aside)
+  const mobileFix = !disableMobileFix && touch === 'scroll'
   // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
   const hasCustomHover = !!customHover
   const ref = useRef<HTMLDivElement>(null)
@@ -166,9 +174,9 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
   const fittedTicks = useFittedTicks(fitTicks, data, rangedLayout, ref)
   const applyTicks = fittedTicks.apply
   const layout = useMemo(() => {
-    const merged = applyTicks(mergePlotLayouts<SvgLayout>(disableTheme ? {} : themedLayout(theme), disableMobileFix ? {} : autoMobileLayout(isTouch), rangedLayout))
+    const merged = applyTicks(mergePlotLayouts<SvgLayout>(disableTheme ? {} : themedLayout(theme), mobileFix ? autoMobileLayout(isTouch) : {}, rangedLayout))
     return hasCustomHover ? { ...merged, hovermode: 'x' as const } : merged
-  }, [disableTheme, disableMobileFix, theme, isTouch, rangedLayout, hasCustomHover, applyTicks])
+  }, [disableTheme, mobileFix, theme, isTouch, rangedLayout, hasCustomHover, applyTicks])
   const userOnRelayout = props.onRelayout
   const onRelayout = useCallback<NonNullable<SvgPlotProps['onRelayout']>>(update => {
     if (!controlledX) fittedTicks.onRelayout(update)
@@ -256,7 +264,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         onScene={onScene}
         onRelayout={onRelayout}
         doubleClick={props.config?.doubleClick}
-        touchDrag={props.config?.touchDrag}
+        touch={touch}
         scrollZoom={props.config?.scrollZoom}
         xRange={xRange}
         onXRangeChange={props.onXRangeChange}

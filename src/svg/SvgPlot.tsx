@@ -28,7 +28,7 @@ import { HoverLayer, type HoverEvent } from './HoverLayer'
 import { LegendLayer, MarkerShape, type LegendItemRenderer, type LegendItemState, type LegendRenderOpts } from './LegendLayer'
 import { PatternDef } from './PatternFill'
 import { TextAt, TextLines } from './TextLines'
-import { zoomCorners, zoomboxPath, type DoubleClick } from './pan'
+import { zoomCorners, zoomboxPath, type DoubleClick, type TouchMode } from './pan'
 import { usePan, type RelayoutUpdate, type ZoomDrag } from './usePan'
 import { BACKGROUND, DEFAULT_LINE, luminance } from './color'
 import { recordFigure, SVG_PLOT_CLASS } from './figure'
@@ -123,8 +123,13 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   /** A pan, box zoom or double-click (which asks for `null`, autorange) asks for an x range other than `xRange`:
    *  `Date`s on a date axis, numbers on others. See `<Plot onXRangeChange>`. */
   onXRangeChange?: (range: XRange | null) => void
-  /** Touch drags pan / zoom (per `dragmode`), as the mouse's do, and so don't scroll the page. Default `false`: a
-   *  swipe over the plot always scrolls the page (plotly's touch drags pan / zoom wherever `dragmode` allows). */
+  /** What touch does on the plot area (default `'scroll'`: a swipe scrolls the page, a tap shows the hover there).
+   *  `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does. `'scrub'`: one finger dragged sideways
+   *  moves the hover (`onHover` fires; the hover stays when it lifts), a vertical swipe scrolls the page, two fingers
+   *  pan and pinch x (unless `fixedrange`, whatever the `dragmode`), and a double tap is a double-click. See
+   *  `TouchMode`. plotly's touch drags pan or zoom wherever `dragmode` allows. */
+  touch?: TouchMode
+  /** @deprecated `touch: 'drag'` (`true`) or `'scroll'`. */
   touchDrag?: boolean
   /** plotly's `config.scrollZoom`: the wheel zooms the hovered panel's axes without `fixedrange`, about the pointer,
    *  whatever the `dragmode` (plotly's factor, `exp(deltaY / 200)` with `deltaY` clamped to ±20). Each step shows at
@@ -244,6 +249,7 @@ function SvgPlotView({
   linkedTraces,
   onRelayout,
   doubleClick,
+  touch: touchMode,
   touchDrag,
   scrollZoom,
   xRange,
@@ -297,7 +303,8 @@ function SvgPlotView({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ranged = useMemo(() => withXRange(layout, xRange), [layout, xKey])
   const xControl = xRange === undefined ? undefined : { range: xRange, onChange: onXRangeChange }
-  const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touchDrag, scrollZoom, x: xControl })
+  const touch: TouchMode = touchMode ?? (touchDrag ? 'drag' : 'scroll')
+  const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl })
 
   const scene = useMemo(() => {
     if (!w) return null
@@ -365,7 +372,7 @@ function SvgPlotView({
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
           overlay={<>
             {zoom && <ZoomLayer scene={scene} zoom={zoom} />}
-            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={layout.clickmode === 'none' ? undefined : onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} />
+            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={layout.clickmode === 'none' ? undefined : onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} scrub={touch === 'scrub'} />
           </>}
         />
       )}

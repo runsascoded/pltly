@@ -70,5 +70,16 @@ Taken on, with these changes:
 
 ## Progress
 
-- [x] Phase 1, wheel zoom: `config.scrollZoom: true` on the SVG backend ([svg-backend.md](svg-backend.md), "Wheel zoom").
-- [ ] Phase 2, `config.touch`: scrub, two-finger pan and pinch, double tap, and the mobile fix stepping aside.
+- [x] Phase 1, wheel zoom: `config.scrollZoom: true` on the SVG backend ([svg-backend.md](../svg-backend.md), "Wheel zoom").
+- [x] Phase 2, `config.touch`: scrub, two-finger pan and pinch, double tap, and the mobile fix stepping aside ([svg-backend.md](../svg-backend.md), "Touch scrub and pinch").
+
+## Outcome
+
+As reviewed above, with these specifics:
+
+- **API:** `config.touch: 'scroll' | 'drag' | 'scrub'` on `<SvgBackend>` (`touch` on `<SvgPlot>`, type `TouchMode` from `pltly/svg`'s `pan.ts`). `touchDrag: true` still works, as `'drag'`. `config.scrollZoom: true` is accepted; other values than booleans (plotly's `'cartesian'` etc.) throw `UnsupportedFeatureError`, as does an unknown `touch`. Through `<Plot backend={SvgBackend}>`, `config` is typed as plotly's, so `touch` takes a cast there (as `touchDrag` did); `<SvgBackend>` itself types it.
+- **Scrub:** a one-finger drag that starts mostly sideways moves the hover and fires `onHover` (only when the hovered point changes, as with the mouse); the hover stays after lift. One that starts mostly vertical is the browser's: the page scrolls, and its `pointercancel` clears any hover.
+- **Pinch / two-finger pan:** x only (none when x is `fixedrange`), whatever the `dragmode`. Kept and reported when either finger lifts; a `pointercancel` (the browser took the gesture) drops it.
+- **Double tap:** resets the axes a drag, the wheel or a pinch moves. Chrome does fire `dblclick` after a touch double tap (the negative control saw a second reset), and pltly ignores one within 500 ms of its own.
+- **Tests:** Desktop Chrome with `hasTouch` (Chromium's touch emulation, which reports `(hover: none)`), not Pixel 7's profile: the fixture's width and the touch points are what matter. CDP `Input.dispatchTouchEvent` drives one and two fingers.
+- **For awair:** set `config: { touch: 'scrub', scrollZoom: true }` on the SVG backend, keep the ⌘ / ctrl gate in its own `wheel` listener (capture phase, `stopPropagation` when the modifier is up), and drop any `disableMobileFix` it set for touch. A check on a real phone remains (emulation vs. a phone's `touch-action` handling).

@@ -14,6 +14,14 @@ export { ms2DateTime }
  *  autoranges otherwise. `false` keeps the ranges (`onRelayout` still gets `{}`, as plotly's `plotly_relayout`). */
 export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize'
 
+/** What touch does on the plot area (pltly's; plotly's touch drags pan or zoom wherever `dragmode` allows):
+ *  - `'scroll'` (default): a swipe scrolls the page; a tap shows the hover there.
+ *  - `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does, and the page doesn't scroll.
+ *  - `'scrub'`: one finger dragged sideways moves the hover with it (no pan, no scroll), and the hover stays when it
+ *    lifts; a vertical swipe scrolls the page (`touch-action: pan-y`); two fingers pan and pinch x; a double tap is a
+ *    double-click. */
+export type TouchMode = 'scroll' | 'drag' | 'scrub'
+
 export const AXIS_KEYS = { x: 'xaxis', y: 'yaxis', y2: 'yaxis2' } as const
 
 /**

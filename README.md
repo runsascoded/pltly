@@ -383,6 +383,13 @@ const scene = layoutScene(data, { ...layout, font: { family: 'Inter' } }, {
 const svg = sceneToSvg(scene)  // for a file, or a rasterizer like resvg with the same fonts
 ```
 
+On touch screens, a swipe over an SVG plot scrolls the page, and a tap shows the hover there. `config.touch` opts into gestures (plotly's touch drags pan or zoom wherever `dragmode` allows):
+
+- `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does (`touchDrag: true` is the same).
+- `'scrub'`: one finger dragged sideways moves the hover (`onHover`; it stays when the finger lifts), and a vertical swipe still scrolls the page; two fingers pan and pinch x; a double tap is a double-click.
+
+With either, `<Plot>`'s mobile layout (which turns dragging off on touch devices) steps aside. `config.scrollZoom: true` zooms with the wheel, as plotly's.
+
 In a browser, `figureOf` and `toImage` export a plot as shown, as `Plotly.toImage(gd, …)` does for plotly:
 
 ```ts

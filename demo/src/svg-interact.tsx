@@ -27,6 +27,8 @@ declare global {
     errorLogs: Record<string, string[]>
     /** `onXRangeChange` calls per `<id>:<backend>`: numbers, `Date`s as `'Date <local wall clock>'`, or `null`. */
     xRangeLogs: Record<string, ((number | string)[] | null)[]>
+    /** `touch-*` fixtures' `onHover` calls per `<id>:<backend>`: the first point's x. */
+    touchHoverLogs: Record<string, unknown[]>
     interactState: (id: string, backend: Backend) => InteractState
     /** JSON of a fixture's `data` prop, including `_`-prefixed keys (to catch in-place mutation). */
     interactDataJson: (id: string) => string
@@ -40,6 +42,7 @@ window.annotationLogs = {}
 window.relayoutLogs = {}
 window.errorLogs = {}
 window.xRangeLogs = {}
+window.touchHoverLogs = {}
 
 /** A `Date`'s local wall clock, as plotly's date strings write it (with ms). */
 const wallClock = (d: Date) => {
@@ -217,6 +220,9 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     setXRangeLog(l => [...l, JSON.stringify(entry)])
     setXRange(fx.xRange!.snap ? fx.xRange!.snap(range) : range)
   }), [fx, key])
+  const onHover = useMemo(() => fx.id.startsWith('touch-') ? (e: { points: { x: unknown }[] }) => {
+    ;(window.touchHoverLogs[key] ??= []).push(e.points[0]?.x)
+  } : undefined, [fx, key])
   const [errorLog, setErrorLog] = useState<string[]>([])
   const onError = useCallback((e: Error) => {
     const entry = `${e.name}: ${e.message}`
@@ -230,7 +236,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
         <AppBoundary>
-          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...fx.xRange && { xRange, onXRangeChange }} />
+          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...fx.xRange && { xRange, onXRangeChange }} />
         </AppBoundary>
       </div>
       {fx.customLegend && (

@@ -160,9 +160,17 @@ const FIXTURE_LIST: InteractFixture[] = [
   {
     id: 'zoom-touch-drag',
     title: 'box zoom by touch too: `config.touchDrag` (SVG only)',
-    note: "`zoom-touch`, with pltly's `touchDrag`: a touch drag zooms, as the mouse's does, instead of scrolling the page",
+    note: "pltly's `touchDrag` (`touch: 'drag'`): a touch drag zooms, as the mouse's does, instead of scrolling the page. The layout is plotly's default (`dragmode: 'zoom'`): with touch opted into, `<Plot>`'s mobile layout doesn't turn dragging off",
     svgOnly: true,
-    props: { data: lineData, layout: TOUCH_ZOOM_LAYOUT, config: { touchDrag: true } as PlotProps['config'] },
+    props: { data: lineData, layout: baseLayout, config: { touchDrag: true } as PlotProps['config'] },
+  },
+  {
+    id: 'touch-scrub',
+    title: "touch scrub and pinch: `config.touch: 'scrub'` (SVG only; awair)",
+    note: "on a touch device: drag one finger sideways to move the hover (it stays when you lift); swipe up / down to scroll the page; two fingers pan and pinch x (a controlled range, y fixed); double-tap to autorange",
+    svgOnly: true,
+    props: { data: lineData, layout: { ...baseLayout, hovermode: 'x unified', yaxis: { fixedrange: true } }, config: { touch: 'scrub' } as PlotProps['config'] },
+    xRange: { initial: [2, 8] },
   },
   {
     id: 'zoom-date',

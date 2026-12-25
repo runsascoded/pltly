@@ -7,6 +7,8 @@ export interface HoverDismissOpts {
   keep: (target: Element, point: Point | null) => boolean
   /** Clear again this long after a drag ends (plotly draws a late hover at the release point). */
   settleMs?: number
+  /** A drag that ends now keeps the hover (e.g. it scrubbed the hover along the plot). */
+  keepDrag?: () => boolean
 }
 
 /**
@@ -14,7 +16,7 @@ export interface HoverDismissOpts {
  * threshold, `./tap`) clears the hover even when it ends on the plot; a genuine tap/click clears it
  * unless `keep` claims the target. Returns a cleanup function.
  */
-export function listenHoverDismiss({ clear, keep, settleMs }: HoverDismissOpts): () => void {
+export function listenHoverDismiss({ clear, keep, settleMs, keepDrag }: HoverDismissOpts): () => void {
   let settleTimer: ReturnType<typeof setTimeout> | undefined
   // Captured so a `stopPropagation` in plotly's drag cover can't leave a
   // stale start point from an earlier gesture.
@@ -25,6 +27,7 @@ export function listenHoverDismiss({ clear, keep, settleMs }: HoverDismissOpts):
     down = null
     const end = pointOf(e)
     if (movedBeyondTap(start, end)) {
+      if (keepDrag?.()) return
       clear()
       if (settleMs !== undefined) {
         clearTimeout(settleTimer)
