@@ -7,7 +7,7 @@
  * - label text: per-point labels (`text.nums` / `text.name` lines, anchor, font, color), the common
  *   axis label, and the unified box (title, rows in order, row symbols), exactly;
  * - label geometry: box outlines (path vertices, arrow tip included), text anchors, the name box,
- *   the unified box and rows, within `LABEL_PX_TOL`;
+ *   the unified box and rows, within `labelPxTol`;
  * - spikes: line endpoints / marker circles within `SPIKE_PX_TOL`; colors, widths, dashes exactly;
  * - the full `onHover` / `onUnhover` log at the end (a final move off the plot unhovers).
  *
@@ -16,9 +16,10 @@
  * Each backend renders alone (`svg-hover.html?fixture=…&backend=…`); plotly throttles hover to
  * one per 50ms (`HOVERMINTIME`), so its moves are spaced `PLOTLY_HOVER_MS` apart.
  *
- * Tolerances (stated): `LABEL_PX_TOL` = 1px for label geometry, whose widths come from text
+ * Tolerances (stated): `labelPxTol` = 1px for label geometry, whose widths come from text
  * measurement (canvas `measureText` vs plotly's `getBoundingClientRect`); `SPIKE_PX_TOL` = 0.5px.
- * On Linux, whose text measurements agree less closely, `LABEL_PX_TOL` = 1.5px.
+ * On Linux, whose text measurements agree less closely (its deviations are mostly whole pixels, as if each run
+ * of text rounded), 1.5px, and 2px for labels with superscripts (a second run per value).
  * The observed worst deviations are logged per fixture.
  *
  * Accepted divergences go in `EXPECTED_DIFFS_STOCK` (stock plotly 2.x only; the fork, 3.3.1, is the
@@ -31,7 +32,9 @@ import type { HoverLogEntry, HoverSnapshot } from '../demo/src/svg-hover'
 type Backend = 'plotly' | 'svg'
 type Pos = [number, number]
 
-const LABEL_PX_TOL = process.platform === 'linux' ? 1.5 : 1
+const LINUX = process.platform === 'linux'
+/** The `power-*` fixtures' hover values have superscripts (`×10<sup>p</sup>`). */
+const labelPxTol = (id: string) => LINUX ? (id.startsWith('power-') ? 2 : 1.5) : 1
 const SPIKE_PX_TOL = 0.5
 const PLOTLY_HOVER_MS = 55
 
@@ -88,7 +91,7 @@ interface Dev { label: number, spike: number }
 /** Numbers compared exactly (everything else numeric is a pixel coordinate). */
 const EXACT = /^points|\.(fontSize|strokeWidth|symbolOpacity|r)$|\.dash\[|^hover\.spikes\[\d+\]\.width$|\.line\.width$/
 
-function diff(ours: unknown, plotly: unknown, path: string, out: Diff[], dev: Dev): void {
+function diff(ours: unknown, plotly: unknown, path: string, out: Diff[], dev: Dev, labelTol: number): void {
   if (typeof ours === 'number' && typeof plotly === 'number') {
     if (EXACT.test(path)) {
       if (ours !== plotly) out.push({ path, ours, plotly })
@@ -98,7 +101,7 @@ function diff(ours: unknown, plotly: unknown, path: string, out: Diff[], dev: De
     const spike = path.startsWith('hover.spikes')
     if (spike) dev.spike = Math.max(dev.spike, d)
     else dev.label = Math.max(dev.label, d)
-    if (!(d <= (spike ? SPIKE_PX_TOL : LABEL_PX_TOL))) out.push({ path, ours, plotly })
+    if (!(d <= (spike ? SPIKE_PX_TOL : labelTol))) out.push({ path, ours, plotly })
     return
   }
   if (Array.isArray(ours) && Array.isArray(plotly)) {
@@ -106,12 +109,12 @@ function diff(ours: unknown, plotly: unknown, path: string, out: Diff[], dev: De
       out.push({ path: `${path}.length`, ours: ours.length, plotly: plotly.length })
       return
     }
-    ours.forEach((v, i) => diff(v, plotly[i], `${path}[${i}]`, out, dev))
+    ours.forEach((v, i) => diff(v, plotly[i], `${path}[${i}]`, out, dev, labelTol))
     return
   }
   if (ours && plotly && typeof ours === 'object' && typeof plotly === 'object') {
     for (const k of new Set([...Object.keys(ours), ...Object.keys(plotly)])) {
-      diff((ours as Record<string, unknown>)[k], (plotly as Record<string, unknown>)[k], path ? `${path}.${k}` : k, out, dev)
+      diff((ours as Record<string, unknown>)[k], (plotly as Record<string, unknown>)[k], path ? `${path}.${k}` : k, out, dev, labelTol)
     }
     return
   }
@@ -163,7 +166,7 @@ for (const fx of HOVER_FIXTURES) {
     const dev: Dev = { label: 0, spike: 0 }
     const stepDiffs = plotly.steps.flatMap((p, k) => {
       const out: Diff[] = []
-      diff(svg.steps[k].snap, p.snap, '', out, dev)
+      diff(svg.steps[k].snap, p.snap, '', out, dev, labelPxTol(fx.id))
       return out.map(d => ({ at: p.pos.map(v => +v.toFixed(2)), ...d }))
     })
     const expected = plotlyVersion.startsWith('2.') ? EXPECTED_DIFFS_STOCK[fx.id] : undefined
