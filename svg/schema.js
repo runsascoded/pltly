@@ -77,6 +77,7 @@ const TRACE_COMMON = {
     hoverinfo: isHoverinfo,
     hovertemplate: isHovertemplate,
     hovertext: isHoverText,
+    hoverplacement: ['row', 'title'],
     hoverlabel: HOVERLABEL_SPEC,
     xhoverformat: isString,
     yhoverformat: isString,
