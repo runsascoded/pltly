@@ -251,6 +251,7 @@ export interface AxisLayout {
     showgrid?: boolean;
     gridcolor?: string;
     gridwidth?: number;
+    griddash?: Dash;
     zeroline?: boolean;
     zerolinecolor?: string;
     zerolinewidth?: number;
@@ -296,6 +297,37 @@ export interface AxisLayout {
     spikecolor?: string;
     spikedash?: Dash;
     spikesnap?: 'data' | 'cursor' | 'hovered data';
+    /** Minor ticks and gridlines, between the major ones (drawn when `ticks` or `showgrid` is, or a style of theirs is
+     *  set). */
+    minor?: MinorAxisLayout;
+}
+/** An axis's `minor`. */
+export interface MinorAxisLayout {
+    /** Default: `'array'` if `tickvals`, `'linear'` if `dtick`, else `'auto'`. */
+    tickmode?: TickMode;
+    /** `'auto'`: about this many per major interval (default 5). */
+    nticks?: number;
+    /** As the axis's `dtick`; `'auto'` fits one that divides the major ticks' (log axes: `'D1'` under powers of 10). */
+    dtick?: number | string;
+    /** Default: the major ticks' (`'auto'`), or 0 (`'linear'`). */
+    tick0?: AxisInput;
+    tickvals?: AxisInput[];
+    /** Default `'outside'` if `ticklen`, `tickwidth` or `tickcolor` is set, else none. */
+    ticks?: 'outside' | '';
+    /** Default: the axis's `ticklen` × 0.6. */
+    ticklen?: number;
+    /** Default: the axis's `tickwidth`. */
+    tickwidth?: number;
+    /** Default: the axis's `tickcolor`. */
+    tickcolor?: string;
+    /** Default `true` if `gridcolor`, `gridwidth` or `griddash` is set. */
+    showgrid?: boolean;
+    /** Default: the axis's `gridcolor`, 67% of the way to the background (themeable: `--pltly-minor-grid`). */
+    gridcolor?: string;
+    /** Default: the axis's `gridwidth`. */
+    gridwidth?: number;
+    /** Default: the axis's `griddash`. */
+    griddash?: Dash;
 }
 /** `layout.xaxis`. */
 export interface XAxisLayout extends AxisLayout {

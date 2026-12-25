@@ -34,6 +34,7 @@ export declare const THEME_VARS: {
     readonly plot: "--pltly-plot-bg";
     readonly text: "--pltly-text";
     readonly grid: "--pltly-grid";
+    readonly minorgrid: "--pltly-minor-grid";
     readonly line: "--pltly-line";
     readonly zeroline: "--pltly-zeroline";
 };
@@ -48,6 +49,11 @@ export interface Segment {
 export interface Stroke {
     color: string;
     width: number;
+}
+/** Gridlines: `dasharray` is `griddash`'s `stroke-dasharray` (none when solid). */
+export interface GridScene extends Stroke {
+    segments: Segment[];
+    dasharray?: string;
 }
 export interface TickLabel {
     /** Anchor point of the first line's baseline (SVG `x`/`y` of the `<text>`), before `rotate`. */
@@ -91,10 +97,14 @@ export interface AxisScene {
     tickMarks: {
         segments: Segment[];
     } & Stroke | null;
-    /** Across each panel the axis crosses (`x` both, with a stacked `yaxis2`). */
-    grid: {
+    /** Drawn first, under the major ones (plotly `minor.ticks`). */
+    minorTickMarks: {
         segments: Segment[];
     } & Stroke | null;
+    /** Across each panel the axis crosses (`x` both, with a stacked `yaxis2`). */
+    grid: GridScene | null;
+    /** Under the major gridlines (plotly `minor.showgrid`). */
+    minorGrid: GridScene | null;
     /** One per panel that draws it. */
     zeroline: {
         segments: Segment[];

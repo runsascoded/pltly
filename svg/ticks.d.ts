@@ -60,6 +60,21 @@ export interface TickAxisConfig {
     categories?: string[];
     /** Tick label font size (default 12): category axes' auto tick count, and log axes' label `styles`. */
     tickfontSize?: number;
+    /** Minor ticks (plotly `minor`, when it draws ticks or a grid): their values are `Ticks.minor`. */
+    minor?: MinorTickConfig;
+}
+/** Where an axis's minor ticks go (plotly `minor`'s `tickmode`, `nticks`, `dtick`, `tick0`, `tickvals`). */
+export interface MinorTickConfig {
+    /** Defaults like the major ticks': `'array'` if `tickvals`, `'linear'` if `dtick`, else `'auto'`. */
+    tickmode?: TickMode;
+    /** `'auto'`: about this many minor ticks per major one (default 5; 0: as many as the axis's length fits). */
+    nticks?: number;
+    /** As the major `dtick`. */
+    dtick?: number | string;
+    /** As the major `tick0`; default 0 (dates: 2000-01-01, or the Sunday after with weekly `dtick`s). `'auto'`: the
+     *  major ticks'. */
+    tick0?: AxisValue;
+    tickvals?: AxisValue[];
 }
 /** A tick label's font size and shift, px (plotly `tickText`'s `fontSize`, `dx`, `dy`). */
 export interface TickStyle {
@@ -80,6 +95,9 @@ export interface Ticks {
      *  with `'D1'` the powers of 10 move aside for the 9s. Other axes' labels are all at the tick font size, in
      *  place. */
     styles?: TickStyle[];
+    /** With `TickAxisConfig.minor`: the minor ticks' values (linear space, in axis order; none where there's a
+     *  major tick, unless either is `'array'`). */
+    minor?: number[];
 }
 /** Tick rounding precision (plotly `ax._tickround`): date field letter, or # of digits. */
 export type TickRound = 'y' | 'm' | 'd' | 'M' | 'S' | number | null;
@@ -135,7 +153,7 @@ export declare function formatDateWith(ms: number, fmt: string): string;
 export declare function hoverLabelText(ax: TickState, v: number, hoverformat?: string): string;
 /**
  * Compute tick values + labels for a plotly-style axis. Mirrors plotly's `prepTicks` → `calcTicks`
- * (axes.ts :665-718, :908-1275) / `arrayTicks` (:1323) for linear, log, date and category axes, major ticks only.
+ * (axes.ts :665-718, :908-1275) / `arrayTicks` (:1323) for linear, log, date and category axes; with `minor`, the minor ticks' values too.
  */
 export declare function computeTicks(cfg: TickAxisConfig): Ticks;
 /** `computeTicks`, plus the resolved `TickState` (for `hoverLabelText`). */

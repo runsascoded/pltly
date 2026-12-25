@@ -178,6 +178,7 @@ const AXIS_SPEC = {
     showgrid: [true, false],
     gridcolor: isString,
     gridwidth: isNonNegNumber,
+    griddash: DASHES,
     zeroline: [true, false],
     zerolinecolor: isString,
     zerolinewidth: isNonNegNumber,
@@ -203,6 +204,21 @@ const AXIS_SPEC = {
     spikesnap: ['data', 'cursor', 'hovered data'],
     automargin: [true, false],
     uirevision: IGNORED,
+    minor: {
+        tickmode: ['auto', 'linear', 'array'],
+        nticks: isNonNegNumber,
+        dtick: (v) => isNumber(v) || isString(v),
+        tick0: isAxisInput,
+        tickvals: isDataArray,
+        ticks: ['outside', ''],
+        ticklen: isNonNegNumber,
+        tickwidth: isNonNegNumber,
+        tickcolor: isString,
+        showgrid: [true, false],
+        gridcolor: isString,
+        gridwidth: isNonNegNumber,
+        griddash: DASHES,
+    },
 };
 const isDomain = (v) => Array.isArray(v) && v.length === 2 && v.every(isFraction) && v[0] < v[1];
 const X_AXIS_SPEC = { ...AXIS_SPEC, side: ['bottom'], anchor: ['y'], domain: isDomain };
