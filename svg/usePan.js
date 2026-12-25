@@ -5,10 +5,13 @@
  * `uirevision` (default `layout.uirevision`), `range` or `autorange` changes (`panKeys`). A double-click is plotly's
  * default `'reset+autosize'`: after a pan or zoom, back to the layout's ranges (`'xaxis.range': [a, b]`, or
  * `'xaxis.autorange': true` for an axis the layout doesn't give one); else autorange (`'xaxis.autorange': true`).
+ * With a controlled x range (`x`), x isn't kept: the drag asks for its range (`x.onChange`) and the axis shows
+ * `x.range`, which has no range of its own to reset to (a double-click asks for `null`).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AXIS_KEYS, dragAxes, dragMode, keptRanges, panKeys, panRange, relayoutUpdate, zoomBox, zoomRanges } from './pan.js';
 import { isValidRange, layoutRange, subplotAt } from './scene.js';
+import { sameXRange, xRangeOf } from '../core/x-range.js';
 /** plotly pans and zooms from the first px of movement (`dragbox`'s `minDrag: 1`; `zoomBox` has the zoom's
  *  thresholds). */
 const MIN_DRAG = 1;
@@ -25,7 +28,7 @@ function withRanges(layout, ranges) {
 /** The layout to draw (`layout`, with any pan's or zoom's ranges), whether a drag is under way, and a zoom drag's
  *  box. `sceneRef` holds the last scene drawn: drags start from its ranges and plot area. Touch drags pan or zoom
  *  only with `touchDrag`; otherwise a swipe over the plot scrolls the page. */
-export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+autosize', touchDrag = false) {
+export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+autosize', touchDrag = false, x) {
     const axes = dragAxes(layout).join();
     const mode = dragMode(layout);
     const keys = panKeys(layout);
@@ -33,17 +36,31 @@ export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+a
     const [kept, setKept] = useState(null);
     const [dragged, setDragged] = useState(null);
     const [zoom, setZoom] = useState(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    const stillKept = useMemo(() => keptRanges(kept, keys), [kept, keysStr]);
+    const controlled = !!x;
+    const stillKept = useMemo(() => {
+        const k = keptRanges(kept, keys);
+        if (!controlled || !k?.x)
+            return k;
+        // (a controlled x shows `x.range`)
+        const { x: _, ...rest } = k;
+        return Object.keys(rest).length ? rest : null;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [kept, keysStr, controlled]);
     const ranges = dragged ?? stillKept;
     const view = useMemo(() => ranges ? withRanges(layout, ranges) : layout, [layout, ranges]);
-    const live = useRef({ keys, stillKept, layout, onRelayout });
-    live.current = { keys, stillKept, layout, onRelayout };
+    const live = useRef({ keys, stillKept, layout, onRelayout, x });
+    live.current = { keys, stillKept, layout, onRelayout, x };
     useEffect(() => {
         const el = ref.current;
         if (!el || !axes)
             return;
         const ids = axes.split(',');
+        /** Asks for a controlled x range (`null`: autorange), unless it's the one shown. */
+        const askX = (range) => {
+            const { x } = live.current;
+            if (x && range !== undefined && !sameXRange(x.range, range))
+                x.onChange?.(range);
+        };
         /** The scene, the plot area (panel) `e` is over (not the legend or an annotation), and the axes a drag there
          *  moves: x and the panel's y axes (plotly: each subplot's drag cover). */
         const inPlot = (e) => {
@@ -82,13 +99,18 @@ export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+a
             };
             const types = { x: scene.xaxis.type, y: scene.yaxis.type, y2: scene.yaxis2?.type ?? 'linear' };
             const asLayout = (r) => Object.fromEntries(Object.entries(r).map(([id, range]) => [id, layoutRange({ range, type: types[id] })]));
-            /** Keeps `ranges` (over what's kept already: a zoom along x keeps an earlier zoom's y), and tells the app. */
+            /** Keeps `ranges` (over what's kept already: a zoom along x keeps an earlier zoom's y), and tells the app. A
+             *  controlled x isn't kept: the app gets the range it asks for. */
             const keep = (ranges) => {
                 if (!Object.keys(ranges).length)
                     return;
-                const { keys, stillKept, onRelayout } = live.current;
-                setKept({ keys, ranges: { ...stillKept, ...asLayout(ranges) } });
-                onRelayout?.(relayoutUpdate(ranges, types));
+                const { keys, stillKept, onRelayout, x } = live.current;
+                const { x: xr, ...rest } = ranges;
+                setKept({ keys, ranges: { ...stillKept, ...asLayout(x ? rest : ranges) } });
+                const update = relayoutUpdate(ranges, types);
+                onRelayout?.(update);
+                if (xr)
+                    askX(xRangeOf(update));
             };
             const listen = (onMove, onEnd) => {
                 const end = (e) => {
@@ -144,18 +166,20 @@ export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+a
             if (!hit)
                 return;
             const { pids } = hit;
-            const { keys, stillKept, layout, onRelayout } = live.current;
+            const { keys, stillKept, layout, onRelayout, x } = live.current;
             // plotly relayouts with nothing (`plotly_relayout` gets `{}`)
             if (!doubleClick)
                 return onRelayout?.({});
-            // (the panel's axes: plotly's `axList`)
-            const panned = pids.some(id => stillKept?.[id] !== undefined && stillKept[id] !== 'auto');
+            // (the panel's axes: plotly's `axList`.) A controlled x has no range to go back to, so it's moved unless it
+            // autoranges (on the plotly backend, pltly clears its initial range, which plotly reads the same way).
+            const moved = (id) => id === 'x' && x ? x.range !== null : stillKept?.[id] !== undefined && stillKept[id] !== 'auto';
+            const panned = pids.some(moved);
             const reset = doubleClick === 'reset' || (doubleClick === 'reset+autosize' && panned);
             const update = {};
             const autoranged = {};
             for (const id of pids) {
                 const k = AXIS_KEYS[id];
-                const range = isValidRange(layout[k]?.range) ? layout[k].range : undefined;
+                const range = !(id === 'x' && x) && isValidRange(layout[k]?.range) ? layout[k].range : undefined;
                 if (reset && range)
                     update[`${k}.range`] = [range[0], range[1]];
                 else {
@@ -169,6 +193,8 @@ export function usePan(ref, layout, sceneRef, onRelayout, doubleClick = 'reset+a
             const next = reset ? others : { ...others, ...autoranged };
             setKept(Object.keys(next).length ? { keys, ranges: next } : null);
             onRelayout?.(update);
+            if (pids.includes('x'))
+                askX(null);
         };
         // with `touchDrag`, touch drags pan / zoom instead of scrolling the page (as plotly's do)
         const touchAction = el.style.touchAction;

@@ -23,6 +23,7 @@ import { type LegendItemRenderer, type LegendRenderOpts } from './LegendLayer.js
 import { type DoubleClick } from './pan.js';
 import { type RelayoutUpdate } from './usePan.js';
 import { type ErrorFallback } from './PlotErrorBoundary.js';
+import { type XRange, type XRangeInput } from '../core/x-range.js';
 /** Legend interaction props, with `<Plot>`'s semantics (see `PlotProps`). */
 export interface SvgInteractionProps {
     /** Disable legend hover highlight. */
@@ -97,12 +98,19 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     onRelayout?: (update: RelayoutUpdate) => void;
     /** plotly's `config.doubleClick` (default `'reset+autosize'`); `false` keeps the ranges. See `DoubleClick`. */
     doubleClick?: DoubleClick;
+    /** Controlled x range (`null`: autorange), over `layout.xaxis`'s `range` / `autorange`: a pan or zoom along x
+     *  previews the move, then asks for the new range (`onXRangeChange`), and the axis shows `xRange` again. `Date`s,
+     *  date strings or epoch ms on a date axis; numbers on others. See `<Plot xRange>`. */
+    xRange?: XRangeInput | null;
+    /** A pan, box zoom or double-click (which asks for `null`, autorange) asks for an x range other than `xRange`:
+     *  `Date`s on a date axis, numbers on others. See `<Plot onXRangeChange>`. */
+    onXRangeChange?: (range: XRange | null) => void;
     /** Touch drags pan / zoom (per `dragmode`), as the mouse's do, and so don't scroll the page. Default `false`: a
      *  swipe over the plot always scrolls the page (plotly's touch drags pan / zoom wherever `dragmode` allows). */
     touchDrag?: boolean;
     /** The plot failed to draw (e.g. `strict`'s `UnsupportedFeatureError`). Whether or not this is passed, the error
      *  doesn't throw: a box the plot's size (`data-pltly-error`) says so (`errorFallback`) until `data`, `layout`,
-     *  `width`, `height`, `strict`, `measureText` or `legendItem` changes, when it draws again, and React logs it
+     *  `xRange`, `width`, `height`, `strict`, `measureText` or `legendItem` changes, when it draws again, and React logs it
      *  (`console.error`, or a React 19 root's `onCaughtError`). This is called with each failure, but not one like the
      *  last until the plot draws. `false`: the error throws, as any component's (to the app's error boundary, or React
      *  unmounts the page). */

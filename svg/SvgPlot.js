@@ -31,6 +31,7 @@ import { BACKGROUND, DEFAULT_LINE, luminance } from './color.js';
 import { recordFigure, SVG_PLOT_CLASS } from './figure.js';
 import { ErrorFrame, PlotErrorBoundary } from './PlotErrorBoundary.js';
 import { errorReporter } from '../core/errors.js';
+import { withXRange, xRangeKey } from '../core/x-range.js';
 /** plotly: plots/layout_attributes.ts default `height` (used when the container has no height). */
 const DEFAULT_HEIGHT = 450;
 function useContainerSize(enabled) {
@@ -73,9 +74,9 @@ export function SvgPlot(props) {
     const drew = useCallback((scene) => { errors.clear(); onScene?.(scene); }, [errors, onScene]);
     if (onError === false)
         return _jsx(SvgPlotView, { ...props });
-    return (_jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, width, height, strict, measureText, legendItem], fallback: error => (_jsx(ErrorFrame, { error: error, fallback: errorFallback, font: layout.font, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, width: width ?? layout.width, height: height ?? layout.height, style: style })), children: _jsx(SvgPlotView, { ...props, onScene: drew }) }));
+    return (_jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, xRangeKey(props.xRange), width, height, strict, measureText, legendItem], fallback: error => (_jsx(ErrorFrame, { error: error, fallback: errorFallback, font: layout.font, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, width: width ?? layout.width, height: height ?? layout.height, style: style })), children: _jsx(SvgPlotView, { ...props, onScene: drew }) }));
 }
-function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touchDrag, }) {
+function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touchDrag, xRange, onXRangeChange, }) {
     const fixedW = width ?? layout.width;
     const fixedH = height ?? layout.height;
     const { ref, size } = useContainerSize(fixedW === undefined || fixedH === undefined);
@@ -107,7 +108,12 @@ function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true
     const all = useMemo(() => linked.length ? [...data, ...linked] : data, [data, linked]);
     // `dragmode` `'pan'` / `'zoom'`: `view` is `layout` with the panned or zoomed ranges
     const sceneRef = useRef(null);
-    const { layout: view, dragging, zoom } = usePan(ref, layout, sceneRef, onRelayout, doubleClick, touchDrag);
+    // a controlled x range (apps often pass a new array each render: the layout changes with the range)
+    const xKey = xRangeKey(xRange);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const ranged = useMemo(() => withXRange(layout, xRange), [layout, xKey]);
+    const xControl = xRange === undefined ? undefined : { range: xRange, onChange: onXRangeChange };
+    const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, onRelayout, doubleClick, touchDrag, xControl);
     const scene = useMemo(() => {
         if (!w)
             return null;

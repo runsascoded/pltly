@@ -13,3 +13,4 @@ export * from './series-icons.js';
 export * from './fmt.js';
 export * from './interest.js';
 export * from './notes.js';
+export * from './x-range.js';

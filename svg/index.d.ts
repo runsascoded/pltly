@@ -19,6 +19,7 @@ export { stackOpts, stackTraces, type GroupNorm, type StackGaps, type StackOpts,
 export { MARKER_SYMBOLS, symbolPath, type MarkerSymbol } from './symbols.js';
 export { dragAxes, dragMode, ms2DateTime, panRange, relayoutUpdate, zoomBox, zoomRange, zoomRanges, MINDRAG, MINZOOM, type DoubleClick, type ZoomBox } from './pan.js';
 export type { RelayoutUpdate, ZoomDrag } from './usePan.js';
+export type { XRange, XRangeInput } from '../core/x-range.js';
 export * from './legend.js';
 export * from './margins.js';
 export * from './axisLabels.js';

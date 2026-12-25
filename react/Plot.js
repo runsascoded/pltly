@@ -10,6 +10,7 @@ import { useActiveTrace } from '../interaction/useActiveTrace.js';
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
 import { mergePlotLayouts } from './mergePlotLayouts.js';
 import { errorReporter } from '../core/errors.js';
+import { sameXRange, withXRange, xRangeKey, xRangeOf } from '../core/x-range.js';
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss.js';
 import { useUnifiedHoverY } from './useUnifiedHoverY.js';
 import { usePlotlyBrush } from './usePlotlyBrush.js';
@@ -98,13 +99,26 @@ export function Plot(props) {
  *
  * All features can be individually disabled.
  */
-export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, fitTicks = true, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, unifiedHoverY, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, onError, }) {
+export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: userLayout, config: userConfig, style, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, fitTicks = true, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, unifiedHoverY, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, onError, xRange, onXRangeChange, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     const onErrorRef = useRef(onError);
     onErrorRef.current = onError;
     const [errors] = useState(errorReporter);
-    const fittedTicks = useFittedTicks(fitTicks, data, userLayout, ref);
+    // A controlled x range: the layout's x axis shows `xRange`, under a `uirevision` of pltly's that changes after each
+    // relayout along x, so the next `Plotly.react` puts `xRange` back (plotly keeps a user's pan while the axis'
+    // `uirevision` stays). The fitted ticks fit `xRange` (and not the relayouts).
+    const controlledX = xRange !== undefined;
+    const [xRevision, setXRevision] = useState(0);
+    const xKey = xRangeKey(xRange);
+    const rangedLayout = useMemo(() => controlledX ? withXRange(userLayout ?? {}, xRange, { uirevision: `pltly-x-range:${xRevision}` }) : userLayout, 
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [userLayout, xKey, xRevision]);
+    const xRangeLive = useRef({ xRange, onXRangeChange });
+    xRangeLive.current = { xRange, onXRangeChange };
+    // `Plotly.relayout`s of pltly's own (`applyFadeSolo`'s range pins), as their `plotly_relayout` updates: not a pan
+    const ownRelayoutsRef = useRef([]);
+    const fittedTicks = useFittedTicks(fitTicks, data, rangedLayout, ref);
     const applyTicks = fittedTicks.apply;
     const initializedRef = useRef(false);
     const annotationClickRef = useRef(false);
@@ -240,7 +254,7 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
         // Layer order: theme → mobile-safe → user.
         const themed = disableTheme ? {} : themedLayout(theme);
         const mobile = disableMobileFix ? {} : autoMobileLayout(isTouch);
-        const merged = applyTicks(mergePlotLayouts(themed, mobile, userLayout ?? {}));
+        const merged = applyTicks(mergePlotLayouts(themed, mobile, rangedLayout ?? {}));
         if (customHover)
             merged.hovermode = 'x';
         // In `soloMode: 'hide'` with an active trace, override the consumer's
@@ -259,7 +273,7 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
             }
         }
         return merged;
-    }, [disableTheme, disableMobileFix, theme, userLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes, applyTicks]);
+    }, [disableTheme, disableMobileFix, theme, rangedLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes, applyTicks]);
     const { remeasure, resizes } = usePlotlyAutosize(plotDivRef, mergedLayout, width > 0);
     useUnifiedHoverY(ref, mergedLayout.hovermode === 'x unified' ? unifiedHoverY : undefined);
     const mergedConfig = useMemo(() => {
@@ -428,8 +442,10 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
                 layoutUpdate[`${ax}.autorange`] = false;
             }
         }
-        if (Object.keys(layoutUpdate).length > 0)
+        if (Object.keys(layoutUpdate).length > 0) {
+            ownRelayoutsRef.current.push(JSON.stringify(layoutUpdate));
             P.relayout(plotDiv, layoutUpdate);
+        }
         const restyles = [...bundles.values()].map(({ idxs, attrs }) => P.restyle(plotDiv, attrs, idxs));
         // The restyle redraws plotly's legend (`doTraceStyle` → `legend.draw`,
         // which can settle after `restyle` returns), resetting text styles, and
@@ -556,6 +572,12 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
             brushSetup();
         if (onTraceReorder)
             dragReorderHandlers.onUpdate();
+        // A controlled x range has no initial range for a double-click to reset to: plotly autoranges an axis without
+        // one, and resets the others as `'reset+autosize'` does, with x moved unless it autoranges (the SVG backend's
+        // double-click does the same). plotly saves initial ranges on the first draw, and keeps them through reacts.
+        const xaxis = plotDivRef.current?._fullLayout?.xaxis;
+        if (controlledX && xaxis)
+            xaxis._rangeInitial0 = xaxis._rangeInitial1 = undefined;
         if (soloMode === 'hide' && !activeTrace) {
             const fullLayout = plotDivRef.current?._fullLayout;
             for (const id of new Set(data.map(t => t.yaxis ?? 'y'))) {
@@ -630,7 +652,21 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
             return userOnLegendDoubleClick?.() ?? true;
         });
         bind('plotly_relayout', (update) => {
-            fittedTicks.onRelayout(update);
+            const own = ownRelayoutsRef.current.indexOf(JSON.stringify(update));
+            if (own >= 0)
+                ownRelayoutsRef.current.splice(own, 1);
+            const { xRange, onXRangeChange } = xRangeLive.current;
+            if (xRange === undefined)
+                fittedTicks.onRelayout(update);
+            else if (own < 0) {
+                const range = xRangeOf(update, el._fullLayout?.xaxis?.range);
+                if (range !== undefined) {
+                    if (!sameXRange(xRange, range))
+                        onXRangeChange?.(range);
+                    // (the next `Plotly.react` shows `xRange`, whether the app changed it or not)
+                    setXRevision(r => r + 1);
+                }
+            }
             return onRelayout?.(update);
         });
         if (onDoubleClick)
