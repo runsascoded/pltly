@@ -43,23 +43,32 @@ export function useSoloTrace(
   const [internalSolo, setInternalSolo] = useState<string | null>(null)
   const soloTrace = isControlled ? (options!.controlledSolo ?? null) : internalSolo
 
-  // Track which trace was just un-soloed, to suppress its hover until mouse moves away
-  const [unsoloedTrace, setUnsoloedTrace] = useState<string | null>(null)
+  // The trace just un-soloed, its hover suppressed until the pointer moves off it. `stale`: when a legend click
+  // un-soloed it, the hover then, if another trace's. The clicked item is under the pointer, but its mouseover (a
+  // continuous event, which React renders after the discrete click) may not have landed yet: until hover changes,
+  // that older hover isn't the pointer moving off.
+  const [unsoloed, setUnsoloed] = useState<{ trace: string, stale?: string | null } | null>(null)
+  const unsoloedTrace = unsoloed?.trace ?? null
   const soloTraceRef = useRef(soloTrace)
   soloTraceRef.current = soloTrace
+  const hoverRef = useRef(hoverTrace ?? null)
+  hoverRef.current = hoverTrace ?? null
 
   // Clear suppression when hover moves to a different trace (or clears)
   useEffect(() => {
-    if (unsoloedTrace && hoverTrace !== unsoloedTrace) {
-      setUnsoloedTrace(null)
-    }
-  }, [hoverTrace, unsoloedTrace])
+    if (!unsoloed) return
+    const { trace, stale } = unsoloed
+    const hover = hoverTrace ?? null
+    if (hover === trace) {
+      if (stale !== undefined) setUnsoloed({ trace })
+    } else if (stale === undefined || hover !== stale) setUnsoloed(null)
+  }, [hoverTrace, unsoloed])
 
   // Clear stale state when the referenced name disappears from traceNames
   // (e.g. plot structure changed so the pinned/suppressed trace no longer exists)
   useEffect(() => {
     if (!isControlled && internalSolo && !traceNames.includes(internalSolo)) setInternalSolo(null)
-    if (unsoloedTrace && !traceNames.includes(unsoloedTrace)) setUnsoloedTrace(null)
+    if (unsoloedTrace && !traceNames.includes(unsoloedTrace)) setUnsoloed(null)
   }, [traceNames, isControlled, internalSolo, unsoloedTrace])
 
   const setSolo = useCallback((next: string | null) => {
@@ -72,12 +81,14 @@ export function useSoloTrace(
     if (!clickedName || !traceNames.includes(clickedName)) return false
     const isUnsolo = soloTraceRef.current === clickedName
     setSolo(isUnsolo ? null : clickedName)
-    setUnsoloedTrace(isUnsolo ? clickedName : null)
+    const hover = hoverRef.current
+    setUnsoloed(isUnsolo ? { trace: clickedName, ...hover !== clickedName && { stale: hover } } : null)
     return false // prevent default Plotly legend click behavior
   }, [traceNames, setSolo])
 
   const resetSolo = useCallback(() => {
-    setUnsoloedTrace(soloTraceRef.current)
+    const trace = soloTraceRef.current
+    setUnsoloed(trace ? { trace } : null)
     setSolo(null)
   }, [setSolo])
 
