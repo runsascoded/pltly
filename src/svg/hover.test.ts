@@ -53,6 +53,24 @@ describe('hoverPoints', () => {
     expect(hovered(hoverPoints(m, { x: 171, y: 188 }))).toEqual([[0, 3]])
   })
 
+  it("log axes: events report the data as given (not 10^log10), and the pointer's `xval` / `yval` as data (`p2c`)", () => {
+    // (0.4347618831238882's log10, raised back, is 0.43476188312388825)
+    const y = [0.9936309330796707, 0.4347618831238882, 0.2454124603739592, 3]
+    // x: 1e0..1e4 over 400px (100px a decade); y: 1e-1..1e1 over 200px
+    const m = model([{ name: 'A', mode: 'markers', x: [1, 10, 100, 1000], y }], { hovermode: 'x', xaxis: { type: 'log', range: [0, 4] }, yaxis: { type: 'log', range: [-1, 1] } })
+    const r = hoverPoints(m, { x: 250, y: 150 })!
+    expect(r.points.map(p => [p.index, p.xVal, p.yVal])).toEqual([[2, 100, 0.2454124603739592]])
+    expect([r.xval, r.yval]).toEqual([100, 1])
+    expect(hoverPoints(m, { x: 150, y: 150 })!.points.map(p => [p.index, p.xVal, p.yVal])).toEqual([[1, 10, 0.4347618831238882]])
+  })
+
+  it('a log axis without `x`: the point indices, of which 0 is invalid (plotly `x0: 0`, `dx: 1`, in data units)', () => {
+    // x: 1e0..1e1 over 400px; 2 is at 50 + 400·log10(2) = 170.4px
+    const m = model([{ name: 'A', mode: 'markers', y: [5, 6, 7] }], { hovermode: 'x', xaxis: { type: 'log', range: [0, 1] } })
+    expect(hoverPoints(m, { x: 170, y: 150 })!.points.map(p => [p.index, p.xVal, p.yVal])).toEqual([[2, 2, 7]])
+    expect(hoverPoints(m, { x: 50, y: 150 })!.points.map(p => [p.index, p.xVal, p.yVal])).toEqual([[1, 1, 6]])
+  })
+
   it('ties go to the last index (plotly `getClosest` scans with `<=`)', () => {
     const m = model([{ name: 'D', mode: 'lines', x: [0, 1, 1, 1, 2], y: [0, 1, 2, 3, 4] }], { hovermode: 'x' })
     // x = 1 → 250px (range 0..2 → 200px/unit)

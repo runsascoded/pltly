@@ -127,6 +127,10 @@ function diffStructures(ours: unknown, plotly: unknown, path: string, out: Diff[
 
 /** Accepted divergences, all plotly builds: case name → diff paths that may differ, and why. */
 const EXPECTED_DIFFS: Record<string, { paths: RegExp, reason: string }> = {
+  'log y: data at zero or below': {
+    paths: /^scatters\[0\]\.(linePoints|segmentEnds)\b/,
+    reason: "a log axis's points at or below zero are gaps here; plotly runs its line far off the plot to them (`line_points`' `LOG_CLIP`)",
+  },
 }
 
 /**

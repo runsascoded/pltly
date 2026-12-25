@@ -19,7 +19,7 @@ type AxisLayout = Pick<
 interface Case {
   name: string
   letter: 'x' | 'y'
-  type?: 'linear' | 'date'
+  type?: 'linear' | 'log' | 'date'
   /** Axis pixel length. Default: 600 (x), 300 (y). */
   length?: number
   /** Values on the tested axis; autoranged unless `axis.range` is set. */
@@ -105,6 +105,30 @@ const CASES: Case[] = [
   // Date, array ticks
   { name: 'date x array w/ ticktext', letter: 'x', type: 'date', axis: { range: ['2024-01-01', '2024-12-31'], tickvals: ['2024-01-01', '2024-04-01', '2024-07-01', '2024-10-01'], ticktext: ['Q1', 'Q2', 'Q3', 'Q4'] } },
   { name: 'date x array no ticktext', letter: 'x', type: 'date', axis: { range: ['2024-01-01', '2024-12-31'], tickvals: ['2024-01-01', '2024-04-01', '2024-07-15 12:00'] } },
+  // Log: `range` in log10 units, data and `tickvals` in data units (apvd's error plot, tomat's loss axes)
+  { name: 'log y autorange 5 decades (D2)', letter: 'y', type: 'log', data: [1.3, 40, 2_000, 87_000], axis: {} },
+  { name: 'log y autorange 3 decades, tall (D1)', letter: 'y', type: 'log', length: 600, data: [2, 50, 900], axis: {} },
+  { name: 'log x 6 decades (powers of 10)', letter: 'x', type: 'log', axis: { range: [0, 6] } },
+  { name: 'log x 15 decades (every other power)', letter: 'x', type: 'log', axis: { range: [-3, 12] } },
+  { name: 'log x 3 decades, narrow (D2)', letter: 'x', type: 'log', length: 250, axis: { range: [0, 3] } },
+  { name: 'log x 3 decades, wide (D1)', letter: 'x', type: 'log', length: 900, axis: { range: [0, 3] } },
+  { name: 'log y under a decade (L)', letter: 'y', type: 'log', data: [200, 330, 700], axis: {} },
+  { name: 'log y under a decade, decimals (L)', letter: 'y', type: 'log', data: [0.021, 0.034, 0.048], axis: {} },
+  { name: 'log y small values (SI)', letter: 'y', type: 'log', axis: { range: [-5, 0] } },
+  { name: 'log y reversed', letter: 'y', type: 'log', axis: { range: [3, 0] } },
+  { name: 'log y reversed D1', letter: 'y', type: 'log', length: 600, axis: { range: [2.5, -0.5] } },
+  { name: 'log y dtick 1 (apvd)', letter: 'y', type: 'log', data: [0.004, 0.3, 12, 80], axis: { dtick: 1 } },
+  { name: 'log x dtick D1', letter: 'x', type: 'log', axis: { range: [0, 2], dtick: 'D1' } },
+  { name: 'log y dtick D2', letter: 'y', type: 'log', axis: { range: [-1, 2], dtick: 'D2' } },
+  { name: 'log x dtick L', letter: 'x', type: 'log', axis: { range: [1, 2], dtick: 'L20' } },
+  { name: 'log x dtick L, tick0', letter: 'x', type: 'log', axis: { range: [1, 2], dtick: 'L20', tick0: 5 } },
+  { name: 'log y dtick 2, tick0', letter: 'y', type: 'log', axis: { range: [0, 9], dtick: 2, tick0: 1 } },
+  { name: 'log y exponentformat e', letter: 'y', type: 'log', axis: { range: [0, 9], exponentformat: 'e' } },
+  { name: 'log y exponentformat none', letter: 'y', type: 'log', axis: { range: [0, 7], exponentformat: 'none' } },
+  { name: 'log y tickformat', letter: 'y', type: 'log', axis: { range: [0, 4], tickformat: ',.0f' } },
+  { name: 'log y D1 ticksuffix (only on powers)', letter: 'y', type: 'log', length: 600, axis: { range: [0, 2], ticksuffix: ' ms' } },
+  { name: 'log x array no ticktext', letter: 'x', type: 'log', axis: { range: [0, 2], tickvals: [1, 3, 10, 30, 100, 0, -5] } },
+  { name: 'log x array w/ ticktext', letter: 'x', type: 'log', axis: { range: [0, 2], tickvals: [1, 10, 100], ticktext: ['one', 'ten', 'hundred'] } },
 ]
 
 /** Configs that diverge from plotly by accepted design: name → one-line reason. */
@@ -116,7 +140,8 @@ const MARGIN = { l: 60, r: 20, t: 20, b: 60 }
 function plotlyFigure(c: Case): { data: unknown[], layout: Record<string, unknown> } {
   const letter = c.letter
   const length = c.length ?? (letter === 'x' ? 600 : 300)
-  const vals = c.data ?? (c.axis.range as AxisValue[])
+  // (a log axis's `range` is in log10 units; its data isn't)
+  const vals = c.data ?? (c.axis.range as number[]).map(v => c.type === 'log' ? 10 ** v : v)
   const idx = vals.map((_, i) => i)
   const trace = c.trace === 'bar'
     ? { type: 'bar', x: idx, y: vals }
@@ -140,7 +165,7 @@ function ourConfig(c: Case): TickAxisConfig {
   if (!c.axis.range) {
     const data = c.data!
     const lin = (v: AxisValue) => typeof v === 'string' ? Date.parse(v.replace(' ', 'T') + (v.length === 10 ? 'T00:00:00Z' : 'Z')) : v
-    const nums = data.map(lin)
+    const nums = data.map(lin).filter(v => c.type !== 'log' || (v as number) > 0)
     const lo = Math.min(...nums)
     const hi = Math.max(...nums)
     if (c.trace === 'bar') {
@@ -172,8 +197,9 @@ test.beforeEach(async ({ page }) => {
 async function checkParity(page: Page, c: Case) {
   const { ours, plotly, length } = await compute(page, c)
   expect(plotly.length).toBe(length)
-  const actual = { values: ours.values, labels: ours.labels, range: ours.range }
-  const expected = { values: plotly.values, labels: plotly.labels, range: plotly.range }
+  // log labels' sizes and shifts (small digits, the `D1` nudges); the other axis types have none
+  const actual = { values: ours.values, labels: ours.labels, range: ours.range, ...c.type === 'log' && { styles: ours.styles } }
+  const expected = { values: plotly.values, labels: plotly.labels, range: plotly.range, ...c.type === 'log' && { styles: plotly.styles } }
   const reason = EXPECTED_DIFFS[c.name]
   if (reason) {
     expect(actual, `expected diff no longer differs (${reason}); remove from EXPECTED_DIFFS`).not.toEqual(expected)

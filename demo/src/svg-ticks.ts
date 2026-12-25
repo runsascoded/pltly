@@ -7,6 +7,8 @@ export interface PlotlyTicks {
   labels: string[]
   range: [number, number]
   length: number
+  /** Each label's font size and shift (plotly `tickText`'s `fontSize`, `dx`, `dy`). */
+  styles: { size: number, dx: number, dy: number }[]
 }
 
 declare global {
@@ -29,6 +31,7 @@ window.plotlyTicks = async (data, layout, axis) => {
   const out: PlotlyTicks = {
     values: ax._vals.map((t: { x: number }) => t.x),
     labels: ax._vals.map((t: { text: string }) => t.text),
+    styles: ax._vals.map((t: { fontSize: number, dx: number, dy: number }) => ({ size: t.fontSize, dx: t.dx, dy: t.dy })),
     range: [ax._rl[0], ax._rl[1]],
     length: ax._length,
   }

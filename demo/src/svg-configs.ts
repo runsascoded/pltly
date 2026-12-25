@@ -43,6 +43,8 @@ const walk = (n: number, seed: number, scale = 10, start = 50) => {
 }
 
 const x10 = range(10, i => i + 1)
+/** apvd's error plot: training steps (from 1, for a log x), log-spaced. */
+const logSteps = [...new Set(range(40, i => Math.round(10 ** (3 * i / 39))))]
 const MONTH_MS = 30 * 86_400_000
 
 const lines3 = (extra: Partial<Trace>[] = [{}, {}, {}], names = ['Alpha', 'Beta', 'Gamma']): Trace[] => extra.map((e, i) => ({
@@ -1799,6 +1801,70 @@ export const CONFIGS: SvgConfig[] = [
     note: "`autorange: 'max'` with `range: [400, 600]` (no null end): plotly drops the range and autoranges both ends",
     data: [{ type: 'scatter', mode: 'lines', x: x10, y: [520, 610, 580, 700, 860, 790, 640, 560, 600, 720] }],
     layout: base({ yaxis: { autorange: 'max', range: [400, 600] } }),
+  },
+  {
+    name: 'log axes: an error curve (apvd)',
+    note: "log x and y, `dtick: 1` (powers of 10), x unhovered steps from 1; lines at steps on the log x are shapes in data units (plotly `shapePositionToRange`)",
+    data: [
+      { type: 'scatter', mode: 'lines', name: 'loss', x: logSteps, y: logSteps.map(s => 4 * s ** -0.8 + 0.002) },
+      { type: 'scatter', mode: 'lines', name: 'error', x: logSteps, y: logSteps.map(s => 1.5 * s ** -0.6 + 0.004) },
+    ],
+    layout: base({
+      hovermode: 'x',
+      xaxis: { type: 'log', title: { text: 'Step' } },
+      yaxis: { type: 'log', dtick: 1, title: { text: 'Loss' } },
+      shapes: [50, 400].map(x => ({ type: 'line', x0: x, x1: x, xref: 'x', y0: 0, y1: 1, yref: 'paper', line: { color: 'rgba(0, 150, 0, 0.25)', width: 2 } })),
+    }),
+  },
+  {
+    name: 'log y: every digit (D1), and 2s and 5s on an overlaid y2 (D2)',
+    note: "small digits at ¾ size between the powers of 10, which move aside on `D1` (plotly `formatLog`); `y2` on the right; prefix / suffix only on the powers",
+    data: [
+      { type: 'scatter', mode: 'lines+markers', x: x10, y: [3, 5, 9, 14, 22, 35, 48, 70, 95, 120] },
+      { type: 'scatter', mode: 'lines', x: x10, y: [0.5, 0.9, 2, 3, 6, 9, 15, 22, 31, 40], yaxis: 'y2' },
+    ],
+    layout: base({ margin: { ...MARGIN, r: 60 }, yaxis: { type: 'log', ticksuffix: ' ms' }, yaxis2: { type: 'log', overlaying: 'y', side: 'right', tickprefix: '~' } }),
+  },
+  {
+    name: 'log x: every digit (D1), the powers moved aside',
+    note: "`dtick: 'D1'` on x: the powers of 10 drop half a line and step right, past the 9s (plotly `formatLog`)",
+    data: [{ type: 'scatter', mode: 'lines', x: [1, 2, 5, 10, 20, 50, 100], y: [1, 3, 2, 5, 4, 6, 5] }],
+    layout: base({ xaxis: { type: 'log', dtick: 'D1' } }),
+  },
+  {
+    name: 'log x reversed: every digit (D1)',
+    note: "reversed (`range: [2, 0]`, log10 units): the powers step left instead",
+    data: [{ type: 'scatter', mode: 'lines', x: [1, 2, 5, 10, 20, 50, 100], y: [1, 3, 2, 5, 4, 6, 5] }],
+    layout: base({ xaxis: { type: 'log', dtick: 'D1', range: [2, 0] } }),
+  },
+  {
+    name: 'log y under a decade (L ticks)',
+    note: "a span under a decade: ticks evenly spaced in data units (`'L<f>'`), labeled in full; `tickprefix` on all",
+    data: [{ type: 'scatter', mode: 'lines+markers', x: x10, y: [210, 260, 240, 330, 410, 380, 470, 520, 610, 690] }],
+    layout: base({ yaxis: { type: 'log', tickprefix: '$' } }),
+  },
+  {
+    name: 'log: shapes in data units, annotations in log10 units',
+    note: "as plotly: a rect from x = 10 to 100 (data), an annotation at x = 1.5 (log10: ≈31.6) with a line to the point",
+    data: [{ type: 'scatter', mode: 'lines', x: [1, 3, 10, 30, 100, 300, 1000], y: [2, 8, 30, 90, 400, 900, 3000] }],
+    layout: base({
+      xaxis: { type: 'log' },
+      yaxis: { type: 'log' },
+      shapes: [{ type: 'rect', x0: 10, x1: 100, xref: 'x', y0: 0, y1: 1, yref: 'paper', fillcolor: 'rgba(31, 119, 180, 0.15)', line: { width: 0 } }],
+      annotations: [{ x: 1.5, y: 2, xref: 'x', yref: 'y', text: 'here', showarrow: true, arrowhead: 0 }],
+    }),
+  },
+  {
+    name: 'log y: a fill to zero runs off the plot',
+    note: "`fill: 'tozeroy'` on a log y: plotly puts zero 10 range lengths below the middle (`LOG_CLIP`)",
+    data: [{ type: 'scatter', mode: 'lines', fill: 'tozeroy', x: x10, y: [3, 7, 4, 9, 12, 8, 15, 11, 13, 18] }],
+    layout: base({ yaxis: { type: 'log' } }),
+  },
+  {
+    name: 'log y: data at zero or below',
+    note: "points at or below zero aren't drawn: a gap here; plotly runs the line far off the plot to them (`line_points` `LOG_CLIP`), and leaves them out of the autorange",
+    data: [{ type: 'scatter', mode: 'lines+markers', x: x10, y: [3, 7, 0, 9, 12, -4, 15, 11, 13, 18] }],
+    layout: base({ yaxis: { type: 'log' } }),
   },
   {
     name: 'scatter gaps',

@@ -913,6 +913,18 @@ A render error unmounts the whole React root, so one chart the SVG backend could
 - **In dev**, React also reports a caught render error to `window`, twice (it retries the render once).
 - **Tests**: [`svg-on-error.spec.ts`], on `svg-interact.html`'s `on-error*` fixtures. `on-error`: `error_y` (`<SvgPlot>`'s boundary), drawable data, an unsupported prop (`<SvgBackend>`'s), drawable data and `error_y` again, with the app re-rendering on each report and passing `data` inline (plotly draws all four). `on-error-default`, beside a plot that draws: no `onError` (the box's text, React's one log per failure), then `errorFallback` as content and as a function. `on-error-throw`: `onError={false}` reaches the app's boundary. [`errors.test.ts`], [`PlotErrorBoundary.test.tsx`].
 
+## Log axes (apvd, tomat)
+
+`type: 'log'` on x, y and y2 ([`ticks.ts`], [`scene.ts`]). A log axis holds its data as log10 (plotly's `c2l`, `toLog`), so ranges, pixels, autorange padding, pan and zoom work as on a linear axis:
+
+- **Units, as plotly's**: `range`, and annotations' and images' positions, are log10 (`r2l`); shapes' are data (`shapePositionToRange` is `d2r`), and so are `tickvals`. `rangemode` (`tozero`, `nonnegative`) and the zero line are linear-only. A fill to zero goes `LOG_CLIP` (10) range lengths below the middle (`c2p(0, true)`), off the plot. A trace without `x` / `y` has its point indices, in data units (the first, 0, is invalid).
+- **Ticks**: plotly's log `autoTicks` (`D1`: every digit; `D2`: 2s and 5s; `L<f>` under a decade; else whole decades), `tickIncrement` / `tickFirst`'s `L` and `D` branches (`roundLog1` / `roundLog2`, `d3Round`), and `formatLog`. A `D` tick that isn't a power of 10 shows its digit alone, at 0.75 size, and the powers move aside (on y left by a quarter of the size; on x down by half, and sideways); with `D1`, y labels also move up a sixth. Each label carries its size and offsets (`Ticks.styles`), which tick-label placement uses ([`axisLabels.ts`]). Axes with `D` ticks don't auto-angle their labels (plotly's `drawLabels`). `exponentformat` `B`, `SI`, `e`, `E`, `none`; `power` (`<sup>`) is next, and an SI exponent beyond SI's prefixes throws until then.
+- **Hover**: labels through `formatLog` (and `hoverformat`). Events report the data as given (plotly keeps a log axis's calcdata in data units; the hover model carries it beside the log10 values, `xData` / `yData`), and `xvals` / `yvals` as data (`p2c`).
+- **Unsupported, reported**: bars and `stackgroup`s on a log axis (`UnsupportedFeatureError`; plotly sums their sizes in data units).
+- **Points at or below zero** are gaps here; plotly runs its line far off the plot to them (`line_points`' `LOG_CLIP`). Scene parity's "log y: data at zero or below" accepts it.
+- **Parity**, on stock plotly and the fork: 23 tick-parity cases ([`svg-tick-parity.spec.ts`]: `D1` / `D2` autorange, powers, `L`, reversed, `dtick` 1 / `'D1'` / `'D2'` / `'L…'`, with `tick0`, `exponentformat`s, `tickformat`, `ticksuffix`, array ticks), values, labels and their styles exact; 8 scene-parity configs (an error curve like apvd's, `D1` / `D2` on overlaid y and y2, x with the powers moved aside, reversed, under a decade, shapes and annotations, a fill to zero, data at zero); hover parity's `log-x-mode` and `log-x-unified`. `hover.test.ts` pins the event values (data whose log10 doesn't round-trip) and a log axis without `x`.
+- **Next**: `exponentformat: 'power'`, then minor ticks and grid (apvd's `minor: { dtick: 'D1', gridcolor, gridwidth }`).
+
 [`stack.ts`]: ../src/svg/stack.ts
 [`interest.ts`]: ../src/core/interest.ts
 [`svg-touch-scroll.spec.ts`]: ../e2e/svg-touch-scroll.spec.ts

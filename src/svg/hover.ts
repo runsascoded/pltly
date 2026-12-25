@@ -115,6 +115,10 @@ export interface HoverScatterTrace extends HoverTraceBase {
    *  the stack added at another trace's x), and the value its label shows (the trace's own, plotly
    *  `di.sNorm || di.s`). */
   stack?: { i: (number | null)[], s: number[] }
+  /** On a log axis, the data as given (`x` / `y` are its log10): events report it (plotly keeps log axes' calcdata
+   *  in data units). */
+  xData?: (number | undefined)[]
+  yData?: (number | undefined)[]
 }
 
 export interface HoverBar {
@@ -247,8 +251,9 @@ export interface HoverResult {
   vLinePoint: SpikePoint | null
   /** Pointer, absolute SVG pixels (plotly `evt.pointerX/Y`, for `spikesnap: 'cursor'`). */
   pointer: { x: number, y: number }
+  /** The pointer on the x axis, plotly `xvals` (`p2c`: ms on date axes, the data on log axes). */
   xval: number
-  /** On `yaxis`. */
+  /** The same on `yaxis`. */
   yval: number
 }
 
@@ -264,10 +269,16 @@ function p2l(ax: HoverAxis, px: number): number {
   return (px - ax.b) / ax.m
 }
 
-/** plotly `ax.c2d`: linear values as numbers, dates as date strings, category indices as names. */
+/** plotly `ax.c2d`: linear values as numbers, dates as date strings, category indices as names (on log axes,
+ *  events report the data itself: `xData` / `yData`). */
 export function c2d(ax: HoverAxis, v: number): number | string {
   if (ax.type === 'category') return (ax.ticks.categories ?? [])[Math.round(v)]
-  return ax.type === 'date' ? msToDate(v) : v
+  return ax.type === 'date' ? msToDate(v) : l2c(ax, v)
+}
+
+/** plotly `ax.l2c`: a log axis's log10 values back to data (`10^v`); other axes' are the same. */
+function l2c(ax: HoverAxis, v: number): number {
+  return ax.type === 'log' ? 10 ** v : v
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && isFinite(v)
@@ -298,6 +309,9 @@ interface RawPoint {
   y1: number
   xLabelVal: number
   yLabelVal: number
+  /** The data, on a log axis (`HoverScatterTrace.xData`). */
+  xData?: number
+  yData?: number
   xSpike?: number
   ySpike?: number
   color: string | string[]
@@ -399,6 +413,8 @@ function scatterHover(t: HoverScatterTrace, xa: HoverAxis, ya: HoverAxis, xval: 
     y1: yc + rad,
     xLabelVal: t.x[i]!,
     yLabelVal: t.stack ? t.stack.s[i] : t.y[i]!,
+    ...t.xData && { xData: t.xData[i] },
+    ...t.yData && { yData: t.yData[i] },
     color: t.color,
     text: fillText(t, di),
   }
@@ -558,8 +574,8 @@ function cleanPoint(p: RawPoint, model: HoverModel): HoverPoint {
     yLabelVal: p.yLabelVal,
     xLabel: hoverLabelText(xa.ticks, p.xLabelVal, t.xhoverformat || xa.hoverformat),
     yLabel: hoverLabelText(ya.ticks, p.yLabelVal, t.yhoverformat || ya.hoverformat),
-    xVal: c2d(xa, p.xLabelVal),
-    yVal: c2d(ya, p.yLabelVal),
+    xVal: p.xData ?? c2d(xa, p.xLabelVal),
+    yVal: p.yData ?? c2d(ya, p.yLabelVal),
     name: t.name,
     text: p.text,
     hoverinfo: t.hoverinfo,
@@ -746,7 +762,7 @@ export function hoverPoints(model: HoverModel, pointer: { x: number, y: number }
     hoverData = sortHoverData(finalPoints, first)
   }
 
-  return { mode: hovermode, points: hoverData, hLinePoint, vLinePoint, pointer, xval, yval: p2l(ya, ypx) }
+  return { mode: hovermode, points: hoverData, hLinePoint, vLinePoint, pointer, xval: l2c(xa, xval), yval: l2c(ya, p2l(ya, ypx)) }
 }
 
 /** plotly: fx/hover.ts#hoverChanged — whether a new result should emit `onHover`. */

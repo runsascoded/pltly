@@ -194,8 +194,11 @@ export const yAxisIdOf = (t: Trace): YAxisId => t.yaxis === 'y2' ? 'y2' : 'y'
 export interface AxisLayout {
   /** `false`: no ticks, labels, lines or title, and no margin for them; the range (and panning) stay. */
   visible?: boolean
-  /** Autotyped when absent (plotly `axis_autotype`: mostly-date → date, mostly-text → category). */
-  type?: 'linear' | 'date' | 'category'
+  /** Autotyped when absent (plotly `axis_autotype`: mostly-date → date, mostly-text → category). On `'log'` axes, as
+   *  plotly's: `range`, annotations and images are in log10 units; data, `tickvals` and shapes in data units. Data at
+   *  or below zero isn't drawn there (gaps in lines; plotly runs lines off the plot to them), nor are bars or
+   *  stacks. */
+  type?: 'linear' | 'log' | 'date' | 'category'
   /** Category order: first-seen over the traces (`'trace'`, plotly's default) only. */
   categoryorder?: 'trace'
   /** Degrees (plotly `modHalf` into (-180, 180]), or `'auto'` (default): x labels rotate to the first
@@ -218,6 +221,8 @@ export interface AxisLayout {
   rangemode?: RangeMode
   tickmode?: TickMode
   nticks?: number
+  /** A number (log axes: log10 units), `'M<n>'` (date axes: every `n` months), or on log axes `'L<f>'` (every `f`, in
+   *  data units), `'D1'` (every digit between powers of 10) or `'D2'` (2 and 5). */
   dtick?: number | string
   tick0?: AxisInput
   tickformat?: string
@@ -705,7 +710,7 @@ export const BAR_SPEC: SpecNode = {
 
 const AXIS_SPEC: SpecNode = {
   visible: [true, false],
-  type: ['linear', 'date', 'category'],
+  type: ['linear', 'log', 'date', 'category'],
   categoryorder: ['trace'],
   tickangle: (v: unknown) => v === 'auto' || isAngle(v),
   autotickangles: (v: unknown) => Array.isArray(v) && v.length > 0 && v.every(isAngle),

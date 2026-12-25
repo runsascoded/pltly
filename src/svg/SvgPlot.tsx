@@ -393,7 +393,7 @@ function Label({ label, font }: { label: TickLabel, font: NonNullable<AxisScene[
       x={x}
       y={y}
       textAnchor={anchor}
-      fontSize={font.size}
+      fontSize={label.size ?? font.size}
       fill={font.color}
       fontFamily={font.family}
       transform={rotate ? `rotate(${rotate.angle},${rotate.cx},${rotate.cy})` : undefined}

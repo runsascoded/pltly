@@ -1272,7 +1272,7 @@ describe('unsupported attributes', () => {
     expect([
       msg(() => scene(bad)),
       msg(() => scene([{ type: 'scatter', x: [1], y: [1], line: { shape: 'spline' } } as unknown as Trace])),
-      msg(() => scene([{ type: 'scatter', x: [1], y: [1] }], { xaxis: { type: 'log' } as unknown as Layout['xaxis'] })),
+      msg(() => scene([{ type: 'bar', x: [1], y: [1] }], { yaxis: { type: 'log' } })),
       msg(() => scene([{ type: 'heatmap' } as unknown as Trace])),
       msg(() => scene([{ x: [1], y: [1] }], { showlegend: true, legend: { title: { text: 'T' } } as unknown as Layout['legend'] })),
       msg(() => scene([{ x: ['a'], y: [1] }], { xaxis: { categoryorder: 'category ascending' } as unknown as Layout['xaxis'] })),
@@ -1281,7 +1281,7 @@ describe('unsupported attributes', () => {
     ]).toEqual([
       'UnsupportedFeatureError: bar.marker.cornerradius',
       'UnsupportedFeatureError: scatter.line.shape (value "spline")',
-      'UnsupportedFeatureError: layout.xaxis.type (value "log")',
+      'UnsupportedFeatureError: bar (on a log axis)',
       'UnsupportedFeatureError: heatmap (trace type)',
       'UnsupportedFeatureError: layout.legend.title',
       'UnsupportedFeatureError: layout.xaxis.categoryorder (value "category ascending")',

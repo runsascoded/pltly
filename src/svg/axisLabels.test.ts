@@ -106,7 +106,7 @@ describe('placeTickLabels (plotly makeLabelFns + drawLabels)', () => {
 })
 
 describe('labelLevelBox / axisMarginPush / titleScoot', () => {
-  const placed = (box: Box, hidden = false): PlacedLabel => ({ x: 0, y: 0, anchor: 'middle', lines: ['a'], rotate: null, box, hidden })
+  const placed = (box: Box, hidden = false): PlacedLabel => ({ x: 0, y: 0, anchor: 'middle', lines: ['a'], size: 12, rotate: null, box, hidden })
 
   it('unions visible label boxes; with none, the zero-size label anchor', () => {
     expect(labelLevelBox([placed({ left: 10, right: 30, top: 305, bottom: 320 }), placed({ left: 40, right: 90, top: 302, bottom: 380 }), placed({ left: 0, right: 900, top: 0, bottom: 999 }, true)], 'bottom', 300.5, 0.5))

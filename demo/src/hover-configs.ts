@@ -27,6 +27,12 @@ const layout = (extra: Record<string, unknown> = {}) => ({
 const months = ['2024-01-01', '2024-02-01', '2024-03-01', '2024-04-01', '2024-05-01', '2024-06-01', '2024-07-01', '2024-08-01']
 const days = Array.from({ length: 12 }, (_, i) => `2024-03-${String(i + 1).padStart(2, '0')}`)
 const big = [12500, 18200, 9400, 22100, 30400, 27800, 16600, 21000]
+/** apvd's error plot: loss and error over log-spaced steps, for log axes. */
+const logSteps = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987]
+const logData = [
+  { type: 'scatter', mode: 'lines+markers', name: 'loss', x: logSteps, y: logSteps.map(s => 4 * s ** -0.8 + 0.002) },
+  { type: 'scatter', mode: 'lines+markers', name: 'error', x: logSteps, y: logSteps.map(s => 1.5 * s ** -0.6 + 0.004) },
+]
 const markers = (d: typeof lineData) => d.map(t => ({ ...t, mode: 'lines+markers' }))
 /** Two of `lineData`'s traces as bubbles: sizes that alternate big and small, so neighbors overlap. */
 const bubbleData = lineData.slice(0, 2).map((t, k) => ({
@@ -72,6 +78,8 @@ export const HOVER_FIXTURES: HoverFixture[] = [
     props: { data: bubbleData, layout: layout({ hovermode: 'closest' }) },
   },
   { id: 'x-unified-bubbles', title: "'x unified', bubbles", note: "row symbols at the sizes' mean, bounded to 16", props: { data: bubbleData, layout: layout({ hovermode: 'x unified' }) } },
+  { id: 'log-x-mode', title: "log axes, 'x'", note: "apvd's error plot: log x and y; values formatted from log10 (plotly `formatLog`, extra precision), events' x / y the data", props: { data: logData, layout: layout({ hovermode: 'x', xaxis: { type: 'log' }, yaxis: { type: 'log', dtick: 1 } }) } },
+  { id: 'log-x-unified', title: "log y, 'x unified'", note: 'a log y in the unified box: rows formatted from log10; a `%{y:.3f}` template on the data', props: { data: logData.map((t, k) => k ? { ...t, hovertemplate: '%{y:.3f}' } : t), layout: layout({ hovermode: 'x unified', yaxis: { type: 'log' } }) } },
   { id: 'x-unified-bars-group', title: "'x unified', grouped bars", note: 'bars win: box beside the group', props: { data: barData, layout: layout({ hovermode: 'x unified' }) } },
   { id: 'x-unified-bars-stack', title: "'x unified', stacked bars", note: 'default traceorder reversed', props: { data: barData, layout: layout({ hovermode: 'x unified', barmode: 'stack' }) } },
   { id: 'x-bars-group', title: "'x', grouped bars", note: 'labels at the group extent', props: { data: barData, layout: layout({ hovermode: 'x' }) } },
