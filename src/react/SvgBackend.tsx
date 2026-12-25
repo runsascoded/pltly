@@ -26,6 +26,7 @@ import type { DoubleClick } from '../svg/pan'
 import { SvgPlot, type SvgPlotProps } from '../svg/SvgPlot'
 import { ErrorFrame, PlotErrorBoundary } from '../svg/PlotErrorBoundary'
 import { errorReporter } from '../core/errors'
+import { withXRange, xRangeKey } from '../core/x-range'
 import { UnsupportedFeatureError, type Layout as SvgLayout, type Trace as SvgTrace } from '../svg/schema'
 
 /** Same as the plotly backend's container. */
@@ -126,7 +127,7 @@ export function SvgBackend(props: SvgBackendProps) {
     <PlotErrorBoundary
       onError={onError}
       reporter={errors}
-      resetKeys={[data, layout, config, strict]}
+      resetKeys={[data, layout, xRangeKey(props.xRange), config, strict]}
       fallback={error => <ErrorFrame error={error} fallback={errorFallback} font={layout?.font} height={layout?.height} style={style} />}
     >
       <SvgBackendView {...props} onDrawn={errors.clear} />
@@ -148,23 +149,29 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
     legendRow,
     boldWeight,
     customHover,
+    xRange,
   } = props
   const { theme } = useTheme()
   const isTouch = !useMatchMedia('(hover: hover)')
   // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
   const hasCustomHover = !!customHover
   const ref = useRef<HTMLDivElement>(null)
-  const fittedTicks = useFittedTicks(fitTicks, data, userLayout, ref)
+  // a controlled x range: the fitted ticks fit it (and not the drag's relayouts)
+  const controlledX = xRange !== undefined
+  const xKey = xRangeKey(xRange)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const rangedLayout = useMemo(() => withXRange(userLayout ?? {}, xRange), [userLayout, xKey])
+  const fittedTicks = useFittedTicks(fitTicks, data, rangedLayout, ref)
   const applyTicks = fittedTicks.apply
   const layout = useMemo(() => {
-    const merged = applyTicks(mergePlotLayouts<SvgLayout>(disableTheme ? {} : themedLayout(theme), disableMobileFix ? {} : autoMobileLayout(isTouch), userLayout ?? {}))
+    const merged = applyTicks(mergePlotLayouts<SvgLayout>(disableTheme ? {} : themedLayout(theme), disableMobileFix ? {} : autoMobileLayout(isTouch), rangedLayout))
     return hasCustomHover ? { ...merged, hovermode: 'x' as const } : merged
-  }, [disableTheme, disableMobileFix, theme, isTouch, userLayout, hasCustomHover, applyTicks])
+  }, [disableTheme, disableMobileFix, theme, isTouch, rangedLayout, hasCustomHover, applyTicks])
   const userOnRelayout = props.onRelayout
   const onRelayout = useCallback<NonNullable<SvgPlotProps['onRelayout']>>(update => {
-    fittedTicks.onRelayout(update)
+    if (!controlledX) fittedTicks.onRelayout(update)
     userOnRelayout?.(update)
-  }, [fittedTicks, userOnRelayout])
+  }, [fittedTicks, userOnRelayout, controlledX])
   const highlight = props.highlight
   const plotData = useMemo(() => {
     const d = hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none' as const, hovertemplate: undefined })) : data
@@ -248,6 +255,8 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         onRelayout={onRelayout}
         doubleClick={props.config?.doubleClick}
         touchDrag={props.config?.touchDrag}
+        xRange={xRange}
+        onXRangeChange={props.onXRangeChange}
         onError={props.onError}
         errorFallback={props.errorFallback}
       />

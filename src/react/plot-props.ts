@@ -5,6 +5,7 @@
  */
 import type { CSSProperties, ReactNode } from 'react'
 import type { StyleFn } from '../interaction/fade'
+import type { XRange, XRangeInput } from '../core/x-range'
 
 /** What `customHover` (`useCustomHover`'s return) wires into the plot. */
 export interface CustomHoverHandlers {
@@ -65,6 +66,17 @@ export interface PlotBaseProps {
    *  controls (toggles, dropdowns, etc.) with `data-pltly-keep-pin` so
    *  clicks there preserve the pin. */
   disableSoloDismiss?: boolean
+  /** Controlled x range. When provided (incl. `null`: autorange), the x axis shows it, over `layout.xaxis`'s `range`
+   *  and `autorange`. A pan or zoom along x previews the move, then asks for the new range (`onXRangeChange`), and the
+   *  axis shows `xRange` again: what the app passes back, so a range it snaps, clamps or keeps holds, with no
+   *  `uirevision` bumps. On a date axis: `Date`s, plotly's date strings or epoch ms, read as local time (as plotly
+   *  reads them); on others, numbers (category positions on a category axis). The x axis' `uirevision` is pltly's. */
+  xRange?: XRangeInput | null
+  /** A pan, box zoom or double-click asks for an x range other than `xRange`, once the drag ends: `Date`s on a date
+   *  axis, numbers on others, or `null` to autorange. A double-click asks for `null` (x has no range of its own to go
+   *  back to; `config.doubleClick: false` turns that off), and the other axes it moves reset as plotly's
+   *  `'reset+autosize'` does, with x counting as moved unless it autoranges. `onRelayout` still gets plotly's update. */
+  onXRangeChange?: (range: XRange | null) => void
   /** Trace names for legend interaction (auto-detected from data if omitted) */
   traceNames?: string[]
   /** Called on Plotly `plotly_hover` event (raw trace hover, not legend hover) */

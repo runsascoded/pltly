@@ -89,7 +89,7 @@ Shared `lib/plot-wrapper.tsx`: full pltly event surface incl. **`onClickAnnotati
 
 ### (b) Used in 1–2 places (needed, but schedulable)
 
-- x-only **drag-pan** + controlled range → app state (ctbk ×3, awair; tomat's `onRelayout`→URL); `uirevision` semantics become moot with a controlled `xDomain` prop
+- x-only **drag-pan** + controlled range → app state (ctbk ×3, awair; tomat's `onRelayout`→URL); `uirevision` semantics become moot with a controlled `xDomain` prop (built as `xRange` / `onXRangeChange`)
 - `yaxis2` overlaying/right (path ×1, crashes ×2, jc-taxes, apvd, awair) + **aligned dual-axis gridlines** (crashes)
 - `shapes`: paper/data-ref lines + rect bands; annotations: free-positioned + connectors (`repelLabels`), adaptive font, click/hover events
 - Spikes (crashes YtdDeaths); bubble sizing (`sizemode:'area'`, unmounted); reversed axis; `zorder`; `linkedTraces`; colorscale sampling (`getColorAt`)

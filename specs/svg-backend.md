@@ -17,7 +17,7 @@
 
 ### Zoom / pan / brush (wanted, and the React payoff is largest here)
 
-Controlled-component pattern: `xDomain` (and optionally `yDomain`) as a **controlled prop + `onDomainChange`** — the React-native replacement for `dragmode`/`onRelayout`/`uirevision`/echo-guards. App state (URL params via use-prms, as ctbk/tomat already do by hand) is the single source of truth; snapping/clamping (ctbk's month-snap) becomes a pure function in the handler, no `snapCounter` forcing.
+Controlled-component pattern: `xDomain` (and optionally `yDomain`) as a **controlled prop + `onDomainChange`** (built for x as `xRange` / `onXRangeChange`: see [Controlled x range](#controlled-x-range-xrange--onxrangechange)) — the React-native replacement for `dragmode`/`onRelayout`/`uirevision`/echo-guards. App state (URL params via use-prms, as ctbk/tomat already do by hand) is the single source of truth; snapping/clamping (ctbk's month-snap) becomes a pure function in the handler, no `snapCounter` forcing.
 
 - x-only drag-pan (ctbk's mode; `yaxis.fixedrange` posture stays the default)
 - brush = drag-to-select an x-window (box-zoom); double-click/Esc resets to auto
@@ -721,7 +721,7 @@ For path's `HourlyPlot` and `StationPage`, whose legends reorder by drag. `<SvgB
 
 ## Drag-pan
 
-For ctbk, awair, apvd and tomat, which pan by drag. The spec's controlled `xDomain` / `onDomainChange` API waits: first, the plotly schema those apps already use. `layout.dragmode: 'pan'` pans the axes without `fixedrange` (x, y, and an overlaying `y2`), and `onRelayout` gets plotly's update ([`pan.ts`], [`usePan.ts`]).
+For ctbk, awair, apvd and tomat, which pan by drag. First, the plotly schema those apps already use (the controlled API came after: [Controlled x range](#controlled-x-range-xrange--onxrangechange)). `layout.dragmode: 'pan'` pans the axes without `fixedrange` (x, y, and an overlaying `y2`), and `onRelayout` gets plotly's update ([`pan.ts`], [`usePan.ts`]).
 
 - **The drag** previews each move. At the end, `onRelayout` gets `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }` per panned axis: numbers, or on date axes plotly's full-precision `Lib.ms2DateTime` strings (`'2024-01-03 12:34:56.789'`, zero parts dropped).
 - **The panned ranges stay**, per axis, until that axis's `uirevision` (default `layout.uirevision`), `range` or `autorange` changes (`panKeys`). That's plotly's behavior with a truthy `uirevision`, here always: plotly scopes it per axis, so a new `yaxis.uirevision` leaves a panned x alone (ctbk's StationDetail; it snapped x back here until `pan-uirevision`). An app that feeds the ranges back into `layout` gets the same view.
@@ -742,6 +742,31 @@ plotly's default `dragmode`, `'zoom'` (also when unset), for crashes and path (u
 - **Touch**: a swipe over the plot always scrolls the page; only the mouse and pen pan or zoom. That's on every device, and whatever the app's `dragmode` / `fixedrange`. plotly's touch drags pan or zoom where `dragmode` allows (its `preventDefault` keeps the page still), which is why `<Plot>`'s mobile layout sets `dragmode: false` on touch-primary devices. Not enough on its own: an app's own `dragmode` overrides it, a bare `<SvgPlot>` doesn't get it, and touchscreen laptops report `(hover: hover)`. Asked for via path: a vertical swipe on a phone must scroll, never zoom. `config.touchDrag: true` (pltly's; `<SvgPlot touchDrag>`) brings back plotly's behavior: touch drags pan or zoom, and the container takes `touch-action: none`. Pinch: none of the plot's own, so a pinch over the plot zooms the page. [`svg-touch-scroll.spec.ts`]: with `dragmode: 'zoom'` and both axes zoomable (fixture `zoom-touch`), a swipe scrolls the page and sends no update; with `touchDrag` (`zoom-touch-drag`), it zooms y and the page stays.
 - **Tests**: `pan.test.ts` (`dragAxes`, `zoomBox`, `zoomRanges`, the corner paths). Interaction-parity fixtures `zoom`, `zoom-date` and `zoom-y2`: on both backends, a box zooms both axes, a drag along x zooms only x (y stays zoomed), a double-click autoranges; a 5 × 4 px drag zooms nothing and sends no update; a date x range comes as date strings; with `yaxis` and x fixed, a vertical drag zooms `yaxis2` only. Fixtures `dblclick-{default,reset,autosize,off}` (x ranged in the layout, y autoranged): each `config.doubleClick` value after a zoom and again, on both backends. The expected ranges come from the drag's px over the plot area's box, so they hold for both backends; both give the same update to every digit, on stock plotly 2.35.3 and the fork (3.3.1). That first fork run of the interaction parity found a harness bug: the fork hides an overflowing tick label with `display: none` (stock: `opacity: 0`), which `svg-interact.tsx` counted as drawn (`svg-compare.ts` already didn't).
 - **Not covered**: shift-drag to pan, plotly's zoom-box transitions, axis-end and corner drags, `scaleanchor` / constrained zoom, `'select'` / `'lasso'` (no-ops).
+
+## Controlled x range (`xRange` / `onXRangeChange`)
+
+The spec's controlled `xDomain` / `onDomainChange`, for x, on both backends ([`x-range.ts`], `PlotBaseProps`, `SvgPlotProps`). Named after plotly's `xaxis.range`: its `xaxis.domain` is where the axis sits on the page. For ctbk, awair and tomat, which keep the x range in app state (URL params) and put it back with `uirevision` bumps (ctbk's `snapCounter`) and echo guards.
+
+- **`xRange`** (incl. `null`: autorange) is what the x axis shows, over `layout.xaxis`'s `range` / `autorange`. On a date axis: `Date`s, plotly's date strings or epoch ms, read as local time as plotly reads them (`Date`s go into the layout as `ms2DateTime` strings, which both backends read as the same wall clock); numbers on others (category positions on a category axis). `xRangeKey` memoizes on its value, so an app passing a new array each render doesn't redraw.
+- **`onXRangeChange(range)`**: a pan or box zoom along x, once the drag ends (the drag previews as before), or a double-click, asks for a range other than `xRange` (`sameXRange`: numbers exactly, dates to the ms). `Date`s on a date axis (`wallClockDate`: the local `Date` with plotly's wall clock), numbers on others, `null` to autorange. `xRangeOf` reads it from the relayout update, which both backends build the same way; one end alone (plotly's axis-end drags) takes the other from the shown range. `onRelayout` still gets the update.
+- **The axis then shows `xRange`**, whatever the app passed back: the range asked for, one it snapped or clamped, or its old one. SVG: `usePan` keeps no x pan or zoom while x is controlled (`XControl`), and drops any kept from before. Plotly: the x axis' `uirevision` is pltly's (`pltly-x-range:<n>`), and changes after each relayout that touches x, so the next `Plotly.react` puts `xRange` back. With an unchanged `uirevision`, plotly keeps the user's pan when the layout's range hasn't changed, which is ctbk's bug that `snapCounter` works around. The change happens in the same render as the app's own, so it's one react.
+- **Double-click**: x has no range of its own to go back to, so it asks for `null`, unless `config.doubleClick` is `false`. The other axes it moves reset as plotly's `'reset+autosize'` does, with x counted as moved unless it autoranges. That's plotly's rule for an axis without an initial range: pltly clears plotly's (`_rangeInitial0` / `_rangeInitial1`, saved on the first draw and kept through reacts) after each react while x is controlled. Without that, plotly's reset would go back to the first draw's x range. The SVG backend's `usePan` reads it the same way.
+- **pltly's own relayouts aren't pans**: `applyFadeSolo` pins autoranged axes with `Plotly.relayout` before a fade's restyle. With an autoranged controlled x, that update read as a pan to the autoranged range. pltly notes each pin, and plotly's `plotly_relayout` update for it (a deep copy of the request) is skipped.
+- **Fitted ticks** fit `xRange` (the layout's x range) on both backends, and no longer follow relayouts while x is controlled.
+- **Tests**: `x-range.test.ts` (in `America/New_York`): `xRangeOf`, `wallClockDate`, `sameXRange`, `withXRange`, `xRangeKey`. Interaction-parity fixtures (the panel keeps `xRange` in its state, through the fixture's `snap`, and logs `onXRangeChange`), each on both backends:
+  - `x-range`: a pan asks for its range, and the axis shows the app's whole-number snap of it. A double-click asks for `null` and autoranges; a second double-click asks for nothing (`onRelayout` gets `{ 'xaxis.autorange': true }` both times).
+  - `x-range-kept`: the app keeps `[2, 8]`. After each of two pans the axis is back at `[2, 8]`, and each pan starts there.
+  - `x-range-y`: y pans and has a range in the layout. A double-click without a pan gives `{ 'xaxis.autorange': true, 'yaxis.range': [0, 20] }` and asks for `null`.
+  - `x-range-auto` (`null`): hovering the legend fades (plotly pins the ranges) and asks for nothing.
+  - `x-range-date`: `Date`s in; a box zoom along x asks for `Date`s at the box's ends (to the ms), which the axis shows.
+  - The six fixtures also run through the mouse and touch parity loops. All pass on stock plotly 2.35.3 and the fork (3.3.1).
+- **Negative controls**, each failing only its own test(s):
+  - Plotly without the `uirevision` change: `x-range-kept` (the pan stays).
+  - Plotly without clearing the initial range: `x-range` (the double-click asks for `[2, 8]`, the first draw's) and `x-range-y` (y autoranges).
+  - Plotly without skipping its own relayouts: `x-range-auto`.
+  - SVG with x counted as moved only when kept: `x-range-y`.
+  - SVG keeping the drag's x and not dropping kept ones: `x-range-kept`. (Either one alone holds it: dropping kept ones covers a pan from before x was controlled, not keeping one covers going back to uncontrolled.)
+- **Not covered**: a controlled y (`yRange`); previews reported during the drag; wheel zoom and pinch (no drag of their own yet).
 
 ## Without plotly.js
 
@@ -866,6 +891,7 @@ A render error unmounts the whole React root, so one chart the SVG backend could
 [`test/no-plotly`]: ../test/no-plotly
 [`pan.ts`]: ../src/svg/pan.ts
 [`usePan.ts`]: ../src/svg/usePan.ts
+[`x-range.ts`]: ../src/core/x-range.ts
 [`useUnifiedHoverY.ts`]: ../src/react/useUnifiedHoverY.ts
 [`pattern.ts`]: ../src/svg/pattern.ts
 [`PatternFill.tsx`]: ../src/svg/PatternFill.tsx

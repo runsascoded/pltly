@@ -34,6 +34,7 @@ import { BACKGROUND, DEFAULT_LINE, luminance } from './color'
 import { recordFigure, SVG_PLOT_CLASS } from './figure'
 import { ErrorFrame, PlotErrorBoundary, type ErrorFallback } from './PlotErrorBoundary'
 import { errorReporter } from '../core/errors'
+import { withXRange, xRangeKey, type XRange, type XRangeInput } from '../core/x-range'
 import type { BarText } from './barText'
 import type { PatternScene } from './pattern'
 
@@ -115,12 +116,19 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   onRelayout?: (update: RelayoutUpdate) => void
   /** plotly's `config.doubleClick` (default `'reset+autosize'`); `false` keeps the ranges. See `DoubleClick`. */
   doubleClick?: DoubleClick
+  /** Controlled x range (`null`: autorange), over `layout.xaxis`'s `range` / `autorange`: a pan or zoom along x
+   *  previews the move, then asks for the new range (`onXRangeChange`), and the axis shows `xRange` again. `Date`s,
+   *  date strings or epoch ms on a date axis; numbers on others. See `<Plot xRange>`. */
+  xRange?: XRangeInput | null
+  /** A pan, box zoom or double-click (which asks for `null`, autorange) asks for an x range other than `xRange`:
+   *  `Date`s on a date axis, numbers on others. See `<Plot onXRangeChange>`. */
+  onXRangeChange?: (range: XRange | null) => void
   /** Touch drags pan / zoom (per `dragmode`), as the mouse's do, and so don't scroll the page. Default `false`: a
    *  swipe over the plot always scrolls the page (plotly's touch drags pan / zoom wherever `dragmode` allows). */
   touchDrag?: boolean
   /** The plot failed to draw (e.g. `strict`'s `UnsupportedFeatureError`). Whether or not this is passed, the error
    *  doesn't throw: a box the plot's size (`data-pltly-error`) says so (`errorFallback`) until `data`, `layout`,
-   *  `width`, `height`, `strict`, `measureText` or `legendItem` changes, when it draws again, and React logs it
+   *  `xRange`, `width`, `height`, `strict`, `measureText` or `legendItem` changes, when it draws again, and React logs it
    *  (`console.error`, or a React 19 root's `onCaughtError`). This is called with each failure, but not one like the
    *  last until the plot draws. `false`: the error throws, as any component's (to the app's error boundary, or React
    *  unmounts the page). */
@@ -176,7 +184,7 @@ export function SvgPlot(props: SvgPlotProps) {
     <PlotErrorBoundary
       onError={onError}
       reporter={errors}
-      resetKeys={[data, layout, width, height, strict, measureText, legendItem]}
+      resetKeys={[data, layout, xRangeKey(props.xRange), width, height, strict, measureText, legendItem]}
       fallback={error => (
         <ErrorFrame
           error={error}
@@ -233,6 +241,8 @@ function SvgPlotView({
   onRelayout,
   doubleClick,
   touchDrag,
+  xRange,
+  onXRangeChange,
 }: SvgPlotProps) {
   const fixedW = width ?? layout.width
   const fixedH = height ?? layout.height
@@ -277,7 +287,12 @@ function SvgPlotView({
 
   // `dragmode` `'pan'` / `'zoom'`: `view` is `layout` with the panned or zoomed ranges
   const sceneRef = useRef<Scene | null>(null)
-  const { layout: view, dragging, zoom } = usePan(ref, layout, sceneRef, onRelayout, doubleClick, touchDrag)
+  // a controlled x range (apps often pass a new array each render: the layout changes with the range)
+  const xKey = xRangeKey(xRange)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const ranged = useMemo(() => withXRange(layout, xRange), [layout, xKey])
+  const xControl = xRange === undefined ? undefined : { range: xRange, onChange: onXRangeChange }
+  const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, onRelayout, doubleClick, touchDrag, xControl)
 
   const scene = useMemo(() => {
     if (!w) return null

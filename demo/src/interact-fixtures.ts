@@ -1,6 +1,6 @@
 // Fixtures for the backend interaction-parity page (`svg-interact.tsx`) and spec
 // (`e2e/svg-interaction-parity.spec.ts`): `<Plot>` props rendered by both backends.
-import type { PlotProps } from 'pltly/react'
+import type { PlotProps, XRange, XRangeInput } from 'pltly/react'
 import type { LegendItemRenderer } from 'pltly/svg'
 import { chipItem } from './legend-chips'
 import { lineData, shadowData, recolorData, multiData, barData, baseLayout } from './fixtures'
@@ -26,6 +26,9 @@ export interface InteractFixture {
   inlineData?: true
   /** `onError` as `props` has it (pltly's default, or `false`), not the panel's logger. */
   ownOnError?: true
+  /** A controlled x range (`xRange` / `onXRangeChange`): the panel keeps it in its state, from `initial`, and sets it to
+   *  what `onXRangeChange` asks for, through `snap` (the app's own rule) if given. */
+  xRange?: { initial: XRangeInput | null, snap?: (range: XRange | null) => XRangeInput | null }
 }
 
 /** plotly's legend treats a second click within `doubleClickDelay` (default 300ms) as a double-click;
@@ -180,6 +183,45 @@ const FIXTURE_LIST: InteractFixture[] = [
     note: 'x has a range in the layout, y autoranges: zoom, then double-click twice',
     props: { data: lineData, layout: { ...baseLayout, xaxis: { range: [2, 8] } }, config: { doubleClick } },
   })),
+  {
+    id: 'x-range',
+    title: 'a controlled x range (`xRange`), snapped to whole numbers',
+    note: "pan x (`yaxis.fixedrange`): `onXRangeChange` gets the range the pan asks for, and the app snaps it to whole numbers, which the axis shows; a double-click asks for `null` (autorange)",
+    props: { data: lineData, layout: { ...baseLayout, dragmode: 'pan', yaxis: { fixedrange: true } } },
+    xRange: { initial: [2, 8], snap: r => r && [Math.round(r[0] as number), Math.round(r[1] as number)] },
+  },
+  {
+    id: 'x-range-kept',
+    title: 'a controlled x range the app keeps',
+    note: "the app keeps `[2, 8]` whatever `onXRangeChange` asks for (ctbk's clamp to its data): after a pan, the axis goes back to it. On plotly, without a new `uirevision`, the pan would stay",
+    props: { data: lineData, layout: { ...baseLayout, dragmode: 'pan', uirevision: 'static', yaxis: { fixedrange: true } } },
+    xRange: { initial: [2, 8], snap: () => [2, 8] },
+  },
+  {
+    id: 'x-range-y',
+    title: 'a controlled x range, y pans too and has a range in the layout',
+    note: "double-click without panning: x asks for `null`, and y goes back to the layout's range, as plotly's `'reset+autosize'` does with x counted as moved (it has no range of its own)",
+    props: { data: lineData, layout: { ...baseLayout, dragmode: 'pan', yaxis: { range: [0, 20] } } },
+    xRange: { initial: [2, 8] },
+  },
+  {
+    id: 'x-range-auto',
+    title: 'a controlled x range, autoranged (`null`)',
+    note: "hover the legend: the fade pins plotly's autoranged axes (a `Plotly.relayout` of pltly's), which isn't a pan, so `onXRangeChange` isn't called",
+    props: { data: lineData, layout: baseLayout },
+    xRange: { initial: null },
+  },
+  {
+    id: 'x-range-date',
+    title: 'a controlled x range on a date axis, box zoom',
+    note: '`xRange` as `Date`s; a box zoom along x asks for `Date`s, which the app passes back',
+    props: {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      data: lineData.map((t: any) => ({ ...t, x: t.x.map((v: number) => `2024-01-${String(v).padStart(2, '0')}`) })),
+      layout: { ...baseLayout, yaxis: { fixedrange: true } },
+    },
+    xRange: { initial: [new Date(2024, 0, 2), new Date(2024, 0, 9)] },
+  },
   {
     id: 'pan-date',
     title: "`dragmode: 'pan'` on a date axis, both axes",

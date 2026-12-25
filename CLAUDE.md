@@ -26,6 +26,7 @@ src/
 │   ├── defined.ts       # defined: an object without its `undefined` values, for `{ ...dflt, ...defined(own) }` (plotly reads `undefined` as unset)
 │   ├── errors.ts        # errorReporter: `onError` once per failure, until the plot draws (both backends)
 │   ├── notes.ts         # PlotNote (a shaded x-range or a point, with text): which notes cover an x, their dates, severity colors
+│   ├── x-range.ts       # A controlled x range (`xRange` / `onXRangeChange`, both backends): read from relayout updates, compared, set on a layout
 │   └── index.ts
 ├── react/             # React hooks and components
 │   ├── Plot.tsx         # Composed <Plot> with all features wired together; `backend` takes another renderer

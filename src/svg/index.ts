@@ -20,6 +20,7 @@ export { stackOpts, stackTraces, type GroupNorm, type StackGaps, type StackOpts,
 export { MARKER_SYMBOLS, symbolPath, type MarkerSymbol } from './symbols'
 export { dragAxes, dragMode, ms2DateTime, panRange, relayoutUpdate, zoomBox, zoomRange, zoomRanges, MINDRAG, MINZOOM, type DoubleClick, type ZoomBox } from './pan'
 export type { RelayoutUpdate, ZoomDrag } from './usePan'
+export type { XRange, XRangeInput } from '../core/x-range'
 export * from './legend'
 export * from './margins'
 export * from './axisLabels'

@@ -113,6 +113,21 @@ For stacked bar charts, fading non-solo traces still takes up stack space. Use `
 />
 ```
 
+### A controlled x range
+
+`xRange` makes the x axis a controlled component, on both backends. The axis shows `xRange` (`null`: autorange), over `layout.xaxis.range`. A pan or box zoom previews the move; when the drag ends, `onXRangeChange` gets the range it asks for (`Date`s on a date axis, numbers on others), and the axis shows whatever `xRange` the app passes back: that range, one it snapped or clamped, or the one it had. So putting a range back needs no `uirevision` bumps. A double-click asks for `null`. On a date axis, `xRange` also takes plotly's date strings or epoch ms, read as local time (as plotly reads them). `onRelayout` still gets plotly's update.
+
+```tsx
+const [range, setRange] = useState<XRange | null>([new Date(2024, 0, 1), new Date(2024, 6, 1)])
+
+<Plot
+  data={data}
+  layout={{ dragmode: 'pan', yaxis: { fixedrange: true } }}
+  xRange={range}
+  onXRangeChange={r => setRange(r && clampToData(r))}  // the app's own rule
+/>
+```
+
 ### Brush selection
 
 ```tsx
@@ -396,6 +411,7 @@ Framework-agnostic: aggregation algorithms, and the options and formatting behin
 | `labelOptions(mode, value, pctOf, unfit)` | A label toggle's buttons: all three, each the plot can't draw saying why |
 | `fmtNum(n)` / `fmtPct(f)` | Short labels: `17k`, `1.5M`; `40%`, `4.5%` |
 | `iconSvg(iconShapes(mode, show), color)` | `SeriesIcon` as markup, for pages without React |
+| `xRangeOf(update)` / `withXRange(layout, range)` | The x range a `plotly_relayout` update asks for (`Date`s on a date axis, `null` to autorange), and a layout showing one: what `xRange` / `onXRangeChange` use |
 
 ## Bundle Size
 

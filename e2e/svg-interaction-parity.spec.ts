@@ -497,6 +497,116 @@ test.describe('box zoom', () => {
   }
 })
 
+const xRanges = (page: Page, id: string, backend: Backend) =>
+  page.evaluate(k => window.xRangeLogs[k] ?? [], `${id}:${backend}`)
+/** `'Date <wall clock>'` (as `svg-interact.tsx` logs `Date`s) → wall-clock ms, as `InteractState` gives date ranges. */
+const dateMs = (v: number | string) => {
+  if (typeof v !== 'string' || !v.startsWith('Date ')) throw new Error(`not a logged Date: ${v}`)
+  return Date.parse(`${v.slice(5).replace(' ', 'T')}Z`)
+}
+
+test.describe('a controlled x range (`xRange` / `onXRangeChange`)', () => {
+  for (const backend of ['plotly', 'svg'] as const) {
+    test(`a pan asks for its range, and the axis shows what the app passes back; a double-click asks for autorange (${backend})`, async ({ page }) => {
+      const id = 'x-range'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      expect(before.state.x.range).toEqual([2, 8])
+      const [w] = await plotSize(page, id, backend)
+      await dragPlot(page, id, backend, [-100, 40])
+      await expect.poll(() => xRanges(page, id, backend).then(l => l.length)).toBe(1)
+      const [asked] = await xRanges(page, id, backend) as number[][]
+      const [e0, e1] = panned([2, 8], 100, w, 1)
+      expect([asked[0] - e0, asked[1] - e1].map(d => Math.abs(d) < 0.01)).toEqual([true, true])
+      // `onRelayout` still gets plotly's update
+      const [update] = await relayouts(page, id, backend) as Record<string, number>[]
+      expect([update['xaxis.range[0]'], update['xaxis.range[1]']]).toEqual(asked)
+      // the app snaps it to whole numbers
+      const after = await settle(page, id, backend, 'panned', MIN_MS)
+      expect(after.state.x.range).toEqual([Math.round(e0), Math.round(e1)])
+      expect(after.state.x.range).not.toEqual([2, 8])
+
+      const [x, y] = await plotCenter(page, id, backend)
+      await page.mouse.dblclick(x, y)
+      await expect.poll(() => xRanges(page, id, backend).then(l => l.length)).toBe(2)
+      expect((await xRanges(page, id, backend))[1]).toBe(null)
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(2)
+      expect((await relayouts(page, id, backend))[1]).toEqual({ 'xaxis.autorange': true })
+      const reset = await settle(page, id, backend, 'reset', MIN_MS)
+      expect(reset.state.x.range).toEqual([1, 10])
+
+      // autoranged already: plotly relayouts again, but x asks for nothing new
+      await page.mouse.dblclick(x, y)
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(3)
+      expect((await relayouts(page, id, backend))[2]).toEqual({ 'xaxis.autorange': true })
+      await settle(page, id, backend, 'reset again', MIN_MS)
+      expect(await xRanges(page, id, backend)).toHaveLength(2)
+    })
+
+    test(`an app that keeps its range: after each pan, the axis goes back to it (${backend})`, async ({ page }) => {
+      const id = 'x-range-kept'
+      await open(page, id, backend)
+      await settle(page, id, backend, 'initial', MIN_MS)
+      const [w] = await plotSize(page, id, backend)
+      const [e0, e1] = panned([2, 8], 100, w, 1)
+      for (const n of [1, 2]) {
+        await dragPlot(page, id, backend, [-100, 0])
+        await expect.poll(() => xRanges(page, id, backend).then(l => l.length)).toBe(n)
+        // each pan starts from [2, 8]
+        const asked = (await xRanges(page, id, backend))[n - 1] as number[]
+        expect([asked[0] - e0, asked[1] - e1].map(d => Math.abs(d) < 0.01)).toEqual([true, true])
+        const after = await settle(page, id, backend, `panned ${n}`, MIN_MS)
+        expect(after.state.x.range).toEqual([2, 8])
+      }
+    })
+
+    test(`a double-click resets the other axes as plotly does, with x counted as moved (${backend})`, async ({ page }) => {
+      const id = 'x-range-y'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      expect([before.state.x.range, before.state.y.range]).toEqual([[2, 8], [0, 20]])
+      const [x, y] = await plotCenter(page, id, backend)
+      await page.mouse.dblclick(x, y)
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length)).toBe(1)
+      expect((await relayouts(page, id, backend))[0]).toEqual({ 'xaxis.autorange': true, 'yaxis.range': [0, 20] })
+      expect(await xRanges(page, id, backend)).toEqual([null])
+      const reset = await settle(page, id, backend, 'reset', MIN_MS)
+      expect([reset.state.x.range, reset.state.y.range]).toEqual([[1, 10], [0, 20]])
+    })
+
+    test(`the fade's range pins aren't a pan: hovering the legend asks for nothing (${backend})`, async ({ page }) => {
+      const id = 'x-range-auto'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      const items = page.locator(`[data-plot="${id}"] ${itemSelector(backend)}`)
+      await items.nth(1).hover({ force: true })
+      const hovered = await settle(page, id, backend, 'hovered', MIN_MS)
+      expect(hovered.state.traces.map(t => t.opacity < 1)).toEqual([true, false, true])
+      await page.mouse.move(0, 0)
+      const out = await settle(page, id, backend, 'out', OUT_MIN_MS)
+      expect(await xRanges(page, id, backend)).toEqual([])
+      expect([hovered.state.x.range, out.state.x.range]).toEqual([before.state.x.range, before.state.x.range])
+    })
+
+    test(`on a date axis, \`Date\`s in and out; a box zoom along x asks for its range (${backend})`, async ({ page }) => {
+      const id = 'x-range-date'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      expect(before.state.x.range).toEqual([Date.UTC(2024, 0, 2), Date.UTC(2024, 0, 9)])
+      const f = await zoomDrag(page, await plotBox(page, id, backend), [-140, 6])
+      await expect.poll(() => xRanges(page, id, backend).then(l => l.length)).toBe(1)
+      const [asked] = await xRanges(page, id, backend) as string[][]
+      const ex = part(before.state.x.range, f.x)
+      expect([dateMs(asked[0]) - ex[0], dateMs(asked[1]) - ex[1]].map(d => Math.abs(d) < 1)).toEqual([true, true])
+      const [update] = await relayouts(page, id, backend) as Record<string, string>[]
+      expect(Object.keys(update)).toEqual(['xaxis.range[0]', 'xaxis.range[1]'])
+      expect([update['xaxis.range[0]'], update['xaxis.range[1]']].map(v => DATE_STR.test(v))).toEqual([true, true])
+      const after = await settle(page, id, backend, 'zoomed', MIN_MS)
+      expect([after.state.x.range[0] - dateMs(asked[0]), after.state.x.range[1] - dateMs(asked[1])].map(d => Math.abs(d) < 1)).toEqual([true, true])
+    })
+  }
+})
+
 test.describe('stacked panels (`yaxis2` without `overlaying`)', () => {
   for (const backend of ['plotly', 'svg'] as const) {
     test(`a box in a panel zooms x and that panel's y; a pan moves them by its height; a double-click resets them (${backend})`, async ({ page }) => {

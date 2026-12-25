@@ -7,6 +7,7 @@
 export { SvgBackend, checkSvgProps, SVG_UNSUPPORTED_PROPS } from './SvgBackend'
 export type { SvgBackendProps, SvgCheckedProps, SvgConfig } from './SvgBackend'
 export type { CustomHoverHandlers, PlotBaseProps } from './plot-props'
+export type { XRange, XRangeInput } from '../core/x-range'
 export type { PlotTheme } from '../core/theme'
 export * from './useAggregation'
 export * from './useMultiSeriesAggregation'

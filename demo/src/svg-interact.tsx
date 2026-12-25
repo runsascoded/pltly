@@ -6,7 +6,7 @@
 // `window.annotationLogs` (annotation events, as `'<event> <index>'`).
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Plot, PlotlyProvider, useTraceHighlight } from 'pltly/react'
+import { Plot, PlotlyProvider, useTraceHighlight, type XRange } from 'pltly/react'
 import { FIXTURES, type InteractFixture } from './interact-fixtures'
 import { normColor } from './svg-compare'
 
@@ -25,6 +25,8 @@ declare global {
     relayoutLogs: Record<string, Record<string, unknown>[]>
     /** `onError` calls per `<id>:<backend>`, as `'<name>: <message>'`. */
     errorLogs: Record<string, string[]>
+    /** `onXRangeChange` calls per `<id>:<backend>`: numbers, `Date`s as `'Date <local wall clock>'`, or `null`. */
+    xRangeLogs: Record<string, ((number | string)[] | null)[]>
     interactState: (id: string, backend: Backend) => InteractState
     /** JSON of a fixture's `data` prop, including `_`-prefixed keys (to catch in-place mutation). */
     interactDataJson: (id: string) => string
@@ -37,6 +39,13 @@ window.interactLogs = {}
 window.annotationLogs = {}
 window.relayoutLogs = {}
 window.errorLogs = {}
+window.xRangeLogs = {}
+
+/** A `Date`'s local wall clock, as plotly's date strings write it (with ms). */
+const wallClock = (d: Date) => {
+  const p = (n: number, w = 2) => String(n).padStart(w, '0')
+  return `${p(d.getFullYear(), 4)}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`
+}
 window.exportPlot = async (id, opts, layout) => {
   const figure = figureOf(document.querySelector(`[data-plot="${id}"][data-backend="svg"]`))
   if (!figure) throw new Error(`no SVG plot ${id}`)
@@ -196,10 +205,18 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     return { onClickAnnotation: log('click'), onHoverAnnotation: log('hover'), onUnhoverAnnotation: log('unhover') }
   }, [fx, key])
   const [relayoutLog, setRelayoutLog] = useState<string[]>([])
-  const onRelayout = useMemo(() => fx.props.layout?.dragmode !== 'pan' && !/^(zoom|dblclick)/.test(fx.id) ? undefined : (update: object) => {
+  const onRelayout = useMemo(() => fx.props.layout?.dragmode !== 'pan' && !/^(zoom|dblclick)/.test(fx.id) && !fx.xRange ? undefined : (update: object) => {
     ;(window.relayoutLogs[key] ??= []).push(update as Record<string, unknown>)
     setRelayoutLog(l => [...l, JSON.stringify(update)])
   }, [fx, key])
+  const [xRange, setXRange] = useState(fx.xRange?.initial)
+  const [xRangeLog, setXRangeLog] = useState<string[]>([])
+  const onXRangeChange = useMemo(() => fx.xRange && ((range: XRange | null) => {
+    const entry = range && range.map(v => v instanceof Date ? `Date ${wallClock(v)}` : v)
+    ;(window.xRangeLogs[key] ??= []).push(entry)
+    setXRangeLog(l => [...l, JSON.stringify(entry)])
+    setXRange(fx.xRange!.snap ? fx.xRange!.snap(range) : range)
+  }), [fx, key])
   const [errorLog, setErrorLog] = useState<string[]>([])
   const onError = useCallback((e: Error) => {
     const entry = `${e.name}: ${e.message}`
@@ -213,7 +230,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
         <AppBoundary>
-          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} />
+          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...fx.xRange && { xRange, onXRangeChange }} />
         </AppBoundary>
       </div>
       {fx.customLegend && (
@@ -223,6 +240,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       )}
       {fx.next && <button className="next" onClick={() => setN(n => n + 1)}>next ({n})</button>}
       {onRelayout && <div className="log">onRelayout: {relayoutLog.join(' → ')}</div>}
+      {onXRangeChange && <div className="log">onXRangeChange: {xRangeLog.join(' → ')} (xRange: {JSON.stringify(xRange)})</div>}
       {annotationHandlers && <div className="log">annotations: {annotationLog.join(' → ')}</div>}
       {errorLog.length > 0 && <div className="log">onError: {errorLog.join(' → ')}</div>}
       <div className="log">onActiveTraceChange: {log.map(v => v ?? 'null').join(' → ')}</div>
