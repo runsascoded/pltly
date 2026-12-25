@@ -34,3 +34,16 @@ Either way, a trace should be able to feed the title without also getting a row,
 - A unit test in `hover.test.ts`.
 
 When it's on a dist branch, message the crashes session with the dist SHA; it will adopt it in `www/src/njsp/FatalitiesPerYearPlot.tsx`.
+
+## Outcome
+
+Built as option 2: **`hoverplacement: 'title'`** on a trace (SVG backend; pltly's, plotly ignores it). In a unified box the trace gets no row, and its hover text (the evaluated `hovertemplate`, without `<extra>`) follows the title (the x label, or `unifiedhovertitle`'s text) after a `' · '`. Several such traces join in trace order. The box is placed by all the hovered points, as before.
+
+Option 2 over option 1 because:
+- the figure stays plain data (`figureOf`, `toImage`, `pltly/svg/static`);
+- the trace's template formats the number as rows do (`%{y:,.0f}`, the per-capita `.2f`);
+- plotly ignores the attribute, so the plotly backend still shows the total, as a row, instead of losing it.
+
+For crashes' Total trace: add `hoverplacement: 'title'` and make its template `'%{y:<yFmt>} total<extra></extra>'`. Its marker stays `size: 0` (the SVG backend draws nothing for it; plotly 2.35.3 draws a small dot at each total).
+
+Tests: `hover.test.ts` (the title with and without `unifiedhovertitle`, the row without the attribute, `'x'` mode's labels); demo fixture `hover-title-total` in `svg-interact.html`, both backends side by side. Details: [svg-backend.md](../svg-backend.md), "crashes features, part 9".

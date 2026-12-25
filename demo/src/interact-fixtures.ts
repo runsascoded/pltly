@@ -292,6 +292,7 @@ const FIXTURE_LIST: InteractFixture[] = [
     props: { data: Array.from({ length: 26 }, (_, i) => ({ type: 'scatter', mode: 'lines', name: `${2001 + i}`, x: [1, 2, 3], y: [i, i + 3, i + 1] })), layout: { ...baseLayout, legend: {} } },
   },
   crowdedBars(),
+  hoverTitleTotal(),
   {
     id: 'tall-legend-end',
     title: "A legend taller than the plot, `scrollstart: 'end'` (SVG only)",
@@ -422,6 +423,33 @@ function crowdedBars(): InteractFixture {
         bartextpad: 'scaled',
         annotationoverlap: 'hide',
         annotations: years.map((x, i) => ({ x, y: totals[i], text: `${totals[i]}`, showarrow: false, yanchor: 'bottom', font: { size: 10 }, priority: priority[i] })),
+      },
+    },
+  }
+}
+
+/** crashes' Car Crash Deaths' unified box: the year's total (an invisible scatter) on the title line. */
+function hoverTitleTotal(): InteractFixture {
+  const years = [2016, 2017, 2018, 2019, 2020, 2021]
+  const kinds: [string, number[]][] = [['Drivers', [10, 9, 12, 8, 11, 13]], ['Passengers', [3, 2, 4, 3, 1, 2]], ['Pedestrians', [14, 15, 11, 16, 12, 14]]]
+  const totals = years.map((_, i) => kinds.reduce((s, [, ys]) => s + ys[i], 0))
+  // `hoverplacement` is pltly's: not in plotly's types
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const total: any = { type: 'scatter', mode: 'markers', name: 'Total', showlegend: false, x: years, y: totals, marker: { size: 0 }, hovertemplate: '%{y:,.0f} total<extra></extra>', hoverplacement: 'title' }
+  return {
+    id: 'hover-title-total',
+    title: "A total on the unified hover box's title line: `hoverplacement: 'title'`",
+    note: "hover a year: the SVG backend's title reads \"'17 · 26 total\", with no Total row; plotly ignores `hoverplacement` and lists Total as a row, as before",
+    props: {
+      data: [
+        ...kinds.map(([name, y]) => ({ type: 'bar' as const, name, x: years, y, hovertemplate: `%{y}<extra>${name}</extra>` })),
+        total,
+      ],
+      layout: {
+        ...baseLayout,
+        barmode: 'stack',
+        hovermode: 'x unified',
+        xaxis: { tickmode: 'array', tickvals: years, ticktext: years.map(y => `'${String(y).slice(2)}`) },
       },
     },
   }

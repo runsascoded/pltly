@@ -195,6 +195,34 @@ describe('hover labels', () => {
     expect(titles({ unifiedhovertitle: { text: '%{x}' } }, months)).toEqual(['2024-02-01'])
   })
 
+  it("`hoverplacement: 'title'` (pltly's): a trace's hover text joins the box's title line, and gets no row", () => {
+    // crashes' deaths by victim type, stacked, with the year's total in an invisible scatter
+    const total = (placement?: 'title'): Trace => ({
+      type: 'scatter', mode: 'markers', name: 'Total', showlegend: false, x: [2016, 2017], y: [24, 26], marker: { size: 0 },
+      hovertemplate: '%{y:,.0f} total<extra></extra>', ...placement && { hoverplacement: placement },
+    })
+    const types: Trace[] = [
+      { type: 'bar', name: 'Drivers', x: [2016, 2017], y: [10, 9] },
+      { type: 'bar', name: 'Pedestrians', x: [2016, 2017], y: [14, 17] },
+    ]
+    const ticks: Layout['xaxis'] = { tickmode: 'array', tickvals: [2016, 2017], ticktext: ["'16", "'17"] }
+    const box = (data: Trace[], xaxis: Layout['xaxis'] = ticks) => {
+      const m = model(data, { hovermode: 'x unified', barmode: 'stack', xaxis })
+      const u = hoverLabels(hoverPoints(m, { x: 350, y: 200 })!, m, measure).unified
+      return { title: u?.title?.lines, rows: u?.items.map(i => [i.trace, i.text.lines]) }
+    }
+    // stacked bars: the legend's order is reversed, top segment first
+    const rows = [[1, ['Pedestrians : 17']], [0, ['Drivers : 9']]]
+    expect(box([...types, total('title')])).toEqual({ title: ["'17 · 26 total"], rows })
+    // after a `unifiedhovertitle` template's text
+    expect(box([...types, total('title')], { ...ticks, unifiedhovertitle: { text: '%{x}' } })).toEqual({ title: ['2017 · 26 total'], rows })
+    // without it, the trace has a row, as in plotly
+    expect(box([...types, total()])).toEqual({ title: ["'17"], rows: [[2, ['26 total']], ...rows] })
+    // outside unified boxes, a label as any trace's
+    const m = model([...types, total('title')], { hovermode: 'x', barmode: 'stack', xaxis: ticks })
+    expect(hoverLabels(hoverPoints(m, { x: 350, y: 200 })!, m, measure).labels.map(l => l.trace).sort()).toEqual([0, 1, 2])
+  })
+
   it("`fittedXTicks`' nudged ticks keep hover labels the full value, where exact ones would be the tick's text", () => {
     const months = Array.from({ length: 24 }, (_, i) => `${2024 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}-01`)
     const data: Trace[] = [{ type: 'bar', name: 'A', x: months, y: months.map((_, i) => 1 + i % 5) }]

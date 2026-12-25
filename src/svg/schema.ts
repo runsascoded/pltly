@@ -61,6 +61,11 @@ interface TraceBase {
   /** `%{x}`, `%{y:,.0f}`, `%{x|%b %Y}`, `%{customdata[0]}`, `%{fullData.name}`, `<br>`, `<b>`, `<extra>…</extra>`. */
   hovertemplate?: string
   hovertext?: Datum | Datum[]
+  /** pltly's (plotly ignores it, and gives the trace a row): `'title'` puts the trace's hover text on a unified
+   *  hover box's title line, after the x label (or `unifiedhovertitle`'s text) and a `' · '`, with no row of its
+   *  own: a total, a ratio, a projection (`'%{y:,.0f} total<extra></extra>'` on an invisible scatter). Default
+   *  `'row'`. Outside unified boxes, the trace's label is as any other's. */
+  hoverplacement?: 'row' | 'title'
   customdata?: unknown[]
   /** Draw order: higher on top, across trace types (within one: bars, then scatters). */
   zorder?: number
@@ -617,6 +622,7 @@ const TRACE_COMMON: SpecNode = {
   hoverinfo: isHoverinfo,
   hovertemplate: isHovertemplate,
   hovertext: isHoverText,
+  hoverplacement: ['row', 'title'],
   hoverlabel: HOVERLABEL_SPEC,
   xhoverformat: isString,
   yhoverformat: isString,

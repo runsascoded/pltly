@@ -458,7 +458,7 @@ Sizes:
 - **No 50ms hover throttle** (plotly's `HOVERMINTIME`): the SVG backend recomputes per move (µs even at 100k points). Expected to improve.
 - **`onHover` on touch**: a synthetic tap emits none on either backend (plotly's click path). Real devices also send compat mouse events, which emit on both.
 - **Event `fullData`** is a minimal `{ index, name, type }` (enough for `%{fullData.name}`); plotly's full trace isn't reproduced. `xaxis`/`yaxis`/`bbox` aren't provided.
-- **Not modeled**: per-point arrays for `hoverinfo` / `hovertemplate` / `hoverlabel.*`, `hoverlabel.showarrow: false`, `unifiedhovertitle`, `hoversubplots`, `hoveron: 'fills'`, period alignment, error bars, bubble marker sizes (`mrc` per point), `legendgrouptitle` rows, pseudo-HTML in hover text other than `<br>` and `<b>` (schema-rejected in templates/text; names pass through unrendered), multi-subplot hover. Named CSS colors in label color math (contrast/combine) are treated as black; hex/rgb/hsl are exact.
+- **Not modeled**: per-point arrays for `hoverinfo` / `hovertemplate` / `hoverlabel.*`, `hoverlabel.showarrow: false`, `hoveron: 'fills'`, period alignment, error bars, bubble marker sizes (`mrc` per point), `legendgrouptitle` rows, pseudo-HTML in hover text other than `<br>` and `<b>` (schema-rejected in templates/text; names pass through unrendered), multi-subplot hover. Named CSS colors in label color math (contrast/combine) are treated as black; hex/rgb/hsl are exact.
 - **`customHover`** works on `<Plot backend="svg">` since 2026-12-19 (it threw when this slice landed). As on the plotly backend, it forces `hovermode: 'x'`, suppresses the native labels, and wires the hook's hover / unhover / click handlers plus outside-touch dismissal. SVG event points carry `xpx` / `ypx`, the point's pixel position relative to the plot (unclamped), which `useCustomHover` uses for `position`: plotly's events carry live axis objects instead. `onClick` (plotly's `plotly_click`) is new on `<SvgPlot>`. [`custom-hover.spec.ts`] compares the hook's state across backends, wired via the prop and by hand via `onHover` / `onUnhover` (crashes' `YtdDeathsPlot`). Review page: `demo/custom-hover.html`.
 - `CLAUDE.md`'s project-structure list doesn't mention `hover.ts` / `hoverLabels.ts` / `HoverLayer.tsx` / `interaction/hoverDismiss.ts` yet.
 
@@ -692,6 +692,14 @@ From the user's review of crashes' charts on a phone ([`crowded-labels-and-legen
 - **Tests**: unit tests for each (`interest.test.ts`, `annotationoverlap` in `scene.test.ts`, `barText.test.ts`, `legend.test.ts`, glyph bounds against fontTools in `fontMeasure.test.ts`); e2e for the legend's start and shrinking (`legend-scroll.spec.ts`). `svg-interact.html` has `crowded-bars` (Car Crash Deaths at 360px: totals that give way, filled inside labels) and the two legend fixtures, beside plotly drawing the same props without them.
 - **Not covered**: the same hiding for bar labels with `textposition: 'outside'` (crashes' HomicidesComparisonPlot; its labels can be annotations meanwhile), and hiding annotations that overlap bar labels or other text.
 
+## crashes features, part 9: a total on the hover box's title line
+
+From crashes ([`unified-hover-title-from-points.md`]): Car Crash Deaths' unified box listed the year's total as a row, from an invisible "Total" scatter. The user wanted it on the title line (`'17 · 26 total`).
+
+- **`hoverplacement: 'title'`** on a trace (pltly's; default `'row'`): in a unified box the trace gets no row, and its hover text (the evaluated `hovertemplate`, without `<extra>`) follows the title, after the x label or `unifiedhovertitle`'s text and a `' · '`. Several such traces join in trace order. The box still sits by all the hovered points, as it did with the row. Outside unified boxes the trace's label is like any other's.
+- **Why a trace attribute, not a title function** (the spec's other option): the figure stays plain data (`figureOf`, `toImage`, `pltly/svg/static`), the template formats the number as rows do (`%{y:,.0f}`, per-capita `.2f`), and plotly ignores the attribute, so the plotly backend shows the total in a row as before instead of losing it.
+- **Tests**: `hover.test.ts`: the title line with and without `unifiedhovertitle`, the row without the attribute, and `'x'` mode's labels.
+
 ## `uniformtext`, rotated annotations
 
 What `seriesTraces` ([plot-kit.md](plot-kit.md)) emits beyond the above. ctbk's `SmgByHour` uses `uniformtext` too.
@@ -885,6 +893,7 @@ A render error unmounts the whole React root, so one chart the SVG backend could
 [`interest.ts`]: ../src/core/interest.ts
 [`svg-touch-scroll.spec.ts`]: ../e2e/svg-touch-scroll.spec.ts
 [`crowded-labels-and-legends.md`]: done/crowded-labels-and-legends.md
+[`unified-hover-title-from-points.md`]: done/unified-hover-title-from-points.md
 [`symbols.ts`]: ../src/svg/symbols.ts
 [`legend-drag-click.spec.ts`]: ../e2e/legend-drag-click.spec.ts
 [`plot-props.ts`]: ../src/react/plot-props.ts

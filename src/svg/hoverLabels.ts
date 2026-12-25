@@ -238,8 +238,12 @@ function layoutUnified(result: HoverResult, model: HoverModel, measure: MeasureT
   const font: HoverFont = { family: hl.font.family!, size: hl.font.size!, color: hl.font.color! }
   const bw = UNIFIED_BORDER
 
+  // `hoverplacement: 'title'` traces' text goes on the title line, not in rows (pltly's); the box still sits by
+  // all the points, as plotly places it with them in rows
+  const onTitle = (pt: HoverPoint) => pt.trace.input.hoverplacement === 'title'
+
   // entries: "name : text", sorted by trace index, then the legend's order
-  const entries = grouped.map(pt => {
+  const entries = grouped.filter(pt => !onTitle(pt)).map(pt => {
     const { text, name } = labelTexts(pt, true, mode, t0, false)
     return { pt, text: name !== '' ? name + ' : ' + text : text, legendgroup: pt.trace.legend.legendgroup, legendrank: pt.trace.legend.legendrank }
   }).sort((a, b) => a.pt.trace.index - b.pt.trace.index)
@@ -251,7 +255,9 @@ function layoutUnified(result: HoverResult, model: HoverModel, measure: MeasureT
   const c0 = result.points[0]
   const template = (axLetter === 'x' ? xa : yAxisOf(model, c0.trace)).unifiedHoverTitle
   const lineHeight = font.size * LINE_SPACING
-  const titleText = template ? templateString(template, axLetter === 'x' ? { x: c0.xVal } : { y: c0.yVal }, {}) : t0 ?? ''
+  const label = template ? templateString(template, axLetter === 'x' ? { x: c0.xVal } : { y: c0.yVal }, {}) : t0 ?? ''
+  const extras = grouped.filter(onTitle).sort((a, b) => a.trace.index - b.trace.index).map(pt => labelTexts(pt, true, mode, t0, false).text)
+  const titleText = [label, ...extras].filter(t => t !== '').join(' · ')
   const titleLines = titleText ? splitLines(titleText) : []
   const titleWidth = titleText ? textBox(titleText, font, measure).width : 0
   const titleHeight = lineHeight * titleLines.length
