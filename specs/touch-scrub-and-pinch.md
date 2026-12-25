@@ -47,3 +47,23 @@ Playwright with `devices['Pixel 7']`, on a scrub fixture:
 1. Bump pltly and move to the controlled `xRange`. That drops the relayout echo guard (`useLatestMode.ts`) and clamps the future.
 2. Switch the chart to the SVG backend: `svg-backend.md`'s migration #7, which also retires the plotly fork's `factory` entry.
 3. `config.touch: 'scrub'` on coarse pointers. A header readout above the chart shows the latest values and follows the scrub, in place of the floating tooltip on phones.
+
+## pltly's review (2026-12-25)
+
+Taken on, with these changes:
+
+- **awair status:** step 1 of awair's adoption is done. awair is on dist `37108ca` with the controlled `xRange` (`c24492f`), and its e2e confirmed the stale-pan bug.
+- **Scope adds wheel zoom.** awair's desktop zoom is ctrl+wheel through plotly's `config.scrollZoom`, which the SVG backend rejects, so step 2 needs it.
+  - The SVG backend takes `scrollZoom: true`, with plotly's math (`dragbox#zoomWheel`): a factor of `exp(clamp(deltaY, ±20) / 200)` about the pointer, on the hovered panel's axes without `fixedrange`, whatever the `dragmode`.
+  - It previews each step, then emits one `onRelayout` / `onXRangeChange` 50 ms after the last wheel event, as plotly's `REDRAWDELAY`.
+  - Gating it behind a modifier stays the app's job (awair's wheel interceptor).
+- **The mobile fix steps aside.** On touch-primary devices, `<SvgBackend>` merges `autoMobileLayout`: `dragmode: false` and `fixedrange` on both axes. That already makes `config.touchDrag` do nothing on phones unless `disableMobileFix`, and would block pinch. With `touch: 'drag'` or `'scrub'`, `<SvgBackend>` leaves the fix's layout out: the app has opted into touch gestures, and the fix exists only to keep touch scrolling.
+- **Pinch details:**
+  - It moves x only.
+  - It reads the fingers' horizontal spacing; when that's under 24 px (fingers stacked vertically), it pans only.
+  - It ends when either finger lifts. A finger left down doesn't then scrub.
+  - Scrub mode doesn't move ranges with one finger, whatever `dragmode` says; `dragmode` still governs the mouse.
+- **Double tap:** two taps on the plot within 300 ms, each within the tap threshold of the other, run the double-click reset. With `touch-action: pan-y` the browser's double-tap zoom is off over the plot, but browsers differ on whether a touch double tap fires `dblclick`, so pltly detects it itself, and ignores a `dblclick` that follows its own.
+- **Tests:**
+  - Playwright has no multi-touch API, so the two-finger tests send Chrome DevTools Protocol `Input.dispatchTouchEvent` events with two touch points, which are Chromium-only.
+  - Emulation doesn't apply `touch-action` exactly as a phone does, so a check on a real phone remains.
