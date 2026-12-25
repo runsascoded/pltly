@@ -146,6 +146,24 @@ test.describe("`touch: 'scrub'` (awair)", () => {
     expect({ ...rest, xRanges: xRanges.length, relayouts: relayouts.length }).toEqual({ ...NOTHING, xRanges: 1, relayouts: 1 })
   })
 
+  test('a tap hovers there (no `onHover`), and stays through the mouse events Linux Chrome sends after it (awair)', async ({ page }) => {
+    await open(page, id)
+    const { at } = await area(page)
+    const f = await fingers(page)
+    const p = at(0.5)
+    await f.down([p])
+    await f.up()
+    // Linux Chrome follows a tap with compatibility mouse events: `mousemove`, `mousedown`, `mouseup` and `click` at
+    // the tap, then `mouseleave` up the tree, as if the mouse had left the page (macOS Chrome sends no `mouseleave`)
+    await page.evaluate(([sel, x, y]) => {
+      const el = document.querySelector(sel)!
+      for (const type of ['mousemove', 'mousedown', 'mouseup', 'click']) el.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }))
+      for (let n: Element | null = el; n; n = n.parentElement) n.dispatchEvent(new MouseEvent('mouseleave', { clientX: x, clientY: y }))
+    }, [bg(id), p.x, p.y] as const)
+    await page.waitForTimeout(300)
+    expect(await seen(page)).toEqual({ ...NOTHING, hoverTitle: '5' })
+  })
+
   test('a double tap autoranges x (once: no second reset from the browser\'s `dblclick`); taps 500ms apart don\'t', async ({ page }) => {
     await open(page, id)
     const { at } = await area(page)

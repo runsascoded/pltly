@@ -92,12 +92,21 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       const { x, y } = local(p)
       return subplotAt(sceneRef.current, x, y) !== null
     }
+    // A mouse hovers as it moves (mouse events, as plotly: whole px), and leaving the plot ends it. A touch tap hovers
+    // on its own (`onTouchEnd`), and the mouse events browsers send after one (Linux Chrome: `mousemove` there, then
+    // `mouseleave` up the tree) would hover again, emitting `onHover`, then clear it: they come with no pointer events
+    // of their own, so mouse events count only after a pointer event that isn't a touch's
+    let touchLast = false
+    const onPointer = (e: PointerEvent) => { touchLast = e.pointerType === 'touch' }
     const onMove = (e: MouseEvent) => {
+      if (touchLast) return
       const p = { x: e.clientX, y: e.clientY }
       if (onPlotArea(e.target as Element, p)) setPointer({ ...local(p), silent: false, event: e })
       else setPointer(null)
     }
-    const onLeave = () => setPointer(null)
+    const onLeave = () => {
+      if (!touchLast) setPointer(null)
+    }
     // touch: a tap on the plot area hovers at its start point (plotly: dragElement → clickFn → Fx.click); never after
     // two fingers, wherever one lifts
     const touches = touchSequence()
@@ -165,6 +174,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     }
     svg.addEventListener('mousedown', onMouseDown)
     svg.addEventListener('click', onPlotClick)
+    svg.addEventListener('pointerdown', onPointer, { capture: true })
+    svg.addEventListener('pointermove', onPointer, { capture: true })
     svg.addEventListener('mousemove', onMove)
     svg.addEventListener('mouseleave', onLeave)
     svg.addEventListener('touchstart', onTouchStart, { passive: true })
@@ -177,6 +188,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     return () => {
       svg.removeEventListener('mousedown', onMouseDown)
       svg.removeEventListener('click', onPlotClick)
+      svg.removeEventListener('pointerdown', onPointer, { capture: true })
+      svg.removeEventListener('pointermove', onPointer, { capture: true })
       svg.removeEventListener('mousemove', onMove)
       svg.removeEventListener('mouseleave', onLeave)
       svg.removeEventListener('touchstart', onTouchStart)
