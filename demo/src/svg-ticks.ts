@@ -30,7 +30,8 @@ window.plotlyTicks = async (data, layout, axis) => {
   const ax = gd._fullLayout[axis]
   const out: PlotlyTicks = {
     values: ax._vals.map((t: { x: number }) => t.x),
-    labels: ax._vals.map((t: { text: string }) => t.text),
+    // (as drawn: stock 2.x's `'power'` label for 10⁰ is the number 1)
+    labels: ax._vals.map((t: { text: string | number }) => String(t.text)),
     styles: ax._vals.map((t: { fontSize: number, dx: number, dy: number }) => ({ size: t.fontSize, dx: t.dx, dy: t.dy })),
     range: [ax._rl[0], ax._rl[1]],
     length: ax._length,

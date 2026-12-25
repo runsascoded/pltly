@@ -580,8 +580,8 @@ const isAngle = (v: unknown) => isNumber(v)
 const isAngleInput = (v: unknown) => isAngle(v) || (isString(v) && (v as string).trim() !== '' && isFinite(+(v as string)))
 const HOVERINFO_FLAGS = ['x', 'y', 'z', 'text', 'name']
 const isHoverinfo = (v: unknown) => isString(v) && (['all', 'none', 'skip'].includes(v as string) || (v as string).split('+').every(f => HOVERINFO_FLAGS.includes(f)))
-/** Pseudo-HTML that renders: line breaks, bold, `<span style>` with the CSS `lineRuns` reads, and in
- *  hovertemplates `<extra>` (the secondary label). */
+/** Pseudo-HTML that renders: line breaks, bold, superscripts and subscripts, `<span style>` with the CSS
+ *  `lineRuns` reads, and in hovertemplates `<extra>` (the secondary label). */
 const HOVER_TAGS = /<(\/?)([a-z]+)[^>]*>/gi
 const SPAN_CSS: Record<string, (v: string) => boolean> = {
   'font-size': v => /^\d+(\.\d+)?px$/.test(v),
@@ -598,9 +598,9 @@ const isSpanOpen = (tag: string) => {
   if (tag.replace(/style\s*=\s*("[^"]*"|'[^']*')/i, '').replace(/^<span|>$/gi, '').trim()) return false
   return Object.entries(spanStyle(tag)).every(([k, v]) => SPAN_CSS[k]?.(v))
 }
-const isHovertemplate = (v: unknown) => isString(v) && [...(v as string).matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b|extra)$/i))
+const isHovertemplate = (v: unknown) => isString(v) && [...(v as string).matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b|sup|sub|extra)$/i))
 const isHoverText = (v: unknown) => (isScalar(v) && (typeof v !== 'string' || isPlainHoverText(v))) || (Array.isArray(v) && v.every(x => isScalar(x) && (typeof x !== 'string' || isPlainHoverText(x))))
-const isPlainHoverText = (v: string) => [...v.matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b)$/i))
+const isPlainHoverText = (v: string) => [...v.matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b|sup|sub)$/i))
 const oneOrEach = (check: (v: unknown) => boolean) => (v: unknown) => Array.isArray(v) ? v.every(check) : check(v)
 const isFraction = (v: unknown) => isNumber(v) && (v as number) >= 0 && (v as number) <= 1
 /** plotly's flaglist: any of the flags, each once, or `'none'`. */
@@ -726,7 +726,7 @@ const AXIS_SPEC: SpecNode = {
   tickformat: isString,
   tickvals: isDataArray,
   ticktext: (v: unknown) => Array.isArray(v) && v.every(isString),
-  exponentformat: ['B', 'SI', 'e', 'E', 'none'],
+  exponentformat: ['B', 'SI', 'e', 'E', 'power', 'none'],
   separatethousands: [true, false],
   minexponent: isNonNegNumber,
   tickprefix: isString,

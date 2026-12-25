@@ -100,7 +100,7 @@ src/
 │   ├── LegendLayer.tsx  # Renders the legend (and custom items, `legendItem`); scrolls it when taller than `maxheight`
 │   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes (and reserved margins) → plot area
 │   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge
-│   ├── text.ts          # `<br>` / `<b>` / `<span style>` line runs, text boxes, `%{…}` templates
+│   ├── text.ts          # `<br>` / `<b>` / `<sup>` / `<sub>` / `<span style>` line runs, text boxes, `%{…}` templates
 │   ├── TextLines.tsx    # Renders `text.ts` lines (bold and styled runs) inside a `<text>`
 │   ├── measure.ts       # Canvas text measurement (injected into layoutScene)
 │   ├── fontMeasure.ts   # fontMeasureText: the same from TTF / OTF files, outside a browser

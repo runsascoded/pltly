@@ -1,11 +1,23 @@
+import { Fragment } from 'react'
 import type { HoverText } from './hoverLabels'
-import { LINE_SPACING, convertEntities, lineRuns } from './text'
+import { LINE_SPACING, RESET_DY, SHIFT_DY, SHIFT_SIZE, convertEntities, lineRuns } from './text'
 
 function Runs({ line }: { line: string }) {
   if (!line.includes('<')) return <>{convertEntities(line)}</>
-  return <>{lineRuns(line).map(({ text, bold, size, color, family }, i) => bold || size || color || family
-    ? <tspan key={i} fontWeight={bold ? 'bold' : undefined} fontSize={size} fill={color} fontFamily={family}>{text}</tspan>
-    : text)}</>
+  return <>{lineRuns(line).map(({ text, bold, size, color, family, shift }, i) => {
+    if (shift) {
+      // (then a zero-width space, at the size around it, back on the baseline: plotly's)
+      return (
+        <Fragment key={i}>
+          <tspan fontWeight={bold ? 'bold' : undefined} fontSize={size ? size * SHIFT_SIZE : `${SHIFT_SIZE * 100}%`} fill={color} fontFamily={family} dy={`${SHIFT_DY[shift]}em`}>{text}</tspan>
+          <tspan fontSize={size} dy={`${RESET_DY[shift]}em`}>{'\u200b'}</tspan>
+        </Fragment>
+      )
+    }
+    return bold || size || color || family
+      ? <tspan key={i} fontWeight={bold ? 'bold' : undefined} fontSize={size} fill={color} fontFamily={family}>{text}</tspan>
+      : text
+  })}</>
 }
 
 /** The contents of a `<text>` at `(x, y)`: `lines` from `splitLines`, bold and styled runs as `<tspan>`s. */

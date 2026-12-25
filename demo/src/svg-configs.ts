@@ -1804,7 +1804,7 @@ export const CONFIGS: SvgConfig[] = [
   },
   {
     name: 'log axes: an error curve (apvd)',
-    note: "log x and y, `dtick: 1` (powers of 10), x unhovered steps from 1; lines at steps on the log x are shapes in data units (plotly `shapePositionToRange`)",
+    note: "log x and y; y's powers of 10 (`dtick: 1`) as `10<sup>p</sup>` (`exponentformat: 'power'`, at 1¼ size); lines at steps on the log x are shapes in data units (plotly `shapePositionToRange`)",
     data: [
       { type: 'scatter', mode: 'lines', name: 'loss', x: logSteps, y: logSteps.map(s => 4 * s ** -0.8 + 0.002) },
       { type: 'scatter', mode: 'lines', name: 'error', x: logSteps, y: logSteps.map(s => 1.5 * s ** -0.6 + 0.004) },
@@ -1812,9 +1812,15 @@ export const CONFIGS: SvgConfig[] = [
     layout: base({
       hovermode: 'x',
       xaxis: { type: 'log', title: { text: 'Step' } },
-      yaxis: { type: 'log', dtick: 1, title: { text: 'Loss' } },
+      yaxis: { type: 'log', dtick: 1, exponentformat: 'power', title: { text: 'Loss' } },
       shapes: [50, 400].map(x => ({ type: 'line', x0: x, x1: x, xref: 'x', y0: 0, y1: 1, yref: 'paper', line: { color: 'rgba(0, 150, 0, 0.25)', width: 2 } })),
     }),
+  },
+  {
+    name: "exponentformat 'power': superscripts on a linear y and a log x (automargin)",
+    note: "`×10<sup>6</sup>` on y; `10<sup>−2</sup>` on x, at 1¼ size; the y labels' width, superscripts (70% size, raised) included, sets the left margin",
+    data: [{ type: 'scatter', mode: 'lines', x: [0.01, 0.1, 1, 10, 100, 1000], y: [1.2e6, 2.5e6, 2.1e6, 3.8e6, 3.1e6, 4.4e6] }],
+    layout: base({ margin: { ...MARGIN, l: 10 }, xaxis: { type: 'log', exponentformat: 'power' }, yaxis: { exponentformat: 'power', automargin: true } }),
   },
   {
     name: 'log y: every digit (D1), and 2s and 5s on an overlaid y2 (D2)',

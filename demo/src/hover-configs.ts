@@ -44,6 +44,12 @@ const hbarData = [
   { type: 'bar', orientation: 'h', name: 'Harmonized', y: [1, 2, 3, 4, 5], x: [30, 12, 22, 8, 17], marker: { color: '#1f77b4' } },
   { type: 'bar', orientation: 'h', name: 'Raw', y: [1, 2, 3, 4, 5], x: [25, 15, 20, 11, 9], marker: { color: '#ff7f0e' } },
 ]
+/** Values from 1 to millions on both axes, for `exponentformat: 'power'`. */
+const powerX = [1, 30, 800, 2e4, 3e5, 4e6]
+const powerData = [
+  { type: 'scatter', mode: 'lines+markers', name: 'reads', x: powerX, y: [2e3, 9e4, 4.5e5, 1.2e6, 2.6e6, 3.1e6] },
+  { type: 'scatter', mode: 'lines+markers', name: 'writes', x: powerX, y: [800, 3e4, 2.1e5, 7.5e5, 1.4e6, 2.2e6] },
+]
 
 const zorderData = [
   { type: 'bar', name: 'Top', x: [1, 2, 3, 4, 5], y: [5, 4, 3, 6, 5], width: 0.5, zorder: 2 },
@@ -80,6 +86,8 @@ export const HOVER_FIXTURES: HoverFixture[] = [
   { id: 'x-unified-bubbles', title: "'x unified', bubbles", note: "row symbols at the sizes' mean, bounded to 16", props: { data: bubbleData, layout: layout({ hovermode: 'x unified' }) } },
   { id: 'log-x-mode', title: "log axes, 'x'", note: "apvd's error plot: log x and y; values formatted from log10 (plotly `formatLog`, extra precision), events' x / y the data", props: { data: logData, layout: layout({ hovermode: 'x', xaxis: { type: 'log' }, yaxis: { type: 'log', dtick: 1 } }) } },
   { id: 'log-x-unified', title: "log y, 'x unified'", note: 'a log y in the unified box: rows formatted from log10; a `%{y:.3f}` template on the data', props: { data: logData.map((t, k) => k ? { ...t, hovertemplate: '%{y:.3f}' } : t), layout: layout({ hovermode: 'x unified', yaxis: { type: 'log' } }) } },
+  { id: 'power-x-mode', title: "exponentformat 'power', 'x'", note: 'a log x and a linear y: hover values past 10³ as `×10<sup>p</sup>` (the labels, and the common x label, measured with their superscripts)', props: { data: powerData, layout: layout({ hovermode: 'x', xaxis: { type: 'log', exponentformat: 'power' }, yaxis: { exponentformat: 'power' } }) } },
+  { id: 'power-x-unified', title: "exponentformat 'power', 'x unified'", note: "the unified box's title and rows, with superscripts", props: { data: powerData, layout: layout({ hovermode: 'x unified', xaxis: { type: 'log', exponentformat: 'power' }, yaxis: { exponentformat: 'power' } }) } },
   { id: 'x-unified-bars-group', title: "'x unified', grouped bars", note: 'bars win: box beside the group', props: { data: barData, layout: layout({ hovermode: 'x unified' }) } },
   { id: 'x-unified-bars-stack', title: "'x unified', stacked bars", note: 'default traceorder reversed', props: { data: barData, layout: layout({ hovermode: 'x unified', barmode: 'stack' }) } },
   { id: 'x-bars-group', title: "'x', grouped bars", note: 'labels at the group extent', props: { data: barData, layout: layout({ hovermode: 'x' }) } },

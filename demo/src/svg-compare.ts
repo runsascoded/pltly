@@ -618,28 +618,34 @@ function polyline(d: string): Pt[] {
 const BAR_RE = /^M([-\d.e]+),([-\d.e]+)V([-\d.e]+)H([-\d.e]+)V([-\d.e]+)Z$/
 
 /** A `<text>`'s lines, with bold runs as `<b>…</b>` (as `splitLines` gives them). */
-interface RunC { text: string, bold: boolean, size?: number, color?: string }
+interface RunC { text: string, bold: boolean, size?: number, color?: string, shift?: 'sup' | 'sub' }
 
-/** Runs as one string, adjacent runs in the same font merged: `<b>` for bold, a `<span style>` of `font-size` /
- *  `color` (normalized) for the rest. Both sides of a comparison go through it. */
+/** Runs as one string, adjacent runs in the same font merged: `<b>` for bold, `<sup>` / `<sub>`, a `<span style>`
+ *  of `font-size` / `color` (normalized) for the rest; zero-width spaces (plotly's around `<sup>` / `<sub>`)
+ *  dropped. Both sides of a comparison go through it. */
 function fmtRuns(runs: RunC[]): string {
-  const key = (r: RunC) => JSON.stringify([r.bold, r.size, r.color])
+  const key = (r: RunC) => JSON.stringify([r.bold, r.size, r.color, r.shift])
   const merged: RunC[] = []
-  for (const r of runs) {
+  for (const run of runs) {
+    const r = { ...run, text: run.text.replace(/\u200b/g, '') }
     const last = merged[merged.length - 1]
     if (last && key(last) === key(r)) last.text += r.text
-    else if (r.text) merged.push({ ...r })
+    else if (r.text) merged.push(r)
   }
   return merged.map(r => {
-    const t = r.bold ? `<b>${r.text}</b>` : r.text
+    const b = r.bold ? `<b>${r.text}</b>` : r.text
+    const t = r.shift ? `<${r.shift}>${b}</${r.shift}>` : b
     const css = [r.size && `font-size: ${r.size}px`, r.color && `color: ${r.color}`].filter(Boolean).join('; ')
     return css ? `<span style="${css}">${t}</span>` : t
   }).join('')
 }
 
+/** A `<tspan>`'s `dy` that makes it a superscript or subscript (plotly `SHIFT_DY`; pltly's the same). */
+const SHIFTS: Record<string, 'sup' | 'sub'> = { '-0.6em': 'sup', '0.3em': 'sub' }
+
 /** Scene lines (`splitLines`' markup) in `lines`' form. */
 export const canonLines = (ls: string[]): string[] =>
-  ls.map(l => fmtRuns(lineRuns(l).map(r => ({ text: r.text, bold: r.bold, size: r.size, color: r.color && normColor(r.color) }))))
+  ls.map(l => fmtRuns(lineRuns(l).map(r => ({ text: r.text, bold: r.bold, size: r.size, color: r.color && normColor(r.color), shift: r.shift }))))
 const plain = (ls: string[]) => ls.map(l => lineRuns(l).map(r => r.text).join('')).join('')
 
 /** A `<text>`'s lines (its `tspan.line`s, or itself), each in `fmtRuns`' form: the innermost `<tspan>` setting a
@@ -655,7 +661,9 @@ export function lines(text: Element): string[] {
         const st = (p as unknown as SVGElement).style
         weight ??= st.fontWeight || p.getAttribute('font-weight') || undefined
         const size = st.fontSize || p.getAttribute('font-size')
-        if (run.size === undefined && size) run.size = parseFloat(size)
+        // (a `<sup>` / `<sub>`'s 70% is relative)
+        if (run.size === undefined && size && !size.endsWith('%')) run.size = parseFloat(size)
+        run.shift ??= SHIFTS[p.getAttribute('dy') ?? '']
         const fill = st.fill || p.getAttribute('fill')
         if (run.color === undefined && fill) run.color = normColor(fill)
       }
@@ -699,7 +707,8 @@ export function fromPlotly(gd: any): Comparable {
       side: ax.side,
       range: [ax._rl[0], ax._rl[1]],
       tickValues: vals.map(v => v.x),
-      tickLabels: vals.map(v => v.text),
+      // (as drawn: stock 2.x's `'power'` label for 10⁰ is the number 1)
+      tickLabels: vals.map(v => String(v.text)),
       tickPos: vals.map(v => ax._offset + ax.l2p(v.x)),
       labels: labelEls.map(t => {
         const m = t.transform.baseVal.consolidate()?.matrix ?? new DOMMatrix()
