@@ -1777,6 +1777,30 @@ export const CONFIGS: SvgConfig[] = [
     layout: base(),
   },
   {
+    name: 'partial autorange: a floor on y and y2 (awair)',
+    note: "`autorange: 'max'` with `range: [400, null]`: the min stays at 400, the max autoranges (padded for the data's whole span, as plotly's `autorangeoptions.minallowed` replaces the min after)",
+    data: [
+      { type: 'scatter', mode: 'lines', x: x10, y: [520, 610, 580, 700, 860, 790, 640, 560, 600, 720] },
+      { type: 'scatter', mode: 'lines', x: x10, y: [430, 470, 455, 520, 600, 560, 500, 480, 490, 540], yaxis: 'y2' },
+    ],
+    layout: base({ yaxis: { autorange: 'max', range: [400, null] }, yaxis2: { overlaying: 'y', side: 'right', autorange: 'max', range: [400, null] } }),
+  },
+  {
+    name: 'partial autorange: implied by a null end',
+    note: "no `autorange`: `range: [0, null]` autoranges the max, `[null, 30]` the min (plotly `getAutorangeDflt`)",
+    data: [
+      { type: 'scatter', mode: 'lines', x: x10, y: [3, 7, 4, 9, 12, 8, 15, 11, 13, 18] },
+      { type: 'scatter', mode: 'lines', x: x10, y: [12, 14, 11, 16, 19, 15, 13, 17, 14, 12], yaxis: 'y2' },
+    ],
+    layout: base({ yaxis: { range: [0, null] }, yaxis2: { overlaying: 'y', side: 'right', range: [null, 30] } }),
+  },
+  {
+    name: "partial autorange: `'max'` with a whole range",
+    note: "`autorange: 'max'` with `range: [400, 600]` (no null end): plotly drops the range and autoranges both ends",
+    data: [{ type: 'scatter', mode: 'lines', x: x10, y: [520, 610, 580, 700, 860, 790, 640, 560, 600, 720] }],
+    layout: base({ yaxis: { autorange: 'max', range: [400, 600] } }),
+  },
+  {
     name: 'scatter gaps',
     note: 'null ys split the line; markers skip nulls',
     data: [{ type: 'scatter', mode: 'lines+markers', x: range(12, i => i), y: [4, 6, null, 5, 7, 9, null, null, 8, 6, 7, 5] }],

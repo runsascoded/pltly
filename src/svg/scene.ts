@@ -1205,14 +1205,25 @@ export function isValidRange(range: readonly unknown[] | undefined): boolean {
   return !!range && range.every(v => typeof v === 'string' || v instanceof Date || (typeof v === 'number' && isFinite(v)))
 }
 
-/** Explicit range, or autorange (plotly: autorange.ts#doAutoRange / getAutoRange). */
+/** Explicit range, or autorange (plotly: autorange.ts#doAutoRange / getAutoRange). A partial autorange (`'min'` /
+ *  `'max'`, with `range`'s other end `null`) autoranges as usual and then fixes the other end at `range`'s value, as
+ *  plotly's `autorangeoptions.minallowed` / `maxallowed` (which `range` sets) replace it. */
 function resolveRange(ax: ResolvedAxis, ext: Extremes[], length: number): [number, number] {
   const { input, type } = ax
-  // plotly `getAutorangeDflt`
-  const autorange = input.autorange ?? !isValidRange(input.range)
-  if (input.range && !autorange) {
-    if (!isValidRange(input.range)) throw new UnsupportedFeatureError(`layout.${AXIS_KEY[ax.id]}.range`, `${JSON.stringify(input.range)} with \`autorange: false\` (plotly's \`cleanRange\` fallbacks aren't supported)`)
-    const [r0, r1] = input.range.map(v => {
+  const range = input.range
+  // plotly `getAutorangeDflt`: one `null` end autoranges that end
+  const partial = range && range.filter(v => v === null).length === 1 ? range[0] === null ? 'min' : 'max' : undefined
+  const ar = input.autorange ?? partial ?? !isValidRange(range)
+  // plotly `handleRangeDefaults`: `'max'` keeps `range[0]` only with `range[1]` `null` (`'min'` the reverse), and
+  // otherwise drops the range and autoranges both ends (`autorangeoptions`' defaults, `minallowed` / `maxallowed`)
+  const fixedEnd = ar === 'max' ? 0 : ar === 'min' ? 1 : undefined
+  const fixed = fixedEnd !== undefined && range?.[1 - fixedEnd] === null && range[fixedEnd] !== null
+    ? axisPosition(ax)(range[fixedEnd])
+    : undefined
+  const autorange = ar !== false
+  if (range && !autorange) {
+    if (!isValidRange(range)) throw new UnsupportedFeatureError(`layout.${AXIS_KEY[ax.id]}.range`, `${JSON.stringify(range)} with \`autorange: false\` (plotly's \`cleanRange\` fallbacks aren't supported)`)
+    const [r0, r1] = range.map(v => {
       const n = axisPosition(ax)(v)
       if (n === undefined && type !== 'category') throw new Error(`pltly/svg: invalid ${ax.id} axis range value ${JSON.stringify(v)}`)
       return n ?? -1
@@ -1220,9 +1231,11 @@ function resolveRange(ax: ResolvedAxis, ext: Extremes[], length: number): [numbe
     return [r0, r1]
   }
   const rangemode = type === 'linear' ? (input.rangemode ?? 'normal') : 'normal'
-  const r = getAutoRange(concatExtremes(ext), length, rangemode as RangeMode)
+  const auto = getAutoRange(concatExtremes(ext), length, rangemode as RangeMode)
   // plotly: set_convert.ts `cleanRange`'s defaults when nothing contributes extremes
-  if (!r) return type === 'date' ? [dateToMs('2000-01-01'), dateToMs('2001-01-01')] : ax.letter === 'x' ? [-1, 6] : [-1, 4]
+  if (!auto) return type === 'date' ? [dateToMs('2000-01-01'), dateToMs('2001-01-01')] : ax.letter === 'x' ? [-1, 6] : [-1, 4]
+  // plotly `applyAutorangeOptions` (after padding, which the data's whole span sets)
+  const r: [number, number] = fixed === undefined ? auto : fixedEnd === 0 ? [fixed, auto[1]] : [auto[0], fixed]
   // plotly stores date ranges as strings (`l2r` → `ms2DateTime`, 0.1 ms precision) and re-parses them
   if (type === 'date') return [dateToMs(msToDate(r[0])), dateToMs(msToDate(r[1]))]
   return r

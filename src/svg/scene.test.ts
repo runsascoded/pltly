@@ -172,14 +172,27 @@ describe('layoutScene', () => {
     const auto = scene(data).yaxis.range
     const ranges = ([[Infinity, -Infinity], [0, -Infinity], [NaN, 3], [null, null]] as const).map(range => scene(data, { yaxis: { range: range as never } }).yaxis.range)
     expect(ranges).toEqual([auto, auto, auto, auto])
-    // a `null` end is plotly's partial autorange (`autorange: 'min'` / `'max'`), which isn't supported
+    expect(msg(() => scene(data, { yaxis: { range: [0, Infinity], autorange: false } })))
+      .toBe("UnsupportedFeatureError: layout.yaxis.range ([0,null] with `autorange: false` (plotly's `cleanRange` fallbacks aren't supported))")
+  })
+
+  it("a `null` end autoranges only that end (plotly's partial autorange, `'min'` / `'max'`); the other is `range`'s", () => {
+    const data: Trace[] = [{ type: 'scatter', mode: 'lines', x: [0, 1, 2], y: [0, 10, 5] }]
+    const [lo, hi] = scene(data).yaxis.range
     expect([
-      msg(() => scene(data, { yaxis: { range: [0, null] as never } })),
-      msg(() => scene(data, { yaxis: { range: [0, Infinity], autorange: false } })),
-    ]).toEqual([
-      'UnsupportedFeatureError: layout.yaxis.range (value [0,null])',
-      "UnsupportedFeatureError: layout.yaxis.range ([0,null] with `autorange: false` (plotly's `cleanRange` fallbacks aren't supported))",
-    ])
+      scene(data, { yaxis: { range: [-2, null] } }).yaxis.range,
+      scene(data, { yaxis: { autorange: 'max', range: [-2, null] } }).yaxis.range,
+      scene(data, { yaxis: { range: [null, 20] } }).yaxis.range,
+      // plotly drops a range that doesn't fit `autorange`, and autoranges both ends
+      scene(data, { yaxis: { autorange: 'max', range: [-2, 20] } }).yaxis.range,
+      scene(data, { yaxis: { autorange: 'min', range: [-2, null] } }).yaxis.range,
+      scene(data, { yaxis: { autorange: true, range: [-2, null] } }).yaxis.range,
+      scene(data, { yaxis: { autorange: 'max' } }).yaxis.range,
+    ]).toEqual([[-2, hi], [-2, hi], [lo, 20], [lo, hi], [lo, hi], [lo, hi], [lo, hi]])
+    // a date axis's end, as plotly reads a date string: its wall clock
+    const dates: Trace[] = [{ type: 'scatter', mode: 'lines', x: ['2024-01-01', '2024-01-05', '2024-01-10'], y: [1, 2, 3] }]
+    const x = scene(dates, { xaxis: { range: ['2024-01-03', null] } }).xaxis.range
+    expect(x).toEqual([Date.UTC(2024, 0, 3), scene(dates).xaxis.range[1]])
   })
 
   it('splits lines at gaps unless `connectgaps`', () => {
