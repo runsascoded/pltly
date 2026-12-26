@@ -44,8 +44,9 @@ for (const backend of ['plotly', 'svg'] as const) {
       await next.click()
       await expect(legend).toHaveCount(1)
       expect(await shown()).toEqual({ legend: ['A'], error: null, log: [ERROR_Y] })
-      const svg = await plot.locator('svg.pltly-svg').boundingBox()
-      expect([box?.width, box?.height]).toEqual([svg?.width, svg?.height])
+      // (polled: once in CI the `<svg>` measured as not there, just after the legend showed)
+      const svg = plot.locator('svg.pltly-svg')
+      await expect.poll(async () => { const b = await svg.boundingBox(); return [b?.width, b?.height] }).toEqual([box?.width, box?.height])
       // an unsupported prop: `<SvgBackend>`'s own failure
       await next.click()
       await expect(frame).toHaveCount(1)
