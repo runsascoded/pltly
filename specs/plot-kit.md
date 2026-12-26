@@ -73,5 +73,5 @@ Not pltly's. The page plumbing every HCCS data site repeats goes in the `site` p
 
 ## Consumers to notify
 
-- path: `~/c/hccs/path/www`. The toggles: `specs/pltly-toggle-options.md` (2026-12-26), with its `specs/tk-toggle.md`.
-- hbt: `~/c/hccs/hbt/www`. The toggles: `specs/pltly-toggle-options.md` (2026-12-26): pltly's options in hbt's own `Toggle`, its `tooltip` renamed `tip`.
+- path: `~/c/hccs/path/www`. The toggles: adopted (path `9044f8b`, local; dist `ed6fa51`), with plot notes (`cb26455`).
+- hbt: `~/c/hccs/hbt/www`. The toggles: adopted (hudson-transit `5ec6648`, deployed; dist `ed6fa51`): pltly's options in hbt's own `Toggle`, its `tooltip` renamed `tip`, its own tables and `LabelIcon` gone.

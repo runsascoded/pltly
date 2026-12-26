@@ -6,6 +6,7 @@ import { fmtNum, fmtPct } from '../core/fmt'
 import { DEFAULT_FADE_OPACITY } from '../interaction/fade'
 import { useHoverTrace } from '../interaction/useHoverTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
+import { useSoloTrace } from '../react/useSoloTrace'
 import { contrast } from '../core/color'
 import type { MeasureText } from '../core/measure'
 import { defaultMeasureText } from '../core/measure'
@@ -71,11 +72,16 @@ function PieSvg(props: PieChartProps & { width: number }) {
     if (pinnedProp === undefined) setPinnedState(label)
     onPinnedChange?.(label)
   }
-  const active = pinned && names.includes(pinned) ? pinned : hoverTrace
+  // unpinning (a click on the pinned wedge, a click elsewhere, Escape) suppresses that wedge's hover until the pointer
+  // leaves it, so letting go shows at once
+  const { activeTrace: active, onLegendClick, resetSolo } = useSoloTrace(names, hoverTrace, {
+    controlledSolo: pinned !== null && names.includes(pinned) ? pinned : null,
+    onControlledSoloChange: setPinned,
+  })
   useEffect(() => { onActiveChange?.(active) }, [active, onActiveChange])
-  useOutsideDismiss(pinned !== null, () => setPinned(null))
+  useOutsideDismiss(pinned !== null, resetSolo)
 
-  const toggle = (label: string) => setPinned(pinned === label ? null : label)
+  const toggle = (label: string) => onLegendClick({ data: [{ name: label }], curveNumber: 0 })
   const pick = (label: string) => ({
     'data-pltly-keep-pin': '',
     role: 'button',

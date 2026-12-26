@@ -26,7 +26,7 @@ type Step =
   /** Leave the hovered item and enter `item` 5ms later, as when the pointer crosses a gap
    *  between items (shorter than the 16ms mouseout debounce: no intermediate "no hover"). */
   | { kind: 'glide', from: number, item: number }
-  | { kind: 'out' | 'plotClick' | 'pageClick' | 'touchDrag' | 'touchTap' }
+  | { kind: 'out' | 'plotClick' | 'pageClick' | 'escape' | 'touchDrag' | 'touchTap' }
 interface Snapshot { step: string, log: (string | null)[], state: InteractState }
 
 /**
@@ -134,6 +134,8 @@ async function run(page: Page, id: string, backend: Backend, steps: Step[]): Pro
       await page.mouse.click(x, y)
     } else if (s.kind === 'pageClick') {
       await page.mouse.click(5, 5)
+    } else if (s.kind === 'escape') {
+      await page.keyboard.press('Escape')
     } else if (s.kind === 'touchDrag') {
       await touchGesture(page, [100, 100], [100, 130])
     } else {
@@ -162,6 +164,12 @@ const MOUSE: Step[] = [
   { kind: 'click', item: 0 },
   { kind: 'out' },
   { kind: 'pageClick' }, // dismiss: empty page
+  { kind: 'click', item: 0 },
+  { kind: 'out' },
+  { kind: 'escape' }, // Escape unpins
+  { kind: 'click', item: 1 },
+  { kind: 'escape' }, // with the pointer still on it: unpinned at once (hover suppressed until it leaves)
+  { kind: 'out' },
 ]
 
 const TOUCH: Step[] = [
@@ -242,10 +250,16 @@ test.describe('mouse', () => {
       ['click A', 'A', [1, 0.3, 0.3], [true, false, false]],
       ['out', 'A', [1, 0.3, 0.3], [true, false, false]],
       ['pageClick', null, [1, 1, 1], [false, false, false]],
+      ['click A', 'A', [1, 0.3, 0.3], [true, false, false]],
+      ['out', 'A', [1, 0.3, 0.3], [true, false, false]],
+      ['escape', null, [1, 1, 1], [false, false, false]],
+      ['click B', 'B', [0.3, 1, 0.3], [false, true, false]],
+      ['escape', null, [1, 1, 1], [false, false, false]],
+      ['out', null, [1, 1, 1], [false, false, false]],
     ])
     // Every call, in order: gliding between items (`glide A`) never reports an intermediate
     // `null` (the 16ms mouseout debounce).
-    expect(svg.at(-1)!.log).toEqual([null, 'A', null, 'B', 'A', 'B', null, 'C', null, 'A', null])
+    expect(svg.at(-1)!.log).toEqual([null, 'A', null, 'B', 'A', 'B', null, 'C', null, 'A', null, 'A', null, 'B', null])
   })
 
   test('`legend.itemclick: false`: a click pins nothing (item-click-off, svg)', async ({ page }) => {
