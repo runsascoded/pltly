@@ -14,7 +14,10 @@ export function fmtNum(v: number): string {
   return String(round(v))
 }
 
-/** A short label for a fraction: "40%", "4.5%". */
+/** A short label for a fraction: "40%", "4.5%"; "<0.1%" for one that rounds to 0 but isn't. */
 export function fmtPct(f: number): string {
-  return `${short(f * 100)}%`
+  const p = short(f * 100)
+  // a slice too small to show isn't none
+  if (p === 0 && f !== 0) return f > 0 ? '<0.1%' : '>-0.1%'
+  return `${p}%`
 }

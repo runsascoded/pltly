@@ -9,9 +9,9 @@ import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import { contrast } from '../core/color'
 import type { MeasureText } from '../core/measure'
 import { defaultMeasureText } from '../core/measure'
-import { midAngle, pieLayout, polar, SWATCH, wedgePath, type PieFont, type PieLayoutOpts, type PieSlice, type Wedge } from './pie'
+import { useContainerWidth } from '../react/useContainerWidth'
+import { midAngle, PIE_FONT, pieLayout, polar, SWATCH, wedgePath, type PieFont, type PieLayoutOpts, type PieSlice, type Wedge } from './pie'
 
-export const PIE_FONT: PieFont = { family: '"Open Sans", verdana, arial, sans-serif', size: 12 }
 const TEXT = 'var(--pltly-text, #444)'
 const PAPER = 'var(--pltly-paper-bg, #fff)'
 /** Inactive slices' legend rows and outside labels stay readable. */
@@ -19,8 +19,10 @@ const TEXT_FADE = 0.5
 
 export interface PieChartProps extends Omit<PieLayoutOpts, 'width' | 'height' | 'font' | 'measure'> {
   slices: readonly PieSlice[]
-  width: number
-  height: number
+  /** Px. Default its container's width (measured, so nothing draws until it's known). */
+  width?: number
+  /** Px. Needed unless there's a `radius`; with one, it defaults to what the pie and its legend need. */
+  height?: number
   /** Default plotly's family, at 12px. */
   font?: Partial<PieFont>
   /** Default the canvas's (in a browser); `fontMeasureText` elsewhere. */
@@ -34,8 +36,8 @@ export interface PieChartProps extends Omit<PieLayoutOpts, 'width' | 'height' | 
   fadeOpacity?: number
   /** How far the active wedge pulls out, px (keep it within `padding`). Default 6. */
   pull?: number
-  /** A donut's middle, given the active wedge (or none) and the total. Default: the active wedge's label, value and
-   *  percent; else the total. */
+  /** A donut's middle, given the active wedge (or none) and the total. Default: the active wedge's label, value (as
+   *  `legendValue` has it) and percent; else the total. */
   center?: (active: Wedge | null, total: number) => string[]
   /** Text and leaders. Default `var(--pltly-text, #444)`. */
   color?: string
@@ -44,15 +46,23 @@ export interface PieChartProps extends Omit<PieLayoutOpts, 'width' | 'height' | 
   'aria-label'?: string
 }
 
-const defaultCenter = (w: Wedge | null, total: number) => w ? [w.label, `${fmtNum(w.value)} · ${fmtPct(w.frac)}`] : [fmtNum(total), 'Total']
-
+/** A pie's wedges, labels and legend, with hover / focus / pin; `width` (else its container's) × `height` px (else as
+ *  tall as it needs, with a `radius`). */
 export function PieChart(props: PieChartProps) {
+  const { ref, width } = useContainerWidth()
+  if (props.width !== undefined) return <PieSvg {...props} width={props.width} />
+  return <div ref={ref} className="pltly-pie-box" style={{ width: '100%' }}>{width > 0 && <PieSvg {...props} width={width} />}</div>
+}
+
+function PieSvg(props: PieChartProps & { width: number }) {
   const {
     slices, width, height, measureText, pinned: pinnedProp, onPinnedChange, onActiveChange, fadeOpacity = DEFAULT_FADE_OPACITY,
-    pull = 6, center = defaultCenter, color = TEXT, className, style, 'aria-label': ariaLabel, ...opts
+    pull = 6, color = TEXT, className, style, 'aria-label': ariaLabel, ...opts
   } = props
   const font = { ...PIE_FONT, ...props.font }
   const L = pieLayout(slices, { ...opts, width, height, font, measure: measureText ?? defaultMeasureText() })
+  const valueOf = (w: Wedge) => opts.legendValue ? opts.legendValue(w) : fmtNum(w.value)
+  const center = props.center ?? ((w: Wedge | null, total: number) => w ? [w.label, `${valueOf(w)} · ${fmtPct(w.frac)}`] : [fmtNum(total), 'Total'])
   const names = L.wedges.map(w => w.label)
   const { hoverTrace, over, out } = useHoverTrace(names)
   const [pinnedState, setPinnedState] = useState<string | null>(null)
@@ -90,7 +100,7 @@ export function PieChart(props: PieChartProps) {
 
   return (
     <svg
-      xmlns="http://www.w3.org/2000/svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`}
+      xmlns="http://www.w3.org/2000/svg" width={L.width} height={L.height} viewBox={`0 0 ${L.width} ${L.height}`}
       className={['pltly-pie', className].filter(Boolean).join(' ')} role="group" aria-label={ariaLabel}
       fontFamily={font.family} fontSize={font.size} style={style}
     >
@@ -102,7 +112,7 @@ export function PieChart(props: PieChartProps) {
               key={w.label} className="pltly-pie-wedge" data-label={w.label} d={wedgePath(L.r0, L.r, w.a0, w.a1)}
               fill={w.color} stroke={PAPER} strokeWidth={1} opacity={opacityOf(w, fadeOpacity)}
               transform={active === w.label ? `translate(${round2(px)},${round2(py)})` : undefined}
-              aria-label={`${w.label}: ${fmtNum(w.value)} (${fmtPct(w.frac)})`} style={{ transition, cursor: 'pointer', outline: 'none' }}
+              aria-label={`${w.label}: ${valueOf(w)} (${fmtPct(w.frac)})`} style={{ transition, cursor: 'pointer', outline: 'none' }}
               {...pick(w.label)}
             />
           )

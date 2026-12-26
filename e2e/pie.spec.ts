@@ -110,3 +110,12 @@ test.describe('touch', () => {
     expect(await state(page)).toEqual(IDLE)
   })
 })
+
+test('no `width`: as wide as its container, redrawn when that changes', async ({ page }) => {
+  await page.goto('/pie.html?q=auto-width')
+  const svg = page.locator('[data-name="auto-width"] svg.pltly-pie')
+  const size = () => svg.evaluate(el => [el.getAttribute('width'), el.getAttribute('height')].map(Number))
+  await expect.poll(size).toEqual([480, 300])
+  await page.locator('[data-name="auto-width"] input[type="range"]').fill('300')
+  await expect.poll(size).toEqual([300, 300])
+})

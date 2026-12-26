@@ -13,5 +13,7 @@ describe('fmtNum', () => {
 describe('fmtPct', () => {
   it('rounds to whole percents from 10% up, one decimal below', () => {
     expect([0, 0.045, 0.0996, 0.398, 1].map(fmtPct)).toEqual(['0%', '4.5%', '10%', '40%', '100%'])
+    // too small to show, but not none
+    expect([0.0002, 0.0005, -0.0002].map(fmtPct)).toEqual(['<0.1%', '0.1%', '>-0.1%'])
   })
 })

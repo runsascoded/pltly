@@ -30,7 +30,7 @@ The pinned wedge pulls out and the others fade, in the pie and the legend. Color
 
 ### Two pies, sized by their totals
 
-Each pie's area is in proportion to its total (`areaScale`), as hccs-funds' income and expenses are.
+Each pie's area is in proportion to its total (`areaScale`), as hccs-funds' income and expenses are. Both are drawn from one `radius` (`fitRadius`), so their centers line up though their legends differ in length.
 
 ![Two pies, sized by their totals][pie-compare]
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { DEFAULT_COLORWAY } from '../core/colorway'
 import type { MeasureText } from '../core/measure'
-import { areaScale, midAngle, pieLayout, pieWedges, wedgePath, type PieLayout } from './pie'
+import { areaScale, fitRadius, midAngle, pieLayout, pieWedges, wedgePath, type PieLayout } from './pie'
 
 const { PI } = Math
 /** 6px a character, as tall as the font. */
@@ -117,8 +117,18 @@ describe('pieLayout', () => {
   })
 
   test('`scale` draws a fraction of the radius that fits; `hole` makes a donut', () => {
-    const L = pieLayout(slices(1, 1), { ...base, scale: 0.5, hole: 0.6 })
+    const L = pieLayout(slices(1, 1), { ...base, labels: 'none', scale: 0.5, hole: 0.6 })
     expect([L.r, L.r0]).toEqual([46, 46 * 0.6])
+  })
+
+  test('whether a label fits inside is up to the radius it\'s drawn at: scaled down, those that don\'t go outside', () => {
+    // '50%' fits a 92px donut's ring (55..92), not a 46px one's (28..46)
+    expect(summary(pieLayout(slices(1, 1), { ...base, hole: 0.6 })).map(l => l.inside)).toEqual([true, true])
+    // (and, as the two point opposite ways, they're not turned: A stays at 3 o'clock, B at 9)
+    expect(summary(pieLayout(slices(1, 1), { ...base, hole: 0.6, scale: 0.5 }))).toEqual([
+      { label: 'A', lines: ['A 50%'], inside: false, anchor: 'start' },
+      { label: 'B', lines: ['B 50%'], inside: false, anchor: 'end' },
+    ])
   })
 
   test('one slice: its label in the middle', () => {
@@ -145,5 +155,59 @@ describe('pieLayout', () => {
       const L = pieLayout(slices(97, 3), { ...base, legend: 'right' })
       expect(summary(L)[1].lines).toEqual(['3%'])
     })
+  })
+})
+
+describe('pies to compare: `radius`, `fitRadius`', () => {
+  const box = { width: 300, font, measure, measureText: measure }
+  /** The geometry pies are compared by, and where each one's legend starts. */
+  const geometry = (L: PieLayout) => ({ r: L.r, cx: L.cx, cy: L.cy, legendY: L.legend?.y, height: L.height })
+
+  test('with a `radius`, legends of any length leave the pie\'s radius and center alone; the legend goes under it', () => {
+    const [five, eleven] = [slices(5, 4, 3, 2, 1), slices(11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1)]
+    // labels inside: the pie's room is 2·60 tall, from the 8px padding; the legend 16px under it, 16px rows
+    expect([five, eleven].map(s => geometry(pieLayout(s, { ...box, radius: 60, labels: 'inside', legend: 'below' })))).toEqual([
+      { r: 60, cx: 150, cy: 68, legendY: 144, height: 144 + 5 * 16 + 8 },
+      { r: 60, cx: 150, cy: 68, legendY: 144, height: 144 + 11 * 16 + 8 },
+    ])
+    // fitted to the same 360px box instead, the longer legend leaves the pie less room: its legend starts at
+    // 360 - 8 - 80 = 272 or 360 - 8 - 176 = 176, the pie's box ends 16 - 8 above that, and the radius is half of
+    // that, less the padding
+    const fitted = [five, eleven].map(s => pieLayout(s, { ...box, height: 360, labels: 'inside', legend: 'below' }))
+    expect(fitted.map(L => [L.r, L.cy])).toEqual([[264 / 2 - 8, 264 / 2], [168 / 2 - 8, 168 / 2]])
+  })
+
+  test('`scale` draws a fraction of the `radius`; with labels that may go outside, the room for them is kept either way', () => {
+    // 22px above and below (a 10px leader and a 12px line), whether or not any label is outside
+    const [inside, outside] = [slices(1, 1), slices(97, 3)].map(s => geometry(pieLayout(s, { ...box, radius: 60, scale: 0.5 })))
+    expect([inside.r, inside.cy, inside.height]).toEqual([30, 8 + 22 + 60, 8 + 2 * (60 + 22) + 8])
+    expect([outside.r, outside.cy, outside.height]).toEqual([30, 90, 180])
+  })
+
+  test('a legend on the right is beside the pie\'s room, centered on it', () => {
+    const L = pieLayout(slices(3, 1), { ...box, radius: 40, labels: 'inside', legend: 'right' })
+    // rows 'A' / 'B', values '3' / '1', percents '75%' / '25%': 10 + 6 + 6 + 12 + 6 + 12 + 18 = 70 wide, 32 tall
+    expect([L.legend!.x, L.legend!.y, L.legend!.width, L.legend!.height]).toEqual([300 - 8 - 70, 8 + (80 - 32) / 2, 70, 32])
+    expect([L.cy, L.height]).toEqual([48, 96])
+  })
+
+  test('without a `height` or a `radius`, there\'s no box to fit', () => {
+    expect(() => pieLayout(slices(1), box as never)).toThrow('pltly/pie: `pieLayout` needs a `height` or a `radius`')
+  })
+
+  test('`fitRadius`: the largest radius every pie fits its box at, with its labels', () => {
+    const [crowded, even] = [slices(97, 3), slices(1, 1)]
+    // 300 × 200, less 8px padding: 92 for a pie with its labels inside; 70 leaves the 22px above and below for 'B 3%'
+    expect(fitRadius([{ slices: even }], { ...box, height: 200, labels: 'inside' })).toBe(92)
+    expect(fitRadius([{ slices: even }, { slices: crowded }], { ...box, height: 200 })).toBe(70)
+    // labels that may go outside get their room above and below, even when none do: a `radius` keeps it
+    expect(fitRadius([{ slices: even }], { ...box, height: 200 })).toBe(70)
+    // a pie drawn at half its radius may have twice it, as far as its own box goes; 92 is the box's limit
+    expect(fitRadius([{ slices: even, scale: 0.5 }], { ...box, height: 200, labels: 'inside' })).toBe(92)
+    // and the pies laid out with it line up, sized by their totals
+    const R = fitRadius([{ slices: even }, { slices: crowded, scale: areaScale(1, 4) }], { ...box, height: 200, legend: 'below' })
+    const [a, b] = [{ s: even, k: 1 }, { s: crowded, k: areaScale(1, 4) }].map(({ s, k }) => pieLayout(s, { ...box, radius: R, scale: k, legend: 'below' }))
+    expect([a.cy, b.cy, a.legend!.y, b.legend!.y]).toEqual([a.cy, a.cy, a.legend!.y, a.legend!.y])
+    expect((b.r / a.r) ** 2).toBeCloseTo(0.25, 9)
   })
 })

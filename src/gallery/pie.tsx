@@ -2,8 +2,8 @@
  *  draw pies: 380nwk's expenses, hccs-funds' income vs. expenses, and path's station glyphs. */
 import type { CSSProperties, ReactElement } from 'react'
 import { fmtNum, fmtPct } from '../core/fmt'
-import { areaScale, PieChart, type PieFont, type PieSlice } from '../pie'
-import type { MeasureText } from '../core/measure'
+import { areaScale, fitRadius, PieChart, pieLayout, type PieFont, type PieSlice, type Wedge } from '../pie'
+import { defaultMeasureText, type MeasureText } from '../core/measure'
 
 export interface GalleryEnv {
   font: PieFont
@@ -67,17 +67,23 @@ export const PIE_GALLERY: GalleryItem[] = [
   {
     name: 'pie-compare',
     title: 'Two pies, sized by their totals',
-    desc: 'Each pie\'s area is in proportion to its total (`areaScale`), as hccs-funds\' income and expenses are.',
+    desc: 'Each pie\'s area is in proportion to its total (`areaScale`), as hccs-funds\' income and expenses are. Both are drawn from one `radius` (`fitRadius`), so their centers line up though their legends differ in length.',
     render: env => {
       const [inc, exp] = [INCOME, SPENDING].map(s => s.reduce((t, { value }) => t + value, 0))
       const max = Math.max(inc, exp)
+      const pies = ([['Income', INCOME, inc, 0], ['Expenses', SPENDING, exp, 320]] as const).map(([name, slices, total, x]) => ({ name, slices, total, x, scale: areaScale(total, max) }))
+      // One radius for both, the largest each fits 320 × 200 at; their legends go under that
+      const opts = { ...env, width: 320, legend: 'below', labels: 'inside', legendValue: (w: Wedge) => usd(w.value) } as const
+      const radius = fitRadius(pies, { ...opts, height: 200 })
+      const measure = env.measureText ?? defaultMeasureText()
+      const height = Math.max(...pies.map(p => pieLayout(p.slices, { ...opts, measure, radius, scale: p.scale }).height))
       return (
-        <svg xmlns="http://www.w3.org/2000/svg" width={640} height={330} viewBox="0 0 640 330">
-          {([['Income', INCOME, inc, 0], ['Expenses', SPENDING, exp, 320]] as const).map(([name, s, total, x]) => (
+        <svg xmlns="http://www.w3.org/2000/svg" width={640} height={24 + height} viewBox={`0 0 640 ${24 + height}`}>
+          {pies.map(({ name, slices, total, x, scale }) => (
             <g key={name} transform={`translate(${x},0)`}>
               <text x={160} y={16} textAnchor="middle" fontFamily={env.font.family} fontSize={14} fontWeight={600} fill="var(--pltly-text, #444)">{`${name} (${usd(total)})`}</text>
               <g transform="translate(0,24)">
-                <PieChart {...env} slices={s} width={320} height={306} legend="below" legendValue={w => usd(w.value)} labels="inside" scale={areaScale(total, max)} />
+                <PieChart {...opts} slices={slices} radius={radius} scale={scale} />
               </g>
             </g>
           ))}

@@ -125,8 +125,8 @@ src/
 │   ├── PlotErrorBoundary.tsx  # A plot that fails to draw: caught (by default; `onError`), and a box its size says so (`errorFallback`)
 │   └── index.ts
 ├── pie/               # `pltly/pie`: pies and donuts, our own design (not plotly's `pie`; specs/pie.md); no plotly.js, no SVG-backend code
-│   ├── pie.ts           # pieWedges, wedgePath, areaScale; pieLayout: radius, labels inside or outside (fanned out at 3 o'clock, the smallest dropped when crowded), legend
-│   ├── PieChart.tsx     # <PieChart>: draws a pieLayout; hover / focus picks a wedge or legend row, click / tap pins, elsewhere unpins
+│   ├── pie.ts           # pieWedges, wedgePath, areaScale; pieLayout: radius (fitted, or given), labels inside or outside (fanned out at 3 o'clock, the smallest dropped when crowded), legend; fitRadius: one radius for pies to compare
+│   ├── PieChart.tsx     # <PieChart>: draws a pieLayout (as wide as its container, by default); hover / focus picks a wedge or legend row, click / tap pins, elsewhere unpins
 │   └── index.ts
 ├── gallery/           # Charts drawn in Node (Inter fixtures) and compared with `gallery/svg/*.svg`; `README.md` shows them all. Not built
 │   ├── pie.tsx          # The pie configs (also the demo's `pie.html`)
