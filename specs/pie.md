@@ -36,7 +36,7 @@ So there are no parity tests here. The design is tested against what we want, by
 
 ## Next
 
-1. **hccs-funds**: replaced its recharts pies with `PieChart` (funds `477fa59`, 2026-12-26), working around the compared radii with a legend-height probe until `radius` / `fitRadius`; it can drop the probe on the next pin.
+1. **hccs-funds**: replaced its recharts pies with `PieChart` (funds `477fa59`, 2026-12-26), then compared them with `fitRadius` / `radius` instead of a legend-height probe (funds `d4e7122`, on dist `d4e6fc9`): the same layout as the probe's, every year.
 2. **380nwk**: its one plotly pie (`ExpenseBreakdown.tsx`, through pltly's `<Plot>`) becomes `<PieChart>`, with a bump off its 2-month-old GitLab pin (no new type errors). `pltly/pie` needs nothing from either plot backend, so this doesn't wait for 380nwk to move to the SVG one. Spec written: 380nwk `www/specs/pltly-pie.md`. Mapping `type: 'pie'` traces in `<Plot backend={SvgBackend}>` onto `PieChart` is possible later, if a figure-driven app wants it.
 3. **path**: its station glyphs could use `wedgePath` and `areaScale`; the tweened angles stay path's, unless `PieChart` learns transitions. Map helpers (markers, panes) belong in an entry of their own, if anywhere in pltly.
 4. Not yet: angle transitions; showing a dropped label's text for a pie with no hole and no legend (a tapped wedge has nowhere to say what it is); arrow keys between wedges; a title; outside labels in their wedge's color.
