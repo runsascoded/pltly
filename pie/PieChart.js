@@ -9,17 +9,26 @@ import { useHoverTrace } from '../interaction/useHoverTrace.js';
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
 import { contrast } from '../core/color.js';
 import { defaultMeasureText } from '../core/measure.js';
-import { midAngle, pieLayout, polar, SWATCH, wedgePath } from './pie.js';
-export const PIE_FONT = { family: '"Open Sans", verdana, arial, sans-serif', size: 12 };
+import { useContainerWidth } from '../react/useContainerWidth.js';
+import { midAngle, PIE_FONT, pieLayout, polar, SWATCH, wedgePath } from './pie.js';
 const TEXT = 'var(--pltly-text, #444)';
 const PAPER = 'var(--pltly-paper-bg, #fff)';
 /** Inactive slices' legend rows and outside labels stay readable. */
 const TEXT_FADE = 0.5;
-const defaultCenter = (w, total) => w ? [w.label, `${fmtNum(w.value)} · ${fmtPct(w.frac)}`] : [fmtNum(total), 'Total'];
+/** A pie's wedges, labels and legend, with hover / focus / pin; `width` (else its container's) × `height` px (else as
+ *  tall as it needs, with a `radius`). */
 export function PieChart(props) {
-    const { slices, width, height, measureText, pinned: pinnedProp, onPinnedChange, onActiveChange, fadeOpacity = DEFAULT_FADE_OPACITY, pull = 6, center = defaultCenter, color = TEXT, className, style, 'aria-label': ariaLabel, ...opts } = props;
+    const { ref, width } = useContainerWidth();
+    if (props.width !== undefined)
+        return _jsx(PieSvg, { ...props, width: props.width });
+    return _jsx("div", { ref: ref, className: "pltly-pie-box", style: { width: '100%' }, children: width > 0 && _jsx(PieSvg, { ...props, width: width }) });
+}
+function PieSvg(props) {
+    const { slices, width, height, measureText, pinned: pinnedProp, onPinnedChange, onActiveChange, fadeOpacity = DEFAULT_FADE_OPACITY, pull = 6, color = TEXT, className, style, 'aria-label': ariaLabel, ...opts } = props;
     const font = { ...PIE_FONT, ...props.font };
     const L = pieLayout(slices, { ...opts, width, height, font, measure: measureText ?? defaultMeasureText() });
+    const valueOf = (w) => opts.legendValue ? opts.legendValue(w) : fmtNum(w.value);
+    const center = props.center ?? ((w, total) => w ? [w.label, `${valueOf(w)} · ${fmtPct(w.frac)}`] : [fmtNum(total), 'Total']);
     const names = L.wedges.map(w => w.label);
     const { hoverTrace, over, out } = useHoverTrace(names);
     const [pinnedState, setPinnedState] = useState(null);
@@ -57,9 +66,9 @@ export function PieChart(props) {
     const lh = L.lineHeight;
     const lineY = (y, n, i) => y - (n - 1) * lh / 2 + i * lh;
     const transition = 'opacity 0.15s, transform 0.15s';
-    return (_jsxs("svg", { xmlns: "http://www.w3.org/2000/svg", width: width, height: height, viewBox: `0 0 ${width} ${height}`, className: ['pltly-pie', className].filter(Boolean).join(' '), role: "group", "aria-label": ariaLabel, fontFamily: font.family, fontSize: font.size, style: style, children: [_jsxs("g", { transform: `translate(${L.cx},${L.cy})`, children: [L.wedges.map(w => {
+    return (_jsxs("svg", { xmlns: "http://www.w3.org/2000/svg", width: L.width, height: L.height, viewBox: `0 0 ${L.width} ${L.height}`, className: ['pltly-pie', className].filter(Boolean).join(' '), role: "group", "aria-label": ariaLabel, fontFamily: font.family, fontSize: font.size, style: style, children: [_jsxs("g", { transform: `translate(${L.cx},${L.cy})`, children: [L.wedges.map(w => {
                         const [px, py] = polar(pull, midAngle(w));
-                        return (_jsx("path", { className: "pltly-pie-wedge", "data-label": w.label, d: wedgePath(L.r0, L.r, w.a0, w.a1), fill: w.color, stroke: PAPER, strokeWidth: 1, opacity: opacityOf(w, fadeOpacity), transform: active === w.label ? `translate(${round2(px)},${round2(py)})` : undefined, "aria-label": `${w.label}: ${fmtNum(w.value)} (${fmtPct(w.frac)})`, style: { transition, cursor: 'pointer', outline: 'none' }, ...pick(w.label) }, w.label));
+                        return (_jsx("path", { className: "pltly-pie-wedge", "data-label": w.label, d: wedgePath(L.r0, L.r, w.a0, w.a1), fill: w.color, stroke: PAPER, strokeWidth: 1, opacity: opacityOf(w, fadeOpacity), transform: active === w.label ? `translate(${round2(px)},${round2(py)})` : undefined, "aria-label": `${w.label}: ${valueOf(w)} (${fmtPct(w.frac)})`, style: { transition, cursor: 'pointer', outline: 'none' }, ...pick(w.label) }, w.label));
                     }), L.labels.map(l => {
                         const w = L.wedges[l.wedge];
                         const [px, py] = active === w.label ? polar(pull, midAngle(w)) : [0, 0];

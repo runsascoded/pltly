@@ -1,4 +1,4 @@
-import type { MeasureText } from '../core/measure.js';
+import { type MeasureText } from '../core/measure.js';
 export interface PieSlice {
     label: string;
     value: number;
@@ -9,6 +9,8 @@ export interface PieFont {
     size: number;
     weight?: 'bold';
 }
+/** `PieChart`'s default font (plotly's). */
+export declare const PIE_FONT: PieFont;
 export interface Wedge {
     /** Index in the slices given. */
     index: number;
@@ -84,7 +86,14 @@ export interface PieLayoutOpts extends Omit<WedgeOpts, 'rotation'> {
      *  outside center on 3 o'clock, so their labels fan out up and down beside them (else 0). */
     rotation?: number | 'auto';
     width: number;
-    height: number;
+    /** Needed unless there's a `radius`. With one, the layout is as tall as the pie and its legend need, unless this is
+     *  given. */
+    height?: number;
+    /** The radius at `scale` 1, px, instead of the largest that fits the box. The pie then has room of its own, at the
+     *  top, as tall as this radius and its labels need above and below it, whatever its data, and a legend below goes
+     *  under that: pies given the same `radius` (`fitRadius`) line up by center, and `areaScale` compares their
+     *  areas. */
+    radius?: number;
     font: PieFont;
     measure: MeasureText;
     /** The hole's radius, as a fraction of the pie's (a donut). Default 0. */
@@ -99,7 +108,8 @@ export interface PieLayoutOpts extends Omit<WedgeOpts, 'rotation'> {
     legend?: LegendPosition;
     /** A slice's value in the legend. Default `fmtNum`. */
     legendValue?: (w: Wedge) => string;
-    /** The fraction of the radius that fits to draw at (`areaScale` to compare pies' totals). Default 1. */
+    /** The fraction of the radius (`radius`, or the largest that fits) to draw at: `areaScale`, to compare pies'
+     *  totals. Default 1. */
     scale?: number;
     /** Space kept clear inside the box's edges, px (and room for the active wedge to pull out). Default 8. */
     padding?: number;
@@ -121,7 +131,18 @@ export interface PieLayout {
 }
 export declare const LINE_HEIGHT = 1.2;
 export declare const SWATCH = 10;
-/** Lays out a pie (and its labels and legend) in a `width` × `height` box. */
 export declare function pieLayout(slices: readonly PieSlice[], opts: PieLayoutOpts): PieLayout;
 /** A wedge's middle angle. */
 export declare const midAngle: (w: Wedge) => number;
+/** The largest `radius` at which each of `pies`, drawn at its `scale`, fits a `width` × `height` box with its labels
+ *  (its legend goes beside or below that box, outside it): pies laid out with it, and `areaScale`, compare by area and
+ *  line up by center. Its options are `PieChart`'s: `font` defaults to plotly's family at 12px, `measureText` to a
+ *  canvas's. */
+export declare function fitRadius(pies: readonly {
+    slices: readonly PieSlice[];
+    scale?: number;
+}[], opts: Omit<PieLayoutOpts, 'radius' | 'scale' | 'height' | 'font' | 'measure'> & {
+    height: number;
+    font?: Partial<PieFont>;
+    measureText?: MeasureText;
+}): number;

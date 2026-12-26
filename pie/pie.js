@@ -6,9 +6,12 @@
  */
 import { DEFAULT_COLORWAY } from '../core/colorway.js';
 import { fmtNum, fmtPct } from '../core/fmt.js';
+import { defaultMeasureText } from '../core/measure.js';
 const { atan2, ceil, cos, hypot, max, min, PI, round, sin, sqrt } = Math;
 const TAU = 2 * PI;
 const FULL = TAU - 1e-9;
+/** `PieChart`'s default font (plotly's). */
+export const PIE_FONT = { family: '"Open Sans", verdana, arial, sans-serif', size: 12 };
 /** The slices with positive values, as wedges around the circle. */
 export function pieWedges(slices, { sort = true, rotation = 0, direction = 'clockwise', colors = DEFAULT_COLORWAY } = {}) {
     const kept = slices.flatMap((s, index) => isFinite(s.value) && s.value > 0 ? [{ s, index }] : []);
@@ -146,17 +149,26 @@ function spread(ys, hs, top, bottom) {
     return n && out[0] - hs[0] / 2 < top - 1e-6 ? null : out;
 }
 /** Lays out a pie (and its labels and legend) in a `width` × `height` box. */
+/** A wedge's label outside it, by default: its name and percent on a line, or just its percent with a legend. */
+const defaultOutsideText = (legend) => legend ? (w) => [fmtPct(w.frac)] : (w) => [`${w.label} ${fmtPct(w.frac)}`];
+/** Room for labels above and below a pie with a `radius`, if any may go outside: the same whatever its data, so pies
+ *  with the same `radius` line up. */
+const labelRoom = (position, lineHeight) => position === 'auto' || position === 'outside' ? LEADER_OUT + lineHeight : 0;
 export function pieLayout(slices, opts) {
-    const { width, height, font, measure, hole = 0, labels: position = 'auto', legend: legendAt = 'none', scale = 1, padding = 8 } = opts;
+    const { width, font, measure, hole = 0, labels: position = 'auto', legend: legendAt = 'none', scale = 1, padding = 8, radius } = opts;
     const { rotation = 'auto' } = opts;
+    if (opts.height === undefined && radius === undefined)
+        throw new Error('pltly/pie: `pieLayout` needs a `height` or a `radius`');
     let wedges = pieWedges(slices, { ...opts, rotation: rotation === 'auto' ? 0 : rotation });
     const total = wedges.reduce((t, w) => t + w.value, 0);
     const lineHeight = font.size * LINE_HEIGHT;
     const textOf = (lines) => ({ lines, width: max(0, ...lines.map(l => measure(l, font).width)), height: lines.length * lineHeight });
     const pct = (w) => fmtPct(w.frac);
-    // The legend takes the right or the bottom of the box.
+    // With a `radius`, the pie's room: at the top, its height fixed by the radius
+    const pieRoom = radius === undefined ? 0 : 2 * (radius + labelRoom(position, lineHeight));
+    // The legend takes the right or the bottom of the box (with a `radius`: beside the pie's room, or under it).
     let legend = null;
-    let box = { x: 0, y: 0, width, height };
+    let box = radius === undefined ? { x: 0, y: 0, width, height: opts.height } : { x: 0, y: 0, width, height: pieRoom + 2 * padding };
     if (legendAt !== 'none' && wedges.length) {
         const legendValue = opts.legendValue ?? (w => fmtNum(w.value));
         const rows = wedges.map(w => ({ label: measure(w.label, font).width, value: legendValue(w), pct: pct(w) }));
@@ -166,11 +178,19 @@ export function pieLayout(slices, opts) {
         const rowHeight = ceil(font.size * LEGEND_ROW);
         const lw = SWATCH + SWATCH_GAP + labelW + COL_GAP + valueW + COL_GAP + pctW;
         const lh = rows.length * rowHeight;
-        const right = legendAt === 'right' || (legendAt === 'auto' && min(width - lw - LEGEND_GAP, height) >= min(width, height - lh - LEGEND_GAP));
-        const [x, y] = right
-            ? [width - padding - lw, max(padding, (height - lh) / 2)]
-            : [max(padding, (width - lw) / 2), height - padding - lh];
-        box = right ? { x: 0, y: 0, width: x - LEGEND_GAP + padding, height } : { x: 0, y: 0, width, height: y - LEGEND_GAP + padding };
+        let x, y;
+        if (radius === undefined) {
+            const height = opts.height;
+            const right = legendAt === 'right' || (legendAt === 'auto' && min(width - lw - LEGEND_GAP, height) >= min(width, height - lh - LEGEND_GAP));
+            [x, y] = right ? [width - padding - lw, max(padding, (height - lh) / 2)] : [max(padding, (width - lw) / 2), height - padding - lh];
+            box = right ? { x: 0, y: 0, width: x - LEGEND_GAP + padding, height } : { x: 0, y: 0, width, height: y - LEGEND_GAP + padding };
+        }
+        else {
+            const right = legendAt === 'right' || (legendAt === 'auto' && width - 2 * padding - LEGEND_GAP - lw >= 2 * radius);
+            [x, y] = right ? [width - padding - lw, max(padding, padding + (pieRoom - lh) / 2)] : [max(padding, (width - lw) / 2), padding + pieRoom + LEGEND_GAP];
+            if (right)
+                box = { ...box, width: x - LEGEND_GAP + padding };
+        }
         const swatch = x;
         const label = swatch + SWATCH + SWATCH_GAP;
         const value = label + labelW + COL_GAP + valueW;
@@ -179,23 +199,27 @@ export function pieLayout(slices, opts) {
             rows: rows.map((r, i) => ({ wedge: i, y: y + (i + 0.5) * rowHeight, value: r.value, pct: r.pct })),
         };
     }
+    const height = opts.height ?? max(box.height, legend ? legend.y + legend.height + padding : 0);
     const insideText = opts.insideText ?? (w => [pct(w)]);
-    const outsideText = opts.outsideText ?? (legend ? (w => [pct(w)]) : (w => [`${w.label} ${pct(w)}`]));
+    const outsideText = opts.outsideText ?? defaultOutsideText(!!legend);
     const inside = wedges.map(w => textOf(insideText(w)));
     const outside = wedges.map(w => textOf(outsideText(w)));
     const rMax = min(box.width, box.height) / 2 - padding;
     const rMin = MIN_R * min(box.width, box.height);
     // Which labels go outside depends on the radius, which depends on how wide the outside labels are: settle both.
     const sideOf = (w) => sin((w.a0 + w.a1) / 2) >= 0 ? 1 : -1;
+    // (Whether a label fits inside is up to the radius it's drawn at.)
     const settle = (wedges) => {
-        let r = rMax;
+        let r = radius ?? rMax;
         let out = [];
         for (let pass = 0; pass < 4; pass++) {
-            const r0 = r * hole;
-            const next = wedges.map((w, i) => position === 'outside' || (position === 'auto' && !insideSpot(w, r0, r, inside[i])));
+            const drawn = r * scale;
+            const next = wedges.map((w, i) => position === 'outside' || (position === 'auto' && !insideSpot(w, drawn * hole, drawn, inside[i])));
             if (pass && next.every((o, i) => o === out[i]))
                 break;
             out = next;
+            if (radius !== undefined)
+                break;
             const across = (side) => {
                 const ws = wedges.flatMap((w, i) => out[i] && position !== 'none' && sideOf(w) === side ? [outside[i].width] : []);
                 return ws.length ? LEADER_OUT + LEADER_ACROSS + TEXT_GAP + max(...ws) : 0;
@@ -212,9 +236,12 @@ export function pieLayout(slices, opts) {
     if (rotation === 'auto' && position !== 'none' && out.some(o => o)) {
         // The outside wedges' mean direction, turned to 3 o'clock
         const mids = wedges.flatMap((w, i) => out[i] ? [midAngle(w)] : []);
-        const mean = atan2(mids.reduce((t, a) => t + sin(a), 0), mids.reduce((t, a) => t + cos(a), 0));
-        wedges = pieWedges(slices, { ...opts, rotation: (PI / 2 - mean) * 180 / PI });
-        ({ r, out } = settle(wedges));
+        const [sy, sx] = [mids.reduce((t, a) => t + sin(a), 0), mids.reduce((t, a) => t + cos(a), 0)];
+        // (none if they point every way at once, as two opposite wedges do)
+        if (hypot(sx, sy) > 1e-6 * mids.length) {
+            wedges = pieWedges(slices, { ...opts, rotation: (PI / 2 - atan2(sy, sx)) * 180 / PI });
+            ({ r, out } = settle(wedges));
+        }
     }
     r *= scale;
     const r0 = r * hole;
@@ -224,6 +251,8 @@ export function pieLayout(slices, opts) {
     const slack = max(0, box.width - 2 * padding - leftW - 2 * r - rightW);
     const cx = box.x + padding + slack / 2 + leftW + r;
     const cy = box.y + box.height / 2;
+    // How far outside labels may spread: the box, or the pie's own room
+    const [top, bottom] = radius === undefined ? [padding, height - padding] : [padding, padding + pieRoom];
     const labels = [];
     if (position !== 'none') {
         wedges.forEach((w, i) => {
@@ -237,12 +266,12 @@ export function pieLayout(slices, opts) {
         for (const side of [-1, 1]) {
             let kept = wedges.flatMap((w, i) => out[i] && sideOf(w) === side ? [i] : []);
             const col = side * (r + LEADER_OUT + LEADER_ACROSS);
-            const room = side > 0 ? width - padding - (cx + col + TEXT_GAP) : cx + col - TEXT_GAP - padding;
+            const room = side > 0 ? box.x + box.width - padding - (cx + col + TEXT_GAP) : cx + col - TEXT_GAP - padding;
             kept = kept.filter(i => outside[i].width <= room);
             const elbow = (i) => polar(r + LEADER_OUT, (wedges[i].a0 + wedges[i].a1) / 2);
             for (;;) {
                 kept.sort((a, b) => elbow(a)[1] - elbow(b)[1]);
-                const ys = spread(kept.map(i => elbow(i)[1]), kept.map(i => outside[i].height), padding - cy, height - padding - cy);
+                const ys = spread(kept.map(i => elbow(i)[1]), kept.map(i => outside[i].height), top - cy, bottom - cy);
                 if (ys) {
                     kept.forEach((i, k) => {
                         const w = wedges[i];
@@ -265,3 +294,17 @@ export function pieLayout(slices, opts) {
 }
 /** A wedge's middle angle. */
 export const midAngle = (w) => (w.a0 + w.a1) / 2;
+/** The largest `radius` at which each of `pies`, drawn at its `scale`, fits a `width` × `height` box with its labels
+ *  (its legend goes beside or below that box, outside it): pies laid out with it, and `areaScale`, compare by area and
+ *  line up by center. Its options are `PieChart`'s: `font` defaults to plotly's family at 12px, `measureText` to a
+ *  canvas's. */
+export function fitRadius(pies, opts) {
+    const { legend = 'none', labels = 'auto', padding = 8 } = opts;
+    const font = { ...PIE_FONT, ...opts.font };
+    const measure = opts.measureText ?? defaultMeasureText();
+    const outsideText = opts.outsideText ?? defaultOutsideText(legend !== 'none');
+    const fits = pies.flatMap(({ slices, scale = 1 }) => scale > 0
+        ? [pieLayout(slices, { ...opts, font, measure, outsideText, legend: 'none', scale }).r / scale]
+        : []);
+    return min(...fits, opts.height / 2 - padding - labelRoom(labels, font.size * LINE_HEIGHT));
+}

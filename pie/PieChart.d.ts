@@ -4,11 +4,12 @@
 import { type CSSProperties } from 'react';
 import type { MeasureText } from '../core/measure.js';
 import { type PieFont, type PieLayoutOpts, type PieSlice, type Wedge } from './pie.js';
-export declare const PIE_FONT: PieFont;
 export interface PieChartProps extends Omit<PieLayoutOpts, 'width' | 'height' | 'font' | 'measure'> {
     slices: readonly PieSlice[];
-    width: number;
-    height: number;
+    /** Px. Default its container's width (measured, so nothing draws until it's known). */
+    width?: number;
+    /** Px. Needed unless there's a `radius`; with one, it defaults to what the pie and its legend need. */
+    height?: number;
     /** Default plotly's family, at 12px. */
     font?: Partial<PieFont>;
     /** Default the canvas's (in a browser); `fontMeasureText` elsewhere. */
@@ -22,8 +23,8 @@ export interface PieChartProps extends Omit<PieLayoutOpts, 'width' | 'height' | 
     fadeOpacity?: number;
     /** How far the active wedge pulls out, px (keep it within `padding`). Default 6. */
     pull?: number;
-    /** A donut's middle, given the active wedge (or none) and the total. Default: the active wedge's label, value and
-     *  percent; else the total. */
+    /** A donut's middle, given the active wedge (or none) and the total. Default: the active wedge's label, value (as
+     *  `legendValue` has it) and percent; else the total. */
     center?: (active: Wedge | null, total: number) => string[];
     /** Text and leaders. Default `var(--pltly-text, #444)`. */
     color?: string;
@@ -31,4 +32,6 @@ export interface PieChartProps extends Omit<PieLayoutOpts, 'width' | 'height' | 
     style?: CSSProperties;
     'aria-label'?: string;
 }
+/** A pie's wedges, labels and legend, with hover / focus / pin; `width` (else its container's) × `height` px (else as
+ *  tall as it needs, with a `radius`). */
 export declare function PieChart(props: PieChartProps): import("react/jsx-runtime").JSX.Element;

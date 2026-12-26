@@ -1,6 +1,8 @@
 /**
  * `<PlotNotes>`: the open plot notes' text, below the plot (`useNotes` says which are open). Inline styles, and class
- * names (`pltly-notes`, `pltly-note`, `pltly-note-<severity>`, `pltly-note-pinned`, …) to restyle them by.
+ * names (`pltly-notes`, `pltly-note`, `pltly-note-<severity>`, `pltly-note-pinned`, …) to restyle them by. No native
+ * `title` tooltips (slow, unstyled): a note's header says it's pinned by `aria-pressed` and its ✕, and apps add their
+ * own tooltips if they want them.
  */
 import type { CSSProperties, ReactNode } from 'react';
 import { type NoteColorOverrides, type PointNote, type RangeNote } from '../core/notes.js';
