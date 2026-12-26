@@ -10,7 +10,7 @@
  * Not covered (callers reject these attributes): `marker.cornerradius`, `insidetextfont` /
  * `outsidetextfont`, per-bar `textposition` / `texttemplate`, log axes.
  */
-import { contrast, textShadow } from './color'
+import { contrast, textShadow } from '../core/color'
 import type { MeasureText } from './legend'
 import type { BarTrace, Datum, UniformText } from './schema'
 import { LINE_SPACING, templateString, textBox } from './text'

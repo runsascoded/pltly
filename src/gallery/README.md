@@ -1,0 +1,69 @@
+# Gallery
+
+Charts as pltly draws them, in Node, with text measured from the Inter fixtures (a browser without Inter draws these in another font, so text may sit a little off). Configs are in `*.tsx` here; `gallery.test.tsx` compares each with its file in `svg/`, and `pnpm vitest run src/gallery -u` rewrites them (and this page) for review in the diff. The demo's `pie.html` shows the same charts live.
+
+## Pies
+
+### Labels outside the wedges they don't fit in
+
+Each wedge's percent inside it where it fits; else its name and percent outside, on a leader.
+
+![Labels outside the wedges they don't fit in][pie-expenses]
+
+### With a legend
+
+The legend names every slice, with its value and percent, so labels outside show just percents.
+
+![With a legend][pie-expenses-legend]
+
+### A donut, its total in the middle
+
+Picking a wedge (hover, focus or tap) shows its name, value and percent in the middle instead.
+
+![A donut, its total in the middle][pie-donut]
+
+### A pinned wedge, on a dark page
+
+The pinned wedge pulls out and the others fade, in the pie and the legend. Colors come from `--pltly-text` and `--pltly-paper-bg`.
+
+![A pinned wedge, on a dark page][pie-pinned-dark]
+
+### Two pies, sized by their totals
+
+Each pie's area is in proportion to its total (`areaScale`), as hccs-funds' income and expenses are.
+
+![Two pies, sized by their totals][pie-compare]
+
+### On a phone
+
+Too narrow for a legend beside the pie, so `legend="auto"` puts it below.
+
+![On a phone][pie-phone]
+
+### Too many to label
+
+Outside labels that won't fit without overlapping are left out, the smallest wedges' first.
+
+![Too many to label][pie-many]
+
+### Glyphs, sized by their totals
+
+Two wedges each (entries and exits, as on path's station map), in the order given, counts inside.
+
+![Glyphs, sized by their totals][pie-glyphs]
+
+### One slice
+
+A whole disc, its label in the middle.
+
+![One slice][pie-one]
+
+[pie-expenses]: svg/pie-expenses.svg
+[pie-expenses-legend]: svg/pie-expenses-legend.svg
+[pie-donut]: svg/pie-donut.svg
+[pie-pinned-dark]: svg/pie-pinned-dark.svg
+[pie-compare]: svg/pie-compare.svg
+[pie-phone]: svg/pie-phone.svg
+[pie-many]: svg/pie-many.svg
+[pie-glyphs]: svg/pie-glyphs.svg
+[pie-one]: svg/pie-one.svg

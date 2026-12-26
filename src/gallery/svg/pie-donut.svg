@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="260" viewBox="0 0 520 260" class="pltly-pie" role="group" font-family="Inter" font-size="12">
+<g transform="translate(146.3427734375,130)">
+<path class="pltly-pie-wedge" data-label="Donations" d="M97.57,2.45A97.6,97.6 0 1 1 -87.17,-43.9L-47.94,-24.14A53.68,53.68 0 1 0 53.66,1.35Z" fill="#1f77b4" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Donations: 52k (57%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Grants" d="M-87.17,-43.9A97.6,97.6 0 0 1 79.22,-57.01L43.57,-31.35A53.68,53.68 0 0 0 -47.94,-24.14Z" fill="#ff7f0e" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Grants: 30k (33%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Events" d="M79.22,-57.01A97.6,97.6 0 0 1 97.41,-6.15L53.57,-3.38A53.68,53.68 0 0 0 43.57,-31.35Z" fill="#2ca02c" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Events: 8.2k (8.9%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Merch" d="M97.41,-6.15A97.6,97.6 0 0 1 97.58,1.85L53.67,1.02A53.68,53.68 0 0 0 53.57,-3.38Z" fill="#d62728" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Merch: 1.2k (1.3%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Interest" d="M97.58,1.85A97.6,97.6 0 0 1 97.57,2.45L53.66,1.35A53.68,53.68 0 0 0 53.67,1.02Z" fill="#9467bd" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Interest: 90 (0.1%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<text x="-19.48" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="-19.48" y="77.63">57%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<text x="-6.29" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="-6.29" y="-79.78">33%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<text x="71.22" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="71.22" y="-25.47">8.9%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="97.58,-2.15 107.57,-2.37 119.6,-2.37" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="122.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="122.6" y="-2.37">1.3%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="97.58,2.15 107.57,2.37 119.6,14.03" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="122.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="122.6" y="14.03">0.1%</tspan>
+</text>
+</g>
+<text class="pltly-pie-center" text-anchor="middle" dominant-baseline="central" fill="var(--pltly-text, #444)" pointer-events="none">
+<tspan x="0" y="-7.2" font-weight="600">$92k</tspan>
+<tspan x="0" y="7.2">Income</tspan>
+</text>
+</g>
+<g class="pltly-pie-legend">
+<g class="pltly-pie-legend-row" data-label="Donations" opacity="1" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Donations: $52k (57%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="352.896484375" y="80" width="159.103515625" height="20" fill="transparent">
+</rect>
+<rect x="352.896484375" y="85" width="10" height="10" rx="2" fill="#1f77b4">
+</rect>
+<text x="368.896484375" y="90" dominant-baseline="central" fill="var(--pltly-text, #444)">Donations</text>
+<text x="470.25" y="90" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$52k</text>
+<text x="512" y="90" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">57%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Grants" opacity="1" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Grants: $30k (33%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="352.896484375" y="100" width="159.103515625" height="20" fill="transparent">
+</rect>
+<rect x="352.896484375" y="105" width="10" height="10" rx="2" fill="#ff7f0e">
+</rect>
+<text x="368.896484375" y="110" dominant-baseline="central" fill="var(--pltly-text, #444)">Grants</text>
+<text x="470.25" y="110" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$30k</text>
+<text x="512" y="110" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">33%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Events" opacity="1" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Events: $8.2k (8.9%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="352.896484375" y="120" width="159.103515625" height="20" fill="transparent">
+</rect>
+<rect x="352.896484375" y="125" width="10" height="10" rx="2" fill="#2ca02c">
+</rect>
+<text x="368.896484375" y="130" dominant-baseline="central" fill="var(--pltly-text, #444)">Events</text>
+<text x="470.25" y="130" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$8.2k</text>
+<text x="512" y="130" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">8.9%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Merch" opacity="1" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Merch: $1.2k (1.3%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="352.896484375" y="140" width="159.103515625" height="20" fill="transparent">
+</rect>
+<rect x="352.896484375" y="145" width="10" height="10" rx="2" fill="#d62728">
+</rect>
+<text x="368.896484375" y="150" dominant-baseline="central" fill="var(--pltly-text, #444)">Merch</text>
+<text x="470.25" y="150" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$1.2k</text>
+<text x="512" y="150" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">1.3%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Interest" opacity="1" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Interest: $90 (0.1%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="352.896484375" y="160" width="159.103515625" height="20" fill="transparent">
+</rect>
+<rect x="352.896484375" y="165" width="10" height="10" rx="2" fill="#9467bd">
+</rect>
+<text x="368.896484375" y="170" dominant-baseline="central" fill="var(--pltly-text, #444)">Interest</text>
+<text x="470.25" y="170" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$90</text>
+<text x="512" y="170" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">0.1%</text>
+</g>
+</g>
+</svg>

@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300" viewBox="0 0 480 300" class="pltly-pie" role="group" font-family="Inter" font-size="12">
+<g transform="translate(172.966796875,150)">
+<path class="pltly-pie-wedge" data-label="Hoboken" d="M0,0L113.96,29.04A117.6,117.6 0 0 1 -74.07,91.34Z" fill="#1f77b4" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Hoboken: 400 (32%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Jersey City" d="M0,0L-74.07,91.34A117.6,117.6 0 0 1 -107.75,-47.12Z" fill="#ff7f0e" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Jersey City: 260 (21%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Bayonne" d="M0,0L-107.75,-47.12A117.6,117.6 0 0 1 -29.93,-113.73Z" fill="#2ca02c" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Bayonne: 180 (14%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Union City" d="M0,0L-29.93,-113.73A117.6,117.6 0 0 1 39.6,-110.73Z" fill="#d62728" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Union City: 120 (9.6%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="West New York" d="M0,0L39.6,-110.73A117.6,117.6 0 0 1 83.87,-82.44Z" fill="#9467bd" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="West New York: 90 (7.2%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="North Bergen" d="M0,0L83.87,-82.44A117.6,117.6 0 0 1 104.5,-53.93Z" fill="#8c564b" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="North Bergen: 60 (4.8%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Weehawken" d="M0,0L104.5,-53.93A117.6,117.6 0 0 1 113.76,-29.79Z" fill="#e377c2" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Weehawken: 44 (3.5%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Secaucus" d="M0,0L113.76,-29.79A117.6,117.6 0 0 1 116.94,-12.43Z" fill="#7f7f7f" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Secaucus: 30 (2.4%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Harrison" d="M0,0L116.94,-12.43A117.6,117.6 0 0 1 117.6,0.5Z" fill="#bcbd22" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Harrison: 22 (1.8%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Kearny" d="M0,0L117.6,0.5A117.6,117.6 0 0 1 117.23,9.32Z" fill="#17becf" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Kearny: 15 (1.2%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Guttenberg" d="M0,0L117.23,9.32A117.6,117.6 0 0 1 116.54,15.76Z" fill="#1f77b4" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Guttenberg: 11 (0.9%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="East Newark" d="M0,0L116.54,15.76A117.6,117.6 0 0 1 115.82,20.41Z" fill="#ff7f0e" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="East Newark: 8 (0.6%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Newark" d="M0,0L115.82,20.41A117.6,117.6 0 0 1 115.15,23.88Z" fill="#2ca02c" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Newark: 6 (0.5%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Elizabeth" d="M0,0L115.15,23.88A117.6,117.6 0 0 1 114.65,26.18Z" fill="#d62728" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Elizabeth: 4 (0.3%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Linden" d="M0,0L114.65,26.18A117.6,117.6 0 0 1 114.24,27.9Z" fill="#9467bd" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Linden: 3 (0.2%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Rahway" d="M0,0L114.24,27.9A117.6,117.6 0 0 1 113.96,29.04Z" fill="#8c564b" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Rahway: 2 (0.2%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<text x="22.19" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="22.19" y="66.98">32%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<text x="-68.56" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="-68.56" y="16.68">21%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<text x="-45.88" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="-45.88" y="-53.6">14%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<text x="3.03" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="3.03" y="-70.49">9.6%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<text x="50.67" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="50.67" y="-79.27">7.2%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="95.26,-68.96 103.36,-74.82 139.6,-74.82" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="-74.82">North Bergen 4.8%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="109.8,-42.12 119.14,-45.7 139.6,-45.7" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="-45.7">Weehawken 3.5%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="115.68,-21.17 125.51,-22.97 139.6,-22.97" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="-22.97">Secaucus 2.4%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="117.45,-5.98 127.44,-6.49 139.6,-6.49" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="-6.49">Harrison 1.8%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="117.5,4.91 127.49,5.33 139.6,9.91" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="9.91">Kearny 1.2%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="116.93,12.54 126.87,13.61 139.6,26.31" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="26.31">Guttenberg 0.9%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="116.2,18.09 126.08,19.62 139.6,42.71" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="42.71">East Newark 0.6%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="115.5,22.15 125.32,24.03 139.6,59.11" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="59.11">Newark 0.5%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="114.91,25.03 124.68,27.16 139.6,75.51" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="75.51">Elizabeth 0.3%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="114.45,27.04 124.18,29.34 139.6,91.91" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="91.91">Linden 0.2%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="114.1,28.47 123.8,30.89 139.6,108.31" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="108.31">Rahway 0.2%</tspan>
+</text>
+</g>
+</g>
+</svg>

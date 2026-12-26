@@ -8,7 +8,7 @@ import type { PatternScene } from '../../src/svg/pattern'
 import type { BarText } from '../../src/svg/barText'
 import type { Trace } from '../../src/svg/schema'
 import { rotateBox } from '../../src/svg/axisLabels'
-import { canvasMeasureText } from '../../src/svg/measure'
+import { canvasMeasureText } from '../../src/core/measure'
 import { lineRuns, textBox } from '../../src/svg/text'
 import { symbolPath, type MarkerSymbol } from '../../src/svg/symbols'
 

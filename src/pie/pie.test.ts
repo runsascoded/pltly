@@ -1,0 +1,126 @@
+import { describe, expect, test } from 'vitest'
+import { DEFAULT_COLORWAY } from '../core/colorway'
+import type { MeasureText } from '../core/measure'
+import { areaScale, midAngle, pieLayout, pieWedges, wedgePath, type PieLayout } from './pie'
+
+const { PI } = Math
+/** 6px a character, as tall as the font. */
+const measure: MeasureText = (text, font) => ({ width: 6 * text.length, height: font.size })
+const font = { family: 'test', size: 10 }
+const r9 = (v: number) => Math.round(v * 1e9) / 1e9 || 0
+const slices = (...values: number[]) => values.map((value, i) => ({ label: String.fromCharCode(65 + i), value }))
+const summary = (L: PieLayout) => L.labels.map(l => ({ label: L.wedges[l.wedge].label, lines: l.lines, inside: l.inside, anchor: l.anchor }))
+
+describe('pieWedges', () => {
+  test('largest first, from 12 o\'clock clockwise; colors by slice, not by place', () => {
+    expect(pieWedges(slices(1, 3)).map(w => ({ ...w, a0: r9(w.a0), a1: r9(w.a1) }))).toEqual([
+      { index: 1, label: 'B', value: 3, frac: 0.75, color: DEFAULT_COLORWAY[1], a0: 0, a1: r9(1.5 * PI) },
+      { index: 0, label: 'A', value: 1, frac: 0.25, color: DEFAULT_COLORWAY[0], a0: r9(1.5 * PI), a1: r9(2 * PI) },
+    ])
+  })
+  test('in the order given, counterclockwise, rotated', () => {
+    expect(pieWedges(slices(1, 3), { sort: false, direction: 'counterclockwise', rotation: 90 }).map(w => [w.label, r9(w.a0), r9(w.a1)])).toEqual([
+      ['A', 0, r9(PI / 2)],
+      ['B', r9(-1.5 * PI), 0],
+    ])
+  })
+  test('non-positive and non-numeric values are left out', () => {
+    expect(pieWedges([...slices(2, 0, -1), { label: 'D', value: NaN }, { label: 'E', value: 2 }]).map(w => [w.label, w.frac])).toEqual([['A', 0.5], ['E', 0.5]])
+  })
+})
+
+describe('wedgePath', () => {
+  test('a quarter pie, and a quarter donut', () => {
+    expect(wedgePath(0, 10, 0, PI / 2)).toBe('M0,0L0,-10A10,10 0 0 1 10,0Z')
+    expect(wedgePath(5, 10, 0, PI / 2)).toBe('M0,-10A10,10 0 0 1 10,0L5,0A5,5 0 0 0 0,-5Z')
+  })
+  test('more than half: the large arc', () => {
+    expect(wedgePath(0, 10, 0, 1.5 * PI)).toBe('M0,0L0,-10A10,10 0 1 1 -10,0Z')
+  })
+  test('all the way round: a disc, or a ring (its hole drawn the other way)', () => {
+    expect(wedgePath(0, 10, 0, 2 * PI)).toBe('M0,-10A10,10 0 1 1 0,10A10,10 0 1 1 0,-10Z')
+    expect(wedgePath(4, 10, 0, 2 * PI)).toBe('M0,-10A10,10 0 1 1 0,10A10,10 0 1 1 0,-10ZM0,-4A4,4 0 1 0 0,4A4,4 0 1 0 0,-4Z')
+  })
+})
+
+test('areaScale: areas in proportion to totals', () => {
+  expect([areaScale(25, 100), areaScale(100, 100), areaScale(0, 100), areaScale(5, 0)]).toEqual([0.5, 1, 0, 0])
+})
+
+describe('pieLayout', () => {
+  const base = { width: 300, height: 200, font, measure }
+
+  test('a label inside the wedge it fits in, else outside; the outside ones turned to 3 o\'clock', () => {
+    const L = pieLayout(slices(97, 3), base)
+    expect(summary(L)).toEqual([
+      { label: 'A', lines: ['97%'], inside: true, anchor: 'middle' },
+      { label: 'B', lines: ['B 3%'], inside: false, anchor: 'start' },
+    ])
+    expect(r9(midAngle(L.wedges[1]) % (2 * PI))).toBe(r9(PI / 2))
+    // The leader runs out from B's edge, level with it, to the text's column
+    const [edge, elbow, col] = L.labels[1].leader!
+    expect([edge, elbow, col].map(p => p.map(r9))).toEqual([[r9(L.r), 0], [r9(L.r + 10), 0], [r9(L.r + 22), 0]])
+    expect([L.labels[1].x, L.labels[1].y].map(r9)).toEqual([r9(L.r + 25), 0])
+  })
+
+  test('the radius leaves room for the outside labels; the pie and its labels are centered in the box', () => {
+    const L = pieLayout(slices(97, 3), base)
+    // 200px tall: 100 - 8 padding - (10 out + 12 line height) for labels above and below
+    expect(L.r).toBe(70)
+    // 'B 3%' is 24px wide: the pie and its labels span 2·70 + 10 + 12 + 3 + 24 = 189px of the 284 inside the padding
+    expect(r9(L.cx)).toBe(r9(8 + (284 - 189) / 2 + 70))
+    expect(L.cy).toBe(100)
+  })
+
+  test('a given rotation is kept', () => {
+    const L = pieLayout(slices(97, 3), { ...base, rotation: 0 })
+    expect(r9(midAngle(L.wedges[1]))).toBe(r9(2 * PI - 0.03 * PI))
+    expect(summary(L)[1]).toEqual({ label: 'B', lines: ['B 3%'], inside: false, anchor: 'end' })
+  })
+
+  test('outside labels that don\'t fit without overlapping are left out, the smallest wedges\' first', () => {
+    const L = pieLayout(slices(1000, 20, 18, 16, 14, 12, 10, 8, 6, 4, 2), { ...base, height: 120 })
+    const outside = L.labels.filter(l => !l.inside)
+    // 104px between the paddings holds 7 lines of 12px, 2px apart: I, J and K are left out
+    expect(outside.map(l => L.wedges[l.wedge].label)).toEqual(['B', 'C', 'D', 'E', 'F', 'G', 'H'])
+    const ys = outside.map(l => l.y).sort((a, b) => a - b)
+    expect(ys.slice(1).map((y, i) => y - ys[i] >= 12 + 2 - 1e-9)).toEqual([true, true, true, true, true, true])
+    expect(outside.every(l => l.y - 6 >= 8 - L.cy - 1e-9 && l.y + 6 <= 120 - 8 - L.cy + 1e-9)).toBe(true)
+  })
+
+  test('`labels`: `\'inside\'` drops those that don\'t fit; `\'none\'` has none', () => {
+    expect(summary(pieLayout(slices(97, 3), { ...base, labels: 'inside' }))).toEqual([{ label: 'A', lines: ['97%'], inside: true, anchor: 'middle' }])
+    expect(pieLayout(slices(97, 3), { ...base, labels: 'none' }).labels).toEqual([])
+  })
+
+  test('`scale` draws a fraction of the radius that fits; `hole` makes a donut', () => {
+    const L = pieLayout(slices(1, 1), { ...base, scale: 0.5, hole: 0.6 })
+    expect([L.r, L.r0]).toEqual([46, 46 * 0.6])
+  })
+
+  test('one slice: its label in the middle', () => {
+    const L = pieLayout(slices(5), base)
+    expect(L.labels.map(l => [l.lines, l.x, l.y])).toEqual([[['100%'], 0, 0]])
+  })
+
+  describe('legend', () => {
+    const many = slices(5, 3, 2)
+    test('`\'auto\'`: beside the pie in a wide box, with each slice\'s value and percent; outside labels just percents', () => {
+      const L = pieLayout(many, { ...base, legend: 'auto' })
+      const lg = L.legend!
+      expect(lg.x).toBeGreaterThan(L.cx + L.r)
+      expect(lg.rows.map(r => [L.wedges[r.wedge].label, r.value, r.pct])).toEqual([['A', '5', '50%'], ['B', '3', '30%'], ['C', '2', '20%']])
+      // 3 rows of 16px, centered
+      expect([lg.height, lg.y]).toEqual([48, 76])
+    })
+    test('`\'auto\'`: below the pie in a narrow box', () => {
+      const L = pieLayout(many, { ...base, width: 150, height: 300, legend: 'auto' })
+      expect(L.legend!.y).toBeGreaterThan(L.cy + L.r)
+      expect(L.legend!.y + L.legend!.height).toBe(300 - 8)
+    })
+    test('with a legend, a label outside is just the percent', () => {
+      const L = pieLayout(slices(97, 3), { ...base, legend: 'right' })
+      expect(summary(L)[1].lines).toEqual(['3%'])
+    })
+  })
+})

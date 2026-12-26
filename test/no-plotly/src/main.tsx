@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { autoMobileConfig } from 'pltly/mobile'
 import { legendBelow, noteHoverTrace, repelLabels, seriesTraces, themedLayout, withNotes, yearTicks } from 'pltly/plotly'
 import { HoverBox, PlotNotes, SeriesIcon, SvgBackend, useCustomHover, useNotes, usePlotAreaWidth, useTheme, useTraceHighlight } from 'pltly/react/svg'
+import { areaScale, PieChart } from 'pltly/pie'
 import { layoutScene, type Layout, type Trace } from 'pltly/svg'
 import { sceneToSvg } from 'pltly/svg/static'
 
@@ -59,6 +60,7 @@ function App() {
       />
       <HoverBox state={hover}>{groups => groups.map(g => <span key={g.key}>{g.point.trace.name}</span>)}</HoverBox>
       <SeriesIcon mode="stack" />
+      <PieChart slices={[{ label: 'a', value: 2 }, { label: 'b', value: 1 }]} width={300} height={200} hole={0.5} legend="auto" scale={areaScale(3, 4)} />
       {/* @ts-expect-error `brush` is plotly-only, so not a prop. */}
       <SvgBackend data={data} brush />
     </div>

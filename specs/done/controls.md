@@ -1,6 +1,8 @@
 # `pltly/controls`: reusable plot controls
 
-**On hold (2026-12-19): the home is under review; don't implement in pltly yet.** None of these controls is plot-specific, and a general toolkit repo of reusable packages (UI, pipelines, IaC) is being planned from njt (`~/c/hccs/njt/specs/harmonize-pipelines.md`; `hudcostreets`, proposed name `data-tools`). The split: `MultiSelect` and `Seg` in its `ui` package; the codec as `codesParam` options in use-prms (`~/c/js/use-prms/specs/codes-param-default-groups.md`); pltly's plot toggles ([`plot-kit.md`](plot-kit.md)) built on `ui`'s `Seg`.
+**Superseded (2026-12-26): built in tk (`~/c/hccs/tk`), not pltly.** `tk-multi-select` (this spec's `MultiSelect`, with path's, ctbk's and hbt's changes; path uses it) and `tk-toggle` (the `Seg`) are built there, and tk's `specs/initial.md` says they replace this spec. pltly's plot toggles ([`plot-kit.md`](../plot-kit.md)) wrap `tk-toggle`. The rest of this spec is as it stood when put on hold:
+
+**On hold (2026-12-19): the home is under review; don't implement in pltly yet.** None of these controls is plot-specific, and a general toolkit repo of reusable packages (UI, pipelines, IaC) is being planned from njt (`~/c/hccs/njt/specs/harmonize-pipelines.md`; `hudcostreets`, proposed name `data-tools`). The split: `MultiSelect` and `Seg` in its `ui` package; the codec as `codesParam` options in use-prms (`~/c/js/use-prms/specs/codes-param-default-groups.md`); pltly's plot toggles ([`plot-kit.md`](../plot-kit.md)) built on `ui`'s `Seg`.
 
 Status: requested (2026-09-27) from the ctbk.dev session; the user approved `pltly/controls` as the home for reusable multi-select and related plot controls.
 
@@ -21,7 +23,7 @@ Ant Design's `TreeSelect` (`treeCheckable`), MUI X's `RichTreeView` (checkbox se
 
 ### Packaging
 
-`pltly/controls` stays a subpath of pltly, with no plotly.js import, so apps that use it pay nothing for the plots. Make `plotly.js` an optional peer (`peerDependenciesMeta: { "plotly.js": { optional: true } }`) so an app without plots (a paginated table's row filters, say) can install pltly for its controls without a missing-peer warning; [`svg-backend.md`](svg-backend.md) needs it optional anyway. Split it into a workspace package of its own only if a consumer ever needs to version the controls apart from the plots.
+`pltly/controls` stays a subpath of pltly, with no plotly.js import, so apps that use it pay nothing for the plots. Make `plotly.js` an optional peer (`peerDependenciesMeta: { "plotly.js": { optional: true } }`) so an app without plots (a paginated table's row filters, say) can install pltly for its controls without a missing-peer warning; [`svg-backend.md`](../svg-backend.md) needs it optional anyway. Split it into a workspace package of its own only if a consumer ever needs to version the controls apart from the plots.
 
 ## Scope
 

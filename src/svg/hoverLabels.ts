@@ -26,7 +26,7 @@
  *   (`LINE_SPACING` 1.3).
  */
 import { legendGroups, legendSymbol, type LegendItemScene, type MeasureText } from './legend'
-import { BACKGROUND, DEFAULT_LINE, addOpacity, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color'
+import { BACKGROUND, DEFAULT_LINE, addOpacity, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from '../core/color'
 import { LINE_SPACING, plainText, splitLines, templateString, textBox, type TextBox } from './text'
 import { dashStyle } from './dash'
 import { axisById, eventPoint, xAxisOf, yAxisOf, type HoverAxis, type HoverModel, type HoverPoint, type HoverResult, type SpikePoint } from './hover'

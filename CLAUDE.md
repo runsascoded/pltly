@@ -27,6 +27,9 @@ src/
 │   ├── errors.ts        # errorReporter: `onError` once per failure, until the plot draws (both backends)
 │   ├── notes.ts         # PlotNote (a shaded x-range or a point, with text): which notes cover an x, their dates, severity colors
 │   ├── x-range.ts       # A controlled x range (`xRange` / `onXRangeChange`, both backends): read from relayout updates, compared, set on a layout
+│   ├── colorway.ts      # DEFAULT_COLORWAY: plotly's trace colors (both backends, pies)
+│   ├── color.ts         # Color parse/mix/contrast (default grid color, bar opacity, text on a fill); internal, not exported from `pltly/core`
+│   ├── measure.ts       # MeasureText; canvas text measurement (the SVG backend's layout, pies); `pltly/svg` exports it
 │   └── index.ts
 ├── react/             # React hooks and components
 │   ├── Plot.tsx         # Composed <Plot> with all features wired together; `backend` takes another renderer
@@ -97,7 +100,6 @@ src/
 │   ├── images.ts        # `layout.images`: pictures on axis or paper coordinates, by layer
 │   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels
 │   ├── AnnotationLayer.tsx  # Renders annotations; click / hover events
-│   ├── color.ts         # Color parse/mix (default grid color, bar opacity)
 │   ├── dash.ts          # line.dash → stroke-dasharray (plotly dashStyle)
 │   ├── schema.ts        # Supported plotly-subset attributes, as TS types and the runtime spec strict mode checks (`schema-parity.test.ts` keeps them in step); UnsupportedFeatureError
 │   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port)
@@ -106,7 +108,6 @@ src/
 │   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge
 │   ├── text.ts          # `<br>` / `<b>` / `<sup>` / `<sub>` / `<span style>` line runs, text boxes, `%{…}` templates
 │   ├── TextLines.tsx    # Renders `text.ts` lines (bold and styled runs) inside a `<text>`
-│   ├── measure.ts       # Canvas text measurement (injected into layoutScene)
 │   ├── fontMeasure.ts   # fontMeasureText: the same from TTF / OTF files, outside a browser
 │   ├── sfnt.ts          # Reads a font file's glyph widths, kerning, ascent / descent, outline bounds
 │   ├── static.ts        # `pltly/svg/static`: sceneToSvg, a Scene as an SVG document (react-dom/server); toImage, a figure as an image in a browser
@@ -122,6 +123,13 @@ src/
 │   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG, legend + hover interactions
 │   ├── PlotErrorBoundary.tsx  # A plot that fails to draw: caught (by default; `onError`), and a box its size says so (`errorFallback`)
 │   └── index.ts
+├── pie/               # `pltly/pie`: pies and donuts, our own design (not plotly's `pie`; specs/pie.md); no plotly.js, no SVG-backend code
+│   ├── pie.ts           # pieWedges, wedgePath, areaScale; pieLayout: radius, labels inside or outside (fanned out at 3 o'clock, the smallest dropped when crowded), legend
+│   ├── PieChart.tsx     # <PieChart>: draws a pieLayout; hover / focus picks a wedge or legend row, click / tap pins, elsewhere unpins
+│   └── index.ts
+├── gallery/           # Charts drawn in Node (Inter fixtures) and compared with `gallery/svg/*.svg`; `README.md` shows them all. Not built
+│   ├── pie.tsx          # The pie configs (also the demo's `pie.html`)
+│   └── gallery.test.tsx
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)
 ```
@@ -136,6 +144,7 @@ import { autoMobileLayout } from 'pltly/mobile'
 import { SvgPlot, computeTicks } from 'pltly/svg'
 import { fadeTargets, useOutsideDismiss } from 'pltly/interaction'
 import { SvgBackend, useTheme } from 'pltly/react/svg'
+import { PieChart, pieLayout } from 'pltly/pie'
 // <Plot backend={SvgBackend} …> renders <SvgPlot> from <Plot>'s props. `pltly/react` never imports
 // `svg/` (nor `pltly/react/svg` the plotly <Plot>), and no entry but `pltly/react` and `pltly` imports plotly.js
 // (code or types; it's an optional peer): `pnpm check-dist` checks all three. Helpers return their own types,
@@ -153,4 +162,5 @@ pnpm check-consumer <app dir> <scratch dir> [tsconfig] [--no-unit]  # after a bu
 pnpm typecheck   # tests too (the build leaves them out)
 scripts/test-fonts.py <dir with Inter-{400,600}.ttf>  # rebuild `src/svg/fixtures`
 pnpm test
+pnpm vitest run src/gallery -u  # rewrite the gallery's SVGs (and its README) after a deliberate change; review them in the diff
 ```

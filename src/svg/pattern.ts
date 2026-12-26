@@ -6,7 +6,7 @@
  *   `#getPatternAttr` (per-bar values); `lib/coerce.ts#coercePattern` (defaults).
  * - `components/legend/style.ts#styleBars` (the legend's swatch: the first bar's pattern, smaller).
  */
-import { contrast } from './color'
+import { contrast } from '../core/color'
 
 const { PI, min, sqrt } = Math
 

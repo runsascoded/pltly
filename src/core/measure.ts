@@ -1,10 +1,16 @@
 /**
- * Text measurement for legend, hover-label, tick-label and title layout. plotly measures text with `Drawing.bBox` (the text's
+ * Text measurement for the SVG backend's legend, hover-label, tick-label and title layout, and for pies. plotly measures text with `Drawing.bBox` (the text's
  * `getBoundingClientRect` in a hidden tester `<svg>`, `components/drawing/index.ts#bBox`); we use a
  * canvas 2D context's `measureText` with the same font, which agrees with it to within sub-pixel
  * shaping/rounding differences.
  */
-import type { MeasureText } from './legend'
+/** Text measurement: `width` of `text` (one line) in `font`. (`height` is informational; plotly
+ *  sizes legend rows from the font size, not measured height.) Hover labels also need the font's
+ *  `ascent`/`descent` (an SVG text box spans baseline − ascent to baseline + descent per line);
+ *  without them, `0.8·size` / `0.2·size`. */
+/** `ascent` / `descent`: the font's line, above and below the baseline. `inkAscent` / `inkDescent`: how far this
+ *  text's glyphs reach (canvas `actualBoundingBox*`), where known. */
+export type MeasureText = (text: string, font: { family: string, size: number, weight?: 'bold' }) => { width: number, height: number, ascent?: number, descent?: number, inkAscent?: number, inkDescent?: number }
 
 const cache = new Map<string, ReturnType<MeasureText>>()
 let ctx: CanvasRenderingContext2D | null = null
@@ -18,7 +24,7 @@ export const canvasMeasureText: MeasureText = (text, font) => {
   let m = cache.get(key)
   if (!m) {
     ctx ??= document.createElement('canvas').getContext('2d')
-    if (!ctx) throw new Error('pltly/svg: no canvas 2D context for text measurement')
+    if (!ctx) throw new Error('pltly: no canvas 2D context for text measurement')
     ctx.font = css
     // SVG `<text>` kerns (e.g. Arial "Pe", "Am"); canvas' default `textRendering` ('auto') doesn't at
     // small sizes, which made widths up to ~0.9px wider than plotly's `getBoundingClientRect`
@@ -33,5 +39,5 @@ export const canvasMeasureText: MeasureText = (text, font) => {
 /** `canvasMeasureText` in a browser; elsewhere, a function that throws (pass `measureText`). */
 export function defaultMeasureText(): MeasureText {
   if (typeof document !== 'undefined') return canvasMeasureText
-  return () => { throw new Error('pltly/svg: text layout needs `measureText` outside a browser') }
+  return () => { throw new Error('pltly: text layout needs `measureText` outside a browser') }
 }

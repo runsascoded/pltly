@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" class="pltly-pie" role="group" font-family="Inter" font-size="12">
+<g transform="translate(100,100)">
+<path class="pltly-pie-wedge" data-label="Everything" d="M0,-92A92,92 0 1 1 0,92A92,92 0 1 1 0,-92Z" fill="#1f77b4" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Everything: 7 (100%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<text x="0" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="0" y="-7.2">Everything</tspan>
+<tspan x="0" y="7.2">100%</tspan>
+</text>
+</g>
+</g>
+</svg>

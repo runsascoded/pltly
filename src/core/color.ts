@@ -1,6 +1,6 @@
 /**
  * The few color computations plotly performs on layout colors (default gridline color, bar pixel
- * rounding by opacity). Source: plotly `src/components/color/index.ts` (`combine`, `opacity`) and
+ * rounding by opacity), for the SVG backend and pies. Source: plotly `src/components/color/index.ts` (`combine`, `opacity`) and
  * `src/plots/cartesian/line_grid_defaults.ts` (grid color = `tinycolor.mix(axisColor, bgColor,
  * lightFraction)`), with tinycolor2's `mix` / `toRgbString` semantics.
  *

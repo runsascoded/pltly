@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { concatExtremes, findExtremes, getAutoRange } from './autorange'
 import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
-import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color'
+import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from '../core/color'
 import { hoverPoints, placedEventPoint } from './hover'
 import { layoutScene, marksInOrder, type LayoutSceneOpts, type Scene } from './scene'
 import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type LineShape, type ScatterTrace, type ShapeLayout, type Trace } from './schema'

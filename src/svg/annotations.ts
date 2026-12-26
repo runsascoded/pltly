@@ -14,7 +14,7 @@
 import { defined } from '../core/defined'
 import { findExtremes, type AxisKind, type Extremes } from './autorange'
 import { rotateBox, type LabelRotation } from './axisLabels'
-import { contrast, DEFAULT_LINE, opacity, rgbOf, toRgbString } from './color'
+import { contrast, DEFAULT_LINE, opacity, rgbOf, toRgbString } from '../core/color'
 import { loneLabel, type LoneLabel } from './hoverLabels'
 import type { MeasureText } from './legend'
 import type { PlotSize } from './margins'

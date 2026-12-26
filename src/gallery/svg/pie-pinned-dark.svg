@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="300" viewBox="0 0 560 300" class="pltly-pie" role="group" font-family="Inter" font-size="12" style="--pltly-text:#e4e4e4;--pltly-paper-bg:#1a1a2e;background:#1a1a2e">
+<g transform="translate(165.455078125,150)">
+<path class="pltly-pie-wedge" data-label="Rent" d="M110.21,41.03A117.6,117.6 0 0 1 -117.5,-4.89L-58.75,-2.44A58.8,58.8 0 0 0 55.1,20.52Z" fill="#1f77b4" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="0.3" aria-label="Rent: 1.5k (45%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Groceries" d="M-117.5,-4.89A117.6,117.6 0 0 1 -37.05,-111.61L-18.53,-55.81A58.8,58.8 0 0 0 -58.75,-2.44Z" fill="#ff7f0e" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" transform="translate(-4.79,-3.61)" aria-label="Groceries: 620 (19%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="true">
+</path>
+<path class="pltly-pie-wedge" data-label="Savings" d="M-37.05,-111.61A117.6,117.6 0 0 1 52.13,-105.41L26.06,-52.71A58.8,58.8 0 0 0 -18.53,-55.81Z" fill="#2ca02c" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="0.3" aria-label="Savings: 400 (12%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Dining out" d="M52.13,-105.41A117.6,117.6 0 0 1 89.78,-75.95L44.89,-37.98A58.8,58.8 0 0 0 26.06,-52.71Z" fill="#d62728" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="0.3" aria-label="Dining out: 210 (6.5%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Utilities" d="M89.78,-75.95A117.6,117.6 0 0 1 110.42,-40.46L55.21,-20.23A58.8,58.8 0 0 0 44.89,-37.98Z" fill="#9467bd" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="0.3" aria-label="Utilities: 180 (5.6%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Transit" d="M110.42,-40.46A117.6,117.6 0 0 1 117.08,-11.03L58.54,-5.51A58.8,58.8 0 0 0 55.21,-20.23Z" fill="#8c564b" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="0.3" aria-label="Transit: 132 (4.1%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Health" d="M117.08,-11.03A117.6,117.6 0 0 1 117.11,10.72L58.56,5.36A58.8,58.8 0 0 0 58.54,-5.51Z" fill="#e377c2" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="0.3" aria-label="Health: 95 (2.9%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Phone" d="M117.11,10.72A117.6,117.6 0 0 1 115.06,24.31L57.53,12.16A58.8,58.8 0 0 0 58.56,5.36Z" fill="#7f7f7f" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="0.3" aria-label="Phone: 60 (1.9%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Other" d="M115.06,24.31A117.6,117.6 0 0 1 112.28,34.96L56.14,17.48A58.8,58.8 0 0 0 57.53,12.16Z" fill="#bcbd22" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="0.3" aria-label="Other: 48 (1.5%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<path class="pltly-pie-wedge" data-label="Streaming" d="M112.28,34.96A117.6,117.6 0 0 1 110.21,41.03L55.1,20.52A58.8,58.8 0 0 0 56.14,17.48Z" fill="#17becf" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="0.3" aria-label="Streaming: 28 (0.9%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+</path>
+<g class="pltly-pie-label" opacity="0.3" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<text x="-18.6" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="-18.6" y="92.22">45%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="1" pointer-events="none" transform="translate(-4.79,-3.61)" style="transition:opacity 0.15s, transform 0.15s">
+<text x="-75.13" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="-75.13" y="-56.63">19%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="0.3" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<text x="6.52" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="6.52" y="-93.85">12%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="0.5" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="72.47,-92.62 78.63,-100.49 139.6,-100.49" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="-100.49">6.5%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="0.5" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="101.66,-59.11 110.31,-64.14 139.6,-64.14" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="-64.14">5.6%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="0.5" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="114.7,-25.96 124.45,-28.17 139.6,-28.17" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="-28.17">4.1%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="0.5" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="117.6,-0.15 127.6,-0.17 139.6,-0.17" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="-0.17">2.9%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="0.5" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="116.28,17.55 126.17,19.04 139.6,19.04" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="19.04">1.9%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="0.5" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="113.8,29.67 123.47,32.19 139.6,35.44" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="35.44">1.5%</tspan>
+</text>
+</g>
+<g class="pltly-pie-label" opacity="0.5" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
+<polyline points="111.29,38.01 120.75,41.24 139.6,51.84" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
+</polyline>
+<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
+<tspan x="142.6" y="51.84">0.9%</tspan>
+</text>
+</g>
+<text class="pltly-pie-center" text-anchor="middle" dominant-baseline="central" fill="var(--pltly-text, #444)" pointer-events="none">
+<tspan x="0" y="-7.2" font-weight="600">Groceries</tspan>
+<tspan x="0" y="7.2">620 · 19%</tspan>
+</text>
+</g>
+<g class="pltly-pie-legend">
+<g class="pltly-pie-legend-row" data-label="Rent" opacity="0.5" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Rent: $1.5k (45%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="393.828125" y="50" width="158.171875" height="20" fill="transparent">
+</rect>
+<rect x="393.828125" y="55" width="10" height="10" rx="2" fill="#1f77b4">
+</rect>
+<text x="409.828125" y="60" dominant-baseline="central" fill="var(--pltly-text, #444)">Rent</text>
+<text x="510.08" y="60" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$1.5k</text>
+<text x="552" y="60" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">45%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Groceries" opacity="1" font-weight="bold" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Groceries: $620 (19%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="true">
+<rect x="393.828125" y="70" width="158.171875" height="20" fill="transparent">
+</rect>
+<rect x="393.828125" y="75" width="10" height="10" rx="2" fill="#ff7f0e">
+</rect>
+<text x="409.828125" y="80" dominant-baseline="central" fill="var(--pltly-text, #444)">Groceries</text>
+<text x="510.08" y="80" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$620</text>
+<text x="552" y="80" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">19%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Savings" opacity="0.5" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Savings: $400 (12%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="393.828125" y="90" width="158.171875" height="20" fill="transparent">
+</rect>
+<rect x="393.828125" y="95" width="10" height="10" rx="2" fill="#2ca02c">
+</rect>
+<text x="409.828125" y="100" dominant-baseline="central" fill="var(--pltly-text, #444)">Savings</text>
+<text x="510.08" y="100" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$400</text>
+<text x="552" y="100" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">12%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Dining out" opacity="0.5" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Dining out: $210 (6.5%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="393.828125" y="110" width="158.171875" height="20" fill="transparent">
+</rect>
+<rect x="393.828125" y="115" width="10" height="10" rx="2" fill="#d62728">
+</rect>
+<text x="409.828125" y="120" dominant-baseline="central" fill="var(--pltly-text, #444)">Dining out</text>
+<text x="510.08" y="120" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$210</text>
+<text x="552" y="120" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">6.5%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Utilities" opacity="0.5" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Utilities: $180 (5.6%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="393.828125" y="130" width="158.171875" height="20" fill="transparent">
+</rect>
+<rect x="393.828125" y="135" width="10" height="10" rx="2" fill="#9467bd">
+</rect>
+<text x="409.828125" y="140" dominant-baseline="central" fill="var(--pltly-text, #444)">Utilities</text>
+<text x="510.08" y="140" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$180</text>
+<text x="552" y="140" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">5.6%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Transit" opacity="0.5" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Transit: $132 (4.1%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="393.828125" y="150" width="158.171875" height="20" fill="transparent">
+</rect>
+<rect x="393.828125" y="155" width="10" height="10" rx="2" fill="#8c564b">
+</rect>
+<text x="409.828125" y="160" dominant-baseline="central" fill="var(--pltly-text, #444)">Transit</text>
+<text x="510.08" y="160" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$132</text>
+<text x="552" y="160" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">4.1%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Health" opacity="0.5" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Health: $95 (2.9%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="393.828125" y="170" width="158.171875" height="20" fill="transparent">
+</rect>
+<rect x="393.828125" y="175" width="10" height="10" rx="2" fill="#e377c2">
+</rect>
+<text x="409.828125" y="180" dominant-baseline="central" fill="var(--pltly-text, #444)">Health</text>
+<text x="510.08" y="180" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$95</text>
+<text x="552" y="180" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">2.9%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Phone" opacity="0.5" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Phone: $60 (1.9%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="393.828125" y="190" width="158.171875" height="20" fill="transparent">
+</rect>
+<rect x="393.828125" y="195" width="10" height="10" rx="2" fill="#7f7f7f">
+</rect>
+<text x="409.828125" y="200" dominant-baseline="central" fill="var(--pltly-text, #444)">Phone</text>
+<text x="510.08" y="200" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$60</text>
+<text x="552" y="200" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">1.9%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Other" opacity="0.5" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Other: $48 (1.5%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="393.828125" y="210" width="158.171875" height="20" fill="transparent">
+</rect>
+<rect x="393.828125" y="215" width="10" height="10" rx="2" fill="#bcbd22">
+</rect>
+<text x="409.828125" y="220" dominant-baseline="central" fill="var(--pltly-text, #444)">Other</text>
+<text x="510.08" y="220" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$48</text>
+<text x="552" y="220" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">1.5%</text>
+</g>
+<g class="pltly-pie-legend-row" data-label="Streaming" opacity="0.5" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" aria-label="Streaming: $28 (0.9%)" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
+<rect x="393.828125" y="230" width="158.171875" height="20" fill="transparent">
+</rect>
+<rect x="393.828125" y="235" width="10" height="10" rx="2" fill="#17becf">
+</rect>
+<text x="409.828125" y="240" dominant-baseline="central" fill="var(--pltly-text, #444)">Streaming</text>
+<text x="510.08" y="240" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)">$28</text>
+<text x="552" y="240" dominant-baseline="central" text-anchor="end" fill="var(--pltly-text, #444)" fill-opacity="0.7">0.9%</text>
+</g>
+</g>
+</svg>

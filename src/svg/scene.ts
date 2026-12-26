@@ -28,16 +28,18 @@
  *   `overlaying`, a panel of its own (subplot `xy2`): `plot_api/subroutines.ts#lsInner` (a background per
  *   subplot), `axes.ts#drawOne` (an axis's grid and zeroline in each subplot it crosses, `finishedGrids`).
  */
+import { DEFAULT_COLORWAY } from '../core/colorway'
+export { DEFAULT_COLORWAY }
 import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from './bars'
 import { binHistograms, type HistogramInput, type HistogramResult } from './histogram'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
-import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from './color'
+import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from '../core/color'
 import { AXIS_IDS, defaultXRef, defaultYRef, letterOf, usedAxes, validate, xAxisIdOf, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Dash, type Datum, type HeatmapTrace, type HistogramTrace, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type XAxisLayout, type XAxisId, type Y2AxisLayout, type YAxisId, type YAxisLayout } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendItemSize, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type Margins, type PlotSize } from './margins'
 import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot, type AxisSide, type Box, type LabelRotation } from './axisLabels'
-import { defaultMeasureText } from './measure'
+import { defaultMeasureText } from '../core/measure'
 import { patternScene, type PatternLayout, type PatternScene } from './pattern'
 import { pointTextOffset, splitLines, templateString } from './text'
 import { barText, hasBarText, uniformBarTexts, type BarText } from './barText'
@@ -59,8 +61,6 @@ const { abs, ceil, floor, log, max, min, round, sqrt, LN10 } = Math
 const MID_SHIFT = 0.35
 const CAP_SHIFT = 0.7
 
-/** plotly: src/components/color/attributes.ts `defaults` */
-export const DEFAULT_COLORWAY = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf']
 /** plotly: src/plots/font_attributes.ts / layout_attributes.ts */
 export const DEFAULT_FONT = { family: '"Open Sans", verdana, arial, sans-serif', size: 12, color: DEFAULT_LINE }
 /** plotly: src/plots/layout_attributes.ts `margin` */

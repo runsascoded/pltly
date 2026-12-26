@@ -5,7 +5,7 @@
  */
 import { placeTickLabels, textBox } from './axisLabels'
 import type { ColorScale } from './colorscale'
-import { parseColor } from './color'
+import { parseColor } from '../core/color'
 import type { MeasureText } from './legend'
 import type { MarginPush, PlotSize } from './margins'
 import type { ColorBar } from './schema'

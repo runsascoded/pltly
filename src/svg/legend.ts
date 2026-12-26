@@ -18,7 +18,8 @@
  * - The push feeds `margins.ts` (plotly `autoMargin` / `doAutoMargin`); `scene.ts#layoutPasses` runs
  *   `_doPlot`'s draw/push sequence.
  */
-import { textShadow } from './color'
+import type { MeasureText } from '../core/measure'
+import { textShadow } from '../core/color'
 import { dashStyle } from './dash'
 import type { MarginPush, Margins, PlotSize } from './margins'
 import { patternScene, type PatternLayout, type PatternScene } from './pattern'
@@ -28,13 +29,7 @@ import { LINE_SPACING, measureLine, pointTextOffset, splitLines } from './text'
 
 const { abs, ceil, floor, max, min } = Math
 
-/** Text measurement: `width` of `text` (one line) in `font`. (`height` is informational; plotly
- *  sizes legend rows from the font size, not measured height.) Hover labels also need the font's
- *  `ascent`/`descent` (an SVG text box spans baseline − ascent to baseline + descent per line);
- *  without them, `0.8·size` / `0.2·size`. */
-/** `ascent` / `descent`: the font's line, above and below the baseline. `inkAscent` / `inkDescent`: how far this
- *  text's glyphs reach (canvas `actualBoundingBox*`), where known. */
-export type MeasureText = (text: string, font: { family: string, size: number, weight?: 'bold' }) => { width: number, height: number, ascent?: number, descent?: number, inkAscent?: number, inkDescent?: number }
+export type { MeasureText }
 
 // plotly: components/legend/constants.ts, attributes.ts, style.ts
 const ITEM_GAP = 5
