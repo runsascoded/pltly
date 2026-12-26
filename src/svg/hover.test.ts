@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { heatmap, histogram, images, scaleanchor, scattergl } from './modules'
 import { layoutScene } from './scene'
 import { hoverPoints, type HoverModel, type HoverResult } from './hover'
 import { hoverLabels } from './hoverLabels'
@@ -13,8 +14,10 @@ const { round } = Math
 const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
 /** Deterministic text measurement: 6px per char, ascent 10, descent 3. */
 const measure: MeasureText = (text, font) => ({ width: text.length * 6, height: font.size, ascent: 10, descent: 3 })
+/** Every module (`pltly/svg/modules`): what these figures draw. */
+const modules = [heatmap, histogram, images, scaleanchor, scattergl]
 const model = (data: Trace[], layout: Layout = {}): HoverModel =>
-  layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300, measureText: measure }).hover
+  layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300, measureText: measure, modules }).hover
 
 const x = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 const lines: Trace[] = [

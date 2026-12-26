@@ -14,7 +14,7 @@
  */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { yAxisIdOf, type AxisId, type Layout, type Trace, type YAxisId } from './schema'
-import { layoutRange, layoutScene, marksInOrder, type AxisScene, type BarMark, type GridScene, type HeatmapMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
+import { layoutRange, layoutScene, marksInOrder, moduleOf, type AxisScene, type BarMark, type GridScene, type HeatmapMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
 import type { ColorbarScene } from './colorbar'
 import type { ImageScene } from './images'
 import type { ClipAxes } from './shapes'
@@ -28,7 +28,7 @@ import { AnnotationLayer, type AnnotationHandlers, type AnnotationLayerProps } f
 import { HoverLayer, type HoverEvent } from './HoverLayer'
 import { LegendLayer, MarkerShape, type LegendItemRenderer, type LegendItemState, type LegendRenderOpts } from './LegendLayer'
 import { PatternDef } from './PatternFill'
-import { GlCanvas } from './GlCanvas'
+import type { ScatterglModule, SvgModule } from './modules'
 import { TextAt, TextLines } from './TextLines'
 import { zoomCorners, zoomboxPath, type DoubleClick, type TouchMode } from './pan'
 import { usePan, type RelayoutUpdate, type ZoomDrag } from './usePan'
@@ -97,6 +97,9 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
    *  draws it. Hover, click / pin and drag stay pltly's. Keep it stable (e.g. module-level or memoized): a new one
    *  lays the plot out again. */
   legendItem?: LegendItemRenderer
+  /** What the figure needs beyond scatter and bar traces: `histogram`, `heatmap`, `scattergl`, `scaleanchor`, `images`
+   *  (`pltly/svg/modules`). Keep the array stable (module-level or memoized): a new one lays the plot out again. */
+  modules?: readonly SvgModule[]
   /** Receives each laid-out `Scene` after it renders (debugging / tests). */
   onScene?: (scene: Scene) => void
   /** plotly `plotly_hover`: the hovered points changed (`points[i].curveNumber/pointNumber/x/y/data/customdata`). */
@@ -139,7 +142,7 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   scrollZoom?: boolean
   /** The plot failed to draw (e.g. `strict`'s `UnsupportedFeatureError`). Whether or not this is passed, the error
    *  doesn't throw: a box the plot's size (`data-pltly-error`) says so (`errorFallback`) until `data`, `layout`,
-   *  `xRange`, `width`, `height`, `strict`, `measureText` or `legendItem` changes, when it draws again, and React logs it
+   *  `xRange`, `width`, `height`, `strict`, `measureText`, `legendItem` or `modules` changes, when it draws again, and React logs it
    *  (`console.error`, or a React 19 root's `onCaughtError`). This is called with each failure, but not one like the
    *  last until the plot draws. `false`: the error throws, as any component's (to the app's error boundary, or React
    *  unmounts the page). */
@@ -188,7 +191,7 @@ function pinRanges(layout: Layout, scene: Scene): Layout {
 }
 
 export function SvgPlot(props: SvgPlotProps) {
-  const { onError, errorFallback, onScene, data, layout = EMPTY_LAYOUT, width, height, strict, measureText, legendItem, className, style } = props
+  const { onError, errorFallback, onScene, data, layout = EMPTY_LAYOUT, width, height, strict, measureText, legendItem, modules, className, style } = props
   const [errors] = useState(errorReporter)
   const drew = useCallback((scene: Scene) => { errors.clear(); onScene?.(scene) }, [errors, onScene])
   if (onError === false) return <SvgPlotView {...props} />
@@ -196,7 +199,7 @@ export function SvgPlot(props: SvgPlotProps) {
     <PlotErrorBoundary
       onError={onError}
       reporter={errors}
-      resetKeys={[data, layout, xRangeKey(props.xRange), width, height, strict, measureText, legendItem]}
+      resetKeys={[data, layout, xRangeKey(props.xRange), width, height, strict, measureText, legendItem, modules]}
       fallback={error => (
         <ErrorFrame
           error={error}
@@ -224,6 +227,7 @@ function SvgPlotView({
   style,
   measureText,
   legendItem,
+  modules,
   onScene,
   onHover,
   onUnhover,
@@ -311,7 +315,7 @@ function SvgPlotView({
 
   const scene = useMemo(() => {
     if (!w) return null
-    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size }
+    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, modules }
     // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
     const hide = soloMode === 'hide' && !!activeTrace
     const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all
@@ -330,11 +334,11 @@ function SvgPlotView({
     const targets = fadeTargets(all, activeTrace, { fadeOpacity, activeStyle, inactiveStyle })
     if (!targets.some(Boolean)) return base
     return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), opts)
-  }, [data, linked, all, view, w, h, strict, measureText, legendItem, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
+  }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
 
   sceneRef.current = scene
 
-  useEffect(() => { if (ref.current && w) recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h }, legendItem }) }, [all, view, w, h, legendItem])
+  useEffect(() => { if (ref.current && w) recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h }, legendItem, modules }) }, [all, view, w, h, legendItem, modules])
 
   useEffect(() => { if (scene) onScene?.(scene) }, [scene, onScene])
 
@@ -377,6 +381,7 @@ function SvgPlotView({
           scene={scene}
           legend={legendOpts}
           fadedAxis={fadedAxis}
+          glCanvas={moduleOf(modules, 'scattergl')?.GlCanvas}
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
           overlay={<>
             {zoom && <ZoomLayer scene={scene} zoom={zoom} />}
@@ -582,7 +587,7 @@ function clipRectOf(scene: Scene, c: ClipAxes): { x: number, y: number, width: n
  * the marks). `standalone` makes it an SVG document of its own, for a file or a rasterizer (see `sceneToSvg`),
  * or to put inside another `<svg>`.
  */
-export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone }: { scene: Scene, legend?: LegendRenderOpts, fadedAxis?: AxisId | null, annotations?: Omit<AnnotationLayerProps, 'annotations'>, overlay?: ReactNode, standalone?: boolean }) {
+export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone, glCanvas: GlCanvas }: { scene: Scene, legend?: LegendRenderOpts, fadedAxis?: AxisId | null, annotations?: Omit<AnnotationLayerProps, 'annotations'>, overlay?: ReactNode, standalone?: boolean, glCanvas?: ScatterglModule['GlCanvas'] }) {
   const clipId = `pltly-clip-${useId().replace(/:/g, '')}`
   const axes = [scene.xaxis, ...(scene.xaxis2 ? [scene.xaxis2] : []), scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])]
   const axisOpacity = (axis: AxisScene) => axis.id === fadedAxis ? FADED_AXIS_OPACITY : undefined
@@ -658,6 +663,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
   const marks = marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.kind === 'bar' ? barNode(m) : m.kind === 'heatmap' ? heatmapNode(m) : scatterNode(m))
   // (in a document of its own, as SVG)
   const glMarks = standalone && scene.scatters.some(s => s.gl) && <g className="pltly-gl">{scene.scatters.filter(s => s.gl).map(scatterNode)}</g>
+  // (a scene has `gl` traces only when `modules` has `scattergl`, whose canvas `<SvgPlot>` passes)
   const glTraces = useMemo(() => scene.scatters.filter(s => s.gl).map(mark => ({ mark, clip: clipRectOf(scene, `${mark.xaxis}${mark.yaxis}`) })), [scene])
   const gridLayer = (axis: AxisScene, grid: GridScene | null, className: string) => grid && (
     <g key={axis.id} className={className} opacity={axisOpacity(axis)}>
@@ -739,7 +745,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       {axes.map(axis => <AxisLayer key={axis.id} axis={axis} opacity={axisOpacity(axis)} />)}
       {layers.imagesAbove}
       {layers.shapesAbove}
-      {standalone ? glMarks : glTraces.length > 0 && <GlCanvas traces={glTraces} width={scene.width} height={scene.height} />}
+      {standalone ? glMarks : glTraces.length > 0 && GlCanvas && <GlCanvas traces={glTraces} width={scene.width} height={scene.height} />}
       {scene.title && <MainTitle title={scene.title} />}
       {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}
       {scene.colorbars.map(cb => <ColorbarLayer key={cb.trace} cb={cb} id={`${clipId}-cb${cb.trace}`} />)}

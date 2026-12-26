@@ -32,7 +32,7 @@ import { clipC2l, dataHoverLabelText, dateToMs, hoverLabelText, msToDate, type A
 import type { AxisSide } from './axisLabels'
 import type { AxisId, Datum, Trace, XAxisId, YAxisId } from './schema'
 import type { LegendTraceInput } from './legend'
-import { heatmapCell, type HeatmapCalc } from './heatmap'
+import type { HeatmapCalc } from './heatmap'
 
 const { abs, max, min, sqrt } = Math
 
@@ -163,6 +163,8 @@ export interface HoverHeatmapTrace extends HoverTraceBase {
   kind: 'heatmap'
   /** The cells (calcdata units: the data on log axes, ms on date axes). */
   calc: HeatmapCalc
+  /** The cell at a point, `[row, column]` (the `heatmap` module's `heatmapCell`). */
+  cell: (calc: HeatmapCalc, xval: number, yval: number) => [number, number] | null
   /** `zsmooth` (`'fast'`): labels point at the cell's center, not its box. */
   zsmooth: boolean
   hoverongaps: boolean
@@ -667,7 +669,7 @@ function barHover(t: HoverBarTrace, xa: HoverAxis, ya: HoverAxis, xval: number, 
  *  center, or `x` / `y` where they give centers) with `x: …<br>y: …<br>z: …`. */
 function heatmapHover(t: HoverHeatmapTrace, xa: HoverAxis, ya: HoverAxis, xval: number, yval: number, pd: PointData): RawPoint | null {
   const { x, y, z, xc, yc } = t.calc
-  const cell = heatmapCell(t.calc, l2c(xa, xval), l2c(ya, yval))
+  const cell = t.cell(t.calc, l2c(xa, xval), l2c(ya, yval))
   if (!cell) return null
   const [ny, nx] = cell
   const c2l = (ax: HoverAxis, v: number) => ax.type === 'log' ? (v > 0 ? Math.log10(v) : NaN) : v

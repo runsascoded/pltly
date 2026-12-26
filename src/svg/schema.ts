@@ -19,7 +19,7 @@ import type { AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks'
 import type { RangeMode } from './autorange'
 import type { PatternLayout } from './pattern'
 import { parseColor } from '../core/color'
-import { isColorScale } from './colorscale'
+import { isColorScale } from './colorscale-check'
 import { spanStyle } from './text'
 
 export class UnsupportedFeatureError extends Error {

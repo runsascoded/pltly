@@ -98,6 +98,10 @@ export interface SvgBackendProps extends PlotBaseProps {
    *  solos, the traces take `highlight.fadeTraces`' styles, and `fadeInactiveAxis` and `linkedTraces` follow
    *  `highlight.activeTrace`. */
   highlight?: UseTraceHighlightReturn
+  /** What the figure needs beyond scatter and bar traces: `histogram`, `heatmap`, `scattergl`, `scaleanchor`, `images`,
+   *  from `pltly/svg/modules`, so apps that don't use them don't bundle them. A figure that needs one it wasn't given
+   *  throws `UnsupportedFeatureError` naming it. Keep the array stable (module-level or memoized). */
+  modules?: SvgPlotProps['modules']
 }
 
 /** What `checkSvgProps` reads: `SvgBackendProps`, or `<Plot>`'s props on their way to it. */
@@ -235,6 +239,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         // sizes the plot; with no container height, the default 450 applies)
         style={FILL_HEIGHT}
         strict={strict}
+        modules={props.modules}
         disableLegendHover={highlight ? true : props.disableLegendHover}
         disableSoloTrace={highlight ? true : props.disableSoloTrace}
         disableSoloDismiss={props.disableSoloDismiss}

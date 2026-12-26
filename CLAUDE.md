@@ -102,6 +102,8 @@ src/
 │   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels
 │   ├── AnnotationLayer.tsx  # Renders annotations; click / hover events
 │   ├── dash.ts          # line.dash → stroke-dasharray (plotly dashStyle)
+│   ├── modules.ts       # `pltly/svg/modules`: histogram, heatmap, scattergl, scaleanchor, images; passed in `modules`, so apps that don't draw them don't bundle them
+│   ├── colorscale-check.ts  # Colorscale names and stop arrays the schema accepts (no colors)
 │   ├── schema.ts        # Supported plotly-subset attributes, as TS types and the runtime spec strict mode checks (`schema-parity.test.ts` keeps them in step); UnsupportedFeatureError
 │   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port)
 │   ├── LegendLayer.tsx  # Renders the legend (and custom items, `legendItem`); scrolls it when taller than `maxheight`
@@ -143,6 +145,7 @@ import { useAggregation } from 'pltly/react'
 import { buildTraces } from 'pltly/plotly'
 import { autoMobileLayout } from 'pltly/mobile'
 import { SvgPlot, computeTicks } from 'pltly/svg'
+import { heatmap, histogram } from 'pltly/svg/modules'  // <SvgBackend modules={[heatmap]} …>: what a figure needs beyond scatter and bar
 import { fadeTargets, useOutsideDismiss } from 'pltly/interaction'
 import { SvgBackend, useTheme } from 'pltly/react/svg'
 import { PieChart, pieLayout } from 'pltly/pie'
@@ -157,7 +160,7 @@ import { PieChart, pieLayout } from 'pltly/pie'
 ```bash
 pnpm install
 pnpm build
-pnpm check-dist  # after a build: every entry point loads in plain Node, no tests were built, no entry imports the other backend, and only `pltly/react` and `pltly` import plotly.js
+pnpm check-dist  # after a build: every entry point loads in plain Node, no tests were built, no entry imports the other backend, and only `pltly/react` and `pltly` import plotly.js, and the SVG backend reaches no optional module (`pltly/svg/modules`) on its own
 pnpm check-no-plotly <dir outside the repo>  # after a build: test/no-plotly installs, typechecks (skipLibCheck: false) and builds without plotly.js
 pnpm check-consumer <app dir> <scratch dir> [tsconfig] [--no-unit]  # after a build: the type errors, and failing unit tests (Vitest), an app (e.g. ~/c/hccs/hbt/www) would get from this build, not on its pinned pltly
 pnpm typecheck   # tests too (the build leaves them out)

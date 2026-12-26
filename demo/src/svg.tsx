@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { SvgPlot, layoutScene, marksInOrder } from 'pltly/svg'
+import { SVG_MODULES } from './backends'
 import { CONFIGS, type SvgConfig } from './svg-configs'
 import { fromPlotly, fromScene, type Comparable } from './svg-compare'
 
@@ -48,8 +49,8 @@ function PlotlyPanel({ cfg }: { cfg: SvgConfig }) {
 function Case({ cfg }: { cfg: SvgConfig }) {
   let ours: JSX.Element
   try {
-    layoutScene(cfg.data, cfg.layout, { width: cfg.layout.width!, height: cfg.layout.height! })
-    ours = <div id={`svg-${slug(cfg.name)}`}><SvgPlot data={cfg.data} layout={cfg.layout} /></div>
+    layoutScene(cfg.data, cfg.layout, { width: cfg.layout.width!, height: cfg.layout.height!, modules: SVG_MODULES })
+    ours = <div id={`svg-${slug(cfg.name)}`}><SvgPlot data={cfg.data} layout={cfg.layout} modules={SVG_MODULES} /></div>
   } catch (e) {
     ours = <div className="err">{String(e)}</div>
   }
@@ -92,14 +93,14 @@ window.svgCompare = async (name: string) => {
   const cfg = CONFIGS.find(c => c.name === name)
   if (!cfg) throw new Error(`no config ${name}`)
   const gd = document.getElementById(`plotly-${slug(name)}`)
-  const scene = layoutScene(cfg.data, cfg.layout, { width: cfg.layout.width!, height: cfg.layout.height! })
+  const scene = layoutScene(cfg.data, cfg.layout, { width: cfg.layout.width!, height: cfg.layout.height!, modules: SVG_MODULES })
   return { ours: fromScene(scene, cfg.data), plotly: await fromPlotly(gd) }
 }
 
 window.svgDomCounts = (name: string) => {
   const cfg = CONFIGS.find(c => c.name === name)!
   const root = document.getElementById(`svg-${slug(name)}`)!
-  const scene = layoutScene(cfg.data, cfg.layout, { width: cfg.layout.width!, height: cfg.layout.height! })
+  const scene = layoutScene(cfg.data, cfg.layout, { width: cfg.layout.width!, height: cfg.layout.height!, modules: SVG_MODULES })
   const q = (sel: string) => root.querySelectorAll(sel).length
   // (`scattergl` traces are drawn on a canvas)
   const svgScatters = scene.scatters.filter(s => !s.gl)

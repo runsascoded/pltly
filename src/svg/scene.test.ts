@@ -6,6 +6,7 @@ import { hoverPoints, placedEventPoint } from './hover'
 import { layoutScene, marksInOrder, type LayoutSceneOpts, type Scene } from './scene'
 import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type LineShape, type ScatterTrace, type ShapeLayout, type Trace } from './schema'
 import type { MeasureText } from './legend'
+import { heatmap, histogram, images, scaleanchor, scattergl } from './modules'
 
 const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
 /** Deterministic text measurement: 6px per char, ascent 10, descent 3. */
@@ -15,8 +16,10 @@ const msg = (fn: () => unknown) => {
   return 'no error'
 }
 const measureText: MeasureText = (text, font) => ({ width: text.length * 6, height: font.size, ascent: 10, descent: 3 })
+/** Every module (`pltly/svg/modules`): what these figures draw. */
+const modules = [heatmap, histogram, images, scaleanchor, scattergl]
 const scene = (data: Trace[], layout: Layout = {}, opts: Partial<LayoutSceneOpts> = {}): Scene =>
-  layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300, measureText, ...opts })
+  layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300, measureText, modules, ...opts })
 
 describe('findExtremes / getAutoRange (multi-extent autorange)', () => {
   it('keeps only non-superseded extremes', () => {
@@ -1451,5 +1454,57 @@ describe('scattergl', () => {
     }
     // (each plus `padded`'s 5% of the axis, 20px)
     expect([pad(99_999), pad(100_000)]).toEqual([45, 60])
+  })
+})
+
+describe('modules (`pltly/svg/modules`)', () => {
+  const H: Trace = { type: 'histogram', x: [1, 2, 2, 3] }
+  const HM: Trace = { type: 'heatmap', z: [[1, 2], [3, 4]] }
+  const GL: Trace = { type: 'scattergl', mode: 'markers', x: [1, 2], y: [2, 1] }
+  const IMG: Layout = { images: [{ source: 'a.png', xref: 'paper', yref: 'paper', x: 0, y: 1, sizex: 0.2, sizey: 0.2 }] }
+  const ANCHOR: Layout = { yaxis: { scaleanchor: 'x' } }
+  const LINE: Trace = { mode: 'lines', x: [0, 10], y: [0, 1] }
+  const cases: [string, Trace[], Layout][] = [
+    ['histogram', [H], {}], ['heatmap', [HM], {}], ['scattergl', [GL], {}], ['images', [LINE], IMG], ['scaleanchor', [LINE], ANCHOR],
+  ]
+
+  it('a figure that needs one it wasn\'t given throws, naming the import', () => {
+    expect(cases.map(([, data, layout]) => msg(() => scene(data, layout, { modules: [] })))).toEqual([
+      "UnsupportedFeatureError: histogram traces (needs `histogram` from 'pltly/svg/modules', in `modules`)",
+      "UnsupportedFeatureError: heatmap traces (needs `heatmap` from 'pltly/svg/modules', in `modules`)",
+      "UnsupportedFeatureError: scattergl traces (needs `scattergl` from 'pltly/svg/modules', in `modules`)",
+      "UnsupportedFeatureError: layout.images (needs `images` from 'pltly/svg/modules', in `modules`)",
+      "UnsupportedFeatureError: scaleanchor (needs `scaleanchor` from 'pltly/svg/modules', in `modules`)",
+    ])
+  })
+
+  it('each needs only its own; hidden traces need none', () => {
+    expect(cases.map(([name, data, layout]) => msg(() => scene(data, layout, { modules: modules.filter(m => m.name === name) })))).toEqual(cases.map(() => 'no error'))
+    expect(msg(() => scene([{ ...H, visible: false }, { ...HM, visible: false }, { ...GL, visible: false }], {}, { modules: [] }))).toBe('no error')
+  })
+
+  it('`strict: false`: a warning, and it\'s left out; `scattergl` is drawn as SVG', () => {
+    const warnings: string[] = []
+    const lenient = (data: Trace[], layout: Layout) => scene(data, layout, { modules: [], strict: false, warn: w => warnings.push(w) })
+    const drawn = (s: Scene) => ({ bars: s.bars.length, heatmaps: s.heatmaps.length, gl: s.scatters.map(m => !!m.gl), markers: s.scatters.map(m => m.markers?.points.length ?? 0), images: s.images.above.length + s.images.belowAxes.length + s.images.belowPaper.length })
+    expect(cases.map(([, data, layout]) => drawn(lenient(data, layout)))).toEqual([
+      { bars: 0, heatmaps: 0, gl: [], markers: [], images: 0 },
+      { bars: 0, heatmaps: 0, gl: [], markers: [], images: 0 },
+      { bars: 0, heatmaps: 0, gl: [false], markers: [2], images: 0 },
+      { bars: 0, heatmaps: 0, gl: [false], markers: [0], images: 0 },
+      { bars: 0, heatmaps: 0, gl: [false], markers: [0], images: 0 },
+    ])
+    expect(warnings).toEqual(cases.map(([name]) => `pltly/svg: ignoring unsupported ${name === 'images' ? 'layout.images' : name === 'scaleanchor' ? 'scaleanchor' : `${name} traces`} (needs \`${name}\` from 'pltly/svg/modules', in \`modules\`)`))
+    // with the module, the same figures draw them
+    expect(cases.map(([, data, layout]) => drawn(scene(data, layout)))).toEqual([
+      { bars: 1, heatmaps: 0, gl: [], markers: [], images: 0 },
+      { bars: 0, heatmaps: 1, gl: [], markers: [], images: 0 },
+      { bars: 0, heatmaps: 0, gl: [true], markers: [2], images: 0 },
+      { bars: 0, heatmaps: 0, gl: [false], markers: [0], images: 1 },
+      { bars: 0, heatmaps: 0, gl: [false], markers: [0], images: 0 },
+    ])
+    // `scaleanchor`: y widens to x's scale (40px a unit, over 200px), or just autoranges
+    const ranges = (s: Scene) => [s.xaxis.range, s.yaxis!.range]
+    expect([ranges(scene([LINE], ANCHOR)), ranges(lenient([LINE], ANCHOR))]).toEqual([[[0, 10], [-2, 3]], [[0, 10], [-0.05555555555555556, 1.0555555555555556]]])
   })
 })

@@ -42,6 +42,10 @@
       "import": "./dist/svg/static.js",
       "types": "./dist/svg/static.d.ts"
     },
+    "./svg/modules": {
+      "import": "./dist/svg/modules.js",
+      "types": "./dist/svg/modules.d.ts"
+    },
     "./pie": {
       "import": "./dist/pie/index.js",
       "types": "./dist/pie/index.d.ts"

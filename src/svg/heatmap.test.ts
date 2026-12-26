@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { heatmap, histogram, images, scaleanchor, scattergl } from './modules'
 import { colorRange } from './colorscale'
 import { heatmapCalc, heatmapImage, makeBoundArray, type HeatmapAxis } from './heatmap'
 import { eventPoint, hoverPoints } from './hover'
@@ -13,7 +14,9 @@ const { round } = Math
 const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
 /** Deterministic text measurement: 6px per char, ascent 10, descent 3. */
 const measure: MeasureText = (text, font) => ({ width: text.length * 6, height: font.size, ascent: 10, descent: 3 })
-const scene = (data: Trace[], layout: Layout = {}) => layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300, measureText: measure })
+/** Every module (`pltly/svg/modules`): what these figures draw. */
+const modules = [heatmap, histogram, images, scaleanchor, scattergl]
+const scene = (data: Trace[], layout: Layout = {}) => layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300, measureText: measure, modules })
 
 /** 2 rows × 4 columns, at x 0–3 and y 0–1 (`x0` / `y0` / `dx` / `dy` defaults). */
 const grid: HeatmapTrace = { type: 'heatmap', z: [[1, 2, 3, 4], [5, 6, null, 8]], showscale: false }

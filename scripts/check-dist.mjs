@@ -72,3 +72,12 @@ for (const [entry, { import: code, types }] of Object.entries(exports)) {
   }
 }
 console.log('entries stay out of the other backend, and all but `pltly/react` and `pltly` out of plotly.js')
+
+/** What only `pltly/svg/modules` may import: an app that doesn't pass a module mustn't bundle it. */
+const OPTIONAL = ['svg/histogram.js', 'svg/heatmap.js', 'svg/colorscale.js', 'svg/colorbar.js', 'svg/GlCanvas.js', 'svg/images.js']
+for (const file of ['react/SvgBackend.js', 'svg/SvgPlot.js', 'svg/scene.js', 'svg/static.js']) {
+  const { parent } = reach(file)
+  const hit = [...parent.keys()].find(f => OPTIONAL.includes(f))
+  if (hit) throw new Error(`${file} statically imports ${hit}, which only \`pltly/svg/modules\` may: ${chain(parent, hit)}`)
+}
+console.log(`the SVG backend reaches none of ${OPTIONAL.length} optional files without \`pltly/svg/modules\``)

@@ -7,6 +7,7 @@ import type { MeasureText } from './legend'
 import type { LegendItemRenderer } from './LegendLayer'
 import { canvasMeasureText } from '../core/measure'
 import { layoutScene, type Scene, type ThemeColors } from './scene'
+import type { SvgModule } from './modules'
 import type { Layout, Trace } from './schema'
 import { SceneSvg } from './SvgPlot'
 
@@ -49,14 +50,14 @@ export interface ToImageOpts {
  * image has no CSS; default plotly's colors). Rasters go through an `<img>` and a canvas, which, as with plotly, draws
  * text in fonts installed in the browser, not web fonts the page loaded.
  */
-export async function toImage(figure: { data: readonly Trace[], layout?: Layout, themeColors?: ThemeColors, legendItem?: LegendItemRenderer }, opts: ToImageOpts = {}): Promise<string> {
+export async function toImage(figure: { data: readonly Trace[], layout?: Layout, themeColors?: ThemeColors, legendItem?: LegendItemRenderer, modules?: readonly SvgModule[] }, opts: ToImageOpts = {}): Promise<string> {
   const { format = 'png', scale = 1, strict = true } = opts
   const layout = figure.layout ?? {}
   const width = opts.width ?? layout.width ?? 700
   const height = opts.height ?? layout.height ?? 450
   const scene = layoutScene(figure.data, { ...layout, width, height }, {
     width, height, strict, measureText: opts.measureText ?? canvasMeasureText, themeColors: figure.themeColors ?? {},
-    legendItemSize: figure.legendItem?.size,
+    legendItemSize: figure.legendItem?.size, modules: figure.modules,
   })
   const svg = `data:image/svg+xml,${encodeURIComponent(sceneToSvg(scene, { legendItem: figure.legendItem }))}`
   if (format === 'svg') return svg

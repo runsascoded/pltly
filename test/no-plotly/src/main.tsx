@@ -9,6 +9,7 @@ import { HoverBox, PlotNotes, SeriesIcon, SvgBackend, useCustomHover, useNotes, 
 import { areaScale, PieChart } from 'pltly/pie'
 import { layoutScene, type Layout, type Trace } from 'pltly/svg'
 import { sceneToSvg } from 'pltly/svg/static'
+import { heatmap } from 'pltly/svg/modules'
 
 const data: Trace[] = [
   { type: 'scatter', x: [1, 2, 3], y: [2, 1, 3], name: 'a' },
@@ -60,6 +61,7 @@ function App() {
       />
       <HoverBox state={hover}>{groups => groups.map(g => <span key={g.key}>{g.point.trace.name}</span>)}</HoverBox>
       <SeriesIcon mode="stack" />
+      <SvgBackend data={[{ type: 'heatmap', z: [[1, 2], [3, 4]] }]} layout={{ height: 200 }} modules={[heatmap]} />
       <PieChart slices={[{ label: 'a', value: 2 }, { label: 'b', value: 1 }]} width={300} height={200} hole={0.5} legend="auto" scale={areaScale(3, 4)} />
       {/* @ts-expect-error `brush` is plotly-only, so not a prop. */}
       <SvgBackend data={data} brush />

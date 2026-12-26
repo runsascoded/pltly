@@ -3,6 +3,7 @@
  * range (`defaults.ts`, `calc.ts`), and value → color (`helpers.ts#makeColorScaleFunc`).
  */
 import { parseColor } from '../core/color'
+import { isValidScaleArray } from './colorscale-check'
 
 const { max, min, round } = Math
 
@@ -33,28 +34,11 @@ export const COLORSCALES: Record<string, ColorScale> = {
 
 export type ColorScaleName = keyof typeof COLORSCALES
 
-/** plotly: scales.ts#isValidScaleArray — from 0 to 1, in order, every color one we can read. */
-function isValidScaleArray(scl: unknown): scl is ColorScale {
-  if (!Array.isArray(scl) || scl.length < 2) return false
-  if (+scl[0]?.[0] !== 0 || +scl[scl.length - 1]?.[0] !== 1) return false
-  let highest = 0
-  for (const s of scl) {
-    if (!Array.isArray(s) || s.length !== 2 || +s[0] < highest || typeof s[1] !== 'string' || !parseColor(s[1])) return false
-    highest = +s[0]
-  }
-  return true
-}
-
 /** plotly: scales.ts#getScale (a name, or `[fraction, color]` stops; else RdBu), helpers.ts#flipScale. */
 export function colorscaleOf(scl: string | ColorScale | undefined, reversescale = false): ColorScale {
   const named = typeof scl === 'string' ? COLORSCALES[scl] : undefined
   const scale = named ?? (isValidScaleArray(scl) ? scl.map(([f, c]): [number, string] => [+f, c]) : COLORSCALES.RdBu)
   return reversescale ? scale.map(([f, c]): [number, string] => [1 - f, c]).reverse() : scale
-}
-
-/** Whether `scl` is a scale `colorscaleOf` reads (not its RdBu fallback). */
-export function isColorScale(scl: unknown): boolean {
-  return (typeof scl === 'string' && scl in COLORSCALES) || isValidScaleArray(scl)
 }
 
 /** A trace's color range options (plotly's `zmin` / `zmax` / `zauto` / `zmid`). */

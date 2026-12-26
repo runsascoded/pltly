@@ -83,7 +83,7 @@ Caveat: these are coupled to `gd`/`fullLayout`/`_context`, so it's untangling, n
 | 5 | ctbk | needs Phase-2 pan; also decide: converge its 3 uPlot charts onto the SVG backend, or leave (uPlot's `useDragPan` is prior art for our pan) |
 | 6 | hbt | large `UnifiedChart`; repel + mobile-safe helpers |
 | 7 | awair | pan + relayout loop + dual native legends; fork-only `factory` entry dies here |
-| 8 | tomat | Phase-3 marks (heatmap, scattergl-scale), log axes, relayout→URL |
+| 8 | tomat | Phase-3 marks (heatmap, scattergl-scale), log axes, relayout→URL. On `SvgBackend` it passes `modules={[heatmap, histogram, scattergl, scaleanchor]}` from `pltly/svg/modules` ([Modules](#modules-what-an-app-that-doesnt-draw-it-doesnt-bundle-path)); still on the plotly backend (pltly `0edf371`), so nothing to change yet |
 | — | apvd | already react-plotly.js + pltly-data-layer; its `ErrorPlot` needs log axes, `exponentformat: 'power'`, `minor` gridlines, `yaxis2` and pan, which all exist now ([Log axes](#log-axes-apvd-tomat)) |
 | — | ire, oa/automation | stay on plotly (arbitrary notebook figures; Vue/imperative). The plotly backend is never deleted from pltly — it just stops being bundled by migrated apps |
 
@@ -1008,6 +1008,20 @@ tomat's `JointHistPlot` with its marginals: the heatmap on `x` / `y` (domains `[
 [`constraints.ts`]: ../src/svg/constraints.ts
 [`constraints.test.ts`]: ../src/svg/constraints.test.ts
 [`pan.test.ts`]: ../src/svg/pan.test.ts
+
+## Modules: what an app that doesn't draw it doesn't bundle (path)
+
+path's main chunk grew 74 KB (27 KB gzip) on the bump from `41db4b1` to `ed6fa51`, past its JS budget. Bundling path's own pltly imports from each build gives 176.8 → 247.3 KB minified. About a third of that is code for what path never draws (histograms, heatmaps with their colorscales and colorbars, `scattergl`, `scaleanchor`, `layout.images`), which the scene imported whether or not a figure used it. The rest is growth in what path does reach (second axes and panels, minor ticks, the zoom box, wheel and pinch, the error box).
+
+- **[`modules.ts`]** (`pltly/svg/modules`): `histogram`, `heatmap` (with colorscales and the colorbar), `scattergl` (its canvas), `scaleanchor` and `images`, each an object of the functions the scene calls. Apps pass the ones a figure needs in `modules` (`<SvgPlot>`, `<SvgBackend>`, `<Plot backend={SvgBackend}>`, `layoutScene`, and `figureOf`'s figure for `toImage`). It's props, not plotly's `register`: no global state, and typed. `scene.ts`, `hover.ts` and `SvgPlot.tsx` only `import type` from these files.
+- **A figure that needs one it wasn't given** throws `UnsupportedFeatureError` naming the import (`heatmap traces (needs \`heatmap\` from 'pltly/svg/modules', in \`modules\`)`). With `strict: false` it's a warning, and the feature is left out; `scattergl` traces are drawn as SVG instead. Hidden traces (`visible: false`) need nothing.
+- **The schema** checks `colorscale` names against a list ([`colorscale-check.ts`]), not the scales' colors, which only the `heatmap` module brings.
+- **Guard**: `pnpm check-dist` fails if `SvgBackend`, `SvgPlot`, `layoutScene` or `pltly/svg/static` statically reaches any of the optional files. Negative control: an import of `histogram.js` put back into the built `scene.js` fails it, naming the chain.
+- **Result**: path's imports bundle to 225.9 KB minified (86.6 KB gzip), from 247.3 (95.2): 21.5 KB saved. The heatmap / histogram glue left in `scene.ts`, `SvgPlot` and `hover.ts` is maybe 4–6 KB more. Next: pan and zoom gestures (`usePan`, `pan.ts`, the zoom layer; about 10 KB) as a module of their own.
+- **Tests**: each module's absence throws, naming it; each figure needs only its own module; `strict: false` warns and leaves it out (`scattergl` as SVG); with the module the same figures draw it, and `scaleanchor` widens y to x's scale only with it. The unit tests and demo pages pass every module. `test/no-plotly` draws a heatmap through `pltly/svg/modules`.
+
+[`modules.ts`]: ../src/svg/modules.ts
+[`colorscale-check.ts`]: ../src/svg/colorscale-check.ts
 
 [`stack.ts`]: ../src/svg/stack.ts
 [`interest.ts`]: ../src/core/interest.ts

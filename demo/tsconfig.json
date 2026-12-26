@@ -17,6 +17,7 @@
       "pltly/core": ["../src/core/index.ts"],
       "pltly/mobile": ["../src/mobile/index.ts"],
       "pltly/svg/static": ["../src/svg/static.ts"],
+      "pltly/svg/modules": ["../src/svg/modules.ts"],
       "pltly/pie": ["../src/pie/index.ts"],
       "pltly/svg": ["../src/svg/index.ts"],
       "pltly": ["../src/index.ts"]
