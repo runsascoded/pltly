@@ -136,7 +136,7 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
     'category-hbars-y-unified', 'zorder-x-unified', 'y2-x-unified', 'marker-opacity-x-unified', 'fill-unified', 'text-unified', 'affix-x-unified',
     'stack-gaps-unified', 'x-unified-bubbles', 'stacked-x-unified-axis', 'stacked-x-unified', 'log-x-unified', 'power-x-unified',
   ].map(id => [id, { paths: BG, reason: STOCK_UNIFIED_BG }])),
-  ...Object.fromEntries(['x-unified-bars-stack', 'y-unified-hbars-stack', 'date-monthly-bars', 'category-x-unified-stack', 'category-rotated-automargin', 'barnorm-x-unified', 'pattern-x-unified', 'pinned-x-unified']
+  ...Object.fromEntries(['x-unified-bars-stack', 'y-unified-hbars-stack', 'date-monthly-bars', 'category-x-unified-stack', 'category-rotated-automargin', 'barnorm-x-unified', 'pattern-x-unified', 'pinned-x-unified', 'histogram-x-unified-stack']
     .map(id => [id, { paths: BG_AND_ORDER, reason: `${STOCK_UNIFIED_BG}; ${STOCK_UNIFIED_ORDER}` }])),
   // rows of different heights, so the order moves everything in them
   'bar-text-x-unified': { paths: /^hover\.unified\.(bg\.fill$|items\[)/, reason: `${STOCK_UNIFIED_BG}; ${STOCK_UNIFIED_ORDER}` },

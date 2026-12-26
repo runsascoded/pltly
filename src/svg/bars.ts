@@ -13,7 +13,7 @@
  */
 import { findExtremes, type AxisKind, type Extremes } from './autorange'
 
-const { abs, min, round } = Math
+const { abs, log, min, round, LN10 } = Math
 
 export type BarMode = 'group' | 'stack' | 'overlay' | 'relative'
 
@@ -21,7 +21,7 @@ export interface BarInput {
   orientation: 'v' | 'h'
   /** Position-axis values (linear space; ms for dates); `undefined` = missing. */
   pos: (number | undefined)[]
-  /** Size-axis values; `undefined` = missing. */
+  /** Size-axis values (data units, also on a log axis, as plotly stacks them); `undefined` = missing. */
   size: (number | undefined)[]
   /** Data-unit bar width (plotly `trace.width`). */
   width?: number | number[]
@@ -35,6 +35,8 @@ export interface BarInput {
    *  group, except in `group` mode. */
   offsetIndex?: number
   offsetGroups?: number
+  /** A one-bin histogram's bin width (plotly `width1`): the position spacing, when there's no other. */
+  width1?: number
 }
 
 export interface BarLayoutOpts {
@@ -105,7 +107,7 @@ export function minDtick(ax: TickForcing, newDiff: number, newFirst: number, all
 }
 
 /** plotly: src/lib/search.ts#distinctVals */
-function distinctVals(valsIn: number[]): { vals: number[], minDiff: number } {
+export function distinctVals(valsIn: number[]): { vals: number[], minDiff: number } {
   const vals = valsIn.slice().sort((a, b) => a - b)
   const last = vals.length - 1
   let minDiff = (vals[last] - vals[0]) || 1
@@ -162,14 +164,17 @@ class Sieve {
     this.sepNegVal = opts.sepNegVal
     this.overlapNoMerge = opts.overlapNoMerge
     const positions: number[] = []
+    // one-bin histograms' widths (plotly `width1`)
+    let width1 = Infinity
     for (const tr of traces) {
       for (const bar of tr.cd) if (bar.p !== undefined) positions.push(bar.p)
+      if (tr.cd.length && tr.input.width1) width1 = min(tr.input.width1, width1)
     }
     this.positions = positions
     const dv = distinctVals(positions)
     this.distinctPositions = dv.vals
     // plotly: sieve.ts — categories are always one unit apart
-    this.minDiff = opts.posKind === 'category' ? 1 : dv.minDiff
+    this.minDiff = opts.posKind === 'category' ? 1 : dv.vals.length === 1 && width1 !== Infinity ? width1 : min(dv.minDiff, width1)
     this.binWidth = this.minDiff
   }
 
@@ -378,6 +383,13 @@ function updatePositionAxis(sieve: Sieve, allowMinDtick: boolean, posKind: AxisK
   }
 }
 
+/** Size-axis extremes over data-unit values: on a log axis, their log10s (plotly `findExtremes` reads them with
+ *  `c2l`, so the axis leaves out what isn't positive, and `tozero` doesn't apply). */
+function sizeExtremes(pts: (number | undefined)[], opts: { tozero: boolean, padded: boolean }, sizeKind: AxisKind): Extremes {
+  const l = sizeKind === 'log' ? pts.map(v => isNum(v) && v > 0 ? log(v) / LN10 : undefined) : pts
+  return findExtremes(l, opts, sizeKind)
+}
+
 /** plotly: cross_trace_calc.ts#setBaseAndTop — size-axis extremes: tops (padded) + zero. */
 function setBaseAndTop(sieve: Sieve, sizeKind: AxisKind): void {
   for (const tr of sieve.traces) {
@@ -388,7 +400,7 @@ function setBaseAndTop(sieve: Sieve, sizeKind: AxisKind): void {
       if (bar.hasB) pts.push(bar.b)
       if (!bar.hasB || !bar.b) tozero = true
     }
-    tr.sizeExtremes = findExtremes(pts, { tozero, padded: true }, sizeKind)
+    tr.sizeExtremes = sizeExtremes(pts, { tozero, padded: true }, sizeKind)
   }
 }
 
@@ -405,7 +417,7 @@ function stackBars(sieve: Sieve, sizeKind: AxisKind): void {
       bar.b = base
       pts.push(base + value)
     }
-    tr.sizeExtremes = findExtremes(pts, { tozero: true, padded: true }, sizeKind)
+    tr.sizeExtremes = sizeExtremes(pts, { tozero: true, padded: true }, sizeKind)
   }
   // plotly: #setGroupPositionsInStackOrRelativeMode
   for (const tr of sieve.traces) {
@@ -445,7 +457,7 @@ function normalizeBars(sieve: Sieve, total: number, mode: BarMode, sizeKind: Axi
       }
       if (!bar.hasB || !bar.b) tozero = true
     }
-    tr.sizeExtremes = findExtremes(pts, { tozero, padded }, sizeKind)
+    tr.sizeExtremes = sizeExtremes(pts, { tozero, padded }, sizeKind)
   }
 }
 

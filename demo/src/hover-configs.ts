@@ -3,7 +3,7 @@
 import type { PlotProps } from 'pltly/react'
 import { x, lineData, shadowData, multiData, barData, baseLayout } from './fixtures'
 import { HHVS_VIEWS, HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
-import { crowding, hubHistory } from './svg-configs'
+import { atomCounts, crowding, hubHistory, maxDims, nVoxels, samples } from './svg-configs'
 
 export interface HoverFixture {
   id: string
@@ -27,6 +27,11 @@ const layout = (extra: Record<string, unknown> = {}) => ({
 const months = ['2024-01-01', '2024-02-01', '2024-03-01', '2024-04-01', '2024-05-01', '2024-06-01', '2024-07-01', '2024-08-01']
 const days = Array.from({ length: 12 }, (_, i) => `2024-03-${String(i + 1).padStart(2, '0')}`)
 const big = [12500, 18200, 9400, 22100, 30400, 27800, 16600, 21000]
+/** Bars on a log y: zeros (which plotly draws off the bottom and labels `0`), and sizes across decades. */
+const logBarData = [
+  { type: 'bar' as const, name: 'a', x: [1, 2, 3, 4, 5, 6], y: [3, 0, 120, 45, 2000, 8] },
+  { type: 'bar' as const, name: 'b', x: [1, 2, 3, 4, 5, 6], y: [10, 5, 30, 0, 500, 90] },
+]
 /** apvd's error plot: loss and error over log-spaced steps, for log axes. */
 const logSteps = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987]
 const logData = [
@@ -88,6 +93,14 @@ export const HOVER_FIXTURES: HoverFixture[] = [
   { id: 'log-x-unified', title: "log y, 'x unified'", note: 'a log y in the unified box: rows formatted from log10; a `%{y:.3f}` template on the data', props: { data: logData.map((t, k) => k ? { ...t, hovertemplate: '%{y:.3f}' } : t), layout: layout({ hovermode: 'x unified', yaxis: { type: 'log' } }) } },
   { id: 'power-x-mode', title: "exponentformat 'power', 'x'", note: 'a log x and a linear y: hover values past 10³ as `×10<sup>p</sup>` (the labels, and the common x label, measured with their superscripts)', props: { data: powerData, layout: layout({ hovermode: 'x', xaxis: { type: 'log', exponentformat: 'power' }, yaxis: { exponentformat: 'power' } }) } },
   { id: 'power-x-unified', title: "exponentformat 'power', 'x unified'", note: "the unified box's title and rows, with superscripts", props: { data: powerData, layout: layout({ hovermode: 'x unified', xaxis: { type: 'log', exponentformat: 'power' }, yaxis: { exponentformat: 'power' } }) } },
+  { id: 'log-bars-x', title: "stacked bars on a log y, 'x'", note: "sizes in data units, as plotly's: a zero bar's value `0`, a zero-based bar's label at its top", props: { data: logBarData, layout: layout({ hovermode: 'x', barmode: 'stack', yaxis: { type: 'log' } }) } },
+  { id: 'log-bars-closest', title: "grouped bars on a log y, 'closest'", note: 'the pointer compared with bars in data units', props: { data: logBarData, layout: layout({ hovermode: 'closest', yaxis: { type: 'log' } }) } },
+  { id: 'histogram-x', title: "histogram, 'x'", note: "each bin's span as its x (`a - b`, rounded to the data's precision); events' `binNumber` and `pointNumbers`, no `pointNumber`", props: { data: [{ type: 'histogram', x: samples(300, 7, 50, 12) }], layout: layout({ hovermode: 'x' }) } },
+  { id: 'histogram-closest-log', title: "whole-number histogram on a log y, 'closest' (tomat)", note: "unit bins of one value each: the value, not a span; tomat's template", props: { data: [{ type: 'histogram', x: atomCounts, xbins: { start: 0, end: Math.max(...atomCounts) + 2, size: 1 }, hovertemplate: 'n_atoms = %{x}<br>count = %{y}<extra></extra>' }], layout: layout({ hovermode: 'closest', yaxis: { type: 'log' } }) } },
+  { id: 'histogram-template-spans', title: "whole numbers in size-8 bins, a template's `%{x}` (tomat)", note: "bins' data differ: `%{x}` is the span (`0 - 7`)", props: { data: [{ type: 'histogram', x: maxDims, xbins: { start: 0, end: Math.max(...maxDims) + 8, size: 8 }, hovertemplate: 'max(nx,ny,nz) = %{x}<br>count = %{y}<extra></extra>' }], layout: layout({ hovermode: 'closest' }) } },
+  { id: 'histogram-template-format', title: "millions in 250k bins on a log y, `%{x:,}` (tomat)", note: 'a format on `%{x}` formats the bin center, not the span', props: { data: [{ type: 'histogram', x: nVoxels, xbins: { start: 0, end: 25e6, size: 250e3 }, hovertemplate: 'n_voxels = %{x:,}<br>count = %{y}<extra></extra>' }], layout: layout({ hovermode: 'closest', yaxis: { type: 'log' } }) } },
+  // (bins over the data's bulk: stock 2.35.3 emits no hover event between two empty bins of a trace, the fork does)
+  { id: 'histogram-x-unified-stack', title: "stacked histograms, 'x unified'", note: "shared bins (the first trace's `xbins`): one span in the title", props: { data: [{ type: 'histogram', x: samples(200, 11, 40, 8), name: 'a', xbins: { start: 20, end: 70, size: 5 } }, { type: 'histogram', x: samples(200, 23, 50, 10), name: 'b' }], layout: layout({ hovermode: 'x unified', barmode: 'stack' }) } },
   { id: 'x-unified-bars-group', title: "'x unified', grouped bars", note: 'bars win: box beside the group', props: { data: barData, layout: layout({ hovermode: 'x unified' }) } },
   { id: 'x-unified-bars-stack', title: "'x unified', stacked bars", note: 'default traceorder reversed', props: { data: barData, layout: layout({ hovermode: 'x unified', barmode: 'stack' }) } },
   { id: 'x-bars-group', title: "'x', grouped bars", note: 'labels at the group extent', props: { data: barData, layout: layout({ hovermode: 'x' }) } },

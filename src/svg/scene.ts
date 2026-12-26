@@ -29,9 +29,10 @@
  *   subplot), `axes.ts#drawOne` (an axis's grid and zeroline in each subplot it crosses, `finishedGrids`).
  */
 import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from './bars'
+import { binHistograms, type HistogramInput, type HistogramResult } from './histogram'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from './color'
-import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Dash, type Datum, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type XAxisLayout, type Y2AxisLayout, type YAxisId, type YAxisLayout } from './schema'
+import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Dash, type Datum, type HistogramTrace, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type XAxisLayout, type Y2AxisLayout, type YAxisId, type YAxisLayout } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendItemSize, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type Margins, type PlotSize } from './margins'
@@ -43,7 +44,7 @@ import { barText, hasBarText, uniformBarTexts, type BarText } from './barText'
 import { annotationExtremes, layoutAnnotations, resolveAnnotations, type AnnotationScene } from './annotations'
 import { layoutShapes, resolveShapes, shapeExtremes, type ShapeScene, type ToCalc } from './shapes'
 import { layoutImages, resolveImages, type ImageLayers } from './images'
-import { computeTicksWithState, dateInputToMs, dateToMs, hoverLabelText, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
+import { clipC2l, computeTicksWithState, dataHoverLabelText, dateInputToMs, dateToMs, hoverLabelText, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
 import { stackOpts, stackTraces } from './stack'
 import type { MarkerSymbol } from './symbols'
 import type { HoverAxis, HoverBarTrace, HoverMode, HoverModel, HoverScatterTrace, HoverTrace, SpikeSettings, TraceHoverLabel } from './hover'
@@ -309,9 +310,6 @@ function toLog(n: number | undefined): number | undefined {
   return n !== undefined && n > 0 ? log(n) / LN10 : undefined
 }
 
-/** plotly `LOG_CLIP`: where a log axis puts zero for a fill (`c2p(0, true)`), in range lengths below its middle. */
-const LOG_CLIP = 10
-
 /** plotly: lib/dates.ts#isDateTime (4-digit years only; numbers are tried as strings, as plotly does). */
 function isDateTime(v: Datum): boolean {
   if (v instanceof Date) return isFinite(v.getTime())
@@ -484,6 +482,8 @@ interface ResolvedBar {
   pattern: PatternLayout | undefined
   lineColor: string
   lineWidth: number
+  /** A histogram's bins (its bars' positions and sizes are theirs), and a one-bin one's width (plotly `width1`). */
+  histogram?: HistogramResult
 }
 
 type Resolved = ResolvedScatter | ResolvedBar
@@ -711,8 +711,7 @@ function mapAxis(ax: ResolvedAxis, range: [number, number], offset: number, leng
 /** A fill's zero line (plotly `c2p(0, true)`): on a log axis, `LOG_CLIP` range lengths below its middle, so the fill
  *  runs off the plot. */
 function zeroPx(A: Mapped): number {
-  const [r0, r1] = A.range
-  return A.abs(A.ax.type === 'log' ? 0.5 * (r0 + r1 - 2 * LOG_CLIP * abs(r0 - r1)) : 0)
+  return A.abs(clipC2l(A.ax.type, A.range, 0))
 }
 
 // ---------------------------------------------------------------------------
@@ -748,7 +747,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const converter = (id: AxisId): AxisConverter => {
     const letter = id === 'x' ? 'x' : 'y'
     const on = id === 'x' ? data : data.filter(t => yAxisIdOf(t) === id)
-    const type = layout[AXIS_KEY[id]]?.type ?? autoType(firstAxisData(on, letter))
+    const type = layout[AXIS_KEY[id]]?.type ?? autoTypeOf(on, letter)
     if (type === 'log') return { type, conv: v => toLog(d2c(v, 'linear')), categories: null }
     if (type !== 'category') return { type, conv: v => d2c(v, type), categories: null }
     const { categories, index } = registerCategories(on, letter)
@@ -759,18 +758,22 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   // plotly: plots.ts#supplyDataDefaults — default colors skip traces with `visible: false`
   let colorCnt = 0
   const typeOf = (t: Trace) => t.type ?? 'scatter'
-  // log axes hold log10 values, which bars' sizes and stacks' sums can't add up (plotly sums data, then logs it)
+  // log axes hold log10 values, which stacks' sums can't add up (plotly sums data, then logs it). Bars keep their
+  // sizes in data units (`resolveBar`); on a log position axis, plotly's widths are data units too, which we don't do.
   for (const t of data) {
     if (t.visible === false || (converters.x.type !== 'log' && converters[yAxisIdOf(t)].type !== 'log')) continue
-    if (typeOf(t) === 'bar') report('bar', 'on a log axis')
-    else if ((t as ScatterTrace).stackgroup) report('scatter.stackgroup', 'on a log axis')
+    if (typeOf(t) === 'bar') {
+      if (converters[barOrientation(t as BarTrace) === 'v' ? 'x' : yAxisIdOf(t)].type === 'log') report('bar', 'on a log position axis')
+    } else if ((t as ScatterTrace).stackgroup) report('scatter.stackgroup', 'on a log axis')
   }
+  const histograms = binHistograms(histogramInputs(data, converters, report), barmode)
   const resolved: Resolved[] = data.map((trace, index) => {
     const dfltColor = colorway[colorCnt % colorway.length]
     if (trace.visible !== false) colorCnt++
     const visible = trace.visible === undefined || trace.visible === true
     const convs = [converters.x, converters[yAxisIdOf(trace)]] as const
     if (typeOf(trace) === 'bar') return resolveBar(trace as BarTrace, index, visible, dfltColor, ...convs, report)
+    if (typeOf(trace) === 'histogram') return resolveHistogram(trace as HistogramTrace, index, visible && histograms.has(index), dfltColor, histograms.get(index))
     return resolveScatter(trace as ScatterTrace, index, visible, dfltColor, ...convs, layout.hovermode !== false, font, report)
   })
   stackScatters(resolved, data, converters)
@@ -877,7 +880,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
       y: findExtremes(t.y, yOpts, axes[t.yaxis].type),
     })
   }
-  const barOpts = { mode: barmode, gap: layout.bargap ?? 0.2, groupgap: layout.bargroupgap ?? 0, total: layout.barnorm === 'percent' ? 100 as const : layout.barnorm === 'fraction' ? 1 as const : undefined }
+  const barOpts = { mode: barmode, gap: layout.bargap ?? defaultBargap(resolved, data, barmode), groupgap: layout.bargroupgap ?? 0, total: layout.barnorm === 'percent' ? 100 as const : layout.barnorm === 'fraction' ? 1 as const : undefined }
   // plotly groups and stacks the bars of each pair of axes on their own
   for (const [yaxis, orientation] of (['y', 'y2'] as const).flatMap(y => [[y, 'v'], [y, 'h']] as const)) {
     const bars = resolved.filter((t): t is ResolvedBar => t.kind === 'bar' && t.visible && t.yaxis === yaxis && t.orientation === orientation)
@@ -890,6 +893,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
       width: t.width,
       offset: t.offset,
       base: t.base,
+      width1: t.histogram?.width1,
       ...offsetSlots.get(t.index),
     }))
     const results = barCrossTraceCalc(inputs, barOpts, pa.type, sa.type, forcing[pa.id])
@@ -1149,13 +1153,93 @@ function mainTitle(layout: Layout, font: { family: string, size: number, color: 
 }
 
 /** plotly: type_defaults.ts#getFirstNonEmptyTrace (over the axis's traces: not `visible: false`). */
-function firstAxisData(data: readonly Trace[], letter: 'x' | 'y'): Datum[] | undefined {
+function firstAxisTrace(data: readonly Trace[], letter: 'x' | 'y'): Trace | undefined {
   for (const t of data) {
     if (t.visible === false) continue
     const v = t[letter]
-    if (v && v.length) return v
+    if (v && v.length) return t
   }
   return undefined
+}
+
+/** plotly: type_defaults.ts — from the first trace with data on the axis; a histogram's count axis is linear. */
+function autoTypeOf(on: readonly Trace[], letter: 'x' | 'y'): AxisType {
+  const t = firstAxisTrace(on, letter)
+  if (t?.type === 'histogram' && letter === (histogramOrientation(t) === 'v' ? 'y' : 'x')) return 'linear'
+  return autoType(t?.[letter])
+}
+
+/** plotly: histogram/defaults.ts — `'h'` only when there's y but no x. */
+function histogramOrientation(t: HistogramTrace): 'v' | 'h' {
+  return t.orientation ?? (t.y && !t.x ? 'h' : 'v')
+}
+
+/** The histograms to bin: those not `visible: false`, with data, on a linear position axis. plotly:
+ *  histogram/defaults.ts (the sample and aggregated coordinates, the length), cross_trace_defaults.ts. */
+function histogramInputs(data: readonly Trace[], converters: Record<AxisId, AxisConverter>, report: Report): HistogramInput[] {
+  const out: HistogramInput[] = []
+  data.forEach((trace, index) => {
+    if (trace.type !== 'histogram' || trace.visible === false) return
+    const orientation = histogramOrientation(trace)
+    const yaxis = yAxisIdOf(trace)
+    const posAxis = orientation === 'v' ? 'x' : yaxis
+    const type = converters[posAxis].type
+    if (type !== 'linear') { report('histogram', `on a ${type} position axis`); return }
+    const [sample, agg] = orientation === 'v' ? [trace.x, trace.y] : [trace.y, trace.x]
+    const len = trace.x && trace.y ? min(trace.x.length, trace.y.length) : sample?.length ?? 0
+    if (!len || !sample) return
+    const num = (v: Datum) => d2c(v, 'linear')
+    out.push({
+      index,
+      trace,
+      orientation,
+      axes: 'x' + yaxis,
+      posAxis,
+      pos: sample.slice(0, len).map(num),
+      ...agg && (trace.histfunc ?? 'count') !== 'count' && { counter: agg.slice(0, len).map(num) },
+      shown: trace.visible === undefined || trace.visible === true,
+    })
+  })
+  return out
+}
+
+/** A histogram's bins as bars: at their centers, their values long. */
+function resolveHistogram(t: HistogramTrace, index: number, visible: boolean, dfltColor: string, bins: HistogramResult | undefined): ResolvedBar {
+  const orientation = histogramOrientation(t)
+  const { p, s } = bins ?? { p: [], s: [] }
+  return {
+    kind: 'bar',
+    index,
+    yaxis: yAxisIdOf(t),
+    visible,
+    opacity: t.opacity ?? 1,
+    orientation,
+    x: orientation === 'v' ? p : s,
+    y: orientation === 'v' ? s : p,
+    color: t.marker?.color ?? dfltColor,
+    markerOpacity: t.marker?.opacity ?? 1,
+    pattern: t.marker?.pattern,
+    lineColor: t.marker?.line?.color ?? DEFAULT_LINE,
+    lineWidth: t.marker?.line?.width ?? 0,
+    ...bins && { histogram: bins },
+  }
+}
+
+/** plotly: bar/layout_defaults.ts — no gaps between a histogram's bars (on a non-category position axis), unless
+ *  `group` mode puts two bar traces on one subplot. */
+function defaultBargap(resolved: Resolved[], data: readonly Trace[], barmode: BarMode): number {
+  let gapless = false
+  let gapped = false
+  const subplots = new Set<string>()
+  for (const r of resolved) {
+    if (r.kind !== 'bar' || data[r.index].visible === false) continue
+    if (barmode === 'group') {
+      if (subplots.has(r.yaxis)) gapped = true
+      subplots.add(r.yaxis)
+    }
+    if (data[r.index].type === 'histogram') gapless = true
+  }
+  return gapless && !gapped ? 0 : 0.2
 }
 
 function toCalc(values: Datum[] | undefined, conv: Converter, n: number, type: AxisType): (number | undefined)[] {
@@ -1241,6 +1325,11 @@ function resolveScatter(
   }
 }
 
+/** plotly: bar/defaults.ts — `orientation` defaults to 'h' only when there's x but no y. */
+function barOrientation(t: BarTrace): 'v' | 'h' {
+  return t.orientation ?? (t.x && !t.y ? 'h' : 'v')
+}
+
 function resolveBar(
   t: BarTrace,
   index: number,
@@ -1252,8 +1341,11 @@ function resolveBar(
 ): ResolvedBar {
   const n = min(t.x?.length ?? Infinity, t.y?.length ?? Infinity)
   const len = isFinite(n) ? n : 0
-  // plotly: bar/defaults.ts — `orientation` defaults to 'h' only when there's x but no y
-  const orientation = t.orientation ?? (t.x && !t.y ? 'h' : 'v')
+  const orientation = barOrientation(t)
+  // plotly stacks bars in data units, so on a log size axis their sizes (and bases) stay data, logged when drawn
+  const dataUnits = (A: typeof X) => A.type === 'log' ? { type: 'linear' as const, conv: (v: Datum) => d2c(v, 'linear') } : A
+  if (orientation === 'v') Y = dataUnits(Y)
+  else X = dataUnits(X)
   // plotly: bar/cross_trace_calc.ts#initBase — `null`s on category axes. (On date axes, plotly reads the
   // sizes as durations from the base, which we don't.)
   const S = orientation === 'v' ? Y : X
@@ -1615,11 +1707,14 @@ function barMark(
   const texts: BarText[] = []
   const labeled = hasBarText(input)
   const format = (A: Mapped, state: TickState, v: number | undefined) => isNum(v) ? hoverLabelText(state, v, A.ax.input.hoverformat) : ''
+  const formatSize = (state: TickState, v: number | undefined) => isNum(v) ? dataHoverLabelText(state, v, S.ax.input.hoverformat) : ''
+  // sizes are data units (`resolveBar`)
+  const sl = (v: number) => clipC2l(S.ax.type, S.range, v)
   for (const di of calc.bars) {
     const fill = Array.isArray(t.color) ? t.color[di.i] : t.color
     const p0 = P.l2p(di.p0), p1 = P.l2p(di.p1)
-    const s0 = S.l2p(di.s0)
-    let s1 = S.l2p(di.s1)
+    const s0 = S.l2p(sl(di.s0))
+    let s1 = S.l2p(sl(di.s1))
     if (![p0, p1, s0].every(isNum)) continue
     // missing and zero-size bars are blank (unless outlined, for zeros)
     const isBlank = !isNum(s1) || (s1 === s0 && !lw)
@@ -1640,17 +1735,24 @@ function barMark(
     x1 = fixpx(x1, x0, isH)
     y0 = fixpx(y0, y1, !isH)
     y1 = fixpx(y1, y0, !isH)
-    if (labeled && !(textArgs.hideOutside && !(inRange(P, di.center) && inRange(S, di.s1)))) {
+    if (labeled && !(textArgs.hideOutside && !(inRange(P, di.center) && inRange(S, sl(di.s1))))) {
+      // plotly: bar/plot.ts#appendBarText — on a log size axis, a bar from zero's label box starts at the axis's end
+      const box = { x0: X.offset + x0, x1: X.offset + x1, y0: Y.offset + y0, y1: Y.offset + y1 }
+      if (S.ax.type === 'log' && di.s0 <= 0) {
+        const ascending = S.range[0] < S.range[1]
+        if (isH) box.x0 = X.offset + (ascending ? 0 : X.length)
+        else box.y0 = Y.offset + (ascending ? Y.length : 0)
+      }
       const text = barText(input, {
         i: di.i,
-        box: { x0: X.offset + x0, x1: X.offset + x1, y0: Y.offset + y0, y1: Y.offset + y1 },
+        box,
         isHorizontal: isH,
         isBlank,
         outmost: di.outmost,
         barColor: fill,
         labels: () => ({
           pos: isH ? format(Y, textArgs.yFormat, di.p) : format(X, textArgs.xFormat, di.p),
-          size: isH ? format(X, textArgs.xFormat, di.s) : format(Y, textArgs.yFormat, di.s),
+          size: formatSize(isH ? textArgs.xFormat : textArgs.yFormat, di.s),
         }),
         pos: di.p,
         size: di.s,
@@ -2154,6 +2256,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, subplots,
         lineColor: r.lineColor,
         lineWidth: r.lineWidth,
         hasBase: r.base !== undefined,
+        ...r.histogram && { histogram: { ph: r.histogram.ph, pts: r.histogram.pts } },
       } satisfies HoverBarTrace)
     }
   }

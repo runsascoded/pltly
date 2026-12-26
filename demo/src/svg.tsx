@@ -1,5 +1,6 @@
 // Side-by-side review page (plotly | `<SvgPlot>`) for every scene-parity config, plus the hooks
-// `e2e/svg-scene-parity.spec.ts` drives: `window.svgReady`, `window.svgCompare(name)`.
+// `e2e/svg-scene-parity.spec.ts` drives: `window.svgReady`, `window.svgCompare(name)`. `?q=<text>`
+// shows only the configs whose names contain it (case-insensitive; lighter on phones).
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { SvgPlot, layoutScene, marksInOrder } from 'pltly/svg'
@@ -24,9 +25,11 @@ const plotlyLoaded = import('plotly-under-test' as string).then(m => {
 
 // DOM ids by config index (names can collide after slugging)
 const slug = (name: string) => String(CONFIGS.findIndex(c => c.name === name))
+const query = new URLSearchParams(location.search).get('q')?.toLowerCase()
+const SHOWN = query ? CONFIGS.filter(c => c.name.toLowerCase().includes(query)) : CONFIGS
 const rendered = new Map<string, Promise<void>>()
 const resolvers = new Map<string, () => void>()
-for (const c of CONFIGS) rendered.set(c.name, new Promise(res => resolvers.set(c.name, res)))
+for (const c of SHOWN) rendered.set(c.name, new Promise(res => resolvers.set(c.name, res)))
 window.svgReady = Promise.all(rendered.values()).then(() => undefined)
 
 function PlotlyPanel({ cfg }: { cfg: SvgConfig }) {
@@ -79,7 +82,8 @@ function App() {
         (3.3.1); stock 2.35.3 differs on a few cases (<code>EXPECTED_DIFFS_STOCK</code>). To review against the fork, start
         the server with <code>PLOTLY_UNDER_TEST=&lt;fork&gt;/lib/index-basic.js</code>.
       </p>
-      {CONFIGS.map(c => <Case key={c.name} cfg={c} />)}
+      {query && <p className="intro">Showing {SHOWN.length} of {CONFIGS.length} cases, those matching <code>{query}</code> (<a href="?">all</a>).</p>}
+      {SHOWN.map(c => <Case key={c.name} cfg={c} />)}
     </>
   )
 }

@@ -152,6 +152,7 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   'bar horizontal stacked': { paths: /^y\.(tickValues|tickLabels|tickPos|labels|grid)\b/, reason: STOCK_MIN_DTICK },
   'bar stacked weekly date (min-dtick)': { paths: /^x\.(tickValues|tickLabels|tickPos|labels|grid|tickMarks)\b/, reason: STOCK_MIN_DTICK },
   'legend stacked bars (default reversed)': { paths: /^x\.(tickValues|tickLabels|tickPos|labels|grid|tickMarks)\b/, reason: STOCK_MIN_DTICK },
+  'histograms stacked, sharing bins; `nbinsx`': { paths: /^x\.(tickValues|tickLabels|tickPos|labels|grid|tickMarks)\b/, reason: STOCK_MIN_DTICK },
   'legend horizontal below (pltly demo)': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend horizontal wrapping': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },
   'legend itemwidth, horizontal': { paths: STOCK_HIT_WIDTH, reason: STOCK_TOGGLE },

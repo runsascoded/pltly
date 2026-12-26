@@ -83,7 +83,8 @@ src/
 ├── svg/               # SVG backend (experimental; specs/svg-backend.md)
 │   ├── ticks.ts         # Axis ticks (linear, log, date, category): plotly-parity values/labels via d3-format/d3-time-format, and minor ticks
 │   ├── autorange.ts     # Multi-trace autorange (plotly extremes model)
-│   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve)
+│   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve), sizes in data units on a log axis
+│   ├── histogram.ts     # `histogram` bins (plotly autoBin, shared bins, histfunc / histnorm / cumulative, hover spans), drawn as bars
 │   ├── stack.ts         # Scatter `stackgroup`s: sums, `groupnorm`, `stackgaps` (plotly scatter cross_trace_calc)
 │   ├── symbols.ts       # `marker.symbol` paths (plotly's symbol_defs, by name)
 │   ├── pattern.ts       # `marker.pattern`: tile geometry and colors

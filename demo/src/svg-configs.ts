@@ -42,6 +42,18 @@ const walk = (n: number, seed: number, scale = 10, start = 50) => {
   })
 }
 
+/** Deterministic samples, about normal (Box–Muller, over `walk`'s generator), to 2 decimals. */
+export const samples = (n: number, seed: number, mean = 0, sd = 1) => {
+  let s = seed
+  const u = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
+  return range(n, () => Math.round((mean + sd * Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u())) * 100) / 100)
+}
+/** Whole numbers, skewed (tomat's atoms per material). */
+export const atomCounts = samples(400, 13, 2.4, 0.7).map(v => Math.max(1, Math.round(Math.exp(v))))
+/** Grid sizes (tomat's max(nx, ny, nz)), and their cubes (n_voxels). */
+export const maxDims = samples(300, 31, 80, 30).map(v => Math.max(8, Math.round(v)))
+export const nVoxels = maxDims.map(d => d ** 3)
+
 const x10 = range(10, i => i + 1)
 /** apvd's error plot: training steps (from 1, for a log x), log-spaced. */
 const logSteps = [...new Set(range(40, i => Math.round(10 ** (3 * i / 39))))]
@@ -1867,6 +1879,90 @@ export const CONFIGS: SvgConfig[] = [
       { type: 'scatter', mode: 'lines', x: x10, y: [0.5, 0.9, 2, 3, 6, 9, 15, 22, 31, 40], yaxis: 'y2' },
     ],
     layout: base({ margin: { ...MARGIN, r: 60 }, yaxis: { type: 'log', ticksuffix: ' ms' }, yaxis2: { type: 'log', overlaying: 'y', side: 'right', tickprefix: '~' } }),
+  },
+  {
+    name: 'histogram: automatic bins',
+    note: "plotly's `autoBin`: a size from the spread (2σ over n^0.4, rounded to a tick spacing), the edges shifted off the data; no gaps between the bars",
+    data: [{ type: 'histogram', x: samples(500, 7, 50, 12) }],
+    layout: base(),
+  },
+  {
+    name: "histogram of millions in 250k bins, on a log y (tomat's voxel counts)",
+    note: '`xbins: { start: 0, end: 25e6, size: 250e3 }`: 100 bins, most empty, the data skewed toward 0',
+    data: [{ type: 'histogram', x: nVoxels, xbins: { start: 0, end: 25e6, size: 250e3 }, marker: { color: '#a63d40' } }],
+    layout: base({ yaxis: { type: 'log' } }),
+  },
+  {
+    name: 'histogram of whole numbers, automatic bins',
+    note: "whole numbers: plotly's automatic bins start half a unit below a tick, so each number sits mid-bin",
+    data: [{ type: 'histogram', x: atomCounts }],
+    layout: base(),
+  },
+  {
+    name: 'histograms stacked, sharing bins; `nbinsx`',
+    note: 'outside overlay mode, histograms on one pair of axes share bins: fitted to both traces\' data, aiming for the first `nbinsx`; empty bins at the ends dropped per trace',
+    data: [
+      { type: 'histogram', x: samples(300, 11, 40, 8), nbinsx: 8 },
+      { type: 'histogram', x: samples(200, 23, 60, 10) },
+    ],
+    layout: base({ barmode: 'stack' }),
+  },
+  {
+    name: 'histograms overlaid: explicit `xbins`, `histnorm`, opacity',
+    note: "overlaid histograms bin alone: the first's `xbins`, the second's fitted; `histnorm: 'probability'`",
+    data: [
+      { type: 'histogram', x: samples(400, 5, 0, 1), xbins: { start: -4, end: 4, size: 0.5 }, histnorm: 'probability', opacity: 0.6 },
+      { type: 'histogram', x: samples(400, 9, 1, 1.5), histnorm: 'probability', opacity: 0.6 },
+    ],
+    layout: base({ barmode: 'overlay' }),
+  },
+  {
+    name: "histogram of whole numbers in unit bins, on a log y (tomat's atom counts)",
+    note: '`xbins: { start: 0, size: 1 }`; counts on a log y, where bars run from off the bottom',
+    data: [{ type: 'histogram', x: atomCounts, xbins: { start: 0, end: Math.max(...atomCounts) + 2, size: 1 }, marker: { color: '#3b6a9e' } }],
+    layout: base({ yaxis: { type: 'log' } }),
+  },
+  {
+    name: 'histogram labels: `texttemplate` outside, `text` by bin inside',
+    note: "bar labels by bin, from the first nonempty one: `%{label}` is the bin's center, `%{value}` its count",
+    data: [
+      { type: 'histogram', x: samples(150, 41, 30, 6), xbins: { size: 5 }, texttemplate: '%{value}', textposition: 'outside' },
+      { type: 'histogram', x: samples(150, 43, 45, 6), xbins: { size: 5 }, text: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], textposition: 'inside' },
+    ],
+    layout: base({ barmode: 'overlay' }),
+  },
+  {
+    name: "horizontal histograms: `histfunc: 'avg'` and `'max'`, grouped",
+    note: "the bins along y (`orientation: 'h'`), each bar the mean (or max) of its data's x; grouped, so with gaps",
+    data: [
+      { type: 'histogram', orientation: 'h', y: samples(200, 3, 5, 2), x: samples(200, 4, 10, 3), histfunc: 'avg' },
+      { type: 'histogram', orientation: 'h', y: samples(200, 3, 5, 2), x: samples(200, 4, 10, 3), histfunc: 'max' },
+    ],
+    layout: base(),
+  },
+  {
+    name: "cumulative histograms: increasing, and decreasing by halves",
+    note: "`cumulative: { enabled: true }`; the second `direction: 'decreasing', currentbin: 'half'` (and `histnorm: 'percent'`), overlaid",
+    data: [
+      { type: 'histogram', x: samples(300, 17, 20, 5), cumulative: { enabled: true }, histnorm: 'percent', opacity: 0.5 },
+      { type: 'histogram', x: samples(300, 17, 20, 5), cumulative: { enabled: true, direction: 'decreasing', currentbin: 'half' }, histnorm: 'percent', opacity: 0.5 },
+    ],
+    layout: base({ barmode: 'overlay' }),
+  },
+  {
+    name: 'bars on a log y: zeros, a stack, labels',
+    note: "sizes add up in data units, then log (plotly's): bars from zero run off the bottom, a zero bar is blank, and autorange leaves zero out; outside labels over the stack",
+    data: [
+      { type: 'bar', x: x10.slice(0, 6), y: [3, 0, 120, 45, 2000, 8] },
+      { type: 'bar', x: x10.slice(0, 6), y: [10, 5, 30, 0, 500, 90], text: ['10', '5', '30', '0', '500', '90'], textposition: 'outside' },
+    ],
+    layout: base({ barmode: 'stack', yaxis: { type: 'log' } }),
+  },
+  {
+    name: 'horizontal bars on a log x, labels inside and out',
+    note: "`textposition: 'auto'`: labels inside the long bars, outside the short ones; a bar below 1 starts left of the axis",
+    data: [{ type: 'bar', orientation: 'h', y: ['a', 'b', 'c', 'd'], x: [0.5, 30, 2e4, 7], text: ['0.5', '30', '20k', '7'], textposition: 'auto' }],
+    layout: base({ xaxis: { type: 'log' } }),
   },
   {
     name: 'log x: every digit (D1), the powers moved aside',

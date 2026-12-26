@@ -15,7 +15,7 @@ import { BACKENDS, type Backend } from './backends'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const loadPlotly = () => import('plotly-under-test' as string).then((m: any) => m.default ?? m)
 
-export interface EventPointC { curveNumber: number, pointNumber: number, x: unknown, y: unknown, customdata?: unknown }
+export interface EventPointC { curveNumber: number, pointNumber: number, x: unknown, y: unknown, customdata?: unknown, binNumber?: number, pointNumbers?: number[] }
 export interface HoverLogEntry { type: 'hover' | 'unhover', points: EventPointC[] }
 export interface HoverSnapshot {
   /** Currently hovered points, as the events report them (`onHover` since the last `onUnhover`). */
@@ -42,6 +42,8 @@ const current: Record<string, EventPointC[]> = {}
 const pointsOf = (e: any): EventPointC[] => (e.points ?? []).map((p: any) => {
   const out: EventPointC = { curveNumber: p.curveNumber, pointNumber: p.pointNumber, x: p.x, y: p.y }
   if (p.customdata !== undefined) out.customdata = p.customdata
+  // a histogram's bin, and the data in it
+  if (p.binNumber !== undefined) Object.assign(out, { binNumber: p.binNumber, pointNumbers: p.pointNumbers })
   return out
 })
 
@@ -74,11 +76,14 @@ window.hoverTargets = id => {
   const trace = cd[0].trace
   const ya = trace.yaxis === 'y2' ? fl.yaxis2 : fl.yaxis
   const isH = trace.type === 'bar' && trace.orientation === 'h'
+  // a bar's end, clipped (on a log size axis, a zero's is far off the plot) to the plot area
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const end = (a: any, v: number) => Math.min(Math.max(a.c2p(v, true), 0), a._length)
   const pts: Pt[] = cd
     .filter(di => typeof di.x === 'number' && typeof di.y === 'number')
     .slice(0, 6)
     .map(di => trace.type === 'bar'
-      ? (isH ? [xa.c2p(di.x) / 2, ya.c2p(di.p)] : [xa.c2p(di.p), (ya.c2p(di.y) + ya._length) / 2])
+      ? (isH ? [end(xa, di.x) / 2, ya.c2p(di.p)] : [xa.c2p(di.p), (end(ya, di.y) + ya._length) / 2])
       : [xa.c2p(di.x), ya.c2p(di.y)])
   const mids: Pt[] = pts.slice(1).map((p, i) => [(p[0] + pts[i][0]) / 2, (p[1] + pts[i][1]) / 2])
   const mainY = fl.yaxis ?? fl.yaxis2

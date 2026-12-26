@@ -145,7 +145,7 @@ export type ScatterMode = 'none' | ModeFlag | `${ModeFlag}+${ModeFlag}` | `${Mod
 
 export type ScatterTextPosition = `${'top' | 'middle' | 'bottom'} ${'left' | 'center' | 'right'}`
 
-export interface BarTrace extends TraceBase {
+export interface BarTrace extends TraceBase, BarTextAttrs {
   type: 'bar'
   orientation?: 'v' | 'h'
   /** Bar width in position-axis data units (ms on date axes). */
@@ -161,6 +161,10 @@ export interface BarTrace extends TraceBase {
   alignmentgroup?: string
   /** `opacity`: per bar, or for all (the legend symbol stays opaque, as in plotly). */
   marker?: { color?: string | string[], opacity?: number | (number | null)[], line?: { color?: string, width?: number }, pattern?: PatternLayout }
+}
+
+/** Bar labels, on bars and histograms (a histogram's by bin, from the first nonempty one). */
+export interface BarTextAttrs {
   /** Bar labels (also shown on hover, as in plotly). `<br>` and `<b>` markup. */
   text?: Datum | Datum[]
   /** Label template, over `text`: `%{y:.2s}`, `%{x}`, `%{text}`, `%{customdata[0]}`, `%{value}`, `%{label}`. */
@@ -179,7 +183,42 @@ export interface BarTrace extends TraceBase {
   cliponaxis?: boolean
 }
 
-export type Trace = ScatterTrace | BarTrace
+/** A histogram's bins (`xbins` / `ybins`): from `start` to `end`, `size` apart. What's left out is fitted to the data
+ *  (plotly `autoBin`), over all the histograms that share bins. */
+export interface HistogramBins {
+  start?: number
+  end?: number
+  size?: number
+}
+
+/** Counts (or sums, means, …) of `x` in bins, drawn as bars; with `orientation: 'h'` (the default with only `y`), of
+ *  `y`. On a linear position axis only. Hover shows each bin's span (rounded to the data's precision), or its one
+ *  value; events report `binNumber` and the data in the bin (`pointNumbers`), not `pointNumber`. */
+export interface HistogramTrace extends TraceBase, BarTextAttrs {
+  type: 'histogram'
+  orientation?: 'v' | 'h'
+  /** What a bin's value is, over the other coordinate's values (default `'count'`, which ignores them). */
+  histfunc?: 'count' | 'sum' | 'avg' | 'min' | 'max'
+  /** The values as a share of the total (`'percent'`, `'probability'`), or per unit of bin width (`'density'`,
+   *  `'probability density'`). */
+  histnorm?: '' | 'percent' | 'probability' | 'density' | 'probability density'
+  /** Running totals, `'increasing'` (default) or `'decreasing'`; `currentbin`: whether a bin's own value is in its total
+   *  (`'include'`, the default), not (`'exclude'`), or half of it (`'half'`). */
+  cumulative?: { enabled?: boolean, direction?: 'increasing' | 'decreasing', currentbin?: 'include' | 'exclude' | 'half' }
+  xbins?: HistogramBins
+  ybins?: HistogramBins
+  /** How many bins to aim for, when there's no `size` (a "nice" size near the span over it). */
+  nbinsx?: number
+  nbinsy?: number
+  /** Histograms with one `bingroup` share bins. Outside `barmode: 'overlay'`, those on one pair of axes with one
+   *  orientation always do. */
+  bingroup?: string
+  offsetgroup?: string
+  alignmentgroup?: string
+  marker?: BarTrace['marker']
+}
+
+export type Trace = ScatterTrace | BarTrace | HistogramTrace
 
 /** The axes a plot can have. `y2` shares the plot area with `y` (`yaxis2: { overlaying: 'y' }`), or has a panel of its
  *  own (its `domain`) along the same `x`. */
@@ -708,6 +747,32 @@ export const SCATTER_SPEC: SpecNode = {
   orientation: ['v'],
 }
 
+const BAR_TEXT_SPEC: SpecNode = {
+  text: isHoverText,
+  texttemplate: (v: unknown) => isString(v) && isPlainHoverText(v as string),
+  textposition: ['inside', 'outside', 'auto', 'none'],
+  textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString, shadow: isStringOrStringArray },
+  textangle: (v: unknown) => v === 'auto' || isAngle(v),
+  constraintext: ['inside', 'outside', 'both', 'none'],
+  insidetextanchor: ['end', 'middle', 'start'],
+  cliponaxis: [true, false],
+}
+
+const BAR_MARKER_SPEC: SpecNode = {
+  color: isStringOrStringArray,
+  opacity: oneOrEach(v => v === null || isFraction(v)),
+  line: { color: isString, width: isNonNegNumber },
+  pattern: {
+    shape: oneOrEach(v => ['', '/', '\\', 'x', '-', '|', '+', '.'].includes(v as string)),
+    size: oneOrEach(isNonNegNumber),
+    solidity: oneOrEach(isFraction),
+    fillmode: ['replace', 'overlay'],
+    fgcolor: isStringOrStringArray,
+    bgcolor: isStringOrStringArray,
+    fgopacity: isFraction,
+  },
+}
+
 export const BAR_SPEC: SpecNode = {
   ...TRACE_COMMON,
   type: ['bar'],
@@ -717,28 +782,28 @@ export const BAR_SPEC: SpecNode = {
   base: (v: unknown) => isScalar(v) || isDataArray(v),
   offsetgroup: isString,
   alignmentgroup: isString,
-  marker: {
-    color: isStringOrStringArray,
-    opacity: oneOrEach(v => v === null || isFraction(v)),
-    line: { color: isString, width: isNonNegNumber },
-    pattern: {
-      shape: oneOrEach(v => ['', '/', '\\', 'x', '-', '|', '+', '.'].includes(v as string)),
-      size: oneOrEach(isNonNegNumber),
-      solidity: oneOrEach(isFraction),
-      fillmode: ['replace', 'overlay'],
-      fgcolor: isStringOrStringArray,
-      bgcolor: isStringOrStringArray,
-      fgopacity: isFraction,
-    },
-  },
-  text: isHoverText,
-  texttemplate: (v: unknown) => isString(v) && isPlainHoverText(v as string),
-  textposition: ['inside', 'outside', 'auto', 'none'],
-  textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString, shadow: isStringOrStringArray },
-  textangle: (v: unknown) => v === 'auto' || isAngle(v),
-  constraintext: ['inside', 'outside', 'both', 'none'],
-  insidetextanchor: ['end', 'middle', 'start'],
-  cliponaxis: [true, false],
+  marker: BAR_MARKER_SPEC,
+  ...BAR_TEXT_SPEC,
+}
+
+const HISTOGRAM_BINS_SPEC: SpecNode = { start: isNumber, end: isNumber, size: (v: unknown) => isNumber(v) && (v as number) > 0 }
+
+export const HISTOGRAM_SPEC: SpecNode = {
+  ...TRACE_COMMON,
+  type: ['histogram'],
+  orientation: ['v', 'h'],
+  histfunc: ['count', 'sum', 'avg', 'min', 'max'],
+  histnorm: ['', 'percent', 'probability', 'density', 'probability density'],
+  cumulative: { enabled: [true, false], direction: ['increasing', 'decreasing'], currentbin: ['include', 'exclude', 'half'] },
+  xbins: HISTOGRAM_BINS_SPEC,
+  ybins: HISTOGRAM_BINS_SPEC,
+  nbinsx: (v: unknown) => Number.isInteger(v) && (v as number) >= 0,
+  nbinsy: (v: unknown) => Number.isInteger(v) && (v as number) >= 0,
+  bingroup: isString,
+  offsetgroup: isString,
+  alignmentgroup: isString,
+  marker: BAR_MARKER_SPEC,
+  ...BAR_TEXT_SPEC,
 }
 
 const AXIS_SPEC: SpecNode = {
@@ -1038,6 +1103,7 @@ export function validate(
     const type = trace.type ?? 'scatter'
     if (type === 'scatter') walk(trace as Record<string, unknown>, SCATTER_SPEC, 'scatter', report)
     else if (type === 'bar') walk(trace as Record<string, unknown>, BAR_SPEC, 'bar', report)
+    else if (type === 'histogram') walk(trace as Record<string, unknown>, HISTOGRAM_SPEC, 'histogram', report)
     else report(`${type}`, 'trace type')
   })
   walk(layout as Record<string, unknown>, LAYOUT_SPEC, 'layout', report)
