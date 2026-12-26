@@ -1330,3 +1330,44 @@ describe('unsupported attributes', () => {
     expect(s.bars[0].rects.length).toBe(1)
   })
 })
+
+describe('scattergl', () => {
+  // the plot area spans x 50–450, y 50–250 (`LAYOUT`): 100px per x unit, 50px per y unit
+  const sq: Layout = { xaxis: { range: [0, 4] }, yaxis: { range: [0, 4] }, hovermode: false }
+
+  it('a stepped line crosses a connected gap straight, its points repeated (plotly WebGL); a scatter steps across', () => {
+    const t = { mode: 'lines', x: [0, 1, 2, 3], y: [0, 1, null, 3], line: { shape: 'hv' }, connectgaps: true } satisfies Partial<ScatterTrace>
+    const segments = (type: 'scatter' | 'scattergl') => scene([{ ...t, type } as Trace], sq).scatters[0].line!.segments
+    expect(segments('scattergl')).toEqual([[[50, 250], [150, 250], [150, 200], [150, 200], [150, 200], [150, 200], [350, 100]]])
+    expect(segments('scatter')).toEqual([[[50, 250], [150, 250], [150, 200], [350, 200], [350, 100]]])
+  })
+
+  it("markers' size is a diameter `sizeref` scales, single or per point, and `sizemin` bounds; dashes scale with the width", () => {
+    const glMark = (t: Partial<ScatterTrace>) => {
+      const m = scene([{ type: 'scattergl', x: [1, 2], y: [1, 2], ...t } as Trace], sq).scatters[0]
+      return { gl: m.gl, r: m.markers && [m.markers.r, ...m.markers.points.map(p => p.r)], line: m.markers?.line.width, dash: m.line?.dasharray }
+    }
+    expect([
+      glMark({ mode: 'markers', marker: { size: 10, sizeref: 2, line: { width: 2 } } }),
+      glMark({ mode: 'markers', marker: { size: [8, 40], sizeref: 2, sizemin: 6 } }),
+      glMark({ mode: 'lines', line: { dash: 'dot', width: 2 } }),
+    ]).toEqual([
+      // (a single size's outline is scaled too)
+      { gl: true, r: [2.5, undefined, undefined], line: 1, dash: undefined },
+      // (per point: the outline defaults to 1, unscaled)
+      { gl: true, r: [0, 3, 10], line: 1, dash: undefined },
+      { gl: true, r: null, line: undefined, dash: '2,2' },
+    ])
+  })
+
+  it('from 1e5 points, markers pad the autorange by their diameter (plotly WebGL), not `calcMarkerSize`', () => {
+    const xRange = (n: number) => scene([{ type: 'scattergl', mode: 'markers', x: Array.from({ length: n }, (_, i) => i), y: Array.from({ length: n }, () => 1), marker: { size: 40 } }]).xaxis.range
+    const pad = (n: number) => {
+      const [lo, hi] = xRange(n)
+      // px over the plot's 400: hi - lo = (n - 1) · 400 / (400 - 2 · pad)
+      return Math.round(200 - 200 * (n - 1) / (hi - lo))
+    }
+    // (each plus `padded`'s 5% of the axis, 20px)
+    expect([pad(99_999), pad(100_000)]).toEqual([45, 60])
+  })
+})

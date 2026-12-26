@@ -205,6 +205,10 @@ export interface ScatterMark {
   opacity: number
   zorder: number
   yaxis: YAxisId
+  /** `scattergl`: `<SvgPlot>` draws it on a canvas over its subplot, above every SVG trace and the axes, as plotly's
+   *  WebGL layer is (`sceneToSvg`, as SVG there); markers' opacity is theirs times the trace's (plotly's), lines'
+   *  the trace's. Always clipped. */
+  gl?: true
 }
 
 /** A scatter label (plotly `g.textpoint`): a `<text>` at `(x, y)`, its first line's baseline. */
@@ -445,6 +449,10 @@ interface ResolvedScatter {
   bubble: { mrc: number[], ppad: number[] } | null
   /** Otherwise, the markers' autorange pad. */
   markerPad: number
+  /** `scattergl`: drawn on the canvas, hovered as plotly's WebGL hover does. Its markers' radius (`r`, or per point,
+   *  `mrc`) and outline width, as plotly's WebGL sizes them (`glMarkerSizes`); from `GL_TOO_MANY` points, their
+   *  autorange pad. */
+  gl: { r: number, mrc: number[] | null, lineWidth: number, pad: number | null } | null
   markerOpacity: number
   markerLineColor: string
   markerLineWidth: number
@@ -773,6 +781,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     const visible = trace.visible === undefined || trace.visible === true
     const convs = [converters.x, converters[yAxisIdOf(trace)]] as const
     if (typeOf(trace) === 'bar') return resolveBar(trace as BarTrace, index, visible, dfltColor, ...convs, report)
+    if (typeOf(trace) === 'scattergl') return resolveScatter(trace as unknown as ScatterTrace, index, visible, dfltColor, ...convs, layout.hovermode !== false, font, report, true)
     if (typeOf(trace) === 'histogram') return resolveHistogram(trace as HistogramTrace, index, visible && histograms.has(index), dfltColor, histograms.get(index))
     return resolveScatter(trace as ScatterTrace, index, visible, dfltColor, ...convs, layout.hovermode !== false, font, report)
   })
@@ -858,6 +867,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     forcing[t.yaxis].minDtick = 0
     // plotly: scatter/calc.ts#calcMarkerSize (a point the stack added pads by the minimum)
     const ppad = !t.hasMarkers ? 0
+      : t.gl?.pad ? t.gl.pad
       : t.bubble ? (t.stack ? t.stack.i.map(di => di === null ? 3 : t.bubble!.ppad[di]) : t.bubble.ppad)
         : t.markerPad
     const xOpts = { padded: true, ppad, tozero: false }
@@ -974,7 +984,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   // plotly: plots.ts `_hasClipOnAxisFalse`, per subplot: a trace that reads `cliponaxis` (a bar with labels, a
   // scatter with markers or labels) sets it false. Labels of out-of-range bars and points are then hidden, on
   // every trace of the subplot.
-  const clipOnAxisFalse = new Set(resolved.filter(r => data[r.index].visible !== false && data[r.index].cliponaxis === false && (
+  const clipOnAxisFalse = new Set(resolved.filter(r => data[r.index].visible !== false && (data[r.index] as { cliponaxis?: boolean }).cliponaxis === false && (
     r.kind === 'bar' ? (data[r.index] as BarTrace).textposition !== 'none' : r.hasMarkers || r.hasText
   )).map(r => r.yaxis))
   const { uniformtext } = layout
@@ -984,11 +994,12 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const filled: Filled[] = []
   for (const t of resolved) {
     if (!t.visible) continue
-    const formats = { hideOutside: clipOnAxisFalse.has(t.yaxis), xFormat: results.x.tickState, yFormat: results[t.yaxis].tickState }
+    // (`scattergl` points aren't SVG: plotly's `hideOutsideRangePoint` doesn't reach them)
+    const formats = { hideOutside: clipOnAxisFalse.has(t.yaxis) && !(t.kind === 'scatter' && t.gl), xFormat: results.x.tickState, yFormat: results[t.yaxis].tickState }
     if (t.kind === 'bar') barMarks.push(barMark(t, data[t.index] as BarTrace, barResults.get(t.index)!, mapped.x, mapped[t.yaxis], barOpts, { ...textArgs, ...formats }))
     else {
-      const segments = scatterSegments(t, mapped.x, mapped[t.yaxis])
-      const mark = scatterMark(t, data[t.index] as ScatterTrace, data[t.index].zorder ?? 0, segments, mapped.x, mapped[t.yaxis], { font, ...formats })
+      const segments = t.gl ? glSegments(t, mapped.x, mapped[t.yaxis]) : scatterSegments(t, mapped.x, mapped[t.yaxis])
+      const mark = scatterMark(t, data[t.index] as ScatterTrace, zorderOf(data[t.index]), segments, mapped.x, mapped[t.yaxis], { font, ...formats })
       scatterMarks.push(mark)
       filled.push({ r: t, mark, segments, zero: { x: zeroPx(mapped.x), y: zeroPx(mapped[t.yaxis]) } })
     }
@@ -1259,6 +1270,7 @@ function resolveScatter(
   hoverable: boolean,
   font: Scene['font'],
   report: Report,
+  gl = false,
 ): ResolvedScatter {
   const n = min(t.x?.length ?? Infinity, t.y?.length ?? Infinity)
   const len = isFinite(n) ? n : 0
@@ -1292,12 +1304,13 @@ function resolveScatter(
     hasText: flags.includes('text'),
     lineColor,
     lineWidth,
-    dash: dashStyle(t.line?.dash ?? 'solid', lineWidth),
+    dash: gl ? glDash(t.line?.dash ?? 'solid', lineWidth) : dashStyle(t.line?.dash ?? 'solid', lineWidth),
     shape: t.line?.shape ?? 'linear',
     markerColor,
     markerSize: isBubble ? meanSize(t.marker!.size as (number | null)[]) : t.marker?.size as number | undefined ?? 6,
     bubble: isBubble ? bubbleSizes(t.marker!, len) : null,
     markerPad: markerPad(isBubble ? null : t.marker?.size as number | undefined ?? 6, t.marker),
+    gl: gl ? glMarkers(t.marker, len, hasMarkers, t.marker?.line?.width ?? (isBubble ? 1 : 0)) : null,
     // plotly: scatter/marker_defaults.ts — bubbles default to 0.7 opacity and a 1px outline in the background color
     markerOpacity: t.marker?.opacity ?? (isBubble ? 0.7 : 1),
     // (an explicit line color that differs from the marker's outlines it, with lines or not)
@@ -1830,6 +1843,49 @@ function stackScatters(resolved: readonly Resolved[], data: readonly Trace[], co
   }
 }
 
+/**
+ * plotly: scattergl/convert.ts#convertLinePositions — a WebGL line's vertices: a `line.shape`'s corners (none toward a
+ * gap), then, with `connectgaps`, each gap's vertices set to the one before it (so a gap is crossed straight, even on
+ * a stepped line, and the points repeat); split at the gaps left.
+ */
+function glSegments(t: ResolvedScatter, X: Mapped, Y: Mapped): Pt[][] {
+  if (!t.hasLines) return []
+  const n = min(t.x.length, t.y.length)
+  const ok = (i: number) => isNum(t.x[i]) && isNum(t.y[i])
+  const pt = (i: number): Pt => ok(i) ? [t.x[i]!, t.y[i]!] : [NaN, NaN]
+  const gap: Pt = [NaN, NaN]
+  let vs: Pt[] = []
+  if (t.shape === 'linear' || n === 0) vs = Array.from({ length: n }, (_, i) => pt(i))
+  else {
+    for (let i = 0; i < n - 1; i++) {
+      const [x0, y0] = pt(i)
+      const [x1, y1] = pt(i + 1)
+      if (t.shape === 'hv' || t.shape === 'vh') {
+        if (!ok(i)) vs.push(gap, gap)
+        else vs.push([x0, y0], ok(i + 1) ? (t.shape === 'hv' ? [x1, y0] : [x0, y1]) : gap)
+      } else if (!ok(i) || !ok(i + 1)) vs.push(ok(i) ? [x0, y0] : gap, gap)
+      else if (t.shape === 'hvh') vs.push([x0, y0], [(x0 + x1) / 2, y0], [(x0 + x1) / 2, y1])
+      else vs.push([x0, y0], [x0, (y0 + y1) / 2], [x1, (y0 + y1) / 2])
+    }
+    vs.push(pt(n - 1))
+  }
+  if (t.connectgaps) {
+    let last = vs[0]
+    vs = vs.map(v => isNum(v[0]) && isNum(v[1]) ? (last = v) : last)
+  }
+  const segments: Pt[][] = []
+  let cur: Pt[] = []
+  for (const [x, y] of vs) {
+    if (isNum(x) && isNum(y)) cur.push([X.abs(x), Y.abs(y)])
+    else if (cur.length) {
+      segments.push(cur)
+      cur = []
+    }
+  }
+  if (cur.length) segments.push(cur)
+  return segments
+}
+
 function scatterSegments(t: ResolvedScatter, X: Mapped, Y: Mapped): Pt[][] {
   if (!t.hasLines && t.fill === 'none') return []
   const n = min(t.x.length, t.y.length)
@@ -1879,6 +1935,51 @@ function markerPad(size: number | null | undefined, marker: MarkerIn | undefined
   return max(marker?.sizemode === 'area' ? sqrt(v / ref) : v / ref, 3)
 }
 
+/** A trace's `zorder` (`scattergl` has none). */
+function zorderOf(t: Trace): number {
+  return t.type === 'scattergl' ? 0 : t.zorder ?? 0
+}
+
+/** plotly: scattergl/constants.ts `TOO_MANY_POINTS`: from this many points, plotly's WebGL scatter pads its autorange
+ *  by its markers' mean size, and hovers with a tree. */
+const GL_TOO_MANY = 1e5
+
+/**
+ * plotly: scattergl/convert.ts — WebGL markers' sizes: `make_bubble_size_func.ts` at factor 1, so a diameter (an
+ * area's square root), scaled by `sizeref` and at least `sizemin` (unlike SVG markers' radius), for a single size too
+ * (`|| 10`); its outline width as well, unless sizes are per point. scattergl/calc.ts: from `GL_TOO_MANY` points, they
+ * pad the autorange by their mean diameter (`sizeAvg`), or the diameter, at least 3.
+ */
+function glMarkers(marker: MarkerIn | undefined, len: number, hasMarkers: boolean, lineWidth: number): NonNullable<ResolvedScatter['gl']> {
+  const ref = marker?.sizeref || 1
+  const diameter = (v: number | null | undefined) => {
+    const base = isNum(v) ? (marker?.sizemode === 'area' ? sqrt(v / ref) : v / ref) : NaN
+    return base > 0 ? max(base, marker?.sizemin || 0) : 0
+  }
+  const size = marker?.size ?? 6
+  if (!Array.isArray(size)) {
+    const d = diameter(size || 10)
+    return { r: d / 2, mrc: null, lineWidth: diameter(lineWidth), pad: hasMarkers && len >= GL_TOO_MANY ? max(d, 3) : null }
+  }
+  const ds = Array.from({ length: len }, (_, i) => diameter(size[i]))
+  const mean = ds.reduce((a, b) => a + b, 0) / len
+  return { r: 0, mrc: ds.map(d => d / 2), lineWidth, pad: hasMarkers && len >= GL_TOO_MANY ? mean || 3 : null }
+}
+
+/** plotly: scattergl/convert.ts — a WebGL line's dash (`constants.ts` `DASHES`), scaled by its width; `''` for solid. */
+function glDash(dash: string, width: number): string {
+  const pattern = GL_DASHES[dash]
+  return pattern ? pattern.map(d => d * width).join(',') : ''
+}
+
+const GL_DASHES: Record<string, number[]> = {
+  dot: [1, 1],
+  dash: [4, 1],
+  longdash: [8, 1],
+  dashdot: [4, 1, 1, 1],
+  longdashdot: [8, 1, 1, 1],
+}
+
 /** plotly: scatter/make_bubble_size_func.ts and `calcMarkerSize`, over a trace's `len` points. */
 function bubbleSizes(marker: MarkerIn, len: number): { mrc: number[], ppad: number[] } {
   const sizes = marker.size as (number | null)[]
@@ -1925,9 +2026,10 @@ function scatterMark(t: ResolvedScatter, input: ScatterTrace, zorder: number, se
     for (let i = 0; i < n; i++) {
       if (!shown(i)) continue
       const di = dataIndex(i)
-      points.push({ i, x: X.abs(t.x[i]!), y: Y.abs(t.y[i]!), ...t.bubble && { r: di === null ? 0 : t.bubble.mrc[di] } })
+      const mrc = t.gl ? t.gl.mrc : t.bubble?.mrc
+      points.push({ i, x: X.abs(t.x[i]!), y: Y.abs(t.y[i]!), ...mrc && { r: di === null ? 0 : mrc[di] } })
     }
-    markers = { points, r: t.markerSize / 2, symbol: t.markerSymbol, color: t.markerColor, opacity: t.markerOpacity, line: { color: t.markerLineColor, width: t.markerLineWidth } }
+    markers = { points, r: t.gl ? t.gl.r : t.markerSize / 2, symbol: t.markerSymbol, color: t.markerColor, opacity: t.markerOpacity, line: { color: t.markerLineColor, width: t.gl ? t.gl.lineWidth : t.markerLineWidth } }
   }
   const texts: ScatterText[] = []
   if (t.hasText) {
@@ -1951,7 +2053,7 @@ function scatterMark(t: ResolvedScatter, input: ScatterTrace, zorder: number, se
       })
     }
   }
-  return { kind: 'scatter', trace: t.index, fills: [], line, markers, texts, clip: input.cliponaxis !== false, opacity: t.opacity, zorder, yaxis: t.yaxis }
+  return { kind: 'scatter', trace: t.index, fills: [], line, markers, texts, clip: input.cliponaxis !== false, opacity: t.opacity, zorder, yaxis: t.yaxis, ...t.gl && { gl: true } }
 }
 
 interface Filled {
@@ -2172,7 +2274,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, subplots,
 
   const traces: HoverTrace[] = []
   // plotly: fx/hover.ts searches (and labels) traces in `zorder` order
-  const zorder = (r: Resolved) => data[r.index].zorder ?? 0
+  const zorder = (r: Resolved) => zorderOf(data[r.index])
   for (const r of [...resolved].sort((a, b) => zorder(a) - zorder(b))) {
     if (!r.visible) continue
     const t = data[r.index]
@@ -2239,6 +2341,8 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, subplots,
         color: scatterTraceColor(r),
         sortedX,
         ...stack && { stack: { i: stack.i, s: stack.s } },
+        // plotly: scattergl/calc.ts builds its tree from `TOO_MANY_POINTS`, on linear axes
+        ...r.gl && { gl: { tree: n >= GL_TOO_MANY && axes.x.tickState.type !== 'log' && axes[r.yaxis].tickState.type !== 'log' } },
       } satisfies HoverScatterTrace)
     } else {
       const res = barResults.get(r.index)!

@@ -101,6 +101,9 @@ window.svgDomCounts = (name: string) => {
   const root = document.getElementById(`svg-${slug(name)}`)!
   const scene = layoutScene(cfg.data, cfg.layout, { width: cfg.layout.width!, height: cfg.layout.height! })
   const q = (sel: string) => root.querySelectorAll(sel).length
+  // (`scattergl` traces are drawn on a canvas)
+  const svgScatters = scene.scatters.filter(s => !s.gl)
+  const glTraces = scene.scatters.filter(s => s.gl).map(s => s.trace)
   return {
     ours: {
       rects: q('.pltly-bars rect'),
@@ -119,15 +122,17 @@ window.svgDomCounts = (name: string) => {
       annotations: q('.pltly-annotation'),
       annotationLines: q('.pltly-annotation-line'),
       order: Array.from(root.querySelectorAll('.pltly-marks > g'), g => Number(g.getAttribute('data-trace'))),
+      // (one canvas, listing its traces)
+      gl: Array.from(root.querySelectorAll('.pltly-gl canvas')).flatMap(c => c.getAttribute('data-traces')!.split(',').map(Number)),
     },
     scene: {
       rects: scene.bars.reduce((n, b) => n + b.rects.length, 0),
       patterns: scene.bars.reduce((n, b) => n + b.rects.filter(r => r.pattern).length, 0),
       barTexts: scene.bars.reduce((n, b) => n + b.texts.length, 0),
-      polylines: scene.scatters.reduce((n, s) => n + (s.line?.segments.length ?? 0), 0),
-      fills: scene.scatters.reduce((n, s) => n + s.fills.length, 0),
-      markers: scene.scatters.reduce((n, s) => n + (s.markers?.points.length ?? 0), 0),
-      scatterTexts: scene.scatters.reduce((n, s) => n + s.texts.length, 0),
+      polylines: svgScatters.reduce((n, s) => n + (s.line?.segments.length ?? 0), 0),
+      fills: svgScatters.reduce((n, s) => n + s.fills.length, 0),
+      markers: svgScatters.reduce((n, s) => n + (s.markers?.points.length ?? 0), 0),
+      scatterTexts: svgScatters.reduce((n, s) => n + s.texts.length, 0),
       labels: [scene.xaxis, scene.yaxis, scene.yaxis2].reduce((n, a) => !a ? n : n + a.ticks.filter(t => t.label).length + (a.title ? 1 : 0), 0),
       legendItems: scene.legend?.items.length ?? 0,
       legendSymbols: scene.legend?.items.reduce((n, i) => n + (i.fill ? 1 : 0) + (i.line ? 1 : 0) + (i.marker ? 1 : 0) + (i.bar ? 1 : 0) + (i.sample ? 1 : 0), 0) ?? 0,
@@ -136,7 +141,8 @@ window.svgDomCounts = (name: string) => {
       images: [scene.images.belowPaper.length, scene.images.belowAxes.length, scene.images.above.length],
       annotations: scene.annotations.length,
       annotationLines: scene.annotations.filter(a => a.arrow).length,
-      order: marksInOrder(scene).map(m => m.trace),
+      order: marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.trace),
+      gl: glTraces,
     },
   }
 }

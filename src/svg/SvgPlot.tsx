@@ -27,6 +27,7 @@ import { AnnotationLayer, type AnnotationHandlers, type AnnotationLayerProps } f
 import { HoverLayer, type HoverEvent } from './HoverLayer'
 import { LegendLayer, MarkerShape, type LegendItemRenderer, type LegendItemState, type LegendRenderOpts } from './LegendLayer'
 import { PatternDef } from './PatternFill'
+import { GlCanvas } from './GlCanvas'
 import { TextAt, TextLines } from './TextLines'
 import { zoomCorners, zoomboxPath, type DoubleClick, type TouchMode } from './pan'
 import { usePan, type RelayoutUpdate, type ZoomDrag } from './usePan'
@@ -469,6 +470,16 @@ function MainTitle({ title }: { title: MainTitleScene }) {
   )
 }
 
+/** plotly's clip rects: a plot area (the one a y axis is drawn in), or the paper's width / height along one axis. */
+function clipRectOf(scene: Scene, c: ClipAxes): { x: number, y: number, width: number, height: number } {
+  const { plot } = scene
+  const panelOf = (y: YAxisId) => scene.subplots.find(s => s.yaxes.includes(y)) ?? plot
+  if (c === 'x') return { x: plot.x, y: 0, width: plot.width, height: scene.height }
+  if (c.startsWith('x')) return panelOf(c.slice(1) as YAxisId)
+  const { y, height } = panelOf(c as YAxisId)
+  return { x: 0, y, width: scene.width, height }
+}
+
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render
@@ -477,18 +488,9 @@ function MainTitle({ title }: { title: MainTitleScene }) {
  */
 export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone }: { scene: Scene, legend?: LegendRenderOpts, fadedAxis?: AxisId | null, annotations?: Omit<AnnotationLayerProps, 'annotations'>, overlay?: ReactNode, standalone?: boolean }) {
   const clipId = `pltly-clip-${useId().replace(/:/g, '')}`
-  const { plot } = scene
   const axes = [scene.xaxis, scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])]
   const axisOpacity = (axis: AxisScene) => axis.id === fadedAxis ? FADED_AXIS_OPACITY : undefined
-  /** The plot area a y axis is drawn in. */
-  const panelOf = (y: YAxisId) => scene.subplots.find(s => s.yaxes.includes(y)) ?? plot
-  /** plotly's clip rects: a plot area, or the paper's width / height along one axis. */
-  const clipRect = (c: ClipAxes) => {
-    if (c === 'x') return { x: plot.x, y: 0, width: plot.width, height: scene.height }
-    if (c.startsWith('x')) return panelOf(c.slice(1) as YAxisId)
-    const { y, height } = panelOf(c as YAxisId)
-    return { x: 0, y, width: scene.width, height }
-  }
+  const clipRect = (c: ClipAxes) => clipRectOf(scene, c)
   const usedClips = new Set<ClipAxes>()
   const clipOf = (c: ClipAxes | null) => {
     if (c === null) return undefined
@@ -520,8 +522,10 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     const clip = clipOf(`x${sc.yaxis}`)
     // `cliponaxis: false`: only the fills and line are clipped
     const lineClip = sc.clip ? undefined : clip
+    // `scattergl` (as SVG): the trace's opacity on the line and on each marker, as plotly's WebGL draws them
+    const glOpacity = sc.gl && sc.opacity !== 1 ? sc.opacity : undefined
     return (
-      <g key={`s${sc.trace}`} className="pltly-scatter" data-trace={sc.trace} opacity={sc.opacity === 1 ? undefined : sc.opacity} clipPath={sc.clip ? clip : undefined}>
+      <g key={`s${sc.trace}`} className="pltly-scatter" data-trace={sc.trace} opacity={sc.opacity === 1 || sc.gl ? undefined : sc.opacity} clipPath={sc.clip ? clip : undefined}>
         {fills.map(f => <path key={`f${f.trace}`} className="pltly-fill" data-trace={f.trace} d={f.d} fill={f.color} stroke="none" clipPath={lineClip} />)}
         {line && line.segments.map((seg, i) => (
           <polyline
@@ -532,6 +536,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
             strokeWidth={line.width}
             strokeDasharray={line.dasharray || undefined}
             strokeLinejoin="round"
+            opacity={glOpacity}
             clipPath={lineClip}
           />
         ))}
@@ -544,7 +549,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
             y={p.y}
             r={p.r ?? markers.r}
             fill={markers.color}
-            opacity={markers.opacity}
+            opacity={markers.opacity * (glOpacity ?? 1)}
             stroke={markers.line.color}
             strokeWidth={markers.line.width}
           />
@@ -553,7 +558,10 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       </g>
     )
   }
-  const marks = marksInOrder(scene).map(m => m.kind === 'bar' ? barNode(m) : scatterNode(m))
+  const marks = marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.kind === 'bar' ? barNode(m) : scatterNode(m))
+  // (in a document of its own, as SVG)
+  const glMarks = standalone && scene.scatters.some(s => s.gl) && <g className="pltly-gl">{scene.scatters.filter(s => s.gl).map(scatterNode)}</g>
+  const glTraces = useMemo(() => scene.scatters.filter(s => s.gl).map(mark => ({ mark, clip: clipRectOf(scene, `x${mark.yaxis}`) })), [scene])
   const gridLayer = (axis: AxisScene, grid: GridScene | null, className: string) => grid && (
     <g key={axis.id} className={className} opacity={axisOpacity(axis)}>
       {grid.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={grid.color} width={grid.width} dasharray={grid.dasharray} />)}
@@ -634,6 +642,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       {axes.map(axis => <AxisLayer key={axis.id} axis={axis} opacity={axisOpacity(axis)} />)}
       {layers.imagesAbove}
       {layers.shapesAbove}
+      {standalone ? glMarks : glTraces.length > 0 && <GlCanvas traces={glTraces} width={scene.width} height={scene.height} />}
       {scene.title && <MainTitle title={scene.title} />}
       {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}
       {scene.annotations.length > 0 && <AnnotationLayer annotations={scene.annotations} {...annotationOpts} />}

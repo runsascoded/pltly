@@ -146,6 +146,35 @@ describe('hoverPoints', () => {
   })
 })
 
+describe('scattergl (plotly WebGL hover)', () => {
+  // x 0..10 over 400px (40px a unit), y 0..10 over 200px (20px a unit)
+  const sq: Layout = { xaxis: { range: [0, 10] }, yaxis: { range: [0, 10] } }
+  const pts = (type: 'scatter' | 'scattergl', extra: Partial<Trace> = {}) => [{ type, mode: 'markers', x: [1, 2, 2, 3], y: [1, 4, 6, 8], ...extra } as Trace]
+
+  it("'x': a tie goes to the first point (a scatter's to the last)", () => {
+    const at = (type: 'scatter' | 'scattergl') => hovered(hoverPoints(model(pts(type), { ...sq, hovermode: 'x' }), { x: 130, y: 100 }))
+    expect([at('scattergl'), at('scatter')]).toEqual([[[0, 1]], [[0, 2]]])
+  })
+
+  it("'closest': the distance to the center, not the marker's edge; labels 1px either side of it", () => {
+    // (2, 4) is at (130, 170): the pointer 25px right of it, past the default `hoverdistance` (20) but 15px from
+    // a size-20 marker's edge
+    const at = (type: 'scatter' | 'scattergl') => hoverPoints(model(pts(type, { marker: { size: 20 } }), { ...sq, hovermode: 'closest' }), { x: 155, y: 170 })
+    expect([hovered(at('scattergl')), hovered(at('scatter'))]).toEqual([[], [[0, 1]]])
+    const near = hoverPoints(model(pts('scattergl', { marker: { size: 20 } }), { ...sq, hovermode: 'closest' }), { x: 140, y: 170 })!
+    expect(near.points.map(p => [p.trace.index, p.index, p.x0, p.x1, p.y0, p.y1])).toEqual([[0, 1, 79, 81, 119, 121]])
+  })
+
+  it("from 1e5 points (plotly's tree), 'x' only finds points in the y range shown", () => {
+    // x 0..1e5 over 400px (250 a px): only point 50000 is in the y range; 50099–50101 round to the pointer's 250.4px,
+    // and the first of them wins
+    const hoverAt = (n: number) => hovered(hoverPoints(model([{
+      type: 'scattergl', mode: 'markers', x: Array.from({ length: n }, (_, i) => i), y: Array.from({ length: n }, (_, i) => i === 50_000 ? 5 : 50),
+    }], { xaxis: { range: [0, 1e5] }, yaxis: { range: [0, 10] }, hovermode: 'x' }), { x: 250.4, y: 150 }))
+    expect([hoverAt(100_000), hoverAt(99_999)]).toEqual([[[0, 50_000]], [[0, 50_099]]])
+  })
+})
+
 describe('stacked panels (`yaxis2` without `overlaying`)', () => {
   // `y` below over [0, 0.5] (y 150–250), `y2` above over [0.75, 1] (y 50–100): a gap at y 100–150. A at x = 3
   // (170px) is y 3 → 220px; B, y 7 → 65px.

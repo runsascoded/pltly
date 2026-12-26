@@ -14,6 +14,7 @@ type Root = [path: string, spec: string, type: string]
 
 const ROOTS: Root[] = [
   ['scatter', 'SCATTER_SPEC', 'ScatterTrace'],
+  ['scattergl', 'SCATTERGL_SPEC', 'ScatterGlTrace'],
   ['bar', 'BAR_SPEC', 'BarTrace'],
   ['histogram', 'HISTOGRAM_SPEC', 'HistogramTrace'],
   ['layout', 'LAYOUT_SPEC', 'Layout'],

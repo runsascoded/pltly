@@ -119,6 +119,8 @@ export interface HoverScatterTrace extends HoverTraceBase {
    *  in data units). */
   xData?: (number | undefined)[]
   yData?: (number | undefined)[]
+  /** `scattergl`: hovered as plotly's WebGL scatter is (`glHover`); `tree`, past its `TOO_MANY_POINTS`. */
+  gl?: { tree: boolean }
 }
 
 export interface HoverBar {
@@ -369,6 +371,7 @@ function lowerBound(x: (number | undefined)[], v: number): number {
 }
 
 function scatterHover(t: HoverScatterTrace, xa: HoverAxis, ya: HoverAxis, xval: number, yval: number, mode: Mode1, pd: PointData): RawPoint | null {
+  if (t.gl) return glHover(t, xa, ya, xval, yval, mode, pd)
   const xpx = l2p(xa, xval)
   const ypx = l2p(ya, yval)
   const n = t.x.length
@@ -423,6 +426,67 @@ function scatterHover(t: HoverScatterTrace, xa: HoverAxis, ya: HoverAxis, xval: 
     ...t.yData && { yData: t.yData[i] },
     color: t.color,
     text: fillText(t, di),
+  }
+}
+
+/**
+ * plotly: scattergl/hover.ts — the distance to a point's center, with no marker "kink": in `x` mode along x (ties to
+ * the first point), else (`closest`, and `y`) straight (ties to the last), under `pd.distance`. Labels sit 1px either
+ * side of the point (`di.mrc` is unset). With a tree (`TOO_MANY_POINTS`), `x` mode only searches the y range shown.
+ */
+function glHover(t: HoverScatterTrace, xa: HoverAxis, ya: HoverAxis, xval: number, yval: number, mode: Mode1, pd: PointData): RawPoint | null {
+  const xpx = l2p(xa, xval)
+  const ypx = l2p(ya, yval)
+  const n = t.x.length
+  let index = -1
+  let distance = pd.distance
+  let dxy = 0
+  if (mode === 'x') {
+    const [y0, y1] = [min(...ya.range), max(...ya.range)]
+    for (let i = 0; i < n; i++) {
+      const x = t.x[i]
+      const y = t.y[i]
+      if (x === undefined || y === undefined || (t.gl!.tree && !(y >= y0 && y <= y1))) continue
+      const dx = abs(l2p(xa, x) - xpx)
+      if (dx < distance) {
+        distance = dx
+        const dy = l2p(ya, y) - ypx
+        dxy = sqrt(dx * dx + dy * dy)
+        index = i
+      }
+    }
+  } else {
+    for (let i = n - 1; i >= 0; i--) {
+      const x = t.x[i]
+      const y = t.y[i]
+      if (x === undefined || y === undefined) continue
+      const dx = l2p(xa, x) - xpx
+      const dy = l2p(ya, y) - ypx
+      const d = sqrt(dx * dx + dy * dy)
+      if (d < distance) {
+        distance = dxy = d
+        index = i
+      }
+    }
+  }
+  if (index < 0) return null
+  const xc = l2p(xa, t.x[index]!)
+  const yc = l2p(ya, t.y[index]!)
+  return {
+    trace: t,
+    index,
+    distance,
+    spikeDistance: dxy,
+    x0: xc - 1,
+    x1: xc + 1,
+    y0: yc - 1,
+    y1: yc + 1,
+    xLabelVal: t.x[index]!,
+    yLabelVal: t.y[index]!,
+    ...t.xData && { xData: t.xData[index] },
+    ...t.yData && { yData: t.yData[index] },
+    color: t.color,
+    text: fillText(t, index),
   }
 }
 
@@ -804,7 +868,7 @@ export interface HoverEventPoint {
   x: number | string | undefined
   y: number | string | undefined
   data: Trace
-  fullData: { index: number, name: string, type: 'scatter' | 'bar' | 'histogram' }
+  fullData: { index: number, name: string, type: 'scatter' | 'scattergl' | 'bar' | 'histogram' }
   customdata?: unknown
   text?: unknown
   hovertext?: unknown

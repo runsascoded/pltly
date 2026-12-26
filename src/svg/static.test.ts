@@ -82,6 +82,20 @@ describe('sceneToSvg', () => {
     ])
     expect(customs(sceneToSvg(scene))).toEqual(at.map(a => [a, '']))
   })
+
+  it('`scattergl`: as SVG, at the trace opacity times the markers\' (a canvas in a page)', () => {
+    const gl: Trace[] = [{ type: 'scattergl', mode: 'markers', x: [1, 2, 3], y: [3, 1, 2], opacity: 0.8, marker: { size: 10, opacity: 0.5, color: '#4c78a8' } }]
+    const scene = layoutScene(gl, { margin: { l: 50, r: 50, t: 50, b: 50 } }, { width: 500, height: 300, measureText })
+    const { points } = scene.scatters[0].markers!
+    /** The gl layer's element and contents (its one trace group's `</g>` ends it; the clip id is `<clip>`). */
+    const glLayer = (svg: string) => Array.from(svg.matchAll(/<g class="pltly-gl">(.*?<\/g>)<\/g>|<foreignObject class="pltly-gl"[^>]*>(.*?)<\/foreignObject>/g), m => [m[1] ? 'g' : 'foreignObject', (m[1] ?? m[2]).replace(/#pltly-clip-\w+-/g, '#<clip>-')])
+    expect(glLayer(sceneToSvg(scene))).toEqual([['g', [
+      '<g class="pltly-scatter" data-trace="0" clip-path="url(#<clip>-xy)">',
+      ...points.map(p => `<circle cx="${p.x}" cy="${p.y}" r="5" class="pltly-marker" fill="#4c78a8" opacity="0.4"></circle>`),
+      '</g>',
+    ].join('')]])
+    expect(glLayer(renderToStaticMarkup(createElement(SceneSvg, { scene })))).toEqual([['foreignObject', '<canvas data-traces="0" style="display:block;width:500px;height:300px;pointer-events:none"></canvas>']])
+  })
 })
 
 describe('toImage', () => {

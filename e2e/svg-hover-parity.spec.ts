@@ -135,6 +135,7 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
     'template-y-fmt', 'template-date', 'tickformat-pct', 'skip-shadows', 'legend-grouped', 'legend-fade', 'legend-hide', 'gaps',
     'category-hbars-y-unified', 'zorder-x-unified', 'y2-x-unified', 'marker-opacity-x-unified', 'fill-unified', 'text-unified', 'affix-x-unified',
     'stack-gaps-unified', 'x-unified-bubbles', 'stacked-x-unified-axis', 'stacked-x-unified', 'log-x-unified', 'power-x-unified',
+    'scattergl-x-unified',
   ].map(id => [id, { paths: BG, reason: STOCK_UNIFIED_BG }])),
   ...Object.fromEntries(['x-unified-bars-stack', 'y-unified-hbars-stack', 'date-monthly-bars', 'category-x-unified-stack', 'category-rotated-automargin', 'barnorm-x-unified', 'pattern-x-unified', 'pinned-x-unified', 'histogram-x-unified-stack']
     .map(id => [id, { paths: BG_AND_ORDER, reason: `${STOCK_UNIFIED_BG}; ${STOCK_UNIFIED_ORDER}` }])),
@@ -157,8 +158,13 @@ test('plotly build under test', async () => {
   expect(plotlyVersion).toMatch(/^\d+\.\d+\.\d+/)
 })
 
+/** Fixtures past the default timeout: on 1e5 WebGL points, plotly's tree takes ~3s to hover each position at the plot
+ *  area's left and right edges. */
+const SLOW = new Set(['scattergl-tree-x'])
+
 for (const fx of HOVER_FIXTURES) {
   test(`hover parity: ${fx.id}`, async ({ page }) => {
+    if (SLOW.has(fx.id)) test.slow()
     await open(page, fx.id, 'plotly')
     const pos = await positions(page, fx.id)
     const plotly = await run(page, fx.id, 'plotly', pos)

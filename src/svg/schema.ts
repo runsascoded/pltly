@@ -218,7 +218,25 @@ export interface HistogramTrace extends TraceBase, BarTextAttrs {
   marker?: BarTrace['marker']
 }
 
-export type Trace = ScatterTrace | BarTrace | HistogramTrace
+/**
+ * A scatter plotly draws with WebGL, for many points: here, on a canvas over the plot area (in `sceneToSvg`, as SVG).
+ * Like `scatter`'s lines and markers, but always clipped to the plot area, above every other trace, and hovered as
+ * plotly's WebGL hover does (the distance to a point's center, not its edge). No labels (`text` mode), fills, stacks,
+ * `zorder` or `cliponaxis`; `text` is hover text. `line.dash` names a dash, scaled by the line width as plotly's
+ * WebGL lines do.
+ */
+export interface ScatterGlTrace extends Omit<TraceBase, 'zorder'> {
+  type: 'scattergl'
+  /** `lines`, `markers`, both, or `'none'`. Default like `scatter`'s. */
+  mode?: 'none' | 'lines' | 'markers' | 'lines+markers' | 'markers+lines'
+  line?: ScatterTrace['line']
+  marker?: ScatterTrace['marker']
+  connectgaps?: boolean
+  /** Hover text. */
+  text?: Datum | Datum[]
+}
+
+export type Trace = ScatterTrace | ScatterGlTrace | BarTrace | HistogramTrace
 
 /** The axes a plot can have. `y2` shares the plot area with `y` (`yaxis2: { overlaying: 'y' }`), or has a panel of its
  *  own (its `domain`) along the same `x`. */
@@ -690,7 +708,8 @@ const HOVERLABEL_SPEC = {
   align: ['left', 'right', 'auto'],
 }
 
-const TRACE_COMMON: SpecNode = {
+/** Every trace type's, but `zorder` (which `scattergl` lacks). */
+const TRACE_BASE: SpecNode = {
   type: true,
   name: IGNORED,
   visible: [true, false, 'legendonly'],
@@ -708,30 +727,35 @@ const TRACE_COMMON: SpecNode = {
   xhoverformat: isString,
   yhoverformat: isString,
   customdata: (v: unknown) => Array.isArray(v),
-  zorder: (v: unknown) => Number.isInteger(v),
   xaxis: ['x'],
   yaxis: ['y', 'y2'],
   meta: IGNORED,
   uid: IGNORED,
 }
 
+const TRACE_COMMON: SpecNode = { ...TRACE_BASE, zorder: (v: unknown) => Number.isInteger(v) }
+
 const SCATTER_TEXT_POSITIONS = ['top', 'middle', 'bottom'].flatMap(v => ['left', 'center', 'right'].map(h => `${v} ${h}`))
+
+const SCATTER_LINE_SPEC: SpecNode = { color: isString, width: isNonNegNumber, dash: DASHES, shape: ['linear', 'hv', 'vh', 'hvh', 'vhv'] }
+
+const SCATTER_MARKER_SPEC: SpecNode = {
+  color: isString,
+  size: (v: unknown) => isNonNegNumber(v) || (Array.isArray(v) && v.every(s => s === null || isNumber(s))),
+  sizemode: ['diameter', 'area'],
+  sizeref: (v: unknown) => isNumber(v) && (v as number) > 0,
+  sizemin: isNonNegNumber,
+  opacity: isFraction,
+  symbol: MARKER_SYMBOLS,
+  line: { color: isString, width: isNonNegNumber },
+}
 
 export const SCATTER_SPEC: SpecNode = {
   ...TRACE_COMMON,
   type: ['scatter'],
   mode: isScatterMode,
-  line: { color: isString, width: isNonNegNumber, dash: DASHES, shape: ['linear', 'hv', 'vh', 'hvh', 'vhv'] },
-  marker: {
-    color: isString,
-    size: (v: unknown) => isNonNegNumber(v) || (Array.isArray(v) && v.every(s => s === null || isNumber(s))),
-    sizemode: ['diameter', 'area'],
-    sizeref: (v: unknown) => isNumber(v) && (v as number) > 0,
-    sizemin: isNonNegNumber,
-    opacity: isFraction,
-    symbol: MARKER_SYMBOLS,
-    line: { color: isString, width: isNonNegNumber },
-  },
+  line: SCATTER_LINE_SPEC,
+  marker: SCATTER_MARKER_SPEC,
   connectgaps: [true, false],
   text: isHoverText,
   texttemplate: (v: unknown) => isString(v) && isPlainHoverText(v as string),
@@ -745,6 +769,16 @@ export const SCATTER_SPEC: SpecNode = {
   groupnorm: ['', 'fraction', 'percent'],
   stackgaps: ['infer zero', 'interpolate'],
   orientation: ['v'],
+}
+
+export const SCATTERGL_SPEC: SpecNode = {
+  ...TRACE_BASE,
+  type: ['scattergl'],
+  mode: ['none', 'lines', 'markers', 'lines+markers', 'markers+lines'],
+  line: SCATTER_LINE_SPEC,
+  marker: SCATTER_MARKER_SPEC,
+  connectgaps: [true, false],
+  text: isHoverText,
 }
 
 const BAR_TEXT_SPEC: SpecNode = {
@@ -1103,6 +1137,7 @@ export function validate(
     const type = trace.type ?? 'scatter'
     if (type === 'scatter') walk(trace as Record<string, unknown>, SCATTER_SPEC, 'scatter', report)
     else if (type === 'bar') walk(trace as Record<string, unknown>, BAR_SPEC, 'bar', report)
+    else if (type === 'scattergl') walk(trace as Record<string, unknown>, SCATTERGL_SPEC, 'scattergl', report)
     else if (type === 'histogram') walk(trace as Record<string, unknown>, HISTOGRAM_SPEC, 'histogram', report)
     else report(`${type}`, 'trace type')
   })

@@ -3,7 +3,7 @@
 import type { PlotProps } from 'pltly/react'
 import { x, lineData, shadowData, multiData, barData, baseLayout } from './fixtures'
 import { HHVS_VIEWS, HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
-import { atomCounts, crowding, hubHistory, maxDims, nVoxels, samples } from './svg-configs'
+import { atomCounts, crowding, glAtoms, glIds, glVoxels, hubHistory, maxDims, nVoxels, samples } from './svg-configs'
 
 export interface HoverFixture {
   id: string
@@ -75,6 +75,12 @@ const twoAxisLines = [
 const y2Layout = (extra: Record<string, unknown> = {}, y2: Record<string, unknown> = {}) => layout({ margin: { l: 50, r: 60, t: 20, b: 40 }, yaxis2: { overlaying: 'y', side: 'right', ...y2 }, ...extra })
 const spiked = (spikesnap: string) => ({ showspikes: true, spikemode: 'toaxis+across+marker', spikesnap, spikethickness: 2 })
 
+/** A WebGL line (with repeated x: ties) and an SVG one. */
+const glLineData: HoverFixture['props']['data'] = [
+  { type: 'scattergl', name: 'gl', mode: 'lines+markers', x: [1, 2, 2, 3, 4, 5, 6, 7, 8], y: [3, 5, 4, 6, 2, null, 7, 5, 6] },
+  { type: 'scatter', name: 'svg', mode: 'lines+markers', x: [1, 2, 3, 4, 5, 6, 7, 8], y: [6, 4, 3, 5, 6, 4, 3, 5] },
+]
+
 export const HOVER_FIXTURES: HoverFixture[] = [
   { id: 'x-unified-lines', title: "'x unified', lines", note: 'unified box: x header, one row per trace', props: { data: lineData, layout: layout({ hovermode: 'x unified' }) } },
   { id: 'x-unified-markers', title: "'x unified', lines+markers", note: 'marker symbols in rows', props: { data: markers(lineData), layout: layout({ hovermode: 'x unified' }) } },
@@ -99,6 +105,11 @@ export const HOVER_FIXTURES: HoverFixture[] = [
   { id: 'histogram-closest-log', title: "whole-number histogram on a log y, 'closest' (tomat)", note: "unit bins of one value each: the value, not a span; tomat's template", props: { data: [{ type: 'histogram', x: atomCounts, xbins: { start: 0, end: Math.max(...atomCounts) + 2, size: 1 }, hovertemplate: 'n_atoms = %{x}<br>count = %{y}<extra></extra>' }], layout: layout({ hovermode: 'closest', yaxis: { type: 'log' } }) } },
   { id: 'histogram-template-spans', title: "whole numbers in size-8 bins, a template's `%{x}` (tomat)", note: "bins' data differ: `%{x}` is the span (`0 - 7`)", props: { data: [{ type: 'histogram', x: maxDims, xbins: { start: 0, end: Math.max(...maxDims) + 8, size: 8 }, hovertemplate: 'max(nx,ny,nz) = %{x}<br>count = %{y}<extra></extra>' }], layout: layout({ hovermode: 'closest' }) } },
   { id: 'histogram-template-format', title: "millions in 250k bins on a log y, `%{x:,}` (tomat)", note: 'a format on `%{x}` formats the bin center, not the span', props: { data: [{ type: 'histogram', x: nVoxels, xbins: { start: 0, end: 25e6, size: 250e3 }, hovertemplate: 'n_voxels = %{x:,}<br>count = %{y}<extra></extra>' }], layout: layout({ hovermode: 'closest', yaxis: { type: 'log' } }) } },
+  { id: 'scattergl-closest-log', title: "scattergl, 5,000 markers on a log y, 'closest' (tomat)", note: "WebGL hover: the nearest point's center (no marker edge), labels 1px from it", props: { data: [{ type: 'scattergl', mode: 'markers', x: glAtoms, y: glVoxels, marker: { color: '#7d3c98', size: 3, opacity: 0.35 }, text: glIds, hovertemplate: '%{text}<br>n_atoms = %{x}<br>n_voxels = %{y:,}<extra></extra>' }], layout: layout({ hovermode: 'closest', yaxis: { type: 'log' } }) } },
+  { id: 'scattergl-x', title: "scattergl and scatter lines, 'x'", note: 'a WebGL trace beside an SVG one: its distance is along x, ties to its first point', props: { data: glLineData, layout: layout({ hovermode: 'x' }) } },
+  { id: 'scattergl-x-unified', title: "scattergl and scatter lines, 'x unified'", note: '', props: { data: glLineData, layout: layout({ hovermode: 'x unified' }) } },
+  // (one point in 500 inside the y range, ~2.6px apart: plotly's tree returns tied points in its own order)
+  { id: 'scattergl-tree-x', title: "scattergl, 100,000 points, 'x', a y range", note: "from 1e5 points plotly's WebGL hover searches a tree: in 'x' mode, only points in the y range shown", props: { data: [{ type: 'scattergl', mode: 'markers', x: Array.from({ length: 100_000 }, (_, i) => i), y: Array.from({ length: 100_000 }, (_, i) => i % 500 === 250 ? 100 + (i % 1500) / 10 : 900) }], layout: layout({ hovermode: 'x', yaxis: { range: [0, 400] } }) } },
   // (bins over the data's bulk: stock 2.35.3 emits no hover event between two empty bins of a trace, the fork does)
   { id: 'histogram-x-unified-stack', title: "stacked histograms, 'x unified'", note: "shared bins (the first trace's `xbins`): one span in the title", props: { data: [{ type: 'histogram', x: samples(200, 11, 40, 8), name: 'a', xbins: { start: 20, end: 70, size: 5 } }, { type: 'histogram', x: samples(200, 23, 50, 10), name: 'b' }], layout: layout({ hovermode: 'x unified', barmode: 'stack' }) } },
   { id: 'x-unified-bars-group', title: "'x unified', grouped bars", note: 'bars win: box beside the group', props: { data: barData, layout: layout({ hovermode: 'x unified' }) } },

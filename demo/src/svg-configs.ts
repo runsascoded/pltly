@@ -54,6 +54,11 @@ export const atomCounts = samples(400, 13, 2.4, 0.7).map(v => Math.max(1, Math.r
 export const maxDims = samples(300, 31, 80, 30).map(v => Math.max(8, Math.round(v)))
 export const nVoxels = maxDims.map(d => d ** 3)
 
+/** tomat's atoms-vs-voxels scatter: whole atom counts, and grid sizes cubed that grow with them; `mp-…` ids. */
+export const glAtoms = samples(5000, 41, 2.4, 0.7).map(v => Math.max(1, Math.round(Math.exp(v))))
+export const glVoxels = samples(5000, 43, 60, 25).map((v, i) => Math.max(8, Math.round(v + 12 * Math.log(glAtoms[i]))) ** 3)
+export const glIds = glAtoms.map((_, i) => `mp-${1000 + i * 7}`)
+
 const x10 = range(10, i => i + 1)
 /** apvd's error plot: training steps (from 1, for a log x), log-spaced. */
 const logSteps = [...new Set(range(40, i => Math.round(10 ** (3 * i / 39))))]
@@ -1948,6 +1953,55 @@ export const CONFIGS: SvgConfig[] = [
       { type: 'histogram', x: samples(300, 17, 20, 5), cumulative: { enabled: true, direction: 'decreasing', currentbin: 'half' }, histnorm: 'percent', opacity: 0.5 },
     ],
     layout: base({ barmode: 'overlay' }),
+  },
+  {
+    name: "scattergl: 5,000 markers on a log y (tomat's atoms vs voxels)",
+    note: 'drawn on a canvas over the plot (plotly: WebGL), each marker at 0.35 opacity over the others',
+    data: [{
+      type: 'scattergl',
+      mode: 'markers',
+      x: glAtoms,
+      y: glVoxels,
+      marker: { color: '#7d3c98', size: 3, opacity: 0.35 },
+      text: glIds,
+      hovertemplate: '%{text}<br>n_atoms = %{x}<br>n_voxels = %{y:,}<extra></extra>',
+    }],
+    layout: base({ yaxis: { type: 'log' } }),
+  },
+  {
+    name: 'scattergl lines: dashes, a gap, trace opacity; legend',
+    note: "WebGL dashes scale with the line's width (`'dash'`: 4w on, w off); a gap breaks the line unless `connectgaps`; markers at the trace's opacity times their own",
+    data: [
+      { type: 'scattergl', name: 'dashed', x: range(40, i => i), y: walk(40, 3), line: { dash: 'dash', width: 3 } },
+      { type: 'scattergl', name: 'gap', mode: 'lines+markers', x: range(40, i => i), y: walk(40, 5).map((v, i) => i === 17 ? null : v + 20), opacity: 0.6, marker: { size: 8, opacity: 0.7 } },
+      { type: 'scattergl', name: 'connected', mode: 'lines', x: range(40, i => i), y: walk(40, 7).map((v, i) => i === 25 ? null : v - 20), connectgaps: true, line: { dash: 'dashdot', shape: 'hv' } },
+    ],
+    layout: base({ showlegend: true }),
+  },
+  {
+    name: 'scattergl over SVG traces: bars, a scatter',
+    note: "plotly's WebGL canvas sits over its SVG traces, whatever their order or `zorder`",
+    data: [
+      { type: 'scattergl', mode: 'markers', x: x10, y: x10.map(v => (v * 7) % 11 + 2), marker: { size: 16, color: '#2ca02c' } },
+      { type: 'bar', x: x10, y: x10.map(v => 12 - v), marker: { color: '#1f77b4' }, zorder: 2 },
+      { type: 'scatter', mode: 'markers', x: x10, y: x10.map(v => (v * 3) % 10 + 1), marker: { size: 20, color: '#d62728' } },
+    ],
+    layout: base(),
+  },
+  {
+    name: 'scattergl bubbles and symbols, on y2',
+    note: 'sizes per point (`sizeref`, `sizemin`), a symbol and outline, on a second y axis',
+    data: [
+      { type: 'scatter', x: x10, y: x10.map(v => v * 10) },
+      { type: 'scattergl', mode: 'markers', x: x10, y: x10.map(v => (v * 5) % 9), yaxis: 'y2', marker: { size: x10.map(v => v * 8), sizeref: 2, sizemin: 4, symbol: 'diamond', color: '#9467bd', line: { width: 1.5, color: '#333' } } },
+    ],
+    layout: base({ yaxis2: { overlaying: 'y', side: 'right' } }),
+  },
+  {
+    name: 'scattergl, 100,000 points: pads by the marker diameter',
+    note: "from 1e5 points plotly's WebGL autorange pads by the markers' diameter (10px), not calcMarkerSize's 10 / 1.6",
+    data: [{ type: 'scattergl', mode: 'markers', x: range(100_000, i => i), y: range(100_000, i => Math.sin(i / 5000) * 100 + (i % 97)), marker: { size: 10, opacity: 0.2 } }],
+    layout: base(),
   },
   {
     name: 'bars on a log y: zeros, a stack, labels',

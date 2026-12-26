@@ -79,7 +79,9 @@ window.hoverTargets = id => {
   // a bar's end, clipped (on a log size axis, a zero's is far off the plot) to the plot area
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const end = (a: any, v: number) => Math.min(Math.max(a.c2p(v, true), 0), a._length)
-  const pts: Pt[] = cd
+  // (a `scattergl`'s calcdata is one entry; its points are in the stash)
+  const cdPoints = trace.type === 'scattergl' ? Array.from(cd[0].t.x as number[], (v, i) => ({ x: v, y: cd[0].t.y[i] })) : cd
+  const pts: Pt[] = cdPoints
     .filter(di => typeof di.x === 'number' && typeof di.y === 'number')
     .slice(0, 6)
     .map(di => trace.type === 'bar'

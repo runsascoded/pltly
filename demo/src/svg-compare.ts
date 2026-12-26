@@ -147,6 +147,15 @@ export interface ScatterC {
   texts: PointTextC[]
 }
 
+/** A `scattergl` trace (plotly: its WebGL scene's line and marker options, in px). */
+export interface GlC {
+  trace: number
+  /** Per segment (split at gaps), its vertices. */
+  line: { segments: Pt[][], color: string, width: number, dash: number[], opacity: number } | null
+  /** `opacity`: each marker's (plotly multiplies the trace's in). */
+  markers: { points: Pt[], r: number[], symbol: string, color: string, lineColor: string, lineWidth: number, opacity: number } | null
+}
+
 export interface Box { x: number, y: number, width: number, height: number }
 
 export interface LegendItemC {
@@ -237,6 +246,8 @@ export interface Comparable {
   order: number[]
   bars: BarsC[]
   scatters: ScatterC[]
+  /** `scattergl` traces, in data order (drawn over the others). */
+  gl: GlC[]
   shapes: { below: ShapeC[], above: ShapeC[] }
   /** In paint order: `below` on paper, `below` on the axes, `above`. */
   images: { belowPaper: ImageC[], belowAxes: ImageC[], above: ImageC[] }
@@ -300,7 +311,8 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
     title: a.title && { lines: canonLines(a.title.lines), x: a.title.x, y: a.title.y, fontSize: a.title.font.size },
     font: a.font ? { size: a.font.size, color: normColor(a.font.color) } : null,
   })
-  const marks = marksInOrder(scene)
+  // (`scattergl`'s aren't SVG: `gl`)
+  const marks = marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl))
   const stepped = (trace: number) => isStepped(data[trace])
   return {
     size: { width: scene.width, height: scene.height },
@@ -318,6 +330,19 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       rects: b.rects.map(r => ({ x: r.x, y: r.y, width: r.width, height: r.height, ...fillC(r), opacity: r.opacity })),
       lineWidth: b.line.width,
       lineColor: b.line.width > 0 ? normColor(b.line.color) : null,
+    })),
+    gl: scene.scatters.filter(s => s.gl).map(s => ({
+      trace: s.trace,
+      line: s.line && s.line.width > 0 ? { segments: s.line.segments, color: normColor(s.line.color), width: s.line.width, dash: dashNums(s.line.dasharray), opacity: s.opacity } : null,
+      markers: s.markers && {
+        points: s.markers.points.map(p => [p.x, p.y] as Pt),
+        r: s.markers.points.map(p => p.r ?? s.markers!.r),
+        symbol: s.markers.symbol,
+        color: normColor(s.markers.color),
+        lineColor: normColor(s.markers.line.color),
+        lineWidth: s.markers.line.width,
+        opacity: s.opacity * s.markers.opacity,
+      },
     })),
     scatters: marks.filter(m => m.kind === 'scatter').map(s => ({
       opacity: s.opacity,
@@ -860,6 +885,42 @@ export function fromPlotly(gd: any): Comparable {
     }
   })
 
+  // `scattergl`: its subplot's WebGL scene options (positions in linear coordinates, sizes and widths in CSS px but
+  // `plotGlPixelRatio`'s line thickness and dashes), split at NaN gaps
+  const glRatio = gd._context.plotGlPixelRatio
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const gl: GlC[] = (gd.calcdata as any[][]).filter(cd => cd[0].trace.type === 'scattergl' && cd[0].trace.visible === true).map(cd => {
+    const { trace, t } = cd[0]
+    const ya = trace.yaxis === 'y2' ? fl.yaxis2 : fl.yaxis
+    const scene = t._scene
+    const toPts = (positions: ArrayLike<number>): Pt[][] => {
+      const segs: Pt[][] = [[]]
+      for (let i = 0; i < positions.length; i += 2) {
+        const [x, y] = [positions[i], positions[i + 1]]
+        if (isNaN(x) || isNaN(y)) { if (segs[segs.length - 1].length) segs.push([]) } else segs[segs.length - 1].push([xa._offset + xa.l2p(x), ya._offset + ya.l2p(y)])
+      }
+      return segs.filter(s => s.length)
+    }
+    const rgba = (c: ArrayLike<number>) => normColor(`rgba(${c[0]}, ${c[1]}, ${c[2]}, ${c[3] / 255})`)
+    const lo = scene.lineOptions[t.index]
+    const mo = scene.markerOptions[t.index]
+    const points = mo && toPts(mo.positions).flat()
+    return {
+      trace: trace.index,
+      line: lo?.thickness > 0 ? { segments: toPts(lo.positions), color: normColor(lo.color), width: lo.thickness / glRatio, dash: lo.dashes.length > 1 ? lo.dashes.map((d: number) => d / glRatio) : [], opacity: lo.opacity } : null,
+      markers: !mo ? null : {
+        points,
+        // (per point: `sizes`, but missing ones are 0; NaN-positioned points aren't drawn)
+        r: mo.sizes ? Array.from(mo.sizes as number[]).filter((_, i) => !isNaN(mo.positions[2 * i]) && !isNaN(mo.positions[2 * i + 1])).map(v => v / 2) : points.map(() => mo.size / 2),
+        symbol: trace.marker.symbol,
+        color: rgba(mo.color ?? mo.colors[0]),
+        lineColor: rgba(mo.borderColor ?? mo.borderColors[0]),
+        lineWidth: mo.borderSizes?.[0] ?? mo.borderSizes,
+        opacity: mo.opacity,
+      },
+    }
+  })
+
   return {
     size: { width: fl.width, height: fl.height },
     plot: { x: gs.l, y: gs.t, width: gs.w, height: gs.h },
@@ -878,6 +939,7 @@ export function fromPlotly(gd: any): Comparable {
     order: traceEls.map(el => (el as any).__data__[0].trace.index),
     bars,
     scatters,
+    gl,
     legend: legendFromPlotly(gd),
     shapes: shapesFromPlotly(root),
     images: imagesFromPlotly(root),
