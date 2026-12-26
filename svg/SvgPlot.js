@@ -15,7 +15,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
  */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { yAxisIdOf } from './schema.js';
-import { layoutRange, layoutScene, marksInOrder } from './scene.js';
+import { layoutRange, layoutScene, marksInOrder, moduleOf, needsModule, reporter } from './scene.js';
 import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity } from '../interaction/fade.js';
 import { useActiveTrace } from '../interaction/useActiveTrace.js';
 import { useHoverTrace } from '../interaction/useHoverTrace.js';
@@ -24,11 +24,8 @@ import { AnnotationLayer } from './AnnotationLayer.js';
 import { HoverLayer } from './HoverLayer.js';
 import { LegendLayer, MarkerShape } from './LegendLayer.js';
 import { PatternDef } from './PatternFill.js';
-import { GlCanvas } from './GlCanvas.js';
 import { TextAt, TextLines } from './TextLines.js';
-import { zoomCorners, zoomboxPath } from './pan.js';
-import { usePan } from './usePan.js';
-import { BACKGROUND, DEFAULT_LINE, luminance } from '../core/color.js';
+import { dragAxes, zoomAxes } from './movable.js';
 import { recordFigure, SVG_PLOT_CLASS } from './figure.js';
 import { ErrorFrame, PlotErrorBoundary } from './PlotErrorBoundary.js';
 import { errorReporter } from '../core/errors.js';
@@ -59,6 +56,23 @@ function useContainerSize(enabled) {
 }
 const EMPTY_LAYOUT = {};
 const NO_TRACES = [];
+/** Without the `pan` module: nothing moves the plot (so there's no zoom box). */
+const NO_PAN = {
+    usePan: (_ref, layout) => ({ layout, dragging: false, zoom: null }),
+    ZoomLayer: () => null,
+};
+/** A plot that asks for gestures (an explicit `dragmode`, `scrollZoom`, `touch: 'drag'`), on an axis they could move,
+ *  without the `pan` module: reported once per change (`strict`: thrown, to the error boundary). plotly's default
+ *  `'zoom'` asks for nothing. */
+function useGesturesReport(pan, layout, scrollZoom, touch, strict) {
+    const asked = pan ? '' : [
+        layout.dragmode !== undefined && dragAxes(layout).length && 'layout.dragmode',
+        scrollZoom && zoomAxes(layout).length && 'scrollZoom',
+        touch === 'drag' && dragAxes(layout).length && "touch: 'drag'",
+    ].filter(Boolean).join(', ');
+    useMemo(() => { if (asked)
+        reporter(strict)(asked, needsModule('pan')); }, [asked, strict]);
+}
 /** Pin `layout`'s axes to `scene`'s resolved ranges (plotly's `applyFadeSolo` pins them after a
  *  fade restyle, so e.g. an active-trace bar `width` doesn't re-autorange). */
 function pinRanges(layout, scene) {
@@ -71,14 +85,14 @@ function pinRanges(layout, scene) {
     };
 }
 export function SvgPlot(props) {
-    const { onError, errorFallback, onScene, data, layout = EMPTY_LAYOUT, width, height, strict, measureText, legendItem, className, style } = props;
+    const { onError, errorFallback, onScene, data, layout = EMPTY_LAYOUT, width, height, strict, measureText, legendItem, modules, className, style } = props;
     const [errors] = useState(errorReporter);
     const drew = useCallback((scene) => { errors.clear(); onScene?.(scene); }, [errors, onScene]);
     if (onError === false)
         return _jsx(SvgPlotView, { ...props });
-    return (_jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, xRangeKey(props.xRange), width, height, strict, measureText, legendItem], fallback: error => (_jsx(ErrorFrame, { error: error, fallback: errorFallback, font: layout.font, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, width: width ?? layout.width, height: height ?? layout.height, style: style })), children: _jsx(SvgPlotView, { ...props, onScene: drew }) }));
+    return (_jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, xRangeKey(props.xRange), width, height, strict, measureText, legendItem, modules], fallback: error => (_jsx(ErrorFrame, { error: error, fallback: errorFallback, font: layout.font, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, width: width ?? layout.width, height: height ?? layout.height, style: style })), children: _jsx(SvgPlotView, { ...props, onScene: drew }) }));
 }
-function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touch: touchMode, touchDrag, scrollZoom, xRange, onXRangeChange, }) {
+function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, modules, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touch: touchMode, touchDrag, scrollZoom, xRange, onXRangeChange, }) {
     const fixedW = width ?? layout.width;
     const fixedH = height ?? layout.height;
     const { ref, size } = useContainerSize(fixedW === undefined || fixedH === undefined);
@@ -116,11 +130,14 @@ function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true
     const ranged = useMemo(() => withXRange(layout, xRange), [layout, xKey]);
     const xControl = xRange === undefined ? undefined : { range: xRange, onChange: onXRangeChange };
     const touch = touchMode ?? (touchDrag ? 'drag' : 'scroll');
+    // (a hook: read when the plot mounts, so later renders call the same hooks)
+    const [{ usePan, ZoomLayer }] = useState(() => moduleOf(modules, 'pan') ?? NO_PAN);
+    useGesturesReport(usePan !== NO_PAN.usePan, ranged, scrollZoom, touch, strict);
     const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl });
     const scene = useMemo(() => {
         if (!w)
             return null;
-        const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size };
+        const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, modules };
         // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
         const hide = soloMode === 'hide' && !!activeTrace;
         const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all;
@@ -143,10 +160,10 @@ function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true
         if (!targets.some(Boolean))
             return base;
         return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), opts);
-    }, [data, linked, all, view, w, h, strict, measureText, legendItem, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle]);
+    }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle]);
     sceneRef.current = scene;
     useEffect(() => { if (ref.current && w)
-        recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h }, legendItem }); }, [all, view, w, h, legendItem]);
+        recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h }, legendItem, modules }); }, [all, view, w, h, legendItem, modules]);
     useEffect(() => { if (scene)
         onScene?.(scene); }, [scene, onScene]);
     const activeInput = fadeInactiveAxis && activeTrace ? data.find(t => t.name === activeTrace) : undefined;
@@ -182,7 +199,7 @@ function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true
             },
         },
     }), [hoverEnabled, clickEnabled, doubleClickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity]);
-    return (_jsx("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging, scrub: touch === 'scrub' })] }) })) }));
+    return (_jsx("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, glCanvas: moduleOf(modules, 'scattergl')?.GlCanvas, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging, scrub: touch === 'scrub' })] }) })) }));
 }
 const crisp = { shapeRendering: 'crispEdges' };
 function SegmentLine({ s, stroke, width, dasharray }) {
@@ -271,11 +288,6 @@ function ColorbarLayer({ cb, id }) {
     const { bg, fill, outline, tickMarks, labels, font, title } = cb;
     return (_jsxs("g", { className: "pltly-colorbar", "data-trace": cb.trace, children: [_jsx("rect", { className: "pltly-cbbg", x: bg.x, y: bg.y, width: bg.width, height: bg.height, fill: bg.fill, stroke: bg.stroke, strokeWidth: bg.strokeWidth }), _jsx("defs", { children: _jsx("linearGradient", { id: id, x1: 0, y1: 1, x2: 0, y2: 0, children: fill.stops.map((s, i) => _jsx("stop", { offset: `${s.offset * 100}%`, stopColor: s.color, stopOpacity: s.opacity }, i)) }) }), _jsx("rect", { className: "pltly-cbfill", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: `url(#${id})` }), _jsxs("g", { className: "pltly-cbaxis", children: [tickMarks && tickMarks.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: tickMarks.color, width: tickMarks.width }, i)), labels.map((l, i) => _jsx(Label, { label: l, font: font }, i))] }), title && (_jsx("text", { className: "pltly-cbtitle", x: title.x, y: title.y, textAnchor: "start", fontSize: title.font.size, fill: title.font.color, fontFamily: title.font.family, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: title.lines, x: title.x, y: title.y }) })), _jsx("rect", { className: "pltly-cboutline", x: outline.x, y: outline.y, width: outline.width, height: outline.height, fill: "none", stroke: outline.stroke, strokeWidth: outline.strokeWidth })] }));
 }
-/** plotly's zoom box (`dragbox#makeZoombox`, `makeCorners`): the plot area outside the box dimmed, dark over a light
- *  plot background and light over a dark one, and corner marks. */
-function ZoomLayer({ scene: { plotBg }, zoom: { box, start, area } }) {
-    return (_jsxs("g", { className: "pltly-zoomlayer", transform: `translate(${area.x},${area.y})`, pointerEvents: "none", children: [_jsx("path", { className: "pltly-zoombox", d: zoomboxPath(box, [area.width, area.height]), fill: luminance(plotBg) > 0.2 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.3)', strokeWidth: 0 }), _jsx("path", { className: "pltly-zoombox-corners", d: zoomCorners(box, start), fill: BACKGROUND, stroke: DEFAULT_LINE, strokeWidth: 1 })] }));
-}
 /** `layout.title`: plotly's `<text dy>`; multi-line titles as `<tspan>`s (their `dy` wins on line 1). */
 function MainTitle({ title }) {
     const { x, y, dy, anchor, font, lines } = title;
@@ -295,7 +307,7 @@ function clipRectOf(scene, c) {
  * the marks). `standalone` makes it an SVG document of its own, for a file or a rasterizer (see `sceneToSvg`),
  * or to put inside another `<svg>`.
  */
-export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone }) {
+export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone, glCanvas: GlCanvas }) {
     const clipId = `pltly-clip-${useId().replace(/:/g, '')}`;
     const axes = [scene.xaxis, ...(scene.xaxis2 ? [scene.xaxis2] : []), scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])];
     const axisOpacity = (axis) => axis.id === fadedAxis ? FADED_AXIS_OPACITY : undefined;
@@ -338,6 +350,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     const marks = marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.kind === 'bar' ? barNode(m) : m.kind === 'heatmap' ? heatmapNode(m) : scatterNode(m));
     // (in a document of its own, as SVG)
     const glMarks = standalone && scene.scatters.some(s => s.gl) && _jsx("g", { className: "pltly-gl", children: scene.scatters.filter(s => s.gl).map(scatterNode) });
+    // (a scene has `gl` traces only when `modules` has `scattergl`, whose canvas `<SvgPlot>` passes)
     const glTraces = useMemo(() => scene.scatters.filter(s => s.gl).map(mark => ({ mark, clip: clipRectOf(scene, `${mark.xaxis}${mark.yaxis}`) })), [scene]);
     const gridLayer = (axis, grid, className) => grid && (_jsx("g", { className: className, opacity: axisOpacity(axis), children: grid.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: grid.color, width: grid.width, dasharray: grid.dasharray }, i)) }, axis.id));
     const zeroLayer = (axis) => axis.zeroline && axis.zeroline.segments.map((s, i) => (_jsx(SegmentLine, { s: s, stroke: axis.zeroline.color, width: axis.zeroline.width }, `${axis.id}${i}`)));
@@ -355,5 +368,5 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     return (_jsxs("svg", { xmlns: standalone ? 'http://www.w3.org/2000/svg' : undefined, className: "pltly-svg", width: scene.width, height: scene.height, viewBox: `0 0 ${scene.width} ${scene.height}`, fontFamily: scene.font.family, overflow: standalone ? 'visible' : undefined, style: standalone ? undefined : { display: 'block', overflow: 'visible' }, children: [_jsxs("defs", { children: [[...usedClips].map(c => {
                         const r = clipRect(c);
                         return _jsx("clipPath", { id: `${clipId}-${c}`, children: _jsx("rect", { x: r.x, y: r.y, width: r.width, height: r.height }) }, c);
-                    }), [...patterns].map(([key, p]) => _jsx(PatternDef, { id: patternIds.get(key), pattern: p }, key))] }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), scene.subplots.map(s => _jsx("rect", { className: "pltly-plot-bg", "data-subplot": s.id, x: s.x, y: s.y, width: s.width, height: s.height, fill: scene.plotBg }, s.id)), layers.imagesBelowPaper, layers.shapesBelow, layers.imagesBelowAxes, axes.map(axis => gridLayer(axis, axis.minorGrid, `pltly-${axis.id}minorgrid`)), axes.map(axis => gridLayer(axis, axis.grid, `pltly-${axis.id}grid`)), axes.map(zeroLayer), _jsx("g", { className: "pltly-marks", children: marks }), axes.map(axis => _jsx(AxisLayer, { axis: axis, opacity: axisOpacity(axis) }, axis.id)), layers.imagesAbove, layers.shapesAbove, standalone ? glMarks : glTraces.length > 0 && _jsx(GlCanvas, { traces: glTraces, width: scene.width, height: scene.height }), scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), scene.colorbars.map(cb => _jsx(ColorbarLayer, { cb: cb, id: `${clipId}-cb${cb.trace}` }, cb.trace)), scene.annotations.length > 0 && _jsx(AnnotationLayer, { annotations: scene.annotations, ...annotationOpts }), overlay] }));
+                    }), [...patterns].map(([key, p]) => _jsx(PatternDef, { id: patternIds.get(key), pattern: p }, key))] }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), scene.subplots.map(s => _jsx("rect", { className: "pltly-plot-bg", "data-subplot": s.id, x: s.x, y: s.y, width: s.width, height: s.height, fill: scene.plotBg }, s.id)), layers.imagesBelowPaper, layers.shapesBelow, layers.imagesBelowAxes, axes.map(axis => gridLayer(axis, axis.minorGrid, `pltly-${axis.id}minorgrid`)), axes.map(axis => gridLayer(axis, axis.grid, `pltly-${axis.id}grid`)), axes.map(zeroLayer), _jsx("g", { className: "pltly-marks", children: marks }), axes.map(axis => _jsx(AxisLayer, { axis: axis, opacity: axisOpacity(axis) }, axis.id)), layers.imagesAbove, layers.shapesAbove, standalone ? glMarks : glTraces.length > 0 && GlCanvas && _jsx(GlCanvas, { traces: glTraces, width: scene.width, height: scene.height }), scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), scene.colorbars.map(cb => _jsx(ColorbarLayer, { cb: cb, id: `${clipId}-cb${cb.trace}` }, cb.trace)), scene.annotations.length > 0 && _jsx(AnnotationLayer, { annotations: scene.annotations, ...annotationOpts }), overlay] }));
 });

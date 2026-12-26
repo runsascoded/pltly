@@ -32,7 +32,7 @@ import { type AxisType, type TickState } from './ticks.js';
 import type { AxisSide } from './axisLabels.js';
 import type { AxisId, Datum, Trace, XAxisId, YAxisId } from './schema.js';
 import type { LegendTraceInput } from './legend.js';
-import { type HeatmapCalc } from './heatmap.js';
+import type { HeatmapCalc } from './heatmap.js';
 export type HoverMode = 'x' | 'closest' | 'x unified' | 'y unified';
 export interface SpikeSettings {
     /** `toaxis`, `across`, `marker`, `+`-joined. */
@@ -164,6 +164,8 @@ export interface HoverHeatmapTrace extends HoverTraceBase {
     kind: 'heatmap';
     /** The cells (calcdata units: the data on log axes, ms on date axes). */
     calc: HeatmapCalc;
+    /** The cell at a point, `[row, column]` (the `heatmap` module's `heatmapCell`). */
+    cell: (calc: HeatmapCalc, xval: number, yval: number) => [number, number] | null;
     /** `zsmooth` (`'fast'`): labels point at the cell's center, not its box. */
     zsmooth: boolean;
     hoverongaps: boolean;

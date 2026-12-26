@@ -1,6 +1,7 @@
 import type { MeasureText } from './legend.js';
 import type { LegendItemRenderer } from './LegendLayer.js';
 import { type Scene, type ThemeColors } from './scene.js';
+import type { SvgModule } from './modules.js';
 import type { Layout, Trace } from './schema.js';
 export interface SceneToSvgOpts {
     /** Prefix for the document's `id`s (clip paths, patterns), to put more than one chart in a page. */
@@ -40,4 +41,5 @@ export declare function toImage(figure: {
     layout?: Layout;
     themeColors?: ThemeColors;
     legendItem?: LegendItemRenderer;
+    modules?: readonly SvgModule[];
 }, opts?: ToImageOpts): Promise<string>;

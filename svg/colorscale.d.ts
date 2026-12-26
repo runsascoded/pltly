@@ -5,8 +5,6 @@ export declare const COLORSCALES: Record<string, ColorScale>;
 export type ColorScaleName = keyof typeof COLORSCALES;
 /** plotly: scales.ts#getScale (a name, or `[fraction, color]` stops; else RdBu), helpers.ts#flipScale. */
 export declare function colorscaleOf(scl: string | ColorScale | undefined, reversescale?: boolean): ColorScale;
-/** Whether `scl` is a scale `colorscaleOf` reads (not its RdBu fallback). */
-export declare function isColorScale(scl: unknown): boolean;
 /** A trace's color range options (plotly's `zmin` / `zmax` / `zauto` / `zmid`). */
 export interface ColorRangeOpts {
     min?: number;

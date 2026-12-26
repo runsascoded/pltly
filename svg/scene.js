@@ -31,7 +31,6 @@
 import { DEFAULT_COLORWAY } from '../core/colorway.js';
 export { DEFAULT_COLORWAY };
 import { barCrossTraceCalc } from './bars.js';
-import { binHistograms } from './histogram.js';
 import { concatExtremes, findExtremes, getAutoRange } from './autorange.js';
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from '../core/color.js';
 import { AXIS_IDS, defaultXRef, defaultYRef, letterOf, usedAxes, validate, xAxisIdOf, yAxisIdOf, UnsupportedFeatureError } from './schema.js';
@@ -45,13 +44,8 @@ import { pointTextOffset, splitLines, templateString } from './text.js';
 import { barText, hasBarText, uniformBarTexts } from './barText.js';
 import { annotationExtremes, layoutAnnotations, resolveAnnotations } from './annotations.js';
 import { layoutShapes, resolveShapes, shapeExtremes } from './shapes.js';
-import { layoutImages, resolveImages } from './images.js';
 import { clipC2l, computeTicksWithState, dataHoverLabelText, dateInputToMs, dateToMs, hoverLabelText, msToDate } from './ticks.js';
 import { stackOpts, stackTraces } from './stack.js';
-import { heatmapCalc, heatmapImage, isValidZ } from './heatmap.js';
-import { colorRange, colorScaleFunc, colorscaleOf } from './colorscale.js';
-import { layoutColorbar } from './colorbar.js';
-import { constraintGroups, enforce } from './constraints.js';
 const { abs, ceil, floor, log, max, min, round, sqrt, LN10 } = Math;
 // plotly: src/constants/alignment.ts
 const MID_SHIFT = 0.35;
@@ -78,6 +72,11 @@ export const THEME_VARS = {
 export function subplotAt(scene, x, y) {
     return scene.subplots.find(s => x >= s.x && x <= s.x + s.width && y >= s.y && y <= s.y + s.height) ?? null;
 }
+/** The module named `name`, if `modules` has it. */
+export function moduleOf(modules, name) {
+    return modules?.find((m) => m.name === name);
+}
+const NO_IMAGES = { belowPaper: [], belowAxes: [], above: [] };
 // ---------------------------------------------------------------------------
 // Value conversion
 function isNum(v) {
@@ -383,13 +382,31 @@ function zeroPx(A) {
 export function layoutRange({ range, type }) {
     return type === 'date' ? [msToDate(range[0]), msToDate(range[1])] : [range[0], range[1]];
 }
-export function layoutScene(data, layout, opts) {
-    const strict = opts.strict ?? true;
-    const warn = opts.warn ?? ((msg) => console.warn(msg));
-    const report = strict
+/** What isn't drawn: with `strict` (the default), an `UnsupportedFeatureError`; otherwise a warning. */
+export function reporter(strict = true, warn = msg => console.warn(msg)) {
+    return strict
         ? (attr, detail) => { throw new UnsupportedFeatureError(attr, detail); }
         : (attr, detail) => warn(`pltly/svg: ignoring unsupported ${attr}${detail ? ` (${detail})` : ''}`);
+}
+/** How a figure that needs a module it wasn't given is reported. */
+export const needsModule = (name) => `needs \`${name}\` from 'pltly/svg/modules', in \`modules\``;
+export function layoutScene(data, layout, opts) {
+    const report = reporter(opts.strict, opts.warn);
     validate(data, layout, report);
+    const typeOf = (t) => t.type ?? 'scatter';
+    /** A module the figure needs: given, or reported (and, with `strict: false`, done without). */
+    const need = (name, what) => {
+        const m = moduleOf(opts.modules, name);
+        if (!m)
+            report(what, needsModule(name));
+        return m;
+    };
+    const drawn = (type) => data.some(t => typeOf(t) === type && t.visible !== false);
+    const histogramModule = drawn('histogram') ? need('histogram', 'histogram traces') : undefined;
+    const heatmapModule = drawn('heatmap') ? need('heatmap', 'heatmap traces') : undefined;
+    const gl = drawn('scattergl') && !!need('scattergl', 'scattergl traces');
+    const imagesModule = layout.images?.length ? need('images', 'layout.images') : undefined;
+    const scaleanchorModule = AXIS_IDS.some(id => layout[AXIS_KEY[id]]?.scaleanchor) ? need('scaleanchor', 'scaleanchor') : undefined;
     const { themeColors } = opts;
     const themed = (name, fallback) => themeColors ? themeColors[name] ?? fallback : `var(${THEME_VARS[name]}, ${fallback})`;
     const font = {
@@ -417,7 +434,6 @@ export function layoutScene(data, layout, opts) {
     const converters = byAxis(converter);
     // plotly: plots.ts#supplyDataDefaults — default colors skip traces with `visible: false`
     let colorCnt = 0;
-    const typeOf = (t) => t.type ?? 'scatter';
     // log axes hold log10 values, which stacks' sums can't add up (plotly sums data, then logs it). Bars keep their
     // sizes in data units (`resolveBar`); on a log position axis, plotly's widths are data units too, which we don't do.
     for (const t of data) {
@@ -434,7 +450,7 @@ export function layoutScene(data, layout, opts) {
     if ((layout.hovermode === 'x unified' || layout.hovermode === 'y unified') && data.some(t => t.type === 'heatmap' && t.visible !== false && t.hoverinfo !== 'skip')) {
         report('heatmap', `with \`hovermode: '${layout.hovermode}'\``);
     }
-    const histograms = binHistograms(histogramInputs(data, converters, report), barmode);
+    const histograms = histogramModule ? histogramModule.binHistograms(histogramInputs(data, converters, report), barmode) : new Map();
     const resolved = data.map((trace, index) => {
         const dfltColor = colorway[colorCnt % colorway.length];
         if (trace.visible !== false)
@@ -444,11 +460,11 @@ export function layoutScene(data, layout, opts) {
         if (typeOf(trace) === 'bar')
             return resolveBar(trace, index, visible, dfltColor, ...convs, report);
         if (typeOf(trace) === 'scattergl')
-            return resolveScatter(trace, index, visible, dfltColor, ...convs, layout.hovermode !== false, font, report, true);
+            return resolveScatter(trace, index, visible, dfltColor, ...convs, layout.hovermode !== false, font, report, gl);
         if (typeOf(trace) === 'histogram')
             return resolveHistogram(trace, index, visible && histograms.has(index), dfltColor, histograms.get(index));
         if (typeOf(trace) === 'heatmap')
-            return resolveHeatmap(trace, index, visible, ...convs);
+            return resolveHeatmap(trace, index, visible, ...convs, heatmapModule);
         return resolveScatter(trace, index, visible, dfltColor, ...convs, layout.hovermode !== false, font, report);
     });
     stackScatters(resolved, data, converters);
@@ -613,7 +629,7 @@ export function layoutScene(data, layout, opts) {
     // plotly `shapePositionToRange`: on log axes, shapes take data values (annotations and images, log10 units)
     const shapePositions = byAxis(id => axes[id].type === 'log' ? (v) => toLog(positions[id](v)) : positions[id]);
     const shapes = resolveShapes(layout.shapes ?? [], shapePositions, { x: defaultXRef(used), y: defaultYRef(used) }, themed('line', SHAPE_LINE));
-    const images = resolveImages(layout.images ?? [], positions);
+    const images = imagesModule ? imagesModule.resolveImages(layout.images ?? [], positions) : [];
     const annotations = resolveAnnotations(layout.annotations ?? [], { toCalc: positions, dfltXRef: defaultXRef(used), dfltYRef: defaultYRef(used), font, dfltLineColor: themed('line', DEFAULT_LINE), measure });
     if (data.length) {
         for (const id of axisIds) {
@@ -621,7 +637,7 @@ export function layoutScene(data, layout, opts) {
         }
     }
     const { panels, panelsOf, anchor, mainAxis } = subplotLayout(data, layout, used);
-    const constraints = constraintGroups(layout, axisIds, id => axes[id].type);
+    const constraints = scaleanchorModule ? scaleanchorModule.constraintGroups(layout, axisIds, id => axes[id].type) : [];
     // plotly: axes.ts#hasBarsOrFill — over the axis's main subplot
     const hasBarsAlong = byAxis(id => {
         const panel = panels[panelsOf[id]?.[0]];
@@ -638,6 +654,7 @@ export function layoutScene(data, layout, opts) {
         size,
         legend: legendResolved,
         colorbars: resolved.flatMap(r => r.kind === 'heatmap' && r.colorbar ? [r.colorbar] : []),
+        layoutColorbar: heatmapModule?.layoutColorbar,
         font,
         axes: axisIds.map(id => axes[id]),
         measure,
@@ -650,7 +667,7 @@ export function layoutScene(data, layout, opts) {
                 return mapAxis(axes[id], resolveRange(axes[id], extremes[id], length), offset, length);
             });
             // plotly: plot_api.ts#doAutoRangeAndConstraints — `scaleanchor`s, after autorange
-            const constrained = enforce(constraints, autoranged, layout);
+            const constrained = scaleanchorModule ? scaleanchorModule.enforce(constraints, autoranged, layout) : {};
             const mapped = byAxis(id => {
                 const range = constrained[id];
                 const A = autoranged[id];
@@ -693,7 +710,7 @@ export function layoutScene(data, layout, opts) {
         if (!t.visible)
             continue;
         if (t.kind === 'heatmap') {
-            const mark = heatmapMark(t, data[t.index], mapped[t.xaxis], mapped[t.yaxis]);
+            const mark = heatmapMark(t, data[t.index], mapped[t.xaxis], mapped[t.yaxis], heatmapModule);
             if (mark)
                 heatmapMarks.push(mark);
             continue;
@@ -745,7 +762,7 @@ export function layoutScene(data, layout, opts) {
         scatters: scatterMarks,
         colorbars: passes.colorbars,
         shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),
-        images: layoutImages(images, byAxis(id => mapped[id].abs), passes.gs),
+        images: imagesModule ? imagesModule.layoutImages(images, byAxis(id => mapped[id].abs), passes.gs) : NO_IMAGES,
         annotations: layoutAnnotations(annotations, {
             axes: mapped,
             gs: passes.gs,
@@ -801,7 +818,7 @@ function layoutPasses(args) {
                     legendReserved = r.reserved;
                 }
             }
-            const cbs = args.colorbars.map(cb => layoutColorbar(cb, gs, { base, paper: size, font: args.font, measure }));
+            const cbs = args.colorbars.map(cb => args.layoutColorbar(cb, gs, { base, paper: size, font: args.font, measure }));
             colorbars = cbs.map(c => c.scene);
             if (autoexpand)
                 colorbarPushes = cbs.map(c => c.push);
@@ -995,7 +1012,13 @@ function resolveHistogram(t, index, visible, dfltColor, bins) {
  * plotly: heatmap/defaults.ts + calc.ts, colorscale/defaults.ts + calc.ts — the cells (calcdata units: the data on log
  * axes, as plotly's), the color range and scale, and the colorbar (`showscale`, default true).
  */
-function resolveHeatmap(t, index, shown, xc, yc) {
+function resolveHeatmap(t, index, shown, xc, yc, m) {
+    if (!m) {
+        // (no `heatmap` module, and `strict: false`: left out)
+        const calc = { z: [], x: [], y: [], xc: null, yc: null, islinear: true };
+        return { kind: 'heatmap', index, xaxis: xAxisIdOf(t), yaxis: yAxisIdOf(t), visible: false, opacity: 1, calc, zrange: [0, 1], color: () => [0, 0, 0, 0], colorbar: null, cell: () => null };
+    }
+    const { heatmapCalc, isValidZ, colorRange, colorscaleOf, colorScaleFunc, heatmapCell } = m;
     const visible = shown && isValidZ(t.z);
     const axis = ({ type, conv, categories }) => ({
         type,
@@ -1016,6 +1039,7 @@ function resolveHeatmap(t, index, shown, xc, yc) {
         zrange,
         color: colorScaleFunc(scale, zrange),
         colorbar: visible && t.showscale !== false ? { trace: index, scale, zrange, opts: t.colorbar ?? {} } : null,
+        cell: heatmapCell,
     };
 }
 /** plotly: bar/layout_defaults.ts — no gaps between a histogram's bars (on a non-category position axis), unless
@@ -1429,7 +1453,7 @@ export function marksInOrder(scene) {
 }
 /** plotly: heatmap/plot.ts — the image of the cells (`c2p` of calcdata: the data's log10 on a log axis), at its
  *  absolute position. */
-function heatmapMark(t, trace, X, Y) {
+function heatmapMark(t, trace, X, Y, { heatmapImage }) {
     const c2p = (A) => (v) => {
         const l = A.ax.type === 'log' ? toLog(v) : v;
         return l === undefined || !isFinite(l) ? undefined : A.l2p(l);
@@ -2074,6 +2098,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, used, anchorOf, 
                 ...base,
                 kind: 'heatmap',
                 calc: r.calc,
+                cell: r.cell,
                 zsmooth: !!h.zsmooth,
                 hoverongaps: h.hoverongaps ?? true,
                 zrange: r.zrange,

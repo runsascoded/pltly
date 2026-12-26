@@ -4,10 +4,10 @@
  * axes as date strings). Pure; `<SvgPlot>` does the dragging.
  */
 import { AXIS_IDS, letterOf } from './schema.js';
+import { AXIS_KEYS } from './movable.js';
 import { linkedZoom } from './constraints.js';
 import { ms2DateTime } from '../core/dates.js';
 export { ms2DateTime };
-export const AXIS_KEYS = { x: 'xaxis', x2: 'xaxis2', y: 'yaxis', y2: 'yaxis2' };
 /**
  * Per axis, what a pan of it is kept under (plotly `applyUIRevisions`, scoped per axis): its `uirevision` (default
  * the layout's) and its `range` / `autorange` input. Unlike plotly, pans are kept without any `uirevision` too.
@@ -25,23 +25,6 @@ export function keptRanges(kept, keys) {
         return null;
     const out = Object.fromEntries(Object.entries(kept.ranges).filter(([id]) => kept.keys[id] === keys[id]));
     return Object.keys(out).length ? out : null;
-}
-/** What a drag on the plot area does: plotly's `dragmode`, `'zoom'` unless set (`'select'` / `'lasso'` do nothing). */
-export function dragMode(layout) {
-    const mode = layout.dragmode === undefined ? 'zoom' : layout.dragmode;
-    return mode === 'pan' || mode === 'zoom' ? mode : null;
-}
-/** The axes a drag on the plot area pans or zooms: those the layout has, without `fixedrange`. */
-export function dragAxes(layout) {
-    return dragMode(layout) ? zoomAxes(layout) : [];
-}
-/** The axes a wheel zooms (`config.scrollZoom`): those the layout has (`x` and `y` always), without `fixedrange`,
- *  whatever the `dragmode` (plotly attaches its wheel handler to every drag cover). */
-export function zoomAxes(layout) {
-    return AXIS_IDS.filter(id => {
-        const ax = layout[AXIS_KEYS[id]];
-        return (id === 'x' || id === 'y' || ax) && !ax?.fixedrange;
-    });
 }
 /** plotly `dragbox#zoomWheel`: how much a wheel event's `deltaY` scales the ranges (over 1 zooms out). */
 export function wheelZoom(deltaY) {

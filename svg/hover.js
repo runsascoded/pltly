@@ -29,7 +29,6 @@
  * the best distance: same winner (including plotly's last-index tie-break), O(log n + k).
  */
 import { clipC2l, dataHoverLabelText, dateToMs, hoverLabelText, msToDate } from './ticks.js';
-import { heatmapCell } from './heatmap.js';
 const { abs, max, min, sqrt } = Math;
 /** An axis by id. */
 export const axisById = (model, id) => id === 'x2' ? model.xaxis2 : id === 'y2' ? model.yaxis2 : id === 'x' ? model.xaxis : model.yaxis;
@@ -369,7 +368,7 @@ function barHover(t, xa, ya, xval, yval, mode, pd, finiteRange) {
  *  center, or `x` / `y` where they give centers) with `x: …<br>y: …<br>z: …`. */
 function heatmapHover(t, xa, ya, xval, yval, pd) {
     const { x, y, z, xc, yc } = t.calc;
-    const cell = heatmapCell(t.calc, l2c(xa, xval), l2c(ya, yval));
+    const cell = t.cell(t.calc, l2c(xa, xval), l2c(ya, yval));
     if (!cell)
         return null;
     const [ny, nx] = cell;

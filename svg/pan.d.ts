@@ -19,12 +19,6 @@ export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize';
  *    lifts; a vertical swipe scrolls the page (`touch-action: pan-y`); two fingers pan and pinch x; a double tap is a
  *    double-click. */
 export type TouchMode = 'scroll' | 'drag' | 'scrub';
-export declare const AXIS_KEYS: {
-    readonly x: "xaxis";
-    readonly x2: "xaxis2";
-    readonly y: "yaxis";
-    readonly y2: "yaxis2";
-};
 /**
  * Per axis, what a pan of it is kept under (plotly `applyUIRevisions`, scoped per axis): its `uirevision` (default
  * the layout's) and its `range` / `autorange` input. Unlike plotly, pans are kept without any `uirevision` too.
@@ -35,13 +29,6 @@ export declare function keptRanges<R>(kept: {
     keys: Record<AxisId, string>;
     ranges: Partial<Record<AxisId, R>>;
 } | null, keys: Record<AxisId, string>): Partial<Record<AxisId, R>> | null;
-/** What a drag on the plot area does: plotly's `dragmode`, `'zoom'` unless set (`'select'` / `'lasso'` do nothing). */
-export declare function dragMode(layout: Layout): 'pan' | 'zoom' | null;
-/** The axes a drag on the plot area pans or zooms: those the layout has, without `fixedrange`. */
-export declare function dragAxes(layout: Layout): AxisId[];
-/** The axes a wheel zooms (`config.scrollZoom`): those the layout has (`x` and `y` always), without `fixedrange`,
- *  whatever the `dragmode` (plotly attaches its wheel handler to every drag cover). */
-export declare function zoomAxes(layout: Layout): AxisId[];
 /** plotly `dragbox#zoomWheel`: how much a wheel event's `deltaY` scales the ranges (over 1 zooms out). */
 export declare function wheelZoom(deltaY: number): number;
 /** `range` scaled by `zoom` about the value at fraction `f` of it (from its start: x's left, y's bottom), which

@@ -53,6 +53,9 @@ export interface PlotProps extends PlotBaseProps {
      *  data array. Returned traces are appended after solo/fade and updated via
      *  `Plotly.restyle` (not full re-plot) to avoid hover-reset loops. */
     linkedTraces?: (activeTrace: Data | null, allData: Data[]) => Data[];
+    /** SVG backend only (plotly draws everything): what the figure needs beyond scatter and bar traces, from
+     *  `pltly/svg/modules`. See `SvgBackendProps.modules`. */
+    modules?: SvgBackendProps['modules'];
 }
 export type { StyleOverride, StyleFn };
 export { mergePlotLayouts };

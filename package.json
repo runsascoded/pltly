@@ -1,6 +1,6 @@
 {
   "name": "pltly",
-  "version": "0.1.0-dist.ed67c77",
+  "version": "0.1.0-dist.d89691d",
   "description": "Plotly.js toolkit — mobile support, themes, legend interactions, label placement, aggregation",
   "type": "module",
   "main": "./index.js",
@@ -41,6 +41,10 @@
     "./svg/static": {
       "import": "./svg/static.js",
       "types": "./svg/static.d.ts"
+    },
+    "./svg/modules": {
+      "import": "./svg/modules.js",
+      "types": "./svg/modules.d.ts"
     },
     "./pie": {
       "import": "./pie/index.js",

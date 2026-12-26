@@ -20,8 +20,9 @@ import { type StyleFn } from '../interaction/fade.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
 import { type HoverEvent } from './HoverLayer.js';
 import { type LegendItemRenderer, type LegendRenderOpts } from './LegendLayer.js';
-import { type DoubleClick, type TouchMode } from './pan.js';
-import { type RelayoutUpdate } from './usePan.js';
+import type { ScatterglModule, SvgModule } from './modules.js';
+import type { DoubleClick, TouchMode } from './pan.js';
+import type { RelayoutUpdate } from './usePan.js';
 import { type ErrorFallback } from './PlotErrorBoundary.js';
 import { type XRange, type XRangeInput } from '../core/x-range.js';
 /** Legend interaction props, with `<Plot>`'s semantics (see `PlotProps`). */
@@ -77,6 +78,10 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
      *  draws it. Hover, click / pin and drag stay pltly's. Keep it stable (e.g. module-level or memoized): a new one
      *  lays the plot out again. */
     legendItem?: LegendItemRenderer;
+    /** What the figure needs beyond scatter and bar traces: `histogram`, `heatmap`, `scattergl`, `scaleanchor`, `images`
+     *  (`pltly/svg/modules`), and `pan` for anything that moves the plot (drag, wheel, pinch, double-click reset; read
+     *  when the plot mounts). Keep the array stable (module-level or memoized): a new one lays the plot out again. */
+    modules?: readonly SvgModule[];
     /** Receives each laid-out `Scene` after it renders (debugging / tests). */
     onScene?: (scene: Scene) => void;
     /** plotly `plotly_hover`: the hovered points changed (`points[i].curveNumber/pointNumber/x/y/data/customdata`). */
@@ -115,11 +120,12 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     touchDrag?: boolean;
     /** plotly's `config.scrollZoom`: the wheel zooms the hovered panel's axes without `fixedrange`, about the pointer,
      *  whatever the `dragmode` (plotly's factor, `exp(deltaY / 200)` with `deltaY` clamped to ±20). Each step shows at
-     *  once; `onRelayout` / `onXRangeChange` get the range 50ms after the last wheel event. Default `false`. */
+     *  once; `onRelayout` / `onXRangeChange` get the range 50ms after the last wheel event. Default `false`. Needs the
+     *  `pan` module, as do drags (`layout.dragmode`), `touch: 'drag'` and `'scrub'`'s two fingers. */
     scrollZoom?: boolean;
     /** The plot failed to draw (e.g. `strict`'s `UnsupportedFeatureError`). Whether or not this is passed, the error
      *  doesn't throw: a box the plot's size (`data-pltly-error`) says so (`errorFallback`) until `data`, `layout`,
-     *  `xRange`, `width`, `height`, `strict`, `measureText` or `legendItem` changes, when it draws again, and React logs it
+     *  `xRange`, `width`, `height`, `strict`, `measureText`, `legendItem` or `modules` changes, when it draws again, and React logs it
      *  (`console.error`, or a React 19 root's `onCaughtError`). This is called with each failure, but not one like the
      *  last until the plot draws. `false`: the error throws, as any component's (to the app's error boundary, or React
      *  unmounts the page). */
@@ -143,4 +149,5 @@ export declare const SceneSvg: import("react").NamedExoticComponent<{
     annotations?: Omit<AnnotationLayerProps, "annotations">;
     overlay?: ReactNode;
     standalone?: boolean;
+    glCanvas?: ScatterglModule["GlCanvas"];
 }>;

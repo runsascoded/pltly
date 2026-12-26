@@ -3,6 +3,7 @@
  * the plot as shown (`toImage`, in `pltly/svg/static`).
  */
 import type { LegendItemRenderer } from './LegendLayer.js';
+import type { SvgModule } from './modules.js';
 import type { Layout, Trace } from './schema.js';
 import { type ThemeColors } from './scene.js';
 export interface Figure {
@@ -14,6 +15,8 @@ export interface Figure {
     themeColors: ThemeColors;
     /** The plot's custom legend items (`<SvgPlot legendItem>`), if any. */
     legendItem?: LegendItemRenderer;
+    /** The modules the plot was given (`<SvgPlot modules>`). */
+    modules?: readonly SvgModule[];
 }
 /** The class of `<SvgPlot>`'s outer `<div>`. */
 export declare const SVG_PLOT_CLASS = "pltly-svg-plot";

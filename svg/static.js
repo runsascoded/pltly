@@ -29,7 +29,7 @@ export async function toImage(figure, opts = {}) {
     const height = opts.height ?? layout.height ?? 450;
     const scene = layoutScene(figure.data, { ...layout, width, height }, {
         width, height, strict, measureText: opts.measureText ?? canvasMeasureText, themeColors: figure.themeColors ?? {},
-        legendItemSize: figure.legendItem?.size,
+        legendItemSize: figure.legendItem?.size, modules: figure.modules,
     });
     const svg = `data:image/svg+xml,${encodeURIComponent(sceneToSvg(scene, { legendItem: figure.legendItem }))}`;
     if (format === 'svg')

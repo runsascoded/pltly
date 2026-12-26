@@ -30,18 +30,19 @@
  */
 import { DEFAULT_COLORWAY } from '../core/colorway.js';
 export { DEFAULT_COLORWAY };
-import { type AxisId, type AxisInput, type Layout, type Trace, type XAxisId, type YAxisId } from './schema.js';
+import { type AxisId, type AxisInput, type Layout, type Report, type Trace, type XAxisId, type YAxisId } from './schema.js';
 import { type LegendItemSize, type LegendScene, type MeasureText } from './legend.js';
 import { type AxisSide, type Box, type LabelRotation } from './axisLabels.js';
 import { type PatternScene } from './pattern.js';
 import { type BarText } from './barText.js';
 import { type AnnotationScene } from './annotations.js';
 import { type ShapeScene } from './shapes.js';
-import { type ImageLayers } from './images.js';
+import type { ImageLayers } from './images.js';
 import { type AxisType } from './ticks.js';
-import { type HeatmapImage } from './heatmap.js';
-import { type ColorbarScene } from './colorbar.js';
-import { type ConstraintGroup } from './constraints.js';
+import type { HeatmapImage } from './heatmap.js';
+import type { ColorbarScene } from './colorbar.js';
+import type { ConstraintGroup } from './constraints.js';
+import type { SvgModule, SvgModuleName } from './modules.js';
 import type { MarkerSymbol } from './symbols.js';
 import type { HoverModel } from './hover.js';
 /** plotly: src/plots/font_attributes.ts / layout_attributes.ts */
@@ -362,10 +363,21 @@ export interface LayoutSceneOpts {
     /** Colors the layout leaves unset come from here, else plotly's defaults, instead of the CSS hooks (`THEME_VARS`).
      *  For drawing where there's no CSS, e.g. `{ paper: '#111', plot: '#111', text: '#ddd' }`, or `{}`. */
     themeColors?: ThemeColors;
+    /** What the figure needs beyond scatter and bar traces (`pltly/svg/modules`): `histogram`, `heatmap`, `scattergl`,
+     *  `scaleanchor`, `images`. */
+    modules?: readonly SvgModule[];
 }
+/** The module named `name`, if `modules` has it. */
+export declare function moduleOf<N extends SvgModuleName>(modules: readonly SvgModule[] | undefined, name: N): Extract<SvgModule, {
+    name: N;
+}> | undefined;
 /** An axis's range as `layout` input: on date axes plotly's date strings (`msToDate`), since a number there reads as
  *  local time (plotly's `dt2ms`), not ms since the epoch; on others, the numbers. */
 export declare function layoutRange({ range, type }: Pick<AxisScene, 'range' | 'type'>): [AxisInput, AxisInput];
+/** What isn't drawn: with `strict` (the default), an `UnsupportedFeatureError`; otherwise a warning. */
+export declare function reporter(strict?: boolean, warn?: (msg: string) => void): Report;
+/** How a figure that needs a module it wasn't given is reported. */
+export declare const needsModule: (name: SvgModuleName) => string;
 export declare function layoutScene(data: readonly Trace[], layout: Layout, opts: LayoutSceneOpts): Scene;
 /** plotly: type_defaults.ts#getFirstNonEmptyTrace (over the axis's traces: not `visible: false`; a heatmap's `x0` /
  *  `y0` counts). */

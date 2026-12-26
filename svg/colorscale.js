@@ -3,6 +3,7 @@
  * range (`defaults.ts`, `calc.ts`), and value → color (`helpers.ts#makeColorScaleFunc`).
  */
 import { parseColor } from '../core/color.js';
+import { isValidScaleArray } from './colorscale-check.js';
 const { max, min, round } = Math;
 /** plotly: components/colorscale/scales.ts */
 export const COLORSCALES = {
@@ -25,29 +26,11 @@ export const COLORSCALES = {
     Viridis: [[0, '#440154'], [0.06274509803921569, '#48186a'], [0.12549019607843137, '#472d7b'], [0.18823529411764706, '#424086'], [0.25098039215686274, '#3b528b'], [0.3137254901960784, '#33638d'], [0.3764705882352941, '#2c728e'], [0.4392156862745098, '#26828e'], [0.5019607843137255, '#21918c'], [0.5647058823529412, '#1fa088'], [0.6274509803921569, '#28ae80'], [0.6901960784313725, '#3fbc73'], [0.7529411764705882, '#5ec962'], [0.8156862745098039, '#84d44b'], [0.8784313725490196, '#addc30'], [0.9411764705882353, '#d8e219'], [1, '#fde725']],
     Cividis: [[0, 'rgb(0,32,76)'], [0.058824, 'rgb(0,42,102)'], [0.117647, 'rgb(0,52,110)'], [0.176471, 'rgb(39,63,108)'], [0.235294, 'rgb(60,74,107)'], [0.294118, 'rgb(76,85,107)'], [0.352941, 'rgb(91,95,109)'], [0.411765, 'rgb(104,106,112)'], [0.470588, 'rgb(117,117,117)'], [0.529412, 'rgb(131,129,120)'], [0.588235, 'rgb(146,140,120)'], [0.647059, 'rgb(161,152,118)'], [0.705882, 'rgb(176,165,114)'], [0.764706, 'rgb(192,177,109)'], [0.823529, 'rgb(209,191,102)'], [0.882353, 'rgb(225,204,92)'], [0.941176, 'rgb(243,219,79)'], [1, 'rgb(255,233,69)']],
 };
-/** plotly: scales.ts#isValidScaleArray — from 0 to 1, in order, every color one we can read. */
-function isValidScaleArray(scl) {
-    if (!Array.isArray(scl) || scl.length < 2)
-        return false;
-    if (+scl[0]?.[0] !== 0 || +scl[scl.length - 1]?.[0] !== 1)
-        return false;
-    let highest = 0;
-    for (const s of scl) {
-        if (!Array.isArray(s) || s.length !== 2 || +s[0] < highest || typeof s[1] !== 'string' || !parseColor(s[1]))
-            return false;
-        highest = +s[0];
-    }
-    return true;
-}
 /** plotly: scales.ts#getScale (a name, or `[fraction, color]` stops; else RdBu), helpers.ts#flipScale. */
 export function colorscaleOf(scl, reversescale = false) {
     const named = typeof scl === 'string' ? COLORSCALES[scl] : undefined;
     const scale = named ?? (isValidScaleArray(scl) ? scl.map(([f, c]) => [+f, c]) : COLORSCALES.RdBu);
     return reversescale ? scale.map(([f, c]) => [1 - f, c]).reverse() : scale;
-}
-/** Whether `scl` is a scale `colorscaleOf` reads (not its RdBu fallback). */
-export function isColorScale(scl) {
-    return (typeof scl === 'string' && scl in COLORSCALES) || isValidScaleArray(scl);
 }
 /**
  * plotly: colorscale/defaults.ts (`zauto` defaults to whether `zmin` < `zmax` aren't both set; with it, they're
