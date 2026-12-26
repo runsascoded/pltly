@@ -2,7 +2,7 @@
  * Colorscales (plotly `components/colorscale/`): the named scales (`scales.ts`), a trace's scale and
  * range (`defaults.ts`, `calc.ts`), and value → color (`helpers.ts#makeColorScaleFunc`).
  */
-import { parseColor } from './color.js';
+import { parseColor } from '../core/color.js';
 const { max, min, round } = Math;
 /** plotly: components/colorscale/scales.ts */
 export const COLORSCALES = {

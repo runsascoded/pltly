@@ -4,7 +4,7 @@
  * sized from the plot area it's drawn against, then pushing the margins (`marginPushers`, after the legend).
  */
 import { placeTickLabels, textBox } from './axisLabels.js';
-import { parseColor } from './color.js';
+import { parseColor } from '../core/color.js';
 import { LINE_SPACING, splitLines } from './text.js';
 import { computeTicks } from './ticks.js';
 const { max, min, round } = Math;

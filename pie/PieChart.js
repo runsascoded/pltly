@@ -1,0 +1,73 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+/** `<PieChart>`: draws a `pieLayout`, and makes its wedges and legend rows pickable: hovering one (with a mouse or
+ *  keyboard focus) makes it active, a click or tap pins it, and a click or tap anywhere else unpins it. The active
+ *  wedge pulls out, the others fade, and a donut's middle shows its details. */
+import { useEffect, useState } from 'react';
+import { fmtNum, fmtPct } from '../core/fmt.js';
+import { DEFAULT_FADE_OPACITY } from '../interaction/fade.js';
+import { useHoverTrace } from '../interaction/useHoverTrace.js';
+import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
+import { contrast } from '../core/color.js';
+import { defaultMeasureText } from '../core/measure.js';
+import { midAngle, pieLayout, polar, SWATCH, wedgePath } from './pie.js';
+export const PIE_FONT = { family: '"Open Sans", verdana, arial, sans-serif', size: 12 };
+const TEXT = 'var(--pltly-text, #444)';
+const PAPER = 'var(--pltly-paper-bg, #fff)';
+/** Inactive slices' legend rows and outside labels stay readable. */
+const TEXT_FADE = 0.5;
+const defaultCenter = (w, total) => w ? [w.label, `${fmtNum(w.value)} · ${fmtPct(w.frac)}`] : [fmtNum(total), 'Total'];
+export function PieChart(props) {
+    const { slices, width, height, measureText, pinned: pinnedProp, onPinnedChange, onActiveChange, fadeOpacity = DEFAULT_FADE_OPACITY, pull = 6, center = defaultCenter, color = TEXT, className, style, 'aria-label': ariaLabel, ...opts } = props;
+    const font = { ...PIE_FONT, ...props.font };
+    const L = pieLayout(slices, { ...opts, width, height, font, measure: measureText ?? defaultMeasureText() });
+    const names = L.wedges.map(w => w.label);
+    const { hoverTrace, over, out } = useHoverTrace(names);
+    const [pinnedState, setPinnedState] = useState(null);
+    const pinned = pinnedProp !== undefined ? pinnedProp : pinnedState;
+    const setPinned = (label) => {
+        if (pinnedProp === undefined)
+            setPinnedState(label);
+        onPinnedChange?.(label);
+    };
+    const active = pinned && names.includes(pinned) ? pinned : hoverTrace;
+    useEffect(() => { onActiveChange?.(active); }, [active, onActiveChange]);
+    useOutsideDismiss(pinned !== null, () => setPinned(null));
+    const toggle = (label) => setPinned(pinned === label ? null : label);
+    const pick = (label) => ({
+        'data-pltly-keep-pin': '',
+        role: 'button',
+        tabIndex: 0,
+        'aria-pressed': pinned === label,
+        onPointerEnter: (e) => { if (e.pointerType === 'mouse')
+            over(label); },
+        onPointerLeave: (e) => { if (e.pointerType === 'mouse')
+            out(); },
+        onFocus: () => over(label),
+        onBlur: out,
+        onClick: () => toggle(label),
+        onKeyDown: (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ')
+                return;
+            e.preventDefault();
+            toggle(label);
+        },
+    });
+    const opacityOf = (w, faded) => active === null || active === w.label ? 1 : faded;
+    const activeWedge = L.wedges.find(w => w.label === active) ?? null;
+    const lh = L.lineHeight;
+    const lineY = (y, n, i) => y - (n - 1) * lh / 2 + i * lh;
+    const transition = 'opacity 0.15s, transform 0.15s';
+    return (_jsxs("svg", { xmlns: "http://www.w3.org/2000/svg", width: width, height: height, viewBox: `0 0 ${width} ${height}`, className: ['pltly-pie', className].filter(Boolean).join(' '), role: "group", "aria-label": ariaLabel, fontFamily: font.family, fontSize: font.size, style: style, children: [_jsxs("g", { transform: `translate(${L.cx},${L.cy})`, children: [L.wedges.map(w => {
+                        const [px, py] = polar(pull, midAngle(w));
+                        return (_jsx("path", { className: "pltly-pie-wedge", "data-label": w.label, d: wedgePath(L.r0, L.r, w.a0, w.a1), fill: w.color, stroke: PAPER, strokeWidth: 1, opacity: opacityOf(w, fadeOpacity), transform: active === w.label ? `translate(${round2(px)},${round2(py)})` : undefined, "aria-label": `${w.label}: ${fmtNum(w.value)} (${fmtPct(w.frac)})`, style: { transition, cursor: 'pointer', outline: 'none' }, ...pick(w.label) }, w.label));
+                    }), L.labels.map(l => {
+                        const w = L.wedges[l.wedge];
+                        const [px, py] = active === w.label ? polar(pull, midAngle(w)) : [0, 0];
+                        return (_jsxs("g", { className: "pltly-pie-label", opacity: opacityOf(w, l.inside ? fadeOpacity : TEXT_FADE), pointerEvents: "none", transform: px || py ? `translate(${round2(px)},${round2(py)})` : undefined, style: { transition }, children: [l.leader && _jsx("polyline", { points: l.leader.map(p => p.map(round2).join(',')).join(' '), fill: "none", stroke: color, strokeOpacity: 0.5 }), _jsx("text", { x: round2(l.x), textAnchor: l.anchor, dominantBaseline: "central", fill: l.inside ? contrast(w.color) : color, children: l.lines.map((line, i) => _jsx("tspan", { x: round2(l.x), y: round2(lineY(l.y, l.lines.length, i)), children: line }, i)) })] }, w.label));
+                    }), L.r0 > 0 && L.wedges.length > 0 && (_jsx("text", { className: "pltly-pie-center", textAnchor: "middle", dominantBaseline: "central", fill: color, pointerEvents: "none", children: center(activeWedge, L.total).map((line, i, lines) => (_jsx("tspan", { x: 0, y: round2(lineY(0, lines.length, i)), fontWeight: i === 0 ? 600 : undefined, children: line }, i))) }))] }), L.legend && (_jsx("g", { className: "pltly-pie-legend", children: L.legend.rows.map(row => {
+                    const w = L.wedges[row.wedge];
+                    const lg = L.legend;
+                    return (_jsxs("g", { className: "pltly-pie-legend-row", "data-label": w.label, opacity: opacityOf(w, TEXT_FADE), fontWeight: active === w.label ? 'bold' : undefined, style: { transition, cursor: 'pointer', outline: 'none' }, "aria-label": `${w.label}: ${row.value} (${row.pct})`, ...pick(w.label), children: [_jsx("rect", { x: lg.x, y: round2(row.y - lg.rowHeight / 2), width: lg.width, height: lg.rowHeight, fill: "transparent" }), _jsx("rect", { x: lg.swatch, y: round2(row.y - SWATCH / 2), width: SWATCH, height: SWATCH, rx: 2, fill: w.color }), _jsx("text", { x: lg.label, y: round2(row.y), dominantBaseline: "central", fill: color, children: w.label }), _jsx("text", { x: round2(lg.value), y: round2(row.y), dominantBaseline: "central", textAnchor: "end", fill: color, children: row.value }), _jsx("text", { x: round2(lg.pct), y: round2(row.y), dominantBaseline: "central", textAnchor: "end", fill: color, fillOpacity: 0.7, children: row.pct })] }, w.label));
+                }) }))] }));
+}
+const round2 = (v) => Math.round(v * 100) / 100 || 0;

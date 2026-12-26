@@ -3,7 +3,7 @@
  *  (import it when exporting: `await import('pltly/svg/static')`). */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { canvasMeasureText } from './measure.js';
+import { canvasMeasureText } from '../core/measure.js';
 import { layoutScene } from './scene.js';
 import { SceneSvg } from './SvgPlot.js';
 /**

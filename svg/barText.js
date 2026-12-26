@@ -10,7 +10,7 @@
  * Not covered (callers reject these attributes): `marker.cornerradius`, `insidetextfont` /
  * `outsidetextfont`, per-bar `textposition` / `texttemplate`, log axes.
  */
-import { contrast, textShadow } from './color.js';
+import { contrast, textShadow } from '../core/color.js';
 import { LINE_SPACING, templateString, textBox } from './text.js';
 const { PI, abs, cos, max, min, sin } = Math;
 /** plotly: traces/bar/constants.ts */

@@ -14,7 +14,7 @@
 import { defined } from '../core/defined.js';
 import { findExtremes } from './autorange.js';
 import { rotateBox } from './axisLabels.js';
-import { contrast, DEFAULT_LINE, opacity, rgbOf, toRgbString } from './color.js';
+import { contrast, DEFAULT_LINE, opacity, rgbOf, toRgbString } from '../core/color.js';
 import { loneLabel } from './hoverLabels.js';
 import { letterOf } from './schema.js';
 import { paperPosition } from './shapes.js';

@@ -1,24 +1,4 @@
-/**
- * Legend layout (pure): which traces get entries, their order, item geometry and symbols, the
- * legend box position, and the margin push that shrinks the plot area (plotly's legend automargin).
- *
- * Provenance (tripwire rule; paths in the `runsascoded/plotly.js` fork's `src/`):
- * - `components/legend/defaults.ts#groupDefaults`: `showlegend` default (≥2 legend traces, an explicit
- *   `showlegend: true` counts twice), default `traceorder` (`reversed` for stacked bars, `grouped`
- *   with any `legendgroup`), orientation-dependent `x`/`y`/`xanchor`/`yanchor` defaults.
- * - `components/legend/get_legend_data.ts`: grouping, `legendrank` sort, reversal.
- * - `components/legend/draw.ts`: `computeTextDimensions` (item height `max(lines·1.3·size, 16) + 3`,
- *   text position), `computeLegendDimensions` (vertical stacking, horizontal rows/wrapping, grouped
- *   columns, `entrywidth`, final `ceil`s, `_maxHeight`), `drawOne` (anchoring, `autoexpand`
- *   constraint, bg rect, scrollbar), `expandMargin`, `setupTraceToggle` rect.
- * - `components/legend/style.ts`: symbol geometry (`M5,0h30` line, marker at `(itemwidth +
- *   textgap) / 2`, `M6,6H-6V-6H6Z` bar square) and width/size bounds.
- * - `components/legend/constants.ts` (`itemGap` 5), `attributes.ts` (`itemwidth` 30,
- *   `tracegroupgap` 10, `bordercolor`, `borderwidth`), `constants/alignment.ts` (`FROM_TL`/`FROM_BR`).
- * - The push feeds `margins.ts` (plotly `autoMargin` / `doAutoMargin`); `scene.ts#layoutPasses` runs
- *   `_doPlot`'s draw/push sequence.
- */
-import { textShadow } from './color.js';
+import { textShadow } from '../core/color.js';
 import { dashStyle } from './dash.js';
 import { patternScene } from './pattern.js';
 import { LINE_SPACING, measureLine, pointTextOffset, splitLines } from './text.js';

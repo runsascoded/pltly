@@ -28,16 +28,18 @@
  *   `overlaying`, a panel of its own (subplot `xy2`): `plot_api/subroutines.ts#lsInner` (a background per
  *   subplot), `axes.ts#drawOne` (an axis's grid and zeroline in each subplot it crosses, `finishedGrids`).
  */
+import { DEFAULT_COLORWAY } from '../core/colorway.js';
+export { DEFAULT_COLORWAY };
 import { barCrossTraceCalc } from './bars.js';
 import { binHistograms } from './histogram.js';
 import { concatExtremes, findExtremes, getAutoRange } from './autorange.js';
-import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from './color.js';
+import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from '../core/color.js';
 import { AXIS_IDS, defaultXRef, defaultYRef, letterOf, usedAxes, validate, xAxisIdOf, yAxisIdOf, UnsupportedFeatureError } from './schema.js';
 import { dashStyle } from './dash.js';
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName } from './legend.js';
 import { autoMargins, baseSize, didMarginChange } from './margins.js';
 import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot } from './axisLabels.js';
-import { defaultMeasureText } from './measure.js';
+import { defaultMeasureText } from '../core/measure.js';
 import { patternScene } from './pattern.js';
 import { pointTextOffset, splitLines, templateString } from './text.js';
 import { barText, hasBarText, uniformBarTexts } from './barText.js';
@@ -54,8 +56,6 @@ const { abs, ceil, floor, log, max, min, round, sqrt, LN10 } = Math;
 // plotly: src/constants/alignment.ts
 const MID_SHIFT = 0.35;
 const CAP_SHIFT = 0.7;
-/** plotly: src/components/color/attributes.ts `defaults` */
-export const DEFAULT_COLORWAY = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf'];
 /** plotly: src/plots/font_attributes.ts / layout_attributes.ts */
 export const DEFAULT_FONT = { family: '"Open Sans", verdana, arial, sans-serif', size: 12, color: DEFAULT_LINE };
 /** plotly: src/plots/layout_attributes.ts `margin` */

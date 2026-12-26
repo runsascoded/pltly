@@ -1,0 +1,35 @@
+/** The plot kit's toggles, as options for a row of buttons with exactly one on, in the shape `tk-toggle`'s `Toggle`
+ *  takes (`{ value, label, icon?, tip?, disabled? }`): an app renders them with its own `Toggle`, so pltly needn't
+ *  depend on tk. Text and tips are hbt's. A toggle keeps its options: one that doesn't apply is disabled, with a tip
+ *  saying why, so the row keeps its width and the buttons don't move under the pointer (`specs/plot-kit.md`). */
+import type { ReactNode } from 'react';
+import type { IconColors } from '../core/series-icons.js';
+import type { LabelMode, LabelOff, LabelOption, LegendMode, PlotMode, ValueMode } from '../core/plot-modes.js';
+export interface ToggleOption<V extends string> {
+    value: V;
+    /** Its name: shown as text, or naming its icon for screen readers. */
+    label: string;
+    icon?: ReactNode;
+    tip?: string;
+    disabled?: boolean;
+}
+export declare const MODE_TEXT: Record<PlotMode, string>;
+export declare const MODE_TIPS: Record<PlotMode, string>;
+/** Stacked / grouped bars or lines: an icon each, for the modes a view allows. */
+export declare function modeToggleOptions(modes: readonly PlotMode[]): ToggleOption<PlotMode>[];
+/** Counts or percents; `pctOf` names what percents are of, for the tip ("each year's total"). */
+export declare function valueToggleOptions({ pctOf, pctLabel }: {
+    pctOf: string;
+    pctLabel?: string;
+}): ToggleOption<ValueMode>[];
+export declare const LABEL_TEXT: Record<LabelMode, string>;
+export declare const LABEL_TIPS: Record<LabelMode, string>;
+/** Why a label option is off. */
+export declare const LABEL_OFF: Record<LabelOff, string>;
+/** Value labels: none, inside, above, from `seriesTraces(…).labelOptions` (or `labelOptions`): all three, those the
+ *  plot can't draw disabled, their tips saying why. */
+export declare function labelToggleOptions(options: readonly LabelOption[]): ToggleOption<LabelMode>[];
+export declare const LEGEND_TEXT: Record<LegendMode, string>;
+export declare const LEGEND_TIPS: Record<LegendMode, string>;
+/** What a legend click does, SOLO or HIGHLIGHT, each icon drawn in the plot's mode. */
+export declare function legendModeToggleOptions(plotMode: PlotMode, colors?: IconColors): ToggleOption<LegendMode>[];

@@ -6,7 +6,7 @@
  *   `#getPatternAttr` (per-bar values); `lib/coerce.ts#coercePattern` (defaults).
  * - `components/legend/style.ts#styleBars` (the legend's swatch: the first bar's pattern, smaller).
  */
-import { contrast } from './color.js';
+import { contrast } from '../core/color.js';
 const { PI, min, sqrt } = Math;
 /** plotly: drawing/index.ts#pattern — one tile's size and marks. */
 function tile(shape, size, solidity) {

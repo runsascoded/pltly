@@ -26,7 +26,7 @@
  *   (`LINE_SPACING` 1.3).
  */
 import { legendGroups, legendSymbol } from './legend.js';
-import { BACKGROUND, DEFAULT_LINE, addOpacity, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color.js';
+import { BACKGROUND, DEFAULT_LINE, addOpacity, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from '../core/color.js';
 import { LINE_SPACING, plainText, splitLines, templateString, textBox } from './text.js';
 import { dashStyle } from './dash.js';
 import { axisById, eventPoint, xAxisOf, yAxisOf } from './hover.js';

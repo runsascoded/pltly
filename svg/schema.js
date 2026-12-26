@@ -1,5 +1,5 @@
 import { MARKER_SYMBOLS } from './symbols.js';
-import { parseColor } from './color.js';
+import { parseColor } from '../core/color.js';
 import { isColorScale } from './colorscale.js';
 import { spanStyle } from './text.js';
 export class UnsupportedFeatureError extends Error {

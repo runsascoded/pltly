@@ -28,7 +28,7 @@ import { GlCanvas } from './GlCanvas.js';
 import { TextAt, TextLines } from './TextLines.js';
 import { zoomCorners, zoomboxPath } from './pan.js';
 import { usePan } from './usePan.js';
-import { BACKGROUND, DEFAULT_LINE, luminance } from './color.js';
+import { BACKGROUND, DEFAULT_LINE, luminance } from '../core/color.js';
 import { recordFigure, SVG_PLOT_CLASS } from './figure.js';
 import { ErrorFrame, PlotErrorBoundary } from './PlotErrorBoundary.js';
 import { errorReporter } from '../core/errors.js';

@@ -1,3 +1,35 @@
+/**
+ * Pure layout pass: plotly-subset `{ data, layout }` + pixel size → `Scene` (plain data: plot area,
+ * positioned ticks/labels, gridlines, axis lines, and mark geometry in SVG pixels, colors resolved).
+ * No DOM, no React; `SvgPlot` renders a `Scene` 1:1.
+ *
+ * Provenance (tripwire rule; plotly paths are in the `runsascoded/plotly.js` fork's `src/`):
+ * - defaults: `plots/layout_attributes.ts` (margins, font), `plots/cartesian/{axis,line_grid,
+ *   tick_mark}_defaults.ts`, `plots/cartesian/layout_defaults.ts` (`noGrids` for bar position axes, `outerTicks`
+ *   for heatmaps' axes, grid color from `bgColor`), `traces/scatter/{defaults,line_defaults,marker_defaults}.ts`,
+ *   `traces/bar/{defaults,style_defaults,layout_defaults}.ts`, `plots/plots.ts` (`colorCnt`).
+ * - calc / autorange: `traces/scatter/calc.ts#calcAxisExpansion` + `#calcMarkerSize` (→ `ppad`),
+ *   `bars.ts` (bar `cross_trace_calc`), `autorange.ts`.
+ * - pixels: `plots/cartesian/set_convert.ts` (`setScale`, `l2p` rounded to 2 dp),
+ *   `plot_api/subroutines.ts#lsInner` (`getLinePosition`, axis line paths),
+ *   `plots/cartesian/axes.ts` (`drawOne`: `clipEnds`, `makeTickPath`, `makeLabelFns`,
+ *   `drawLabels#positionLabels`, `drawGrid`, `shouldShowZeroLine`, `drawTitle`),
+ *   `traces/bar/plot.ts` (`roundWithLine` / `expandToVisible` pixel snapping),
+ *   `traces/scatter/line_points.ts` (gap splitting; simplification is not reproduced),
+ *   `components/drawing/index.ts#dashStyle`.
+ * - axis types + categories: `plots/cartesian/axis_autotype.ts`, `type_defaults.ts`
+ *   (`getFirstNonEmptyTrace`), `set_convert.ts#setCategoryIndex` / `makeCalcdata` over the
+ *   `visible: true` traces (`plots.ts#doCalcdata`), `categoryorder: 'trace'` only.
+ * - margins: `plot_api/plot_api.ts#_doPlot`'s draw → push → `doAutoMargin` → redraw sequence
+ *   (`layoutPasses`); tick labels / automargin / axis-title nudge in `axisLabels.ts`; `layout.title`
+ *   from `plot_api/subroutines.ts#drawMainTitle`.
+ * - `yaxis2`: `plots/plots.ts#linkSubplots` (an overlaying axis has the main one's `domain`),
+ *   `plots/cartesian/index.ts#drawFramework` (paint order), `plots/cartesian/position_defaults.ts`. Without
+ *   `overlaying`, a panel of its own (subplot `xy2`): `plot_api/subroutines.ts#lsInner` (a background per
+ *   subplot), `axes.ts#drawOne` (an axis's grid and zeroline in each subplot it crosses, `finishedGrids`).
+ */
+import { DEFAULT_COLORWAY } from '../core/colorway.js';
+export { DEFAULT_COLORWAY };
 import { type AxisId, type AxisInput, type Layout, type Trace, type XAxisId, type YAxisId } from './schema.js';
 import { type LegendItemSize, type LegendScene, type MeasureText } from './legend.js';
 import { type AxisSide, type Box, type LabelRotation } from './axisLabels.js';
@@ -12,8 +44,6 @@ import { type ColorbarScene } from './colorbar.js';
 import { type ConstraintGroup } from './constraints.js';
 import type { MarkerSymbol } from './symbols.js';
 import type { HoverModel } from './hover.js';
-/** plotly: src/components/color/attributes.ts `defaults` */
-export declare const DEFAULT_COLORWAY: string[];
 /** plotly: src/plots/font_attributes.ts / layout_attributes.ts */
 export declare const DEFAULT_FONT: {
     family: string;

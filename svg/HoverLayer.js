@@ -17,7 +17,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { subplotAt } from './scene.js';
-import { defaultMeasureText } from './measure.js';
+import { defaultMeasureText } from '../core/measure.js';
 import { hoverChanged, hoverPoints, placedEventPoint } from './hover.js';
 import { hoverLabels } from './hoverLabels.js';
 import { SymbolShapes } from './LegendLayer.js';

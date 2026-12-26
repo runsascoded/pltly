@@ -1,0 +1,49 @@
+import { jsx as _jsx } from "react/jsx-runtime";
+import { LabelIcon, SeriesIcon } from './SeriesIcon.js';
+export const MODE_TEXT = { stack: 'Stacked', group: 'Grouped', lines: 'Lines' };
+export const MODE_TIPS = { stack: 'Stacked bars', group: 'Grouped bars', lines: 'Lines' };
+/** Stacked / grouped bars or lines: an icon each, for the modes a view allows. */
+export function modeToggleOptions(modes) {
+    return modes.map(m => ({ value: m, label: MODE_TEXT[m], icon: _jsx(SeriesIcon, { mode: m, show: "all" }), tip: MODE_TIPS[m] }));
+}
+/** Counts or percents; `pctOf` names what percents are of, for the tip ("each year's total"). */
+export function valueToggleOptions({ pctOf, pctLabel = '%' }) {
+    return [
+        { value: 'n', label: '#', tip: 'Counts' },
+        { value: 'pct', label: pctLabel, tip: `Percent of ${pctOf}` },
+    ];
+}
+export const LABEL_TEXT = { off: 'No labels', in: 'Inside', out: 'Above' };
+export const LABEL_TIPS = {
+    off: 'No value labels',
+    in: 'Values inside bars (where they fit)',
+    out: 'Values above bars (stacked: each total)',
+};
+/** Why a label option is off. */
+export const LABEL_OFF = {
+    lines: 'lines have no value labels',
+    total: 'every stack is 100%',
+    narrow: 'the bars are too narrow here',
+};
+/** Value labels: none, inside, above, from `seriesTraces(…).labelOptions` (or `labelOptions`): all three, those the
+ *  plot can't draw disabled, their tips saying why. */
+export function labelToggleOptions(options) {
+    return options.map(({ mode, off }) => ({
+        value: mode,
+        label: LABEL_TEXT[mode],
+        icon: _jsx(LabelIcon, { mode: mode }),
+        tip: off ? `${LABEL_TIPS[mode]}: ${LABEL_OFF[off]}` : LABEL_TIPS[mode],
+        ...off && { disabled: true },
+    }));
+}
+export const LEGEND_TEXT = { solo: 'Solo', highlight: 'Highlight' };
+export const LEGEND_TIPS = {
+    solo: 'Solo: clicking a legend item hides the others',
+    highlight: 'Highlight: clicking a legend item fades the others',
+};
+/** What a legend click does, SOLO or HIGHLIGHT, each icon drawn in the plot's mode. */
+export function legendModeToggleOptions(plotMode, colors) {
+    return ['solo', 'highlight'].map(m => ({
+        value: m, label: LEGEND_TEXT[m], icon: _jsx(SeriesIcon, { mode: plotMode, show: m, colors: colors }), tip: LEGEND_TIPS[m],
+    }));
+}

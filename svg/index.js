@@ -16,7 +16,7 @@ export { dragAxes, dragMode, ms2DateTime, panRange, relayoutUpdate, zoomBox, zoo
 export * from './legend.js';
 export * from './margins.js';
 export * from './axisLabels.js';
-export * from './measure.js';
+export * from '../core/measure.js';
 export * from './fontMeasure.js';
 export { LINE_SPACING, convertEntities, lineRuns, measureLine, plainText, splitLines, templateString } from './text.js';
 export * from './dash.js';

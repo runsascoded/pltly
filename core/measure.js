@@ -10,7 +10,7 @@ export const canvasMeasureText = (text, font) => {
     if (!m) {
         ctx ?? (ctx = document.createElement('canvas').getContext('2d'));
         if (!ctx)
-            throw new Error('pltly/svg: no canvas 2D context for text measurement');
+            throw new Error('pltly: no canvas 2D context for text measurement');
         ctx.font = css;
         // SVG `<text>` kerns (e.g. Arial "Pe", "Am"); canvas' default `textRendering` ('auto') doesn't at
         // small sizes, which made widths up to ~0.9px wider than plotly's `getBoundingClientRect`
@@ -26,5 +26,5 @@ export const canvasMeasureText = (text, font) => {
 export function defaultMeasureText() {
     if (typeof document !== 'undefined')
         return canvasMeasureText;
-    return () => { throw new Error('pltly/svg: text layout needs `measureText` outside a browser'); };
+    return () => { throw new Error('pltly: text layout needs `measureText` outside a browser'); };
 }
