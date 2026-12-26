@@ -21,7 +21,7 @@
  * - trace opacity: the `g.trace` style
  * - shapes: painted `path` `d`, clip rect, styles, and layer
  * - heatmaps: the `<image>`'s box and opacity, and its pixels: plotly's PNG decoded, ours painted from the scene's
- *   cells; compared exactly, as runs along each row
+ *   cells; compared exactly, as runs along each row (but see TEXT_SLOP)
  * - colorbars: `rect.cbbg` / `cbfill` / `cboutline` boxes (through their groups' translates) and styles, the fill's
  *   gradient stops, tick paths, label anchors and lines, the title
  * - annotations: text box, text x/y + lines, styles, and the visible part of the line to the point
@@ -44,8 +44,9 @@
  *   `automargin` or a legend beside the plot: rounded margins move the plot area). In CI's Playwright
  *   image these come out up to 1.02px apart. In a horizontal legend, positions along a row (and the
  *   row's width) get three times that: each item's ⅓px adds to those before it (3px after seven). A
- *   legend anchored at its center or right moves by half or all of its width's, and its items with it.
- *   On macOS the tolerances above suffice.
+ *   legend anchored at its center or right moves by half or all of its width's, and its items with it. A heatmap's
+ *   image is then up to as many px bigger or smaller, so its pixels can't line up: its size is compared within the
+ *   slop, and its pixels by what they show (`heatmapContent`). On macOS the tolerances above suffice.
  *
  * Accepted divergences go in `EXPECTED_DIFFS` (per case, a path pattern + reason); each is asserted
  * to still occur, so a fix surfaces as a failure prompting removal.
@@ -92,6 +93,30 @@ function slopOf({ data, layout }: SvgConfig, hasLegend: boolean): Slop {
 }
 
 interface Diff { path: string, ours: unknown, plotly: unknown }
+
+type HeatmapC = Comparable['heatmaps'][number]
+
+/** What a heatmap's pixels show, wherever they fall: each row's colors in order (runs without their lengths), and
+ *  the distinct rows top to bottom (repeats dropped). */
+function heatmapContent(rows: readonly string[]): string[] {
+  const colors = rows.map(row => row.split(' ').map(run => run.split('*')[0]).join(' '))
+  return colors.filter((row, i) => row !== colors[i - 1])
+}
+
+/** With `slop` (text moved the plot area), a heatmap whose image is up to `slop` px bigger or smaller than plotly's
+ *  is compared by `heatmapContent` (its size then counts as plotly's); further off, as is. */
+function heatmapsWithinSlop(ours: HeatmapC[], plotly: HeatmapC[], slop: number): [HeatmapC[], HeatmapC[]] {
+  if (!slop || ours.length !== plotly.length) return [ours, plotly]
+  const pairs = ours.map((o, i) => {
+    const p = plotly[i]
+    const near = o.pxSize.every((n, k) => Math.abs(n - p.pxSize[k]) <= slop)
+    const differs = o.pxSize.some((n, k) => n !== p.pxSize[k])
+    return near && differs
+      ? [{ ...o, pxSize: p.pxSize, rows: heatmapContent(o.rows) }, { ...p, rows: heatmapContent(p.rows) }]
+      : [o, p]
+  })
+  return [pairs.map(([o]) => o), pairs.map(([, p]) => p)]
+}
 
 interface Dev { max: number, legend: number, text: number }
 
@@ -225,7 +250,9 @@ for (const cfg of CONFIGS) {
     const { ours, plotly } = await page.evaluate(name => window.svgCompare(name), cfg.name) as { ours: Comparable, plotly: Comparable }
     const diffs: Diff[] = []
     const dev: Dev = { max: 0, legend: 0, text: 0 }
-    diffStructures(ours, plotly, '', diffs, dev, slopOf(cfg, !!ours.legend))
+    const slops = slopOf(cfg, !!ours.legend)
+    const [ourHeatmaps, plotlyHeatmaps] = heatmapsWithinSlop(ours.heatmaps, plotly.heatmaps, slops.all)
+    diffStructures({ ...ours, heatmaps: ourHeatmaps }, { ...plotly, heatmaps: plotlyHeatmaps }, '', diffs, dev, slops)
     const isStock = plotlyVersion.startsWith('2.')
     const expectedDiff = EXPECTED_DIFFS[cfg.name] ?? (isStock ? EXPECTED_DIFFS_STOCK[cfg.name] : undefined)
     const accepted = expectedDiff ? diffs.filter(d => expectedDiff.paths.test(d.path)) : []
