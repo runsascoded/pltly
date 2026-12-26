@@ -66,36 +66,71 @@ const SWATCH_GAP = 6;
 const COL_GAP = 12;
 /** The smallest radius, as a fraction of the box's smaller side, to make room for outside labels. */
 const MIN_R = 0.25;
-const mod = (a, n) => ((a % n) + n) % n;
-/** Whether a `bw` × `bh` box centered at (`x`, `y`) sits inside wedge `w` (radii `r0`..`r`), `INSIDE_PAD` clear of
- *  its edges: its corners and edges' midpoints do, and it keeps out of the hole. */
-function fitsInside(w, r0, r, x, y, bw, bh) {
-    const [x0, x1, y0, y1] = [x - bw / 2, x + bw / 2, y - bh / 2, y + bh / 2];
-    if (r0 > 0 && hypot(min(max(0, x0), x1), min(max(0, y0), y1)) < r0 + INSIDE_PAD)
-        return false;
-    const full = w.a1 - w.a0 >= FULL;
-    return [[x0, y0], [x, y0], [x1, y0], [x1, y], [x1, y1], [x, y1], [x0, y1], [x0, y]].every(([px, py]) => {
-        const d = hypot(px, py);
-        if (d > r - INSIDE_PAD)
-            return false;
-        if (full)
-            return true;
-        const off = mod(atan2(px, -py) - w.a0, TAU);
-        const m = INSIDE_PAD / max(d, 1e-9);
-        return off >= m && off <= w.a1 - w.a0 - m;
-    });
+/** Distance from (`px`, `py`) to the box `x0`..`x1` × `y0`..`y1` (0 inside it). */
+const pointBoxDist = (px, py, x0, x1, y0, y1) => hypot(max(x0 - px, 0, px - x1), max(y0 - py, 0, py - y1));
+/** Whether the segment from the origin to (`bx`, `by`) crosses the box `x0`..`x1` × `y0`..`y1` (Liang–Barsky). */
+function segHitsBox(bx, by, x0, x1, y0, y1) {
+    let [t0, t1] = [0, 1];
+    for (const [p, q] of [[-bx, -x0], [bx, x1], [-by, -y0], [by, y1]]) {
+        if (p === 0) {
+            if (q < 0)
+                return false;
+            continue;
+        }
+        const t = q / p;
+        if (p < 0)
+            t0 = max(t0, t);
+        else
+            t1 = min(t1, t);
+    }
+    return t0 <= t1;
 }
-/** Where in wedge `w` its text fits, trying radii out from the ring's middle; none if it fits nowhere. */
+/** Distance from the segment from the origin to (`bx`, `by`) to the box `x0`..`x1` × `y0`..`y1` (0 where they meet). */
+function segBoxDist(bx, by, x0, x1, y0, y1) {
+    if (segHitsBox(bx, by, x0, x1, y0, y1))
+        return 0;
+    const toSeg = (px, py) => {
+        const t = min(max((px * bx + py * by) / (bx * bx + by * by), 0), 1);
+        return hypot(px - t * bx, py - t * by);
+    };
+    return min(pointBoxDist(0, 0, x0, x1, y0, y1), pointBoxDist(bx, by, x0, x1, y0, y1), toSeg(x0, y0), toSeg(x1, y0), toSeg(x0, y1), toSeg(x1, y1));
+}
+/** How far a box `hw` × `hh` either side of (`x`, `y`), on wedge `w`'s bisector, keeps clear of the wedge's rim, its
+ *  hole and its sides (0 where it touches one, negative past the rim). */
+function clearance(w, r0, r, x, y, hw, hh) {
+    const [x0, x1, y0, y1] = [x - hw, x + hw, y - hh, y + hh];
+    let c = r - max(hypot(x0, y0), hypot(x1, y0), hypot(x0, y1), hypot(x1, y1));
+    if (r0 > 0)
+        c = min(c, pointBoxDist(0, 0, x0, x1, y0, y1) - r0);
+    for (const a of [w.a0, w.a1])
+        c = min(c, segBoxDist(...polar(r, a), x0, x1, y0, y1));
+    return c;
+}
+const SAMPLES = 64;
+/** Where in wedge `w` its text sits: the point on the wedge's bisector where the text's box is farthest from all its
+ *  edges (its visual center, for that box), if that's `INSIDE_PAD` clear; none if the text fits nowhere. */
 function insideSpot(w, r0, r, t) {
     if (w.a1 - w.a0 >= FULL)
         return r0 > 0 ? polar((r0 + r) / 2, w.a0 + PI) : [0, 0];
     const mid = (w.a0 + w.a1) / 2;
-    for (const k of [0.6, 0.7, 0.5, 0.8, 0.4]) {
-        const [x, y] = polar(r0 + k * (r - r0), mid);
-        if (fitsInside(w, r0, r, x, y, t.width, t.height))
-            return [x, y];
+    const at = (d) => clearance(w, r0, r, ...polar(d, mid), t.width / 2, t.height / 2);
+    // Sampled, then refined around the best sample, where clearance rises (away from the hole and sides) then falls
+    // (toward the rim)
+    const step = (r - r0) / SAMPLES;
+    let best = r0;
+    for (let i = 1; i <= SAMPLES; i++)
+        if (at(r0 + i * step) > at(best))
+            best = r0 + i * step;
+    let [lo, hi] = [max(r0, best - step), min(r, best + step)];
+    for (let i = 0; i < 60; i++) {
+        const [m1, m2] = [lo + (hi - lo) / 3, hi - (hi - lo) / 3];
+        if (at(m1) < at(m2))
+            lo = m1;
+        else
+            hi = m2;
     }
-    return null;
+    const d = (lo + hi) / 2;
+    return at(d) >= INSIDE_PAD ? polar(d, mid) : null;
 }
 /** Centers for blocks of heights `hs` wanting centers `ys` (ascending), kept in order, `LABEL_GAP` apart, within
  *  `top`..`bottom`, moving as little as they can; `null` if they don't fit. */
