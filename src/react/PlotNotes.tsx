@@ -1,6 +1,8 @@
 /**
  * `<PlotNotes>`: the open plot notes' text, below the plot (`useNotes` says which are open). Inline styles, and class
- * names (`pltly-notes`, `pltly-note`, `pltly-note-<severity>`, `pltly-note-pinned`, …) to restyle them by.
+ * names (`pltly-notes`, `pltly-note`, `pltly-note-<severity>`, `pltly-note-pinned`, …) to restyle them by. No native
+ * `title` tooltips (slow, unstyled): a note's header says it's pinned by `aria-pressed` and its ✕, and apps add their
+ * own tooltips if they want them.
  */
 import type { CSSProperties, ReactNode } from 'react'
 import {
@@ -77,7 +79,6 @@ export function PlotNotes<N extends RangeNote | PointNote>({ state, number, summ
               type="button"
               className="pltly-note-header"
               aria-pressed={pinned}
-              title={pinned ? 'Unpin' : 'Pin open'}
               onClick={() => togglePin(n.id)}
               style={{ ...RESET, display: 'flex', alignItems: 'baseline', gap: '0.5em', width: '100%', textAlign: 'left', fontWeight: 600 }}
             >
