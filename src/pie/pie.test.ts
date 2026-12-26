@@ -63,6 +63,29 @@ describe('pieLayout', () => {
     expect([L.labels[1].x, L.labels[1].y].map(r9)).toEqual([r9(L.r + 25), 0])
   })
 
+  test('inside text sits where its box is farthest from the wedge\'s edges: as far from the rim as from the nearest side', () => {
+    const { hypot, sqrt } = Math
+    const half = pieLayout(slices(50, 50), { ...base, labels: 'inside', rotation: 0 })
+    expect(half.r).toBe(92)
+    // '50%' (18 × 12) on the 3 o'clock bisector, d out: its near side is d - 9 from the 12-6 o'clock line, its far
+    // corners 92 - hypot(d + 9, 6) inside the rim; those match at d = 12064 / 220 - 9 (and B's mirrors it)
+    const d = 12064 / 220 - 9
+    expect(half.labels.map(l => [l.x, l.y].map(v => r9(v)))).toEqual([[r9(d), 0], [r9(-d), 0]])
+    const L = pieLayout(slices(75, 25), { ...base, labels: 'inside', rotation: 0 })
+    const [a, b] = L.labels.map(l => [l.x, l.y])
+    // A spans 12 o'clock to 9, so its text is on the 4:30 bisector, (s, s); its nearest side is the corner where the
+    // sides meet, the center
+    const s = a[0]
+    expect(a[1]).toBeCloseTo(s, 9)
+    expect(hypot(s - 9, s - 6)).toBeCloseTo(92 - hypot(s + 9, s + 6), 6)
+    // B's, on the 10:30 bisector at (-t, -t), is nearer the 12 o'clock side (t - 9) than the 9 o'clock one (t - 6)
+    const t = -b[0]
+    expect(b[1]).toBeCloseTo(-t, 9)
+    expect(t - 9).toBeCloseTo(92 - hypot(t + 9, t + 6), 6)
+    // the big wedge's text is nearer the middle than the small one's: half the radius, not 0.6 of it
+    expect([s * sqrt(2) / 92, t * sqrt(2) / 92].map(v => Math.round(v * 100) / 100)).toEqual([0.5, 0.58])
+  })
+
   test('the radius leaves room for the outside labels; the pie and its labels are centered in the box', () => {
     const L = pieLayout(slices(97, 3), base)
     // 200px tall: 100 - 8 padding - (10 out + 12 line height) for labels above and below

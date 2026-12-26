@@ -11,18 +11,18 @@
 <path class="pltly-pie-wedge" data-label="Interest" d="M97.58,1.85A97.6,97.6 0 0 1 97.57,2.45L53.66,1.35A53.68,53.68 0 0 0 53.67,1.02Z" fill="#9467bd" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Interest: 90 (0.1%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
 </path>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-19.48" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="-19.48" y="77.63">57%</tspan>
+<text x="-18.22" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="-18.22" y="72.61">57%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-6.29" text-anchor="middle" dominant-baseline="central" fill="#444">
-<tspan x="-6.29" y="-79.78">33%</tspan>
+<text x="-5.87" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="-5.87" y="-74.53">33%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="71.22" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="71.22" y="-25.47">8.9%</tspan>
+<text x="71.2" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="71.2" y="-25.46">8.9%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">

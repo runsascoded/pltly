@@ -21,25 +21,23 @@
 <path class="pltly-pie-wedge" data-label="Streaming" d="M0,0L112.28,34.96A117.6,117.6 0 0 1 110.21,41.03Z" fill="#17becf" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Streaming: 28 (0.9%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
 </path>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-13.95" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="-13.95" y="69.17">45%</tspan>
+<text x="-11.77" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="-11.77" y="58.36">45%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-56.35" text-anchor="middle" dominant-baseline="central" fill="#444">
-<tspan x="-56.35" y="-42.47">19%</tspan>
+<text x="-59.75" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="-59.75" y="-45.04">19%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="4.89" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="4.89" y="-70.39">12%</tspan>
+<text x="6.17" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="6.17" y="-88.8">12%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<polyline points="72.47,-92.62 78.63,-100.49 139.6,-100.49" fill="none" stroke="var(--pltly-text, #444)" stroke-opacity="0.5">
-</polyline>
-<text x="142.6" text-anchor="start" dominant-baseline="central" fill="var(--pltly-text, #444)">
-<tspan x="142.6" y="-100.49">6.5%</tspan>
+<text x="60.94" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="60.94" y="-77.88">6.5%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">

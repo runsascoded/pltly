@@ -15,18 +15,18 @@
 <path class="pltly-pie-wedge" data-label="Interest" d="M0,0L-0.54,-87A87,87 0 0 1 0,-87Z" fill="#9467bd" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Interest: 90 (0.1%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
 </path>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="50.93" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="50.93" y="11.43">57%</tspan>
+<text x="42.22" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="42.22" y="9.47">57%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-51.92" text-anchor="middle" dominant-baseline="central" fill="#444">
-<tspan x="-51.92" y="5.41">33%</tspan>
+<text x="-47.1" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="-47.1" y="4.91">33%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-25.07" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="-25.07" y="-64.93">8.9%</tspan>
+<text x="-25.5" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="-25.5" y="-66.03">8.9%</tspan>
 </text>
 </g>
 </g>
@@ -98,13 +98,13 @@
 <path class="pltly-pie-wedge" data-label="Fees" d="M0,0L-3.83,-73.87A73.97,73.97 0 0 1 0,-73.97Z" fill="#8c564b" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Fees: 700 (0.8%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
 </path>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="34.26" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="34.26" y="28.22">72%</tspan>
+<text x="28.46" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="28.46" y="23.44">72%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-42.77" text-anchor="middle" dominant-baseline="central" fill="#444">
-<tspan x="-42.77" y="-11.86">15%</tspan>
+<text x="-49.15" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="-49.15" y="-13.63">15%</tspan>
 </text>
 </g>
 </g>

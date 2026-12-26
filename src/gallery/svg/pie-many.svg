@@ -33,28 +33,28 @@
 <path class="pltly-pie-wedge" data-label="Rahway" d="M0,0L114.24,27.9A117.6,117.6 0 0 1 113.96,29.04Z" fill="#8c564b" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Rahway: 2 (0.2%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
 </path>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="22.19" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="22.19" y="66.98">32%</tspan>
+<text x="20.61" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="20.61" y="62.21">32%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-68.56" text-anchor="middle" dominant-baseline="central" fill="#444">
-<tspan x="-68.56" y="16.68">21%</tspan>
+<text x="-71.4" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="-71.4" y="17.37">21%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-45.88" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="-45.88" y="-53.6">14%</tspan>
+<text x="-53.33" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="-53.33" y="-62.3">14%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="3.03" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="3.03" y="-70.49">9.6%</tspan>
+<text x="4.15" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="4.15" y="-96.44">9.6%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="50.67" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="50.67" y="-79.27">7.2%</tspan>
+<text x="52.51" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="52.51" y="-82.16">7.2%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">

@@ -7,13 +7,13 @@
 <path class="pltly-pie-wedge" data-label="Exits" d="M0,0L-53.26,17.3A56,56 0 0 1 0,-56Z" fill="#f97316" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Exits: 1.2k (30%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
 </path>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="27.18" text-anchor="middle" dominant-baseline="central" fill="#444">
-<tspan x="27.18" y="19.75">2.8k</tspan>
+<text x="22.62" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="22.62" y="16.43">2.8k</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-27.18" text-anchor="middle" dominant-baseline="central" fill="#444">
-<tspan x="-27.18" y="-19.75">1.2k</tspan>
+<text x="-24.1" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="-24.1" y="-17.51">1.2k</tspan>
 </text>
 </g>
 </g>
@@ -28,13 +28,13 @@
 <path class="pltly-pie-wedge" data-label="Exits" d="M0,0L15.74,43.23A46.01,46.01 0 1 1 0,-46.01Z" fill="#f97316" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Exits: 1.5k (56%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
 </path>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="27.19" text-anchor="middle" dominant-baseline="central" fill="#444">
-<tspan x="27.19" y="-4.79">1.2k</tspan>
+<text x="23" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="23" y="-4.05">1.2k</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-27.19" text-anchor="middle" dominant-baseline="central" fill="#444">
-<tspan x="-27.19" y="4.79">1.5k</tspan>
+<text x="-22.1" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="-22.1" y="3.9">1.5k</tspan>
 </text>
 </g>
 </g>
@@ -49,8 +49,8 @@
 <path class="pltly-pie-wedge" data-label="Exits" d="M0,0L32.85,-5.59A33.32,33.32 0 1 1 0,-33.32Z" fill="#f97316" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Exits: 1.1k (78%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
 </path>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-10.75" text-anchor="middle" dominant-baseline="central" fill="#444">
-<tspan x="-10.75" y="12.73">1.1k</tspan>
+<text x="-10.51" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="-10.51" y="12.44">1.1k</tspan>
 </text>
 </g>
 </g>

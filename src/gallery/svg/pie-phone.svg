@@ -21,18 +21,18 @@
 <path class="pltly-pie-wedge" data-label="Streaming" d="M0,0L90.74,41.07A99.6,99.6 0 0 1 88.36,45.96Z" fill="#17becf" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="1" aria-label="Streaming: 28 (0.9%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="0" aria-pressed="false">
 </path>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-18.92" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="-18.92" y="56.68">45%</tspan>
+<text x="-15.97" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="-15.97" y="47.83">45%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="-42.94" text-anchor="middle" dominant-baseline="central" fill="#444">
-<tspan x="-42.94" y="-41.56">19%</tspan>
+<text x="-45.4" text-anchor="middle" dominant-baseline="central" fill="#444">
+<tspan x="-45.4" y="-43.95">19%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
-<text x="11.44" text-anchor="middle" dominant-baseline="central" fill="#fff">
-<tspan x="11.44" y="-58.66">12%</tspan>
+<text x="14.36" text-anchor="middle" dominant-baseline="central" fill="#fff">
+<tspan x="14.36" y="-73.66">12%</tspan>
 </text>
 </g>
 <g class="pltly-pie-label" opacity="1" pointer-events="none" style="transition:opacity 0.15s, transform 0.15s">
