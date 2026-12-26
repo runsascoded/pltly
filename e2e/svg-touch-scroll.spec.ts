@@ -41,6 +41,8 @@ async function fingers(page: Page) {
     up: () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }),
   }
 }
+/** Two animation frames: Chrome hands touchmoves to the page once a frame, so moves sent within one are coalesced. */
+const frames = (page: Page) => page.evaluate(() => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
 /** From `a` to `b` in `n` moves (whole px). */
 const path = (a: TouchPoint[], b: TouchPoint[], n = 8) => Array.from({ length: n }, (_, i) =>
   a.map((p, j) => ({ x: Math.round(p.x + (b[j].x - p.x) * (i + 1) / n), y: Math.round(p.y + (b[j].y - p.y) * (i + 1) / n) })))
@@ -89,7 +91,8 @@ test.describe("`touch: 'scrub'` (awair)", () => {
     const f = await fingers(page)
     // x from 2 + 6 × 0.2 = 3.2 to 6.8: the hovered x goes 4, 5, 6, 7 (on its moves: 3.65, 4.1, 4.55, 5, …)
     await f.down([at(0.2)])
-    for (const pts of path([at(0.2)], [at(0.8)])) await f.move(pts)
+    // (each move in a frame of its own, so none is coalesced away)
+    for (const pts of path([at(0.2)], [at(0.8)])) { await f.move(pts); await frames(page) }
     await f.up()
     await page.waitForTimeout(400)
     expect(await seen(page)).toEqual({ ...NOTHING, hovers: [4, 5, 6, 7], hoverTitle: '7' })

@@ -836,6 +836,27 @@ test.describe('`highlight` (a custom legend)', () => {
   })
 })
 
+test("an unpinning click in the same task as the pointer's move onto its item: the item it left never turns active (SVG)", async ({ page }) => {
+  // React renders a click (discrete) before an earlier mouseover's update (continuous) when it hasn't got to that yet,
+  // as on a busy main thread: the click must hover its own item, or the unpin sees the item left behind (still hovered
+  // for the mouseout debounce) as the active one, for a render
+  const id = 'default-fade'
+  await open(page, id, 'svg')
+  const hit = (name: string) => `[data-plot="${id}"] .pltly-legend-item[data-name="${name}"] .pltly-legend-hit`
+  await page.locator(hit('B')).click()
+  await settle(page, id, 'svg', 'click B', CLICK_MIN_MS)
+  await page.locator(hit('A')).hover()
+  await settle(page, id, 'svg', 'hover A', MIN_MS)
+  await page.evaluate(([a, b]) => {
+    const [from, to] = [document.querySelector(a)!, document.querySelector(b)!]
+    from.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: to }))
+    to.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: from }))
+    for (const type of ['mousedown', 'mouseup', 'click']) to.dispatchEvent(new MouseEvent(type, { bubbles: true }))
+  }, [hit('A'), hit('B')] as const)
+  const { log } = await settle(page, id, 'svg', 'click B', CLICK_MIN_MS)
+  expect(log).toEqual([null, 'B', null])
+})
+
 test.describe('custom legend items (`legendItem`, SVG only)', () => {
   /** Hover, pin, preview and unpin through the legend's items; each step's snapshot, and each chip's `data-state`. */
   async function run(page: Page, id: string) {

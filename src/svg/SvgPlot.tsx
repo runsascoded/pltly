@@ -345,7 +345,12 @@ function SvgPlotView({
     handlers: {
       onMouseOver: hoverEnabled ? (i: number) => { const n = nameOf(i); if (n) over(n) } : undefined,
       onMouseOut: hoverEnabled ? () => out() : undefined,
-      onClick: clickEnabled ? (i: number) => { onLegendClick({ data: all as LegendClickEvent['data'], curveNumber: i }) } : undefined,
+      // (an item clicked is hovered: in the click's render, not after it, when React has yet to render its mouseover)
+      onClick: clickEnabled ? (i: number) => {
+        const n = nameOf(i)
+        if (hoverEnabled && n) over(n)
+        onLegendClick({ data: all as LegendClickEvent['data'], curveNumber: i })
+      } : undefined,
       onDoubleClick: doubleClickEnabled ? () => { onResetSolo?.(); if (clickEnabled) onLegendDoubleClick() } : undefined,
     },
     fontWeight: (i: number) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
