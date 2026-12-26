@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 
 // A plot that can't draw (demo/src/interact-fixtures.ts `on-error*`): a box the plot's size says so, while the rest of
 // the page stays up. `on-error`: props the SVG backend can't draw, then can, in turn; each failure goes to `onError`
@@ -13,6 +13,12 @@ const DOUBLE_CLICK = 'UnsupportedFeatureError: <SvgBackend> onDoubleClick'
 
 const errorLog = (page: Page, backend: 'plotly' | 'svg') =>
   page.evaluate(key => window.errorLogs[key] ?? [], `${ID}:${backend}`)
+
+/** The plot's size: the demo's default width, and `baseLayout`'s height. */
+const PLOT_SIZE = [600, 220]
+/** An element's size, or null while it isn't there (polled: the app re-renders on each `onError`, and in CI both the
+ *  error box and the `<svg>` have measured as not there just after they showed). */
+const size = async (l: Locator) => { const b = await l.boundingBox(); return b && [b.width, b.height] }
 
 for (const backend of ['plotly', 'svg'] as const) {
   test(`\`onError\` gets each failure once; a box the plot's size stands in for it (${backend})`, async ({ page }) => {
@@ -39,14 +45,11 @@ for (const backend of ['plotly', 'svg'] as const) {
       await expect(frame).toHaveCount(1)
       expect(await shown()).toEqual({ legend: [], error: { message: ERROR_Y, by: 'pltly-svg-plot' }, log: [ERROR_Y] })
       expect(await frame.innerText()).toBe(`This chart couldn't be drawn\n${ERROR_Y}`)
-      // the box is the plot's size
-      const box = await frame.boundingBox()
+      await expect.poll(() => size(frame)).toEqual(PLOT_SIZE)
       await next.click()
       await expect(legend).toHaveCount(1)
       expect(await shown()).toEqual({ legend: ['A'], error: null, log: [ERROR_Y] })
-      // (polled: once in CI the `<svg>` measured as not there, just after the legend showed)
-      const svg = plot.locator('svg.pltly-svg')
-      await expect.poll(async () => { const b = await svg.boundingBox(); return [b?.width, b?.height] }).toEqual([box?.width, box?.height])
+      await expect.poll(() => size(plot.locator('svg.pltly-svg'))).toEqual(PLOT_SIZE)
       // an unsupported prop: `<SvgBackend>`'s own failure
       await next.click()
       await expect(frame).toHaveCount(1)
