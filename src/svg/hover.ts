@@ -30,7 +30,7 @@
  */
 import { clipC2l, dataHoverLabelText, dateToMs, hoverLabelText, msToDate, type AxisType, type TickState } from './ticks'
 import type { AxisSide } from './axisLabels'
-import type { Datum, Trace, YAxisId } from './schema'
+import type { AxisId, Datum, Trace, XAxisId, YAxisId } from './schema'
 import type { LegendTraceInput } from './legend'
 import { heatmapCell, type HeatmapCalc } from './heatmap'
 
@@ -51,6 +51,8 @@ export interface SpikeSettings {
 export interface HoverAxis {
   letter: 'x' | 'y'
   side: AxisSide
+  /** The axis it's drawn along (plotly `anchor`). */
+  anchor: AxisId
   type: AxisType
   offset: number
   length: number
@@ -83,6 +85,7 @@ export interface TraceHoverLabel {
 
 interface HoverTraceBase {
   index: number
+  xaxis: XAxisId
   yaxis: YAxisId
   /** plotly `trace.name` (unnamed traces: `trace <i>`). */
   name: string
@@ -181,11 +184,13 @@ export interface HoverModel {
   hoverdistance: number
   spikedistance: number
   xaxis: HoverAxis
+  /** `null` when nothing is on it. */
+  xaxis2: HoverAxis | null
   yaxis: HoverAxis
   /** `yaxis`'s `offset` and `length` when it's `overlaying`, else its own panel's. */
   yaxis2: HoverAxis | null
-  /** The y axes in use, by panel (plotly subplot), the first of each its main one. */
-  subplots: YAxisId[][]
+  /** The axes in use, by panel (plotly subplot): its x axis, and its y axes, the first its main one. */
+  subplots: { xaxis: XAxisId, yaxes: YAxisId[] }[]
   /** plotly `hoversubplots`: which panels a hover searches besides the one under the pointer. */
   hoversubplots: 'single' | 'overlaying' | 'axis'
   /** Visible, non-`skip` traces, in search order. */
@@ -204,11 +209,19 @@ export interface HoverModel {
   legendBordercolor: string
 }
 
+/** An axis by id. */
+export const axisById = (model: HoverModel, id: AxisId): HoverAxis =>
+  id === 'x2' ? model.xaxis2! : id === 'y2' ? model.yaxis2! : id === 'x' ? model.xaxis : model.yaxis
 /** A y axis by id. */
-export const yAxisById = (model: HoverModel, id: YAxisId): HoverAxis => id === 'y2' ? model.yaxis2! : model.yaxis
+export const yAxisById = (model: HoverModel, id: YAxisId): HoverAxis => axisById(model, id)
 
+/** The x axis a trace is on. */
+export const xAxisOf = (model: HoverModel, t: HoverTrace): HoverAxis => axisById(model, t.xaxis)
 /** The y axis a trace is on. */
-export const yAxisOf = (model: HoverModel, t: HoverTrace): HoverAxis => yAxisById(model, t.yaxis)
+export const yAxisOf = (model: HoverModel, t: HoverTrace): HoverAxis => axisById(model, t.yaxis)
+
+/** A trace's subplot (plotly's id: `xy`, `x2y`, …). */
+const subplotOf = (t: HoverTrace) => `${t.xaxis}${t.yaxis}`
 
 /** A hovered point (plotly's `hoverData` item after `cleanPoint`). */
 export interface HoverPoint {
@@ -266,6 +279,7 @@ export interface SpikePoint {
   y: number
   spikeDistance: number
   curveNumber: number
+  xaxis: XAxisId
   yaxis: YAxisId
   pointNumber: number | null
   color: string | string[]
@@ -711,7 +725,7 @@ function clamp(v: number, lo: number, hi: number): number {
 /** plotly: fx/hover.ts#cleanPoint (our trace types: no error bars). */
 function cleanPoint(p: RawPoint, model: HoverModel): HoverPoint {
   const t = p.trace
-  const [xa, ya] = [model.xaxis, yAxisOf(model, t)]
+  const [xa, ya] = [xAxisOf(model, t), yAxisOf(model, t)]
   const hl = t.hoverlabel
   const orientation = t.kind === 'bar' ? t.orientation : undefined
   const posref = model.hovermode === 'closest' && orientation === 'h'
@@ -774,11 +788,11 @@ function orderRangePoints(points: HoverPoint[]): HoverPoint[] {
 }
 
 /** plotly: fx/hover.ts#sortHoverData — by distance (`Array#sort` is stable, as plotly relies on), the hovered
- *  panel's points first when `first` (its y axis, under `hoversubplots: 'axis'`) is given. */
-function sortHoverData(points: HoverPoint[], first: YAxisId | null): HoverPoint[] {
+ *  panel's points first when `first` (its main subplot, under `hoversubplots: 'axis'`) is given. */
+function sortHoverData(points: HoverPoint[], first: string | null): HoverPoint[] {
   const byDistance = (ps: HoverPoint[]) => ps.sort((a, b) => a.distance - b.distance)
-  const inSubplot = points.filter(p => p.trace.yaxis === first)
-  return orderRangePoints([...byDistance(inSubplot), ...byDistance(points.filter(p => p.trace.yaxis !== first))])
+  const inSubplot = points.filter(p => subplotOf(p.trace) === first)
+  return orderRangePoints([...byDistance(inSubplot), ...byDistance(points.filter(p => subplotOf(p.trace) !== first))])
 }
 
 type SpikeSource = Pick<HoverPoint, 'x0' | 'x1' | 'y0' | 'y1' | 'xSpike' | 'ySpike' | 'spikeDistance' | 'trace' | 'index' | 'color'>
@@ -791,6 +805,7 @@ function fillSpikePoint(p: SpikeSource | null, axes: 'x' | 'y'): SpikePoint | nu
     y: p.ySpike !== undefined ? p.ySpike : (p.y0 + p.y1) / 2,
     spikeDistance: p.spikeDistance,
     curveNumber: p.trace.index,
+    xaxis: p.trace.xaxis,
     yaxis: p.trace.yaxis,
     color: p.color,
     pointNumber: p.index,
@@ -799,11 +814,11 @@ function fillSpikePoint(p: SpikeSource | null, axes: 'x' | 'y'): SpikePoint | nu
 
 /** plotly: fx/hover.ts#selectClosestPoint — under `hoversubplots: 'axis'` (`first`), only the hovered panel's points
  *  get spikes. */
-function selectClosestPoint(points: HoverPoint[], spikedistance: number, spikeOnWinning: boolean, first: YAxisId | null): HoverPoint | null {
+function selectClosestPoint(points: HoverPoint[], spikedistance: number, spikeOnWinning: boolean, first: string | null): HoverPoint | null {
   let result: HoverPoint | null = null
   let minDistance = Infinity
   points.forEach((p, i) => {
-    if (first && p.trace.yaxis !== first) return
+    if (first && subplotOf(p.trace) !== first) return
     const d = spikeOnWinning && i === 0 ? -Infinity : p.spikeDistance
     if (d <= minDistance && d <= spikedistance) {
       result = p
@@ -820,27 +835,26 @@ function selectClosestPoint(points: HoverPoint[], spikedistance: number, spikeOn
 export function hoverPoints(model: HoverModel, pointer: { x: number, y: number }): HoverResult | null {
   const hovermode = model.hovermode
   if (!hovermode) return null
-  const xa = model.xaxis
+  // the panel under the pointer (plotly: the subplot whose drag cover has it); `xpx` / `ypx` are from its left / top,
+  // on every panel searched (plotly `p2c(xaArray, xpx)`)
+  const inside = (ax: HoverAxis, v: number) => v >= ax.offset && v <= ax.offset + ax.length
+  const panel = model.subplots.find(p => inside(axisById(model, p.xaxis), pointer.x) && inside(axisById(model, p.yaxes[0]), pointer.y))
+  if (!panel) return null
+  const xa = axisById(model, panel.xaxis)
+  const ya = axisById(model, panel.yaxes[0])
   const xpx = pointer.x - xa.offset
-  // the panel under the pointer (plotly: the subplot whose drag cover has it); `ypx` is from its top, on every
-  // panel searched (plotly `p2c(yaArray, ypx)`)
-  const panel = model.subplots.find(ids => {
-    const { offset, length } = yAxisById(model, ids[0])
-    return pointer.y >= offset && pointer.y <= offset + length
-  })
-  if (xpx < 0 || xpx > xa.length || !panel) return null
-  const ya = yAxisById(model, panel[0])
   const ypx = pointer.y - ya.offset
-  // plotly `hoversubplots`: the panel's main axis (`'single'`), with those overlaying it (`'overlaying'`), and in `x`
-  // modes every panel along `x` (`'axis'`: its `_subplotsWith`)
+  const keys = (p: HoverModel['subplots'][number]) => p.yaxes.map(y => `${p.xaxis}${y}`)
+  // plotly `hoversubplots`: the panel's main subplot (`'single'`), with those overlaying it (`'overlaying'`), and in `x`
+  // modes every panel along its x axis (`'axis'`: its `_subplotsWith`)
   const searched = new Set(
-    model.hoversubplots === 'single' ? [panel[0]]
-      : model.hoversubplots === 'axis' && hovermode.charAt(0) === 'x' ? model.subplots.flat()
-        : panel,
+    model.hoversubplots === 'single' ? keys(panel).slice(0, 1)
+      : model.hoversubplots === 'axis' && hovermode.charAt(0) === 'x' ? model.subplots.filter(p => p.xaxis === panel.xaxis).flatMap(keys)
+        : keys(panel),
   )
-  const traces = model.traces.filter(t => searched.has(t.yaxis))
+  const traces = model.traces.filter(t => searched.has(subplotOf(t)))
   /** plotly `firstYaxis`: set only under `'axis'` (in `x` / `y` modes), where the hovered panel's points sort first. */
-  const first = model.hoversubplots === 'axis' && hovermode !== 'closest' ? panel[0] : null
+  const first = model.hoversubplots === 'axis' && hovermode !== 'closest' ? keys(panel)[0] : null
   const xval = p2l(xa, xpx)
   const hoverdistance = model.hoverdistance === -1 ? Infinity : model.hoverdistance
   const spikedistance = model.spikedistance === -1 ? Infinity : model.spikedistance
@@ -853,14 +867,15 @@ export function hoverPoints(model: HoverModel, pointer: { x: number, y: number }
   const hasSpikeSnap = (ax: HoverAxis) => !!ax.spikes && ax.spikes.snap !== 'hovered data'
 
   const search = (t: HoverTrace, xv: number, yv: number, mode: Mode1, pd: PointData, finiteRange: boolean) =>
-    t.kind === 'scatter' ? scatterHover(t, xa, yAxisOf(model, t), xv, yv, mode, pd)
-      : t.kind === 'heatmap' ? heatmapHover(t, xa, yAxisOf(model, t), xv, yv, pd)
-        : barHover(t, xa, yAxisOf(model, t), xv, yv, mode, pd, finiteRange)
+    t.kind === 'scatter' ? scatterHover(t, xAxisOf(model, t), yAxisOf(model, t), xv, yv, mode, pd)
+      : t.kind === 'heatmap' ? heatmapHover(t, xAxisOf(model, t), yAxisOf(model, t), xv, yv, pd)
+        : barHover(t, xAxisOf(model, t), yAxisOf(model, t), xv, yv, mode, pd, finiteRange)
 
   const findHoverPoints = (custom?: [number, number]) => {
     for (const t of traces) {
+      const traceXa = xAxisOf(model, t)
       const traceYa = yAxisOf(model, t)
-      const [xv, yv] = custom ?? [xval, p2l(traceYa, ypx)]
+      const [xv, yv] = custom ?? [p2l(traceXa, xpx), p2l(traceYa, ypx)]
       const before = hoverData.length
       if (hoverdistance !== 0) {
         const pd: PointData = { distance: min(distance, hoverdistance), maxHoverDistance: hoverdistance, maxSpikeDistance: spikedistance }
@@ -872,13 +887,13 @@ export function hoverPoints(model: HoverModel, pointer: { x: number, y: number }
         distance = hoverData[0].distance
       }
       // spikes for traces nothing hovers (only with `spikesnap` other than 'hovered data')
-      if (spikedistance !== 0 && hoverData.length === 0 && (hasSpikeSnap(xa) || hasSpikeSnap(traceYa))) {
+      if (spikedistance !== 0 && hoverData.length === 0 && (hasSpikeSnap(traceXa) || hasSpikeSnap(traceYa))) {
         const pd: PointData = { distance: spikedistance, maxHoverDistance: hoverdistance, maxSpikeDistance: spikedistance }
         // (plotly uses these points as `hoverPoints` returns them: no `cleanPoint` clamping)
         const raw = search(t, xv, yv, 'closest', pd, false)
         const cp = raw && raw.spikeDistance <= spikedistance ? raw : null
         if (cp && isNum(cp.x0) && isNum(cp.y0)) {
-          if (hasSpikeSnap(xa)) {
+          if (hasSpikeSnap(traceXa)) {
             const v = fillSpikePoint(cp, 'x')!
             if (!vLinePoint || vLinePoint.spikeDistance > v.spikeDistance) vLinePoint = v
           }
@@ -897,7 +912,7 @@ export function hoverPoints(model: HoverModel, pointer: { x: number, y: number }
   const spikeOnWinning = mode1 !== 'closest' && !!hoverData[0] && hoverData[0].trace.kind === 'scatter'
   if (spikedistance !== 0 && hoverData.length) {
     hLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(p => !!yAxisOf(model, p.trace).spikes), spikedistance, spikeOnWinning, first), 'y')
-    vLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(() => !!xa.spikes), spikedistance, spikeOnWinning, first), 'x')
+    vLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(p => !!xAxisOf(model, p.trace).spikes), spikedistance, spikeOnWinning, first), 'x')
   }
 
   if (hoverData.length && mode1 !== 'closest') {
@@ -907,7 +922,7 @@ export function hoverPoints(model: HoverModel, pointer: { x: number, y: number }
     hoverData = [winning]
     // plotly `getCoord`: the winner's `xVal`/`yVal` back to linear (dates round-trip a date string)
     const coord = (ax: HoverAxis, v: number) => ax.type === 'date' ? dateToMs(msToDate(v)) : v
-    const winX = coord(xa, winning.xLabelVal!)
+    const winX = coord(xAxisOf(model, winning.trace), winning.xLabelVal!)
     const winY = coord(yAxisOf(model, winning.trace), winning.yLabelVal!)
     findHoverPoints([winX, winY])
     const finalPoints: HoverPoint[] = []
@@ -972,8 +987,8 @@ export interface PlacedEventPoint extends HoverEventPoint {
   ypx: number
 }
 
-export function placedEventPoint(p: HoverPoint, { xaxis, yaxis }: HoverModel): PlacedEventPoint {
-  return { ...eventPoint(p), xpx: xaxis.offset + p.xAnchor, ypx: yaxis.offset + p.yAnchor }
+export function placedEventPoint(p: HoverPoint, model: HoverModel): PlacedEventPoint {
+  return { ...eventPoint(p), xpx: xAxisOf(model, p.trace).offset + p.xAnchor, ypx: yAxisOf(model, p.trace).offset + p.yAnchor }
 }
 
 export function eventPoint(p: HoverPoint): HoverEventPoint {

@@ -117,6 +117,31 @@ describe('zoomBox / zoomRanges (plotly `dragbox#zoomMove`, `zoomAxRanges`)', () 
     ]).toEqual([{ x: [10, 20] }, { x: [10, 30], y2: [125, 175] }, { y: [5, 10] }, {}])
   })
 
+  it("constrained (the panel's x and y share a `scaleanchor` group): past `MINZOOM` either way, both, the box stretched to the plot's aspect", () => {
+    const constrained = (end: [number, number]) => zoomBox([100, 100], end, size, true, true, true)
+    expect([
+      constrained([110, 105]),
+      constrained([200, 110]),
+      constrained([40, 100]),
+      constrained([104, 60]),
+      constrained([90, 160]),
+    ]).toEqual<ZoomBox[]>([
+      { l: 100, r: 100, t: 105, b: 105, mode: '' },
+      { l: 100, r: 200, t: 100, b: 150, mode: 'xy' },
+      { l: 40, r: 100, t: 100, b: 130, mode: 'xy' },
+      { l: 100, r: 180, t: 60, b: 100, mode: 'xy' },
+      { l: -20, r: 100, t: 100, b: 160, mode: 'xy' },
+    ])
+  })
+
+  it('axes linked to the zoomed ones zoom by as much, about their centers', () => {
+    const ranges = { x: [0, 40], y: [0, 10], x2: [0, 100], y2: [10, 20] } as const
+    expect([
+      zoomRanges({ l: 100, r: 200, t: 50, b: 150, mode: 'xy' }, ranges, ['x', 'y'], size, { x: ['x2'], y: [] }),
+      zoomRanges({ l: 0, r: 400, t: 50, b: 150, mode: 'y' }, ranges, ['x', 'y'], size, { x: ['x2'], y: ['y2'] }),
+    ]).toEqual([{ x: [10, 20], y: [2.5, 7.5], x2: [37.5, 62.5] }, { y: [2.5, 7.5], y2: [12.5, 17.5] }])
+  })
+
   it("corner marks, as plotly's", () => {
     expect([
       zoomCorners({ l: 100, r: 200, t: 0, b: 200, mode: 'x' }, [100, 100]),

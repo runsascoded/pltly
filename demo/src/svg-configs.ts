@@ -824,6 +824,92 @@ function dualAxisConfigs(): SvgConfig[] {
   ]
 }
 
+/** Panels on `xaxis2` / `yaxis2` (each axis with a `domain`), and `scaleanchor`s. */
+export function subplotConfigs(): SvgConfig[] {
+  const jh = jointHist(24)
+  const maxCount = Math.max(...jh.counts.flat())
+  const tickCounts = [0, 1, ...range(6, p => 10 ** (p + 1)).filter(v => v <= maxCount)]
+  const xMarg = jh.centers.map((_, i) => jh.counts.reduce((sum, row) => sum + row[i], 0))
+  const yMarg = jh.counts.map(row => row.reduce((sum, v) => sum + v, 0))
+  const margMax = Math.max(...xMarg, ...yMarg) * 1.05
+  const count = { showgrid: true, gridcolor: '#e0e0e0', zeroline: false, nticks: 3, tickfont: { size: 9, color: '#222' }, tickformat: '~s', range: [0, margMax] as [number, number] }
+  const pts = (n: number, seed: number) => walk(n, seed, 8, 40)
+  return [
+    {
+      name: 'subplots: heatmap with marginals, `scaleanchor` (tomat JointHistPlot)',
+      note: "the heatmap on `x` / `y` (domains `[0, 0.78]`, `y` anchored to `x`'s scale: the wider axis widens its range), its marginals as bars on `x` / `y2` and horizontal bars on `x2` / `y` (domains `[0.82, 1]`, count axes `~s`, 3 ticks), the colorbar beside them",
+      data: [
+        {
+          type: 'heatmap', x: jh.centers, y: jh.centers, z: jh.counts.map(row => row.map(v => v > 0 ? Math.log10(v + 1) : 0)),
+          colorscale: TOMAT_SCALE, zauto: false, zmin: 0, zmax: Math.log10(maxCount + 1), zsmooth: false, customdata: jh.counts,
+          hovertemplate: 'true=%{x:.3g}<br>pred=%{y:.3g}<br>count=%{customdata:,.0f}<extra></extra>',
+          colorbar: {
+            title: { text: 'count', font: { color: '#222' } }, tickfont: { color: '#222' }, thickness: 12, len: 0.7, x: 1.12, y: 0.39,
+            tickvals: tickCounts.map(n => Math.log10(n + 1)), ticktext: tickCounts.map(n => n >= 1000 ? `${n / 1000}k` : String(n)),
+          },
+        },
+        { type: 'bar', x: jh.centers, y: xMarg, marker: { color: '#1976d2' }, showlegend: false, hovertemplate: 'true=%{x:.3g}<br>count=%{y:,.0f}<extra></extra>', xaxis: 'x', yaxis: 'y2' },
+        { type: 'bar', x: yMarg, y: jh.centers, orientation: 'h', marker: { color: '#388e3c' }, showlegend: false, hovertemplate: 'pred=%{y:.3g}<br>count=%{x:,.0f}<extra></extra>', xaxis: 'x2', yaxis: 'y' },
+      ],
+      layout: {
+        width: 640,
+        height: 600,
+        margin: { t: 30, r: 80, b: 60, l: 80 },
+        showlegend: false,
+        font: { color: '#222' },
+        xaxis: { domain: [0, 0.78], range: [jh.lo, jh.hi], title: { text: 'true (e/Å³)' }, gridcolor: '#e0e0e0', zeroline: false },
+        yaxis: { domain: [0, 0.78], range: [jh.lo, jh.hi], title: { text: 'pred (e/Å³)' }, gridcolor: '#e0e0e0', zeroline: false, scaleanchor: 'x', scaleratio: 1 },
+        xaxis2: { domain: [0.82, 1], ...count },
+        yaxis2: { domain: [0.82, 1], ...count },
+        shapes: [{ type: 'line', xref: 'x', yref: 'y', x0: jh.lo, x1: jh.hi, y0: jh.lo, y1: jh.hi, line: { color: '#d32f2f', width: 1.2, dash: 'dash' } }],
+      },
+    },
+    {
+      name: 'subplots: side by side, sharing `y`',
+      note: "lines on `x` / `y` and bars on `x2` / `y` (domains `[0, 0.45]` / `[0.55, 1]`): both panels' x gridlines, `y`'s across both; `x2` categories, titled; a shape on `x2` and an annotation on `x2` / `y`",
+      data: [
+        { type: 'scatter', mode: 'lines+markers', name: 'walk', x: x10, y: pts(10, 71) },
+        { type: 'bar', name: 'counts', x: ['a', 'b', 'c', 'd'], y: [30, 52, 41, 47], xaxis: 'x2' },
+      ],
+      layout: base({
+        showlegend: true,
+        xaxis: { domain: [0, 0.45], title: { text: 'step' } },
+        xaxis2: { domain: [0.55, 1], title: { text: 'group' }, showline: true },
+        shapes: [{ type: 'rect', xref: 'x2', yref: 'paper', x0: 0.5, x1: 1.5, y0: 0, y1: 1, fillcolor: 'rgba(255,165,0,0.2)', line: { width: 0 } }],
+        annotations: [{ xref: 'x2', yref: 'y', x: 'b', y: 52, yshift: 10, text: 'most', showarrow: false }],
+      }),
+    },
+    {
+      name: 'subplots: 2×2 grid, an empty panel',
+      note: "`x` / `y`, `x` / `y2`, `x2` / `y2` with data; nothing on `x2` / `y`, so no panel there, but `x2` is anchored to `y` (its default): its labels sit below `y`'s domain, under the empty corner; each axis's own domain",
+      data: [
+        { type: 'scatter', mode: 'lines', name: 'a', x: x10, y: pts(10, 81) },
+        { type: 'scatter', mode: 'markers', name: 'b', x: x10, y: pts(10, 82), yaxis: 'y2' },
+        { type: 'bar', name: 'c', x: x10, y: pts(10, 83), xaxis: 'x2', yaxis: 'y2' },
+      ],
+      layout: base({
+        height: 420,
+        xaxis: { domain: [0, 0.47] },
+        xaxis2: { domain: [0.53, 1] },
+        yaxis: { domain: [0, 0.46] },
+        yaxis2: { domain: [0.54, 1] },
+      }),
+    },
+    {
+      name: '`scaleanchor`: `x` to `y`, `scaleratio` 2, `constraintoward`',
+      note: "x keeps two px per unit to y's one; the plot is wide, so x's range widens, from the left (`constraintoward: 'left'`)",
+      data: [{ type: 'scatter', mode: 'markers', x: [0, 1, 2, 3, 4], y: [0, 3, 1, 4, 2] }],
+      layout: base({ xaxis: { scaleanchor: 'y', scaleratio: 2, constraintoward: 'left' } }),
+    },
+    {
+      name: '`scaleanchor`: `y` to `x`, the taller axis widens',
+      note: "a narrow plot: y has more px per unit, so its range widens about the top (`constraintoward: 'top'`); autoranged both",
+      data: [{ type: 'scatter', mode: 'lines+markers', x: [0, 10, 20, 30], y: [0, 5, 2, 8] }],
+      layout: base({ width: 300, height: 400, yaxis: { scaleanchor: 'x', constraintoward: 'top' } }),
+    },
+  ]
+}
+
 function shapeConfigs(): SvgConfig[] {
   const x8 = range(8, i => i + 1)
   const months = range(12, i => `2024-${String(i + 1).padStart(2, '0')}-01`)
@@ -2462,6 +2548,8 @@ export const CONFIGS: SvgConfig[] = [
   ...annotationConfigs(),
   // --- a second y axis, `title.standoff`, `domain` -------------------------
   ...dualAxisConfigs(),
+  // --- `xaxis2` / `yaxis2` panels, `scaleanchor` ------------------------------
+  ...subplotConfigs(),
   // --- step lines, marker opacity, patterns, `barnorm` ----------------------
   ...markStyleConfigs(),
   // --- bar labels, zorder --------------------------------------------------

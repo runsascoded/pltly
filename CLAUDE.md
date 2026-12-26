@@ -111,11 +111,12 @@ src/
 │   ├── sfnt.ts          # Reads a font file's glyph widths, kerning, ascent / descent, outline bounds
 │   ├── static.ts        # `pltly/svg/static`: sceneToSvg, a Scene as an SVG document (react-dom/server); toImage, a figure as an image in a browser
 │   ├── figure.ts        # figureOf: what an <SvgPlot> last drew (plotly's gd.data / gd.layout), for toImage
-│   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / y / y2 axes, overlaid or stacked panels, categories, automargin passes, title); layoutRange
+│   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / x2 / y / y2 axes, a panel per axis pair, each axis along its anchor, categories, automargin passes, title); layoutRange
+│   ├── constraints.ts   # `scaleanchor` / `scaleratio`: constraint groups, `enforce` (ranges widen to match scales), what a drag carries along (`dragLinks`, `linkedZoom`)
 │   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search; `scattergl`'s WebGL rules, heatmap cells)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
 │   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene; touch scrub (`touch: 'scrub'`)
-│   ├── pan.ts           # `dragmode` `'pan'` / `'zoom'`: which axes move, pan and zoom-box math, wheel zoom and pinch math, plotly's `onRelayout` update
+│   ├── pan.ts           # `dragmode` `'pan'` / `'zoom'`: which axes move, pan and zoom-box math (aspect-locked when constrained), wheel zoom and pinch math, plotly's `onRelayout` update
 │   ├── usePan.ts        # The drag: pan previews, the zoom box, wheel zoom (`scrollZoom`), two-finger pinch, keeps the ranges, double-click / double-tap reset
 │   ├── GlCanvas.tsx     # `scattergl` traces on a canvas over the plot (plotly's WebGL layer); `sceneToSvg` draws them as SVG
 │   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG, legend + hover interactions

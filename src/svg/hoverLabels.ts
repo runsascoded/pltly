@@ -29,7 +29,7 @@ import { legendGroups, legendSymbol, type LegendItemScene, type MeasureText } fr
 import { BACKGROUND, DEFAULT_LINE, addOpacity, combine, contrast, opacity, parseColor, rgbOf, toRgbString } from './color'
 import { LINE_SPACING, plainText, splitLines, templateString, textBox, type TextBox } from './text'
 import { dashStyle } from './dash'
-import { eventPoint, yAxisById, yAxisOf, type HoverAxis, type HoverModel, type HoverPoint, type HoverResult, type SpikePoint } from './hover'
+import { axisById, eventPoint, xAxisOf, yAxisOf, type HoverAxis, type HoverModel, type HoverPoint, type HoverResult, type SpikePoint } from './hover'
 
 const { abs, ceil, max, min, round } = Math
 
@@ -237,7 +237,7 @@ function layoutUnified(result: HoverResult, model: HoverModel, measure: MeasureT
   const grouped = result.points.filter(d => d.hoverinfo !== 'none')
   if (!grouped.length) return null
   // plotly `createHoverText`: the first point's axes
-  const [xa, ya] = [model.xaxis, yAxisOf(model, result.points[0].trace)]
+  const [xa, ya] = [xAxisOf(model, result.points[0].trace), yAxisOf(model, result.points[0].trace)]
   const hl = model.hoverlabel
   const font: HoverFont = { family: hl.font.family!, size: hl.font.size!, color: hl.font.color! }
   const bw = UNIFIED_BORDER
@@ -435,7 +435,7 @@ function layoutPointLabels(result: HoverResult, model: HoverModel, measure: Meas
   const hoverData = result.points
   const c0 = hoverData[0]
   // plotly `createHoverText`: the first point's axes (each label is at its own point's)
-  const [xa, ya] = [model.xaxis, yAxisOf(model, c0.trace)]
+  const [xa, ya] = [xAxisOf(model, c0.trace), yAxisOf(model, c0.trace)]
   const outerWidth = model.width
   const outerHeight = model.height
   const bgColor = model.bgColor
@@ -571,7 +571,6 @@ function layoutPointLabels(result: HoverResult, model: HoverModel, measure: Meas
 function avoidOverlaps(states: LabelState[], model: HoverModel, commonRect: { minX: number, maxX: number }, mode: string): void {
   const nLabels = states.length
   let axSign = 1
-  const xa = model.xaxis
   type Pt = { s: LabelState, traceIndex: number, dp: number, pos: number, posref: number, size: number, pmin: number, pmax: number, del?: boolean }
   const pointgroups: Pt[][] = states.map((s, k) => {
     const rng = yAxisOf(model, s.d.trace).range
@@ -593,7 +592,7 @@ function avoidOverlaps(states: LabelState[], model: HoverModel, commonRect: { mi
       }
       if (min(labelMax, commonRect.maxX) - max(labelMin, commonRect.minX) > 1) {
         // has at least 1 pixel overlap with the axis label (x axis at the bottom)
-        pmax = xa.mainLinePosition
+        pmax = xAxisOf(model, s.d.trace).mainLinePosition
       }
     }
     return [{ s, traceIndex: s.d.trace.index, dp: 0, pos: s.pos, posref: s.d.posref, size: s.by / 2, pmin, pmax }]
@@ -679,9 +678,8 @@ function avoidOverlaps(states: LabelState[], model: HoverModel, commonRect: { mi
 
 /** plotly: fx/hover.ts#createSpikelines */
 function layoutSpikes(result: HoverResult, model: HoverModel): SpikeMark[] {
-  const xa = model.xaxis
-  /** `x`'s anchor: the first y axis in use. */
-  const xAnchor = yAxisById(model, model.subplots[0][0])
+  /** plotly `getPxPosition`: the plot area's edge on the axis's side, along its anchor. */
+  const edgeOf = (ax: HoverAxis) => pxPosition(ax, axisById(model, ax.anchor))
   const contrastColor = model.bgColor
   const out: SpikeMark[] = []
   const dfltColor = (p: SpikePoint) => {
@@ -689,12 +687,12 @@ function layoutSpikes(result: HoverResult, model: HoverModel): SpikeMark[] {
     return readability(c, contrastColor) < 1.5 ? contrast(contrastColor) : c
   }
   const h = result.hLinePoint
-  const hAxis = h && yAxisById(model, h.yaxis)
+  const hAxis = h && axisById(model, h.yaxis)
   if (h && hAxis?.spikes) {
     const sp = hAxis.spikes
-    const [px, py] = sp.snap === 'cursor' ? [result.pointer.x, result.pointer.y] : [xa.offset + h.x, hAxis.offset + h.y]
+    const [px, py] = sp.snap === 'cursor' ? [result.pointer.x, result.pointer.y] : [axisById(model, h.xaxis).offset + h.x, hAxis.offset + h.y]
     const color = sp.color || dfltColor(h)
-    const xEdge = pxPosition(hAxis, xa)
+    const xEdge = edgeOf(hAxis)
     const marks: SpikeMark[] = []
     if (sp.mode.includes('toaxis') || sp.mode.includes('across')) {
       let x1 = 0
@@ -708,17 +706,18 @@ function layoutSpikes(result: HoverResult, model: HoverModel): SpikeMark[] {
     out.unshift(...marks.reverse())
   }
   const v = result.vLinePoint
-  if (v && xa.spikes) {
-    const sp = xa.spikes
-    const [px, py] = sp.snap === 'cursor' ? [result.pointer.x, result.pointer.y] : [xa.offset + v.x, yAxisById(model, v.yaxis).offset + v.y]
+  const vAxis = v && axisById(model, v.xaxis)
+  if (v && vAxis?.spikes) {
+    const sp = vAxis.spikes
+    const [px, py] = sp.snap === 'cursor' ? [result.pointer.x, result.pointer.y] : [vAxis.offset + v.x, axisById(model, v.yaxis).offset + v.y]
     const color = sp.color || dfltColor(v)
-    const yEdge = pxPosition(xa, xAnchor)
+    const yEdge = edgeOf(vAxis)
     const marks: SpikeMark[] = []
     if (sp.mode.includes('toaxis') || sp.mode.includes('across')) {
       let y1 = 0
       let y2 = 0
       if (sp.mode.includes('toaxis')) { y1 = yEdge; y2 = py }
-      if (sp.mode.includes('across')) [y1, y2] = xa.across
+      if (sp.mode.includes('across')) [y1, y2] = vAxis.across
       marks.push({ kind: 'line', x1: px, y1, x2: px, y2, stroke: color, width: sp.thickness, dasharray: dashStyle(sp.dash, sp.thickness) || null })
       marks.push({ kind: 'line', x1: px, y1, x2: px, y2, stroke: contrastColor, width: sp.thickness + 2, dasharray: null })
     }

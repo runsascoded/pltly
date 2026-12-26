@@ -405,7 +405,7 @@ test.describe("`dragmode: 'pan'`", () => {
 })
 
 /** The plot area's page box (stacked panels: `subplot`'s). */
-const plotBox = (page: Page, id: string, backend: Backend, subplot?: 'xy' | 'xy2') =>
+const plotBox = (page: Page, id: string, backend: Backend, subplot?: 'xy' | 'xy2' | 'x2y') =>
   page.locator(`[data-plot="${id}"] ${backend === 'plotly' ? '.nsewdrag' : '.pltly-plot-bg'}${subplot ? `[data-subplot="${subplot}"]` : ''}`).first().boundingBox().then(b => b!)
 type Box = { x: number, y: number, width: number, height: number }
 /** A drag by `[dx, dy]` from the whole px nearest the plot area's center (mouse events report whole px), and the
@@ -711,6 +711,63 @@ test.describe('stacked panels (`yaxis2` without `overlaying`)', () => {
       expect([update['xaxis.range[0]'] - ex[0], update['xaxis.range[1]'] - ex[1], update['yaxis2.range[0]'] - ey2[0], update['yaxis2.range[1]'] - ey2[1]].map(d => Math.abs(d) < 1e-6)).toEqual([true, true, true, true])
       const after = await settle(page, id, backend, 'panned', MIN_MS)
       expect(after.state.y.range).toEqual(before.state.y.range)
+    })
+  }
+})
+
+test.describe('`scaleanchor`, and panels on `xaxis2`', () => {
+  type Subplot = 'xy' | 'xy2' | 'x2y'
+  type Gesture = { drag: [number, number], in: Subplot } | { dblclick: Subplot } | { wheel: number, in: Subplot }
+  interface Ranges { x: [number, number], x2: [number, number] | null, y: [number, number], y2: [number, number] | null }
+  /** A backend through `gestures` (a drag from a panel's center, a double-click or a wheel turn there), each calling
+   *  `onRelayout` once: the updates, and the axes' ranges after each. */
+  async function run(page: Page, id: string, backend: Backend, gestures: Gesture[]) {
+    await open(page, id, backend)
+    const ranges: Ranges[] = []
+    for (const [i, g] of gestures.entries()) {
+      const box = await plotBox(page, id, backend, 'dblclick' in g ? g.dblclick : g.in)
+      const center = [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)] as const
+      if ('drag' in g) await zoomDrag(page, box, g.drag)
+      else if ('wheel' in g) {
+        await page.mouse.move(center[0] + 7, center[1] - 5)
+        await page.mouse.wheel(0, g.wheel)
+      } else await page.mouse.dblclick(...center)
+      await expect.poll(() => relayouts(page, id, backend).then(l => l.length), `${backend}: gesture ${i} calls \`onRelayout\``).toBe(i + 1)
+      const { state } = await settle(page, id, backend, `gesture ${i}`, MIN_MS)
+      ranges.push({ x: state.x.range, x2: state.x2?.range ?? null, y: state.y.range, y2: state.y2?.range ?? null })
+    }
+    return { updates: await relayouts(page, id, backend) as Record<string, number | boolean>[], ranges }
+  }
+  /** Where `ours` and `plotly` differ: numbers by more than 1e-6 of their size (the backends' float math runs in
+   *  different orders), anything else at all (keys in any order). */
+  function differences(ours: unknown, plotly: unknown, path = ''): { path: string, ours: unknown, plotly: unknown }[] {
+    if (typeof ours === 'number' && typeof plotly === 'number') return Math.abs(ours - plotly) <= 1e-6 * Math.max(1, Math.abs(plotly)) ? [] : [{ path, ours, plotly }]
+    if (ours && plotly && typeof ours === 'object' && typeof plotly === 'object') {
+      const [o, p] = [ours as Record<string, unknown>, plotly as Record<string, unknown>]
+      return [...new Set([...Object.keys(p), ...Object.keys(o)])].flatMap(k => differences(o[k], p[k], `${path}${Array.isArray(plotly) ? `[${k}]` : `.${k}`}`))
+    }
+    return ours === plotly ? [] : [{ path, ours, plotly }]
+  }
+  const CASES: { id: string, title: string, gestures: Gesture[] }[] = [
+    {
+      id: 'zoom-joint',
+      title: 'a box in the main panel keeps its aspect; one in a marginal zooms the main panel\'s other axis about its center; a double-click resets them',
+      gestures: [{ drag: [120, 40], in: 'xy' }, { drag: [60, 3], in: 'xy' }, { drag: [-80, 10], in: 'xy2' }, { drag: [15, -50], in: 'x2y' }, { dblclick: 'xy' }],
+    },
+    {
+      id: 'zoom-joint',
+      title: "the wheel zooms a panel's axes about the pointer, and those constrained to them about their centers",
+      gestures: [{ wheel: -100, in: 'xy' }, { wheel: -100, in: 'xy2' }, { wheel: 100, in: 'x2y' }, { dblclick: 'xy' }],
+    },
+    { id: 'pan-joint', title: 'a pan in a panel moves its own axes', gestures: [{ drag: [80, -30], in: 'xy' }, { drag: [-20, 25], in: 'x2y' }, { drag: [30, 10], in: 'xy2' }, { dblclick: 'xy' }] },
+    { id: 'zoom-linked', title: '`x2` zooms with `x` (and `x` with `x2`), about its center', gestures: [{ drag: [100, 40], in: 'xy' }, { drag: [-60, 20], in: 'x2y' }, { dblclick: 'xy' }] },
+  ]
+  for (const { id, title, gestures } of CASES) {
+    test(`${title} (${id}): the backends agree`, async ({ page }) => {
+      const plotly = await run(page, id, 'plotly', gestures)
+      const svg = await run(page, id, 'svg', gestures)
+      console.log(`${id}: ${JSON.stringify(plotly.updates)}`)
+      expect(differences(svg, plotly)).toEqual([])
     })
   }
 })

@@ -77,6 +77,13 @@ window.hoverTargets = id => {
   const trace = cd[0].trace
   const ya = trace.yaxis === 'y2' ? fl.yaxis2 : fl.yaxis
   const isH = trace.type === 'bar' && trace.orientation === 'h'
+  const mainY = fl.yaxis ?? fl.yaxis2
+  // the other plot areas (stacked or side by side), relative to the main one
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const others = (fl._subplots.cartesian as string[]).filter(sp => !fl._plots[sp].mainplot).slice(1).map((sp: any) => {
+    const p = fl._plots[sp]
+    return { x: p.xaxis._offset - xa._offset, y: p.yaxis._offset - mainY._offset, width: p.xaxis._length, height: p.yaxis._length }
+  })
   // a bar's end, clipped (on a log size axis, a zero's is far off the plot) to the plot area
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const end = (a: any, v: number) => Math.min(Math.max(a.c2p(v, true), 0), a._length)
@@ -87,7 +94,7 @@ window.hoverTargets = id => {
     const cells = [[0, 0], [0, n - 1], [m - 1, 0], [m - 1, n - 1], [m >> 1, n >> 1], [1, 2], [2, 1], [3, 3]].filter(([j, i]) => j < m && i < n)
     const pts: Pt[] = cells.map(([j, i]) => [xa.c2p((xb[i] + xb[i + 1]) / 2), ya.c2p((yb[j] + yb[j + 1]) / 2)])
     const mids: Pt[] = pts.slice(1).map((p, i) => [(p[0] + pts[i][0]) / 2, (p[1] + pts[i][1]) / 2])
-    return { points: [...pts, ...mids], plot: { width: xa._length, height: fl.yaxis._length }, others: [] }
+    return { points: [...pts, ...mids], plot: { width: xa._length, height: fl.yaxis._length }, others }
   }
   // (a `scattergl`'s calcdata is one entry; its points are in the stash)
   const cdPoints = trace.type === 'scattergl' ? Array.from(cd[0].t.x as number[], (v, i) => ({ x: v, y: cd[0].t.y[i] })) : cd
@@ -98,12 +105,6 @@ window.hoverTargets = id => {
       ? (isH ? [end(xa, di.x) / 2, ya.c2p(di.p)] : [xa.c2p(di.p), (end(ya, di.y) + ya._length) / 2])
       : [xa.c2p(di.x), ya.c2p(di.y)])
   const mids: Pt[] = pts.slice(1).map((p, i) => [(p[0] + pts[i][0]) / 2, (p[1] + pts[i][1]) / 2])
-  const mainY = fl.yaxis ?? fl.yaxis2
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const others = (fl._subplots.cartesian as string[]).filter(sp => !fl._plots[sp].mainplot).slice(1).map((sp: any) => {
-    const p = fl._plots[sp]
-    return { x: p.xaxis._offset - xa._offset, y: p.yaxis._offset - mainY._offset, width: p.xaxis._length, height: p.yaxis._length }
-  })
   return { points: [...pts, ...mids], plot: { width: xa._length, height: mainY._length }, others }
 }
 

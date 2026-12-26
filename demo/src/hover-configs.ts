@@ -3,7 +3,7 @@
 import type { PlotProps } from 'pltly/react'
 import { x, lineData, shadowData, multiData, barData, baseLayout } from './fixtures'
 import { HHVS_VIEWS, HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
-import { atomCounts, crowding, glAtoms, glIds, glVoxels, hubHistory, jointHist, maxDims, nVoxels, samples, TOMAT_SCALE } from './svg-configs'
+import { atomCounts, crowding, glAtoms, glIds, glVoxels, hubHistory, jointHist, maxDims, nVoxels, samples, subplotConfigs, TOMAT_SCALE } from './svg-configs'
 
 export interface HoverFixture {
   id: string
@@ -108,6 +108,13 @@ const busyHeat = {
   xgap: 2,
   ygap: 2,
   colorscale: 'Viridis' as const,
+}
+
+/** A case from `subplotConfigs` (`svg-configs.ts`), by part of its name. */
+function subplot(name: string) {
+  const cfg = subplotConfigs().find(c => c.name.includes(name))
+  if (!cfg) throw new Error(`no subplot config ${name}`)
+  return cfg
 }
 
 export const HOVER_FIXTURES: HoverFixture[] = [
@@ -553,6 +560,34 @@ export const HOVER_FIXTURES: HoverFixture[] = [
       ],
       layout: layout({ hovermode: 'x unified', barmode: 'stack' }),
     },
+  },
+  // --- panels on `xaxis2` / `yaxis2`, each axis with a `domain` ---
+  {
+    id: 'subplots-tomat',
+    title: "heatmap with marginals, 'closest' (tomat JointHistPlot)",
+    note: 'the heatmap on `x` / `y`, bars on `x` / `y2` above it, horizontal bars on `x2` / `y` beside it: each panel hovers its own trace; nothing in the corner or the gaps',
+    props: { data: subplot('heatmap with marginals').data, layout: layout({ ...subplot('heatmap with marginals').layout }) },
+  },
+  {
+    id: 'subplots-side-x-spikes',
+    title: "panels side by side, 'x', spikes",
+    note: "lines on `x` / `y`, bars on `x2` / `y`: each panel's own trace and x label; `x` and `x2` spikes across their own panel, `y`'s across both",
+    props: {
+      data: subplot('side by side').data,
+      layout: layout({ ...subplot('side by side').layout, hovermode: 'x', xaxis: { ...subplot('side by side').layout.xaxis, ...spiked('data') }, xaxis2: { ...subplot('side by side').layout.xaxis2, ...spiked('data') }, yaxis: spiked('data') }),
+    },
+  },
+  {
+    id: 'subplots-grid-x-unified-axis',
+    title: "2×2 grid, 'x unified', `hoversubplots: 'axis'`",
+    note: "the panels along the hovered one's x axis: `x`'s two, or `x2`'s one; nothing over the empty corner",
+    props: { data: subplot('2×2 grid').data, layout: { ...subplot('2×2 grid').layout, hovermode: 'x unified', hoversubplots: 'axis' } },
+  },
+  {
+    id: 'subplots-grid-x',
+    title: "2×2 grid, 'x'",
+    note: "default `hoversubplots: 'overlaying'`: the hovered panel's trace only",
+    props: { data: subplot('2×2 grid').data, layout: { ...subplot('2×2 grid').layout, hovermode: 'x' } },
   },
   // --- stacked panels (a `yaxis2` without `overlaying`) ---
   {

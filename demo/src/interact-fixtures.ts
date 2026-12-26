@@ -68,6 +68,24 @@ const avgLine = (extra: Record<string, unknown>, fallback: (all: any[]) => numbe
 /** Zoom left on where `<Plot>`'s mobile layout would turn it off (an app's own `dragmode` and `fixedrange`). */
 const TOUCH_ZOOM_LAYOUT = { ...baseLayout, dragmode: 'zoom', xaxis: { fixedrange: false }, yaxis: { fixedrange: false } }
 
+/** tomat's JointHistPlot layout: points on `x` / `y` (`y` anchored to `x`'s scale), counts along x above them (`x` /
+ *  `y2`) and along y beside them (`x2` / `y`, horizontal bars). */
+const jointPts = Array.from({ length: 40 }, (_, i) => 5 + (i * 37) % 50)
+const jointBins = [5, 15, 25, 35, 45, 55]
+const jointData = [
+  { type: 'scatter' as const, mode: 'markers' as const, name: 'joint', x: jointPts, y: jointPts.map((x, i) => 0.9 * x + 3 + ((i * 13) % 9) - 4) },
+  { type: 'bar' as const, name: 'along x', x: jointBins, y: [3, 6, 9, 8, 5, 2], xaxis: 'x', yaxis: 'y2' },
+  { type: 'bar' as const, name: 'along y', x: [4, 7, 9, 7, 4, 1], y: jointBins, orientation: 'h' as const, xaxis: 'x2', yaxis: 'y' },
+]
+const jointLayout = {
+  ...baseLayout,
+  height: 420,
+  xaxis: { domain: [0, 0.78], range: [0, 60] },
+  yaxis: { domain: [0, 0.78], range: [0, 60], scaleanchor: 'x', scaleratio: 1 },
+  xaxis2: { domain: [0.82, 1] },
+  yaxis2: { domain: [0.82, 1] },
+}
+
 const FIXTURE_LIST: InteractFixture[] = [
   { id: 'default-fade', title: 'Default opacity fade', note: 'no styles: inactive traces fade to opacity 0.3', props: { data: lineData, layout: baseLayout } },
   {
@@ -197,6 +215,21 @@ const FIXTURE_LIST: InteractFixture[] = [
       layout: { ...baseLayout, height: 320, dragmode, yaxis: { domain: [0, 0.55] }, yaxis2: { domain: [0.65, 1], anchor: 'x' } },
     },
   })),
+  ...(['zoom', 'pan'] as const).map(dragmode => ({
+    id: `${dragmode}-joint`,
+    title: `${dragmode === 'zoom' ? 'box zoom' : "`dragmode: 'pan'`"}, \`scaleanchor\` and marginal panels (tomat JointHistPlot)`,
+    note: "`y` anchored to `x`'s scale, marginals on `x` / `y2` and `x2` / `y`: a box in the main panel keeps its aspect (it zooms both axes, or neither); one in a marginal zooms its own axes, and the main panel's other axis with them, about its center; a double-click resets the group",
+    props: { data: jointData, layout: { ...jointLayout, dragmode }, config: { scrollZoom: true } },
+  })),
+  {
+    id: 'zoom-linked',
+    title: 'box zoom, `xaxis2` anchored to `xaxis`\'s scale (panels side by side)',
+    note: 'a box in the left panel zooms `x` and `y`; `x2` zooms with `x`, by the same factor, about its center',
+    props: {
+      data: [lineData[0], { ...lineData[1], xaxis: 'x2' }],
+      layout: { ...baseLayout, height: 300, xaxis: { domain: [0, 0.45] }, xaxis2: { domain: [0.55, 1], scaleanchor: 'x' } },
+    },
+  },
   ...(['reset+autosize', 'reset', 'autosize', false] as const).map(doubleClick => ({
     // (not `reset+autosize`: a `+` in the URL reads as a space)
     id: `dblclick-${doubleClick === 'reset+autosize' ? 'default' : doubleClick || 'off'}`,

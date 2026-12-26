@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { concatExtremes, findExtremes, getAutoRange } from './autorange'
 import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
 import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from './color'
-import { hoverPoints } from './hover'
+import { hoverPoints, placedEventPoint } from './hover'
 import { layoutScene, marksInOrder, type LayoutSceneOpts, type Scene } from './scene'
 import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type LineShape, type ScatterTrace, type ShapeLayout, type Trace } from './schema'
 import type { MeasureText } from './legend'
@@ -911,7 +911,7 @@ describe('yaxis2', () => {
 
   it("overlaying, takes `yaxis`'s domain over its own (plotly `linkSubplots`)", () => {
     const s = scene([line([0, 1]), line([0, 1], 'y2')], { yaxis: { domain: [0, 0.5] }, yaxis2: { ...right, domain: [0.5, 1] } })
-    expect([s.subplots, s.yaxis2!.ticks.map(t => t.pos)]).toEqual([[{ id: 'xy', yaxes: ['y', 'y2'], x: 50, y: 150, width: 400, height: 100 }], s.yaxis.ticks.map(t => t.pos)])
+    expect([s.subplots, s.yaxis2!.ticks.map(t => t.pos)]).toEqual([[{ id: 'xy', xaxis: 'x', yaxes: ['y', 'y2'], x: 50, y: 150, width: 400, height: 100 }], s.yaxis.ticks.map(t => t.pos)])
   })
 
   describe('without `overlaying`: a panel of its own', () => {
@@ -925,8 +925,8 @@ describe('yaxis2', () => {
 
     it('lays the panels out by their domains, `y2` on the left by default', () => {
       expect([s.subplots, s.plot]).toEqual([[
-        { id: 'xy', yaxes: ['y'], x: 50, y: 130, width: 400, height: 120 },
-        { id: 'xy2', yaxes: ['y2'], x: 50, y: 50, width: 400, height: 50 },
+        { id: 'xy', xaxis: 'x', yaxes: ['y'], x: 50, y: 130, width: 400, height: 120 },
+        { id: 'xy2', xaxis: 'x', yaxes: ['y2'], x: 50, y: 50, width: 400, height: 50 },
       ], { x: 50, y: 130, width: 400, height: 120 }])
       expect({ side: s.yaxis2!.side, ticks: s.yaxis2!.ticks.map(t => [t.text, t.pos, t.label?.anchor]) }).toEqual({
         side: 'left',
@@ -955,6 +955,88 @@ describe('yaxis2', () => {
       const s = scene([line([0, 10]), line([100, 200], 'y2')], { ...stacked, shapes: [{ yref: 'y2', x0: 0, x1: 1, y0: 120, y1: 180 }, { xref: 'paper', yref: 'y2', x0: 0, x1: 1, y0: 120, y1: 180 }] })
       expect(s.shapes.above.map(sh => [sh.d, sh.clip])).toEqual([['M50,90H450V60H50Z', 'xy2'], ['M50,90H450V60H50Z', 'y2']])
     })
+  })
+})
+
+describe('xaxis2, `scaleanchor` (tomat JointHistPlot)', () => {
+  // points on `x` / `y` (x 50–350, y 150–250), counts along x above them (`x` / `y2`: y 50–130) and along y beside
+  // them (`x2` / `y`: x 370–450); `y` anchored to `x`'s scale
+  const joint: Layout = {
+    hovermode: 'closest',
+    xaxis: { domain: [0, 0.75], range: [0, 60], dtick: 20 },
+    yaxis: { domain: [0, 0.5], range: [0, 60], dtick: 20, scaleanchor: 'x' },
+    xaxis2: { domain: [0.8, 1], range: [0, 10], dtick: 5 },
+    yaxis2: { domain: [0.6, 1], range: [0, 10], dtick: 5 },
+  }
+  const data: Trace[] = [
+    { type: 'scatter', mode: 'markers', x: [10, 30, 50], y: [12, 30, 48] },
+    { type: 'bar', x: [10, 30, 50], y: [4, 8, 2], yaxis: 'y2' },
+    { type: 'bar', x: [3, 9, 6], y: [10, 30, 50], orientation: 'h', xaxis: 'x2' },
+  ]
+  const s = scene(data, joint)
+
+  it("a panel per axis pair in use, each axis's own domain; the main one first", () => {
+    expect(s.subplots.map(p => ({ ...p, width: +p.width.toFixed(9) }))).toEqual([
+      { id: 'xy', xaxis: 'x', yaxes: ['y'], x: 50, y: 150, width: 300, height: 100 },
+      { id: 'xy2', xaxis: 'x', yaxes: ['y2'], x: 50, y: 50, width: 300, height: 80 },
+      { id: 'x2y', xaxis: 'x2', yaxes: ['y'], x: 370, y: 150, width: 80, height: 100 },
+    ])
+  })
+
+  it("`scaleanchor`: x (5 px per unit to y's 1.67) widens about its center until they match", () => {
+    expect([s.constraints, s.xaxis.range, s.yaxis.range]).toEqual([[{ y: 1, x: 1 }], [-60, 120], [0, 60]])
+  })
+
+  it('each axis along its anchor: `x2` below `y`, `y2` left of `x`', () => {
+    expect([
+      s.xaxis2!.ticks.map(t => [t.text, t.pos, t.label?.y]),
+      s.yaxis2!.ticks.map(t => [t.text, t.pos, t.label?.x]),
+    ]).toEqual([
+      [['0', 370, s.xaxis.ticks[0].label?.y], ['5', 410, s.xaxis.ticks[0].label?.y], ['10', 450, s.xaxis.ticks[0].label?.y]],
+      [['0', 130, s.yaxis.ticks[0].label?.x], ['5', 90, s.yaxis.ticks[0].label?.x], ['10', 50, s.yaxis.ticks[0].label?.x]],
+    ])
+  })
+
+  it("an axis sits along its anchor (default: the other letter's first in use), not its panel: on a 2×2 grid, `x2` (only on `x2` / `y2`) below `y`", () => {
+    const pts = (xaxis: 'x' | 'x2', yaxis: 'y' | 'y2'): Trace => ({ type: 'scatter', mode: 'markers', x: [0, 1], y: [0, 1], xaxis, yaxis })
+    const grid = scene([pts('x', 'y'), pts('x', 'y2'), pts('x2', 'y2')], {
+      xaxis: { domain: [0, 0.45] },
+      xaxis2: { domain: [0.55, 1] },
+      yaxis: { domain: [0, 0.45] },
+      yaxis2: { domain: [0.55, 1] },
+    })
+    // `y` spans y 140–250, `y2` 50–140
+    expect([grid.subplots.map(p => p.id), grid.xaxis.ticks[0].label!.y, grid.xaxis2!.ticks[0].label!.y]).toEqual([['xy', 'xy2', 'x2y2'], 263, 263])
+  })
+
+  it("marks on their panel's axes", () => {
+    const r2 = (v: number) => +v.toFixed(2)
+    expect([
+      s.scatters.map(m => [m.xaxis, m.yaxis, m.markers!.points.map(p => [r2(p.x), r2(p.y)])]),
+      s.bars.map(b => [b.xaxis, b.yaxis, b.rects.map(r => [r.x, r.x + r.width, r.y, r.y + r.height].map(r2))]),
+    ]).toEqual([
+      // x: 300px over [-60, 120]; y: 100px over [0, 60]
+      [['x', 'y', [[166.67, 230], [200, 200], [233.33, 170]]]],
+      [
+        // 16 units wide (0.8 of 20): 26.67px; `y2`: 80px over [0, 10], from 130
+        ['x', 'y2', [[153.33, 180, 98, 130], [186.67, 213.33, 66, 130], [220, 246.67, 114, 130]]],
+        // `x2`: 80px over [0, 10], from 370; 16 units of `y`: 26.67px
+        ['x2', 'y', [[370, 394, 220, 246.67], [370, 442, 186.67, 213.33], [370, 418, 153.33, 180]]],
+      ],
+    ])
+  })
+
+  it('hover: the panel under the pointer, its own trace; events place points on their own axes', () => {
+    const at = (x: number, y: number) => {
+      const r = hoverPoints(s.hover, { x, y })
+      return r && r.points.map(p => [p.trace.index, p.index, placedEventPoint(p, s.hover).xpx, placedEventPoint(p, s.hover).ypx].map(v => typeof v === 'number' ? +v.toFixed(2) : v))
+    }
+    expect([at(200, 200), at(420, 200), at(200, 80), at(400, 80)]).toEqual([
+      [[0, 1, 200, 200]],
+      [[2, 1, 442, 200]],
+      [[1, 1, 200, 66]],
+      null,
+    ])
   })
 })
 

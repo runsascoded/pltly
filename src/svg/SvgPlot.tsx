@@ -181,6 +181,7 @@ function pinRanges(layout: Layout, scene: Scene): Layout {
   return {
     ...layout,
     xaxis: { ...layout.xaxis, range: layoutRange(scene.xaxis), autorange: false },
+    ...(scene.xaxis2 && { xaxis2: { ...layout.xaxis2, range: layoutRange(scene.xaxis2), autorange: false } }),
     yaxis: { ...layout.yaxis, range: layoutRange(scene.yaxis), autorange: false },
     ...(scene.yaxis2 && { yaxis2: { ...layout.yaxis2, range: layoutRange(scene.yaxis2), autorange: false } }),
   }
@@ -566,14 +567,13 @@ function MainTitle({ title }: { title: MainTitleScene }) {
   )
 }
 
-/** plotly's clip rects: a plot area (the one a y axis is drawn in), or the paper's width / height along one axis. */
+/** plotly's clip rects: a plot area (what an x and a y axis span), or the paper's width / height along one axis. */
 function clipRectOf(scene: Scene, c: ClipAxes): { x: number, y: number, width: number, height: number } {
   const { plot } = scene
-  const panelOf = (y: YAxisId) => scene.subplots.find(s => s.yaxes.includes(y)) ?? plot
-  if (c === 'x') return { x: plot.x, y: 0, width: plot.width, height: scene.height }
-  if (c.startsWith('x')) return panelOf(c.slice(1) as YAxisId)
-  const { y, height } = panelOf(c as YAxisId)
-  return { x: 0, y, width: scene.width, height }
+  const [, xid, yid] = c.match(/^(x2?)?(y2?)?$/)!
+  const { x, width } = scene.subplots.find(s => s.xaxis === xid) ?? (xid ? plot : { x: 0, width: scene.width })
+  const { y, height } = scene.subplots.find(s => (s.yaxes as string[]).includes(yid)) ?? (yid ? plot : { y: 0, height: scene.height })
+  return { x, y, width, height }
 }
 
 /**
@@ -584,7 +584,7 @@ function clipRectOf(scene: Scene, c: ClipAxes): { x: number, y: number, width: n
  */
 export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone }: { scene: Scene, legend?: LegendRenderOpts, fadedAxis?: AxisId | null, annotations?: Omit<AnnotationLayerProps, 'annotations'>, overlay?: ReactNode, standalone?: boolean }) {
   const clipId = `pltly-clip-${useId().replace(/:/g, '')}`
-  const axes = [scene.xaxis, scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])]
+  const axes = [scene.xaxis, ...(scene.xaxis2 ? [scene.xaxis2] : []), scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])]
   const axisOpacity = (axis: AxisScene) => axis.id === fadedAxis ? FADED_AXIS_OPACITY : undefined
   const clipRect = (c: ClipAxes) => clipRectOf(scene, c)
   const usedClips = new Set<ClipAxes>()
@@ -597,7 +597,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
   const patterns = new Map(scene.bars.flatMap(b => b.rects).flatMap(r => r.pattern ? [[patternKey(r.pattern), r.pattern]] : []))
   const patternIds = new Map([...patterns.keys()].map((key, i) => [key, `${clipId}-pattern${i}`]))
   const barNode = (bar: BarMark) => {
-    const clip = clipOf(`x${bar.yaxis}`)
+    const clip = clipOf(`${bar.xaxis}${bar.yaxis}`)
     // unclipped labels: clip the bars one by one instead of the trace
     const rectClip = bar.clipTexts ? undefined : clip
     const texts = new Map(bar.texts.map(t => [t.i, t]))
@@ -615,7 +615,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
   }
   const scatterNode = (sc: ScatterMark) => {
     const { fills, line, markers, texts } = sc
-    const clip = clipOf(`x${sc.yaxis}`)
+    const clip = clipOf(`${sc.xaxis}${sc.yaxis}`)
     // `cliponaxis: false`: only the fills and line are clipped
     const lineClip = sc.clip ? undefined : clip
     // `scattergl` (as SVG): the trace's opacity on the line and on each marker, as plotly's WebGL draws them
@@ -654,11 +654,11 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       </g>
     )
   }
-  const heatmapNode = (h: HeatmapMark) => <HeatmapNode key={`h${h.trace}`} mark={h} area={clipRect(`x${h.yaxis}`)} clip={clipOf(`x${h.yaxis}`)} standalone={standalone} />
+  const heatmapNode = (h: HeatmapMark) => <HeatmapNode key={`h${h.trace}`} mark={h} area={clipRect(`${h.xaxis}${h.yaxis}`)} clip={clipOf(`${h.xaxis}${h.yaxis}`)} standalone={standalone} />
   const marks = marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.kind === 'bar' ? barNode(m) : m.kind === 'heatmap' ? heatmapNode(m) : scatterNode(m))
   // (in a document of its own, as SVG)
   const glMarks = standalone && scene.scatters.some(s => s.gl) && <g className="pltly-gl">{scene.scatters.filter(s => s.gl).map(scatterNode)}</g>
-  const glTraces = useMemo(() => scene.scatters.filter(s => s.gl).map(mark => ({ mark, clip: clipRectOf(scene, `x${mark.yaxis}`) })), [scene])
+  const glTraces = useMemo(() => scene.scatters.filter(s => s.gl).map(mark => ({ mark, clip: clipRectOf(scene, `${mark.xaxis}${mark.yaxis}`) })), [scene])
   const gridLayer = (axis: AxisScene, grid: GridScene | null, className: string) => grid && (
     <g key={axis.id} className={className} opacity={axisOpacity(axis)}>
       {grid.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={grid.color} width={grid.width} dasharray={grid.dasharray} />)}

@@ -13,7 +13,7 @@
 import { findExtremes, type AxisKind, type Extremes } from './autorange'
 import { dashStyle } from './dash'
 import type { PlotSize } from './margins'
-import type { AxisId, AxisInput, ShapeLayout, YAxisId } from './schema'
+import { letterOf, type AxisId, type AxisInput, type ShapeLayout, type XAxisId, type YAxisId } from './schema'
 
 /** Which axis positions a coordinate, or the plot area (`0`–`1`, up from the bottom). */
 export type PositionRef = AxisId | 'paper'
@@ -59,13 +59,13 @@ export interface ShapeScene {
   clip: ClipAxes | null
 }
 
-/** plotly's clip ids (`clip<uid><id>`): `x` and a y axis (a subplot's plot area), or one of them, spanning the paper
- *  the other way. */
-export type ClipAxes = 'x' | YAxisId | `x${YAxisId}`
+/** plotly's clip ids (`clip<uid><id>`): an x and a y axis (a subplot's plot area), or one of them, spanning the
+ *  paper the other way. */
+export type ClipAxes = XAxisId | YAxisId | `${XAxisId}${YAxisId}`
 
-/** The clip for something on `x` / a y axis or paper, each way (`null`: paper both ways). */
+/** The clip for something on an axis or paper, each way (`null`: paper both ways). */
 export function clipAxes(x: AxisId | 'paper', y: AxisId | 'paper'): ClipAxes | null {
-  const id = `${x === 'paper' ? '' : 'x'}${y === 'paper' ? '' : y}`
+  const id = `${x === 'paper' ? '' : x}${y === 'paper' ? '' : y}`
   return id ? id as ClipAxes : null
 }
 
@@ -118,11 +118,11 @@ function pathExtent(path: PathSegment[], dim: 'x' | 'y'): [number, number] | nul
   return drawn.length ? [Math.min(...drawn), Math.max(...drawn)] : null
 }
 
-export function resolveShapes(shapes: readonly ShapeLayout[], toCalc: Record<AxisId, ToCalc>, dfltYRef: YAxisId, dfltLineColor: string): ResolvedShape[] {
+export function resolveShapes(shapes: readonly ShapeLayout[], toCalc: Record<AxisId, ToCalc>, dfltRefs: { x: XAxisId, y: YAxisId }, dfltLineColor: string): ResolvedShape[] {
   return shapes.flatMap((s, i) => {
     const type = s.type ?? (s.path ? 'path' : 'rect')
     if (s.visible === false || (type !== 'line' && type !== 'rect' && type !== 'path')) return []
-    const refs = { x: s.xref ?? 'x', y: s.yref ?? dfltYRef }
+    const refs = { x: s.xref ?? dfltRefs.x, y: s.yref ?? dfltRefs.y }
     if ((['x', 'y'] as const).some(l => refs[l] !== 'paper' && refs[l].charAt(0) !== l)) return []
     const pixel = { x: s.xsizemode === 'pixel', y: s.ysizemode === 'pixel' }
     const onAxis = (l: 'x' | 'y') => refs[l] === 'paper' ? paperPosition : toCalc[refs[l] as AxisId]
@@ -168,7 +168,7 @@ export function resolveShapes(shapes: readonly ShapeLayout[], toCalc: Record<Axi
  *  or, sized in px, the anchor, padded past it by the px they reach (plotly `calcPaddingOptions`). */
 export function shapeExtremes(shapes: readonly ResolvedShape[], id: AxisId, kind: AxisKind): Extremes[] {
   return shapes.flatMap(s => {
-    const { ref, anchor, v0, v1 } = id === 'x' ? s.x : s.y
+    const { ref, anchor, v0, v1 } = letterOf(id) === 'x' ? s.x : s.y
     if (ref !== id) return []
     const ppad = s.line.width / 2
     if (anchor === null) return isNaN(v0) ? [] : [findExtremes([v0, v1], { ppad }, kind)]

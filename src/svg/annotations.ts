@@ -18,7 +18,7 @@ import { contrast, DEFAULT_LINE, opacity, rgbOf, toRgbString } from './color'
 import { loneLabel, type LoneLabel } from './hoverLabels'
 import type { MeasureText } from './legend'
 import type { PlotSize } from './margins'
-import type { AnnotationLayout, AxisId, HoverLabel, YAxisId } from './schema'
+import { letterOf, type AnnotationLayout, type AxisId, type HoverLabel, type XAxisId, type YAxisId } from './schema'
 import { paperPosition, type PositionRef, type ToCalc } from './shapes'
 import { textBox, type TextBox } from './text'
 
@@ -101,7 +101,6 @@ export const ANNOTATION_DEFAULTS = {
   borderpad: 1,
   borderwidth: 1,
   showarrow: true,
-  xref: 'x',
   xanchor: 'auto',
   yanchor: 'auto',
   xshift: 0,
@@ -110,15 +109,16 @@ export const ANNOTATION_DEFAULTS = {
 
 export function resolveAnnotations(annotations: readonly AnnotationLayout[], opts: {
   toCalc: Record<AxisId, ToCalc>
+  dfltXRef: XAxisId
   dfltYRef: YAxisId
   font: Font
   dfltLineColor: string
   measure: MeasureText
 }): ResolvedAnnotation[] {
-  const { toCalc, dfltYRef, font: layoutFont, dfltLineColor, measure } = opts
+  const { toCalc, dfltXRef, dfltYRef, font: layoutFont, dfltLineColor, measure } = opts
   return annotations.flatMap((input, i) => {
     if (input.visible === false) return []
-    const a = { ...ANNOTATION_DEFAULTS, yref: dfltYRef, ...defined(input), textangle: Number(input.textangle ?? ANNOTATION_DEFAULTS.textangle) }
+    const a = { ...ANNOTATION_DEFAULTS, xref: dfltXRef, yref: dfltYRef, ...defined(input), textangle: Number(input.textangle ?? ANNOTATION_DEFAULTS.textangle) }
     const font = { ...layoutFont, ...defined(a.font) }
     // plotly's default text with a line is a space (a small, blank box)
     const text = input.text ?? (a.showarrow ? ' ' : '')
@@ -193,7 +193,7 @@ export function resolveAnnotations(annotations: readonly AnnotationLayout[], opt
 
 /** What the annotations on axis `id` add to its autorange: their text boxes and line ends. */
 export function annotationExtremes(annotations: readonly ResolvedAnnotation[], id: AxisId, kind: AxisKind): Extremes[] {
-  const letter = id === 'x' ? 'x' : 'y'
+  const letter = letterOf(id)
   return annotations.filter(a => a[letter].ref === id).map(a => {
     const { v, shift, size, textShift, tail } = a[letter]
     /** Pads for a point whose mark spans `half` px each way around `offset` px from it. */

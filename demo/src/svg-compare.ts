@@ -262,6 +262,7 @@ export interface Comparable {
   paperBg: string
   plotBg: string
   x: AxisC
+  x2: AxisC | null
   /** `null` when nothing is on it: plotly has no such axis, ours is blank. */
   y: AxisC | null
   y2: AxisC | null
@@ -327,13 +328,14 @@ export const dashNums = (s: string | null | undefined) => !s || s === 'none' ? [
 
 export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
   const { plot } = scene
-  const panelOf = (y: string) => scene.subplots.find(s => (s.yaxes as string[]).includes(y)) ?? plot
   const clipBox = (clip: ShapeScene['clip']): Box | null => {
     if (!clip) return null
-    const y = clip === 'x' ? null : clip.replace(/^x/, '')
+    const [, x, y] = clip.match(/^(x2?)?(y2?)?$/)!
+    const xs = scene.subplots.find(s => s.xaxis === x)
+    const ys = scene.subplots.find(s => (s.yaxes as string[]).includes(y))
     return {
-      ...(y && clip === y ? { x: 0, width: scene.width } : { x: plot.x, width: plot.width }),
-      ...(y ? { y: panelOf(y).y, height: panelOf(y).height } : { y: 0, height: scene.height }),
+      ...(x ? { x: (xs ?? plot).x, width: (xs ?? plot).width } : { x: 0, width: scene.width }),
+      ...(y ? { y: (ys ?? plot).y, height: (ys ?? plot).height } : { y: 0, height: scene.height }),
     }
   }
   const shape = ({ clip, dasharray, ...s }: ShapeScene): ShapeC => shapeC({ ...s, dash: dashNums(dasharray), clip: clipBox(clip) })
@@ -369,6 +371,7 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
     paperBg: normColor(scene.paperBg),
     plotBg: normColor(scene.plotBg),
     x: axis(scene.xaxis),
+    x2: scene.xaxis2 && axis(scene.xaxis2),
     y: scene.yaxis.ticks.length ? axis(scene.yaxis) : null,
     y2: scene.yaxis2 && axis(scene.yaxis2),
     order: marks.map(m => m.trace),
@@ -794,7 +797,9 @@ export async function fromPlotly(gd: any): Promise<Comparable> {
   const gs = { l: fl.xaxis._offset, t: mainY._offset, w: fl.xaxis._length, h: mainY._length }
   const root: Element = gd
   const svgRect = root.querySelector('.main-svg')!.getBoundingClientRect()
-  const axis = (id: 'x' | 'y' | 'y2'): AxisC => {
+  /** An axis by id (plotly's `getFromId`). */
+  const axisOf = (id: string) => fl[`${id[0]}axis${id.slice(1)}`]
+  const axis = (id: 'x' | 'x2' | 'y' | 'y2'): AxisC => {
     const letter = id[0]
     const ax = fl[`${letter}axis${id.slice(1)}`]
     // a hidden axis still computes ticks, but draws none (and `_vals` has the minor ones after the major ones)
@@ -810,8 +815,8 @@ export async function fromPlotly(gd: any): Promise<Comparable> {
       : null
     const zls = Array.from(root.querySelectorAll(`.zerolinelayer path.${id}zl`)) as SVGPathElement[]
     const zl = zls[0] as SVGPathElement | undefined
-    // an overlaying `y2`'s line is drawn with `y`'s subplot; a stacked one's, with its own
-    const lineEl = root.querySelector(id !== 'y2' || !fl.yaxis ? `path.${letter}lines-above` : fl.yaxis2.overlaying ? '.overlines-above path.xy2-y' : '.subplot.xy2 path.ylines-above') as SVGPathElement | null
+    // drawn with its main subplot; an overlaying axis's, with the subplot it overlays
+    const lineEl = root.querySelector(ax.overlaying ? `.overlines-above path.${ax._mainSubplot}-${letter}` : `.subplot.${ax._mainSubplot} path.${letter}lines-above`) as SVGPathElement | null
     const lineD = lineEl?.getAttribute('d') ?? ''
     const titleEl = root.querySelector(`text.${id}title`)
     const [titleDx, titleDy] = translateOf(titleEl?.parentElement ?? null)
@@ -858,11 +863,11 @@ export async function fromPlotly(gd: any): Promise<Comparable> {
 
   // one layer per `zorder` and type, in paint order: `heatmaplayer`, `barlayer`, `scatterlayer`, `barlayer2`, …
   const traceEls = Array.from(root.querySelectorAll('g.mlayer:not(.rangeplot)')).flatMap(l => Array.from(l.querySelectorAll('g.hm, .trace.bars, .trace.scatter')))
-  /** A trace's plot-area offsets: `x`'s, and its y axis's (a stacked `y2` has a panel of its own). */
+  /** A trace's plot-area offsets: its x axis's and its y axis's. */
   const offsetsOf = (tr: Element): [number, number] => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const ya = (tr as any).__data__[0].trace.yaxis === 'y2' ? fl.yaxis2 : fl.yaxis
-    return [fl.xaxis._offset, ya._offset]
+    const { xaxis, yaxis } = (tr as any).__data__[0].trace
+    return [axisOf(xaxis)._offset, axisOf(yaxis)._offset]
   }
   const bars: BarsC[] = traceEls.filter(el => el.matches('.bars')).map(tr => {
     const [ox, oy] = offsetsOf(tr)
@@ -917,13 +922,14 @@ export async function fromPlotly(gd: any): Promise<Comparable> {
   })
 
   // calcdata (for line points) by trace index, for the visible scatter traces in draw order
-  const scatterCd = (gd.calcdata as { trace: { type: string, visible: unknown, mode: string, zorder?: number, yaxis: string } }[][])
+  // (subplots in plotly's order: `xy`, `xy2`, `x2y`, `x2y2`)
+  const rank = ({ xaxis, yaxis }: { xaxis: string, yaxis: string }) => 2 * (xaxis.length - 1) + yaxis.length - 1
+  const scatterCd = (gd.calcdata as { trace: { type: string, visible: unknown, mode: string, zorder?: number, xaxis: string, yaxis: string } }[][])
     .filter(cd => cd[0].trace.type === 'scatter' && cd[0].trace.visible === true)
-    .sort((a, b) => (a[0].trace.zorder ?? 0) - (b[0].trace.zorder ?? 0) || a[0].trace.yaxis.length - b[0].trace.yaxis.length)
-  const xa = fl.xaxis
+    .sort((a, b) => (a[0].trace.zorder ?? 0) - (b[0].trace.zorder ?? 0) || rank(a[0].trace) - rank(b[0].trace))
   const scatters: ScatterC[] = traceEls.filter(el => el.matches('.scatter')).map((tr, k) => {
     const trace = scatterCd[k][0].trace
-    const ya = trace.yaxis === 'y2' ? fl.yaxis2 : fl.yaxis
+    const [xa, ya] = [axisOf(trace.xaxis), axisOf(trace.yaxis)]
     const [ox, oy] = offsetsOf(tr)
     const hasLines = trace.mode.includes('lines')
     const hasMarkers = trace.mode.includes('markers')
@@ -968,7 +974,7 @@ export async function fromPlotly(gd: any): Promise<Comparable> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const gl: GlC[] = (gd.calcdata as any[][]).filter(cd => cd[0].trace.type === 'scattergl' && cd[0].trace.visible === true).map(cd => {
     const { trace, t } = cd[0]
-    const ya = trace.yaxis === 'y2' ? fl.yaxis2 : fl.yaxis
+    const [xa, ya] = [axisOf(trace.xaxis), axisOf(trace.yaxis)]
     const scene = t._scene
     const toPts = (positions: ArrayLike<number>): Pt[][] => {
       const segs: Pt[][] = [[]]
@@ -1004,7 +1010,7 @@ export async function fromPlotly(gd: any): Promise<Comparable> {
     const image = g.querySelector('image') as SVGImageElement | null
     if (!image) return []
     const trace = g.__data__[0].trace
-    const ya = trace.yaxis === 'y2' ? fl.yaxis2 : fl.yaxis
+    const [xa, ya] = [axisOf(trace.xaxis), axisOf(trace.yaxis)]
     return [imagePixels(image.getAttribute('href') ?? image.getAttribute('xlink:href')!).then(({ width, height, data }) => ({
       trace: trace.index as number,
       box: { x: xa._offset + attr(image, 'x'), y: ya._offset + attr(image, 'y'), width: attr(image, 'width'), height: attr(image, 'height') },
@@ -1026,6 +1032,7 @@ export async function fromPlotly(gd: any): Promise<Comparable> {
     paperBg: normColor(fl.paper_bgcolor),
     plotBg: normColor(fl.plot_bgcolor),
     x: axis('x'),
+    x2: fl.xaxis2 ? axis('x2') : null,
     y: fl.yaxis ? axis('y') : null,
     y2: fl.yaxis2 ? axis('y2') : null,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
