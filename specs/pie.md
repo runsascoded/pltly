@@ -34,8 +34,8 @@ So there are no parity tests here. The design is tested against what we want, by
 
 ## Next
 
-1. **hccs-funds**: replace its recharts pies with `PieChart` (`legend="below"`, `areaScale`, `labels="inside"`, as the gallery's "Two pies" chart). A spec for funds once pltly's dist has `pltly/pie`.
-2. **380nwk**: its one plotly pie, when 380nwk draws with the SVG backend (all its charts are on plotly's today). Either `<PieChart>` directly, or `type: 'pie'` traces in `<Plot backend={SvgBackend}>` mapped onto `PieChart` (meaning, not plotly's look).
+1. **hccs-funds**: replace its recharts pies with `PieChart` (`legend="below"`, `areaScale`, `labels="inside"`, as the gallery's "Two pies" chart). Spec written: funds `specs/pltly-pie.md` (2026-12-26).
+2. **380nwk**: its one plotly pie (`ExpenseBreakdown.tsx`, through pltly's `<Plot>`) becomes `<PieChart>`, with a bump off its 2-month-old GitLab pin (no new type errors). `pltly/pie` needs nothing from either plot backend, so this doesn't wait for 380nwk to move to the SVG one. Spec written: 380nwk `www/specs/pltly-pie.md`. Mapping `type: 'pie'` traces in `<Plot backend={SvgBackend}>` onto `PieChart` is possible later, if a figure-driven app wants it.
 3. **path**: its station glyphs could use `wedgePath` and `areaScale`; the tweened angles stay path's, unless `PieChart` learns transitions. Map helpers (markers, panes) belong in an entry of their own, if anywhere in pltly.
 4. Not yet: angle transitions; showing a dropped label's text for a pie with no hole and no legend (a tapped wedge has nowhere to say what it is); arrow keys between wedges; a title; outside labels in their wedge's color.
 

@@ -73,5 +73,5 @@ Not pltly's. The page plumbing every HCCS data site repeats goes in the `site` p
 
 ## Consumers to notify
 
-- path: `~/c/hccs/path/www` (spec back to it once this ships: swap the local copies for pltly's imports).
-- hbt: `~/c/hccs/hbt/www` (same).
+- path: `~/c/hccs/path/www`. The toggles: `specs/pltly-toggle-options.md` (2026-12-26), with its `specs/tk-toggle.md`.
+- hbt: `~/c/hccs/hbt/www`. The toggles: `specs/pltly-toggle-options.md` (2026-12-26): pltly's options in hbt's own `Toggle`, its `tooltip` renamed `tip`.
