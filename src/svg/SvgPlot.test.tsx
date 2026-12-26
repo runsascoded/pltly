@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { SvgPlot } from './SvgPlot'
+import { SvgPlot, type SvgPlotProps } from './SvgPlot'
+import { pan } from './modules'
 import type { MeasureText } from './legend'
 
 /** Deterministic text measurement: 6px per char, ascent 10, descent 3. */
@@ -39,5 +40,51 @@ describe('SvgPlot (static markup)', () => {
     )
     expect(elements(html, 'tspan').map(t => t.dy)).toEqual(['0em', '1.3em'])
     expect(Array.from(html.matchAll(/<tspan[^>]*>([^<]*)<\/tspan>/g), m => m[1])).toEqual(['a', 'b'])
+  })
+})
+
+describe('gestures (the `pan` module)', () => {
+  const data = [{ type: 'scatter' as const, mode: 'lines' as const, x: [0, 1], y: [0, 1] }]
+  const fixed = { xaxis: { fixedrange: true }, yaxis: { fixedrange: true } }
+  /** What drawing throws, as `<name>: <message>` (`onError={false}`: no error boundary). */
+  const drawn = (props: Partial<SvgPlotProps>) => {
+    try {
+      renderToStaticMarkup(<SvgPlot data={data} width={300} height={200} measureText={measureText} onError={false} {...props} layout={{ showlegend: false, ...props.layout }} />)
+      return 'drawn'
+    } catch (e) { return `${(e as Error).name}: ${(e as Error).message}` }
+  }
+  const asks: Partial<SvgPlotProps>[] = [
+    { layout: { dragmode: 'pan' } },
+    { layout: { dragmode: 'zoom' }, scrollZoom: true },
+    { touch: 'drag' },
+    { layout: { dragmode: 'pan' }, scrollZoom: true, touch: 'drag' },
+  ]
+  const NEEDS = "(needs `pan` from 'pltly/svg/modules', in `modules`)"
+
+  it('a plot that asks for them without it throws, naming the import', () => {
+    expect(asks.map(drawn)).toEqual([
+      `UnsupportedFeatureError: layout.dragmode ${NEEDS}`,
+      `UnsupportedFeatureError: layout.dragmode, scrollZoom ${NEEDS}`,
+      `UnsupportedFeatureError: touch: 'drag' ${NEEDS}`,
+      `UnsupportedFeatureError: layout.dragmode, scrollZoom, touch: 'drag' ${NEEDS}`,
+    ])
+    expect(asks.map(props => drawn({ ...props, modules: [pan] }))).toEqual(asks.map(() => 'drawn'))
+  })
+
+  it('asking for nothing they could move needs nothing: plotly\'s default `\'zoom\'`, `dragmode: false`, fixed axes, `\'scrub\'`', () => {
+    expect([
+      {},
+      { layout: { dragmode: false as const } },
+      { layout: { dragmode: 'pan' as const, ...fixed }, scrollZoom: true, touch: 'drag' as const },
+      { touch: 'scrub' as const },
+    ].map(drawn)).toEqual(['drawn', 'drawn', 'drawn', 'drawn'])
+  })
+
+  it('`strict: false`: a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      expect(drawn({ layout: { dragmode: 'pan' }, strict: false })).toBe('drawn')
+      expect(warn.mock.calls).toEqual([[`pltly/svg: ignoring unsupported layout.dragmode ${NEEDS}`]])
+    } finally { warn.mockRestore() }
   })
 })

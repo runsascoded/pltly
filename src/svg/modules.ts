@@ -9,7 +9,9 @@
  *
  * A figure that needs one it wasn't given throws `UnsupportedFeatureError` naming the import (`strict: false`: a
  * warning, and it's left out; `scattergl` traces are drawn as SVG). Scatter and bar traces, shapes, annotations,
- * legends and hover need none.
+ * legends and hover need none. Without `pan`, dragging, the wheel and pinching don't move the plot; a plot that asks
+ * for them (`layout.dragmode` `'pan'` / `'zoom'`, `scrollZoom`, `touch: 'drag'`, on an axis without `fixedrange`) is
+ * reported the same way.
  */
 import { binHistograms } from './histogram'
 import { heatmapCalc, heatmapCell, heatmapImage, isValidZ } from './heatmap'
@@ -18,6 +20,8 @@ import { layoutColorbar } from './colorbar'
 import { GlCanvas } from './GlCanvas'
 import { constraintGroups, enforce } from './constraints'
 import { layoutImages, resolveImages } from './images'
+import { usePan } from './usePan'
+import { ZoomLayer } from './ZoomLayer'
 
 /** `histogram` traces: their bins (shared bins, `histfunc` / `histnorm` / `cumulative`), drawn as bars. */
 export const histogram = { name: 'histogram', binHistograms } as const
@@ -29,11 +33,16 @@ export const scattergl = { name: 'scattergl', GlCanvas } as const
 export const scaleanchor = { name: 'scaleanchor', constraintGroups, enforce } as const
 /** `layout.images`. */
 export const images = { name: 'images', resolveImages, layoutImages } as const
+/** Gestures that move the plot: a drag pans or zooms (`layout.dragmode`, `'zoom'` unless set), the wheel zooms
+ *  (`scrollZoom`), one finger drags (`touch: 'drag'`) or two pan and pinch x (`touch: 'scrub'`), and a double-click
+ *  or double tap resets. `<SvgPlot>` reads it when it mounts. */
+export const pan = { name: 'pan', usePan, ZoomLayer } as const
 
 export type HistogramModule = typeof histogram
 export type HeatmapModule = typeof heatmap
 export type ScatterglModule = typeof scattergl
 export type ScaleanchorModule = typeof scaleanchor
 export type ImagesModule = typeof images
-export type SvgModule = HistogramModule | HeatmapModule | ScatterglModule | ScaleanchorModule | ImagesModule
+export type PanModule = typeof pan
+export type SvgModule = HistogramModule | HeatmapModule | ScatterglModule | ScaleanchorModule | ImagesModule | PanModule
 export type SvgModuleName = SvgModule['name']

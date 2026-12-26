@@ -9,7 +9,8 @@
  * `x.range`, which has no range of its own to reset to (a double-click asks for `null`).
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { AXIS_KEYS, dragAxes, dragMode, keptRanges, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, zoomAbout, zoomAxes, zoomBox, zoomRanges, type DoubleClick, type TouchMode, type ZoomBox } from './pan'
+import { keptRanges, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, zoomAbout, zoomBox, zoomRanges, type DoubleClick, type TouchMode, type ZoomBox } from './pan'
+import { AXIS_KEYS, dragAxes, dragMode, zoomAxes } from './movable'
 import { movedBeyondTap, type Point } from '../interaction/tap'
 import { dragLinks, fixedAxes, linkedZoom, type DragLinks } from './constraints'
 import { letterOf, type AxisId, type AxisInput, type AxisLayout, type Layout, type XAxisId } from './schema'

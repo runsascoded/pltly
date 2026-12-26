@@ -1017,8 +1017,24 @@ path's main chunk grew 74 KB (27 KB gzip) on the bump from `41db4b1` to `ed6fa51
 - **A figure that needs one it wasn't given** throws `UnsupportedFeatureError` naming the import (`heatmap traces (needs \`heatmap\` from 'pltly/svg/modules', in \`modules\`)`). With `strict: false` it's a warning, and the feature is left out; `scattergl` traces are drawn as SVG instead. Hidden traces (`visible: false`) need nothing.
 - **The schema** checks `colorscale` names against a list ([`colorscale-check.ts`]), not the scales' colors, which only the `heatmap` module brings.
 - **Guard**: `pnpm check-dist` fails if `SvgBackend`, `SvgPlot`, `layoutScene` or `pltly/svg/static` statically reaches any of the optional files. Negative control: an import of `histogram.js` put back into the built `scene.js` fails it, naming the chain.
-- **Result**: path's imports bundle to 225.9 KB minified (86.6 KB gzip), from 247.3 (95.2): 21.5 KB saved. The heatmap / histogram glue left in `scene.ts`, `SvgPlot` and `hover.ts` is maybe 4–6 KB more. Next: pan and zoom gestures (`usePan`, `pan.ts`, the zoom layer; about 10 KB) as a module of their own.
+- **Result**: path's imports bundle to 225.9 KB minified (86.6 KB gzip), from 247.3 (95.2): 21.5 KB saved. The heatmap / histogram glue left in `scene.ts`, `SvgPlot` and `hover.ts` is maybe 4–6 KB more.
 - **Tests**: each module's absence throws, naming it; each figure needs only its own module; `strict: false` warns and leaves it out (`scattergl` as SVG); with the module the same figures draw it, and `scaleanchor` widens y to x's scale only with it. The unit tests and demo pages pass every module. `test/no-plotly` draws a heatmap through `pltly/svg/modules`.
+
+### Gestures: the `pan` module
+
+Dragging (pan, box zoom), wheel zoom, `touch: 'drag'`, `'scrub'`'s two-finger pan and pinch, and the double-click reset are the `pan` module ([`usePan.ts`], [`pan.ts`], [`ZoomLayer.tsx`]). Without it nothing moves the plot; hover, tap and scrub still work. That makes plotly's default box zoom opt-in, which suits apps that never wanted it (path and hbt fix every axis anyway).
+
+- **What's reported**: only an explicit request, on an axis that could move (not `fixedrange`): `layout.dragmode` `'pan'` / `'zoom'`, `scrollZoom`, `touch: 'drag'`. plotly's implicit `'zoom'` asks for nothing, so a plain figure draws, and a drag doesn't zoom. `strict` throws to the error boundary (`onError` names the import); `strict: false` warns once.
+- **Hooks**: `usePan` is a hook, so `<SvgPlot>` reads the module when it mounts; later `modules` changes don't add or remove it.
+- **[`movable.ts`]**: which axes a drag or the wheel could move (`dragMode`, `dragAxes`, `zoomAxes`), moved out of `pan.ts` so `<SvgPlot>` can check without importing the gestures.
+- **Guard**: `check-dist` now also fails if the core reaches `pan.js`, `usePan.js`, `ZoomLayer.js` or `constraints.js`.
+- **Result**: path's imports bundle to 214.2 KB minified (82.3 KB gzip), another 11.7 KB. From the 247.3 KB (95.2) before the split, 33.1 KB saved; 37.4 KB over the old pin's 176.8 remains, in code path reaches: the scene (second axes and panels, +13 KB), `SvgPlot`, ticks (minor ticks), hover, the schema and the legend, the error box.
+- **Who needs it**: ctbk (`dragmode: 'pan'`, `onXRangeChange`) and awair (`dragmode: 'pan'`, `scrollZoom`, `touch: 'scrub'`). 380nwk's `'pan'` charts too, once they're on the SVG backend.
+- **Tests**: unit (each request reported, named; plotly's default, `dragmode: false`, fixed axes and `'scrub'` not; `strict: false` warns; with `pan`, all draw), with negative controls (no report; the implicit `'zoom'` reported). e2e ([`svg-modules.spec.ts`]): without `pan` a drag shows no zoom box and moves nothing, with it the same drag box-zooms; `dragmode: 'pan'` without it calls `onError` naming the import and shows the error box. Negative control: the real `usePan` without the module fails the first.
+
+[`movable.ts`]: ../src/svg/movable.ts
+[`ZoomLayer.tsx`]: ../src/svg/ZoomLayer.tsx
+[`svg-modules.spec.ts`]: ../e2e/svg-modules.spec.ts
 
 [`modules.ts`]: ../src/svg/modules.ts
 [`colorscale-check.ts`]: ../src/svg/colorscale-check.ts

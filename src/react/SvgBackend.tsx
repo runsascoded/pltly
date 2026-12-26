@@ -99,8 +99,10 @@ export interface SvgBackendProps extends PlotBaseProps {
    *  `highlight.activeTrace`. */
   highlight?: UseTraceHighlightReturn
   /** What the figure needs beyond scatter and bar traces: `histogram`, `heatmap`, `scattergl`, `scaleanchor`, `images`,
-   *  from `pltly/svg/modules`, so apps that don't use them don't bundle them. A figure that needs one it wasn't given
-   *  throws `UnsupportedFeatureError` naming it. Keep the array stable (module-level or memoized). */
+   *  and `pan` for gestures that move the plot (drag, wheel, pinch), from `pltly/svg/modules`, so apps that don't use
+   *  them don't bundle them. A figure that needs one it wasn't given throws `UnsupportedFeatureError` naming it
+   *  (plotly's default `dragmode` asks for nothing: without `pan`, a drag just doesn't zoom). Keep the array stable
+   *  (module-level or memoized). */
   modules?: SvgPlotProps['modules']
 }
 

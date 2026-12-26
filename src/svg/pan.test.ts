@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AxisId, Layout } from './schema'
-import { dragAxes, keptRanges, ms2DateTime, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, zoomAbout, zoomAxes, zoomBox, zoomCorners, zoomRanges, type ZoomBox } from './pan'
+import { keptRanges, ms2DateTime, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, zoomAbout, zoomBox, zoomCorners, zoomRanges, type ZoomBox } from './pan'
+import { dragAxes, zoomAxes } from './movable'
 
 const ms = (s: string) => Date.parse(`${s}Z`)
 

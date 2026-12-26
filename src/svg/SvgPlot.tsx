@@ -14,7 +14,7 @@
  */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { yAxisIdOf, type AxisId, type Layout, type Trace, type YAxisId } from './schema'
-import { layoutRange, layoutScene, marksInOrder, moduleOf, type AxisScene, type BarMark, type GridScene, type HeatmapMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
+import { layoutRange, layoutScene, marksInOrder, moduleOf, needsModule, reporter, type AxisScene, type BarMark, type GridScene, type HeatmapMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
 import type { ColorbarScene } from './colorbar'
 import type { ImageScene } from './images'
 import type { ClipAxes } from './shapes'
@@ -28,11 +28,11 @@ import { AnnotationLayer, type AnnotationHandlers, type AnnotationLayerProps } f
 import { HoverLayer, type HoverEvent } from './HoverLayer'
 import { LegendLayer, MarkerShape, type LegendItemRenderer, type LegendItemState, type LegendRenderOpts } from './LegendLayer'
 import { PatternDef } from './PatternFill'
-import type { ScatterglModule, SvgModule } from './modules'
+import type { PanModule, ScatterglModule, SvgModule } from './modules'
 import { TextAt, TextLines } from './TextLines'
-import { zoomCorners, zoomboxPath, type DoubleClick, type TouchMode } from './pan'
-import { usePan, type RelayoutUpdate, type ZoomDrag } from './usePan'
-import { BACKGROUND, DEFAULT_LINE, luminance } from '../core/color'
+import type { DoubleClick, TouchMode } from './pan'
+import type { RelayoutUpdate } from './usePan'
+import { dragAxes, zoomAxes } from './movable'
 import { recordFigure, SVG_PLOT_CLASS } from './figure'
 import { ErrorFrame, PlotErrorBoundary, type ErrorFallback } from './PlotErrorBoundary'
 import { errorReporter } from '../core/errors'
@@ -98,7 +98,8 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
    *  lays the plot out again. */
   legendItem?: LegendItemRenderer
   /** What the figure needs beyond scatter and bar traces: `histogram`, `heatmap`, `scattergl`, `scaleanchor`, `images`
-   *  (`pltly/svg/modules`). Keep the array stable (module-level or memoized): a new one lays the plot out again. */
+   *  (`pltly/svg/modules`), and `pan` for anything that moves the plot (drag, wheel, pinch, double-click reset; read
+   *  when the plot mounts). Keep the array stable (module-level or memoized): a new one lays the plot out again. */
   modules?: readonly SvgModule[]
   /** Receives each laid-out `Scene` after it renders (debugging / tests). */
   onScene?: (scene: Scene) => void
@@ -138,7 +139,8 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   touchDrag?: boolean
   /** plotly's `config.scrollZoom`: the wheel zooms the hovered panel's axes without `fixedrange`, about the pointer,
    *  whatever the `dragmode` (plotly's factor, `exp(deltaY / 200)` with `deltaY` clamped to ±20). Each step shows at
-   *  once; `onRelayout` / `onXRangeChange` get the range 50ms after the last wheel event. Default `false`. */
+   *  once; `onRelayout` / `onXRangeChange` get the range 50ms after the last wheel event. Default `false`. Needs the
+   *  `pan` module, as do drags (`layout.dragmode`), `touch: 'drag'` and `'scrub'`'s two fingers. */
   scrollZoom?: boolean
   /** The plot failed to draw (e.g. `strict`'s `UnsupportedFeatureError`). Whether or not this is passed, the error
    *  doesn't throw: a box the plot's size (`data-pltly-error`) says so (`errorFallback`) until `data`, `layout`,
@@ -177,6 +179,27 @@ function useContainerSize(enabled: boolean) {
 
 const EMPTY_LAYOUT: Layout = {}
 const NO_TRACES: Trace[] = []
+
+/** What `<SvgPlot>` uses of the `pan` module. */
+type Gestures = { usePan: PanModule['usePan'], ZoomLayer: (props: Parameters<PanModule['ZoomLayer']>[0]) => ReactNode }
+
+/** Without the `pan` module: nothing moves the plot (so there's no zoom box). */
+const NO_PAN: Gestures = {
+  usePan: (_ref, layout) => ({ layout, dragging: false, zoom: null }),
+  ZoomLayer: () => null,
+}
+
+/** A plot that asks for gestures (an explicit `dragmode`, `scrollZoom`, `touch: 'drag'`), on an axis they could move,
+ *  without the `pan` module: reported once per change (`strict`: thrown, to the error boundary). plotly's default
+ *  `'zoom'` asks for nothing. */
+function useGesturesReport(pan: boolean, layout: Layout, scrollZoom: boolean | undefined, touch: TouchMode, strict: boolean) {
+  const asked = pan ? '' : [
+    layout.dragmode !== undefined && dragAxes(layout).length && 'layout.dragmode',
+    scrollZoom && zoomAxes(layout).length && 'scrollZoom',
+    touch === 'drag' && dragAxes(layout).length && "touch: 'drag'",
+  ].filter(Boolean).join(', ')
+  useMemo(() => { if (asked) reporter(strict)(asked, needsModule('pan')) }, [asked, strict])
+}
 
 /** Pin `layout`'s axes to `scene`'s resolved ranges (plotly's `applyFadeSolo` pins them after a
  *  fade restyle, so e.g. an active-trace bar `width` doesn't re-autorange). */
@@ -311,6 +334,9 @@ function SvgPlotView({
   const ranged = useMemo(() => withXRange(layout, xRange), [layout, xKey])
   const xControl = xRange === undefined ? undefined : { range: xRange, onChange: onXRangeChange }
   const touch: TouchMode = touchMode ?? (touchDrag ? 'drag' : 'scroll')
+  // (a hook: read when the plot mounts, so later renders call the same hooks)
+  const [{ usePan, ZoomLayer }] = useState<Gestures>(() => moduleOf(modules, 'pan') ?? NO_PAN)
+  useGesturesReport(usePan !== NO_PAN.usePan, ranged, scrollZoom, touch, strict)
   const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl })
 
   const scene = useMemo(() => {
@@ -547,17 +573,6 @@ function ColorbarLayer({ cb, id }: { cb: ColorbarScene, id: string }) {
         </text>
       )}
       <rect className="pltly-cboutline" x={outline.x} y={outline.y} width={outline.width} height={outline.height} fill="none" stroke={outline.stroke} strokeWidth={outline.strokeWidth} />
-    </g>
-  )
-}
-
-/** plotly's zoom box (`dragbox#makeZoombox`, `makeCorners`): the plot area outside the box dimmed, dark over a light
- *  plot background and light over a dark one, and corner marks. */
-function ZoomLayer({ scene: { plotBg }, zoom: { box, start, area } }: { scene: Scene, zoom: ZoomDrag }) {
-  return (
-    <g className="pltly-zoomlayer" transform={`translate(${area.x},${area.y})`} pointerEvents="none">
-      <path className="pltly-zoombox" d={zoomboxPath(box, [area.width, area.height])} fill={luminance(plotBg) > 0.2 ? 'rgba(0,0,0,0.4)' : 'rgba(255,255,255,0.3)'} strokeWidth={0} />
-      <path className="pltly-zoombox-corners" d={zoomCorners(box, start)} fill={BACKGROUND} stroke={DEFAULT_LINE} strokeWidth={1} />
     </g>
   )
 }

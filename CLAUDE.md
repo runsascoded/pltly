@@ -102,7 +102,7 @@ src/
 │   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels
 │   ├── AnnotationLayer.tsx  # Renders annotations; click / hover events
 │   ├── dash.ts          # line.dash → stroke-dasharray (plotly dashStyle)
-│   ├── modules.ts       # `pltly/svg/modules`: histogram, heatmap, scattergl, scaleanchor, images; passed in `modules`, so apps that don't draw them don't bundle them
+│   ├── modules.ts       # `pltly/svg/modules`: histogram, heatmap, scattergl, scaleanchor, images, pan (gestures); passed in `modules`, so apps that don't use them don't bundle them
 │   ├── colorscale-check.ts  # Colorscale names and stop arrays the schema accepts (no colors)
 │   ├── schema.ts        # Supported plotly-subset attributes, as TS types and the runtime spec strict mode checks (`schema-parity.test.ts` keeps them in step); UnsupportedFeatureError
 │   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port)
@@ -120,6 +120,8 @@ src/
 │   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search; `scattergl`'s WebGL rules, heatmap cells)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
 │   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene; touch scrub (`touch: 'scrub'`)
+│   ├── movable.ts       # Which axes a drag, the wheel or a pinch could move (`dragmode`, `fixedrange`); outside the `pan` module, so `<SvgPlot>` can tell a plot asks for gestures
+│   ├── ZoomLayer.tsx    # The zoom box a `'zoom'` drag draws (`pan` module)
 │   ├── pan.ts           # `dragmode` `'pan'` / `'zoom'`: which axes move, pan and zoom-box math (aspect-locked when constrained), wheel zoom and pinch math, plotly's `onRelayout` update
 │   ├── usePan.ts        # The drag: pan previews, the zoom box, wheel zoom (`scrollZoom`), two-finger pinch, keeps the ranges, double-click / double-tap reset
 │   ├── GlCanvas.tsx     # `scattergl` traces on a canvas over the plot (plotly's WebGL layer); `sceneToSvg` draws them as SVG

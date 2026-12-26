@@ -793,18 +793,24 @@ export function layoutRange({ range, type }: Pick<AxisScene, 'range' | 'type'>):
   return type === 'date' ? [msToDate(range[0]), msToDate(range[1])] : [range[0], range[1]]
 }
 
-export function layoutScene(data: readonly Trace[], layout: Layout, opts: LayoutSceneOpts): Scene {
-  const strict = opts.strict ?? true
-  const warn = opts.warn ?? ((msg: string) => console.warn(msg))
-  const report: Report = strict
+/** What isn't drawn: with `strict` (the default), an `UnsupportedFeatureError`; otherwise a warning. */
+export function reporter(strict = true, warn: (msg: string) => void = msg => console.warn(msg)): Report {
+  return strict
     ? (attr, detail) => { throw new UnsupportedFeatureError(attr, detail) }
     : (attr, detail) => warn(`pltly/svg: ignoring unsupported ${attr}${detail ? ` (${detail})` : ''}`)
+}
+
+/** How a figure that needs a module it wasn't given is reported. */
+export const needsModule = (name: SvgModuleName) => `needs \`${name}\` from 'pltly/svg/modules', in \`modules\``
+
+export function layoutScene(data: readonly Trace[], layout: Layout, opts: LayoutSceneOpts): Scene {
+  const report = reporter(opts.strict, opts.warn)
   validate(data, layout, report)
   const typeOf = (t: Trace) => t.type ?? 'scatter'
   /** A module the figure needs: given, or reported (and, with `strict: false`, done without). */
   const need = <N extends SvgModuleName>(name: N, what: string) => {
     const m = moduleOf(opts.modules, name)
-    if (!m) report(what, `needs \`${name}\` from 'pltly/svg/modules', in \`modules\``)
+    if (!m) report(what, needsModule(name))
     return m
   }
   const drawn = (type: string) => data.some(t => typeOf(t) === type && t.visible !== false)
