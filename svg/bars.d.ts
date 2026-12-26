@@ -17,7 +17,7 @@ export interface BarInput {
     orientation: 'v' | 'h';
     /** Position-axis values (linear space; ms for dates); `undefined` = missing. */
     pos: (number | undefined)[];
-    /** Size-axis values; `undefined` = missing. */
+    /** Size-axis values (data units, also on a log axis, as plotly stacks them); `undefined` = missing. */
     size: (number | undefined)[];
     /** Data-unit bar width (plotly `trace.width`). */
     width?: number | number[];
@@ -31,6 +31,8 @@ export interface BarInput {
      *  group, except in `group` mode. */
     offsetIndex?: number;
     offsetGroups?: number;
+    /** A one-bin histogram's bin width (plotly `width1`): the position spacing, when there's no other. */
+    width1?: number;
 }
 export interface BarLayoutOpts {
     mode: BarMode;
@@ -78,6 +80,11 @@ export interface TickForcing {
 }
 /** plotly: axes.ts#minDtick (verbatim logic). */
 export declare function minDtick(ax: TickForcing, newDiff: number, newFirst: number, allow: boolean): void;
+/** plotly: src/lib/search.ts#distinctVals */
+export declare function distinctVals(valsIn: number[]): {
+    vals: number[];
+    minDiff: number;
+};
 /**
  * Cross-trace bar calc for the (visible) bar traces of one orientation on one pair of axes.
  * plotly: cross_trace_calc.ts#setGroupPositions. `group` mode leaves traces with an `offset` out of the

@@ -118,7 +118,7 @@ const roundDays = [1, 2, 3, 7, 14];
  * Smallest element of sorted `arr` strictly greater than `val` (else the last element); `reverse`: the largest
  * strictly less. plotly: src/lib/search.ts#roundUp (:105).
  */
-function roundUp(val, arr, reverse = false) {
+export function roundUp(val, arr, reverse = false) {
     let low = 0;
     let high = arr.length - 1;
     let c = 0;
@@ -157,7 +157,7 @@ function log10p(x) {
  * "Nice" dtick + tick0 from a rough spacing. plotly: axes.ts#autoTicks (:1403-1508), linear, log, date and
  * category branches (angular omitted).
  */
-function autoTicks(type, roughDTick, range, tickformat, minor = false) {
+export function autoTicks(type, roughDTick, range, tickformat, minor = false) {
     const getBase = (v) => pow(v, floor(log10p(roughDTick)));
     if (type === 'log') {
         // (log axes get more ticks than `nticks` asks for; minor ones, under the major ones, needn't)
@@ -299,7 +299,7 @@ function monthsOf(dtick) {
     return Number(dtick.substr(1));
 }
 /** Step one tick. plotly: axes.ts#tickIncrement (:1577). */
-function tickIncrement(x, dtick, axrev) {
+export function tickIncrement(x, dtick, axrev) {
     const sign = axrev ? -1 : 1;
     if (typeof dtick === 'number')
         return increment(x, sign * dtick);
@@ -317,7 +317,7 @@ function tickIncrement(x, dtick, axrev) {
     return floor(x2) + log(d3Round(pow(10, frac), 1)) / LN10;
 }
 /** plotly: axes.ts#expandRange (:84) — pad by 1e-4 of the span so edge ticks survive rounding. */
-function expandRange([r0, r1]) {
+export function expandRange([r0, r1]) {
     const delta = (r1 - r0) * 0.0001;
     return [r0 - delta, r1 + delta];
 }
@@ -326,7 +326,7 @@ function expandRange([r0, r1]) {
  * plotly: axes.ts#tickFirst (:1608-1655): numeric, log (`'L<f>'`, `'D1'` / `'D2'`), and `'M<n>'` (which walks
  * from tick0 in growing month jumps until two steps straddle `r0`).
  */
-function tickFirst(r0, dtick, tick0, axrev) {
+export function tickFirst(r0, dtick, tick0, axrev) {
     const sRound = axrev ? floor : ceil;
     if (typeof dtick === 'number')
         return sRound((r0 - tick0) / dtick) * dtick + tick0;
@@ -666,6 +666,25 @@ function tickLabel(x, ax, extraPrecision, state) {
  * → `tickText(ax, v, 'hover')` → `formatDate` / `formatLog` / `formatLinear` → `numFormat` (hover branch). In array
  * tick mode, a value within 1/10000 of the range from a `tickval` shows its `ticktext`.
  */
+/** plotly `LOG_CLIP`: where a log axis puts what isn't positive (`c2l(v, true)`), in range lengths below its middle. */
+const LOG_CLIP = 10;
+/** plotly `c2l(v, true)`: on a log axis, the log10 of a data value, and what isn't positive `LOG_CLIP` range lengths
+ *  below the range's middle (fills and bars from zero run off the plot); on others, the value. */
+export function clipC2l(type, range, v) {
+    if (type !== 'log')
+        return v;
+    const [r0, r1] = range;
+    return v > 0 ? log(v) / LN10 : 0.5 * (r0 + r1 - 2 * LOG_CLIP * abs(r0 - r1));
+}
+/** plotly `hoverLabelText` of a data value (`c2l`): on a log axis, its log10, and what isn't positive `0` or negated
+ *  (`logOffScale`); on others, `hoverLabelText`. */
+export function dataHoverLabelText(ax, v, hoverformat) {
+    if (ax.type !== 'log')
+        return hoverLabelText(ax, v, hoverformat);
+    if (v > 0)
+        return hoverLabelText(ax, log(v) / LN10, hoverformat);
+    return v === 0 ? '0' : MINUS_SIGN + hoverLabelText(ax, log(-v) / LN10, hoverformat);
+}
 export function hoverLabelText(ax, v, hoverformat) {
     if (ax.tickmode === 'array' && ax.ticktext && ax.tickvals) {
         const minDiff = abs(ax.range[1] - ax.range[0]) / 10000;

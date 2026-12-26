@@ -137,6 +137,29 @@ export declare function msToDate(ms: number): string;
  */
 export declare function autoRange(extent: [number, number], length: number, padded?: boolean, rangemode?: RangeMode): [number, number];
 /**
+ * Smallest element of sorted `arr` strictly greater than `val` (else the last element); `reverse`: the largest
+ * strictly less. plotly: src/lib/search.ts#roundUp (:105).
+ */
+export declare function roundUp(val: number, arr: number[], reverse?: boolean): number;
+/**
+ * "Nice" dtick + tick0 from a rough spacing. plotly: axes.ts#autoTicks (:1403-1508), linear, log, date and
+ * category branches (angular omitted).
+ */
+export declare function autoTicks(type: AxisType, roughDTick: number, range: [number, number], tickformat?: string, minor?: boolean): {
+    dtick: number | string;
+    tick0: number;
+};
+/** Step one tick. plotly: axes.ts#tickIncrement (:1577). */
+export declare function tickIncrement(x: number, dtick: number | string, axrev: boolean): number;
+/** plotly: axes.ts#expandRange (:84) — pad by 1e-4 of the span so edge ticks survive rounding. */
+export declare function expandRange([r0, r1]: [number, number]): [number, number];
+/**
+ * First tick at or inside `r0` (the expanded range start, in axis direction).
+ * plotly: axes.ts#tickFirst (:1608-1655): numeric, log (`'L<f>'`, `'D1'` / `'D2'`), and `'M<n>'` (which walks
+ * from tick0 in growing month jumps until two steps straddle `r0`).
+ */
+export declare function tickFirst(r0: number, dtick: number | string, tick0: number, axrev: boolean): number;
+/**
  * d3-format as templates apply it (`%{y:,.0f}`): plotly `lib#numberFormat` — `adjustFormat`, and the
  * minus sign is d3's own: U+2212 in d3-format 3 (the fork, and here), a hyphen in 1.4 (stock 2.x).
  */
@@ -144,12 +167,12 @@ export declare function templateNumberFormat(format: string): (n: number) => str
 /** A d3-time-format string (plus plotly's `%<n>f` / `%h`) applied to timezone-naive ms, as
  *  `hovertemplate`'s `%{x|%b %Y}` does (plotly `lib/dates.ts#formatDate` with a format). */
 export declare function formatDateWith(ms: number, fmt: string): string;
-/**
- * Hover label text for linear value `v` (ms on date axes, log10 units on log axes): the tick formatter with
- * `hover = true` (extra precision, one-line dates, `hoverformat` over `tickformat`). plotly: axes.ts#hoverLabelText
- * → `tickText(ax, v, 'hover')` → `formatDate` / `formatLog` / `formatLinear` → `numFormat` (hover branch). In array
- * tick mode, a value within 1/10000 of the range from a `tickval` shows its `ticktext`.
- */
+/** plotly `c2l(v, true)`: on a log axis, the log10 of a data value, and what isn't positive `LOG_CLIP` range lengths
+ *  below the range's middle (fills and bars from zero run off the plot); on others, the value. */
+export declare function clipC2l(type: AxisType, range: readonly [number, number], v: number): number;
+/** plotly `hoverLabelText` of a data value (`c2l`): on a log axis, its log10, and what isn't positive `0` or negated
+ *  (`logOffScale`); on others, `hoverLabelText`. */
+export declare function dataHoverLabelText(ax: TickState, v: number, hoverformat?: string): string;
 export declare function hoverLabelText(ax: TickState, v: number, hoverformat?: string): string;
 /**
  * Compute tick values + labels for a plotly-style axis. Mirrors plotly's `prepTicks` → `calcTicks`

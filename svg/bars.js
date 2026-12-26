@@ -12,7 +12,7 @@
  * category position axes, histogram/funnel/waterfall/barpolar, `cornerradius`.
  */
 import { findExtremes } from './autorange.js';
-const { abs, min, round } = Math;
+const { abs, log, min, round, LN10 } = Math;
 /** plotly: axes.ts#minDtick (verbatim logic). */
 export function minDtick(ax, newDiff, newFirst, allow) {
     if (!allow) {
@@ -35,7 +35,7 @@ export function minDtick(ax, newDiff, newFirst, allow) {
     }
 }
 /** plotly: src/lib/search.ts#distinctVals */
-function distinctVals(valsIn) {
+export function distinctVals(valsIn) {
     const vals = valsIn.slice().sort((a, b) => a - b);
     const last = vals.length - 1;
     let minDiff = (vals[last] - vals[0]) || 1;
@@ -64,16 +64,20 @@ class Sieve {
         this.sepNegVal = opts.sepNegVal;
         this.overlapNoMerge = opts.overlapNoMerge;
         const positions = [];
+        // one-bin histograms' widths (plotly `width1`)
+        let width1 = Infinity;
         for (const tr of traces) {
             for (const bar of tr.cd)
                 if (bar.p !== undefined)
                     positions.push(bar.p);
+            if (tr.cd.length && tr.input.width1)
+                width1 = min(tr.input.width1, width1);
         }
         this.positions = positions;
         const dv = distinctVals(positions);
         this.distinctPositions = dv.vals;
         // plotly: sieve.ts — categories are always one unit apart
-        this.minDiff = opts.posKind === 'category' ? 1 : dv.minDiff;
+        this.minDiff = opts.posKind === 'category' ? 1 : dv.vals.length === 1 && width1 !== Infinity ? width1 : min(dv.minDiff, width1);
         this.binWidth = this.minDiff;
     }
     put(position, group, value) {
@@ -271,6 +275,12 @@ function updatePositionAxis(sieve, allowMinDtick, posKind, posForcing) {
         tr.posExtremes = findExtremes(pts, { padded: false }, posKind);
     }
 }
+/** Size-axis extremes over data-unit values: on a log axis, their log10s (plotly `findExtremes` reads them with
+ *  `c2l`, so the axis leaves out what isn't positive, and `tozero` doesn't apply). */
+function sizeExtremes(pts, opts, sizeKind) {
+    const l = sizeKind === 'log' ? pts.map(v => isNum(v) && v > 0 ? log(v) / LN10 : undefined) : pts;
+    return findExtremes(l, opts, sizeKind);
+}
 /** plotly: cross_trace_calc.ts#setBaseAndTop — size-axis extremes: tops (padded) + zero. */
 function setBaseAndTop(sieve, sizeKind) {
     for (const tr of sieve.traces) {
@@ -283,7 +293,7 @@ function setBaseAndTop(sieve, sizeKind) {
             if (!bar.hasB || !bar.b)
                 tozero = true;
         }
-        tr.sizeExtremes = findExtremes(pts, { tozero, padded: true }, sizeKind);
+        tr.sizeExtremes = sizeExtremes(pts, { tozero, padded: true }, sizeKind);
     }
 }
 /** plotly: cross_trace_calc.ts#stackBars — cumulative bases via the sieve; `tozero: true` always. */
@@ -300,7 +310,7 @@ function stackBars(sieve, sizeKind) {
             bar.b = base;
             pts.push(base + value);
         }
-        tr.sizeExtremes = findExtremes(pts, { tozero: true, padded: true }, sizeKind);
+        tr.sizeExtremes = sizeExtremes(pts, { tozero: true, padded: true }, sizeKind);
     }
     // plotly: #setGroupPositionsInStackOrRelativeMode
     for (const tr of sieve.traces) {
@@ -342,7 +352,7 @@ function normalizeBars(sieve, total, mode, sizeKind) {
             if (!bar.hasB || !bar.b)
                 tozero = true;
         }
-        tr.sizeExtremes = findExtremes(pts, { tozero, padded }, sizeKind);
+        tr.sizeExtremes = sizeExtremes(pts, { tozero, padded }, sizeKind);
     }
 }
 /**

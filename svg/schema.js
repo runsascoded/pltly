@@ -118,6 +118,30 @@ export const SCATTER_SPEC = {
     stackgaps: ['infer zero', 'interpolate'],
     orientation: ['v'],
 };
+const BAR_TEXT_SPEC = {
+    text: isHoverText,
+    texttemplate: (v) => isString(v) && isPlainHoverText(v),
+    textposition: ['inside', 'outside', 'auto', 'none'],
+    textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString, shadow: isStringOrStringArray },
+    textangle: (v) => v === 'auto' || isAngle(v),
+    constraintext: ['inside', 'outside', 'both', 'none'],
+    insidetextanchor: ['end', 'middle', 'start'],
+    cliponaxis: [true, false],
+};
+const BAR_MARKER_SPEC = {
+    color: isStringOrStringArray,
+    opacity: oneOrEach(v => v === null || isFraction(v)),
+    line: { color: isString, width: isNonNegNumber },
+    pattern: {
+        shape: oneOrEach(v => ['', '/', '\\', 'x', '-', '|', '+', '.'].includes(v)),
+        size: oneOrEach(isNonNegNumber),
+        solidity: oneOrEach(isFraction),
+        fillmode: ['replace', 'overlay'],
+        fgcolor: isStringOrStringArray,
+        bgcolor: isStringOrStringArray,
+        fgopacity: isFraction,
+    },
+};
 export const BAR_SPEC = {
     ...TRACE_COMMON,
     type: ['bar'],
@@ -127,28 +151,26 @@ export const BAR_SPEC = {
     base: (v) => isScalar(v) || isDataArray(v),
     offsetgroup: isString,
     alignmentgroup: isString,
-    marker: {
-        color: isStringOrStringArray,
-        opacity: oneOrEach(v => v === null || isFraction(v)),
-        line: { color: isString, width: isNonNegNumber },
-        pattern: {
-            shape: oneOrEach(v => ['', '/', '\\', 'x', '-', '|', '+', '.'].includes(v)),
-            size: oneOrEach(isNonNegNumber),
-            solidity: oneOrEach(isFraction),
-            fillmode: ['replace', 'overlay'],
-            fgcolor: isStringOrStringArray,
-            bgcolor: isStringOrStringArray,
-            fgopacity: isFraction,
-        },
-    },
-    text: isHoverText,
-    texttemplate: (v) => isString(v) && isPlainHoverText(v),
-    textposition: ['inside', 'outside', 'auto', 'none'],
-    textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString, shadow: isStringOrStringArray },
-    textangle: (v) => v === 'auto' || isAngle(v),
-    constraintext: ['inside', 'outside', 'both', 'none'],
-    insidetextanchor: ['end', 'middle', 'start'],
-    cliponaxis: [true, false],
+    marker: BAR_MARKER_SPEC,
+    ...BAR_TEXT_SPEC,
+};
+const HISTOGRAM_BINS_SPEC = { start: isNumber, end: isNumber, size: (v) => isNumber(v) && v > 0 };
+export const HISTOGRAM_SPEC = {
+    ...TRACE_COMMON,
+    type: ['histogram'],
+    orientation: ['v', 'h'],
+    histfunc: ['count', 'sum', 'avg', 'min', 'max'],
+    histnorm: ['', 'percent', 'probability', 'density', 'probability density'],
+    cumulative: { enabled: [true, false], direction: ['increasing', 'decreasing'], currentbin: ['include', 'exclude', 'half'] },
+    xbins: HISTOGRAM_BINS_SPEC,
+    ybins: HISTOGRAM_BINS_SPEC,
+    nbinsx: (v) => Number.isInteger(v) && v >= 0,
+    nbinsy: (v) => Number.isInteger(v) && v >= 0,
+    bingroup: isString,
+    offsetgroup: isString,
+    alignmentgroup: isString,
+    marker: BAR_MARKER_SPEC,
+    ...BAR_TEXT_SPEC,
 };
 const AXIS_SPEC = {
     visible: [true, false],
@@ -441,6 +463,8 @@ export function validate(data, layout, report = (attr, detail) => { throw new Un
             walk(trace, SCATTER_SPEC, 'scatter', report);
         else if (type === 'bar')
             walk(trace, BAR_SPEC, 'bar', report);
+        else if (type === 'histogram')
+            walk(trace, HISTOGRAM_SPEC, 'histogram', report);
         else
             report(`${type}`, 'trace type');
     });

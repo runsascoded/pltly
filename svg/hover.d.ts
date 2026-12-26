@@ -144,6 +144,11 @@ export interface HoverBarTrace extends HoverTraceBase {
     lineWidth: number;
     /** The trace sets a `base`: its hover value is where a bar ends, not its size. */
     hasBase: boolean;
+    /** A histogram's bins, by bar: hover spans (plotly `ph0` / `ph1`; not for cumulative ones), and the data in each. */
+    histogram?: {
+        ph?: [number, number][];
+        pts: number[][];
+    };
 }
 export type HoverTrace = HoverScatterTrace | HoverBarTrace;
 export interface HoverModel {
@@ -280,16 +285,20 @@ export declare function hoverChanged(prev: HoverResult | null, next: HoverResult
 /** Event data for a hovered point (plotly `makeEventData` + `appendArrayPointValue` subset). */
 export interface HoverEventPoint {
     curveNumber: number;
-    /** `null` for a point a stack added at another trace's x (as plotly's). */
-    pointNumber: number | null;
-    pointIndex: number | null;
+    /** `null` for a point a stack added at another trace's x (as plotly's); absent for a histogram's bin (`binNumber`). */
+    pointNumber?: number | null;
+    pointIndex?: number | null;
+    /** A histogram's: which bin (as plotly's, counted from the first nonempty one), and the indices of the data in it. */
+    binNumber?: number;
+    pointNumbers?: number[];
+    pointIndices?: number[];
     x: number | string | undefined;
     y: number | string | undefined;
     data: Trace;
     fullData: {
         index: number;
         name: string;
-        type: 'scatter' | 'bar';
+        type: 'scatter' | 'bar' | 'histogram';
     };
     customdata?: unknown;
     text?: unknown;

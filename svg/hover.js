@@ -26,7 +26,7 @@
  * distances, and `closest` expands outward from the insertion point until `|dx| - radius` exceeds
  * the best distance: same winner (including plotly's last-index tie-break), O(log n + k).
  */
-import { dateToMs, hoverLabelText, msToDate } from './ticks.js';
+import { clipC2l, dataHoverLabelText, dateToMs, hoverLabelText, msToDate } from './ticks.js';
 const { abs, max, min, sqrt } = Math;
 /** A y axis by id. */
 export const yAxisById = (model, id) => id === 'y2' ? model.yaxis2 : model.yaxis;
@@ -223,8 +223,9 @@ function barTraceColor(t) {
 function barHover(t, xa, ya, xval, yval, mode, pd, finiteRange) {
     const isClosest = mode === 'closest';
     const isH = t.orientation === 'h';
-    const [posVal, sizeVal] = isH ? [yval, xval] : [xval, yval];
     const [pa, sa] = isH ? [ya, xa] : [xa, ya];
+    // bars' sizes are data units (on a log axis too, as plotly's), and so is what the pointer's compared with
+    const [posVal, sizeVal] = isH ? [yval, l2c(sa, xval)] : [xval, l2c(sa, yval)];
     const thisBarMinPos = (d) => d.center - d.w / 2;
     const thisBarMaxPos = (d) => d.center + d.w / 2;
     let minPos = isClosest ? thisBarMinPos : (d) => min(thisBarMinPos(d), d.p - t.bardelta / 2);
@@ -258,7 +259,7 @@ function barHover(t, xa, ya, xval, yval, mode, pd, finiteRange) {
         minPos = d => min(thisBarMinPos(d), d.p - t.bargroupwidth / 2);
         maxPos = d => max(thisBarMaxPos(d), d.p + t.bargroupwidth / 2);
     }
-    const sizePx = l2p(sa, top(di));
+    const sizePx = l2p(sa, clipC2l(sa.type, sa.range, top(di)));
     const extent = t.extents.get(t.extentKey(di.p));
     const pos0 = l2p(pa, isClosest ? minPos(di) : extent[0]);
     const pos1 = l2p(pa, isClosest ? maxPos(di) : extent[1]);
@@ -266,14 +267,25 @@ function barHover(t, xa, ya, xval, yval, mode, pd, finiteRange) {
     const posSpike = l2p(pa, di.p);
     // plotly: bar/hover.ts — `trace.base ? di.b + di.s : di.s`
     const value = t.hasBase ? di.b + di.s : di.s;
+    const valueL = clipC2l(sa.type, sa.range, value);
+    // a log axis's label for a data value (zero, which has no log10, included)
+    const logged = sa.type === 'log'
+        ? { label: dataHoverLabelText(sa.ticks, value, (isH ? t.xhoverformat : t.yhoverformat) || sa.hoverformat), data: value }
+        : null;
+    // plotly: histogram/hover.ts — the bin's span (`hoverLabelText` of `[ph0, ph1]`), or its one value
+    const ph = t.histogram?.ph?.[di.i];
+    const posFormat = (isH ? t.yhoverformat : t.xhoverformat) || pa.hoverformat;
+    const posLabel = ph && (ph[1] !== ph[0]
+        ? `${hoverLabelText(pa.ticks, ph[0], posFormat)} - ${hoverLabelText(pa.ticks, ph[1], posFormat)}`
+        : hoverLabelText(pa.ticks, ph[0], posFormat));
     return {
         trace: t,
         index: di.i,
         distance: found.distance,
         spikeDistance,
         ...(isH
-            ? { x0: sizePx, x1: sizePx, y0: pos0, y1: pos1, xLabelVal: value, yLabelVal: di.p, ySpike: posSpike }
-            : { x0: pos0, x1: pos1, y0: sizePx, y1: sizePx, xLabelVal: di.p, yLabelVal: value, xSpike: posSpike }),
+            ? { x0: sizePx, x1: sizePx, y0: pos0, y1: pos1, xLabelVal: valueL, yLabelVal: di.p, ySpike: posSpike, ...logged && { xLabel: logged.label, xData: logged.data }, ...posLabel !== undefined && { yLabel: posLabel } }
+            : { x0: pos0, x1: pos1, y0: sizePx, y1: sizePx, xLabelVal: di.p, yLabelVal: valueL, xSpike: posSpike, ...logged && { yLabel: logged.label, yData: logged.data }, ...posLabel !== undefined && { xLabel: posLabel } }),
         color: barTraceColor(t),
         text: fillText(t, di.i),
     };
@@ -309,8 +321,8 @@ function cleanPoint(p, model) {
         color: p.color,
         xLabelVal: p.xLabelVal,
         yLabelVal: p.yLabelVal,
-        xLabel: hoverLabelText(xa.ticks, p.xLabelVal, t.xhoverformat || xa.hoverformat),
-        yLabel: hoverLabelText(ya.ticks, p.yLabelVal, t.yhoverformat || ya.hoverformat),
+        xLabel: p.xLabel ?? hoverLabelText(xa.ticks, p.xLabelVal, t.xhoverformat || xa.hoverformat),
+        yLabel: p.yLabel ?? hoverLabelText(ya.ticks, p.yLabelVal, t.yhoverformat || ya.hoverformat),
         xVal: p.xData ?? c2d(xa, p.xLabelVal),
         yVal: p.yData ?? c2d(ya, p.yLabelVal),
         name: t.name,
@@ -517,9 +529,16 @@ export function eventPoint(p) {
         x: p.xVal,
         y: p.yVal,
         data: t.input,
-        fullData: { index: t.index, name: t.name, type: t.kind },
+        fullData: { index: t.index, name: t.name, type: t.input.type ?? 'scatter' },
     };
-    if (t.kind === 'bar') {
+    if (t.kind === 'bar' && t.histogram && p.index !== null) {
+        // plotly: histogram/event_data.ts
+        const pts = t.histogram.pts[p.index];
+        delete out.pointNumber;
+        delete out.pointIndex;
+        Object.assign(out, { binNumber: p.index, pointNumbers: pts, pointIndices: pts });
+    }
+    else if (t.kind === 'bar') {
         out.label = t.orientation === 'h' ? p.yVal : p.xVal;
         out.value = t.orientation === 'h' ? p.xVal : p.yVal;
     }
