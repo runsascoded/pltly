@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { ticks as d3Ticks } from 'd3-array'
 import { utcMonth } from 'd3-time'
-import { autoRange, computeTicks, computeTicksWithState, dateToMs, hoverLabelText, msToDate, type TickAxisConfig } from './ticks'
+import { autoRange, computeTicks, computeTicksWithState, dateToMs, hoverLabelText, msToDate, templateNumberFormat, type TickAxisConfig } from './ticks'
 
 /** Date-axis ticks with values rendered as plotly date strings, for readable expectations. */
 function dateTicks(cfg: Omit<TickAxisConfig, 'type'>): { values: string[], labels: string[] } {
@@ -319,5 +319,18 @@ describe("d3-array `ticks` is not plotly's tick selection (why `autoTicks` is ex
     // nticks 10 over [0, 12] → rough step 1.2: plotly → 2, d3 → 1
     expect(computeTicks({ range: [0, 12], length: 600, nticks: 10 }).values).toEqual([0, 2, 4, 6, 8, 10, 12])
     expect(d3Ticks(0, 12, 10)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+  })
+})
+
+describe("formats d3 rejects (plotly's `adjustFormat` turns `+.1f` into `~+.1f`)", () => {
+  it('show the number as is (plotly `noFormat`): tick and hover labels (with `−`), templates', () => {
+    const { ticks, state } = computeTicksWithState({ range: [-4, 4], length: 300, dtick: 2, tickformat: '+.1f' })
+    expect([
+      ticks.labels,
+      hoverLabelText(state, -2.5),
+      hoverLabelText(computeTicksWithState({ range: [-4, 4], length: 300 }).state, 1.25, '+.1f'),
+      templateNumberFormat('+.1f')(-2.5),
+      templateNumberFormat('+.1f')(3),
+    ]).toEqual([['−4', '−2', '0', '2', '4'], '−2.5', '1.25', '-2.5', '3'])
   })
 })

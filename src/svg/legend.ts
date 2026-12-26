@@ -249,7 +249,8 @@ export function showsLegend(data: readonly Trace[], layout: Layout): boolean {
   let count = 0
   let reallyHasATrace = false
   for (const t of data) {
-    if (t.visible === false || t.showlegend === false) continue
+    // (heatmaps' `showlegend` defaults to false)
+    if (t.visible === false || !(t.showlegend ?? t.type !== 'heatmap')) continue
     count++
     reallyHasATrace = true
     if (t.showlegend === true) count++

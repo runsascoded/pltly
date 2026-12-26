@@ -85,6 +85,9 @@ src/
 │   ├── autorange.ts     # Multi-trace autorange (plotly extremes model)
 │   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve), sizes in data units on a log axis
 │   ├── histogram.ts     # `histogram` bins (plotly autoBin, shared bins, histfunc / histnorm / cumulative, hover spans), drawn as bars
+│   ├── heatmap.ts       # `heatmap` cells (plotly clean2dArray, cell bounds), the image (`'fast'` or per cell, gaps), hover cells
+│   ├── colorscale.ts    # Named colorscales, a trace's color range (`zmin` / `zmax` / `zauto` / `zmid`), value → color
+│   ├── colorbar.ts      # A trace's colorbar: layout (size, place, ticks, title) and its margin push
 │   ├── stack.ts         # Scatter `stackgroup`s: sums, `groupnorm`, `stackgaps` (plotly scatter cross_trace_calc)
 │   ├── symbols.ts       # `marker.symbol` paths (plotly's symbol_defs, by name)
 │   ├── pattern.ts       # `marker.pattern`: tile geometry and colors
@@ -109,7 +112,7 @@ src/
 │   ├── static.ts        # `pltly/svg/static`: sceneToSvg, a Scene as an SVG document (react-dom/server); toImage, a figure as an image in a browser
 │   ├── figure.ts        # figureOf: what an <SvgPlot> last drew (plotly's gd.data / gd.layout), for toImage
 │   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / y / y2 axes, overlaid or stacked panels, categories, automargin passes, title); layoutRange
-│   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search; `scattergl`'s WebGL rules)
+│   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search; `scattergl`'s WebGL rules, heatmap cells)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
 │   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene; touch scrub (`touch: 'scrub'`)
 │   ├── pan.ts           # `dragmode` `'pan'` / `'zoom'`: which axes move, pan and zoom-box math, wheel zoom and pinch math, plotly's `onRelayout` update

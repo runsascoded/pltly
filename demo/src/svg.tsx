@@ -10,8 +10,8 @@ import { fromPlotly, fromScene, type Comparable } from './svg-compare'
 declare global {
   interface Window {
     svgReady: Promise<void>
-    svgCompare: (name: string) => { ours: Comparable, plotly: Comparable }
-    svgDomCounts: (name: string) => { ours: Record<string, number | number[]>, scene: Record<string, number | number[]> }
+    svgCompare: (name: string) => Promise<{ ours: Comparable, plotly: Comparable }>
+    svgDomCounts: (name: string) => { ours: Record<string, number | number[] | number[][]>, scene: Record<string, number | number[] | number[][]> }
     plotlyVersion?: string
   }
 }
@@ -88,12 +88,12 @@ function App() {
   )
 }
 
-window.svgCompare = (name: string) => {
+window.svgCompare = async (name: string) => {
   const cfg = CONFIGS.find(c => c.name === name)
   if (!cfg) throw new Error(`no config ${name}`)
   const gd = document.getElementById(`plotly-${slug(name)}`)
   const scene = layoutScene(cfg.data, cfg.layout, { width: cfg.layout.width!, height: cfg.layout.height! })
-  return { ours: fromScene(scene, cfg.data), plotly: fromPlotly(gd) }
+  return { ours: fromScene(scene, cfg.data), plotly: await fromPlotly(gd) }
 }
 
 window.svgDomCounts = (name: string) => {
@@ -121,7 +121,14 @@ window.svgDomCounts = (name: string) => {
       images: ['below-paper', 'below', 'above'].map(l => q(`.pltly-images-${l} > image`)),
       annotations: q('.pltly-annotation'),
       annotationLines: q('.pltly-annotation-line'),
-      order: Array.from(root.querySelectorAll('.pltly-marks > g'), g => Number(g.getAttribute('data-trace'))),
+      order: Array.from(root.querySelectorAll('.pltly-marks > [data-trace]'), g => Number(g.getAttribute('data-trace'))),
+      heatmaps: Array.from(root.querySelectorAll('.pltly-marks > .pltly-heatmap'), h => Number(h.getAttribute('data-trace'))),
+      colorbars: Array.from(root.querySelectorAll('.pltly-colorbar'), c => [
+        Number(c.getAttribute('data-trace')),
+        c.querySelectorAll('.pltly-cbaxis text').length,
+        c.querySelectorAll('.pltly-cbaxis line').length,
+        c.querySelectorAll('.pltly-cbtitle').length,
+      ]),
       // (one canvas, listing its traces)
       gl: Array.from(root.querySelectorAll('.pltly-gl canvas')).flatMap(c => c.getAttribute('data-traces')!.split(',').map(Number)),
     },
@@ -142,6 +149,8 @@ window.svgDomCounts = (name: string) => {
       annotations: scene.annotations.length,
       annotationLines: scene.annotations.filter(a => a.arrow).length,
       order: marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.trace),
+      heatmaps: scene.heatmaps.map(h => h.trace),
+      colorbars: scene.colorbars.map(c => [c.trace, c.labels.length, c.tickMarks?.segments.length ?? 0, c.title ? 1 : 0]),
       gl: glTraces,
     },
   }

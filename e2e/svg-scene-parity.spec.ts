@@ -20,6 +20,10 @@
  * - markers: centers from painted `path.point` transforms, radius from their `d`, fill
  * - trace opacity: the `g.trace` style
  * - shapes: painted `path` `d`, clip rect, styles, and layer
+ * - heatmaps: the `<image>`'s box and opacity, and its pixels: plotly's PNG decoded, ours painted from the scene's
+ *   cells; compared exactly, as runs along each row
+ * - colorbars: `rect.cbbg` / `cbfill` / `cboutline` boxes (through their groups' translates) and styles, the fill's
+ *   gradient stops, tick paths, label anchors and lines, the title
  * - annotations: text box, text x/y + lines, styles, and the visible part of the line to the point
  * - legend: `g.legend` / `g.groups` / `g.traces` translates, `text.legendtext` x/y + lines, symbol
  *   paths (`g.legendlines path` `d` + stroke, `path.scatterpts` translate + radius, the bar square),
@@ -56,7 +60,7 @@ const TEXT_PX_TOL = 1
 const TEXT_SLOP = process.platform === 'linux' ? 1 : 0
 
 /** Paths whose numbers must match exactly (everything else numeric is a pixel coordinate). */
-const EXACT_PATH = /(^|\.)(range|tickValues|size|lineWidth|markerR|dash|fontSize|opacity|symbolOpacity|strokeWidth|angle|order)(\[|\.|$)|\.(tickMarks|grid|zeroline|line)\.width$|\.font\.size$|\.marker\.r$/
+const EXACT_PATH = /(^|\.)(range|tickValues|size|lineWidth|markerR|dash|fontSize|opacity|symbolOpacity|strokeWidth|angle|order|pxSize|offset)(\[|\.|$)|\.(tickMarks|grid|zeroline|line)\.width$|\.font\.size$|\.marker\.r$/
 const isLegend = (path: string) => path.startsWith('legend.')
 /** Legend coordinates that add up the widths of a row's items; a single item's width (`hit.width`) isn't one. */
 const isLegendRowX = (path: string) => /^legend\.((box|bg|scroll\.clip)\.width|scroll\.bar\.x|items\[\d+\]\.(.+\.)?x[12]?)$/.test(path)
@@ -73,9 +77,11 @@ const isLegendX = (path: string) => /^legend\.(box|bg|scroll\.clip)\.x$/.test(pa
  *  legend sits when anchored on its width. */
 interface Slop { all: number, legendRow: number, legendShift: number }
 
-function slopOf({ layout }: SvgConfig, hasLegend: boolean): Slop {
+function slopOf({ data, layout }: SvgConfig, hasLegend: boolean): Slop {
   const horizontal = hasLegend && layout.legend?.orientation === 'h'
-  const textSetsMargin = layout.xaxis?.automargin || layout.yaxis?.automargin || layout.yaxis2?.automargin || (hasLegend && !horizontal)
+  // (a colorbar's width, labels and title included, pushes the margin)
+  const hasColorbar = data.some(t => t.type === 'heatmap' && t.showscale !== false && t.visible !== false)
+  const textSetsMargin = layout.xaxis?.automargin || layout.yaxis?.automargin || layout.yaxis2?.automargin || (hasLegend && !horizontal) || hasColorbar
   const all = textSetsMargin ? TEXT_SLOP : 0
   // plotly `getXanchor`: `'auto'` is left of a third, right past two thirds, else center
   const x = layout.legend?.x ?? (horizontal ? 0 : 1.02)

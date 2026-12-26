@@ -156,7 +156,11 @@ export function labelTexts(d: HoverPoint, showCommonLabel: boolean, mode: string
   const h0 = mode.charAt(0) as 'x' | 'y'
   const h1 = h0 === 'x' ? 'y' : 'x'
   const label = (l: 'x' | 'y') => l === 'x' ? d.xLabel : d.yLabel
-  if (showCommonLabel && label(h0) === t0) text = label(h1) || ''
+  if (d.zLabel !== undefined) {
+    if (d.xLabel !== undefined) text += 'x: ' + d.xLabel + '<br>'
+    if (d.yLabel !== undefined) text += 'y: ' + d.yLabel + '<br>'
+    text += (text ? 'z: ' : '') + d.zLabel
+  } else if (showCommonLabel && label(h0) === t0) text = label(h1) || ''
   else if (d.xLabel === undefined) text = d.yLabel !== undefined ? d.yLabel : ''
   else if (d.yLabel === undefined) text = d.xLabel
   else text = '(' + d.xLabel + ', ' + d.yLabel + ')'
@@ -167,7 +171,7 @@ export function labelTexts(d: HoverPoint, showCommonLabel: boolean, mode: string
     text = name
   }
   if (d.hovertemplate) {
-    const labels: Record<string, unknown> = { xLabel: d.xLabel, yLabel: d.yLabel, xVal: d.xVal, yVal: d.yVal, text: d.text, name: d.name }
+    const labels: Record<string, unknown> = { xLabel: d.xLabel, yLabel: d.yLabel, zLabel: d.zLabel, xVal: d.xVal, yVal: d.yVal, text: d.text, name: d.name }
     if (label(h0) !== t0) {
       labels[h0 + 'other'] = h0 === 'x' ? d.xVal : d.yVal
       labels[h0 + 'otherLabel'] = label(h0)
@@ -447,6 +451,8 @@ function layoutPointLabels(result: HoverResult, model: HoverModel, measure: Meas
         break
       }
     }
+    // (x / y / z labels hold everything)
+    if (hoverData.every(d => d.zLabel !== undefined)) showCommonLabel = false
   }
   let common: CommonLabel | null = null
   const commonRect = { minX: 0, maxX: 0, minY: 0, maxY: 0 }

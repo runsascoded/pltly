@@ -158,6 +158,29 @@ export interface GlC {
 
 export interface Box { x: number, y: number, width: number, height: number }
 
+/** A heatmap's `<image>`: where it goes, and its pixels (plotly's decoded from its PNG, ours painted from the scene's
+ *  cells), a row each as runs of `r,g,b,a*n` (alpha 0–255). */
+export interface HeatmapC {
+  trace: number
+  box: Box
+  opacity: number
+  pxSize: [number, number]
+  rows: string[]
+}
+
+/** A colorbar (plotly `g.colorbar`), in absolute pixels. */
+export interface ColorbarC {
+  trace: number
+  bg: Box & { fill: string, stroke: string | null, strokeWidth: number }
+  /** Its gradient, from the bottom up. */
+  fill: Box & { stops: { offset: number, color: string, opacity: number }[] }
+  outline: Box & { stroke: string, strokeWidth: number }
+  tickMarks: { segments: Seg[], color: string, width: number } | null
+  labels: { x: number, y: number, anchor: string, lines: string[] }[]
+  font: { size: number, color: string } | null
+  title: { x: number, y: number, lines: string[], fontSize: number, color: string } | null
+}
+
 export interface LegendItemC {
   name: string
   lines: string[]
@@ -248,6 +271,8 @@ export interface Comparable {
   scatters: ScatterC[]
   /** `scattergl` traces, in data order (drawn over the others). */
   gl: GlC[]
+  heatmaps: HeatmapC[]
+  colorbars: ColorbarC[]
   shapes: { below: ShapeC[], above: ShapeC[] }
   /** In paint order: `below` on paper, `below` on the axes, `above`. */
   images: { belowPaper: ImageC[], belowAxes: ImageC[], above: ImageC[] }
@@ -272,6 +297,29 @@ export function normColor(c: string | null | undefined): string {
 }
 
 const px = (s: string | null | undefined) => s ? parseFloat(s) : 0
+
+/** A color as `r,g,b,a` (alpha 0–255), as a canvas stores it. */
+function pixelKey(c: string): string {
+  const m = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(normColor(c))
+  if (!m) throw new Error(`unexpected color ${c}`)
+  return `${m[1]},${m[2]},${m[3]},${Math.round((m[4] === undefined ? 1 : +m[4]) * 255)}`
+}
+
+/** Pixel rows (`r,g,b,a` keys), as runs: `key*count`, space-separated. */
+function runRows(width: number, height: number, at: (x: number, y: number) => string): string[] {
+  return Array.from({ length: height }, (_, y) => {
+    const runs: [string, number][] = []
+    for (let x = 0; x < width; x++) {
+      const k = at(x, y)
+      const last = runs[runs.length - 1]
+      if (last && last[0] === k) last[1]++
+      else runs.push([k, 1])
+    }
+    return runs.map(([k, n]) => `${k}*${n}`).join(' ')
+  })
+}
+
+const CLEAR = '0,0,0,0'
 export const dashNums = (s: string | null | undefined) => !s || s === 'none' ? [] : s.split(/[\s,]+/).filter(Boolean).map(parseFloat)
 
 // ---------------------------------------------------------------------------
@@ -343,6 +391,35 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
         lineWidth: s.markers.line.width,
         opacity: s.opacity * s.markers.opacity,
       },
+    })),
+    heatmaps: scene.heatmaps.map(({ trace, image, opacity }) => {
+      const px: string[] = new Array(image.pxWidth * image.pxHeight).fill(CLEAR)
+      for (const c of image.cells) {
+        const k = pixelKey(c.color)
+        for (let y = Math.max(0, c.y0); y < Math.min(image.pxHeight, c.y1); y++) {
+          for (let x = Math.max(0, c.x0); x < Math.min(image.pxWidth, c.x1); x++) px[y * image.pxWidth + x] = k
+        }
+      }
+      return {
+        trace,
+        box: { x: image.x, y: image.y, width: image.width, height: image.height },
+        opacity,
+        pxSize: [image.pxWidth, image.pxHeight],
+        rows: runRows(image.pxWidth, image.pxHeight, (x, y) => px[y * image.pxWidth + x]),
+      }
+    }),
+    colorbars: scene.colorbars.map(cb => ({
+      trace: cb.trace,
+      bg: { ...cb.bg, fill: normColor(cb.bg.fill), stroke: cb.bg.strokeWidth ? normColor(cb.bg.stroke) : null },
+      fill: { ...cb.fill, stops: cb.fill.stops.map(st => ({ ...st, color: normColor(st.color) })) },
+      outline: { ...cb.outline, stroke: normColor(cb.outline.stroke) },
+      tickMarks: cb.tickMarks && { segments: cb.tickMarks.segments, color: normColor(cb.tickMarks.color), width: cb.tickMarks.width },
+      labels: cb.labels.map(l => {
+        const [x, y] = l.rotate ? rotatePoint(l.x, l.y, l.rotate.angle, l.rotate.cx, l.rotate.cy) : [l.x, l.y]
+        return { x, y, anchor: l.anchor, lines: canonLines(l.lines) }
+      }),
+      font: cb.labels.length ? { size: cb.font.size, color: normColor(cb.font.color) } : null,
+      title: cb.title && { x: cb.title.x, y: cb.title.y, lines: canonLines(cb.title.lines), fontSize: cb.title.font.size, color: normColor(cb.title.font.color) },
     })),
     scatters: marks.filter(m => m.kind === 'scatter').map(s => ({
       opacity: s.opacity,
@@ -709,7 +786,7 @@ export function lines(text: Element): string[] {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function fromPlotly(gd: any): Comparable {
+export async function fromPlotly(gd: any): Promise<Comparable> {
   const fl = gd._fullLayout
   const mainY = fl.yaxis ?? fl.yaxis2
   // The plot area the axes and traces were drawn with. (After an automargin redraw plotly's `_size`
@@ -779,8 +856,8 @@ export function fromPlotly(gd: any): Comparable {
     }
   }
 
-  // one layer per `zorder` and type, in paint order: `barlayer`, `scatterlayer`, `barlayer2`, …
-  const traceEls = Array.from(root.querySelectorAll('g.mlayer:not(.rangeplot)')).flatMap(l => Array.from(l.querySelectorAll('.trace.bars, .trace.scatter')))
+  // one layer per `zorder` and type, in paint order: `heatmaplayer`, `barlayer`, `scatterlayer`, `barlayer2`, …
+  const traceEls = Array.from(root.querySelectorAll('g.mlayer:not(.rangeplot)')).flatMap(l => Array.from(l.querySelectorAll('g.hm, .trace.bars, .trace.scatter')))
   /** A trace's plot-area offsets: `x`'s, and its y axis's (a stacked `y2` has a panel of its own). */
   const offsetsOf = (tr: Element): [number, number] => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -921,6 +998,22 @@ export function fromPlotly(gd: any): Comparable {
     }
   })
 
+  // heatmaps: each `g.hm`'s `<image>` (none when it's off the plot), in the subplot's group; its PNG's pixels
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const heatmaps: HeatmapC[] = await Promise.all((Array.from(root.querySelectorAll('g.heatmaplayer g.hm')) as any[]).flatMap(g => {
+    const image = g.querySelector('image') as SVGImageElement | null
+    if (!image) return []
+    const trace = g.__data__[0].trace
+    const ya = trace.yaxis === 'y2' ? fl.yaxis2 : fl.yaxis
+    return [imagePixels(image.getAttribute('href') ?? image.getAttribute('xlink:href')!).then(({ width, height, data }) => ({
+      trace: trace.index as number,
+      box: { x: xa._offset + attr(image, 'x'), y: ya._offset + attr(image, 'y'), width: attr(image, 'width'), height: attr(image, 'height') },
+      opacity: opacityOf(image),
+      pxSize: [width, height] as [number, number],
+      rows: runRows(width, height, (x, y) => Array.from(data.subarray(4 * (y * width + x), 4 * (y * width + x) + 4)).join(',')),
+    }))]
+  }))
+
   return {
     size: { width: fl.width, height: fl.height },
     plot: { x: gs.l, y: gs.t, width: gs.w, height: gs.h },
@@ -940,12 +1033,97 @@ export function fromPlotly(gd: any): Comparable {
     bars,
     scatters,
     gl,
+    heatmaps,
+    colorbars: colorbarsFromPlotly(gd),
     legend: legendFromPlotly(gd),
     shapes: shapesFromPlotly(root),
     images: imagesFromPlotly(root),
     annotations: annotationsFromPlotly(root),
     title: mainTitleFromPlotly(root),
   }
+}
+
+/** An image's pixels (RGBA), decoded. */
+async function imagePixels(href: string): Promise<{ width: number, height: number, data: Uint8ClampedArray }> {
+  const img = new Image()
+  img.src = href
+  await img.decode()
+  const { naturalWidth: width, naturalHeight: height } = img
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(img, 0, 0)
+  return { width, height, data: ctx.getImageData(0, 0, width, height).data }
+}
+
+/** An element's box in the root `<svg>`'s pixels (its own and its groups' translates). */
+function absBox(el: SVGGraphicsElement): Box {
+  const m = el.getCTM()!
+  return { x: m.e + attr(el, 'x'), y: m.f + attr(el, 'y'), width: attr(el, 'width'), height: attr(el, 'height') }
+}
+
+/** A `<text>`'s `x` / `y` in the root `<svg>`'s pixels (through its transform and its groups'). */
+function absTextPoint(t: SVGGraphicsElement): Pt {
+  const m = t.getCTM()!
+  const [x, y] = [attr(t, 'x'), attr(t, 'y')]
+  return [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]
+}
+
+/** plotly's colorbars (`g.colorbar` in the info layer, each bound to its options, `_id` `cb<trace uid>`). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function colorbarsFromPlotly(gd: any): ColorbarC[] {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (Array.from(gd.querySelectorAll('.infolayer g.colorbar')) as any[]).map(g => {
+    const id: string = g.__data__._id
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const trace = (gd._fullData as any[]).find(t => `cb${t.uid}` === id)
+    if (!trace) throw new Error(`no trace for colorbar ${id}`)
+    const axId = `y${id}`
+    const bgEl = g.querySelector('rect.cbbg') as SVGRectElement
+    const fillEl = g.querySelector('rect.cbfill') as SVGRectElement
+    const outlineEl = g.querySelector('rect.cboutline') as SVGRectElement
+    const gradId = /url\(["']?[^#]*#([^"')]+)/.exec(fillEl.style.fill)?.[1]
+    const grad = gradId ? document.getElementById(gradId) : null
+    if (!grad) throw new Error(`colorbar ${id}: no gradient`)
+    if (['x1', 'y1', 'x2', 'y2'].map(a => grad.getAttribute(a)).join() !== '0,1,0,0') throw new Error(`colorbar ${id}: not bottom to top`)
+    const tickPaths = Array.from(g.querySelectorAll(`path.${axId}tick`)) as SVGPathElement[]
+    const labelEls = (Array.from(g.querySelectorAll(`g.${axId}tick text`)) as SVGTextElement[])
+      .filter(t => t.style.display !== 'none' && t.style.opacity !== '0')
+    const titleEl = g.querySelector('.cbtitle text') as SVGTextElement | null
+    const bgStroke = px(bgEl.style.strokeWidth)
+    return {
+      trace: trace.index,
+      bg: { ...absBox(bgEl), fill: fillOf(bgEl), stroke: bgStroke ? fillOf(bgEl, 'stroke') : null, strokeWidth: bgStroke },
+      fill: {
+        ...absBox(fillEl),
+        stops: Array.from(grad.querySelectorAll('stop'), st => ({
+          offset: parseFloat(st.getAttribute('offset')!) / 100,
+          color: normColor(st.getAttribute('stop-color')),
+          opacity: parseFloat(st.getAttribute('stop-opacity') ?? '1'),
+        })),
+      },
+      outline: { ...absBox(outlineEl), stroke: fillOf(outlineEl, 'stroke'), strokeWidth: px(outlineEl.style.strokeWidth) },
+      tickMarks: tickPaths.length
+        ? {
+            segments: tickPaths.map(p => { const m = p.getCTM()!; return relSegment(p.getAttribute('d')!, [m.e, m.f]) }),
+            color: fillOf(tickPaths[0], 'stroke'),
+            width: px(tickPaths[0].style.strokeWidth),
+          }
+        : null,
+      labels: labelEls.map(t => {
+        const [x, y] = absTextPoint(t)
+        return { x, y, anchor: t.getAttribute('text-anchor') ?? '', lines: lines(t) }
+      }),
+      font: labelEls.length ? { size: px(labelEls[0].style.fontSize), color: fillOf(labelEls[0]) } : null,
+      title: titleEl && titleEl.textContent && !titleEl.classList.contains('js-placeholder')
+        ? (() => {
+            const [x, y] = absTextPoint(titleEl)
+            return { x, y, lines: lines(titleEl), fontSize: px(titleEl.style.fontSize), color: fillOf(titleEl) }
+          })()
+        : null,
+    }
+  })
 }
 
 /** `rotate(angle, cx, cy)`, or `null` for none. */

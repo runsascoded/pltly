@@ -3,7 +3,7 @@
 import type { PlotProps } from 'pltly/react'
 import { x, lineData, shadowData, multiData, barData, baseLayout } from './fixtures'
 import { HHVS_VIEWS, HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
-import { atomCounts, crowding, glAtoms, glIds, glVoxels, hubHistory, maxDims, nVoxels, samples } from './svg-configs'
+import { atomCounts, crowding, glAtoms, glIds, glVoxels, hubHistory, jointHist, maxDims, nVoxels, samples, TOMAT_SCALE } from './svg-configs'
 
 export interface HoverFixture {
   id: string
@@ -81,7 +81,43 @@ const glLineData: HoverFixture['props']['data'] = [
   { type: 'scatter', name: 'svg', mode: 'lines+markers', x: [1, 2, 3, 4, 5, 6, 7, 8], y: [6, 4, 3, 5, 6, 4, 3, 5] },
 ]
 
+/** tomat's joint histogram, 12 bins a side: log counts colored, the counts in `customdata`. */
+const jh = jointHist(12)
+const jhMax = Math.max(...jh.counts.flat())
+const tomatHeat = {
+  type: 'heatmap' as const,
+  x: jh.centers,
+  y: jh.centers,
+  z: jh.counts.map(row => row.map(v => v > 0 ? Math.log10(v + 1) : 0)),
+  customdata: jh.counts,
+  colorscale: TOMAT_SCALE,
+  zauto: false,
+  zmin: 0,
+  zmax: Math.log10(jhMax + 1),
+  colorbar: { thickness: 12, title: { text: 'count' } },
+}
+const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+const hours = ['6am', '9am', 'noon', '3pm', '6pm']
+/** Categories both ways, a missing cell or two, `text` per cell. */
+const busyHeat = {
+  type: 'heatmap' as const,
+  x: hours,
+  y: weekdays,
+  z: weekdays.map((_, r) => hours.map((_, c) => (r + c) % 6 === 4 ? null : ((r * 7 + c * 3) % 11) - 3)),
+  text: weekdays.map(d => hours.map(h => `${d} ${h}`)),
+  xgap: 2,
+  ygap: 2,
+  colorscale: 'Viridis' as const,
+}
+
 export const HOVER_FIXTURES: HoverFixture[] = [
+  { id: 'heatmap-closest-template', title: "joint histogram heatmap, 'closest', a template (tomat)", note: "cells hover anywhere over them; `%{customdata:,.0f}` (2D, by cell) and `%{x:.3g}`; no hover past the cells", props: { data: [{ ...tomatHeat, hovertemplate: 'true=%{x:.3g}<br>pred=%{y:.3g}<br>count=%{customdata:,.0f}<extra></extra>' }], layout: layout({ hovermode: 'closest', margin: { l: 50, r: 80, t: 20, b: 40 } }) } },
+  { id: 'heatmap-closest', title: "heatmap, 'closest', default labels", note: "`x: …<br>y: …<br>z: …` (no common label), z formatted over the color range; the label's color plotly's line color", props: { data: [tomatHeat], layout: layout({ hovermode: 'closest', margin: { l: 50, r: 80, t: 20, b: 40 } }) } },
+  { id: 'heatmap-categories-gaps', title: "heatmap on categories, gaps, missing cells, 'closest'", note: '`text` per cell (`z: ` prefixed); a missing cell still hovers (`hoverongaps`), its z blank', props: { data: [busyHeat], layout: layout({ hovermode: 'closest' }) } },
+  { id: 'heatmap-no-hover-gaps', title: "heatmap, `hoverongaps: false`, 'closest'", note: 'missing cells hover nothing', props: { data: [{ ...busyHeat, hoverongaps: false, zhoverformat: '+.1f' }], layout: layout({ hovermode: 'closest' }) } },
+  { id: 'heatmap-x-line', title: "heatmap under a line, 'x'", note: "the line's point and the cell under the pointer; `hoverinfo: 'z+text'`", props: { data: [{ type: 'heatmap', z: [[1, 2, 3, 4], [3, 1, 4, 2], [2, 4, 1, 3]], x0: 1, dx: 2, text: [['a', 'b', 'c', 'd'], ['e', 'f', 'g', 'h'], ['i', 'j', 'k', 'l']], hoverinfo: 'z+text', showscale: false }, { type: 'scatter', mode: 'lines+markers', x: [1, 3, 5, 7], y: [0, 2, 1, 2] }], layout: layout({ hovermode: 'x' }) } },
+  { id: 'heatmap-log', title: "heatmap on log axes, 'closest'", note: 'bins between log-spaced centers; the hovered x / y are the centers', props: { data: [{ type: 'heatmap', x: [1, 2, 5, 10, 20, 50], y: [1, 3, 10, 30], z: [[1, 2, 3, 4, 5, 6], [2, 3, 4, 5, 6, 7], [3, 4, 5, 6, 7, 8], [4, 5, 6, 7, 8, 9]], showscale: false }], layout: layout({ hovermode: 'closest', xaxis: { type: 'log' }, yaxis: { type: 'log' } }) } },
+
   { id: 'x-unified-lines', title: "'x unified', lines", note: 'unified box: x header, one row per trace', props: { data: lineData, layout: layout({ hovermode: 'x unified' }) } },
   { id: 'x-unified-markers', title: "'x unified', lines+markers", note: 'marker symbols in rows', props: { data: markers(lineData), layout: layout({ hovermode: 'x unified' }) } },
   { id: 'x-lines', title: "'x', lines", note: 'per-trace labels + common x label; overlap avoidance', props: { data: lineData, layout: layout({ hovermode: 'x' }) } },

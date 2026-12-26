@@ -73,6 +73,128 @@ const withLegend = (layout: Layout = {}): Layout => ({ width: W, height: H, marg
 
 const yearLines = (n = 26): Trace[] => range(n, i => ({ type: 'scatter', mode: 'lines', name: `${2001 + i}`, x: x10, y: x10.map(v => v + i) }))
 
+/** tomat's joint histogram: true vs predicted density, `bins` × `bins` counts of correlated samples (rows along y). */
+export function jointHist(bins: number, n = 4000, lo = 0, hi = 60) {
+  const xs = samples(n, 51, 30, 9)
+  const noise = samples(n, 53, 0, 4)
+  const w = (hi - lo) / bins
+  const counts = range(bins, () => range(bins, () => 0))
+  xs.forEach((x, i) => {
+    const y = 0.9 * x + 3 + noise[i]
+    const bx = Math.floor((x - lo) / w)
+    const by = Math.floor((y - lo) / w)
+    if (bx >= 0 && bx < bins && by >= 0 && by < bins) counts[by][bx]++
+  })
+  return { counts, centers: range(bins, i => lo + (i + 0.5) * w), lo, hi }
+}
+
+/** tomat's light-mode scale: white for empty cells, then blue → orange → red. */
+export const TOMAT_SCALE: [number, string][] = [[0, '#ffffff'], [0.001, '#bbdefb'], [0.25, '#42a5f5'], [0.55, '#ffa726'], [1, '#d32f2f']]
+
+/** A small field of values either side of zero. */
+const field = (rows: number, cols: number, seed: number) => {
+  const w = walk(rows * cols, seed, 12, 0)
+  return range(rows, r => range(cols, c => w[r * cols + c]))
+}
+
+function heatmapConfigs(): SvgConfig[] {
+  const jh = jointHist(24)
+  const maxCount = Math.max(...jh.counts.flat())
+  const logZ = jh.counts.map(row => row.map(v => v > 0 ? Math.log10(v + 1) : 0))
+  const tickCounts = [0, 1, ...range(6, p => 10 ** (p + 1)).filter(v => v <= maxCount)]
+  const tomat = (colorbar: object): Trace => ({
+    type: 'heatmap',
+    x: jh.centers,
+    y: jh.centers,
+    z: logZ,
+    colorscale: TOMAT_SCALE,
+    zauto: false,
+    zmin: 0,
+    zmax: Math.log10(maxCount + 1),
+    zsmooth: false,
+    customdata: jh.counts,
+    hovertemplate: 'true=%{x:.3g}<br>pred=%{y:.3g}<br>count=%{customdata:,.0f}<extra></extra>',
+    colorbar: {
+      title: { text: 'count', font: { color: '#222' } },
+      tickfont: { color: '#222' },
+      thickness: 12,
+      tickvals: tickCounts.map(n => Math.log10(n + 1)),
+      ticktext: tickCounts.map(n => n >= 1000 ? `${n / 1000}k` : String(n)),
+      ...colorbar,
+    },
+  })
+  const tomatLayout: Layout = {
+    width: 560,
+    height: 480,
+    margin: { t: 30, r: 80, b: 60, l: 80 },
+    showlegend: false,
+    font: { color: '#222' },
+    xaxis: { range: [jh.lo, jh.hi], title: { text: 'true (e/Å³)' }, gridcolor: '#e0e0e0', zeroline: false },
+    yaxis: { range: [jh.lo, jh.hi], title: { text: 'pred (e/Å³)' }, gridcolor: '#e0e0e0', zeroline: false },
+    shapes: [{ type: 'line', xref: 'x', yref: 'y', x0: jh.lo, x1: jh.hi, y0: jh.lo, y1: jh.hi, line: { color: '#d32f2f', width: 1.2, dash: 'dash' } }],
+  }
+  const cats = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
+  const hours = ['6am', '9am', 'noon', '3pm', '6pm', '9pm']
+  const busy = field(cats.length, hours.length, 61).map((row, r) => row.map((v, c) => (r + c) % 7 === 3 ? null : Math.round(v * 10) / 10))
+  return [
+    {
+      name: 'heatmap: joint histogram, log counts (tomat JointHistPlot)',
+      note: "`log10(count + 1)` on a custom scale (`zauto: false`), cells as bins around `x` / `y` centers; the colorbar 12px thick, its ticks at counts (`tickvals` / `ticktext`), titled; a dashed diagonal over it",
+      data: [tomat({ len: 0.9, x: 1.02, y: 0.5 })],
+      layout: tomatLayout,
+    },
+    {
+      name: "heatmap: colorbar where tomat's marginals put it",
+      note: '`len: 0.7`, `x: 1.12`, `y: 0.39` (beside the right-hand marginal in tomat): pushes the right margin, and the bar sits low',
+      data: [tomat({ len: 0.7, x: 1.12, y: 0.39 })],
+      layout: tomatLayout,
+    },
+    {
+      name: 'heatmap: default scale and colorbar, auto range',
+      note: "no `x` / `y`: cells at indices (`x0` / `dx` defaults); `'RdBu'`, the values' extent; the default colorbar (30px, the plot's height)",
+      data: [{ type: 'heatmap', z: field(8, 12, 7) }],
+      layout: base(),
+    },
+    {
+      name: 'heatmap: categories, gaps, missing cells, `zmid`',
+      note: "category axes from `x` / `y`; `xgap` / `ygap` 3px; empty cells left blank; `zmid: 0` centers `'Viridis'` (reversed); `x0`-less, so bins around each category",
+      data: [{ type: 'heatmap', x: hours, y: cats, z: busy, xgap: 3, ygap: 3, zmid: 0, colorscale: 'Viridis', reversescale: true, hoverongaps: false }],
+      layout: base(),
+    },
+    {
+      name: 'heatmap: `x0` / `dx`, `zsmooth: fast`, colorbar options',
+      note: "cells from `x0: 1990, dx: 5` and `y0` / `dy`; `zmin` alone is ignored (`zauto` stays on); colorbar: a fraction of the plot thick, `lenmode: 'pixels'`, anchored right of `x: 1.2` and at the top, outside ticks, outline 2, border, background, bottom title, `%` labels",
+      data: [{
+        type: 'heatmap', z: field(10, 7, 19).map(r => r.map(v => v / 50)), x0: 1990, dx: 5, y0: 0.5, dy: 0.25, zmin: 0, zsmooth: 'fast', colorscale: 'YlGnBu',
+        colorbar: {
+          thicknessmode: 'fraction', thickness: 0.05, lenmode: 'pixels', len: 200, x: 1.2, xanchor: 'right', y: 1, yanchor: 'top',
+          ticks: 'outside', ticklen: 4, tickcolor: '#888', outlinewidth: 2, outlinecolor: '#333', borderwidth: 1, bordercolor: '#999', bgcolor: '#f4f4f4',
+          tickformat: '.0%', title: { text: 'share<br>of runs', side: 'bottom' },
+        },
+      }],
+      layout: base({ margin: { l: 60, r: 120, t: 20, b: 50 } }),
+    },
+    {
+      name: 'heatmap on log axes, under a line',
+      note: 'bins between log-spaced centers, on log x and y; a scatter drawn over the heatmap; `showscale: false`',
+      data: [
+        { type: 'heatmap', x: [1, 2, 5, 10, 20, 50, 100], y: [1, 3, 10, 30, 100], z: field(5, 7, 23), colorscale: 'Hot', showscale: false },
+        { type: 'scatter', mode: 'lines+markers', x: [1, 3, 10, 30, 100], y: [2, 4, 9, 30, 60], line: { color: '#1f77b4', width: 3 } },
+      ],
+      layout: base({ xaxis: { type: 'log' }, yaxis: { type: 'log' } }),
+    },
+    {
+      name: 'two heatmaps, two colorbars; opacity, transpose',
+      note: "two traces side by side (`x0`), each with its scale's colorbar (the second at `x: 1.25`); the second `transpose`d at `opacity: 0.6` over a `plot_bgcolor`",
+      data: [
+        { type: 'heatmap', z: field(6, 6, 29), colorscale: 'Blues', colorbar: { title: { text: 'A' } } },
+        { type: 'heatmap', z: field(6, 6, 37), x0: 7, transpose: true, colorscale: 'Reds', opacity: 0.6, colorbar: { x: 1.25, title: { text: 'B' } } },
+      ],
+      layout: base({ plot_bgcolor: '#eef', margin: { l: 60, r: 20, t: 20, b: 50 } }),
+    },
+  ]
+}
+
 function legendConfigs(): SvgConfig[] {
   return [
     {
@@ -2346,6 +2468,8 @@ export const CONFIGS: SvgConfig[] = [
   ...barTextConfigs(),
   // --- scatter fills -------------------------------------------------------
   ...fillConfigs(),
+  // --- heatmaps, colorbars ---------------------------------------------------
+  ...heatmapConfigs(),
   // --- stacked areas ---------------------------------------------------------
   ...stackConfigs(),
   // --- marker symbols ----------------------------------------------------------

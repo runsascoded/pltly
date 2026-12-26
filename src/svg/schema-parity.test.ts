@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
 import { resolve } from 'path'
-import { UnsupportedFeatureError, validate, type Layout } from './schema'
+import { UnsupportedFeatureError, validate, type Layout, type Trace } from './schema'
 
 /** A spec object, its name in rows, and the type it validates. */
 type Root = [path: string, spec: string, type: string]
@@ -17,6 +17,7 @@ const ROOTS: Root[] = [
   ['scattergl', 'SCATTERGL_SPEC', 'ScatterGlTrace'],
   ['bar', 'BAR_SPEC', 'BarTrace'],
   ['histogram', 'HISTOGRAM_SPEC', 'HistogramTrace'],
+  ['heatmap', 'HEATMAP_SPEC', 'HeatmapTrace'],
   ['layout', 'LAYOUT_SPEC', 'Layout'],
   ['shape', 'SHAPE_SPEC', 'ShapeLayout'],
   ['image', 'IMAGE_SPEC', 'ImageLayout'],
@@ -127,7 +128,9 @@ function schemaDrift(file: string, roots: Root[], files: Record<string, string> 
       if (prop) compare(`${path}.${k}`, v, checker.getTypeOfSymbolAtLocation(prop, at))
       else rows.push(`runtime only: ${path}.${k}${isIgnored(v) ? ' (IGNORED)' : ''}`)
     }
-    for (const k of props.keys()) if (!spec.has(k)) rows.push(`types only: ${path}.${k}`)
+    // (a key typed `undefined` takes no value, as one the spec leaves out)
+    const takesNone = (p: ts.Symbol) => checker.getTypeOfSymbolAtLocation(p, at).flags & ts.TypeFlags.Undefined
+    for (const [k, p] of props) if (!spec.has(k) && !takesNone(p)) rows.push(`types only: ${path}.${k}`)
   }
 
   const consts = new Map<string, ts.Expression>()
@@ -159,6 +162,7 @@ describe('schema parity', () => {
         title?: string | { text?: string }
         wide?: number
         typed?: string
+        none?: undefined
       }
       const COMMON = { n: isNumber, title: { text: isNumber, font: isNumber } }
       export const A_SPEC = { ...COMMON, sub: { side: ['x', 'z'], on: [true] }, wide: [0], dead: IGNORED, extra: isNumber }
@@ -212,6 +216,12 @@ describe('schema', () => {
       // @ts-expect-error a double-click un-solos, or (`false`) does nothing
       rejected({ legend: { itemdoubleclick: 'toggleothers' } }),
     ]).toEqual([null, null, 'layout.legend.itemclick', null, 'layout.legend.itemdoubleclick'])
+  })
+
+  it("every trace type has a `marker` and a `text`, so apps' `Partial<Trace>` code reading them typechecks", () => {
+    // (crashes' `trace.marker?.color` on `traces.filter(t => t.type === 'bar')`; `pnpm typecheck` is the check)
+    const traces: Partial<Trace>[] = [{ type: 'bar', marker: { color: '#f00' }, text: ['a'] }, { type: 'heatmap', z: [[1]] }]
+    expect(traces.map(t => [t.marker?.color, t.text])).toEqual([['#f00', ['a']], [undefined, undefined]])
   })
 
   it('no-ops pass, so plotly figures still validate', () => {

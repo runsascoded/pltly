@@ -5,8 +5,8 @@
  *
  * Provenance (tripwire rule; plotly paths are in the `runsascoded/plotly.js` fork's `src/`):
  * - defaults: `plots/layout_attributes.ts` (margins, font), `plots/cartesian/{axis,line_grid,
- *   tick_mark}_defaults.ts`, `plots/cartesian/layout_defaults.ts` (`noGrids` for bar position axes,
- *   grid color from `bgColor`), `traces/scatter/{defaults,line_defaults,marker_defaults}.ts`,
+ *   tick_mark}_defaults.ts`, `plots/cartesian/layout_defaults.ts` (`noGrids` for bar position axes, `outerTicks`
+ *   for heatmaps' axes, grid color from `bgColor`), `traces/scatter/{defaults,line_defaults,marker_defaults}.ts`,
  *   `traces/bar/{defaults,style_defaults,layout_defaults}.ts`, `plots/plots.ts` (`colorCnt`).
  * - calc / autorange: `traces/scatter/calc.ts#calcAxisExpansion` + `#calcMarkerSize` (→ `ppad`),
  *   `bars.ts` (bar `cross_trace_calc`), `autorange.ts`.
@@ -32,7 +32,7 @@ import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from
 import { binHistograms, type HistogramInput, type HistogramResult } from './histogram'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from './color'
-import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Dash, type Datum, type HistogramTrace, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type XAxisLayout, type Y2AxisLayout, type YAxisId, type YAxisLayout } from './schema'
+import { defaultYRef, usedYAxes, validate, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Dash, type Datum, type HeatmapTrace, type HistogramTrace, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type XAxisLayout, type Y2AxisLayout, type YAxisId, type YAxisLayout } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendItemSize, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type Margins, type PlotSize } from './margins'
@@ -46,8 +46,11 @@ import { layoutShapes, resolveShapes, shapeExtremes, type ShapeScene, type ToCal
 import { layoutImages, resolveImages, type ImageLayers } from './images'
 import { clipC2l, computeTicksWithState, dataHoverLabelText, dateInputToMs, dateToMs, hoverLabelText, msToDate, type AxisType, type AxisValue, type TickState } from './ticks'
 import { stackOpts, stackTraces } from './stack'
+import { heatmapCalc, heatmapImage, isValidZ, type HeatmapAxis, type HeatmapCalc, type HeatmapImage } from './heatmap'
+import { colorRange, colorScaleFunc, colorscaleOf, type ColorArray, type ColorScale } from './colorscale'
+import { layoutColorbar, type ColorbarInput, type ColorbarScene } from './colorbar'
 import type { MarkerSymbol } from './symbols'
-import type { HoverAxis, HoverBarTrace, HoverMode, HoverModel, HoverScatterTrace, HoverTrace, SpikeSettings, TraceHoverLabel } from './hover'
+import type { HoverAxis, HoverBarTrace, HoverHeatmapTrace, HoverMode, HoverModel, HoverScatterTrace, HoverTrace, SpikeSettings, TraceHoverLabel } from './hover'
 
 const { abs, ceil, floor, log, max, min, round, sqrt, LN10 } = Math
 
@@ -211,6 +214,21 @@ export interface ScatterMark {
   gl?: true
 }
 
+/**
+ * A `heatmap` (plotly `g.hm`): its cells painted into an image, as plotly's (`HeatmapImage`; `x` / `y` here are
+ * absolute). `<SvgPlot>` draws it on a canvas, in an `<image>`; `sceneToSvg`, its cells as rects. Under the bars and
+ * scatters of its `zorder`, clipped to its plot area.
+ */
+export interface HeatmapMark {
+  kind: 'heatmap'
+  trace: number
+  image: HeatmapImage
+  /** Trace `opacity` (plotly sets it on the image). */
+  opacity: number
+  zorder: number
+  yaxis: YAxisId
+}
+
 /** A scatter label (plotly `g.textpoint`): a `<text>` at `(x, y)`, its first line's baseline. */
 export interface ScatterText {
   /** Index into the trace's data arrays. */
@@ -251,8 +269,11 @@ export interface Scene {
   /** `null` when nothing is on it. */
   yaxis2: AxisScene | null
   /** Painted in `marksInOrder`. */
+  heatmaps: HeatmapMark[]
   bars: BarMark[]
   scatters: ScatterMark[]
+  /** Heatmaps' colorbars (`showscale`), over the legend. */
+  colorbars: ColorbarScene[]
   /** `layout.shapes`: under the gridlines, and over the traces and axes. */
   shapes: { below: ShapeScene[], above: ShapeScene[] }
   /** `layout.images`, around the shapes of their layer (they don't widen the axes). */
@@ -383,7 +404,8 @@ function registerCategories(data: readonly Trace[], letter: 'x' | 'y'): { catego
     if (!(t.visible === undefined || t.visible === true)) continue
     const vals = t[letter]
     if (!vals) continue
-    const len = min(t.x?.length ?? Infinity, t.y?.length ?? Infinity)
+    // (a heatmap's `x` names its columns, `y` its rows)
+    const len = t.type === 'heatmap' ? Infinity : min(t.x?.length ?? Infinity, t.y?.length ?? Infinity)
     for (let i = 0; i < vals.length && i < len; i++) {
       const v = vals[i]
       if (v === null || v === undefined) continue
@@ -494,7 +516,20 @@ interface ResolvedBar {
   histogram?: HistogramResult
 }
 
-type Resolved = ResolvedScatter | ResolvedBar
+interface ResolvedHeatmap {
+  kind: 'heatmap'
+  index: number
+  yaxis: YAxisId
+  visible: boolean
+  opacity: number
+  calc: HeatmapCalc
+  /** The color range (plotly's `zmin` / `zmax` after calc). */
+  zrange: [number, number]
+  color: (z: number) => ColorArray
+  colorbar: ColorbarInput | null
+}
+
+type Resolved = ResolvedScatter | ResolvedBar | ResolvedHeatmap
 
 type AxisLayouts = XAxisLayout | YAxisLayout | Y2AxisLayout
 
@@ -561,7 +596,7 @@ function resolveAxis(
   categories: string[] | null,
   font: { family: string, size: number, color: string },
   bgColor: string | null,
-  showGridDflt: boolean,
+  { showGrid: showGridDflt, outerTicks }: { showGrid: boolean, outerTicks: boolean },
   themed: Themed,
   themeColors: ThemeColors | undefined,
 ): ResolvedAxis {
@@ -600,7 +635,7 @@ function resolveAxis(
   const tickLenIn = given(input.ticklen)
   const tickWidthIn = given(input.tickwidth)
   const tickColorIn = given(input.tickcolor)
-  const ticks = input.ticks ?? ((tickLenIn || tickWidthIn || tickColorIn) ? 'outside' : '')
+  const ticks = input.ticks ?? ((outerTicks || tickLenIn || tickWidthIn || tickColorIn) ? 'outside' : '')
   const dfltLine = input.color === undefined ? themed('line', DEFAULT_LINE) : color
   const tickcolor = tickColorIn ?? dfltLine
   // plotly: axis_defaults.ts — `minor`, through tick_mark_defaults.ts and line_grid_defaults.ts; its defaults are the
@@ -774,6 +809,10 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
       if (converters[barOrientation(t as BarTrace) === 'v' ? 'x' : yAxisIdOf(t)].type === 'log') report('bar', 'on a log position axis')
     } else if ((t as ScatterTrace).stackgroup) report('scatter.stackgroup', 'on a log axis')
   }
+  // (unified hover's rows are a legend, which heatmaps aren't in)
+  if ((layout.hovermode === 'x unified' || layout.hovermode === 'y unified') && data.some(t => t.type === 'heatmap' && t.visible !== false && t.hoverinfo !== 'skip')) {
+    report('heatmap', `with \`hovermode: '${layout.hovermode}'\``)
+  }
   const histograms = binHistograms(histogramInputs(data, converters, report), barmode)
   const resolved: Resolved[] = data.map((trace, index) => {
     const dfltColor = colorway[colorCnt % colorway.length]
@@ -783,6 +822,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     if (typeOf(trace) === 'bar') return resolveBar(trace as BarTrace, index, visible, dfltColor, ...convs, report)
     if (typeOf(trace) === 'scattergl') return resolveScatter(trace as unknown as ScatterTrace, index, visible, dfltColor, ...convs, layout.hovermode !== false, font, report, true)
     if (typeOf(trace) === 'histogram') return resolveHistogram(trace as HistogramTrace, index, visible && histograms.has(index), dfltColor, histograms.get(index))
+    if (typeOf(trace) === 'heatmap') return resolveHeatmap(trace as HeatmapTrace, index, visible, ...convs)
     return resolveScatter(trace as ScatterTrace, index, visible, dfltColor, ...convs, layout.hovermode !== false, font, report)
   })
   stackScatters(resolved, data, converters)
@@ -843,10 +883,13 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const plotRgba = parseColor(plotIn ?? themeColors?.plot ?? BACKGROUND)
   const bgColor = paperRgba && plotRgba ? toRgbString(combine(plotRgba, paperRgba)) : null
   const noGrid = byAxis(() => false)
+  // (`2dMap` traces: ticks outside by default)
+  const outerTicks = byAxis(() => false)
   for (const t of resolved) {
     if (t.kind === 'bar') noGrid[t.orientation === 'h' ? t.yaxis : 'x'] = true
+    if (t.kind === 'heatmap') outerTicks.x = outerTicks[t.yaxis] = true
   }
-  const axes = byAxis(id => resolveAxis(id, layout[AXIS_KEY[id]] ?? {}, converters[id].type, converters[id].categories, font, bgColor, !noGrid[id], themed, themeColors))
+  const axes = byAxis(id => resolveAxis(id, layout[AXIS_KEY[id]] ?? {}, converters[id].type, converters[id].categories, font, bgColor, { showGrid: !noGrid[id], outerTicks: outerTicks[id] }, themed, themeColors))
   const xa = axes.x
 
   // Calc: per-trace extremes + bar geometry (data units)
@@ -888,6 +931,17 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     traceExtremes.set(t.index, {
       x: findExtremes(t.x, xOpts, xa.type),
       y: findExtremes(t.y, yOpts, axes[t.yaxis].type),
+    })
+  }
+  for (const t of resolved) {
+    if (t.kind !== 'heatmap' || !t.visible) continue
+    // plotly: heatmap/calc.ts — cancels bars' min-dtick forcing; the cells' bounds, unpadded (log axes: their log10)
+    forcing.x.minDtick = 0
+    forcing[t.yaxis].minDtick = 0
+    const l = (id: AxisId, v: number[]) => axes[id].type === 'log' ? v.map(toLog) : v
+    traceExtremes.set(t.index, {
+      x: findExtremes(l('x', t.calc.x), {}, xa.type),
+      y: findExtremes(l(t.yaxis, t.calc.y), {}, axes[t.yaxis].type),
     })
   }
   const barOpts = { mode: barmode, gap: layout.bargap ?? defaultBargap(resolved, data, barmode), groupgap: layout.bargroupgap ?? 0, total: layout.barnorm === 'percent' ? 100 as const : layout.barnorm === 'fraction' ? 1 as const : undefined }
@@ -948,6 +1002,8 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     autoexpand,
     size,
     legend: legendResolved,
+    colorbars: resolved.flatMap(r => r.kind === 'heatmap' && r.colorbar ? [r.colorbar] : []),
+    font,
     axes: axisIds.map(id => axes[id]),
     measure,
     itemSize: opts.legendItemSize,
@@ -985,15 +1041,21 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   // scatter with markers or labels) sets it false. Labels of out-of-range bars and points are then hidden, on
   // every trace of the subplot.
   const clipOnAxisFalse = new Set(resolved.filter(r => data[r.index].visible !== false && (data[r.index] as { cliponaxis?: boolean }).cliponaxis === false && (
-    r.kind === 'bar' ? (data[r.index] as BarTrace).textposition !== 'none' : r.hasMarkers || r.hasText
+    r.kind === 'bar' ? (data[r.index] as BarTrace).textposition !== 'none' : r.kind === 'scatter' && (r.hasMarkers || r.hasText)
   )).map(r => r.yaxis))
   const { uniformtext } = layout
   const textArgs = { font, measure, minSize: uniformtext?.mode ? uniformtext.minsize : undefined, scaledPad: layout.bartextpad === 'scaled' }
+  const heatmapMarks: HeatmapMark[] = []
   const barMarks: BarMark[] = []
   const scatterMarks: ScatterMark[] = []
   const filled: Filled[] = []
   for (const t of resolved) {
     if (!t.visible) continue
+    if (t.kind === 'heatmap') {
+      const mark = heatmapMark(t, data[t.index] as HeatmapTrace, mapped.x, mapped[t.yaxis])
+      if (mark) heatmapMarks.push(mark)
+      continue
+    }
     // (`scattergl` points aren't SVG: plotly's `hideOutsideRangePoint` doesn't reach them)
     const formats = { hideOutside: clipOnAxisFalse.has(t.yaxis) && !(t.kind === 'scatter' && t.gl), xFormat: results.x.tickState, yFormat: results[t.yaxis].tickState }
     if (t.kind === 'bar') barMarks.push(barMark(t, data[t.index] as BarTrace, barResults.get(t.index)!, mapped.x, mapped[t.yaxis], barOpts, { ...textArgs, ...formats }))
@@ -1031,8 +1093,10 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     xaxis: results.x.scene,
     yaxis: results.y.scene,
     yaxis2: used.has('y2') ? results.y2.scene : null,
+    heatmaps: heatmapMarks,
     bars: barMarks,
     scatters: scatterMarks,
+    colorbars: passes.colorbars,
     shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),
     images: layoutImages(images, byAxis(id => mapped[id].abs), passes.gs),
     annotations: layoutAnnotations(annotations, {
@@ -1073,21 +1137,26 @@ function layoutPasses(args: {
   autoexpand: boolean
   size: { width: number, height: number }
   legend: ResolvedLegend | null
+  colorbars: ColorbarInput[]
+  font: { family: string, size: number, color: string }
   axes: ResolvedAxis[]
   measure: MeasureText
   itemSize?: LegendItemSize
   report: Report
   drawAxes: (gs: PlotSize, prev: Record<AxisId, AxisPrev>) => DrawnAxes
-}): { gs: PlotSize, legend: LegendScene | null, axes: DrawnAxes } {
+}): { gs: PlotSize, legend: LegendScene | null, colorbars: ColorbarScene[], axes: DrawnAxes } {
   const { margin, autoexpand, size, legend: L, axes, measure, report } = args
   let legendPush: MarginPush | null = null
   let legendReserved: Partial<Margins> | null = null
+  let colorbarPushes: MarginPush[] = []
   let axisPushes: (MarginPush | null)[] = []
   const doAutoMargin = () => autoexpand
-    ? autoMargins(margin, size, [legendPush, ...axisPushes].filter((p): p is MarginPush => !!p), legendReserved ? [legendReserved] : [])
+    ? autoMargins(margin, size, [legendPush, ...colorbarPushes, ...axisPushes].filter((p): p is MarginPush => !!p), legendReserved ? [legendReserved] : [])
     : autoMargins(margin, size, [])
-  // plotly `_pushmarginIds`: the legend (registered when it pushes) and every `automargin` axis
-  const nIds = (L && autoexpand ? 1 : 0) + axes.filter(ax => ax.automargin).length
+  // plotly `_pushmarginIds`: the legend (registered when it pushes), each colorbar, and every `automargin` axis
+  const nIds = (L && autoexpand ? 1 : 0) + (autoexpand ? args.colorbars.length : 0) + axes.filter(ax => ax.automargin).length
+  // (plotly sizes colorbars' defaults by the plot area the margins asked for)
+  const base = { w: size.width - margin.l - margin.r, h: size.height - margin.t - margin.b }
   const maxRedraws = 3 * (1 + nIds)
   let gs = baseSize(margin, size)
   let redraws = 0
@@ -1095,6 +1164,7 @@ function layoutPasses(args: {
   for (;;) {
     const oldMargins = gs
     let legend: LegendScene | null = null
+    let colorbars: ColorbarScene[] = []
     const marginPushers = () => {
       if (L) {
         const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize)
@@ -1104,6 +1174,9 @@ function layoutPasses(args: {
           legendReserved = r.reserved
         }
       }
+      const cbs = args.colorbars.map(cb => layoutColorbar(cb, gs, { base, paper: size, font: args.font, measure }))
+      colorbars = cbs.map(c => c.scene)
+      if (autoexpand) colorbarPushes = cbs.map(c => c.push)
       gs = doAutoMargin()
     }
     marginPushers()
@@ -1116,7 +1189,7 @@ function layoutPasses(args: {
       prev = byAxis(id => ({ angle: drawn.results[id].scene.tickAngle, redraw: true }))
       continue
     }
-    return { gs, legend, axes: drawn }
+    return { gs, legend, colorbars, axes: drawn }
   }
 }
 
@@ -1163,12 +1236,13 @@ function mainTitle(layout: Layout, font: { family: string, size: number, color: 
   }
 }
 
-/** plotly: type_defaults.ts#getFirstNonEmptyTrace (over the axis's traces: not `visible: false`). */
+/** plotly: type_defaults.ts#getFirstNonEmptyTrace (over the axis's traces: not `visible: false`; a heatmap's `x0` /
+ *  `y0` counts). */
 function firstAxisTrace(data: readonly Trace[], letter: 'x' | 'y'): Trace | undefined {
   for (const t of data) {
     if (t.visible === false) continue
     const v = t[letter]
-    if (v && v.length) return t
+    if ((v && v.length) || (t.type === 'heatmap' && t[`${letter}0`])) return t
   }
   return undefined
 }
@@ -1177,7 +1251,8 @@ function firstAxisTrace(data: readonly Trace[], letter: 'x' | 'y'): Trace | unde
 function autoTypeOf(on: readonly Trace[], letter: 'x' | 'y'): AxisType {
   const t = firstAxisTrace(on, letter)
   if (t?.type === 'histogram' && letter === (histogramOrientation(t) === 'v' ? 'y' : 'x')) return 'linear'
-  return autoType(t?.[letter])
+  // plotly: `d0[axLetter] || [d0[axLetter + '0']]`
+  return autoType(t?.type === 'heatmap' && !t[letter] ? [t[`${letter}0`] as Datum] : t?.[letter])
 }
 
 /** plotly: histogram/defaults.ts — `'h'` only when there's y but no x. */
@@ -1233,6 +1308,33 @@ function resolveHistogram(t: HistogramTrace, index: number, visible: boolean, df
     lineColor: t.marker?.line?.color ?? DEFAULT_LINE,
     lineWidth: t.marker?.line?.width ?? 0,
     ...bins && { histogram: bins },
+  }
+}
+
+/**
+ * plotly: heatmap/defaults.ts + calc.ts, colorscale/defaults.ts + calc.ts — the cells (calcdata units: the data on log
+ * axes, as plotly's), the color range and scale, and the colorbar (`showscale`, default true).
+ */
+function resolveHeatmap(t: HeatmapTrace, index: number, shown: boolean, xc: AxisConverter, yc: AxisConverter): ResolvedHeatmap {
+  const visible = shown && isValidZ(t.z)
+  const axis = ({ type, conv, categories }: AxisConverter): HeatmapAxis => ({
+    type,
+    d2c: v => type === 'log' ? d2c(v as Datum, 'linear') : conv(v as Datum),
+    categories,
+  })
+  const calc = heatmapCalc({ z: visible ? t.z : [], x: t.x, y: t.y, x0: t.x0, dx: t.dx, y0: t.y0, dy: t.dy, transpose: t.transpose }, axis(xc), axis(yc))
+  const zrange = colorRange(calc.z.flat(), { min: t.zmin, max: t.zmax, auto: t.zauto, mid: t.zmid })
+  const scale = colorscaleOf(t.colorscale, t.reversescale)
+  return {
+    kind: 'heatmap',
+    index,
+    yaxis: yAxisIdOf(t),
+    visible,
+    opacity: t.opacity ?? 1,
+    calc,
+    zrange,
+    color: colorScaleFunc(scale, zrange),
+    colorbar: visible && t.showscale !== false ? { trace: index, scale, zrange, opts: t.colorbar ?? {} } : null,
   }
 }
 
@@ -1695,9 +1797,25 @@ function tick0Of(forceTick0: number, type: AxisType): number {
 
 /** The marks in paint order: by `zorder`, within one by axis (`yaxis2`'s on top), then bars before
  *  scatters. */
-export function marksInOrder(scene: Pick<Scene, 'bars' | 'scatters'>): (BarMark | ScatterMark)[] {
-  const onY2 = (m: BarMark | ScatterMark) => Number(m.yaxis === 'y2')
-  return [...scene.bars, ...scene.scatters].sort((a, b) => a.zorder - b.zorder || onY2(a) - onY2(b))
+export type Mark = HeatmapMark | BarMark | ScatterMark
+
+/** plotly: by `zorder`, then subplot (an overlaying `yaxis2`'s above), then trace type (`traceLayerClasses`: heatmaps,
+ *  bars, scatters), then data order. */
+export function marksInOrder(scene: Pick<Scene, 'heatmaps' | 'bars' | 'scatters'>): Mark[] {
+  const onY2 = (m: Mark) => Number(m.yaxis === 'y2')
+  return [...scene.heatmaps, ...scene.bars, ...scene.scatters].sort((a, b) => a.zorder - b.zorder || onY2(a) - onY2(b))
+}
+
+/** plotly: heatmap/plot.ts — the image of the cells (`c2p` of calcdata: the data's log10 on a log axis), at its
+ *  absolute position. */
+function heatmapMark(t: ResolvedHeatmap, trace: HeatmapTrace, X: Mapped, Y: Mapped): HeatmapMark | null {
+  const c2p = (A: Mapped) => (v: number) => {
+    const l = A.ax.type === 'log' ? toLog(v) : v
+    return l === undefined || !isFinite(l) ? undefined : A.l2p(l)
+  }
+  const image = heatmapImage(t.calc, { color: t.color, xgap: trace.xgap, ygap: trace.ygap, zsmooth: trace.zsmooth }, { c2p: c2p(X), length: X.length }, { c2p: c2p(Y), length: Y.length })
+  if (!image) return null
+  return { kind: 'heatmap', trace: t.index, image: { ...image, x: X.offset + image.x, y: Y.offset + image.y }, opacity: t.opacity, zorder: zorderOf(trace), yaxis: t.yaxis }
 }
 
 /**
@@ -2287,8 +2405,8 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, subplots,
       // plotly: coerceHoverinfo — a lone trace's default drops `name`
       hoverinfo: t.hoverinfo ?? (data.length === 1 ? 'x+y+z+text' : 'all'),
       hovertemplate: t.hovertemplate,
-      hovertext: t.hovertext,
-      text: t.text,
+      // (a heatmap's are per cell: `cellText`, `cellHovertext`)
+      ...r.kind !== 'heatmap' && { hovertext: (t as ScatterTrace).hovertext, text: (t as ScatterTrace).text },
       customdata: t.customdata,
       hoverlabel: {
         bgcolor: thl.bgcolor ?? hoverlabel.bgcolor,
@@ -2304,7 +2422,8 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, subplots,
       xhoverformat: t.xhoverformat,
       yhoverformat: t.yhoverformat,
       input: t,
-      legend: legendInputFor(t, r)!,
+      // (heatmaps aren't in the legend, nor in unified hover)
+      legend: legendInputFor(t, r) ?? legendInput(t, r.index, { kind: 'scatter' })!,
     }
     if (r.kind === 'scatter') {
       const n = min(r.x.length, r.y.length)
@@ -2344,6 +2463,20 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, subplots,
         // plotly: scattergl/calc.ts builds its tree from `TOO_MANY_POINTS`, on linear axes
         ...r.gl && { gl: { tree: n >= GL_TOO_MANY && axes.x.tickState.type !== 'log' && axes[r.yaxis].tickState.type !== 'log' } },
       } satisfies HoverScatterTrace)
+    } else if (r.kind === 'heatmap') {
+      const h = t as HeatmapTrace
+      traces.push({
+        ...base,
+        kind: 'heatmap',
+        calc: r.calc,
+        zsmooth: !!h.zsmooth,
+        hoverongaps: h.hoverongaps ?? true,
+        zrange: r.zrange,
+        zhoverformat: h.zhoverformat,
+        cellText: h.text,
+        cellHovertext: h.hovertext,
+        color: DEFAULT_LINE,
+      } satisfies HoverHeatmapTrace)
     } else {
       const res = barResults.get(r.index)!
       const ext = extents[r.yaxis][r.orientation]
@@ -2390,6 +2523,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, hasY2, subplots,
 }
 
 function legendInputFor(t: Trace, r: Resolved): LegendTraceInput | null {
+  if (r.kind === 'heatmap') return null
   return legendInput(t, r.index, r.kind === 'bar'
     ? { kind: 'bar', color: r.color, pattern: r.pattern, barLineColor: r.lineColor, barLineWidth: r.lineWidth }
     : {

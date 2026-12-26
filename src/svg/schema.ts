@@ -19,6 +19,7 @@ import type { AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks'
 import type { RangeMode } from './autorange'
 import type { PatternLayout } from './pattern'
 import { parseColor } from './color'
+import { isColorScale } from './colorscale'
 import { spanStyle } from './text'
 
 export class UnsupportedFeatureError extends Error {
@@ -236,7 +237,106 @@ export interface ScatterGlTrace extends Omit<TraceBase, 'zorder'> {
   text?: Datum | Datum[]
 }
 
-export type Trace = ScatterTrace | ScatterGlTrace | BarTrace | HistogramTrace
+/**
+ * A trace's colorbar (plotly `colorbar`): vertical, on the paper (`x` / `y` in plot fractions), its title above or
+ * below the bar. Its ticks and labels take an axis's tick attributes.
+ */
+export interface ColorBar {
+  /** Default 30 (px), or a fraction of the plot's width with `thicknessmode: 'fraction'`. */
+  thickness?: number
+  thicknessmode?: 'pixels' | 'fraction'
+  /** Default 1 (the plot's height), or px with `lenmode: 'pixels'`. */
+  len?: number
+  lenmode?: 'fraction' | 'pixels'
+  /** Default 1.02, anchored `'left'`. */
+  x?: number
+  /** Default 0.5, anchored `'middle'`. */
+  y?: number
+  xanchor?: 'left' | 'center' | 'right'
+  yanchor?: 'top' | 'middle' | 'bottom'
+  /** Padding inside the background, px (default 10). */
+  xpad?: number
+  ypad?: number
+  /** Around the bar (default 1, `'#444'`). */
+  outlinewidth?: number
+  outlinecolor?: string
+  /** Around the whole colorbar (default 0, `'#444'`). */
+  borderwidth?: number
+  bordercolor?: string
+  bgcolor?: string
+  /** Its font defaults to the tick font's family, 1.2× its size. */
+  title?: { text?: string, font?: { size?: number, color?: string, family?: string }, side?: 'top' | 'bottom' }
+  tickmode?: TickMode
+  nticks?: number
+  dtick?: number | string
+  tick0?: number
+  tickvals?: number[]
+  ticktext?: string[]
+  tickformat?: string
+  exponentformat?: ExponentFormat
+  separatethousands?: boolean
+  minexponent?: number
+  tickprefix?: string
+  ticksuffix?: string
+  showtickprefix?: ShowAffix
+  showticksuffix?: ShowAffix
+  tickfont?: { size?: number, color?: string, family?: string }
+  tickangle?: number | 'auto'
+  /** Default `''` (none). */
+  ticks?: '' | 'outside' | 'inside'
+  ticklen?: number
+  tickwidth?: number
+  tickcolor?: string
+  showticklabels?: boolean
+}
+
+/** plotly's named colorscales, or `[fraction, color]` stops from 0 to 1. */
+export type ColorScaleInput = 'Greys' | 'YlGnBu' | 'Greens' | 'YlOrRd' | 'Bluered' | 'RdBu' | 'Reds' | 'Blues' | 'Picnic' | 'Rainbow' | 'Portland' | 'Jet' | 'Hot' | 'Blackbody' | 'Earth' | 'Electric' | 'Viridis' | 'Cividis' | [number, string][]
+
+/**
+ * A grid of values as colored cells (plotly `heatmap`): `z`'s rows run along y, its columns along x. `x` / `y` give
+ * the cells' centers (or their bounds, one more than the cells), else they're every `dx` from `x0` (default 0 and 1).
+ * Empty cells (non-numbers) are transparent. Hover shows `x`, `y` and `z` (`%{z}` in templates); per-cell `text`,
+ * `hovertext` and `customdata` are `z`-shaped. Not in the legend.
+ */
+export interface HeatmapTrace extends Omit<TraceBase, 'hovertext' | 'showlegend'> {
+  type: 'heatmap'
+  z: Datum[][]
+  x0?: AxisInput
+  dx?: number
+  y0?: AxisInput
+  dy?: number
+  /** `z`'s rows run along x. */
+  transpose?: boolean
+  /** The color range: the values' extent unless both `zmin` < `zmax` are set (`zauto: false`); `zmid` centers it. */
+  zmin?: number
+  zmax?: number
+  zauto?: boolean
+  zmid?: number
+  /** Default `'RdBu'`. */
+  colorscale?: ColorScaleInput
+  reversescale?: boolean
+  /** Default true. */
+  showscale?: boolean
+  colorbar?: ColorBar
+  /** `'fast'`: a pixel a cell, stretched with the browser's smoothing (crisp cells where there's no canvas: SSR,
+   *  `sceneToSvg` outside a browser); plotly's interpolating `'best'` isn't supported. */
+  zsmooth?: false | 'fast'
+  /** Gaps between cells, px. */
+  xgap?: number
+  ygap?: number
+  /** Whether empty cells hover (default true). */
+  hoverongaps?: boolean
+  text?: Datum[][]
+  hovertext?: Datum[][]
+  zhoverformat?: string
+  showlegend?: false
+  /** None (plotly's heatmaps have no markers): typed so that code reading the other traces' `marker` off a
+   *  `Partial<Trace>` (every other trace type has one) still typechecks. */
+  marker?: undefined
+}
+
+export type Trace = ScatterTrace | ScatterGlTrace | BarTrace | HistogramTrace | HeatmapTrace
 
 /** The axes a plot can have. `y2` shares the plot area with `y` (`yaxis2: { overlaying: 'y' }`), or has a panel of its
  *  own (its `domain`) along the same `x`. */
@@ -666,6 +766,8 @@ const isNumOrNumArray = (v: unknown) => isNumber(v) || (Array.isArray(v) && v.ev
 const isStringOrStringArray = (v: unknown) => isString(v) || (Array.isArray(v) && v.every(isString))
 const isFont = { size: isNonNegNumber, color: isString, family: isString }
 const isAngle = (v: unknown) => isNumber(v)
+/** A colorbar's `x` / `y` (plotly: -2 to 3, on the paper). */
+const isPaperPosition = (v: unknown) => isNumber(v) && (v as number) >= -2 && (v as number) <= 3
 /** plotly's `angle` coercion: a number, or a string that reads as one. */
 const isAngleInput = (v: unknown) => isAngle(v) || (isString(v) && (v as string).trim() !== '' && isFinite(+(v as string)))
 const HOVERINFO_FLAGS = ['x', 'y', 'z', 'text', 'name']
@@ -838,6 +940,75 @@ export const HISTOGRAM_SPEC: SpecNode = {
   alignmentgroup: isString,
   marker: BAR_MARKER_SPEC,
   ...BAR_TEXT_SPEC,
+}
+
+const isGrid = (v: unknown) => Array.isArray(v) && v.every(isDataArray)
+
+const COLORBAR_SPEC: SpecNode = {
+  thickness: isNonNegNumber,
+  thicknessmode: ['pixels', 'fraction'],
+  len: isNonNegNumber,
+  lenmode: ['fraction', 'pixels'],
+  x: isPaperPosition,
+  y: isPaperPosition,
+  xanchor: ['left', 'center', 'right'],
+  yanchor: ['top', 'middle', 'bottom'],
+  xpad: isNonNegNumber,
+  ypad: isNonNegNumber,
+  outlinewidth: isNonNegNumber,
+  outlinecolor: isString,
+  borderwidth: isNonNegNumber,
+  bordercolor: isString,
+  bgcolor: isString,
+  title: { text: isString, font: isFont, side: ['top', 'bottom'] },
+  tickmode: ['auto', 'linear', 'array'],
+  nticks: isNonNegNumber,
+  dtick: (v: unknown) => isNumber(v) || isString(v),
+  tick0: isNumber,
+  tickvals: (v: unknown) => Array.isArray(v) && v.every(isNumber),
+  ticktext: (v: unknown) => Array.isArray(v) && v.every(isString),
+  tickformat: isString,
+  exponentformat: ['B', 'SI', 'e', 'E', 'power', 'none'],
+  separatethousands: [true, false],
+  minexponent: isNonNegNumber,
+  tickprefix: isString,
+  ticksuffix: isString,
+  showtickprefix: ['all', 'first', 'last', 'none'],
+  showticksuffix: ['all', 'first', 'last', 'none'],
+  tickfont: isFont,
+  tickangle: (v: unknown) => v === 'auto' || isAngle(v),
+  ticks: ['', 'outside', 'inside'],
+  ticklen: isNonNegNumber,
+  tickwidth: isNonNegNumber,
+  tickcolor: isString,
+  showticklabels: [true, false],
+}
+
+export const HEATMAP_SPEC: SpecNode = {
+  ...TRACE_COMMON,
+  type: ['heatmap'],
+  z: isGrid,
+  x0: isAxisInput,
+  dx: isNumber,
+  y0: isAxisInput,
+  dy: isNumber,
+  transpose: [true, false],
+  zmin: isNumber,
+  zmax: isNumber,
+  zauto: [true, false],
+  zmid: isNumber,
+  colorscale: (v: unknown) => isColorScale(v),
+  reversescale: [true, false],
+  showscale: [true, false],
+  colorbar: COLORBAR_SPEC,
+  zsmooth: [false, 'fast'],
+  xgap: isNonNegNumber,
+  ygap: isNonNegNumber,
+  hoverongaps: [true, false],
+  text: isGrid,
+  hovertext: isGrid,
+  zhoverformat: isString,
+  showlegend: [false],
 }
 
 const AXIS_SPEC: SpecNode = {
@@ -1139,6 +1310,7 @@ export function validate(
     else if (type === 'bar') walk(trace as Record<string, unknown>, BAR_SPEC, 'bar', report)
     else if (type === 'scattergl') walk(trace as Record<string, unknown>, SCATTERGL_SPEC, 'scattergl', report)
     else if (type === 'histogram') walk(trace as Record<string, unknown>, HISTOGRAM_SPEC, 'histogram', report)
+    else if (type === 'heatmap') walk(trace as Record<string, unknown>, HEATMAP_SPEC, 'heatmap', report)
     else report(`${type}`, 'trace type')
   })
   walk(layout as Record<string, unknown>, LAYOUT_SPEC, 'layout', report)

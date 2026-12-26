@@ -15,7 +15,7 @@ import { BACKENDS, type Backend } from './backends'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const loadPlotly = () => import('plotly-under-test' as string).then((m: any) => m.default ?? m)
 
-export interface EventPointC { curveNumber: number, pointNumber: number, x: unknown, y: unknown, customdata?: unknown, binNumber?: number, pointNumbers?: number[] }
+export interface EventPointC { curveNumber: number, pointNumber: number | number[], x: unknown, y: unknown, z?: unknown, customdata?: unknown, binNumber?: number, pointNumbers?: number[] }
 export interface HoverLogEntry { type: 'hover' | 'unhover', points: EventPointC[] }
 export interface HoverSnapshot {
   /** Currently hovered points, as the events report them (`onHover` since the last `onUnhover`). */
@@ -41,6 +41,7 @@ const current: Record<string, EventPointC[]> = {}
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const pointsOf = (e: any): EventPointC[] => (e.points ?? []).map((p: any) => {
   const out: EventPointC = { curveNumber: p.curveNumber, pointNumber: p.pointNumber, x: p.x, y: p.y }
+  if (p.z !== undefined) out.z = p.z
   if (p.customdata !== undefined) out.customdata = p.customdata
   // a histogram's bin, and the data in it
   if (p.binNumber !== undefined) Object.assign(out, { binNumber: p.binNumber, pointNumbers: p.pointNumbers })
@@ -79,6 +80,15 @@ window.hoverTargets = id => {
   // a bar's end, clipped (on a log size axis, a zero's is far off the plot) to the plot area
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const end = (a: any, v: number) => Math.min(Math.max(a.c2p(v, true), 0), a._length)
+  // a heatmap's: a few cells' centers (missing ones too), between its bounds
+  if (trace.type === 'heatmap') {
+    const { x: xb, y: yb } = cd[0] as { x: number[], y: number[] }
+    const [m, n] = [yb.length - 1, xb.length - 1]
+    const cells = [[0, 0], [0, n - 1], [m - 1, 0], [m - 1, n - 1], [m >> 1, n >> 1], [1, 2], [2, 1], [3, 3]].filter(([j, i]) => j < m && i < n)
+    const pts: Pt[] = cells.map(([j, i]) => [xa.c2p((xb[i] + xb[i + 1]) / 2), ya.c2p((yb[j] + yb[j + 1]) / 2)])
+    const mids: Pt[] = pts.slice(1).map((p, i) => [(p[0] + pts[i][0]) / 2, (p[1] + pts[i][1]) / 2])
+    return { points: [...pts, ...mids], plot: { width: xa._length, height: fl.yaxis._length }, others: [] }
+  }
   // (a `scattergl`'s calcdata is one entry; its points are in the stash)
   const cdPoints = trace.type === 'scattergl' ? Array.from(cd[0].t.x as number[], (v, i) => ({ x: v, y: cd[0].t.y[i] })) : cd
   const pts: Pt[] = cdPoints

@@ -1,0 +1,176 @@
+import { describe, it, expect } from 'vitest'
+import { colorRange } from './colorscale'
+import { heatmapCalc, heatmapImage, makeBoundArray, type HeatmapAxis } from './heatmap'
+import { eventPoint, hoverPoints } from './hover'
+import { hoverLabels } from './hoverLabels'
+import type { MeasureText } from './legend'
+import { layoutScene, marksInOrder } from './scene'
+import { UnsupportedFeatureError, type ColorBar, type HeatmapTrace, type Layout, type Trace } from './schema'
+
+const { round } = Math
+
+// plot area: x 50..450 (400px), y 50..250 (200px)
+const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
+/** Deterministic text measurement: 6px per char, ascent 10, descent 3. */
+const measure: MeasureText = (text, font) => ({ width: text.length * 6, height: font.size, ascent: 10, descent: 3 })
+const scene = (data: Trace[], layout: Layout = {}) => layoutScene(data, { ...LAYOUT, ...layout }, { width: 500, height: 300, measureText: measure })
+
+/** 2 rows × 4 columns, at x 0–3 and y 0–1 (`x0` / `y0` / `dx` / `dy` defaults). */
+const grid: HeatmapTrace = { type: 'heatmap', z: [[1, 2, 3, 4], [5, 6, null, 8]], showscale: false }
+
+describe('makeBoundArray', () => {
+  it('bounds from centers: halfway between, half a step past each end (geometric on log axes)', () => {
+    expect([
+      makeBoundArray([1, 2, 4], undefined, undefined, 3, 'linear'),
+      makeBoundArray([1, 4, 16], undefined, undefined, 3, 'log'),
+      // fewer centers than cells: the last step repeats
+      makeBoundArray([1, 2], undefined, undefined, 4, 'linear'),
+      // one more value than cells: bounds as given
+      makeBoundArray([0, 1, 3, 7], undefined, undefined, 3, 'linear'),
+    ]).toEqual([[0.5, 1.5, 3, 5], [0.5, 2, 8, 32], [0.5, 1.5, 2.5, 3.5, 4.5], [0, 1, 3, 7]])
+  })
+
+  it('without centers: every `dv` from `v0`, half a step before it (category axes too)', () => {
+    expect([
+      makeBoundArray(null, 10, 2, 3, 'linear'),
+      makeBoundArray(null, undefined, undefined, 2, 'linear'),
+      makeBoundArray([0, 1, 2], undefined, undefined, 3, 'category'),
+    ]).toEqual([[9, 11, 13, 15], [-0.5, 0.5, 1.5], [-0.5, 0.5, 1.5, 2.5]])
+  })
+})
+
+describe('heatmapImage', () => {
+  const linear: HeatmapAxis = { type: 'linear', d2c: v => typeof v === 'number' ? v : undefined, categories: null }
+  // 1px a unit: x from −0.5 at 0px, y upward from 1.5 at 0px
+  const xa = { c2p: (v: number) => (v + 0.5) * 10, length: 40 }
+  const ya = { c2p: (v: number) => (1.5 - v) * 10, length: 20 }
+  const color = (z: number) => [z, 0, 0, 1] as [number, number, number, number]
+  const calc = heatmapCalc({ z: grid.z }, linear, linear)
+
+  it("evenly spaced, no gaps: plotly's `'fast'`, a pixel a cell, rows from the top (y up)", () => {
+    const img = heatmapImage(calc, { color }, xa, ya)!
+    expect({ ...img, cells: img.cells.map(c => [c.x0, c.y0, c.color]) }).toEqual({
+      x: 0, y: 0, width: 40, height: 20, pxWidth: 4, pxHeight: 2, fast: true, smooth: false,
+      // (the missing cell isn't painted)
+      cells: [[0, 1, 'rgba(1,0,0,1)'], [1, 1, 'rgba(2,0,0,1)'], [2, 1, 'rgba(3,0,0,1)'], [3, 1, 'rgba(4,0,0,1)'], [0, 0, 'rgba(5,0,0,1)'], [1, 0, 'rgba(6,0,0,1)'], [3, 0, 'rgba(8,0,0,1)']],
+    })
+  })
+
+  it("`zsmooth: 'fast'`: the same pixels, stretched smoothly", () => {
+    const img = heatmapImage(calc, { color, zsmooth: 'fast' }, xa, ya)!
+    expect([img.fast, img.smooth, img.pxWidth, img.pxHeight, img.cells.length]).toEqual([true, true, 4, 2, 7])
+  })
+
+  it('gaps: each cell at screen pixels, less `xgap` / `ygap` (half, rounded down, before it)', () => {
+    const img = heatmapImage(calc, { color, xgap: 3, ygap: 2 }, xa, ya)!
+    expect([img.fast, img.pxWidth, img.pxHeight, img.cells.slice(0, 2).map(c => [c.x0, c.y0, c.x1, c.y1])]).toEqual([
+      false, 40, 20, [[1, 11, 8, 19], [11, 11, 18, 19]],
+    ])
+  })
+})
+
+describe('colorRange', () => {
+  const vals = [3, -1, undefined, 7]
+  it("the values' extent, unless `zmin` < `zmax` are both set; `zmid` centers an auto range", () => {
+    expect([
+      colorRange(vals, {}),
+      colorRange(vals, { min: 0, max: 10 }),
+      // one alone: `zauto` stays on, and the extent wins
+      colorRange(vals, { min: 0 }),
+      colorRange(vals, { min: 0, max: 10, auto: true }),
+      colorRange(vals, { mid: 5 }),
+      colorRange(vals, { min: 0, max: 10, mid: 5 }),
+      colorRange([4, 4], {}),
+      colorRange([], {}),
+    ]).toEqual([[-1, 7], [0, 10], [-1, 7], [-1, 7], [-1, 11], [0, 10], [3.5, 4.5], [-0.5, 0.5]])
+  })
+})
+
+describe('layoutScene: heatmaps', () => {
+  it('autoranges to the cell bounds, unpadded; paints under bars and lines, whatever the order', () => {
+    const s = scene([
+      { type: 'scatter', x: [0, 3], y: [0, 1] },
+      { type: 'bar', x: [1], y: [1] },
+      grid,
+    ])
+    expect([s.xaxis.range, s.yaxis.range, marksInOrder(s).map(m => m.kind)]).toEqual([[-0.5, 3.5], [-0.5, 1.5], ['heatmap', 'bar', 'scatter']])
+  })
+
+  it("its axes' ticks default to outside (plotly `outerTicks`); it has no legend entry", () => {
+    const ticked = (data: Trace[]) => [scene(data).xaxis.tickMarks?.segments.length ?? 0, scene(data).yaxis.tickMarks?.segments.length ?? 0]
+    const line: Trace = { type: 'scatter', x: [0, 3], y: [0, 1] }
+    expect([ticked([line]), ticked([grid, line]).map(n => n > 0)]).toEqual([[0, 0], [true, true]])
+    // (two traces would show a legend; the heatmap doesn't count)
+    expect(scene([grid, line], { showlegend: undefined }).legend).toBe(null)
+  })
+
+  it('a colorbar beside the plot: 30px of the scale, inside 10px pads, the plot narrowed to fit it', () => {
+    const s = scene([{ ...grid, showscale: undefined }])
+    const cb = s.colorbars[0]
+    const { x, y, width, height } = s.plot
+    expect([
+      [cb.fill.x, cb.fill.width, cb.outline.y, cb.outline.height],
+      [cb.fill.stops[0], cb.fill.stops[cb.fill.stops.length - 1]],
+      cb.labels.map(l => l.lines[0]),
+      // its background reaches the figure's right edge, less the margin's own 50px (the push is past that)
+      [round(cb.bg.x + cb.bg.width) <= 500, width < 400],
+    ]).toEqual([
+      [x + round(1.02 * width + 10), 30, y + 10, height - 20],
+      // `'RdBu'`, from the bottom up
+      [{ offset: 0, color: 'rgb(5, 10, 172)', opacity: 1 }, { offset: 1, color: 'rgb(178, 10, 28)', opacity: 1 }],
+      ['2', '4', '6', '8'],
+      [true, true],
+    ])
+  })
+
+  it("rejects a colorbar off plotly's range (-2 to 3 of the plot)", () => {
+    const error = (colorbar: ColorBar) => {
+      try { scene([{ ...grid, colorbar }]); return null } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }
+    }
+    expect([error({ x: 3 }), error({ x: 3.5 }), error({ y: -2.5 })]).toEqual([null, 'heatmap.colorbar.x', 'heatmap.colorbar.y'])
+  })
+})
+
+describe('hover: heatmaps', () => {
+  // cells 100px square: column i centered at x 100 + 100i, row j at y 200 − 100j
+  const at = (layout: Layout, data: Trace[] = [grid]) => {
+    const m = scene(data, { hovermode: 'closest', ...layout }).hover
+    return (x: number, y: number) => {
+      const r = hoverPoints(m, { x, y })
+      return r && r.points.map(p => {
+        const { curveNumber, pointNumber, pointIndex, x, y, z, customdata, text } = eventPoint(p)
+        return { cell: p.cell, labels: hoverLabels(r, m, measure).labels.map(l => l.nums.lines), event: { curveNumber, pointNumber, pointIndex, x, y, z, customdata, text } }
+      })
+    }
+  }
+
+  it("the cell under the pointer, anywhere over it: `x: …<br>y: …<br>z: …`; its event's `pointNumber` is `[row, column]`", () => {
+    const hover = at({})
+    expect(hover(149, 249)).toEqual([{
+      cell: [0, 0],
+      labels: [['x: 0', 'y: 0', 'z: 1']],
+      event: { curveNumber: 0, pointNumber: [0, 0], pointIndex: [0, 0], x: 0, y: 0, z: 1, customdata: undefined, text: undefined },
+    }])
+    // a missing cell (plotly's): `NaN`, and the input's `null`
+    expect(hover(331, 119)).toEqual([{
+      cell: [1, 2],
+      labels: [['x: 2', 'y: 1', 'z: NaN']],
+      event: { curveNumber: 0, pointNumber: [1, 2], pointIndex: [1, 2], x: 2, y: 1, z: null, customdata: undefined, text: undefined },
+    }])
+  })
+
+  it('missing cells: hovered, unless `hoverongaps: false`; nothing past the cells', () => {
+    expect([
+      at({}, [{ ...grid, hoverongaps: false }])(300, 100),
+      at({}, [{ ...grid, hoverongaps: false }])(200, 100)?.map(p => p.cell),
+      at({ xaxis: { range: [-1, 3.5] } })(60, 100),
+    ]).toEqual([[], [[1, 1]], []])
+  })
+
+  it('`customdata` / `text` per cell; `text` follows the coordinates, prefixed `z: `', () => {
+    const data: Trace[] = [{ ...grid, z: [[1, 2], [3, 4]], customdata: [['a', 'b'], ['c', 'd']], text: [['p', 'q'], ['r', 's']] }]
+    // (2 × 2 cells: 200px wide, 100px high)
+    const hover = at({}, data)
+    expect(hover(350, 100)?.map(p => [p.cell, p.labels, p.event.customdata, p.event.text])).toEqual([[[1, 1], [['x: 1', 'y: 1', 'z: 4', 's']], 'd', 's']])
+  })
+})
