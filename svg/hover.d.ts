@@ -18,6 +18,8 @@
  *   `getDistanceFunction`, `makeEventData`.
  * - `traces/scatter/hover.ts#hoverPoints` (points only; no fills), `get_trace_color.ts`.
  * - `traces/bar/hover.ts#hoverOnBars` + `getTraceColor`, `bar/event_data.ts`.
+ * - `traces/heatmap/hover.ts` (the cell under the pointer, at the most distance any point may be, so a real point
+ *   wins), `helpers.ts#appendArrayPointValue` (a cell's `[row, column]`).
  * - defaults: `components/fx/layout_attributes.ts` (`hoverdistance` 20, `spikedistance` -1),
  *   `lib/coerce.ts#coerceHoverinfo` (a lone trace's default drops `name`).
  *
@@ -30,6 +32,7 @@ import { type AxisType, type TickState } from './ticks.js';
 import type { AxisSide } from './axisLabels.js';
 import type { Datum, Trace, YAxisId } from './schema.js';
 import type { LegendTraceInput } from './legend.js';
+import { type HeatmapCalc } from './heatmap.js';
 export type HoverMode = 'x' | 'closest' | 'x unified' | 'y unified';
 export interface SpikeSettings {
     /** `toaxis`, `across`, `marker`, `+`-joined. */
@@ -118,6 +121,10 @@ export interface HoverScatterTrace extends HoverTraceBase {
      *  in data units). */
     xData?: (number | undefined)[];
     yData?: (number | undefined)[];
+    /** `scattergl`: hovered as plotly's WebGL scatter is (`glHover`); `tree`, past its `TOO_MANY_POINTS`. */
+    gl?: {
+        tree: boolean;
+    };
 }
 export interface HoverBar {
     i: number;
@@ -150,7 +157,23 @@ export interface HoverBarTrace extends HoverTraceBase {
         pts: number[][];
     };
 }
-export type HoverTrace = HoverScatterTrace | HoverBarTrace;
+export interface HoverHeatmapTrace extends HoverTraceBase {
+    kind: 'heatmap';
+    /** The cells (calcdata units: the data on log axes, ms on date axes). */
+    calc: HeatmapCalc;
+    /** `zsmooth` (`'fast'`): labels point at the cell's center, not its box. */
+    zsmooth: boolean;
+    hoverongaps: boolean;
+    /** The color range: z labels are formatted as on an axis over it (plotly's dummy axis). */
+    zrange: [number, number];
+    zhoverformat?: string;
+    /** Per cell, `[row][column]`. */
+    cellText?: Datum[][];
+    cellHovertext?: Datum[][];
+    /** plotly's `Color.defaultLine`. */
+    color: string;
+}
+export type HoverTrace = HoverScatterTrace | HoverBarTrace | HoverHeatmapTrace;
 export interface HoverModel {
     hovermode: HoverMode | false;
     /** plotly `hoverdistance` / `spikedistance` (`-1` → `Infinity`). */
@@ -224,6 +247,11 @@ export interface HoverPoint {
     /** Axis hover texts; removed (`undefined`) when `hoverinfo` omits them. */
     xLabel?: string;
     yLabel?: string;
+    /** A heatmap cell's value (`undefined` in a gap), and its text (removed when `hoverinfo` omits `z`). */
+    zLabelVal?: number;
+    zLabel?: string;
+    /** A heatmap cell's `[row, column]` (plotly's `pointNumber`); `index` is then `row × columns + column`. */
+    cell?: [number, number];
     /** Data values as events report them (plotly `xVal` / `yVal`: `c2d`, date strings on date axes). */
     xVal?: number | string;
     yVal?: number | string;
@@ -285,9 +313,10 @@ export declare function hoverChanged(prev: HoverResult | null, next: HoverResult
 /** Event data for a hovered point (plotly `makeEventData` + `appendArrayPointValue` subset). */
 export interface HoverEventPoint {
     curveNumber: number;
-    /** `null` for a point a stack added at another trace's x (as plotly's); absent for a histogram's bin (`binNumber`). */
-    pointNumber?: number | null;
-    pointIndex?: number | null;
+    /** `null` for a point a stack added at another trace's x (as plotly's); absent for a histogram's bin (`binNumber`); a
+     *  heatmap cell's `[row, column]`. */
+    pointNumber?: number | [number, number] | null;
+    pointIndex?: number | [number, number] | null;
     /** A histogram's: which bin (as plotly's, counted from the first nonempty one), and the indices of the data in it. */
     binNumber?: number;
     pointNumbers?: number[];
@@ -298,8 +327,10 @@ export interface HoverEventPoint {
     fullData: {
         index: number;
         name: string;
-        type: 'scatter' | 'bar' | 'histogram';
+        type: 'scatter' | 'scattergl' | 'bar' | 'histogram' | 'heatmap';
     };
+    /** A heatmap cell's value. */
+    z?: unknown;
     customdata?: unknown;
     text?: unknown;
     hovertext?: unknown;

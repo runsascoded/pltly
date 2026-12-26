@@ -7,6 +7,8 @@ import { type AnnotationScene } from './annotations.js';
 import { type ShapeScene } from './shapes.js';
 import { type ImageLayers } from './images.js';
 import { type AxisType } from './ticks.js';
+import { type HeatmapImage } from './heatmap.js';
+import { type ColorbarScene } from './colorbar.js';
 import type { MarkerSymbol } from './symbols.js';
 import type { HoverModel } from './hover.js';
 /** plotly: src/components/color/attributes.ts `defaults` */
@@ -210,6 +212,24 @@ export interface ScatterMark {
     opacity: number;
     zorder: number;
     yaxis: YAxisId;
+    /** `scattergl`: `<SvgPlot>` draws it on a canvas over its subplot, above every SVG trace and the axes, as plotly's
+     *  WebGL layer is (`sceneToSvg`, as SVG there); markers' opacity is theirs times the trace's (plotly's), lines'
+     *  the trace's. Always clipped. */
+    gl?: true;
+}
+/**
+ * A `heatmap` (plotly `g.hm`): its cells painted into an image, as plotly's (`HeatmapImage`; `x` / `y` here are
+ * absolute). `<SvgPlot>` draws it on a canvas, in an `<image>`; `sceneToSvg`, its cells as rects. Under the bars and
+ * scatters of its `zorder`, clipped to its plot area.
+ */
+export interface HeatmapMark {
+    kind: 'heatmap';
+    trace: number;
+    image: HeatmapImage;
+    /** Trace `opacity` (plotly sets it on the image). */
+    opacity: number;
+    zorder: number;
+    yaxis: YAxisId;
 }
 /** A scatter label (plotly `g.textpoint`): a `<text>` at `(x, y)`, its first line's baseline. */
 export interface ScatterText {
@@ -263,8 +283,11 @@ export interface Scene {
     /** `null` when nothing is on it. */
     yaxis2: AxisScene | null;
     /** Painted in `marksInOrder`. */
+    heatmaps: HeatmapMark[];
     bars: BarMark[];
     scatters: ScatterMark[];
+    /** Heatmaps' colorbars (`showscale`), over the legend. */
+    colorbars: ColorbarScene[];
     /** `layout.shapes`: under the gridlines, and over the traces and axes. */
     shapes: {
         below: ShapeScene[];
@@ -309,4 +332,7 @@ export declare function layoutScene(data: readonly Trace[], layout: Layout, opts
 export declare function isValidRange(range: readonly unknown[] | undefined): boolean;
 /** The marks in paint order: by `zorder`, within one by axis (`yaxis2`'s on top), then bars before
  *  scatters. */
-export declare function marksInOrder(scene: Pick<Scene, 'bars' | 'scatters'>): (BarMark | ScatterMark)[];
+export type Mark = HeatmapMark | BarMark | ScatterMark;
+/** plotly: by `zorder`, then subplot (an overlaying `yaxis2`'s above), then trace type (`traceLayerClasses`: heatmaps,
+ *  bars, scatters), then data order. */
+export declare function marksInOrder(scene: Pick<Scene, 'heatmaps' | 'bars' | 'scatters'>): Mark[];

@@ -18,6 +18,8 @@
  *   `getDistanceFunction`, `makeEventData`.
  * - `traces/scatter/hover.ts#hoverPoints` (points only; no fills), `get_trace_color.ts`.
  * - `traces/bar/hover.ts#hoverOnBars` + `getTraceColor`, `bar/event_data.ts`.
+ * - `traces/heatmap/hover.ts` (the cell under the pointer, at the most distance any point may be, so a real point
+ *   wins), `helpers.ts#appendArrayPointValue` (a cell's `[row, column]`).
  * - defaults: `components/fx/layout_attributes.ts` (`hoverdistance` 20, `spikedistance` -1),
  *   `lib/coerce.ts#coerceHoverinfo` (a lone trace's default drops `name`).
  *
@@ -27,6 +29,7 @@
  * the best distance: same winner (including plotly's last-index tie-break), O(log n + k).
  */
 import { clipC2l, dataHoverLabelText, dateToMs, hoverLabelText, msToDate } from './ticks.js';
+import { heatmapCell } from './heatmap.js';
 const { abs, max, min, sqrt } = Math;
 /** A y axis by id. */
 export const yAxisById = (model, id) => id === 'y2' ? model.yaxis2 : model.yaxis;
@@ -100,6 +103,8 @@ function lowerBound(x, v) {
     return lo;
 }
 function scatterHover(t, xa, ya, xval, yval, mode, pd) {
+    if (t.gl)
+        return glHover(t, xa, ya, xval, yval, mode, pd);
     const xpx = l2p(xa, xval);
     const ypx = l2p(ya, yval);
     const n = t.x.length;
@@ -157,6 +162,70 @@ function scatterHover(t, xa, ya, xval, yval, mode, pd) {
         ...t.yData && { yData: t.yData[i] },
         color: t.color,
         text: fillText(t, di),
+    };
+}
+/**
+ * plotly: scattergl/hover.ts — the distance to a point's center, with no marker "kink": in `x` mode along x (ties to
+ * the first point), else (`closest`, and `y`) straight (ties to the last), under `pd.distance`. Labels sit 1px either
+ * side of the point (`di.mrc` is unset). With a tree (`TOO_MANY_POINTS`), `x` mode only searches the y range shown.
+ */
+function glHover(t, xa, ya, xval, yval, mode, pd) {
+    const xpx = l2p(xa, xval);
+    const ypx = l2p(ya, yval);
+    const n = t.x.length;
+    let index = -1;
+    let distance = pd.distance;
+    let dxy = 0;
+    if (mode === 'x') {
+        const [y0, y1] = [min(...ya.range), max(...ya.range)];
+        for (let i = 0; i < n; i++) {
+            const x = t.x[i];
+            const y = t.y[i];
+            if (x === undefined || y === undefined || (t.gl.tree && !(y >= y0 && y <= y1)))
+                continue;
+            const dx = abs(l2p(xa, x) - xpx);
+            if (dx < distance) {
+                distance = dx;
+                const dy = l2p(ya, y) - ypx;
+                dxy = sqrt(dx * dx + dy * dy);
+                index = i;
+            }
+        }
+    }
+    else {
+        for (let i = n - 1; i >= 0; i--) {
+            const x = t.x[i];
+            const y = t.y[i];
+            if (x === undefined || y === undefined)
+                continue;
+            const dx = l2p(xa, x) - xpx;
+            const dy = l2p(ya, y) - ypx;
+            const d = sqrt(dx * dx + dy * dy);
+            if (d < distance) {
+                distance = dxy = d;
+                index = i;
+            }
+        }
+    }
+    if (index < 0)
+        return null;
+    const xc = l2p(xa, t.x[index]);
+    const yc = l2p(ya, t.y[index]);
+    return {
+        trace: t,
+        index,
+        distance,
+        spikeDistance: dxy,
+        x0: xc - 1,
+        x1: xc + 1,
+        y0: yc - 1,
+        y1: yc + 1,
+        xLabelVal: t.x[index],
+        yLabelVal: t.y[index],
+        ...t.xData && { xData: t.xData[index] },
+        ...t.yData && { yData: t.yData[index] },
+        color: t.color,
+        text: fillText(t, index),
     };
 }
 /**
@@ -290,12 +359,67 @@ function barHover(t, xa, ya, xval, yval, mode, pd, finiteRange) {
         text: fillText(t, di.i),
     };
 }
+/** plotly: heatmap/hover.ts — the cell under the pointer (in any hover mode), labeled at its value's position (its
+ *  center, or `x` / `y` where they give centers) with `x: …<br>y: …<br>z: …`. */
+function heatmapHover(t, xa, ya, xval, yval, pd) {
+    const { x, y, z, xc, yc } = t.calc;
+    const cell = heatmapCell(t.calc, l2c(xa, xval), l2c(ya, yval));
+    if (!cell)
+        return null;
+    const [ny, nx] = cell;
+    const c2l = (ax, v) => ax.type === 'log' ? (v > 0 ? Math.log10(v) : NaN) : v;
+    const c2p = (ax, v) => l2p(ax, c2l(ax, v));
+    let x0 = c2p(xa, x[nx]);
+    let x1 = c2p(xa, x[nx + 1]);
+    let y0 = c2p(ya, y[ny]);
+    let y1 = c2p(ya, y[ny + 1]);
+    let xl = xc ? xc[nx] : (x[nx] + x[nx + 1]) / 2;
+    let yl = yc ? yc[ny] : (y[ny] + y[ny + 1]) / 2;
+    if (xa.type === 'category')
+        xl = x[nx];
+    if (ya.type === 'category')
+        yl = y[ny];
+    if (t.zsmooth) {
+        x0 = x1 = c2p(xa, xl);
+        y0 = y1 = c2p(ya, yl);
+    }
+    const zVal = z[ny]?.[nx];
+    if (zVal === undefined && !t.hoverongaps)
+        return null;
+    const at = (grid) => Array.isArray(grid) && Array.isArray(grid[ny]) ? grid[ny][nx] : undefined;
+    const v = Array.isArray(t.cellHovertext) && Array.isArray(t.cellHovertext[ny]) ? at(t.cellHovertext) : at(t.cellText);
+    const n = max(0, ...z.map(r => r.length));
+    // plotly's dummy z axis: linear, over the color range
+    const zAxis = {
+        type: 'linear', letter: 'y', range: t.zrange, dtick: 1, tick0: 0, tickround: 0, tickexponent: 0,
+        exponentformat: 'B', separatethousands: false, minexponent: 3, tickmode: 'auto',
+    };
+    return {
+        trace: t,
+        index: ny * n + nx,
+        cell: [ny, nx],
+        distance: pd.maxHoverDistance,
+        spikeDistance: pd.maxSpikeDistance,
+        x0,
+        x1,
+        y0,
+        y1,
+        xLabelVal: c2l(xa, xl),
+        yLabelVal: c2l(ya, yl),
+        ...xa.type === 'log' && { xData: xl },
+        ...ya.type === 'log' && { yData: yl },
+        color: t.color,
+        text: v || v === 0 ? String(v) : undefined,
+        zLabelVal: zVal,
+        zLabel: hoverLabelText(zAxis, zVal ?? NaN, t.zhoverformat),
+    };
+}
 // ---------------------------------------------------------------------------
 // cleanPoint
 function clamp(v, lo, hi) {
     return v < lo ? lo : v > hi ? hi : v;
 }
-/** plotly: fx/hover.ts#cleanPoint (our trace types: no error bars, no z). */
+/** plotly: fx/hover.ts#cleanPoint (our trace types: no error bars). */
 function cleanPoint(p, model) {
     const t = p.trace;
     const [xa, ya] = [model.xaxis, yAxisOf(model, t)];
@@ -325,6 +449,7 @@ function cleanPoint(p, model) {
         yLabel: p.yLabel ?? hoverLabelText(ya.ticks, p.yLabelVal, t.yhoverformat || ya.hoverformat),
         xVal: p.xData ?? c2d(xa, p.xLabelVal),
         yVal: p.yData ?? c2d(ya, p.yLabelVal),
+        ...p.cell && { cell: p.cell, zLabelVal: p.zLabelVal, zLabel: p.zLabel ?? (p.zLabelVal === undefined ? undefined : String(p.zLabelVal)) },
         name: t.name,
         text: p.text,
         hoverinfo: t.hoverinfo,
@@ -344,6 +469,8 @@ function cleanPoint(p, model) {
             out.xLabel = undefined;
         if (!flags.includes('y'))
             out.yLabel = undefined;
+        if (!flags.includes('z'))
+            out.zLabel = undefined;
         if (!flags.includes('text'))
             out.text = undefined;
         if (!flags.includes('name'))
@@ -432,7 +559,9 @@ export function hoverPoints(model, pointer) {
     let vLinePoint = null;
     let hLinePoint = null;
     const hasSpikeSnap = (ax) => !!ax.spikes && ax.spikes.snap !== 'hovered data';
-    const search = (t, xv, yv, mode, pd, finiteRange) => t.kind === 'scatter' ? scatterHover(t, xa, yAxisOf(model, t), xv, yv, mode, pd) : barHover(t, xa, yAxisOf(model, t), xv, yv, mode, pd, finiteRange);
+    const search = (t, xv, yv, mode, pd, finiteRange) => t.kind === 'scatter' ? scatterHover(t, xa, yAxisOf(model, t), xv, yv, mode, pd)
+        : t.kind === 'heatmap' ? heatmapHover(t, xa, yAxisOf(model, t), xv, yv, pd)
+            : barHover(t, xa, yAxisOf(model, t), xv, yv, mode, pd, finiteRange);
     const findHoverPoints = (custom) => {
         for (const t of traces) {
             const traceYa = yAxisOf(model, t);
@@ -542,16 +671,32 @@ export function eventPoint(p) {
         out.label = t.orientation === 'h' ? p.yVal : p.xVal;
         out.value = t.orientation === 'h' ? p.xVal : p.yVal;
     }
-    const arr = (v) => Array.isArray(v) && p.index !== null ? v[p.index] : undefined;
+    // (a heatmap's arrays are `[row][column]`)
+    const { cell } = p;
+    const arr = (v) => {
+        if (!Array.isArray(v) || p.index === null)
+            return undefined;
+        if (!cell)
+            return v[p.index];
+        const row = v[cell[0]];
+        return Array.isArray(row) ? row[cell[1]] : undefined;
+    };
+    if (cell) {
+        out.pointNumber = out.pointIndex = cell;
+        // (in a gap: the data's own value, as plotly's `appendArrayPointValue`)
+        const z = p.zLabelVal ?? arr(t.input.z);
+        if (z !== undefined)
+            out.z = z;
+    }
     if (t.customdata) {
         const v = arr(t.customdata);
         if (v !== undefined)
             out.customdata = v;
     }
-    const text = arr(t.text);
+    const text = arr(t.kind === 'heatmap' ? t.cellText : t.text);
     if (text !== undefined)
         out.text = text;
-    const hovertext = arr(t.hovertext);
+    const hovertext = arr(t.kind === 'heatmap' ? t.cellHovertext : t.hovertext);
     if (hovertext !== undefined)
         out.hovertext = hovertext;
     return out;

@@ -81,7 +81,8 @@ export function showsLegend(data, layout) {
     let count = 0;
     let reallyHasATrace = false;
     for (const t of data) {
-        if (t.visible === false || t.showlegend === false)
+        // (heatmaps' `showlegend` defaults to false)
+        if (t.visible === false || !(t.showlegend ?? t.type !== 'heatmap'))
             continue;
         count++;
         reallyHasATrace = true;

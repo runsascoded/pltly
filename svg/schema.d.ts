@@ -234,7 +234,132 @@ export interface HistogramTrace extends TraceBase, BarTextAttrs {
     alignmentgroup?: string;
     marker?: BarTrace['marker'];
 }
-export type Trace = ScatterTrace | BarTrace | HistogramTrace;
+/**
+ * A scatter plotly draws with WebGL, for many points: here, on a canvas over the plot area (in `sceneToSvg`, as SVG).
+ * Like `scatter`'s lines and markers, but always clipped to the plot area, above every other trace, and hovered as
+ * plotly's WebGL hover does (the distance to a point's center, not its edge). No labels (`text` mode), fills, stacks,
+ * `zorder` or `cliponaxis`; `text` is hover text. `line.dash` names a dash, scaled by the line width as plotly's
+ * WebGL lines do.
+ */
+export interface ScatterGlTrace extends Omit<TraceBase, 'zorder'> {
+    type: 'scattergl';
+    /** `lines`, `markers`, both, or `'none'`. Default like `scatter`'s. */
+    mode?: 'none' | 'lines' | 'markers' | 'lines+markers' | 'markers+lines';
+    line?: ScatterTrace['line'];
+    marker?: ScatterTrace['marker'];
+    connectgaps?: boolean;
+    /** Hover text. */
+    text?: Datum | Datum[];
+}
+/**
+ * A trace's colorbar (plotly `colorbar`): vertical, on the paper (`x` / `y` in plot fractions), its title above or
+ * below the bar. Its ticks and labels take an axis's tick attributes.
+ */
+export interface ColorBar {
+    /** Default 30 (px), or a fraction of the plot's width with `thicknessmode: 'fraction'`. */
+    thickness?: number;
+    thicknessmode?: 'pixels' | 'fraction';
+    /** Default 1 (the plot's height), or px with `lenmode: 'pixels'`. */
+    len?: number;
+    lenmode?: 'fraction' | 'pixels';
+    /** Default 1.02, anchored `'left'`. */
+    x?: number;
+    /** Default 0.5, anchored `'middle'`. */
+    y?: number;
+    xanchor?: 'left' | 'center' | 'right';
+    yanchor?: 'top' | 'middle' | 'bottom';
+    /** Padding inside the background, px (default 10). */
+    xpad?: number;
+    ypad?: number;
+    /** Around the bar (default 1, `'#444'`). */
+    outlinewidth?: number;
+    outlinecolor?: string;
+    /** Around the whole colorbar (default 0, `'#444'`). */
+    borderwidth?: number;
+    bordercolor?: string;
+    bgcolor?: string;
+    /** Its font defaults to the tick font's family, 1.2× its size. */
+    title?: {
+        text?: string;
+        font?: {
+            size?: number;
+            color?: string;
+            family?: string;
+        };
+        side?: 'top' | 'bottom';
+    };
+    tickmode?: TickMode;
+    nticks?: number;
+    dtick?: number | string;
+    tick0?: number;
+    tickvals?: number[];
+    ticktext?: string[];
+    tickformat?: string;
+    exponentformat?: ExponentFormat;
+    separatethousands?: boolean;
+    minexponent?: number;
+    tickprefix?: string;
+    ticksuffix?: string;
+    showtickprefix?: ShowAffix;
+    showticksuffix?: ShowAffix;
+    tickfont?: {
+        size?: number;
+        color?: string;
+        family?: string;
+    };
+    tickangle?: number | 'auto';
+    /** Default `''` (none). */
+    ticks?: '' | 'outside' | 'inside';
+    ticklen?: number;
+    tickwidth?: number;
+    tickcolor?: string;
+    showticklabels?: boolean;
+}
+/** plotly's named colorscales, or `[fraction, color]` stops from 0 to 1. */
+export type ColorScaleInput = 'Greys' | 'YlGnBu' | 'Greens' | 'YlOrRd' | 'Bluered' | 'RdBu' | 'Reds' | 'Blues' | 'Picnic' | 'Rainbow' | 'Portland' | 'Jet' | 'Hot' | 'Blackbody' | 'Earth' | 'Electric' | 'Viridis' | 'Cividis' | [number, string][];
+/**
+ * A grid of values as colored cells (plotly `heatmap`): `z`'s rows run along y, its columns along x. `x` / `y` give
+ * the cells' centers (or their bounds, one more than the cells), else they're every `dx` from `x0` (default 0 and 1).
+ * Empty cells (non-numbers) are transparent. Hover shows `x`, `y` and `z` (`%{z}` in templates); per-cell `text`,
+ * `hovertext` and `customdata` are `z`-shaped. Not in the legend.
+ */
+export interface HeatmapTrace extends Omit<TraceBase, 'hovertext' | 'showlegend'> {
+    type: 'heatmap';
+    z: Datum[][];
+    x0?: AxisInput;
+    dx?: number;
+    y0?: AxisInput;
+    dy?: number;
+    /** `z`'s rows run along x. */
+    transpose?: boolean;
+    /** The color range: the values' extent unless both `zmin` < `zmax` are set (`zauto: false`); `zmid` centers it. */
+    zmin?: number;
+    zmax?: number;
+    zauto?: boolean;
+    zmid?: number;
+    /** Default `'RdBu'`. */
+    colorscale?: ColorScaleInput;
+    reversescale?: boolean;
+    /** Default true. */
+    showscale?: boolean;
+    colorbar?: ColorBar;
+    /** `'fast'`: a pixel a cell, stretched with the browser's smoothing (crisp cells where there's no canvas: SSR,
+     *  `sceneToSvg` outside a browser); plotly's interpolating `'best'` isn't supported. */
+    zsmooth?: false | 'fast';
+    /** Gaps between cells, px. */
+    xgap?: number;
+    ygap?: number;
+    /** Whether empty cells hover (default true). */
+    hoverongaps?: boolean;
+    text?: Datum[][];
+    hovertext?: Datum[][];
+    zhoverformat?: string;
+    showlegend?: false;
+    /** None (plotly's heatmaps have no markers): typed so that code reading the other traces' `marker` off a
+     *  `Partial<Trace>` (every other trace type has one) still typechecks. */
+    marker?: undefined;
+}
+export type Trace = ScatterTrace | ScatterGlTrace | BarTrace | HistogramTrace | HeatmapTrace;
 /** The axes a plot can have. `y2` shares the plot area with `y` (`yaxis2: { overlaying: 'y' }`), or has a panel of its
  *  own (its `domain`) along the same `x`. */
 export type AxisId = 'x' | 'y' | 'y2';
@@ -690,8 +815,10 @@ interface SpecNode {
     [key: string]: Check | typeof IGNORED | SpecNode;
 }
 export declare const SCATTER_SPEC: SpecNode;
+export declare const SCATTERGL_SPEC: SpecNode;
 export declare const BAR_SPEC: SpecNode;
 export declare const HISTOGRAM_SPEC: SpecNode;
+export declare const HEATMAP_SPEC: SpecNode;
 /** pltly's floor for `legend.itemwidth` (plotly's is 30). */
 export declare const MIN_LEGEND_ITEM_WIDTH = 8;
 export declare const LAYOUT_SPEC: SpecNode;

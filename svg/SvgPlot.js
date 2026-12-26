@@ -24,6 +24,7 @@ import { AnnotationLayer } from './AnnotationLayer.js';
 import { HoverLayer } from './HoverLayer.js';
 import { LegendLayer, MarkerShape } from './LegendLayer.js';
 import { PatternDef } from './PatternFill.js';
+import { GlCanvas } from './GlCanvas.js';
 import { TextAt, TextLines } from './TextLines.js';
 import { zoomCorners, zoomboxPath } from './pan.js';
 import { usePan } from './usePan.js';
@@ -156,7 +157,13 @@ function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true
             onMouseOver: hoverEnabled ? (i) => { const n = nameOf(i); if (n)
                 over(n); } : undefined,
             onMouseOut: hoverEnabled ? () => out() : undefined,
-            onClick: clickEnabled ? (i) => { onLegendClick({ data: all, curveNumber: i }); } : undefined,
+            // (an item clicked is hovered: in the click's render, not after it, when React has yet to render its mouseover)
+            onClick: clickEnabled ? (i) => {
+                const n = nameOf(i);
+                if (hoverEnabled && n)
+                    over(n);
+                onLegendClick({ data: all, curveNumber: i });
+            } : undefined,
             onDoubleClick: doubleClickEnabled ? () => { onResetSolo?.(); if (clickEnabled)
                 onLegendDoubleClick(); } : undefined,
         },
@@ -199,6 +206,70 @@ function BarLabel({ t }) {
     ].join(' ');
     return (_jsx("text", { className: `pltly-bartext pltly-bartext-${t.position}`, textAnchor: "middle", fontSize: font.size, fill: font.color, stroke: "none", fontFamily: font.family, transform: transform, style: { whiteSpace: 'pre', textShadow: font.shadow }, children: _jsx(TextLines, { lines: lines, x: 0, y: 0 }) }));
 }
+/** A heatmap's cells on a canvas the size of what shows of it (in `area`) at `dpr` device pixels a pixel, as an image
+ *  `href`: cells' edges on whole device pixels, with no seams, and no stretching (no `image-rendering: pixelated`, which
+ *  Safari lacks for SVG images). Smooth ones (`zsmooth: 'fast'`) a pixel a cell, for the browser to stretch, as plotly's
+ *  are. `null` where there's no canvas (SSR, jsdom); `'empty'` when none of it shows. */
+function heatmapCanvas({ image }, area, dpr) {
+    if (typeof document === 'undefined')
+        return null;
+    const { floor, ceil, max, min, round } = Math;
+    const x0 = max(image.x, area.x), x1 = min(image.x + image.width, area.x + area.width);
+    const y0 = max(image.y, area.y), y1 = min(image.y + image.height, area.y + area.height);
+    if (x1 <= x0 || y1 <= y0)
+        return 'empty';
+    const canvas = document.createElement('canvas');
+    if (image.smooth) {
+        canvas.width = image.pxWidth;
+        canvas.height = image.pxHeight;
+        const ctx = canvas.getContext('2d');
+        if (!ctx)
+            return null;
+        for (const c of image.cells) {
+            ctx.fillStyle = c.color;
+            ctx.fillRect(c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0);
+        }
+        return { href: canvas.toDataURL('image/png'), box: { x: image.x, y: image.y, width: image.width, height: image.height } };
+    }
+    const box = { x: floor(x0), y: floor(y0), width: ceil(x1) - floor(x0), height: ceil(y1) - floor(y0) };
+    canvas.width = round(box.width * dpr);
+    canvas.height = round(box.height * dpr);
+    const ctx = canvas.getContext('2d');
+    if (!ctx)
+        return null;
+    const sx = image.width / image.pxWidth * dpr, sy = image.height / image.pxHeight * dpr;
+    const ox = (image.x - box.x) * dpr, oy = (image.y - box.y) * dpr;
+    for (const c of image.cells) {
+        const cx0 = round(ox + c.x0 * sx), cx1 = round(ox + c.x1 * sx);
+        const cy0 = round(oy + c.y0 * sy), cy1 = round(oy + c.y1 * sy);
+        if (cx1 <= 0 || cy1 <= 0 || cx0 >= canvas.width || cy0 >= canvas.height || cx1 === cx0 || cy1 === cy0)
+            continue;
+        ctx.fillStyle = c.color;
+        ctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
+    }
+    return { href: canvas.toDataURL('image/png'), box };
+}
+/** A heatmap (plotly `g.hm`): on a canvas, in an `<image>`; as rects (`crispEdges`) where there's no canvas, and in a
+ *  document of its own (`standalone`). */
+const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standalone }) {
+    const { image } = mark;
+    const { x, y, width, height } = area;
+    const drawn = useMemo(() => standalone ? null : heatmapCanvas(mark, { x, y, width, height }, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1), [mark, x, y, width, height, standalone]);
+    const opacity = mark.opacity === 1 ? undefined : mark.opacity;
+    if (drawn === 'empty')
+        return null;
+    if (drawn) {
+        const { box } = drawn;
+        return _jsx("image", { className: "pltly-heatmap", "data-trace": mark.trace, href: drawn.href, x: box.x, y: box.y, width: box.width, height: box.height, preserveAspectRatio: "none", opacity: opacity, clipPath: clip });
+    }
+    const sx = image.width / image.pxWidth, sy = image.height / image.pxHeight;
+    return (_jsx("g", { className: "pltly-heatmap", "data-trace": mark.trace, opacity: opacity, clipPath: clip, shapeRendering: "crispEdges", children: image.cells.map((c, i) => _jsx("rect", { x: image.x + c.x0 * sx, y: image.y + c.y0 * sy, width: (c.x1 - c.x0) * sx, height: (c.y1 - c.y0) * sy, fill: c.color }, i)) }));
+});
+/** plotly: colorbar/draw.ts — background, the scale as a vertical gradient, ticks and labels, title, outline. */
+function ColorbarLayer({ cb, id }) {
+    const { bg, fill, outline, tickMarks, labels, font, title } = cb;
+    return (_jsxs("g", { className: "pltly-colorbar", "data-trace": cb.trace, children: [_jsx("rect", { className: "pltly-cbbg", x: bg.x, y: bg.y, width: bg.width, height: bg.height, fill: bg.fill, stroke: bg.stroke, strokeWidth: bg.strokeWidth }), _jsx("defs", { children: _jsx("linearGradient", { id: id, x1: 0, y1: 1, x2: 0, y2: 0, children: fill.stops.map((s, i) => _jsx("stop", { offset: `${s.offset * 100}%`, stopColor: s.color, stopOpacity: s.opacity }, i)) }) }), _jsx("rect", { className: "pltly-cbfill", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: `url(#${id})` }), _jsxs("g", { className: "pltly-cbaxis", children: [tickMarks && tickMarks.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: tickMarks.color, width: tickMarks.width }, i)), labels.map((l, i) => _jsx(Label, { label: l, font: font }, i))] }), title && (_jsx("text", { className: "pltly-cbtitle", x: title.x, y: title.y, textAnchor: "start", fontSize: title.font.size, fill: title.font.color, fontFamily: title.font.family, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: title.lines, x: title.x, y: title.y }) })), _jsx("rect", { className: "pltly-cboutline", x: outline.x, y: outline.y, width: outline.width, height: outline.height, fill: "none", stroke: outline.stroke, strokeWidth: outline.strokeWidth })] }));
+}
 /** plotly's zoom box (`dragbox#makeZoombox`, `makeCorners`): the plot area outside the box dimmed, dark over a light
  *  plot background and light over a dark one, and corner marks. */
 function ZoomLayer({ scene: { plotBg }, zoom: { box, start, area } }) {
@@ -209,6 +280,17 @@ function MainTitle({ title }) {
     const { x, y, dy, anchor, font, lines } = title;
     return (_jsx("text", { className: "pltly-title", x: x, y: y, dy: `${dy}em`, textAnchor: anchor, fontSize: font.size, fill: font.color, fontFamily: font.family, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: lines, x: x, y: y }) }));
 }
+/** plotly's clip rects: a plot area (the one a y axis is drawn in), or the paper's width / height along one axis. */
+function clipRectOf(scene, c) {
+    const { plot } = scene;
+    const panelOf = (y) => scene.subplots.find(s => s.yaxes.includes(y)) ?? plot;
+    if (c === 'x')
+        return { x: plot.x, y: 0, width: plot.width, height: scene.height };
+    if (c.startsWith('x'))
+        return panelOf(c.slice(1));
+    const { y, height } = panelOf(c);
+    return { x: 0, y, width: scene.width, height };
+}
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
  * draws on top (`<SvgPlot>`'s hover layer, which keeps its own pointer state so moves don't re-render
@@ -217,20 +299,9 @@ function MainTitle({ title }) {
  */
 export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone }) {
     const clipId = `pltly-clip-${useId().replace(/:/g, '')}`;
-    const { plot } = scene;
     const axes = [scene.xaxis, scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])];
     const axisOpacity = (axis) => axis.id === fadedAxis ? FADED_AXIS_OPACITY : undefined;
-    /** The plot area a y axis is drawn in. */
-    const panelOf = (y) => scene.subplots.find(s => s.yaxes.includes(y)) ?? plot;
-    /** plotly's clip rects: a plot area, or the paper's width / height along one axis. */
-    const clipRect = (c) => {
-        if (c === 'x')
-            return { x: plot.x, y: 0, width: plot.width, height: scene.height };
-        if (c.startsWith('x'))
-            return panelOf(c.slice(1));
-        const { y, height } = panelOf(c);
-        return { x: 0, y, width: scene.width, height };
-    };
+    const clipRect = (c) => clipRectOf(scene, c);
     const usedClips = new Set();
     const clipOf = (c) => {
         if (c === null)
@@ -261,9 +332,15 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
         const clip = clipOf(`x${sc.yaxis}`);
         // `cliponaxis: false`: only the fills and line are clipped
         const lineClip = sc.clip ? undefined : clip;
-        return (_jsxs("g", { className: "pltly-scatter", "data-trace": sc.trace, opacity: sc.opacity === 1 ? undefined : sc.opacity, clipPath: sc.clip ? clip : undefined, children: [fills.map(f => _jsx("path", { className: "pltly-fill", "data-trace": f.trace, d: f.d, fill: f.color, stroke: "none", clipPath: lineClip }, `f${f.trace}`)), line && line.segments.map((seg, i) => (_jsx("polyline", { points: seg.map(([x, y]) => `${x},${y}`).join(' '), fill: "none", stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined, strokeLinejoin: "round", clipPath: lineClip }, i))), markers && markers.points.map(p => (_jsx(MarkerShape, { className: "pltly-marker", symbol: markers.symbol, x: p.x, y: p.y, r: p.r ?? markers.r, fill: markers.color, opacity: markers.opacity, stroke: markers.line.color, strokeWidth: markers.line.width }, p.i))), texts.map(t => _jsx(TextAt, { t: t, className: "pltly-scattertext" }, `t${t.i}`))] }, `s${sc.trace}`));
+        // `scattergl` (as SVG): the trace's opacity on the line and on each marker, as plotly's WebGL draws them
+        const glOpacity = sc.gl && sc.opacity !== 1 ? sc.opacity : undefined;
+        return (_jsxs("g", { className: "pltly-scatter", "data-trace": sc.trace, opacity: sc.opacity === 1 || sc.gl ? undefined : sc.opacity, clipPath: sc.clip ? clip : undefined, children: [fills.map(f => _jsx("path", { className: "pltly-fill", "data-trace": f.trace, d: f.d, fill: f.color, stroke: "none", clipPath: lineClip }, `f${f.trace}`)), line && line.segments.map((seg, i) => (_jsx("polyline", { points: seg.map(([x, y]) => `${x},${y}`).join(' '), fill: "none", stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined, strokeLinejoin: "round", opacity: glOpacity, clipPath: lineClip }, i))), markers && markers.points.map(p => (_jsx(MarkerShape, { className: "pltly-marker", symbol: markers.symbol, x: p.x, y: p.y, r: p.r ?? markers.r, fill: markers.color, opacity: markers.opacity * (glOpacity ?? 1), stroke: markers.line.color, strokeWidth: markers.line.width }, p.i))), texts.map(t => _jsx(TextAt, { t: t, className: "pltly-scattertext" }, `t${t.i}`))] }, `s${sc.trace}`));
     };
-    const marks = marksInOrder(scene).map(m => m.kind === 'bar' ? barNode(m) : scatterNode(m));
+    const heatmapNode = (h) => _jsx(HeatmapNode, { mark: h, area: clipRect(`x${h.yaxis}`), clip: clipOf(`x${h.yaxis}`), standalone: standalone }, `h${h.trace}`);
+    const marks = marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.kind === 'bar' ? barNode(m) : m.kind === 'heatmap' ? heatmapNode(m) : scatterNode(m));
+    // (in a document of its own, as SVG)
+    const glMarks = standalone && scene.scatters.some(s => s.gl) && _jsx("g", { className: "pltly-gl", children: scene.scatters.filter(s => s.gl).map(scatterNode) });
+    const glTraces = useMemo(() => scene.scatters.filter(s => s.gl).map(mark => ({ mark, clip: clipRectOf(scene, `x${mark.yaxis}`) })), [scene]);
     const gridLayer = (axis, grid, className) => grid && (_jsx("g", { className: className, opacity: axisOpacity(axis), children: grid.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: grid.color, width: grid.width, dasharray: grid.dasharray }, i)) }, axis.id));
     const zeroLayer = (axis) => axis.zeroline && axis.zeroline.segments.map((s, i) => (_jsx(SegmentLine, { s: s, stroke: axis.zeroline.color, width: axis.zeroline.width }, `${axis.id}${i}`)));
     const { images } = scene;
@@ -280,5 +357,5 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     return (_jsxs("svg", { xmlns: standalone ? 'http://www.w3.org/2000/svg' : undefined, className: "pltly-svg", width: scene.width, height: scene.height, viewBox: `0 0 ${scene.width} ${scene.height}`, fontFamily: scene.font.family, overflow: standalone ? 'visible' : undefined, style: standalone ? undefined : { display: 'block', overflow: 'visible' }, children: [_jsxs("defs", { children: [[...usedClips].map(c => {
                         const r = clipRect(c);
                         return _jsx("clipPath", { id: `${clipId}-${c}`, children: _jsx("rect", { x: r.x, y: r.y, width: r.width, height: r.height }) }, c);
-                    }), [...patterns].map(([key, p]) => _jsx(PatternDef, { id: patternIds.get(key), pattern: p }, key))] }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), scene.subplots.map(s => _jsx("rect", { className: "pltly-plot-bg", "data-subplot": s.id, x: s.x, y: s.y, width: s.width, height: s.height, fill: scene.plotBg }, s.id)), layers.imagesBelowPaper, layers.shapesBelow, layers.imagesBelowAxes, axes.map(axis => gridLayer(axis, axis.minorGrid, `pltly-${axis.id}minorgrid`)), axes.map(axis => gridLayer(axis, axis.grid, `pltly-${axis.id}grid`)), axes.map(zeroLayer), _jsx("g", { className: "pltly-marks", children: marks }), axes.map(axis => _jsx(AxisLayer, { axis: axis, opacity: axisOpacity(axis) }, axis.id)), layers.imagesAbove, layers.shapesAbove, scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), scene.annotations.length > 0 && _jsx(AnnotationLayer, { annotations: scene.annotations, ...annotationOpts }), overlay] }));
+                    }), [...patterns].map(([key, p]) => _jsx(PatternDef, { id: patternIds.get(key), pattern: p }, key))] }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), scene.subplots.map(s => _jsx("rect", { className: "pltly-plot-bg", "data-subplot": s.id, x: s.x, y: s.y, width: s.width, height: s.height, fill: scene.plotBg }, s.id)), layers.imagesBelowPaper, layers.shapesBelow, layers.imagesBelowAxes, axes.map(axis => gridLayer(axis, axis.minorGrid, `pltly-${axis.id}minorgrid`)), axes.map(axis => gridLayer(axis, axis.grid, `pltly-${axis.id}grid`)), axes.map(zeroLayer), _jsx("g", { className: "pltly-marks", children: marks }), axes.map(axis => _jsx(AxisLayer, { axis: axis, opacity: axisOpacity(axis) }, axis.id)), layers.imagesAbove, layers.shapesAbove, standalone ? glMarks : glTraces.length > 0 && _jsx(GlCanvas, { traces: glTraces, width: scene.width, height: scene.height }), scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), scene.colorbars.map(cb => _jsx(ColorbarLayer, { cb: cb, id: `${clipId}-cb${cb.trace}` }, cb.trace)), scene.annotations.length > 0 && _jsx(AnnotationLayer, { annotations: scene.annotations, ...annotationOpts }), overlay] }));
 });

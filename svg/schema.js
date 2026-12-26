@@ -1,5 +1,6 @@
 import { MARKER_SYMBOLS } from './symbols.js';
 import { parseColor } from './color.js';
+import { isColorScale } from './colorscale.js';
 import { spanStyle } from './text.js';
 export class UnsupportedFeatureError extends Error {
     constructor(attribute, detail) {
@@ -21,6 +22,8 @@ const isNumOrNumArray = (v) => isNumber(v) || (Array.isArray(v) && v.every(x => 
 const isStringOrStringArray = (v) => isString(v) || (Array.isArray(v) && v.every(isString));
 const isFont = { size: isNonNegNumber, color: isString, family: isString };
 const isAngle = (v) => isNumber(v);
+/** A colorbar's `x` / `y` (plotly: -2 to 3, on the paper). */
+const isPaperPosition = (v) => isNumber(v) && v >= -2 && v <= 3;
 /** plotly's `angle` coercion: a number, or a string that reads as one. */
 const isAngleInput = (v) => isAngle(v) || (isString(v) && v.trim() !== '' && isFinite(+v));
 const HOVERINFO_FLAGS = ['x', 'y', 'z', 'text', 'name'];
@@ -64,7 +67,8 @@ const HOVERLABEL_SPEC = {
     namelength: (v) => Number.isInteger(v) && v >= -1,
     align: ['left', 'right', 'auto'],
 };
-const TRACE_COMMON = {
+/** Every trace type's, but `zorder` (which `scattergl` lacks). */
+const TRACE_BASE = {
     type: true,
     name: IGNORED,
     visible: [true, false, 'legendonly'],
@@ -82,28 +86,30 @@ const TRACE_COMMON = {
     xhoverformat: isString,
     yhoverformat: isString,
     customdata: (v) => Array.isArray(v),
-    zorder: (v) => Number.isInteger(v),
     xaxis: ['x'],
     yaxis: ['y', 'y2'],
     meta: IGNORED,
     uid: IGNORED,
 };
+const TRACE_COMMON = { ...TRACE_BASE, zorder: (v) => Number.isInteger(v) };
 const SCATTER_TEXT_POSITIONS = ['top', 'middle', 'bottom'].flatMap(v => ['left', 'center', 'right'].map(h => `${v} ${h}`));
+const SCATTER_LINE_SPEC = { color: isString, width: isNonNegNumber, dash: DASHES, shape: ['linear', 'hv', 'vh', 'hvh', 'vhv'] };
+const SCATTER_MARKER_SPEC = {
+    color: isString,
+    size: (v) => isNonNegNumber(v) || (Array.isArray(v) && v.every(s => s === null || isNumber(s))),
+    sizemode: ['diameter', 'area'],
+    sizeref: (v) => isNumber(v) && v > 0,
+    sizemin: isNonNegNumber,
+    opacity: isFraction,
+    symbol: MARKER_SYMBOLS,
+    line: { color: isString, width: isNonNegNumber },
+};
 export const SCATTER_SPEC = {
     ...TRACE_COMMON,
     type: ['scatter'],
     mode: isScatterMode,
-    line: { color: isString, width: isNonNegNumber, dash: DASHES, shape: ['linear', 'hv', 'vh', 'hvh', 'vhv'] },
-    marker: {
-        color: isString,
-        size: (v) => isNonNegNumber(v) || (Array.isArray(v) && v.every(s => s === null || isNumber(s))),
-        sizemode: ['diameter', 'area'],
-        sizeref: (v) => isNumber(v) && v > 0,
-        sizemin: isNonNegNumber,
-        opacity: isFraction,
-        symbol: MARKER_SYMBOLS,
-        line: { color: isString, width: isNonNegNumber },
-    },
+    line: SCATTER_LINE_SPEC,
+    marker: SCATTER_MARKER_SPEC,
     connectgaps: [true, false],
     text: isHoverText,
     texttemplate: (v) => isString(v) && isPlainHoverText(v),
@@ -117,6 +123,15 @@ export const SCATTER_SPEC = {
     groupnorm: ['', 'fraction', 'percent'],
     stackgaps: ['infer zero', 'interpolate'],
     orientation: ['v'],
+};
+export const SCATTERGL_SPEC = {
+    ...TRACE_BASE,
+    type: ['scattergl'],
+    mode: ['none', 'lines', 'markers', 'lines+markers', 'markers+lines'],
+    line: SCATTER_LINE_SPEC,
+    marker: SCATTER_MARKER_SPEC,
+    connectgaps: [true, false],
+    text: isHoverText,
 };
 const BAR_TEXT_SPEC = {
     text: isHoverText,
@@ -171,6 +186,72 @@ export const HISTOGRAM_SPEC = {
     alignmentgroup: isString,
     marker: BAR_MARKER_SPEC,
     ...BAR_TEXT_SPEC,
+};
+const isGrid = (v) => Array.isArray(v) && v.every(isDataArray);
+const COLORBAR_SPEC = {
+    thickness: isNonNegNumber,
+    thicknessmode: ['pixels', 'fraction'],
+    len: isNonNegNumber,
+    lenmode: ['fraction', 'pixels'],
+    x: isPaperPosition,
+    y: isPaperPosition,
+    xanchor: ['left', 'center', 'right'],
+    yanchor: ['top', 'middle', 'bottom'],
+    xpad: isNonNegNumber,
+    ypad: isNonNegNumber,
+    outlinewidth: isNonNegNumber,
+    outlinecolor: isString,
+    borderwidth: isNonNegNumber,
+    bordercolor: isString,
+    bgcolor: isString,
+    title: { text: isString, font: isFont, side: ['top', 'bottom'] },
+    tickmode: ['auto', 'linear', 'array'],
+    nticks: isNonNegNumber,
+    dtick: (v) => isNumber(v) || isString(v),
+    tick0: isNumber,
+    tickvals: (v) => Array.isArray(v) && v.every(isNumber),
+    ticktext: (v) => Array.isArray(v) && v.every(isString),
+    tickformat: isString,
+    exponentformat: ['B', 'SI', 'e', 'E', 'power', 'none'],
+    separatethousands: [true, false],
+    minexponent: isNonNegNumber,
+    tickprefix: isString,
+    ticksuffix: isString,
+    showtickprefix: ['all', 'first', 'last', 'none'],
+    showticksuffix: ['all', 'first', 'last', 'none'],
+    tickfont: isFont,
+    tickangle: (v) => v === 'auto' || isAngle(v),
+    ticks: ['', 'outside', 'inside'],
+    ticklen: isNonNegNumber,
+    tickwidth: isNonNegNumber,
+    tickcolor: isString,
+    showticklabels: [true, false],
+};
+export const HEATMAP_SPEC = {
+    ...TRACE_COMMON,
+    type: ['heatmap'],
+    z: isGrid,
+    x0: isAxisInput,
+    dx: isNumber,
+    y0: isAxisInput,
+    dy: isNumber,
+    transpose: [true, false],
+    zmin: isNumber,
+    zmax: isNumber,
+    zauto: [true, false],
+    zmid: isNumber,
+    colorscale: (v) => isColorScale(v),
+    reversescale: [true, false],
+    showscale: [true, false],
+    colorbar: COLORBAR_SPEC,
+    zsmooth: [false, 'fast'],
+    xgap: isNonNegNumber,
+    ygap: isNonNegNumber,
+    hoverongaps: [true, false],
+    text: isGrid,
+    hovertext: isGrid,
+    zhoverformat: isString,
+    showlegend: [false],
 };
 const AXIS_SPEC = {
     visible: [true, false],
@@ -463,8 +544,12 @@ export function validate(data, layout, report = (attr, detail) => { throw new Un
             walk(trace, SCATTER_SPEC, 'scatter', report);
         else if (type === 'bar')
             walk(trace, BAR_SPEC, 'bar', report);
+        else if (type === 'scattergl')
+            walk(trace, SCATTERGL_SPEC, 'scattergl', report);
         else if (type === 'histogram')
             walk(trace, HISTOGRAM_SPEC, 'histogram', report);
+        else if (type === 'heatmap')
+            walk(trace, HEATMAP_SPEC, 'heatmap', report);
         else
             report(`${type}`, 'trace type');
     });

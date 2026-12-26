@@ -368,12 +368,22 @@ function adjustFormat(formatStr) {
         return '~' + formatStr;
     return formatStr;
 }
+/** plotly: src/lib/index.ts#numberFormat — d3-format after `adjustFormat`; a format d3 rejects (as `adjustFormat` makes
+ *  any with a sign: `+.1f` → `~+.1f`) shows the number as is (`noFormat`). */
+function numberFormat(format) {
+    try {
+        return d3Format(adjustFormat(format));
+    }
+    catch {
+        return String;
+    }
+}
 const numFormatCache = new Map();
 /** d3-format, with plotly's `adjustFormat` + `−` (U+2212) minus (axes.ts#numFormat :2090). */
 function d3NumFormat(tickformat) {
     let f = numFormatCache.get(tickformat);
     if (!f) {
-        const fmt = d3Format(adjustFormat(tickformat));
+        const fmt = numberFormat(tickformat);
         f = (n) => fmt(n).replace(/-/g, MINUS_SIGN);
         numFormatCache.set(tickformat, f);
     }
@@ -461,7 +471,7 @@ const templateFormatCache = new Map();
 export function templateNumberFormat(format) {
     let f = templateFormatCache.get(format);
     if (!f) {
-        f = d3Format(adjustFormat(format));
+        f = numberFormat(format);
         templateFormatCache.set(format, f);
     }
     return f;

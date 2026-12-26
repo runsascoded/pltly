@@ -75,7 +75,14 @@ export function labelTexts(d, showCommonLabel, mode, t0, removeIfEmpty) {
     const h0 = mode.charAt(0);
     const h1 = h0 === 'x' ? 'y' : 'x';
     const label = (l) => l === 'x' ? d.xLabel : d.yLabel;
-    if (showCommonLabel && label(h0) === t0)
+    if (d.zLabel !== undefined) {
+        if (d.xLabel !== undefined)
+            text += 'x: ' + d.xLabel + '<br>';
+        if (d.yLabel !== undefined)
+            text += 'y: ' + d.yLabel + '<br>';
+        text += (text ? 'z: ' : '') + d.zLabel;
+    }
+    else if (showCommonLabel && label(h0) === t0)
         text = label(h1) || '';
     else if (d.xLabel === undefined)
         text = d.yLabel !== undefined ? d.yLabel : '';
@@ -92,7 +99,7 @@ export function labelTexts(d, showCommonLabel, mode, t0, removeIfEmpty) {
         text = name;
     }
     if (d.hovertemplate) {
-        const labels = { xLabel: d.xLabel, yLabel: d.yLabel, xVal: d.xVal, yVal: d.yVal, text: d.text, name: d.name };
+        const labels = { xLabel: d.xLabel, yLabel: d.yLabel, zLabel: d.zLabel, xVal: d.xVal, yVal: d.yVal, text: d.text, name: d.name };
         if (label(h0) !== t0) {
             labels[h0 + 'other'] = h0 === 'x' ? d.xVal : d.yVal;
             labels[h0 + 'otherLabel'] = label(h0);
@@ -339,6 +346,9 @@ function layoutPointLabels(result, model, measure, t0) {
                 break;
             }
         }
+        // (x / y / z labels hold everything)
+        if (hoverData.every(d => d.zLabel !== undefined))
+            showCommonLabel = false;
     }
     let common = null;
     const commonRect = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
