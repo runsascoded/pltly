@@ -1,4 +1,4 @@
-import { type AxisId, type AxisInput, type Layout, type Trace, type YAxisId } from './schema.js';
+import { type AxisId, type AxisInput, type Layout, type Trace, type XAxisId, type YAxisId } from './schema.js';
 import { type LegendItemSize, type LegendScene, type MeasureText } from './legend.js';
 import { type AxisSide, type Box, type LabelRotation } from './axisLabels.js';
 import { type PatternScene } from './pattern.js';
@@ -9,6 +9,7 @@ import { type ImageLayers } from './images.js';
 import { type AxisType } from './ticks.js';
 import { type HeatmapImage } from './heatmap.js';
 import { type ColorbarScene } from './colorbar.js';
+import { type ConstraintGroup } from './constraints.js';
 import type { MarkerSymbol } from './symbols.js';
 import type { HoverModel } from './hover.js';
 /** plotly: src/components/color/attributes.ts `defaults` */
@@ -170,6 +171,7 @@ export interface BarMark {
     /** Trace `opacity` (plotly applies it to the trace group). */
     opacity: number;
     zorder: number;
+    xaxis: XAxisId;
     yaxis: YAxisId;
 }
 export interface ScatterMark {
@@ -211,6 +213,7 @@ export interface ScatterMark {
     /** Trace `opacity` (plotly applies it to the trace group). */
     opacity: number;
     zorder: number;
+    xaxis: XAxisId;
     yaxis: YAxisId;
     /** `scattergl`: `<SvgPlot>` draws it on a canvas over its subplot, above every SVG trace and the axes, as plotly's
      *  WebGL layer is (`sceneToSvg`, as SVG there); markers' opacity is theirs times the trace's (plotly's), lines'
@@ -229,6 +232,7 @@ export interface HeatmapMark {
     /** Trace `opacity` (plotly sets it on the image). */
     opacity: number;
     zorder: number;
+    xaxis: XAxisId;
     yaxis: YAxisId;
 }
 /** A scatter label (plotly `g.textpoint`): a `<text>` at `(x, y)`, its first line's baseline. */
@@ -247,10 +251,11 @@ export interface ScatterText {
         shadow?: string;
     };
 }
-/** A plot area (plotly subplot): what `x` and its y axes span, with a background, clipping their traces. */
+/** A plot area (plotly subplot): what an x axis and its y axes span, with a background, clipping their traces. */
 export interface Subplot {
     /** plotly's subplot id. */
-    id: 'xy' | 'xy2';
+    id: SubplotId;
+    xaxis: XAxisId;
     /** The y axes drawn in it: `y2` with `y` when it's `overlaying`, else in a panel of its own. */
     yaxes: YAxisId[];
     x: number;
@@ -263,21 +268,24 @@ export interface Scene {
     height: number;
     paperBg: string;
     plotBg: string;
-    /** The main plot area (`subplots[0]`'s): what `x` and the first y axis in use span. */
+    /** The main plot area (`subplots[0]`'s): what its axes span. */
     plot: {
         x: number;
         y: number;
         width: number;
         height: number;
     };
-    /** Every plot area, in plotly's order: one, or two with a `yaxis2` not `overlaying` (stacked panels). */
+    /** Every plot area, in plotly's order (`xy`, `xy2`, `x2y`, `x2y2`; an `overlaying` `yaxis2` shares `y`'s). */
     subplots: Subplot[];
     font: {
         family: string;
         size: number;
         color: string;
     };
+    /** Without labels or lines when everything is on `xaxis2`. */
     xaxis: AxisScene;
+    /** `null` when nothing is on it. */
+    xaxis2: AxisScene | null;
     /** Without labels or lines when everything is on `yaxis2`. */
     yaxis: AxisScene;
     /** `null` when nothing is on it. */
@@ -301,6 +309,8 @@ export interface Scene {
     legend: LegendScene | null;
     /** `layout.title`, `null` without text. */
     title: MainTitleScene | null;
+    /** Axes whose scales keep a ratio (`scaleanchor`), for drags to carry along. */
+    constraints: ConstraintGroup[];
     /** Everything hover needs (`hover.ts#hoverPoints`, `hoverLabels.ts`), so a pointer move never
      *  recomputes the scene. */
     hover: HoverModel;
@@ -327,6 +337,10 @@ export interface LayoutSceneOpts {
  *  local time (plotly's `dt2ms`), not ms since the epoch; on others, the numbers. */
 export declare function layoutRange({ range, type }: Pick<AxisScene, 'range' | 'type'>): [AxisInput, AxisInput];
 export declare function layoutScene(data: readonly Trace[], layout: Layout, opts: LayoutSceneOpts): Scene;
+/** plotly: type_defaults.ts#getFirstNonEmptyTrace (over the axis's traces: not `visible: false`; a heatmap's `x0` /
+ *  `y0` counts). */
+/** A plot area's id (plotly's subplot id): its x axis, then the first y axis drawn in it. */
+export type SubplotId = `${XAxisId}${YAxisId}`;
 /** plotly `isValidRange`: two values an axis can read (strings and dates are checked as they're read). A `range`
  *  that isn't (e.g. `[Infinity, -Infinity]`, from an empty `Math.min` / `max`) autoranges, unless `autorange: false`. */
 export declare function isValidRange(range: readonly unknown[] | undefined): boolean;

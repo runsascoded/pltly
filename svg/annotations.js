@@ -16,6 +16,7 @@ import { findExtremes } from './autorange.js';
 import { rotateBox } from './axisLabels.js';
 import { contrast, DEFAULT_LINE, opacity, rgbOf, toRgbString } from './color.js';
 import { loneLabel } from './hoverLabels.js';
+import { letterOf } from './schema.js';
 import { paperPosition } from './shapes.js';
 import { textBox } from './text.js';
 const { PI, abs, cos, hypot, max, min, round, sin } = Math;
@@ -36,18 +37,17 @@ export const ANNOTATION_DEFAULTS = {
     borderpad: 1,
     borderwidth: 1,
     showarrow: true,
-    xref: 'x',
     xanchor: 'auto',
     yanchor: 'auto',
     xshift: 0,
     yshift: 0,
 };
 export function resolveAnnotations(annotations, opts) {
-    const { toCalc, dfltYRef, font: layoutFont, dfltLineColor, measure } = opts;
+    const { toCalc, dfltXRef, dfltYRef, font: layoutFont, dfltLineColor, measure } = opts;
     return annotations.flatMap((input, i) => {
         if (input.visible === false)
             return [];
-        const a = { ...ANNOTATION_DEFAULTS, yref: dfltYRef, ...defined(input), textangle: Number(input.textangle ?? ANNOTATION_DEFAULTS.textangle) };
+        const a = { ...ANNOTATION_DEFAULTS, xref: dfltXRef, yref: dfltYRef, ...defined(input), textangle: Number(input.textangle ?? ANNOTATION_DEFAULTS.textangle) };
         const font = { ...layoutFont, ...defined(a.font) };
         // plotly's default text with a line is a space (a small, blank box)
         const text = input.text ?? (a.showarrow ? ' ' : '');
@@ -125,7 +125,7 @@ export function resolveAnnotations(annotations, opts) {
 }
 /** What the annotations on axis `id` add to its autorange: their text boxes and line ends. */
 export function annotationExtremes(annotations, id, kind) {
-    const letter = id === 'x' ? 'x' : 'y';
+    const letter = letterOf(id);
     return annotations.filter(a => a[letter].ref === id).map(a => {
         const { v, shift, size, textShift, tail } = a[letter];
         /** Pads for a point whose mark spans `half` px each way around `offset` px from it. */

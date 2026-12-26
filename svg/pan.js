@@ -1,6 +1,13 @@
+/**
+ * plotly's `dragmode: 'pan'`: dragging the plot area shifts the ranges of the axes without `fixedrange`, and
+ * `onRelayout` gets the new ranges at the end, keyed and formatted as plotly's (`'xaxis.range[0]'`, …; date
+ * axes as date strings). Pure; `<SvgPlot>` does the dragging.
+ */
+import { AXIS_IDS, letterOf } from './schema.js';
+import { linkedZoom } from './constraints.js';
 import { ms2DateTime } from '../core/dates.js';
 export { ms2DateTime };
-export const AXIS_KEYS = { x: 'xaxis', y: 'yaxis', y2: 'yaxis2' };
+export const AXIS_KEYS = { x: 'xaxis', x2: 'xaxis2', y: 'yaxis', y2: 'yaxis2' };
 /**
  * Per axis, what a pan of it is kept under (plotly `applyUIRevisions`, scoped per axis): its `uirevision` (default
  * the layout's) and its `range` / `autorange` input. Unlike plotly, pans are kept without any `uirevision` too.
@@ -10,7 +17,7 @@ export function panKeys(layout) {
         const ax = layout[AXIS_KEYS[id]];
         return JSON.stringify([ax?.uirevision ?? layout.uirevision, ax?.range, ax?.autorange]);
     };
-    return { x: key('x'), y: key('y'), y2: key('y2') };
+    return Object.fromEntries(AXIS_IDS.map(id => [id, key(id)]));
 }
 /** The kept ranges whose axes' keys haven't changed (null if none). */
 export function keptRanges(kept, keys) {
@@ -26,28 +33,15 @@ export function dragMode(layout) {
 }
 /** The axes a drag on the plot area pans or zooms: those the layout has, without `fixedrange`. */
 export function dragAxes(layout) {
-    if (!dragMode(layout))
-        return [];
-    const ids = [];
-    if (!layout.xaxis?.fixedrange)
-        ids.push('x');
-    if (!layout.yaxis?.fixedrange)
-        ids.push('y');
-    if (layout.yaxis2 && !layout.yaxis2.fixedrange)
-        ids.push('y2');
-    return ids;
+    return dragMode(layout) ? zoomAxes(layout) : [];
 }
-/** The axes a wheel zooms (`config.scrollZoom`): those the layout has, without `fixedrange`, whatever the `dragmode`
- *  (plotly attaches its wheel handler to every drag cover). */
+/** The axes a wheel zooms (`config.scrollZoom`): those the layout has (`x` and `y` always), without `fixedrange`,
+ *  whatever the `dragmode` (plotly attaches its wheel handler to every drag cover). */
 export function zoomAxes(layout) {
-    const ids = [];
-    if (!layout.xaxis?.fixedrange)
-        ids.push('x');
-    if (!layout.yaxis?.fixedrange)
-        ids.push('y');
-    if (layout.yaxis2 && !layout.yaxis2.fixedrange)
-        ids.push('y2');
-    return ids;
+    return AXIS_IDS.filter(id => {
+        const ax = layout[AXIS_KEYS[id]];
+        return (id === 'x' || id === 'y' || ax) && !ax?.fixedrange;
+    });
 }
 /** plotly `dragbox#zoomWheel`: how much a wheel event's `deltaY` scales the ranges (over 1 zooms out). */
 export function wheelZoom(deltaY) {
@@ -75,20 +69,19 @@ export function pinchRange(range, start, now, length) {
 /** `range` after a drag of `px` along an axis `length` px long: the data moves with the pointer, so dragging right
  *  (x) shows lower values, and dragging down (y) higher ones. */
 export function panRange(range, id, px, length) {
-    const shift = px * (range[1] - range[0]) / length * (id === 'x' ? -1 : 1);
+    const shift = px * (range[1] - range[0]) / length * (letterOf(id) === 'x' ? -1 : 1);
     return [range[0] + shift, range[1] + shift];
 }
-const AXIS_NAMES = { x: 'xaxis', y: 'yaxis', y2: 'yaxis2' };
 /** plotly's `plotly_relayout` update for panned `ranges`: `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }` per axis. */
 export function relayoutUpdate(ranges, types) {
     const out = {};
-    for (const id of ['x', 'y', 'y2']) {
+    for (const id of AXIS_IDS) {
         const r = ranges[id];
         if (!r)
             continue;
         const v = (n) => types[id] === 'date' ? ms2DateTime(n) : n;
-        out[`${AXIS_NAMES[id]}.range[0]`] = v(r[0]);
-        out[`${AXIS_NAMES[id]}.range[1]`] = v(r[1]);
+        out[`${AXIS_KEYS[id]}.range[0]`] = v(r[0]);
+        out[`${AXIS_KEYS[id]}.range[1]`] = v(r[1]);
     }
     return out;
 }
@@ -99,15 +92,26 @@ export const MINZOOM = 20;
 /**
  * plotly `dragbox#zoomMove`: the box a drag from `start` to `end` (plot-area px) selects, `[width, height]` the plot
  * area. A drag mostly along x zooms x, the box the plot's height (and likewise y); one long enough both ways, both.
- * `x` / `y`: whether any x / y axis zooms.
+ * `x` / `y`: whether any x / y axis zooms. `constrained` (the plot's x and y keep a ratio, `DragLinks`): past `MINZOOM`
+ * px either way the box zooms both, grown to the plot area's aspect along the drag's lesser direction.
  */
-export function zoomBox(start, end, [pw, ph], x, y) {
+export function zoomBox(start, end, [pw, ph], x, y, constrained = false) {
     const [x0, y0] = start;
     const x1 = Math.max(0, Math.min(pw, end[0]));
     const y1 = Math.max(0, Math.min(ph, end[1]));
     const dx = Math.abs(x1 - x0);
     const dy = Math.abs(y1 - y0);
     const [l, r, t, b] = [Math.min(x0, x1), Math.max(x0, x1), Math.min(y0, y1), Math.max(y0, y1)];
+    if (constrained) {
+        if (dx <= MINZOOM && dy <= MINZOOM)
+            return { l, r: l, t: b, b, mode: '' };
+        if (dx / pw > dy / ph) {
+            const h = dx * ph / pw;
+            return y0 > y1 ? { l, r, t: y0 - h, b, mode: 'xy' } : { l, r, t, b: y0 + h, mode: 'xy' };
+        }
+        const w = dy * pw / ph;
+        return x0 > x1 ? { l: x0 - w, r, t, b, mode: 'xy' } : { l, r: x0 + w, t, b, mode: 'xy' };
+    }
     if (!y || dy < Math.min(Math.max(dx * 0.6, MINDRAG), MINZOOM)) {
         return dx < MINDRAG || !x ? { l, r: l, t: b, b, mode: '' } : { l, r, t: 0, b: ph, mode: 'x' };
     }
@@ -121,18 +125,26 @@ export function zoomRange(range, f0, f1) {
     const span = range[1] - range[0];
     return [range[0] + span * f0, range[0] + span * f1];
 }
-/** The new ranges for `box`, from the plot area's `ranges` and size, for the axes in `ids` its mode zooms. */
-export function zoomRanges(box, ranges, ids, [pw, ph]) {
+/** The new ranges for `box`, from the plot area's `ranges` and size, for the axes in `ids` its mode zooms, and those
+ *  `links` carries along (plotly `zoomAxRanges`: by as much, about their centers). */
+export function zoomRanges(box, ranges, ids, [pw, ph], links = { x: [], y: [] }) {
     const out = {};
-    for (const id of ids) {
-        const range = ranges[id];
-        if (!range)
-            continue;
-        if (id === 'x' && box.mode !== 'y' && box.mode)
-            out.x = zoomRange(range, box.l / pw, box.r / pw);
-        if (id !== 'x' && (box.mode === 'y' || box.mode === 'xy'))
-            out[id] = zoomRange(range, (ph - box.b) / ph, (ph - box.t) / ph);
-    }
+    const zoomed = (letter, [f0, f1]) => {
+        for (const id of ids) {
+            const range = ranges[id];
+            if (range && letterOf(id) === letter)
+                out[id] = zoomRange(range, f0, f1);
+        }
+        for (const id of links[letter]) {
+            const range = ranges[id];
+            if (range)
+                out[id] = linkedZoom(range, f0, f1);
+        }
+    };
+    if (box.mode === 'x' || box.mode === 'xy')
+        zoomed('x', [box.l / pw, box.r / pw]);
+    if (box.mode === 'y' || box.mode === 'xy')
+        zoomed('y', [(ph - box.b) / ph, (ph - box.t) / ph]);
     return out;
 }
 /** plotly `updateZoombox`: the plot area, less the box (an even-odd path, dimmed). */

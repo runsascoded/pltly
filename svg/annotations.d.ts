@@ -3,7 +3,7 @@ import { type LabelRotation } from './axisLabels.js';
 import { type LoneLabel } from './hoverLabels.js';
 import type { MeasureText } from './legend.js';
 import type { PlotSize } from './margins.js';
-import type { AnnotationLayout, AxisId, HoverLabel, YAxisId } from './schema.js';
+import { type AnnotationLayout, type AxisId, type HoverLabel, type XAxisId, type YAxisId } from './schema.js';
 import { type PositionRef, type ToCalc } from './shapes.js';
 import { type TextBox } from './text.js';
 interface Font {
@@ -110,7 +110,6 @@ export declare const ANNOTATION_DEFAULTS: {
     readonly borderpad: 1;
     readonly borderwidth: 1;
     readonly showarrow: true;
-    readonly xref: "x";
     readonly xanchor: "auto";
     readonly yanchor: "auto";
     readonly xshift: 0;
@@ -118,6 +117,7 @@ export declare const ANNOTATION_DEFAULTS: {
 };
 export declare function resolveAnnotations(annotations: readonly AnnotationLayout[], opts: {
     toCalc: Record<AxisId, ToCalc>;
+    dfltXRef: XAxisId;
     dfltYRef: YAxisId;
     font: Font;
     dfltLineColor: string;

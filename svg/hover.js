@@ -31,10 +31,16 @@
 import { clipC2l, dataHoverLabelText, dateToMs, hoverLabelText, msToDate } from './ticks.js';
 import { heatmapCell } from './heatmap.js';
 const { abs, max, min, sqrt } = Math;
+/** An axis by id. */
+export const axisById = (model, id) => id === 'x2' ? model.xaxis2 : id === 'y2' ? model.yaxis2 : id === 'x' ? model.xaxis : model.yaxis;
 /** A y axis by id. */
-export const yAxisById = (model, id) => id === 'y2' ? model.yaxis2 : model.yaxis;
+export const yAxisById = (model, id) => axisById(model, id);
+/** The x axis a trace is on. */
+export const xAxisOf = (model, t) => axisById(model, t.xaxis);
 /** The y axis a trace is on. */
-export const yAxisOf = (model, t) => yAxisById(model, t.yaxis);
+export const yAxisOf = (model, t) => axisById(model, t.yaxis);
+/** A trace's subplot (plotly's id: `xy`, `x2y`, …). */
+const subplotOf = (t) => `${t.xaxis}${t.yaxis}`;
 // ---------------------------------------------------------------------------
 // Axis helpers
 /** plotly: set_convert.ts `_l2p` — rounded to 2 decimals. */
@@ -422,7 +428,7 @@ function clamp(v, lo, hi) {
 /** plotly: fx/hover.ts#cleanPoint (our trace types: no error bars). */
 function cleanPoint(p, model) {
     const t = p.trace;
-    const [xa, ya] = [model.xaxis, yAxisOf(model, t)];
+    const [xa, ya] = [xAxisOf(model, t), yAxisOf(model, t)];
     const hl = t.hoverlabel;
     const orientation = t.kind === 'bar' ? t.orientation : undefined;
     const posref = model.hovermode === 'closest' && orientation === 'h'
@@ -486,11 +492,11 @@ function orderRangePoints(points) {
     return [...points.filter(p => p.trace.kind !== 'bar'), ...points.filter(p => p.trace.kind === 'bar')];
 }
 /** plotly: fx/hover.ts#sortHoverData — by distance (`Array#sort` is stable, as plotly relies on), the hovered
- *  panel's points first when `first` (its y axis, under `hoversubplots: 'axis'`) is given. */
+ *  panel's points first when `first` (its main subplot, under `hoversubplots: 'axis'`) is given. */
 function sortHoverData(points, first) {
     const byDistance = (ps) => ps.sort((a, b) => a.distance - b.distance);
-    const inSubplot = points.filter(p => p.trace.yaxis === first);
-    return orderRangePoints([...byDistance(inSubplot), ...byDistance(points.filter(p => p.trace.yaxis !== first))]);
+    const inSubplot = points.filter(p => subplotOf(p.trace) === first);
+    return orderRangePoints([...byDistance(inSubplot), ...byDistance(points.filter(p => subplotOf(p.trace) !== first))]);
 }
 function fillSpikePoint(p, axes) {
     if (!p)
@@ -501,6 +507,7 @@ function fillSpikePoint(p, axes) {
         y: p.ySpike !== undefined ? p.ySpike : (p.y0 + p.y1) / 2,
         spikeDistance: p.spikeDistance,
         curveNumber: p.trace.index,
+        xaxis: p.trace.xaxis,
         yaxis: p.trace.yaxis,
         color: p.color,
         pointNumber: p.index,
@@ -512,7 +519,7 @@ function selectClosestPoint(points, spikedistance, spikeOnWinning, first) {
     let result = null;
     let minDistance = Infinity;
     points.forEach((p, i) => {
-        if (first && p.trace.yaxis !== first)
+        if (first && subplotOf(p.trace) !== first)
             return;
         const d = spikeOnWinning && i === 0 ? -Infinity : p.spikeDistance;
         if (d <= minDistance && d <= spikedistance) {
@@ -530,26 +537,25 @@ export function hoverPoints(model, pointer) {
     const hovermode = model.hovermode;
     if (!hovermode)
         return null;
-    const xa = model.xaxis;
-    const xpx = pointer.x - xa.offset;
-    // the panel under the pointer (plotly: the subplot whose drag cover has it); `ypx` is from its top, on every
-    // panel searched (plotly `p2c(yaArray, ypx)`)
-    const panel = model.subplots.find(ids => {
-        const { offset, length } = yAxisById(model, ids[0]);
-        return pointer.y >= offset && pointer.y <= offset + length;
-    });
-    if (xpx < 0 || xpx > xa.length || !panel)
+    // the panel under the pointer (plotly: the subplot whose drag cover has it); `xpx` / `ypx` are from its left / top,
+    // on every panel searched (plotly `p2c(xaArray, xpx)`)
+    const inside = (ax, v) => v >= ax.offset && v <= ax.offset + ax.length;
+    const panel = model.subplots.find(p => inside(axisById(model, p.xaxis), pointer.x) && inside(axisById(model, p.yaxes[0]), pointer.y));
+    if (!panel)
         return null;
-    const ya = yAxisById(model, panel[0]);
+    const xa = axisById(model, panel.xaxis);
+    const ya = axisById(model, panel.yaxes[0]);
+    const xpx = pointer.x - xa.offset;
     const ypx = pointer.y - ya.offset;
-    // plotly `hoversubplots`: the panel's main axis (`'single'`), with those overlaying it (`'overlaying'`), and in `x`
-    // modes every panel along `x` (`'axis'`: its `_subplotsWith`)
-    const searched = new Set(model.hoversubplots === 'single' ? [panel[0]]
-        : model.hoversubplots === 'axis' && hovermode.charAt(0) === 'x' ? model.subplots.flat()
-            : panel);
-    const traces = model.traces.filter(t => searched.has(t.yaxis));
+    const keys = (p) => p.yaxes.map(y => `${p.xaxis}${y}`);
+    // plotly `hoversubplots`: the panel's main subplot (`'single'`), with those overlaying it (`'overlaying'`), and in `x`
+    // modes every panel along its x axis (`'axis'`: its `_subplotsWith`)
+    const searched = new Set(model.hoversubplots === 'single' ? keys(panel).slice(0, 1)
+        : model.hoversubplots === 'axis' && hovermode.charAt(0) === 'x' ? model.subplots.filter(p => p.xaxis === panel.xaxis).flatMap(keys)
+            : keys(panel));
+    const traces = model.traces.filter(t => searched.has(subplotOf(t)));
     /** plotly `firstYaxis`: set only under `'axis'` (in `x` / `y` modes), where the hovered panel's points sort first. */
-    const first = model.hoversubplots === 'axis' && hovermode !== 'closest' ? panel[0] : null;
+    const first = model.hoversubplots === 'axis' && hovermode !== 'closest' ? keys(panel)[0] : null;
     const xval = p2l(xa, xpx);
     const hoverdistance = model.hoverdistance === -1 ? Infinity : model.hoverdistance;
     const spikedistance = model.spikedistance === -1 ? Infinity : model.spikedistance;
@@ -559,13 +565,14 @@ export function hoverPoints(model, pointer) {
     let vLinePoint = null;
     let hLinePoint = null;
     const hasSpikeSnap = (ax) => !!ax.spikes && ax.spikes.snap !== 'hovered data';
-    const search = (t, xv, yv, mode, pd, finiteRange) => t.kind === 'scatter' ? scatterHover(t, xa, yAxisOf(model, t), xv, yv, mode, pd)
-        : t.kind === 'heatmap' ? heatmapHover(t, xa, yAxisOf(model, t), xv, yv, pd)
-            : barHover(t, xa, yAxisOf(model, t), xv, yv, mode, pd, finiteRange);
+    const search = (t, xv, yv, mode, pd, finiteRange) => t.kind === 'scatter' ? scatterHover(t, xAxisOf(model, t), yAxisOf(model, t), xv, yv, mode, pd)
+        : t.kind === 'heatmap' ? heatmapHover(t, xAxisOf(model, t), yAxisOf(model, t), xv, yv, pd)
+            : barHover(t, xAxisOf(model, t), yAxisOf(model, t), xv, yv, mode, pd, finiteRange);
     const findHoverPoints = (custom) => {
         for (const t of traces) {
+            const traceXa = xAxisOf(model, t);
             const traceYa = yAxisOf(model, t);
-            const [xv, yv] = custom ?? [xval, p2l(traceYa, ypx)];
+            const [xv, yv] = custom ?? [p2l(traceXa, xpx), p2l(traceYa, ypx)];
             const before = hoverData.length;
             if (hoverdistance !== 0) {
                 const pd = { distance: min(distance, hoverdistance), maxHoverDistance: hoverdistance, maxSpikeDistance: spikedistance };
@@ -578,13 +585,13 @@ export function hoverPoints(model, pointer) {
                 distance = hoverData[0].distance;
             }
             // spikes for traces nothing hovers (only with `spikesnap` other than 'hovered data')
-            if (spikedistance !== 0 && hoverData.length === 0 && (hasSpikeSnap(xa) || hasSpikeSnap(traceYa))) {
+            if (spikedistance !== 0 && hoverData.length === 0 && (hasSpikeSnap(traceXa) || hasSpikeSnap(traceYa))) {
                 const pd = { distance: spikedistance, maxHoverDistance: hoverdistance, maxSpikeDistance: spikedistance };
                 // (plotly uses these points as `hoverPoints` returns them: no `cleanPoint` clamping)
                 const raw = search(t, xv, yv, 'closest', pd, false);
                 const cp = raw && raw.spikeDistance <= spikedistance ? raw : null;
                 if (cp && isNum(cp.x0) && isNum(cp.y0)) {
-                    if (hasSpikeSnap(xa)) {
+                    if (hasSpikeSnap(traceXa)) {
                         const v = fillSpikePoint(cp, 'x');
                         if (!vLinePoint || vLinePoint.spikeDistance > v.spikeDistance)
                             vLinePoint = v;
@@ -603,7 +610,7 @@ export function hoverPoints(model, pointer) {
     const spikeOnWinning = mode1 !== 'closest' && !!hoverData[0] && hoverData[0].trace.kind === 'scatter';
     if (spikedistance !== 0 && hoverData.length) {
         hLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(p => !!yAxisOf(model, p.trace).spikes), spikedistance, spikeOnWinning, first), 'y');
-        vLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(() => !!xa.spikes), spikedistance, spikeOnWinning, first), 'x');
+        vLinePoint = fillSpikePoint(selectClosestPoint(hoverData.filter(p => !!xAxisOf(model, p.trace).spikes), spikedistance, spikeOnWinning, first), 'x');
     }
     if (hoverData.length && mode1 !== 'closest') {
         // compare mode (`x`, and unified via its first letter): every trace at the winner's position
@@ -612,7 +619,7 @@ export function hoverPoints(model, pointer) {
         hoverData = [winning];
         // plotly `getCoord`: the winner's `xVal`/`yVal` back to linear (dates round-trip a date string)
         const coord = (ax, v) => ax.type === 'date' ? dateToMs(msToDate(v)) : v;
-        const winX = coord(xa, winning.xLabelVal);
+        const winX = coord(xAxisOf(model, winning.trace), winning.xLabelVal);
         const winY = coord(yAxisOf(model, winning.trace), winning.yLabelVal);
         findHoverPoints([winX, winY]);
         const finalPoints = [];
@@ -646,8 +653,8 @@ export function hoverChanged(prev, next) {
         return true;
     return a.some((p, i) => p.trace.index !== b[i].trace.index || p.index !== b[i].index);
 }
-export function placedEventPoint(p, { xaxis, yaxis }) {
-    return { ...eventPoint(p), xpx: xaxis.offset + p.xAnchor, ypx: yaxis.offset + p.yAnchor };
+export function placedEventPoint(p, model) {
+    return { ...eventPoint(p), xpx: xAxisOf(model, p.trace).offset + p.xAnchor, ypx: yAxisOf(model, p.trace).offset + p.yAnchor };
 }
 export function eventPoint(p) {
     const t = p.trace;

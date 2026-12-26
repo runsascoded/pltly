@@ -12,7 +12,7 @@
  */
 import { type AxisKind, type Extremes } from './autorange.js';
 import type { PlotSize } from './margins.js';
-import type { AxisId, AxisInput, ShapeLayout, YAxisId } from './schema.js';
+import { type AxisId, type AxisInput, type ShapeLayout, type XAxisId, type YAxisId } from './schema.js';
 /** Which axis positions a coordinate, or the plot area (`0`–`1`, up from the bottom). */
 export type PositionRef = AxisId | 'paper';
 /** A shape along one axis. `v0` / `v1`: its two coordinates, or a path's extent (its drawn points' least and most). */
@@ -62,16 +62,19 @@ export interface ShapeScene {
     /** The axes it's clipped to: both, one (free along the other), or `null`. */
     clip: ClipAxes | null;
 }
-/** plotly's clip ids (`clip<uid><id>`): `x` and a y axis (a subplot's plot area), or one of them, spanning the paper
- *  the other way. */
-export type ClipAxes = 'x' | YAxisId | `x${YAxisId}`;
-/** The clip for something on `x` / a y axis or paper, each way (`null`: paper both ways). */
+/** plotly's clip ids (`clip<uid><id>`): an x and a y axis (a subplot's plot area), or one of them, spanning the
+ *  paper the other way. */
+export type ClipAxes = XAxisId | YAxisId | `${XAxisId}${YAxisId}`;
+/** The clip for something on an axis or paper, each way (`null`: paper both ways). */
 export declare function clipAxes(x: AxisId | 'paper', y: AxisId | 'paper'): ClipAxes | null;
 /** A layout coordinate on an axis → calc units; `undefined` if it has no place there. */
 export type ToCalc = (v: AxisInput | null | undefined) => number | undefined;
 /** A `'paper'` coordinate: a plot-area fraction. */
 export declare const paperPosition: ToCalc;
-export declare function resolveShapes(shapes: readonly ShapeLayout[], toCalc: Record<AxisId, ToCalc>, dfltYRef: YAxisId, dfltLineColor: string): ResolvedShape[];
+export declare function resolveShapes(shapes: readonly ShapeLayout[], toCalc: Record<AxisId, ToCalc>, dfltRefs: {
+    x: XAxisId;
+    y: YAxisId;
+}, dfltLineColor: string): ResolvedShape[];
 /** What the shapes on axis `id` add to its autorange: both coordinates (a path's extent), padded by half the line;
  *  or, sized in px, the anchor, padded past it by the px they reach (plotly `calcPaddingOptions`). */
 export declare function shapeExtremes(shapes: readonly ResolvedShape[], id: AxisId, kind: AxisKind): Extremes[];

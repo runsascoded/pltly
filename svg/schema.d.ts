@@ -64,7 +64,8 @@ interface TraceBase {
     customdata?: unknown[];
     /** Draw order: higher on top, across trace types (within one: bars, then scatters). */
     zorder?: number;
-    xaxis?: 'x';
+    /** Default `'x'`; `'x2'` needs `layout.xaxis2`. */
+    xaxis?: XAxisId;
     /** Default `'y'`; `'y2'` needs `layout.yaxis2`. */
     yaxis?: YAxisId;
     hoverlabel?: HoverLabel;
@@ -361,9 +362,12 @@ export interface HeatmapTrace extends Omit<TraceBase, 'hovertext' | 'showlegend'
 }
 export type Trace = ScatterTrace | ScatterGlTrace | BarTrace | HistogramTrace | HeatmapTrace;
 /** The axes a plot can have. `y2` shares the plot area with `y` (`yaxis2: { overlaying: 'y' }`), or has a panel of its
- *  own (its `domain`) along the same `x`. */
-export type AxisId = 'x' | 'y' | 'y2';
-export type YAxisId = Exclude<AxisId, 'x'>;
+ *  own (its `domain`); `x2` has a panel of its own. A plot area (subplot) is each pair of axes a trace is on. */
+export type XAxisId = 'x' | 'x2';
+export type YAxisId = 'y' | 'y2';
+export type AxisId = XAxisId | YAxisId;
+/** The x axis a trace is on. */
+export declare const xAxisIdOf: (t: Trace) => XAxisId;
 /** The y axis a trace is on. */
 export declare const yAxisIdOf: (t: Trace) => YAxisId;
 /** What every axis takes (`layout.xaxis`, `yaxis` and `yaxis2`); each adds its own `side`, `anchor` and
@@ -446,6 +450,14 @@ export interface AxisLayout {
     /** Fraction of the area inside the margins that the axis spans (default `[0, 1]`). An overlaying `yaxis2` has
      *  `yaxis`'s. */
     domain?: [number, number];
+    /** Keeps this axis's units per pixel at `scaleratio` times the other's (plotly's scale constraint), by widening the
+     *  range of whichever needs it (`constrain: 'range'`), toward `constraintoward`: e.g. `yaxis: { scaleanchor: 'x' }`
+     *  for a square cell. */
+    scaleanchor?: AxisId | false;
+    /** Default 1. */
+    scaleratio?: number;
+    /** Only `'range'` (plotly's default): constraints widen ranges, not shrink domains. */
+    constrain?: 'range';
     /** Axis-wide default color (lines, ticks, labels), plotly `ax.color`. */
     color?: string;
     /** d3 format for hover labels (default: `tickformat`, with hover precision). */
@@ -494,16 +506,22 @@ export interface MinorAxisLayout {
     /** Default: the axis's `griddash`. */
     griddash?: Dash;
 }
-/** `layout.xaxis`. */
+/** `layout.xaxis`, `layout.xaxis2`. */
 export interface XAxisLayout extends AxisLayout {
     /** Only `'bottom'` (plotly's default for x). */
     side?: 'bottom';
-    anchor?: 'y';
+    /** The y axis whose plot area's bottom it's drawn on (default: the first y axis in use). */
+    anchor?: YAxisId;
+    /** Where a constraint keeps the range (default `'center'`). */
+    constraintoward?: 'left' | 'center' | 'right';
 }
 interface YAxisBase extends AxisLayout {
     /** Which side the labels and title go on (default `'left'`). */
     side?: 'left' | 'right';
-    anchor?: 'x';
+    /** The x axis whose plot area's side it's drawn on (default: the first x axis in use). */
+    anchor?: XAxisId;
+    /** Where a constraint keeps the range (default `'middle'`). */
+    constraintoward?: 'bottom' | 'middle' | 'top';
 }
 /** `layout.yaxis`. */
 export interface YAxisLayout extends YAxisBase {
@@ -614,7 +632,7 @@ export interface ShapeLayout {
     /** Default `'path'` with a `path`, else `'rect'`. */
     type?: 'line' | 'rect' | 'path';
     /** The axis (default), or `'paper'`: fractions of the plot area, from its left / bottom. */
-    xref?: 'x' | 'paper';
+    xref?: XAxisId | 'paper';
     yref?: YAxisId | 'paper';
     x0?: AxisInput | null;
     x1?: AxisInput | null;
@@ -651,7 +669,7 @@ export interface ImageLayout {
     source?: string;
     /** `'paper'` (default): fractions of the plot area, from its left / bottom; or an axis, whose units `sizex` /
      *  `sizey` are then in too. */
-    xref?: 'x' | 'paper';
+    xref?: XAxisId | 'paper';
     yref?: YAxisId | 'paper';
     /** Default 0. */
     x?: AxisInput;
@@ -679,7 +697,7 @@ export interface AnnotationLayout {
     /** On the axes (default), or `'paper'`: fractions of the plot area, from its left / bottom. */
     x?: AxisInput | null;
     y?: AxisInput | null;
-    xref?: 'x' | 'paper';
+    xref?: XAxisId | 'paper';
     yref?: YAxisId | 'paper';
     /** Which part of the box sits at the position. `'auto'`: the middle, or by thirds of the paper. */
     xanchor?: 'auto' | 'left' | 'center' | 'right';
@@ -692,11 +710,11 @@ export interface AnnotationLayout {
     showarrow?: boolean;
     /** Only `0`, no head (any value passes with a fully transparent `arrowcolor`). */
     arrowhead?: number;
-    /** Where the box is: pixels right / down of `(x, y)` (default `-10`, `-30`), or with `axref: 'x'` /
+    /** Where the box is: pixels right / down of `(x, y)` (default `-10`, `-30`), or with `axref` the same as `xref` /
      *  `ayref` the same as `yref`, a position on the axis. */
     ax?: AxisInput;
     ay?: AxisInput;
-    axref?: 'pixel' | 'x';
+    axref?: 'pixel' | XAxisId;
     ayref?: 'pixel' | YAxisId;
     arrowcolor?: string;
     arrowwidth?: number;
@@ -753,6 +771,9 @@ export interface Layout {
         autoexpand?: boolean;
     };
     xaxis?: XAxisLayout;
+    /** Drawn when a trace, shape or annotation is on it: a panel of its own (its `domain`), as for tomat's marginal
+     *  histograms beside a heatmap. */
+    xaxis2?: XAxisLayout;
     yaxis?: YAxisLayout;
     /** Drawn when a trace, shape or annotation is on it. */
     yaxis2?: Y2AxisLayout;
@@ -823,10 +844,17 @@ export declare const HEATMAP_SPEC: SpecNode;
 export declare const MIN_LEGEND_ITEM_WIDTH = 8;
 export declare const LAYOUT_SPEC: SpecNode;
 export type Report = (attribute: string, detail?: string) => void;
-/** The y axes something is on (plotly draws no others). A hidden trace counts. */
-export declare function usedYAxes(data: readonly Trace[], layout: Layout): Set<YAxisId>;
+/** The axes something is on (plotly draws no others): a trace (a hidden one counts), a shape or an annotation; `x`
+ *  and `y` when nothing is on either of a letter. */
+export declare function usedAxes(data: readonly Trace[], layout: Layout): Set<AxisId>;
+/** A shape's or annotation's `xref` when not given: the first x axis in use. */
+export declare const defaultXRef: (used: ReadonlySet<AxisId>) => XAxisId;
 /** A shape's or annotation's `yref` when not given: the first y axis in use. */
-export declare const defaultYRef: (used: ReadonlySet<YAxisId>) => YAxisId;
+export declare const defaultYRef: (used: ReadonlySet<AxisId>) => YAxisId;
+/** Every axis id, in plotly's order. */
+export declare const AXIS_IDS: readonly ["x", "x2", "y", "y2"];
+/** An axis's letter: which way it runs. */
+export declare const letterOf: (id: AxisId) => "x" | "y";
 /**
  * Check `data` + `layout` against the supported subset. Reports each unsupported attribute via
  * `report` (default: throw `UnsupportedFeatureError`).

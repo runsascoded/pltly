@@ -9,6 +9,8 @@ export class UnsupportedFeatureError extends Error {
         this.name = 'UnsupportedFeatureError';
     }
 }
+/** The x axis a trace is on. */
+export const xAxisIdOf = (t) => t.xaxis === 'x2' ? 'x2' : 'x';
 /** The y axis a trace is on. */
 export const yAxisIdOf = (t) => t.yaxis === 'y2' ? 'y2' : 'y';
 const IGNORED = 'ignored';
@@ -86,7 +88,7 @@ const TRACE_BASE = {
     xhoverformat: isString,
     yhoverformat: isString,
     customdata: (v) => Array.isArray(v),
-    xaxis: ['x'],
+    xaxis: ['x', 'x2'],
     yaxis: ['y', 'y2'],
     meta: IGNORED,
     uid: IGNORED,
@@ -324,9 +326,12 @@ const AXIS_SPEC = {
     },
 };
 const isDomain = (v) => Array.isArray(v) && v.length === 2 && v.every(isFraction) && v[0] < v[1];
-const X_AXIS_SPEC = { ...AXIS_SPEC, side: ['bottom'], anchor: ['y'], domain: isDomain };
-const Y_AXIS_SPEC = { ...AXIS_SPEC, side: ['left', 'right'], anchor: ['x'], overlaying: [false], domain: isDomain };
-const Y2_AXIS_SPEC = { ...AXIS_SPEC, side: ['left', 'right'], anchor: ['x'], overlaying: ['y', false], domain: isDomain };
+const isAxisId = (v) => ['x', 'x2', 'y', 'y2'].includes(v);
+const CONSTRAINT_SPEC = { scaleanchor: (v) => v === false || isAxisId(v), scaleratio: (v) => isNumber(v) && v > 0, constrain: ['range'] };
+const X_AXIS_SPEC = { ...AXIS_SPEC, ...CONSTRAINT_SPEC, side: ['bottom'], anchor: ['y', 'y2'], domain: isDomain, constraintoward: ['left', 'center', 'right'] };
+const Y_AXIS_BASE_SPEC = { ...AXIS_SPEC, ...CONSTRAINT_SPEC, side: ['left', 'right'], anchor: ['x', 'x2'], domain: isDomain, constraintoward: ['bottom', 'middle', 'top'] };
+const Y_AXIS_SPEC = { ...Y_AXIS_BASE_SPEC, overlaying: [false] };
+const Y2_AXIS_SPEC = { ...Y_AXIS_BASE_SPEC, overlaying: ['y', false] };
 const TITLE_SPEC = {
     text: (v) => isString(v) && isPlainHoverText(v),
     font: isFont,
@@ -374,7 +379,7 @@ const LEGEND_SPEC = {
 const isCoordinate = (v) => v === null || isAxisInput(v);
 const SHAPE_SPEC = {
     type: ['line', 'rect', 'path'],
-    xref: ['x', 'paper'],
+    xref: ['x', 'x2', 'paper'],
     yref: ['y', 'y2', 'paper'],
     x0: isCoordinate,
     x1: isCoordinate,
@@ -395,7 +400,7 @@ const SHAPE_SPEC = {
 };
 const IMAGE_SPEC = {
     source: isString,
-    xref: ['x', 'paper'],
+    xref: ['x', 'x2', 'paper'],
     yref: ['y', 'y2', 'paper'],
     x: isCoordinate,
     y: isCoordinate,
@@ -413,7 +418,7 @@ const ANNOTATION_SPEC = {
     text: (v) => isString(v) && isPlainHoverText(v),
     x: isCoordinate,
     y: isCoordinate,
-    xref: ['x', 'paper'],
+    xref: ['x', 'x2', 'paper'],
     yref: ['y', 'y2', 'paper'],
     xanchor: ['auto', 'left', 'center', 'right'],
     yanchor: ['auto', 'top', 'middle', 'bottom'],
@@ -424,7 +429,7 @@ const ANNOTATION_SPEC = {
     arrowhead: true,
     ax: isAxisInput,
     ay: isAxisInput,
-    axref: ['pixel', 'x'],
+    axref: ['pixel', 'x', 'x2'],
     ayref: ['pixel', 'y', 'y2'],
     arrowcolor: isString,
     arrowwidth: isNonNegNumber,
@@ -451,6 +456,7 @@ export const LAYOUT_SPEC = {
     autosize: IGNORED,
     margin: { l: isNonNegNumber, r: isNonNegNumber, t: isNonNegNumber, b: isNonNegNumber, pad: [0], autoexpand: [true, false] },
     xaxis: X_AXIS_SPEC,
+    xaxis2: X_AXIS_SPEC,
     yaxis: Y_AXIS_SPEC,
     yaxis2: Y2_AXIS_SPEC,
     paper_bgcolor: isString,
@@ -522,17 +528,30 @@ function walk(obj, spec, path, report) {
         }
     }
 }
-/** The y axes something is on (plotly draws no others). A hidden trace counts. */
-export function usedYAxes(data, layout) {
-    const used = new Set(data.map(yAxisIdOf));
-    for (const { yref } of [...layout.shapes ?? [], ...layout.annotations ?? []]) {
+/** The axes something is on (plotly draws no others): a trace (a hidden one counts), a shape or an annotation; `x`
+ *  and `y` when nothing is on either of a letter. */
+export function usedAxes(data, layout) {
+    const used = new Set(data.flatMap(t => [xAxisIdOf(t), yAxisIdOf(t)]));
+    for (const { xref, yref } of [...layout.shapes ?? [], ...layout.annotations ?? []]) {
+        if (xref && xref !== 'paper')
+            used.add(xref);
         if (yref && yref !== 'paper')
             used.add(yref);
     }
-    return used.size ? used : new Set(['y']);
+    if (!used.has('x') && !used.has('x2'))
+        used.add('x');
+    if (!used.has('y') && !used.has('y2'))
+        used.add('y');
+    return used;
 }
+/** A shape's or annotation's `xref` when not given: the first x axis in use. */
+export const defaultXRef = (used) => used.has('x') ? 'x' : 'x2';
 /** A shape's or annotation's `yref` when not given: the first y axis in use. */
 export const defaultYRef = (used) => used.has('y') ? 'y' : 'y2';
+/** Every axis id, in plotly's order. */
+export const AXIS_IDS = ['x', 'x2', 'y', 'y2'];
+/** An axis's letter: which way it runs. */
+export const letterOf = (id) => id.charAt(0);
 /**
  * Check `data` + `layout` against the supported subset. Reports each unsupported attribute via
  * `report` (default: throw `UnsupportedFeatureError`).
@@ -554,7 +573,7 @@ export function validate(data, layout, report = (attr, detail) => { throw new Un
             report(`${type}`, 'trace type');
     });
     walk(layout, LAYOUT_SPEC, 'layout', report);
-    const used = usedYAxes(data, layout);
+    const used = usedAxes(data, layout);
     layout.shapes?.forEach((s, i) => walk(s, SHAPE_SPEC, `layout.shapes[${i}]`, report));
     layout.images?.forEach((img, i) => walk(img, IMAGE_SPEC, `layout.images[${i}]`, report));
     layout.annotations?.forEach((a, i) => {
@@ -566,7 +585,7 @@ export function validate(data, layout, report = (attr, detail) => { throw new Un
         const unseen = a.arrowcolor !== undefined && parseColor(a.arrowcolor)?.a === 0;
         if (a.arrowhead !== 0 && !unseen)
             report(`${path}.arrowhead`, `${a.arrowhead === undefined ? 'default 1' : `value ${describe(a.arrowhead)}`}; only 0, a plain line, \`showarrow: false\`, or a transparent \`arrowcolor\``);
-        if (a.axref === 'x' && a.xref === 'paper')
+        if (a.axref !== undefined && a.axref !== 'pixel' && a.axref !== (a.xref ?? defaultXRef(used)))
             report(`${path}.axref`, 'differs from xref');
         if (a.ayref !== undefined && a.ayref !== 'pixel' && a.ayref !== (a.yref ?? defaultYRef(used)))
             report(`${path}.ayref`, 'differs from yref');

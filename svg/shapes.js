@@ -12,9 +12,10 @@
  */
 import { findExtremes } from './autorange.js';
 import { dashStyle } from './dash.js';
-/** The clip for something on `x` / a y axis or paper, each way (`null`: paper both ways). */
+import { letterOf } from './schema.js';
+/** The clip for something on an axis or paper, each way (`null`: paper both ways). */
 export function clipAxes(x, y) {
-    const id = `${x === 'paper' ? '' : 'x'}${y === 'paper' ? '' : y}`;
+    const id = `${x === 'paper' ? '' : x}${y === 'paper' ? '' : y}`;
     return id ? id : null;
 }
 /** A `'paper'` coordinate: a plot-area fraction. */
@@ -61,12 +62,12 @@ function pathExtent(path, dim) {
     });
     return drawn.length ? [Math.min(...drawn), Math.max(...drawn)] : null;
 }
-export function resolveShapes(shapes, toCalc, dfltYRef, dfltLineColor) {
+export function resolveShapes(shapes, toCalc, dfltRefs, dfltLineColor) {
     return shapes.flatMap((s, i) => {
         const type = s.type ?? (s.path ? 'path' : 'rect');
         if (s.visible === false || (type !== 'line' && type !== 'rect' && type !== 'path'))
             return [];
-        const refs = { x: s.xref ?? 'x', y: s.yref ?? dfltYRef };
+        const refs = { x: s.xref ?? dfltRefs.x, y: s.yref ?? dfltRefs.y };
         if (['x', 'y'].some(l => refs[l] !== 'paper' && refs[l].charAt(0) !== l))
             return [];
         const pixel = { x: s.xsizemode === 'pixel', y: s.ysizemode === 'pixel' };
@@ -116,7 +117,7 @@ export function resolveShapes(shapes, toCalc, dfltYRef, dfltLineColor) {
  *  or, sized in px, the anchor, padded past it by the px they reach (plotly `calcPaddingOptions`). */
 export function shapeExtremes(shapes, id, kind) {
     return shapes.flatMap(s => {
-        const { ref, anchor, v0, v1 } = id === 'x' ? s.x : s.y;
+        const { ref, anchor, v0, v1 } = letterOf(id) === 'x' ? s.x : s.y;
         if (ref !== id)
             return [];
         const ppad = s.line.width / 2;

@@ -11,6 +11,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AXIS_KEYS, dragAxes, dragMode, keptRanges, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, zoomAbout, zoomAxes, zoomBox, zoomRanges } from './pan.js';
 import { movedBeyondTap } from '../interaction/tap.js';
+import { dragLinks, fixedAxes, linkedZoom } from './constraints.js';
+import { letterOf } from './schema.js';
 import { isValidRange, layoutRange, subplotAt } from './scene.js';
 import { sameXRange, xRangeOf } from '../core/x-range.js';
 /** plotly pans and zooms from the first px of movement (`dragbox`'s `minDrag: 1`; `zoomBox` has the zoom's
@@ -21,6 +23,15 @@ const MIN_DRAG = 1;
 const REDRAW_DELAY = 50;
 /** Two taps this close in time (ms), each within the tap threshold of the other, are a double tap. */
 const DOUBLE_TAP_MS = 300;
+/** The scene's axes' ranges, and their types. */
+const rangesOf = (scene) => ({
+    x: scene.xaxis.range,
+    ...scene.xaxis2 && { x2: scene.xaxis2.range },
+    y: scene.yaxis.range,
+    ...scene.yaxis2 && { y2: scene.yaxis2.range },
+});
+const typesOf = (scene) => ({ x: scene.xaxis.type, x2: scene.xaxis2?.type ?? 'linear', y: scene.yaxis.type, y2: scene.yaxis2?.type ?? 'linear' });
+const asLayout = (r, types) => Object.fromEntries(Object.entries(r).map(([id, range]) => [id, layoutRange({ range, type: types[id] })]));
 function withRanges(layout, ranges) {
     const out = { ...layout };
     // (each axis keeps its own attributes, so its own type)
@@ -39,9 +50,9 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
     const axes = dragAxes(layout).join();
     const wheelAxes = scrollZoom ? zoomAxes(layout).join() : '';
     // (two fingers move x, whatever the `dragmode`)
-    const pinchX = touch === 'scrub' && !layout.xaxis?.fixedrange;
+    const pinchXs = touch === 'scrub' ? zoomAxes(layout).filter(id => letterOf(id) === 'x').join() : '';
     // a double-click resets what a drag, the wheel or a pinch can move
-    const resetAxes = [...new Set([...dragAxes(layout), ...scrollZoom ? zoomAxes(layout) : [], ...pinchX ? ['x'] : []])].join();
+    const resetAxes = [...new Set([...dragAxes(layout), ...scrollZoom ? zoomAxes(layout) : [], ...pinchXs ? pinchXs.split(',') : []])].join();
     const mode = dragMode(layout);
     const keys = panKeys(layout);
     const keysStr = JSON.stringify(keys);
@@ -62,6 +73,13 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
     const view = useMemo(() => ranges ? withRanges(layout, ranges) : layout, [layout, ranges]);
     const live = useRef({ keys, stillKept, layout, onRelayout, x });
     live.current = { keys, stillKept, layout, onRelayout, x };
+    // plotly `_rangeInitial`: the ranges the layout alone draws (after its `scaleanchor`s), which a reset goes back to
+    const initial = useRef(null);
+    useEffect(() => {
+        const scene = sceneRef.current;
+        if (!ranges && scene)
+            initial.current = asLayout(rangesOf(scene), typesOf(scene));
+    });
     useEffect(() => {
         const el = ref.current;
         if (!el || !resetAxes)
@@ -69,14 +87,15 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
         const ids = axes ? axes.split(',') : [];
         const wheelIds = wheelAxes ? wheelAxes.split(',') : [];
         const resetIds = resetAxes.split(',');
+        const pinchable = (id) => pinchXs.split(',').includes(id);
         /** Asks for a controlled x range (`null`: autorange), unless it's the one shown. */
         const askX = (range) => {
             const { x } = live.current;
             if (x && range !== undefined && !sameXRange(x.range, range))
                 x.onChange?.(range);
         };
-        /** The scene, the plot area (panel) `e` is over (not the legend or an annotation), and the axes a drag there
-         *  moves: x and the panel's y axes (plotly: each subplot's drag cover). */
+        /** The scene, the plot area (panel) `e` is over (not the legend or an annotation), the axes a drag there
+         *  moves (plotly: each subplot's drag cover), and those it carries along (`scaleanchor`s). */
         const inPlot = (e, axisIds = ids) => {
             const scene = sceneRef.current;
             const svg = el.querySelector('svg');
@@ -85,8 +104,12 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
                 return null;
             const r = svg.getBoundingClientRect();
             const panel = subplotAt(scene, e.clientX - r.left, e.clientY - r.top);
-            const pids = panel ? axisIds.filter(id => id === 'x' || panel.yaxes.includes(id)) : [];
-            return panel && pids.length ? { scene, panel, pids, x: pids.includes('x'), y: pids.some(id => id !== 'x') } : null;
+            const fixed = fixedAxes(scene.constraints, live.current.layout);
+            const pids = panel ? axisIds.filter(id => !fixed.has(id) && (id === panel.xaxis || panel.yaxes.includes(id))) : [];
+            if (!panel || !pids.length)
+                return null;
+            const links = dragLinks(scene.constraints, pids.filter(id => letterOf(id) === 'x'), pids.filter(id => letterOf(id) === 'y'));
+            return { scene, panel, pids, x: pids.includes(panel.xaxis), y: pids.some(id => letterOf(id) === 'y'), links };
         };
         const onHover = (e) => {
             const hit = inPlot(e);
@@ -96,10 +119,6 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
         // no text selection (not on `pointerdown`: that would suppress the `mousedown` / `click` hover listens to)
         const onMouseDown = (e) => { if (e.button === 0 && inPlot(e))
             e.preventDefault(); };
-        /** The scene's axes' ranges, and their types. */
-        const rangesOf = (scene) => ({ x: scene.xaxis.range, y: scene.yaxis.range, ...scene.yaxis2 && { y2: scene.yaxis2.range } });
-        const typesOf = (scene) => ({ x: scene.xaxis.type, y: scene.yaxis.type, y2: scene.yaxis2?.type ?? 'linear' });
-        const asLayout = (r, types) => Object.fromEntries(Object.entries(r).map(([id, range]) => [id, layoutRange({ range, type: types[id] })]));
         /** Keeps `ranges` (over what's kept already: a zoom along x keeps an earlier zoom's y), and tells the app. A
          *  controlled x isn't kept: the app gets the range it asks for. */
         const keep = (ranges, types) => {
@@ -117,14 +136,14 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             const hit = ids.length && down.button === 0 && (touch === 'drag' || down.pointerType !== 'touch') ? inPlot(down) : null;
             if (!hit)
                 return;
-            const { scene, panel, pids, x, y } = hit;
+            const { scene, panel, pids, x, y, links } = hit;
             const base = rangesOf(scene);
             const at = (e) => {
                 const out = {};
                 for (const id of pids) {
                     const b = base[id];
                     if (b)
-                        out[id] = id === 'x' ? panRange(b, id, e.clientX - down.clientX, panel.width) : panRange(b, id, e.clientY - down.clientY, panel.height);
+                        out[id] = letterOf(id) === 'x' ? panRange(b, id, e.clientX - down.clientX, panel.width) : panRange(b, id, e.clientY - down.clientY, panel.height);
                 }
                 return out;
             };
@@ -150,14 +169,14 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
                 listen(e => {
                     if (!box && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < MIN_DRAG)
                         return;
-                    box = zoomBox(start, local(e), size, x, y);
+                    box = zoomBox(start, local(e), size, x, y, links.constrained);
                     setZoom({ box, start, area });
                 }, e => {
                     if (!box)
                         return;
                     setZoom(null);
                     if (e.type === 'pointerup')
-                        keep(zoomRanges(zoomBox(start, local(e), size, x, y), base, pids, size), types);
+                        keep(zoomRanges(zoomBox(start, local(e), size, x, y, links.constrained), base, pids, size, links), types);
                 });
                 return;
             }
@@ -168,12 +187,14 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
                 moved = true;
                 setDragged(asLayout(at(e), types));
             };
+            // (plotly's update names the axes constrained with the panel's too, as they are)
+            const linked = Object.fromEntries([...links.x, ...links.y].flatMap(id => base[id] ? [[id, base[id]]] : []));
             const onEnd = (e) => {
                 if (!moved)
                     return;
                 setDragged(null);
                 if (e.type === 'pointerup')
-                    keep(at(e), types);
+                    keep({ ...linked, ...at(e) }, types);
             };
             listen(onMove, onEnd);
         };
@@ -185,7 +206,7 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             if (!hit)
                 return;
             e.preventDefault();
-            const { scene, panel, pids } = hit;
+            const { scene, panel, pids, links } = hit;
             const r = el.querySelector('svg').getBoundingClientRect();
             const fx = (e.clientX - r.left - panel.x) / panel.width;
             const fy = (panel.y + panel.height - (e.clientY - r.top)) / panel.height;
@@ -196,7 +217,15 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             for (const id of pids) {
                 const b = ranges[id] ?? base[id];
                 if (b)
-                    ranges[id] = zoomAbout(b, id === 'x' ? fx : fy, zoom);
+                    ranges[id] = zoomAbout(b, letterOf(id) === 'x' ? fx : fy, zoom);
+            }
+            // the axes constrained with the panel's zoom by as much, about their centers (plotly `updateSubplots`'
+            // `scaleAndGetShift`)
+            const along = (letter) => pids.some(id => letterOf(id) === letter) ? links[letter] : [];
+            for (const id of [...along('x'), ...along('y')]) {
+                const b = ranges[id] ?? base[id];
+                if (b)
+                    ranges[id] = zoomAbout(b, 0.5, zoom);
             }
             const types = typesOf(scene);
             if (wheel)
@@ -216,23 +245,39 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             const hit = inPlot(e, resetIds);
             if (!hit)
                 return;
-            const { pids } = hit;
+            const { links } = hit;
             const { keys, stillKept, layout, onRelayout, x } = live.current;
             // plotly relayouts with nothing (`plotly_relayout` gets `{}`)
             if (!doubleClick)
                 return onRelayout?.({});
+            const initialOf = (id) => {
+                const r = initial.current?.[id];
+                return r && r !== 'auto' ? r : undefined;
+            };
             // (the panel's axes: plotly's `axList`.) A controlled x has no range to go back to, so it's moved unless it
-            // autoranges (on the plotly backend, pltly clears its initial range, which plotly reads the same way).
-            const moved = (id) => id === 'x' && x ? x.range !== null : stillKept?.[id] !== undefined && stillKept[id] !== 'auto';
-            const panned = pids.some(moved);
+            // autoranges (on the plotly backend, pltly clears its initial range, which plotly reads the same way). Kept
+            // as it began (an axis constrained with a panned one) isn't moved.
+            const moved = (id) => {
+                if (id === 'x' && x)
+                    return x.range !== null;
+                const k = stillKept?.[id];
+                const i = initialOf(id);
+                return k !== undefined && k !== 'auto' && !(i && k[0] === i[0] && k[1] === i[1]);
+            };
+            const panned = hit.pids.some(moved);
             const reset = doubleClick === 'reset' || (doubleClick === 'reset+autosize' && panned);
+            // (a reset resets the axes constrained with the panel's too)
+            const pids = reset ? [...hit.pids, ...links.x, ...links.y] : hit.pids;
             const update = {};
             const autoranged = {};
+            const constrained = new Set(hit.scene.constraints.flatMap(g => Object.keys(g)));
             for (const id of pids) {
                 const k = AXIS_KEYS[id];
                 const range = !(id === 'x' && x) && isValidRange(layout[k]?.range) ? layout[k].range : undefined;
-                if (reset && range)
-                    update[`${k}.range`] = [range[0], range[1]];
+                // (a `scaleanchor` may have moved the layout's range: plotly resets to the range drawn)
+                const back = range && constrained.has(id) ? initialOf(id) ?? range : range;
+                if (reset && back)
+                    update[`${k}.range`] = [back[0], back[1]];
                 else {
                     update[`${k}.autorange`] = true;
                     if (range)
@@ -257,6 +302,17 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
         // down does nothing more. Two taps on the plot area are a double-click.
         const touches = new Map();
         let pinch = null;
+        /** A pinch's ranges: its panel's x axis's, and as a zoom box would, those constrained with it, zoomed by as much
+         *  about their centers (on a constrained panel, its y axes too, as plotly's wheel zooms them). */
+        const pinched = (p, range) => {
+            const [b0, b1] = p.base[p.panel.xaxis];
+            const [f0, f1] = [(range[0] - b0) / (b1 - b0), (range[1] - b0) / (b1 - b0)];
+            const along = [...p.links.x, ...p.links.constrained ? p.ys : []];
+            return {
+                ...Object.fromEntries(along.flatMap(id => p.base[id] ? [[id, linkedZoom(p.base[id], f0, f1)]] : [])),
+                [p.panel.xaxis]: range,
+            };
+        };
         let multi = false;
         let lastTap = null;
         const endTouch = (e) => {
@@ -265,11 +321,11 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
                 return;
             touches.delete(e.pointerId);
             if (pinch?.ids.includes(e.pointerId)) {
-                const { range, types } = pinch;
+                const p = pinch;
                 pinch = null;
                 setDragged(null);
-                if (range && e.type === 'pointerup')
-                    keep({ x: range }, types);
+                if (p.range && e.type === 'pointerup')
+                    keep(pinched(p, p.range), p.types);
             }
             if (!touches.size) {
                 const tap = !multi && e.type === 'pointerup' && !movedBeyondTap(t.start, { x: e.clientX, y: e.clientY });
@@ -294,8 +350,8 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             if (!pinch || !pinch.ids.includes(e.pointerId))
                 return;
             const [a, b] = pinch.ids.map(id => touches.get(id).x - pinch.left);
-            pinch.range = pinchRange(pinch.base, pinch.start, [a, b], pinch.panel.width);
-            setDragged(asLayout({ x: pinch.range }, pinch.types));
+            pinch.range = pinchRange(pinch.base[pinch.panel.xaxis], pinch.start, [a, b], pinch.panel.width);
+            setDragged(asLayout(pinched(pinch, pinch.range), pinch.types));
         };
         const onTouchDown = (e) => {
             if (e.pointerType !== 'touch')
@@ -308,12 +364,14 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
                 return;
             multi = true;
             lastTap = null;
-            if (pinch || touches.size !== 2 || !pinchX)
+            if (pinch || touches.size !== 2)
                 return;
-            const { scene, panel } = hit;
+            const { scene, panel, pids, links } = hit;
+            if (!pinchable(panel.xaxis) || !pids.includes(panel.xaxis))
+                return;
             const ids = [...touches.keys()];
             const left = el.querySelector('svg').getBoundingClientRect().left + panel.x;
-            pinch = { ids, start: [touches.get(ids[0]).x - left, touches.get(ids[1]).x - left], base: scene.xaxis.range, panel, left, types: typesOf(scene) };
+            pinch = { ids, start: [touches.get(ids[0]).x - left, touches.get(ids[1]).x - left], base: rangesOf(scene), panel, ys: pids.filter(id => letterOf(id) === 'y'), links, left, types: typesOf(scene) };
         };
         // `'drag'`: touch drags pan / zoom instead of scrolling the page (as plotly's do). `'scrub'`: the browser keeps
         // vertical swipes (the page scrolls), and leaves pltly horizontal ones and two fingers
@@ -353,6 +411,6 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             document.removeEventListener('pointerup', endTouch);
             document.removeEventListener('pointercancel', endTouch);
         };
-    }, [ref, sceneRef, axes, wheelAxes, pinchX, resetAxes, mode, doubleClick, touch]);
+    }, [ref, sceneRef, axes, wheelAxes, pinchXs, resetAxes, mode, doubleClick, touch]);
     return { layout: view, dragging: dragged !== null || zoom !== null, zoom };
 }

@@ -10,7 +10,7 @@
  */
 import { type RefObject } from 'react';
 import { type DoubleClick, type TouchMode, type ZoomBox } from './pan.js';
-import type { Layout } from './schema.js';
+import { type Layout } from './schema.js';
 import { type Scene } from './scene.js';
 import { type XRange, type XRangeInput } from '../core/x-range.js';
 export type RelayoutUpdate = Record<string, unknown>;

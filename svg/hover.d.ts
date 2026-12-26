@@ -30,7 +30,7 @@
  */
 import { type AxisType, type TickState } from './ticks.js';
 import type { AxisSide } from './axisLabels.js';
-import type { Datum, Trace, YAxisId } from './schema.js';
+import type { AxisId, Datum, Trace, XAxisId, YAxisId } from './schema.js';
 import type { LegendTraceInput } from './legend.js';
 import { type HeatmapCalc } from './heatmap.js';
 export type HoverMode = 'x' | 'closest' | 'x unified' | 'y unified';
@@ -46,6 +46,8 @@ export interface SpikeSettings {
 export interface HoverAxis {
     letter: 'x' | 'y';
     side: AxisSide;
+    /** The axis it's drawn along (plotly `anchor`). */
+    anchor: AxisId;
     type: AxisType;
     offset: number;
     length: number;
@@ -80,6 +82,7 @@ export interface TraceHoverLabel {
 }
 interface HoverTraceBase {
     index: number;
+    xaxis: XAxisId;
     yaxis: YAxisId;
     /** plotly `trace.name` (unnamed traces: `trace <i>`). */
     name: string;
@@ -180,11 +183,16 @@ export interface HoverModel {
     hoverdistance: number;
     spikedistance: number;
     xaxis: HoverAxis;
+    /** `null` when nothing is on it. */
+    xaxis2: HoverAxis | null;
     yaxis: HoverAxis;
     /** `yaxis`'s `offset` and `length` when it's `overlaying`, else its own panel's. */
     yaxis2: HoverAxis | null;
-    /** The y axes in use, by panel (plotly subplot), the first of each its main one. */
-    subplots: YAxisId[][];
+    /** The axes in use, by panel (plotly subplot): its x axis, and its y axes, the first its main one. */
+    subplots: {
+        xaxis: XAxisId;
+        yaxes: YAxisId[];
+    }[];
     /** plotly `hoversubplots`: which panels a hover searches besides the one under the pointer. */
     hoversubplots: 'single' | 'overlaying' | 'axis';
     /** Visible, non-`skip` traces, in search order. */
@@ -216,8 +224,12 @@ export interface HoverModel {
     legendBgcolor: string;
     legendBordercolor: string;
 }
+/** An axis by id. */
+export declare const axisById: (model: HoverModel, id: AxisId) => HoverAxis;
 /** A y axis by id. */
 export declare const yAxisById: (model: HoverModel, id: YAxisId) => HoverAxis;
+/** The x axis a trace is on. */
+export declare const xAxisOf: (model: HoverModel, t: HoverTrace) => HoverAxis;
 /** The y axis a trace is on. */
 export declare const yAxisOf: (model: HoverModel, t: HoverTrace) => HoverAxis;
 /** A hovered point (plotly's `hoverData` item after `cleanPoint`). */
@@ -274,6 +286,7 @@ export interface SpikePoint {
     y: number;
     spikeDistance: number;
     curveNumber: number;
+    xaxis: XAxisId;
     yaxis: YAxisId;
     pointNumber: number | null;
     color: string | string[];
@@ -345,6 +358,6 @@ export interface PlacedEventPoint extends HoverEventPoint {
     xpx: number;
     ypx: number;
 }
-export declare function placedEventPoint(p: HoverPoint, { xaxis, yaxis }: HoverModel): PlacedEventPoint;
+export declare function placedEventPoint(p: HoverPoint, model: HoverModel): PlacedEventPoint;
 export declare function eventPoint(p: HoverPoint): HoverEventPoint;
 export {};

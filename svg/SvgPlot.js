@@ -65,6 +65,7 @@ function pinRanges(layout, scene) {
     return {
         ...layout,
         xaxis: { ...layout.xaxis, range: layoutRange(scene.xaxis), autorange: false },
+        ...(scene.xaxis2 && { xaxis2: { ...layout.xaxis2, range: layoutRange(scene.xaxis2), autorange: false } }),
         yaxis: { ...layout.yaxis, range: layoutRange(scene.yaxis), autorange: false },
         ...(scene.yaxis2 && { yaxis2: { ...layout.yaxis2, range: layoutRange(scene.yaxis2), autorange: false } }),
     };
@@ -280,16 +281,13 @@ function MainTitle({ title }) {
     const { x, y, dy, anchor, font, lines } = title;
     return (_jsx("text", { className: "pltly-title", x: x, y: y, dy: `${dy}em`, textAnchor: anchor, fontSize: font.size, fill: font.color, fontFamily: font.family, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: lines, x: x, y: y }) }));
 }
-/** plotly's clip rects: a plot area (the one a y axis is drawn in), or the paper's width / height along one axis. */
+/** plotly's clip rects: a plot area (what an x and a y axis span), or the paper's width / height along one axis. */
 function clipRectOf(scene, c) {
     const { plot } = scene;
-    const panelOf = (y) => scene.subplots.find(s => s.yaxes.includes(y)) ?? plot;
-    if (c === 'x')
-        return { x: plot.x, y: 0, width: plot.width, height: scene.height };
-    if (c.startsWith('x'))
-        return panelOf(c.slice(1));
-    const { y, height } = panelOf(c);
-    return { x: 0, y, width: scene.width, height };
+    const [, xid, yid] = c.match(/^(x2?)?(y2?)?$/);
+    const { x, width } = scene.subplots.find(s => s.xaxis === xid) ?? (xid ? plot : { x: 0, width: scene.width });
+    const { y, height } = scene.subplots.find(s => s.yaxes.includes(yid)) ?? (yid ? plot : { y: 0, height: scene.height });
+    return { x, y, width, height };
 }
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
@@ -299,7 +297,7 @@ function clipRectOf(scene, c) {
  */
 export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone }) {
     const clipId = `pltly-clip-${useId().replace(/:/g, '')}`;
-    const axes = [scene.xaxis, scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])];
+    const axes = [scene.xaxis, ...(scene.xaxis2 ? [scene.xaxis2] : []), scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])];
     const axisOpacity = (axis) => axis.id === fadedAxis ? FADED_AXIS_OPACITY : undefined;
     const clipRect = (c) => clipRectOf(scene, c);
     const usedClips = new Set();
@@ -313,7 +311,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     const patterns = new Map(scene.bars.flatMap(b => b.rects).flatMap(r => r.pattern ? [[patternKey(r.pattern), r.pattern]] : []));
     const patternIds = new Map([...patterns.keys()].map((key, i) => [key, `${clipId}-pattern${i}`]));
     const barNode = (bar) => {
-        const clip = clipOf(`x${bar.yaxis}`);
+        const clip = clipOf(`${bar.xaxis}${bar.yaxis}`);
         // unclipped labels: clip the bars one by one instead of the trace
         const rectClip = bar.clipTexts ? undefined : clip;
         const texts = new Map(bar.texts.map(t => [t.i, t]));
@@ -329,18 +327,18 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     };
     const scatterNode = (sc) => {
         const { fills, line, markers, texts } = sc;
-        const clip = clipOf(`x${sc.yaxis}`);
+        const clip = clipOf(`${sc.xaxis}${sc.yaxis}`);
         // `cliponaxis: false`: only the fills and line are clipped
         const lineClip = sc.clip ? undefined : clip;
         // `scattergl` (as SVG): the trace's opacity on the line and on each marker, as plotly's WebGL draws them
         const glOpacity = sc.gl && sc.opacity !== 1 ? sc.opacity : undefined;
         return (_jsxs("g", { className: "pltly-scatter", "data-trace": sc.trace, opacity: sc.opacity === 1 || sc.gl ? undefined : sc.opacity, clipPath: sc.clip ? clip : undefined, children: [fills.map(f => _jsx("path", { className: "pltly-fill", "data-trace": f.trace, d: f.d, fill: f.color, stroke: "none", clipPath: lineClip }, `f${f.trace}`)), line && line.segments.map((seg, i) => (_jsx("polyline", { points: seg.map(([x, y]) => `${x},${y}`).join(' '), fill: "none", stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined, strokeLinejoin: "round", opacity: glOpacity, clipPath: lineClip }, i))), markers && markers.points.map(p => (_jsx(MarkerShape, { className: "pltly-marker", symbol: markers.symbol, x: p.x, y: p.y, r: p.r ?? markers.r, fill: markers.color, opacity: markers.opacity * (glOpacity ?? 1), stroke: markers.line.color, strokeWidth: markers.line.width }, p.i))), texts.map(t => _jsx(TextAt, { t: t, className: "pltly-scattertext" }, `t${t.i}`))] }, `s${sc.trace}`));
     };
-    const heatmapNode = (h) => _jsx(HeatmapNode, { mark: h, area: clipRect(`x${h.yaxis}`), clip: clipOf(`x${h.yaxis}`), standalone: standalone }, `h${h.trace}`);
+    const heatmapNode = (h) => _jsx(HeatmapNode, { mark: h, area: clipRect(`${h.xaxis}${h.yaxis}`), clip: clipOf(`${h.xaxis}${h.yaxis}`), standalone: standalone }, `h${h.trace}`);
     const marks = marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.kind === 'bar' ? barNode(m) : m.kind === 'heatmap' ? heatmapNode(m) : scatterNode(m));
     // (in a document of its own, as SVG)
     const glMarks = standalone && scene.scatters.some(s => s.gl) && _jsx("g", { className: "pltly-gl", children: scene.scatters.filter(s => s.gl).map(scatterNode) });
-    const glTraces = useMemo(() => scene.scatters.filter(s => s.gl).map(mark => ({ mark, clip: clipRectOf(scene, `x${mark.yaxis}`) })), [scene]);
+    const glTraces = useMemo(() => scene.scatters.filter(s => s.gl).map(mark => ({ mark, clip: clipRectOf(scene, `${mark.xaxis}${mark.yaxis}`) })), [scene]);
     const gridLayer = (axis, grid, className) => grid && (_jsx("g", { className: className, opacity: axisOpacity(axis), children: grid.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: grid.color, width: grid.width, dasharray: grid.dasharray }, i)) }, axis.id));
     const zeroLayer = (axis) => axis.zeroline && axis.zeroline.segments.map((s, i) => (_jsx(SegmentLine, { s: s, stroke: axis.zeroline.color, width: axis.zeroline.width }, `${axis.id}${i}`)));
     const { images } = scene;
