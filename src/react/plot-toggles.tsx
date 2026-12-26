@@ -1,0 +1,71 @@
+/** The plot kit's toggles, as options for a row of buttons with exactly one on, in the shape `tk-toggle`'s `Toggle`
+ *  takes (`{ value, label, icon?, tip?, disabled? }`): an app renders them with its own `Toggle`, so pltly needn't
+ *  depend on tk. Text and tips are hbt's. A toggle keeps its options: one that doesn't apply is disabled, with a tip
+ *  saying why, so the row keeps its width and the buttons don't move under the pointer (`specs/plot-kit.md`). */
+import type { ReactNode } from 'react'
+import type { IconColors } from '../core/series-icons'
+import type { LabelMode, LabelOff, LabelOption, LegendMode, PlotMode, ValueMode } from '../core/plot-modes'
+import { LabelIcon, SeriesIcon } from './SeriesIcon'
+
+export interface ToggleOption<V extends string> {
+  value: V
+  /** Its name: shown as text, or naming its icon for screen readers. */
+  label: string
+  icon?: ReactNode
+  tip?: string
+  disabled?: boolean
+}
+
+export const MODE_TEXT: Record<PlotMode, string> = { stack: 'Stacked', group: 'Grouped', lines: 'Lines' }
+export const MODE_TIPS: Record<PlotMode, string> = { stack: 'Stacked bars', group: 'Grouped bars', lines: 'Lines' }
+
+/** Stacked / grouped bars or lines: an icon each, for the modes a view allows. */
+export function modeToggleOptions(modes: readonly PlotMode[]): ToggleOption<PlotMode>[] {
+  return modes.map(m => ({ value: m, label: MODE_TEXT[m], icon: <SeriesIcon mode={m} show="all" />, tip: MODE_TIPS[m] }))
+}
+
+/** Counts or percents; `pctOf` names what percents are of, for the tip ("each year's total"). */
+export function valueToggleOptions({ pctOf, pctLabel = '%' }: { pctOf: string, pctLabel?: string }): ToggleOption<ValueMode>[] {
+  return [
+    { value: 'n', label: '#', tip: 'Counts' },
+    { value: 'pct', label: pctLabel, tip: `Percent of ${pctOf}` },
+  ]
+}
+
+export const LABEL_TEXT: Record<LabelMode, string> = { off: 'No labels', in: 'Inside', out: 'Above' }
+export const LABEL_TIPS: Record<LabelMode, string> = {
+  off: 'No value labels',
+  in: 'Values inside bars (where they fit)',
+  out: 'Values above bars (stacked: each total)',
+}
+/** Why a label option is off. */
+export const LABEL_OFF: Record<LabelOff, string> = {
+  lines: 'lines have no value labels',
+  total: 'every stack is 100%',
+  narrow: 'the bars are too narrow here',
+}
+
+/** Value labels: none, inside, above, from `seriesTraces(…).labelOptions` (or `labelOptions`): all three, those the
+ *  plot can't draw disabled, their tips saying why. */
+export function labelToggleOptions(options: readonly LabelOption[]): ToggleOption<LabelMode>[] {
+  return options.map(({ mode, off }) => ({
+    value: mode,
+    label: LABEL_TEXT[mode],
+    icon: <LabelIcon mode={mode} />,
+    tip: off ? `${LABEL_TIPS[mode]}: ${LABEL_OFF[off]}` : LABEL_TIPS[mode],
+    ...off && { disabled: true },
+  }))
+}
+
+export const LEGEND_TEXT: Record<LegendMode, string> = { solo: 'Solo', highlight: 'Highlight' }
+export const LEGEND_TIPS: Record<LegendMode, string> = {
+  solo: 'Solo: clicking a legend item hides the others',
+  highlight: 'Highlight: clicking a legend item fades the others',
+}
+
+/** What a legend click does, SOLO or HIGHLIGHT, each icon drawn in the plot's mode. */
+export function legendModeToggleOptions(plotMode: PlotMode, colors?: IconColors): ToggleOption<LegendMode>[] {
+  return (['solo', 'highlight'] as const).map(m => ({
+    value: m, label: LEGEND_TEXT[m], icon: <SeriesIcon mode={plotMode} show={m} colors={colors} />, tip: LEGEND_TIPS[m],
+  }))
+}

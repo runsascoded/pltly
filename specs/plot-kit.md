@@ -1,6 +1,6 @@
 # Plot kit: fitted ticks, plot modes, # / %, value labels, legend placement and click mode
 
-**Status (2026-12-19): shipped, except the toggles.** `ModeToggle`, `ValueToggle`, `LabelToggle` and `LegendModeToggle` wait for the shared `Seg`, which tk has now built as `tk-toggle` ([`controls.md`](done/controls.md), superseded), so they're unblocked. Everything they need besides the buttons is here: the options per mode, URL codecs, icons. See [As built](#as-built) for what differs from the apps' copies.
+**Status (2026-12-26): shipped, the toggles as options.** tk built the shared `Seg` as `tk-toggle` ([`controls.md`](done/controls.md), superseded), so instead of `ModeToggle` etc., pltly gives each toggle's options in the shape `tk-toggle`'s `Toggle` takes: `modeToggleOptions`, `valueToggleOptions`, `labelToggleOptions` and `legendModeToggleOptions` ([`plot-toggles.tsx`], in `pltly/react` and `pltly/react/svg`), and an app draws them with its own `Toggle`, so pltly needn't depend on tk. See [As built](#as-built) for what differs from the apps' copies.
 
 ## Problem
 
@@ -36,6 +36,8 @@ Not yet shared: path's series order (`?ho` permutation params), legend drag-reor
 
 Same APIs as hbt's copies, so switching is mostly import changes. What differs:
 
+- **Toggles are options, not components.** hbt's `ModeToggle`, `ValueToggle`, `LabelToggle` and `LegendModeToggle` become `modeToggleOptions(modes)`, `valueToggleOptions({ pctOf })`, `labelToggleOptions(labelOptions)` and `legendModeToggleOptions(plotMode, colors)`: the same text, icons and tips (hbt's `tooltip` is `tip`), drawn with `<Toggle options={…} />`. `ModeToggle`'s "nothing for one mode" stays the app's call, as does `LegendModeToggle`'s one-button `'switch'` variant.
+
 - **`legendBelow` reserves 13px more** (12px for two rows). Plotly's legend needs 10px around its rows, and automargin keeps up to 12px below it, so hbt's margin was always about 10px short, and plotly took the difference out of the plot area: 270px instead of 280. Now the plot area is exactly `plotHeight`, whatever the legend's row count.
 - **`<Plot>` follows its container's size.** Found with `legendBelow`, whose rows change the figure's height: plotly measures its container on the first draw and on window resizes only, so a new `style.height`, or a container that narrowed by itself, left the figure at its old size. [`usePlotlyAutosize.ts`] makes the next `Plotly.react` measure again, and redraws when the container changes without a render. The SVG backend already did.
 - **`usePlotAreaWidth` works on both backends**, and takes an optional `initial` width (path's and hbt's copies differed only in that guess).
@@ -52,6 +54,7 @@ Demo: `demo/plot-kit.html`, both backends side by side, with width, mode, value,
 [`usePlotlyAutosize.ts`]: ../src/react/usePlotlyAutosize.ts
 [`plot-kit.spec.ts`]: ../e2e/plot-kit.spec.ts
 [`legend.ts`]: ../src/svg/legend.ts
+[`plot-toggles.tsx`]: ../src/react/plot-toggles.tsx
 
 ## Beyond plots: sections and share cards
 

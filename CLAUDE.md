@@ -51,6 +51,7 @@ src/
 │   ├── usePlotAreaWidth.ts  # Width between the axes, either backend
 │   ├── useFittedTicks.ts    # <Plot>'s default year / date x ticks (`fitTicks` prop), both backends; re-fit on zoom / pan
 │   ├── SeriesIcon.tsx       # SeriesIcon, LabelIcon
+│   ├── plot-toggles.tsx     # The plot kit's toggles as options for `tk-toggle`'s `Toggle`: modeToggleOptions, valueToggleOptions, labelToggleOptions, legendModeToggleOptions
 │   ├── useUnifiedHoverY.ts  # Plotly side of `unifiedHoverY` (fixed unified hover box)
 │   ├── useRepelLabels.ts
 │   ├── useNotes.ts          # Which plot notes are open: hovered (marker, covered point, row) or pinned; handlers for either backend's <Plot>

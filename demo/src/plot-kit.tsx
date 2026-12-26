@@ -2,7 +2,7 @@
 // `usePlotAreaWidth`, and the URL codecs and icons behind its controls. URL params: `x` (`years` |
 // `hours`), `m` / `v` / `t` / `lg` (the kit's codecs), `w` (panel px), `backend` (only that one), `late` (ms
 // to show "Loading…" before mounting the plot, as apps that load data first do).
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Layout } from 'plotly.js'
 import {
@@ -10,7 +10,10 @@ import {
   type LabelMode, type LabelOff, type LabelOption, type LegendMode, type PlotMode, type UrlCodec, type ValueMode,
 } from 'pltly/core'
 import { HOUR_LABELS, hourTicks, legendBelow, seriesTraces, yearTicks, type PlotSeries } from 'pltly/plotly'
-import { LabelIcon, Plot, PlotlyProvider, SeriesIcon, usePlotAreaWidth } from 'pltly/react'
+import {
+  labelToggleOptions, legendModeToggleOptions, modeToggleOptions, Plot, PlotlyProvider, usePlotAreaWidth, valueToggleOptions,
+  type ToggleOption,
+} from 'pltly/react'
 
 import { BACKENDS, type Backend } from './backends'
 type XKind = 'years' | 'hours'
@@ -107,10 +110,15 @@ function useUrlState<T>(key: string, { encode, decode }: UrlCodec<T>): [T, (v: T
   }]
 }
 
-function Seg<T extends string>({ name, options, value, onChange, disabled = [] }: { name: string, options: [T, ReactNode][], value: T, onChange: (v: T) => void, disabled?: T[] }) {
+/** The kit's toggle options (`modeToggleOptions` etc.), as buttons: what an app's `tk-toggle` would draw. */
+function Seg<T extends string>({ name, options, value, onChange }: { name: string, options: ToggleOption<T>[], value: T, onChange: (v: T) => void }) {
   return (
     <span className="seg" role="group" aria-label={name}>
-      {options.map(([v, label]) => <button key={v} type="button" aria-label={v} aria-pressed={v === value} disabled={disabled.includes(v)} onClick={() => onChange(v)}>{label}</button>)}
+      {options.map(o => (
+        <button key={o.value} type="button" aria-label={o.value} title={o.tip} aria-pressed={o.value === value} disabled={o.disabled} onClick={() => onChange(o.value)}>
+          {o.icon ?? o.label}
+        </button>
+      ))}
     </span>
   )
 }
@@ -136,17 +144,11 @@ function App() {
         overlap, value labels turn, then go only where they stand clear, and the legend stays the same distance below the axis.
       </p>
       <div className="controls">
-        <Seg name="x axis" options={[['years', 'Years'], ['hours', 'Hours']]} value={x} onChange={setX} />
-        <Seg name="mode" options={MODES.map(m => [m, <SeriesIcon mode={m} />])} value={mode} onChange={setMode} />
-        <Seg name="values" options={[['n', '#'], ['pct', '%']]} value={value} onChange={setValue} />
-        <Seg
-          name="labels"
-          options={fit.labelOptions.map(({ mode: l }) => [l, <LabelIcon mode={l} />])}
-          value={fit.labels}
-          onChange={setLabels}
-          disabled={fit.labelOptions.flatMap(({ mode: l, off }) => off ? [l] : [])}
-        />
-        <Seg name="legend click" options={(['solo', 'highlight'] as const).map(l => [l, <SeriesIcon mode={mode} show={l} />])} value={legend} onChange={setLegend} />
+        <Seg name="x axis" options={[{ value: 'years', label: 'Years' }, { value: 'hours', label: 'Hours' }]} value={x} onChange={setX} />
+        <Seg name="mode" options={modeToggleOptions(MODES)} value={mode} onChange={setMode} />
+        <Seg name="values" options={valueToggleOptions({ pctOf: `each ${x === 'years' ? 'year' : 'hour'}'s total` })} value={value} onChange={setValue} />
+        <Seg name="labels" options={labelToggleOptions(fit.labelOptions)} value={fit.labels} onChange={setLabels} />
+        <Seg name="legend click" options={legendModeToggleOptions(mode)} value={legend} onChange={setLegend} />
         <label>Width <input type="range" min={260} max={900} step={10} value={width} onChange={e => setWidth(Number(e.target.value))} /> {width}px</label>
       </div>
       <p className="labels-off" aria-label="labels off">{labelsOff.join('; ')}</p>
