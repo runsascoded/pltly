@@ -1,6 +1,9 @@
-import { describe, it, expect } from 'vitest'
-import { checkSvgProps } from './SvgBackend'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { checkSvgProps, SvgBackend, type SvgBackendProps } from './SvgBackend'
 import type { PlotProps } from './Plot'
+import { pan } from '../svg/modules'
 
 const msg = (props: Partial<PlotProps>, provider = {}) => {
   try { checkSvgProps({ data: [], ...props } as PlotProps, provider) } catch (e) { return `${(e as Error).name}: ${(e as Error).message}` }
@@ -40,5 +43,36 @@ describe('checkSvgProps', () => {
       msg({ config: { scrollZoom: true } }),
       ...['scroll', 'drag', 'scrub'].map(touch => msg({ config: { touch } as object })),
     ]).toEqual(['ok', 'ok', 'ok', 'ok'])
+  })
+})
+
+describe('<SvgBackend> on a touch device (no `(hover: hover)`, as in Node)', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+  const data: SvgBackendProps['data'] = [{ type: 'scatter', mode: 'lines', x: [0, 1], y: [0, 1] }]
+  const NEEDS = "(needs `pan` from 'pltly/svg/modules', in `modules`)"
+  /** What drawing throws, as `<name>: <message>` (`onError: false`: no error boundary). */
+  const drawn = (props: Partial<SvgBackendProps>) => {
+    try {
+      renderToStaticMarkup(createElement(SvgBackend, { data, onError: false, ...props }))
+      return 'drawn'
+    } catch (e) { return `${(e as Error).name}: ${(e as Error).message}` }
+  }
+
+  it('a plot that asks for gestures without `pan` says it needs it, as on a desktop (the mobile layout, which turns dragging off, steps aside)', () => {
+    // (React's `useLayoutEffect`-on-the-server warnings)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect([
+      drawn({ layout: { dragmode: 'pan' } }),
+      drawn({ config: { scrollZoom: true } }),
+      drawn({ layout: { dragmode: 'pan' }, modules: [pan] }),
+      drawn({ layout: { dragmode: 'pan' }, disableMobileFix: true, modules: [pan] }),
+      drawn({}),
+    ]).toEqual([
+      `UnsupportedFeatureError: layout.dragmode ${NEEDS}`,
+      `UnsupportedFeatureError: scrollZoom ${NEEDS}`,
+      'drawn',
+      'drawn',
+      'drawn',
+    ])
   })
 })

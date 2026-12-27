@@ -24,6 +24,8 @@ import { themedLayout } from '../plotly/theme'
 import { autoMobileLayout } from '../mobile/touch'
 import type { DoubleClick, TouchMode } from '../svg/pan'
 import { SvgPlot, type SvgPlotProps } from '../svg/SvgPlot'
+import { moduleOf } from '../svg/scene'
+import { gestureAsks } from '../svg/movable'
 import { ErrorFrame, PlotErrorBoundary } from '../svg/PlotErrorBoundary'
 import { errorReporter } from '../core/errors'
 import { withXRange, xRangeKey } from '../core/x-range'
@@ -101,8 +103,9 @@ export interface SvgBackendProps extends PlotBaseProps {
   /** What the figure needs beyond scatter and bar traces: `histogram`, `heatmap`, `scattergl`, `scaleanchor`, `images`,
    *  and `pan` for gestures that move the plot (drag, wheel, pinch), from `pltly/svg/modules`, so apps that don't use
    *  them don't bundle them. A figure that needs one it wasn't given throws `UnsupportedFeatureError` naming it
-   *  (plotly's default `dragmode` asks for nothing: without `pan`, a drag just doesn't zoom). Keep the array stable
-   *  (module-level or memoized). */
+   *  (plotly's default `dragmode` asks for nothing: without `pan`, a drag just doesn't zoom), on every device (the
+   *  mobile layout doesn't hide a request for gestures without `pan`). Keep the array stable (module-level or
+   *  memoized). */
   modules?: SvgPlotProps['modules']
 }
 
@@ -167,8 +170,11 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
   const { theme } = useTheme()
   const isTouch = !useMatchMedia('(hover: hover)')
   const touch: TouchMode = props.config?.touch ?? (props.config?.touchDrag ? 'drag' : 'scroll')
-  // (touch gestures opted into: the mobile layout, which turns dragging off on touch devices, steps aside)
-  const mobileFix = !disableMobileFix && touch === 'scroll'
+  // (touch gestures opted into: the mobile layout, which turns dragging off on touch devices, steps aside; as it does
+  // for a plot that asks for gestures without the `pan` module, which can't move it anyway, so `<SvgPlot>` says it
+  // needs `pan` on every device)
+  const lacksPan = !moduleOf(props.modules, 'pan') && gestureAsks(userLayout ?? {}, props.config?.scrollZoom, touch).length > 0
+  const mobileFix = !disableMobileFix && touch === 'scroll' && !lacksPan
   // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
   const hasCustomHover = !!customHover
   const ref = useRef<HTMLDivElement>(null)
