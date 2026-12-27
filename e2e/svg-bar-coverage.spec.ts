@@ -12,7 +12,7 @@ async function labels(page: Page, id: string): Promise<Label[]> {
   await page.goto(`/svg-interact.html?fixture=${id}&backend=svg`)
   const plot = page.locator(`[data-plot="${id}"][data-backend="svg"]`)
   await plot.locator('.pltly-bartext').first().waitFor()
-  return plot.locator('.pltly-bars').evaluateAll(groups => groups.flatMap(g => [...g.querySelectorAll('.pltly-bartext')].map(el => {
+  return plot.locator('.pltly-bartexts').evaluateAll(groups => groups.flatMap(g => [...g.querySelectorAll('.pltly-bartext')].map(el => {
     const r = el.getBoundingClientRect()
     const scale = Number(/scale\(([\d.]+)\)/.exec(el.getAttribute('transform') ?? '')?.[1] ?? 1)
     return {
@@ -44,4 +44,18 @@ test('all: no two labels overlap; the earlier years\' shrink, then give way; the
   expect([latest.length, ...new Set(latest.map(l => l.size))]).toEqual([12, 9])
   const sizes = shown.map(l => l.size)
   expect([Math.min(...sizes) >= 7, sizes.some(s => s < 9), shown.length < 26 * 12]).toEqual([true, true, true])
+})
+
+test("labels draw over the months' mean lines (`bartextlayer: 'above'`)", async ({ page }) => {
+  for (const id of ['by-month-highs', 'by-month-all']) {
+    await page.goto(`/svg-interact.html?fixture=${id}&backend=svg`)
+    const plot = page.locator(`[data-plot="${id}"][data-backend="svg"]`)
+    await plot.locator('.pltly-bartext').first().waitFor()
+    // per label: painted after the shapes above (`Node.DOCUMENT_POSITION_FOLLOWING`), and how many lines those are
+    const after = await plot.evaluate(p => {
+      const shapes = p.querySelector('.pltly-shapes-above')!
+      return [shapes.querySelectorAll('line, path').length, [...new Set([...p.querySelectorAll('.pltly-bartext')].map(l => Boolean(shapes.compareDocumentPosition(l) & 4)))]]
+    })
+    expect(after).toEqual([24, [true]])
+  }
 })

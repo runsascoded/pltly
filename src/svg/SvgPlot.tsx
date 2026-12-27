@@ -619,17 +619,19 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
   const patternKey = (p: PatternScene) => JSON.stringify(p)
   const patterns = new Map(scene.bars.flatMap(b => b.rects).flatMap(r => r.pattern ? [[patternKey(r.pattern), r.pattern]] : []))
   const patternIds = new Map([...patterns.keys()].map((key, i) => [key, `${clipId}-pattern${i}`]))
+  const barTextAbove = scene.barTextAbove === true
   const barNode = (bar: BarMark) => {
     const clip = clipOf(`${bar.xaxis}${bar.yaxis}`)
     // unclipped labels: clip the bars one by one instead of the trace
     const rectClip = bar.clipTexts ? undefined : clip
-    const texts = new Map(bar.texts.map(t => [t.i, t]))
+    // (`bartextlayer: 'above'`: the labels draw later, in `barTexts`)
+    const texts = new Map(barTextAbove ? [] : bar.texts.map(t => [t.i, t]))
     const drawn = new Set(bar.rects.map(r => r.i))
     const children = bar.rects.map(r => ({ i: r.i, nodes: [
       <rect key={r.i} x={r.x} y={r.y} width={r.width} height={r.height} fill={r.pattern ? `url(#${patternIds.get(patternKey(r.pattern))})` : r.fill} opacity={r.opacity === 1 ? undefined : r.opacity} clipPath={rectClip} />,
       texts.has(r.i) && <BarLabel key={`t${r.i}`} t={texts.get(r.i)!} />,
     ] }))
-    for (const t of bar.texts) if (!drawn.has(t.i)) children.push({ i: t.i, nodes: [<BarLabel key={`t${t.i}`} t={t} />] })
+    for (const t of texts.values()) if (!drawn.has(t.i)) children.push({ i: t.i, nodes: [<BarLabel key={`t${t.i}`} t={t} />] })
     return (
       <g key={`b${bar.trace}`} className="pltly-bars" data-trace={bar.trace} opacity={bar.opacity === 1 ? undefined : bar.opacity} stroke={bar.line.width ? bar.line.color : undefined} strokeWidth={bar.line.width || undefined} clipPath={bar.clipTexts ? clip : undefined}>
         {children.sort((a, b) => a.i - b.i).flatMap(c => c.nodes)}
@@ -679,6 +681,16 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
   }
   const heatmapNode = (h: HeatmapMark) => <HeatmapNode key={`h${h.trace}`} mark={h} area={clipRect(`${h.xaxis}${h.yaxis}`)} clip={clipOf(`${h.xaxis}${h.yaxis}`)} standalone={standalone} />
   const marks = marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.kind === 'bar' ? barNode(m) : m.kind === 'heatmap' ? heatmapNode(m) : scatterNode(m))
+  // `bartextlayer: 'above'`: each bar trace's labels, faded and clipped as its bars
+  const barTexts = barTextAbove && (
+    <g className="pltly-bartexts-above">
+      {scene.bars.filter(b => b.texts.length).map(bar => (
+        <g key={bar.trace} className="pltly-bartexts" data-trace={bar.trace} opacity={bar.opacity === 1 ? undefined : bar.opacity} clipPath={bar.clipTexts ? clipOf(`${bar.xaxis}${bar.yaxis}`) : undefined}>
+          {bar.texts.map(t => <BarLabel key={t.i} t={t} />)}
+        </g>
+      ))}
+    </g>
+  )
   // (in a document of its own, as SVG)
   const glMarks = standalone && scene.scatters.some(s => s.gl) && <g className="pltly-gl">{scene.scatters.filter(s => s.gl).map(scatterNode)}</g>
   // (a scene has `gl` traces only when `modules` has `scattergl`, whose canvas `<SvgPlot>` passes)
@@ -763,6 +775,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       {axes.map(axis => <AxisLayer key={axis.id} axis={axis} opacity={axisOpacity(axis)} />)}
       {layers.imagesAbove}
       {layers.shapesAbove}
+      {barTexts}
       {standalone ? glMarks : glTraces.length > 0 && GlCanvas && <GlCanvas traces={glTraces} width={scene.width} height={scene.height} />}
       {scene.title && <MainTitle title={scene.title} />}
       {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}

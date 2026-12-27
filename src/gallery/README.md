@@ -104,7 +104,7 @@ pltly: crashes' Fatalities by Month, 8 years. Over each month's highest bar (tie
 
 ### `barLabels(…, 'all')`: every bar's count, where it fits
 
-pltly: every bar's count, turned. Where two overlap, the earlier year's gives way (`bartextpriority`), so the latest years keep theirs.
+pltly: every bar's count, turned. Where two overlap, the earlier year's gives way (`bartextpriority`), so the latest years keep theirs. Each month's mean line passes under the labels (`bartextlayer: 'above'`), which plotly would draw it over.
 
 ![`barLabels(…, 'all')`: every bar's count, where it fits][bars-coverage-all]
 

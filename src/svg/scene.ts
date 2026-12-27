@@ -287,6 +287,9 @@ export interface Scene {
   /** Painted in `marksInOrder`. */
   heatmaps: HeatmapMark[]
   bars: BarMark[]
+  /** `layout.bartextlayer: 'above'` (pltly): bar labels draw over `layer: 'above'` shapes and images, not each with
+   *  its bar. */
+  barTextAbove?: true
   scatters: ScatterMark[]
   /** Heatmaps' colorbars (`showscale`), over the legend. */
   colorbars: ColorbarScene[]
@@ -1205,6 +1208,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     yaxis2: used.has('y2') ? results.y2.scene : null,
     heatmaps: heatmapMarks,
     bars: shownBars,
+    ...layout.bartextlayer === 'above' && { barTextAbove: true as const },
     scatters: scatterMarks,
     colorbars: passes.colorbars,
     shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),

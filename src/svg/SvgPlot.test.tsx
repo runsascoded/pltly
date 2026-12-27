@@ -135,3 +135,27 @@ describe('a pinned legend item looks pinned (`legendPinStyle`)', () => {
     expect({ pinned: idle.pinned, boxes: idle.boxes }).toEqual({ pinned: [], boxes: [] })
   })
 })
+
+describe('`bartextlayer`: bar labels with their bars, or over `layer: \'above\'` shapes', () => {
+  const data = [0, 1].map(k => ({ type: 'bar' as const, name: `t${k}`, x: ['a', 'b'], y: [2 + k, 3 + k], text: ['x', 'y'], textposition: 'outside' as const, ...k && { opacity: 0.5 } }))
+  const shapes = [{ type: 'line' as const, xref: 'paper' as const, x0: 0, x1: 1, y0: 2.5, y1: 2.5, line: { color: '#fff', width: 2 } }]
+  /** The layers in paint order: bar groups (trace, opacity), labels, the shapes above, label groups. */
+  const order = (layout: SvgPlotProps['layout']) => {
+    const html = renderToStaticMarkup(<SvgPlot data={data} width={400} height={300} measureText={measureText} layout={{ showlegend: false, shapes, ...layout }} />)
+    return Array.from(html.matchAll(/<(g|text)\b([^>]*)>/g), ([, , attrs]) => {
+      const a = Object.fromEntries(Array.from(attrs.matchAll(/([\w:-]+)="([^"]*)"/g), m => [m[1], m[2]]))
+      const cls = a.class?.split(' ')[0]
+      return cls === 'pltly-bars' || cls === 'pltly-bartexts' ? `${cls.slice(6)} ${a['data-trace']}${a.opacity ? ` @${a.opacity}` : ''}`
+        : cls === 'pltly-bartext' ? 'label'
+          : cls === 'pltly-shapes-above' ? 'shapes-above'
+            : null
+    }).filter(Boolean)
+  }
+  it("`'traces'` (plotly's): each label after its bar, so the shapes above cover them", () => {
+    expect(order({})).toEqual(['bars 0', 'label', 'label', 'bars 1 @0.5', 'label', 'label', 'shapes-above'])
+    expect(order({ bartextlayer: 'traces' })).toEqual(order({}))
+  })
+  it("`'above'`: the labels over the shapes, each trace's faded as its bars", () => {
+    expect(order({ bartextlayer: 'above' })).toEqual(['bars 0', 'bars 1 @0.5', 'shapes-above', 'bartexts 0', 'label', 'label', 'bartexts 1 @0.5', 'label', 'label'])
+  })
+})

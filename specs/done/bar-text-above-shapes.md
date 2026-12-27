@@ -21,3 +21,14 @@ Plotly.js does the same thing (its bar text belongs to the trace, under `above` 
 
 - The by-month fixture (`svg-interact.html?fixture=by-month-all`, plus a mean line per x) shows every kept label whole where it crosses a line.
 - nj-crashes opts in on Fatalities by Month's mean lines.
+
+## Done (2026-12-27): option 1, as a layout flag
+
+**`layout.bartextlayer: 'above'`** (SVG backend; default `'traces'`, plotly's). Bar labels draw in their own layer (`g.pltly-bartexts-above`, a `g.pltly-bartexts[data-trace]` per trace) after `layer: 'above'` shapes and images, and under the legend, colorbars and annotations. Each trace's labels keep its bars' opacity (fades, `opacity`) and clip (`cliponaxis`). A side effect, wanted for grouped bars: later bars no longer cover earlier bars' labels, which are often wider than their bars.
+
+- Not shape `layer: 'between'`: plotly (≥ 2.31) already gives that value its own meaning (between the gridlines and the traces), so a pltly meaning would be confusing.
+- **`barLabels` sets it** (all three coverages), so an app on `barLabels` gets it without opting in. An app with its own labels sets `bartextlayer: 'above'` itself.
+- Option 2 (lines as obstacles in the give-way pass) isn't done.
+
+Tests: `SvgPlot.test.tsx` (paint order, both values, with the faded trace's opacity on its labels), with a negative control; `bar-labels.test.ts`; e2e `svg-bar-coverage.spec.ts` (in `by-month-highs` / `by-month-all`, now with crashes' mean lines, every label paints after the shapes above). The gallery's `bars-coverage-*` charts have the mean lines too.
+

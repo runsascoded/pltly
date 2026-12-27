@@ -17,7 +17,7 @@ describe('barLabels', () => {
         { ...across, text: ['', '', "4<br>'22", ''] },
         { ...across, text: ["82<br>'23", "1.5k<br>'23", '', ''] },
       ],
-      layout: {},
+      layout: { bartextlayer: 'above' },
       room: 32,
     })
   })
@@ -27,7 +27,7 @@ describe('barLabels', () => {
         { ...across, textfont: { size: 10 }, text: ['', '', '', ''] },
         { ...across, textfont: { size: 10 }, text: ["82.0 ('22)", "5.0 ('22)", "4.0 ('22)", ''] },
       ],
-      layout: {},
+      layout: { bartextlayer: 'above' },
       room: 16,
     })
   })
@@ -38,13 +38,13 @@ describe('barLabels', () => {
         { ...turned, text: ['82', '5', '4', ''] },
         { ...turned, text: ['82', '1.5k', '', ''] },
       ],
-      layout: { annotationoverlap: 'hide', bartextpriority: 0 },
+      layout: { bartextlayer: 'above', annotationoverlap: 'hide', bartextpriority: 0 },
       // "1.5k" at 9px: (7 + 4 + 7 + 6.5) · 9/11, and 3px of pad
       room: 24,
     })
-    expect(barLabels(years, 'all', { minSize: 7 }).layout).toEqual({ annotationoverlap: 'hide', bartextpriority: 0, bartextminsize: 7 })
+    expect(barLabels(years, 'all', { minSize: 7 }).layout).toEqual({ bartextlayer: 'above', annotationoverlap: 'hide', bartextpriority: 0, bartextminsize: 7 })
   })
   it('none: no text, placed as highs\' (for any an app adds); no room', () => {
-    expect(barLabels(years, 'none')).toEqual({ traces: [across, across, across], layout: {}, room: 0 })
+    expect(barLabels(years, 'none')).toEqual({ traces: [across, across, across], layout: { bartextlayer: 'above' }, room: 0 })
   })
 })

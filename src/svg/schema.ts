@@ -798,6 +798,11 @@ export interface Layout {
   /** pltly's: with `bartextpriority`, a label that overlaps one kept shrinks first, down to this font size (px), and
    *  gives way only if it still overlaps. Unset: labels keep their size. */
   bartextminsize?: number
+  /** pltly's: where bar labels draw. `'traces'` (plotly's): each right after its bar, so later bars, and `layer:
+   *  'above'` shapes and images, can cover it. `'above'`: all of them over those shapes and images (each trace's
+   *  faded and clipped as its bars are), under the legend, colorbars and annotations; e.g. value labels over a mean
+   *  line, which `layer: 'below'` would hide under the bars. Default `'traces'`. */
+  bartextlayer?: 'traces' | 'above'
   /** What dragging the plot area does to the axes without `fixedrange` (`<SvgPlot>`'s `onRelayout` gets the new
    *  ranges): `'zoom'` (plotly's default) zooms to a box, `'pan'` pans; `'select'`, `'lasso'` and `false` do nothing.
    *  Touch drags scroll the page unless `touchDrag`. */
@@ -1314,6 +1319,7 @@ export const LAYOUT_SPEC: SpecNode = {
   annotationoverlap: ['show', 'hide'],
   bartextpriority: isNumber,
   bartextminsize: isNonNegNumber,
+  bartextlayer: ['traces', 'above'],
   dragmode: ['pan', 'zoom', 'select', 'lasso', false],
   clickmode: ['event', 'none'],
   uirevision: IGNORED,

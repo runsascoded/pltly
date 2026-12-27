@@ -44,10 +44,11 @@ export interface BarLabelProps {
 export interface BarLabels {
   /** By series: spread into each one's bar trace. */
   traces: BarLabelProps[]
-  /** Spread into the layout: for `all`, labels that overlap give way, the later series' staying (the SVG backend's
-   *  `annotationoverlap: 'hide'` and `bartextpriority`, which plotly ignores, drawing them all). Annotations the plot
-   *  has give way to each other too, by `priority`. */
-  layout: { annotationoverlap?: 'hide', bartextpriority?: number, bartextminsize?: number }
+  /** Spread into the layout, for the SVG backend (plotly ignores these keys): labels draw over `layer: 'above'`
+   *  shapes, e.g. a mean line, and over neighboring bars (`bartextlayer: 'above'`). For `all`, labels that overlap
+   *  give way, the later series' staying (`annotationoverlap: 'hide'`, `bartextpriority`; plotly draws them all), and
+   *  the plot's annotations give way to each other too, by `priority`. */
+  layout: { bartextlayer: 'above', annotationoverlap?: 'hide', bartextpriority?: number, bartextminsize?: number }
   /** Px the labels stand over the highest bar: add it to `margin.t`, for them to draw in. */
   room: number
 }
@@ -65,7 +66,8 @@ export function barLabels(series: readonly BarLabelSeries[], coverage: LabelCove
   format = fmtNum, highText = (text, name) => `${text}<br>${name}`, highSize = LABEL_FONT, allSize = 9, minSize,
 }: BarLabelsOpts = {}): BarLabels {
   const place = (textangle: 0 | -90, size: number) => ({ textposition: 'outside', textangle, constraintext: 'none', cliponaxis: false, textfont: { size } } as const)
-  if (coverage === 'none') return { traces: series.map(() => place(0, highSize)), layout: {}, room: 0 }
+  const layer = { bartextlayer: 'above' } as const
+  if (coverage === 'none') return { traces: series.map(() => place(0, highSize)), layout: layer, room: 0 }
   if (coverage === 'highs') {
     const n = max(0, ...series.map(s => s.values.length))
     // each x's highest series (ties: the later); `-1` where none is above 0
@@ -77,7 +79,7 @@ export function barLabels(series: readonly BarLabelSeries[], coverage: LabelCove
     const lines = max(0, ...texts.flat().filter(Boolean).map(t => t.split(/<br\s*\/?>/i).length))
     return {
       traces: texts.map(text => ({ ...place(0, highSize), text })),
-      layout: {},
+      layout: layer,
       room: lines ? ceil(lines * LINE_SPACING * highSize + TEXTPAD) : 0,
     }
   }
@@ -85,7 +87,7 @@ export function barLabels(series: readonly BarLabelSeries[], coverage: LabelCove
   const widest = max(0, ...texts.flat().map(labelPx))
   return {
     traces: texts.map(text => ({ ...place(-90, allSize), text })),
-    layout: { annotationoverlap: 'hide', bartextpriority: 0, ...minSize !== undefined && { bartextminsize: minSize } },
+    layout: { ...layer, annotationoverlap: 'hide', bartextpriority: 0, ...minSize !== undefined && { bartextminsize: minSize } },
     room: widest ? ceil(widest * allSize / LABEL_FONT + TEXTPAD) : 0,
   }
 }
