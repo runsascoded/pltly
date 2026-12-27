@@ -88,3 +88,29 @@ describe('gestures (the `pan` module)', () => {
     } finally { warn.mockRestore() }
   })
 })
+
+describe('legend items stay put when one is bold (pinned)', () => {
+  const names = ['Ford', 'Honda', 'Chevrolet', 'Other makes']
+  const data = names.map((name, i) => ({ type: 'bar' as const, name, x: ['a', 'b'], y: [i + 1, i + 2] }))
+  /** Each item's hit box and text position, and the weights drawn. */
+  const legend = (legendLayout: object, soloTrace: string | null) => {
+    const html = renderToStaticMarkup(<SvgPlot data={data} width={500} height={300} measureText={measureText} soloTrace={soloTrace} layout={{ barmode: 'stack', legend: { traceorder: 'normal', ...legendLayout } }} />)
+    const legendHtml = html.slice(html.indexOf('pltly-legend'))
+    return {
+      boxes: elements(legendHtml, 'rect').filter(r => r.class === 'pltly-legend-hit').map(({ x, y, width, height }) => [x, y, width, height].map(Number)),
+      texts: elements(legendHtml, 'text').filter(t => t['text-anchor'] === 'start').map(t => [Number(t.x), Number(t.y)]),
+      weights: elements(legendHtml, 'text').filter(t => t['text-anchor'] === 'start').map(t => t['font-weight'] ?? null),
+    }
+  }
+  it.each([
+    ['horizontal, centered', { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.15 }],
+    ['horizontal, left', { orientation: 'h', x: 0, y: -0.15 }],
+    ['vertical', {}],
+  ])('%s', (_, legendLayout) => {
+    const idle = legend(legendLayout, null)
+    const pinned = legend(legendLayout, 'Honda')
+    expect(idle.boxes.length).toBe(4)
+    expect(pinned.weights).toEqual([null, '600', null, null])
+    expect({ boxes: pinned.boxes, texts: pinned.texts }).toEqual({ boxes: idle.boxes, texts: idle.texts })
+  })
+})

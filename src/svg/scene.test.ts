@@ -326,6 +326,15 @@ describe('layoutScene: category axes, tick angles, automargin, title', () => {
     expect(auto.plot.height).toBeLessThan(230)
   })
 
+  it('automargin grows a margin past `layout.margin`, never below it: a wide enough margin keeps the plot area still as the labels change', () => {
+    const bars = (ys: number[]): Trace[] => [{ type: 'bar', x: ['a', 'b'], y: ys }]
+    // (`1,500`-style labels, then `200`-style ones: a hovered trace soloed by `visible`)
+    const xs = (l: number) => [[1500, 1200], [200, 150]].map(ys => scene(bars(ys), { margin: { l, r: 20, t: 20, b: 40 }, yaxis: { automargin: true } }).plot.x)
+    const [narrow, wide] = [xs(10), xs(60)]
+    expect(narrow[0]).toBeGreaterThan(narrow[1])
+    expect(wide).toEqual([60, 60])
+  })
+
   it('`layout.title`: centered in the top margin (y auto), 1.4× the font; `<br>` lines', () => {
     const s = scene([{ type: 'scatter', x: [1, 2], y: [1, 2] }], { title: { text: 'Hello<br>world' } })
     expect(s.title).toEqual({ text: 'Hello<br>world', lines: ['Hello', 'world'], x: 250, y: 25, dy: 0, anchor: 'middle', font: { family: '"Open Sans", verdana, arial, sans-serif', size: 17, color: 'var(--pltly-text, #444)' } })

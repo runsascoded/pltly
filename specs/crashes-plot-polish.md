@@ -12,6 +12,15 @@ From Ryan's review of crashes.hccs.dev's charts, which have all moved to pltly's
 
 **Test:** a legend's item boxes are equal before and after hovering any item, for horizontal centered, horizontal left and vertical legends.
 
+**Resolved (2026-12-27): not the bold.** crashes passes `boldWeight="normal"` (no item was bold), and pltly's legend layout doesn't depend on weight: the scene places the items, and the bold is applied only when drawing. What moved, measured on crashes' dev server (Stack By → Make, hover Ford): hovering an item makes crashes solo it (`visible: 'legendonly'` on the others), so y's tick labels get shorter, `yaxis.automargin` shrinks the left margin (the plot area moved 7 px, x 273 → 266), and the legend, centered on the plot area (`x: 0.5`), moved half that. plotly does the same.
+
+- **Fix, in crashes:** `layout.margin.l` is the floor automargin grows from, as in plotly. Set it to fit the widest y labels, and soloing no longer moves the plot area or the legend.
+- **Tests:** [`scene.test.ts`] (automargin grows past `margin.l`, never below it), and [`SvgPlot.test.tsx`] (a pinned, bold item moves no item's hit box or text, for horizontal centered, horizontal left and vertical legends). Negative control: offsetting the bold item's text fails all three.
+- Bold text is a little wider than its measured width, so it runs a few px into the gap after it. Nothing moves, so measuring at the bold weight (which would widen every legend past plotly's) isn't worth it.
+
+[`scene.test.ts`]: ../src/svg/scene.test.ts
+[`SvgPlot.test.tsx`]: ../src/svg/SvgPlot.test.tsx
+
 ## 2. Pinned legend items look pinned, by default
 
 Ryan: "can pltly offer a way to distinguish pinned LI in UI? and default UI for it?"
