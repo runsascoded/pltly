@@ -794,6 +794,7 @@ export function layoutScene(data, layout, opts) {
         yaxis2: used.has('y2') ? results.y2.scene : null,
         heatmaps: heatmapMarks,
         bars: shownBars,
+        ...layout.bartextlayer === 'above' && { barTextAbove: true },
         scatters: scatterMarks,
         colorbars: passes.colorbars,
         shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),

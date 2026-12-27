@@ -34,10 +34,12 @@ export interface BarLabelProps {
 export interface BarLabels {
     /** By series: spread into each one's bar trace. */
     traces: BarLabelProps[];
-    /** Spread into the layout: for `all`, labels that overlap give way, the later series' staying (the SVG backend's
-     *  `annotationoverlap: 'hide'` and `bartextpriority`, which plotly ignores, drawing them all). Annotations the plot
-     *  has give way to each other too, by `priority`. */
+    /** Spread into the layout, for the SVG backend (plotly ignores these keys): labels draw over `layer: 'above'`
+     *  shapes, e.g. a mean line, and over neighboring bars (`bartextlayer: 'above'`). For `all`, labels that overlap
+     *  give way, the later series' staying (`annotationoverlap: 'hide'`, `bartextpriority`; plotly draws them all), and
+     *  the plot's annotations give way to each other too, by `priority`. */
     layout: {
+        bartextlayer: 'above';
         annotationoverlap?: 'hide';
         bartextpriority?: number;
         bartextminsize?: number;

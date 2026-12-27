@@ -332,6 +332,9 @@ export interface Scene {
     /** Painted in `marksInOrder`. */
     heatmaps: HeatmapMark[];
     bars: BarMark[];
+    /** `layout.bartextlayer: 'above'` (pltly): bar labels draw over `layer: 'above'` shapes and images, not each with
+     *  its bar. */
+    barTextAbove?: true;
     scatters: ScatterMark[];
     /** Heatmaps' colorbars (`showscale`), over the legend. */
     colorbars: ColorbarScene[];

@@ -15,8 +15,9 @@ const LINE_SPACING = 1.3;
  */
 export function barLabels(series, coverage, { format = fmtNum, highText = (text, name) => `${text}<br>${name}`, highSize = LABEL_FONT, allSize = 9, minSize, } = {}) {
     const place = (textangle, size) => ({ textposition: 'outside', textangle, constraintext: 'none', cliponaxis: false, textfont: { size } });
+    const layer = { bartextlayer: 'above' };
     if (coverage === 'none')
-        return { traces: series.map(() => place(0, highSize)), layout: {}, room: 0 };
+        return { traces: series.map(() => place(0, highSize)), layout: layer, room: 0 };
     if (coverage === 'highs') {
         const n = max(0, ...series.map(s => s.values.length));
         // each x's highest series (ties: the later); `-1` where none is above 0
@@ -28,7 +29,7 @@ export function barLabels(series, coverage, { format = fmtNum, highText = (text,
         const lines = max(0, ...texts.flat().filter(Boolean).map(t => t.split(/<br\s*\/?>/i).length));
         return {
             traces: texts.map(text => ({ ...place(0, highSize), text })),
-            layout: {},
+            layout: layer,
             room: lines ? ceil(lines * LINE_SPACING * highSize + TEXTPAD) : 0,
         };
     }
@@ -36,7 +37,7 @@ export function barLabels(series, coverage, { format = fmtNum, highText = (text,
     const widest = max(0, ...texts.flat().map(labelPx));
     return {
         traces: texts.map(text => ({ ...place(-90, allSize), text })),
-        layout: { annotationoverlap: 'hide', bartextpriority: 0, ...minSize !== undefined && { bartextminsize: minSize } },
+        layout: { ...layer, annotationoverlap: 'hide', bartextpriority: 0, ...minSize !== undefined && { bartextminsize: minSize } },
         room: widest ? ceil(widest * allSize / LABEL_FONT + TEXTPAD) : 0,
     };
 }

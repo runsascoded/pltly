@@ -319,17 +319,19 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     const patternKey = (p) => JSON.stringify(p);
     const patterns = new Map(scene.bars.flatMap(b => b.rects).flatMap(r => r.pattern ? [[patternKey(r.pattern), r.pattern]] : []));
     const patternIds = new Map([...patterns.keys()].map((key, i) => [key, `${clipId}-pattern${i}`]));
+    const barTextAbove = scene.barTextAbove === true;
     const barNode = (bar) => {
         const clip = clipOf(`${bar.xaxis}${bar.yaxis}`);
         // unclipped labels: clip the bars one by one instead of the trace
         const rectClip = bar.clipTexts ? undefined : clip;
-        const texts = new Map(bar.texts.map(t => [t.i, t]));
+        // (`bartextlayer: 'above'`: the labels draw later, in `barTexts`)
+        const texts = new Map(barTextAbove ? [] : bar.texts.map(t => [t.i, t]));
         const drawn = new Set(bar.rects.map(r => r.i));
         const children = bar.rects.map(r => ({ i: r.i, nodes: [
                 _jsx("rect", { x: r.x, y: r.y, width: r.width, height: r.height, fill: r.pattern ? `url(#${patternIds.get(patternKey(r.pattern))})` : r.fill, opacity: r.opacity === 1 ? undefined : r.opacity, clipPath: rectClip }, r.i),
                 texts.has(r.i) && _jsx(BarLabel, { t: texts.get(r.i) }, `t${r.i}`),
             ] }));
-        for (const t of bar.texts)
+        for (const t of texts.values())
             if (!drawn.has(t.i))
                 children.push({ i: t.i, nodes: [_jsx(BarLabel, { t: t }, `t${t.i}`)] });
         return (_jsx("g", { className: "pltly-bars", "data-trace": bar.trace, opacity: bar.opacity === 1 ? undefined : bar.opacity, stroke: bar.line.width ? bar.line.color : undefined, strokeWidth: bar.line.width || undefined, clipPath: bar.clipTexts ? clip : undefined, children: children.sort((a, b) => a.i - b.i).flatMap(c => c.nodes) }, `b${bar.trace}`));
@@ -345,6 +347,8 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     };
     const heatmapNode = (h) => _jsx(HeatmapNode, { mark: h, area: clipRect(`${h.xaxis}${h.yaxis}`), clip: clipOf(`${h.xaxis}${h.yaxis}`), standalone: standalone }, `h${h.trace}`);
     const marks = marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.kind === 'bar' ? barNode(m) : m.kind === 'heatmap' ? heatmapNode(m) : scatterNode(m));
+    // `bartextlayer: 'above'`: each bar trace's labels, faded and clipped as its bars
+    const barTexts = barTextAbove && (_jsx("g", { className: "pltly-bartexts-above", children: scene.bars.filter(b => b.texts.length).map(bar => (_jsx("g", { className: "pltly-bartexts", "data-trace": bar.trace, opacity: bar.opacity === 1 ? undefined : bar.opacity, clipPath: bar.clipTexts ? clipOf(`${bar.xaxis}${bar.yaxis}`) : undefined, children: bar.texts.map(t => _jsx(BarLabel, { t: t }, t.i)) }, bar.trace))) }));
     // (in a document of its own, as SVG)
     const glMarks = standalone && scene.scatters.some(s => s.gl) && _jsx("g", { className: "pltly-gl", children: scene.scatters.filter(s => s.gl).map(scatterNode) });
     // (a scene has `gl` traces only when `modules` has `scattergl`, whose canvas `<SvgPlot>` passes)
@@ -365,5 +369,5 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     return (_jsxs("svg", { xmlns: standalone ? 'http://www.w3.org/2000/svg' : undefined, className: "pltly-svg", width: scene.width, height: scene.height, viewBox: `0 0 ${scene.width} ${scene.height}`, fontFamily: scene.font.family, overflow: standalone ? 'visible' : undefined, style: standalone ? undefined : { display: 'block', overflow: 'visible' }, children: [_jsxs("defs", { children: [[...usedClips].map(c => {
                         const r = clipRect(c);
                         return _jsx("clipPath", { id: `${clipId}-${c}`, children: _jsx("rect", { x: r.x, y: r.y, width: r.width, height: r.height }) }, c);
-                    }), [...patterns].map(([key, p]) => _jsx(PatternDef, { id: patternIds.get(key), pattern: p }, key))] }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), scene.subplots.map(s => _jsx("rect", { className: "pltly-plot-bg", "data-subplot": s.id, x: s.x, y: s.y, width: s.width, height: s.height, fill: scene.plotBg }, s.id)), layers.imagesBelowPaper, layers.shapesBelow, layers.imagesBelowAxes, axes.map(axis => gridLayer(axis, axis.minorGrid, `pltly-${axis.id}minorgrid`)), axes.map(axis => gridLayer(axis, axis.grid, `pltly-${axis.id}grid`)), axes.map(zeroLayer), _jsx("g", { className: "pltly-marks", children: marks }), axes.map(axis => _jsx(AxisLayer, { axis: axis, opacity: axisOpacity(axis) }, axis.id)), layers.imagesAbove, layers.shapesAbove, standalone ? glMarks : glTraces.length > 0 && GlCanvas && _jsx(GlCanvas, { traces: glTraces, width: scene.width, height: scene.height }), scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), scene.colorbars.map(cb => _jsx(ColorbarLayer, { cb: cb, id: `${clipId}-cb${cb.trace}` }, cb.trace)), scene.annotations.length > 0 && _jsx(AnnotationLayer, { annotations: scene.annotations, ...annotationOpts }), overlay] }));
+                    }), [...patterns].map(([key, p]) => _jsx(PatternDef, { id: patternIds.get(key), pattern: p }, key))] }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), scene.subplots.map(s => _jsx("rect", { className: "pltly-plot-bg", "data-subplot": s.id, x: s.x, y: s.y, width: s.width, height: s.height, fill: scene.plotBg }, s.id)), layers.imagesBelowPaper, layers.shapesBelow, layers.imagesBelowAxes, axes.map(axis => gridLayer(axis, axis.minorGrid, `pltly-${axis.id}minorgrid`)), axes.map(axis => gridLayer(axis, axis.grid, `pltly-${axis.id}grid`)), axes.map(zeroLayer), _jsx("g", { className: "pltly-marks", children: marks }), axes.map(axis => _jsx(AxisLayer, { axis: axis, opacity: axisOpacity(axis) }, axis.id)), layers.imagesAbove, layers.shapesAbove, barTexts, standalone ? glMarks : glTraces.length > 0 && GlCanvas && _jsx(GlCanvas, { traces: glTraces, width: scene.width, height: scene.height }), scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), scene.colorbars.map(cb => _jsx(ColorbarLayer, { cb: cb, id: `${clipId}-cb${cb.trace}` }, cb.trace)), scene.annotations.length > 0 && _jsx(AnnotationLayer, { annotations: scene.annotations, ...annotationOpts }), overlay] }));
 });

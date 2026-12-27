@@ -487,6 +487,7 @@ export const LAYOUT_SPEC = {
     annotationoverlap: ['show', 'hide'],
     bartextpriority: isNumber,
     bartextminsize: isNonNegNumber,
+    bartextlayer: ['traces', 'above'],
     dragmode: ['pan', 'zoom', 'select', 'lasso', false],
     clickmode: ['event', 'none'],
     uirevision: IGNORED,
