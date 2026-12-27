@@ -20,6 +20,8 @@ import { SVG_LEGEND, useLegendDragReorder } from './useLegendDragReorder.js';
 import { themedLayout } from '../plotly/theme.js';
 import { autoMobileLayout } from '../mobile/touch.js';
 import { SvgPlot } from '../svg/SvgPlot.js';
+import { moduleOf } from '../svg/scene.js';
+import { gestureAsks } from '../svg/movable.js';
 import { ErrorFrame, PlotErrorBoundary } from '../svg/PlotErrorBoundary.js';
 import { errorReporter } from '../core/errors.js';
 import { withXRange, xRangeKey } from '../core/x-range.js';
@@ -86,8 +88,11 @@ function SvgBackendView({ onDrawn, ...props }) {
     const { theme } = useTheme();
     const isTouch = !useMatchMedia('(hover: hover)');
     const touch = props.config?.touch ?? (props.config?.touchDrag ? 'drag' : 'scroll');
-    // (touch gestures opted into: the mobile layout, which turns dragging off on touch devices, steps aside)
-    const mobileFix = !disableMobileFix && touch === 'scroll';
+    // (touch gestures opted into: the mobile layout, which turns dragging off on touch devices, steps aside; as it does
+    // for a plot that asks for gestures without the `pan` module, which can't move it anyway, so `<SvgPlot>` says it
+    // needs `pan` on every device)
+    const lacksPan = !moduleOf(props.modules, 'pan') && gestureAsks(userLayout ?? {}, props.config?.scrollZoom, touch).length > 0;
+    const mobileFix = !disableMobileFix && touch === 'scroll' && !lacksPan;
     // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
     const hasCustomHover = !!customHover;
     const ref = useRef(null);

@@ -25,7 +25,7 @@ import { HoverLayer } from './HoverLayer.js';
 import { LegendLayer, MarkerShape } from './LegendLayer.js';
 import { PatternDef } from './PatternFill.js';
 import { TextAt, TextLines } from './TextLines.js';
-import { dragAxes, zoomAxes } from './movable.js';
+import { gestureAsks } from './movable.js';
 import { recordFigure, SVG_PLOT_CLASS } from './figure.js';
 import { ErrorFrame, PlotErrorBoundary } from './PlotErrorBoundary.js';
 import { errorReporter } from '../core/errors.js';
@@ -61,15 +61,10 @@ const NO_PAN = {
     usePan: (_ref, layout) => ({ layout, dragging: false, zoom: null }),
     ZoomLayer: () => null,
 };
-/** A plot that asks for gestures (an explicit `dragmode`, `scrollZoom`, `touch: 'drag'`), on an axis they could move,
- *  without the `pan` module: reported once per change (`strict`: thrown, to the error boundary). plotly's default
- *  `'zoom'` asks for nothing. */
+/** A plot that asks for gestures (`gestureAsks`) without the `pan` module: reported once per change (`strict`: thrown,
+ *  to the error boundary). */
 function useGesturesReport(pan, layout, scrollZoom, touch, strict) {
-    const asked = pan ? '' : [
-        layout.dragmode !== undefined && dragAxes(layout).length && 'layout.dragmode',
-        scrollZoom && zoomAxes(layout).length && 'scrollZoom',
-        touch === 'drag' && dragAxes(layout).length && "touch: 'drag'",
-    ].filter(Boolean).join(', ');
+    const asked = pan ? '' : gestureAsks(layout, scrollZoom, touch).join(', ');
     useMemo(() => { if (asked)
         reporter(strict)(asked, needsModule('pan')); }, [asked, strict]);
 }

@@ -21,3 +21,13 @@ export function zoomAxes(layout) {
         return (id === 'x' || id === 'y' || ax) && !ax?.fixedrange;
     });
 }
+/** The gestures a plot asks for, on an axis they could move: an explicit `dragmode`, `scrollZoom`, `touch: 'drag'`
+ *  (what needs the `pan` module). plotly's default `'zoom'` asks for nothing. */
+export function gestureAsks(layout, scrollZoom, touch) {
+    const drags = dragAxes(layout).length > 0;
+    return [
+        layout.dragmode !== undefined && drags && 'layout.dragmode',
+        scrollZoom && zoomAxes(layout).length > 0 && 'scrollZoom',
+        touch === 'drag' && drags && "touch: 'drag'",
+    ].filter((a) => !!a);
+}
