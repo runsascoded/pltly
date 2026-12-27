@@ -701,7 +701,7 @@ export function layoutScene(data, layout, opts) {
     // every trace of the subplot.
     const clipOnAxisFalse = new Set(resolved.filter(r => data[r.index].visible !== false && data[r.index].cliponaxis === false && (r.kind === 'bar' ? data[r.index].textposition !== 'none' : r.kind === 'scatter' && (r.hasMarkers || r.hasText))).map(r => `${r.xaxis}${r.yaxis}`));
     const { uniformtext } = layout;
-    const textArgs = { font, measure, minSize: uniformtext?.mode ? uniformtext.minsize : undefined, scaledPad: layout.bartextpad === 'scaled' };
+    const textArgs = { font, measure, minSize: uniformtext?.mode ? uniformtext.minsize : undefined, scaledPad: layout.bartextpad === 'scaled', autoAngle: layout.barautoangle };
     const heatmapMarks = [];
     const barMarks = [];
     const scatterMarks = [];
@@ -1530,6 +1530,7 @@ function barMark(t, input, calc, X, Y, opts, textArgs) {
                 pos: di.p,
                 size: di.s,
                 scaledPad: textArgs.scaledPad,
+                autoAngle: textArgs.autoAngle,
             }, textArgs.font, textArgs.measure, textArgs.minSize);
             if (text)
                 texts.push(text);

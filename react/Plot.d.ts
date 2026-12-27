@@ -56,6 +56,9 @@ export interface PlotProps extends PlotBaseProps {
     /** SVG backend only (plotly draws everything): what the figure needs beyond scatter and bar traces, from
      *  `pltly/svg/modules`. See `SvgBackendProps.modules`. */
     modules?: SvgBackendProps['modules'];
+    /** SVG backend only: how the pinned trace's legend item shows it's pinned, beyond the bold (`'box'`, the default,
+     *  or `'none'`). See `SvgBackendProps.legendPinStyle`. */
+    legendPinStyle?: SvgBackendProps['legendPinStyle'];
 }
 export type { StyleOverride, StyleFn };
 export { mergePlotLayouts };

@@ -30,6 +30,11 @@ export interface LegendRenderOpts {
     handlers?: LegendItemHandlers;
     /** Font weight per trace index (e.g. the pinned trace bold). */
     fontWeight?: (trace: number) => string | number | undefined;
+    /** Whether a trace's item is pinned: its `<g>` gets `pltly-legend-item--pinned`, and (`pinBox`) a box behind it. */
+    pinned?: (trace: number) => boolean;
+    /** A pinned item (not a custom one, which draws its own) gets a box behind it, `pltly-legend-pin`: its hit area,
+     *  tinted with the legend's text color. */
+    pinBox?: boolean;
     /** Draws custom items (`LegendItemScene.custom`); without it, they're left empty. */
     renderItem?: LegendItemRenderer['render'];
     /** Each custom item's state, by trace index. */

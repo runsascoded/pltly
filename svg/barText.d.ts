@@ -53,6 +53,9 @@ export interface BarTextArgs {
     /** `layout.bartextpad: 'scaled'`: a tenth of a thin bar's thickness for padding, and labels fitted by their
      *  glyphs' height (where the measure gives it), not their line's. */
     scaledPad?: boolean;
+    /** `layout.barautoangle`: the turn `textangle: 'auto'` gives an inside label that fits better turned (default
+     *  `90`, plotly's). */
+    autoAngle?: 90 | -90;
 }
 /** Whether `t` can have labels at all (plotly's default `textposition` is `'auto'`). */
 export declare const hasBarText: (t: BarTrace) => boolean;

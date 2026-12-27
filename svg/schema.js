@@ -469,6 +469,7 @@ export const LAYOUT_SPEC = {
     bargroupgap: isFraction,
     uniformtext: { mode: [false, 'hide', 'show'], minsize: isNonNegNumber },
     bartextpad: ['fixed', 'scaled'],
+    barautoangle: [90, -90],
     showlegend: [true, false],
     legend: LEGEND_SPEC,
     hovermode: ['x', 'closest', 'x unified', 'y unified', false],

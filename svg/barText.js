@@ -53,7 +53,7 @@ const dirSign = (a, b) => a < b ? 1 : -1;
 function insidePad({ x0, x1, y0, y1 }, isHorizontal, scaled) {
     return scaled ? min(TEXTPAD, 0.1 * (isHorizontal ? abs(y1 - y0) : abs(x1 - x0))) : TEXTPAD;
 }
-function placeInside({ x0, x1, y0, y1 }, w, h, isHorizontal, constrained, textangle, anchor, padding) {
+function placeInside({ x0, x1, y0, y1 }, w, h, isHorizontal, constrained, textangle, anchor, padding, autoAngle) {
     let lx = abs(x1 - x0);
     let ly = abs(y1 - y0);
     const pad = lx > 2 * padding && ly > 2 * padding ? padding : 0;
@@ -61,7 +61,7 @@ function placeInside({ x0, x1, y0, y1 }, w, h, isHorizontal, constrained, textan
     ly -= 2 * pad;
     let angle = textangle === 'auto' ? 0 : textangle;
     if (textangle === 'auto' && !(w <= lx && h <= ly) && (!(w > ly || h > lx) || w < h !== lx < ly))
-        angle = 90;
+        angle = autoAngle;
     const t = rotatedSize(w, h, angle);
     const scale = constrained ? min(1, lx / t.x, ly / t.y) : 1;
     let targetX = (x0 + x1) / 2;
@@ -133,7 +133,7 @@ export function barText(t, args, layoutFont, measure, minSize = 0) {
     const textangle = t.textangle ?? 'auto';
     const { targetX, targetY, dx, dy, scale, angle } = position === 'outside'
         ? placeOutside(box, width, height, isHorizontal, constrained, textangle)
-        : placeInside(box, width, height, isHorizontal, constrained, textangle, t.insidetextanchor ?? 'end', padding);
+        : placeInside(box, width, height, isHorizontal, constrained, textangle, t.insidetextanchor ?? 'end', padding, args.autoAngle ?? 90);
     if (!(scale > 0))
         return null;
     // `text-anchor: middle`: centered on x = 0

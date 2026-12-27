@@ -52,6 +52,9 @@ export interface SvgBackendProps extends PlotBaseProps {
      *  mobile layout doesn't hide a request for gestures without `pan`). Keep the array stable (module-level or
      *  memoized). */
     modules?: SvgPlotProps['modules'];
+    /** How the pinned trace's legend item shows it's pinned, beyond the bold: `'box'` (default) or `'none'`; see
+     *  `<SvgPlot legendPinStyle>`. */
+    legendPinStyle?: SvgPlotProps['legendPinStyle'];
 }
 /** What `checkSvgProps` reads: `SvgBackendProps`, or `<Plot>`'s props on their way to it. */
 export type SvgCheckedProps = Partial<Record<(typeof SVG_UNSUPPORTED_PROPS)[number], unknown>> & {
