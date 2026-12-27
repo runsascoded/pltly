@@ -46,15 +46,15 @@ test('all: no two labels overlap; the earlier years\' shrink, then give way; the
   expect([Math.min(...sizes) >= 7, sizes.some(s => s < 9), shown.length < 26 * 12]).toEqual([true, true, true])
 })
 
-test("labels draw over the months' mean lines (`bartextlayer: 'above'`)", async ({ page }) => {
+test("labels draw over the months' mean lines (`layout.groupmeans`, `bartextlayer: 'above'`)", async ({ page }) => {
   for (const id of ['by-month-highs', 'by-month-all']) {
     await page.goto(`/svg-interact.html?fixture=${id}&backend=svg`)
     const plot = page.locator(`[data-plot="${id}"][data-backend="svg"]`)
     await plot.locator('.pltly-bartext').first().waitFor()
-    // per label: painted after the shapes above (`Node.DOCUMENT_POSITION_FOLLOWING`), and how many lines those are
+    // per label: painted after the mean lines (`Node.DOCUMENT_POSITION_FOLLOWING`), and how many lines those are
     const after = await plot.evaluate(p => {
-      const shapes = p.querySelector('.pltly-shapes-above')!
-      return [shapes.querySelectorAll('line, path').length, [...new Set([...p.querySelectorAll('.pltly-bartext')].map(l => Boolean(shapes.compareDocumentPosition(l) & 4)))]]
+      const lines = p.querySelector('.pltly-groupmeans')!
+      return [lines.querySelectorAll('path').length, [...new Set([...p.querySelectorAll('.pltly-bartext')].map(l => Boolean(lines.compareDocumentPosition(l) & 4)))]]
     })
     expect(after).toEqual([24, [true]])
   }

@@ -707,6 +707,17 @@ From crashes ([`unified-hover-title-from-points.md`]): Car Crash Deaths' unified
 - **Why a trace attribute, not a title function** (the spec's other option): the figure stays plain data (`figureOf`, `toImage`, `pltly/svg/static`), the template formats the number as rows do (`%{y:,.0f}`, per-capita `.2f`), and plotly ignores the attribute, so the plotly backend shows the total in a row as before instead of losing it.
 - **Tests**: `hover.test.ts`: the title line with and without `unifiedhovertitle`, the row without the attribute, and `'x'` mode's labels.
 
+## Group means: a line at each group of bars' mean
+
+From crashes' Fatalities by Month and path's month-by-year charts ([`group-mean-lines.md`]): crashes drew each month's mean over the years as shapes, redoing bar geometry by hand (`1 - bargap` of the slot), and path wanted the same.
+
+- **`layout.groupmeans`** (pltly's): at each position, a flat line from its group's first bar's start to its last's end (`p0` / `p1` from `barCrossTraceCalc`, so wherever `bargap`, `bargroupgap`, `width`, `offset` and `offsetgroup` put them), at the mean of the drawn bars' values there. A `legendonly` trace and a missing value are left out of the mean (a missing value's slot is still spanned); a bar trace with `groupmean: false` is left out of the mean but still spanned. Drawn over the shapes above (`scene.groupMeans.lines`, `.pltly-groupmeans`), under bar labels with `bartextlayer: 'above'`; no hover rows, no legend items, no effect on autorange. Default colors: the font's at 0.9 over the paper's at 0.6, 2px over 4px, so they follow the theme (`--pltly-text`, `--pltly-paper-bg`). Horizontal bars get vertical lines. Not with `barmode` `'stack'` / `'relative'`.
+- **Hovering or pinning a legend item leaves the lines alone**: `<SvgPlot>` passes the unstyled layout's lines (`LayoutSceneOpts.groupMeans`) to the styled one, and with `soloMode: 'hide'`, every trace's, so an `activeStyle` that narrows the active year's bars, or hiding the others, doesn't move them.
+- **Hover**: `groupmeans.hovertemplate` (e.g. `'avg %{groupmean:.1f}'`) joins a unified box's title after the x label and a `' · '`, where the position has a mean. `%{groupmean}` is the mean in `xaxis.unifiedhovertitle.text` too, and in a bar trace's `hovertemplate` its point's; hover events' points carry it as `groupmean`.
+- **Pure helpers** ([`groupMeans.ts`]): `groupMeans(data, { xaxis, yaxis, orientation })` → `{ pos, mean, n }[]` over a figure's data, for a table or a subtitle; `groupMeanCalc` (the lines over laid-out bars) and `positionMeans` under it.
+- **Plotly backend**: plotly ignores both keys, so it draws no lines.
+- **Tests**: `groupMeans.test.ts` (the means; the lines with `bargap` / `bargroupgap`, `legendonly`, `groupmean: false`, missing values, horizontal bars, colors; hover's title, rows and events), `SvgPlot.test.tsx` (paint order; pinned with `activeStyle`, and `soloMode: 'hide'`), e2e `svg-group-means.spec.ts` (`by-month-means`: hover and pin leave the lines alone, hiding a year moves them, the title's mean); crashes' by-month fixtures and gallery charts use it.
+
 ## `uniformtext`, rotated annotations
 
 What `seriesTraces` ([plot-kit.md](plot-kit.md)) emits beyond the above. ctbk's `SmgByHour` uses `uniformtext` too.
@@ -1086,3 +1097,5 @@ Dragging (pan, box zoom), wheel zoom, `touch: 'drag'`, `'scrub'`'s two-finger pa
 [`crashes-plot-polish.md`]: done/crashes-plot-polish.md
 [`bar-label-coverage.md`]: done/bar-label-coverage.md
 [`bar-text-above-shapes.md`]: done/bar-text-above-shapes.md
+[`group-mean-lines.md`]: done/group-mean-lines.md
+[`groupMeans.ts`]: ../src/svg/groupMeans.ts

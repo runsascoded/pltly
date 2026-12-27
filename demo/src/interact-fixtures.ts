@@ -391,6 +391,7 @@ const FIXTURE_LIST: InteractFixture[] = [
   crowdedBars(-1),
   byMonth(8, 'highs'),
   byMonth(26, 'all', 7),
+  byMonthMeans(),
   hoverTitleTotal(),
   {
     id: 'tall-legend-end',
@@ -507,11 +508,8 @@ function byMonth(n: number, coverage: LabelCoverage, minSize?: number): Interact
     values: months.map((_, i) => Math.round(42 + 10 * Math.sin((i - 3) * Math.PI / 6) + ((year * 7 + i * 11) % 17) + (k === n - 1 && i === 6 ? 15 : 0))),
   }))
   const labels = barLabels(series, coverage, { minSize })
-  // each month's mean, as crashes draws it: a dark underlay, then a white line, over the bars
-  const means = months.map((_, i) => series.reduce((sum, s) => sum + s.values[i], 0) / n)
-  const shapes = means.flatMap((m, i) => [[4, 'rgba(0,0,0,0.5)'], [2, 'rgba(255,255,255,0.9)']].map(([width, color]) => ({
-    type: 'line' as const, xref: 'x' as const, yref: 'y' as const, x0: i - 0.4, x1: i + 0.4, y0: m, y1: m, line: { width: width as number, color: color as string },
-  })))
+  // each month's mean, as crashes draws it: a white line over a dark underlay
+  const groupmeans = { line: { color: 'rgba(255,255,255,0.9)', opacity: 1 }, underlay: { color: 'rgba(0,0,0,0.5)', width: 4, opacity: 1 } }
   return {
     id: `by-month-${coverage}`,
     title: `\`barLabels(…, '${coverage}')\`: ${n} years by month (SVG only)`,
@@ -521,7 +519,7 @@ function byMonth(n: number, coverage: LabelCoverage, minSize?: number): Interact
     svgOnly: true,
     props: {
       data: series.map(({ name, values }, k) => ({ type: 'bar', name, x: months, y: values, marker: { color: `hsl(212, 70%, ${72 - 47 * k / Math.max(n - 1, 1)}%)` }, ...labels.traces[k] })),
-      layout: { ...baseLayout, barmode: 'group', showlegend: false, margin: { l: 34, r: 6, t: 10 + labels.room, b: 26 }, shapes, ...labels.layout },
+      layout: { ...baseLayout, barmode: 'group', showlegend: false, margin: { l: 34, r: 6, t: 10 + labels.room, b: 26 }, groupmeans, ...labels.layout },
     },
   }
 }
@@ -564,6 +562,35 @@ function crowdedBars(bartextpriority?: number): InteractFixture {
 }
 
 /** crashes' Car Crash Deaths' unified box: the year's total (an invisible scatter) on the title line. */
+/** path's rides by month: a year per trace, and each month's mean over the years (`layout.groupmeans`, in the theme's
+ *  colors), '20 left out. "next" hides '25 (`legendonly`), then shows it. */
+function byMonthMeans(): InteractFixture {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const years = Array.from({ length: 8 }, (_, k) => 2018 + k)
+  // `groupmean` is pltly's: not in plotly's types
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any[] = years.map(year => ({
+    type: 'bar',
+    name: `'${String(year).slice(2)}`,
+    x: months,
+    // the last year: through Oct
+    y: months.map((_, i) => year === 2025 && i > 9 ? null : Math.round((year === 2020 ? 20 : 60) + 8 * Math.sin((i - 3) * Math.PI / 6) + ((year * 7 + i * 11) % 13))),
+    ...year === 2020 && { groupmean: false },
+  }))
+  return {
+    id: 'by-month-means',
+    title: "`layout.groupmeans`: each month's mean over the years (SVG only)",
+    note: "a line across each month's bars at its mean over the years shown, '20 left out (`groupmean: false`); hover a month: the title adds the mean (`groupmeans.hovertemplate`). Hovering or pinning a year leaves the lines alone, though its bars narrow; \"next\" hides '25 (`legendonly`), which moves them, then shows it",
+    svgOnly: true,
+    props: {
+      data,
+      layout: { ...baseLayout, barmode: 'group', hovermode: 'x unified', groupmeans: { hovertemplate: 'avg %{groupmean:.1f}' } },
+      activeStyle: () => ({ width: 0.04 }),
+    },
+    next: (props, n) => n % 2 ? { ...props, data: props.data!.map(t => t.name === "'25" ? { ...t, visible: 'legendonly' } : t) } : props,
+  }
+}
+
 function hoverTitleTotal(): InteractFixture {
   const years = [2016, 2017, 2018, 2019, 2020, 2021]
   const kinds: [string, number[]][] = [['Drivers', [10, 9, 12, 8, 11, 13]], ['Passengers', [3, 2, 4, 3, 1, 2]], ['Pedestrians', [14, 15, 11, 16, 12, 14]]]

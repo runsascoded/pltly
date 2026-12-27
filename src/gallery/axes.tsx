@@ -93,18 +93,14 @@ const byMonth = (n: number, coverage: LabelCoverage, minSize?: number) => (env: 
     values: MONTHS.map((_, i) => Math.round(42 + 10 * Math.sin((i - 3) * Math.PI / 6) + ((year * 7 + i * 11) % 17) + (k === n - 1 && i === 6 ? 15 : 0))),
   }))
   const labels = barLabels(series, coverage, { minSize })
-  // each month's mean, as crashes draws it: a dark underlay, then a white line, over the bars
-  const means = MONTHS.map((_, i) => series.reduce((sum, s) => sum + s.values[i], 0) / n)
-  const shapes = means.flatMap((m, i) => [[4, 'rgba(0,0,0,0.5)'], [2, 'rgba(255,255,255,0.9)']].map(([width, color]) => ({
-    type: 'line' as const, xref: 'x' as const, yref: 'y' as const, x0: i - 0.4, x1: i + 0.4, y0: m, y1: m, line: { width: width as number, color: color as string },
-  })))
   // light to dark blue, oldest to latest
   const color = (k: number) => `hsl(212, 70%, ${72 - 47 * k / max(n - 1, 1)}%)`
   return figure(env, series.map(({ name, values }, k): Trace => ({ type: 'bar', name, x: MONTHS, y: values, marker: { color: color(k) }, ...labels.traces[k] })), {
     barmode: 'group',
     showlegend: false,
     margin: { l: 34, r: 6, t: 10 + labels.room, b: 26 },
-    shapes,
+    // each month's mean, as crashes draws it: a white line over a dark underlay
+    groupmeans: { line: { color: 'rgba(255,255,255,0.9)', opacity: 1 }, underlay: { color: 'rgba(0,0,0,0.5)', width: 4, opacity: 1 } },
     ...labels.layout,
   })
 }
@@ -155,7 +151,7 @@ export const AXES_GALLERY: GalleryItem[] = [
   {
     name: 'bars-coverage-all',
     title: "`barLabels(…, 'all')`: every bar's count, where it fits",
-    desc: "pltly: every bar's count, turned. Where two overlap, the earlier year's gives way (`bartextpriority`), so the latest years keep theirs. Each month's mean line passes under the labels (`bartextlayer: 'above'`), which plotly would draw it over.",
+    desc: "pltly: every bar's count, turned. Where two overlap, the earlier year's gives way (`bartextpriority`), so the latest years keep theirs. Each month's mean line (`groupmeans`) passes under the labels (`bartextlayer: 'above'`), which plotly would draw it over.",
     render: byMonth(8, 'all'),
   },
   {

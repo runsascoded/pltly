@@ -99,6 +99,7 @@ src/
 │   ├── PatternFill.tsx  # Renders patterns, and bar swatches for legend / unified hover
 │   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts; barTextBox: where one shows; smaller sizes (`bartextminsize`)
 │   ├── shapes.ts        # `layout.shapes`: lines, rects and paths on axis or paper coordinates, sized in their units or px
+│   ├── groupMeans.ts    # `layout.groupmeans`: a line at each group of bars' mean (from their layout); groupMeans: the means of a figure's data
 │   ├── images.ts        # `layout.images`: pictures on axis or paper coordinates, by layer
 │   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels; `annotationoverlap: 'hide'` (bar labels too, with `bartextpriority`)
 │   ├── AnnotationLayer.tsx  # Renders annotations; click / hover events
@@ -135,7 +136,7 @@ src/
 │   └── index.ts
 ├── gallery/           # Charts drawn in Node (Inter fixtures) and compared with `gallery/svg/*.svg`; `README.md` shows them all. Not built
 │   ├── pie.tsx          # The pie configs (also the demo's `pie.html`)
-│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`)
+│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`), over each month's mean (`groupmeans`)
 │   └── gallery.test.tsx
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)

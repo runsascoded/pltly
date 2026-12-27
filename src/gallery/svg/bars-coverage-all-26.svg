@@ -724,52 +724,52 @@
 <text x="33" y="39.42" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">80</text>
 </g>
 </g>
-<g class="pltly-shapes-above" pointer-events="none">
+<g class="pltly-groupmeans" pointer-events="none">
 <path d="M38.33,163.86L73,163.86" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="4" clip-path="url(#pltly-clip-R0-xy)">
-</path>
-<path d="M38.33,163.86L73,163.86" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
 </path>
 <path d="M81.67,163.11L116.33,163.11" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="4" clip-path="url(#pltly-clip-R0-xy)">
 </path>
-<path d="M81.67,163.11L116.33,163.11" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
-</path>
 <path d="M125,148.43L159.67000000000002,148.43" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="4" clip-path="url(#pltly-clip-R0-xy)">
-</path>
-<path d="M125,148.43L159.67000000000002,148.43" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
 </path>
 <path d="M168.33,130.51999999999998L203,130.51999999999998" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="4" clip-path="url(#pltly-clip-R0-xy)">
 </path>
-<path d="M168.33,130.51999999999998L203,130.51999999999998" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
-</path>
 <path d="M211.67,116.83L246.33,116.83" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="4" clip-path="url(#pltly-clip-R0-xy)">
-</path>
-<path d="M211.67,116.83L246.33,116.83" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
 </path>
 <path d="M255,104.27L289.66999999999996,104.27" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="4" clip-path="url(#pltly-clip-R0-xy)">
 </path>
-<path d="M255,104.27L289.66999999999996,104.27" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
-</path>
 <path d="M298.33,97.42L333,97.42" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="4" clip-path="url(#pltly-clip-R0-xy)">
-</path>
-<path d="M298.33,97.42L333,97.42" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
 </path>
 <path d="M341.67,102.9L376.33,102.9" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="4" clip-path="url(#pltly-clip-R0-xy)">
 </path>
-<path d="M341.67,102.9L376.33,102.9" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
-</path>
 <path d="M385,116.21L419.67,116.21" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="4" clip-path="url(#pltly-clip-R0-xy)">
-</path>
-<path d="M385,116.21L419.67,116.21" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
 </path>
 <path d="M428.33,132.76L463,132.76" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="4" clip-path="url(#pltly-clip-R0-xy)">
 </path>
-<path d="M428.33,132.76L463,132.76" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
-</path>
 <path d="M471.67,149.3L506.33,149.3" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="4" clip-path="url(#pltly-clip-R0-xy)">
 </path>
-<path d="M471.67,149.3L506.33,149.3" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
-</path>
 <path d="M515,160.5L549.67,160.5" fill="none" stroke="rgba(0,0,0,0.5)" stroke-width="4" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M38.33,163.86L73,163.86" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M81.67,163.11L116.33,163.11" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M125,148.43L159.67000000000002,148.43" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M168.33,130.51999999999998L203,130.51999999999998" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M211.67,116.83L246.33,116.83" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M255,104.27L289.66999999999996,104.27" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M298.33,97.42L333,97.42" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M341.67,102.9L376.33,102.9" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M385,116.21L419.67,116.21" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M428.33,132.76L463,132.76" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M471.67,149.3L506.33,149.3" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
 </path>
 <path d="M515,160.5L549.67,160.5" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" clip-path="url(#pltly-clip-R0-xy)">
 </path>

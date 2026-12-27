@@ -157,6 +157,9 @@ export interface HoverBarTrace extends HoverTraceBase {
   hasBase: boolean
   /** A histogram's bins, by bar: hover spans (plotly `ph0` / `ph1`; not for cumulative ones), and the data in each. */
   histogram?: { ph?: [number, number][], pts: number[][] }
+  /** `layout.groupmeans` (pltly), by point: the mean at its position (`flat`: the unified title's), and its row's
+   *  (`row`: its event's `groupmean`, `%{groupmean}` in its `hovertemplate`). */
+  groupmean?: { flat: readonly (number | undefined)[], row: readonly (number | undefined)[] }
 }
 
 export interface HoverHeatmapTrace extends HoverTraceBase {
@@ -209,6 +212,8 @@ export interface HoverModel {
   legendFont: { family: string, size: number, color: string }
   legendBgcolor: string
   legendBordercolor: string
+  /** `layout.groupmeans.hovertemplate` (pltly): a unified box's title gets it where the position has a mean. */
+  groupMeanHovertemplate?: string
 }
 
 /** An axis by id. */
@@ -979,6 +984,9 @@ export interface HoverEventPoint {
   /** Bars: plotly's `label` (position) and `value` (size). */
   label?: number | string
   value?: number | string
+  /** A bar's, with `layout.groupmeans` (pltly): its trailing mean (`window`), else its position's, where there is
+   *  one. */
+  groupmean?: number
 }
 
 /** An emitted event's point: `HoverEventPoint` + where it's drawn. Not a plotly field: plotly events
@@ -1013,6 +1021,8 @@ export function eventPoint(p: HoverPoint): HoverEventPoint {
   } else if (t.kind === 'bar') {
     out.label = t.orientation === 'h' ? p.yVal : p.xVal
     out.value = t.orientation === 'h' ? p.xVal : p.yVal
+    const mean = p.index === null ? undefined : t.groupmean?.row[p.index]
+    if (mean !== undefined) out.groupmean = mean
   }
   // (a heatmap's arrays are `[row][column]`)
   const { cell } = p

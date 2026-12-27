@@ -347,20 +347,25 @@ function SvgPlotView({
     const hide = soloMode === 'hide' && !!activeTrace
     const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all
     let baseLayout = view
+    // every trace as given (for `hide`, which leaves only the active one)
+    let full: Scene | undefined
+    const fullScene = () => full ??= layoutScene(all, view, opts)
     if (hide) {
       baseLayout = { ...view, yaxis: { ...view.yaxis, autorange: true, range: undefined } }
       const emptied = soloEmptiedYAxes(data, activeTrace)
       if (emptied.length) {
-        const { yaxis, yaxis2 } = pinRanges(view, layoutScene(all, view, opts))
+        const { yaxis, yaxis2 } = pinRanges(view, fullScene())
         if (emptied.includes('y')) baseLayout.yaxis = yaxis
         if (emptied.includes('y2')) baseLayout.yaxis2 = yaxis2
       }
     }
-    const base = layoutScene(baseData, baseLayout, opts)
+    // `layout.groupmeans`' lines stay as every trace, unstyled, draws them
+    const means = (s: Scene) => s.groupMeans ? { ...opts, groupMeans: s.groupMeans.calc } : opts
+    const base = layoutScene(baseData, baseLayout, hide && view.groupmeans ? means(fullScene()) : opts)
     if (!fadeEnabled || soloMode === 'hide') return base
     const targets = fadeTargets(all, activeTrace, { fadeOpacity, activeStyle, inactiveStyle })
     if (!targets.some(Boolean)) return base
-    return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), opts)
+    return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), means(base))
   }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
 
   sceneRef.current = scene
@@ -721,6 +726,11 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       ))}
     </g>
   )
+  const groupMeans = scene.groupMeans && scene.groupMeans.lines.length > 0 && (
+    <g className="pltly-groupmeans" pointerEvents="none">
+      {scene.groupMeans.lines.map(s => <path key={s.i} d={s.d} fill="none" stroke={s.stroke} strokeWidth={s.strokeWidth} strokeDasharray={s.dasharray || undefined} opacity={s.opacity === 1 ? undefined : s.opacity} clipPath={clipOf(s.clip)} />)}
+    </g>
+  )
   const shapeLayer = (layer: 'below' | 'above') => scene.shapes[layer].length > 0 && (
     <g className={`pltly-shapes-${layer}`} pointerEvents="none">
       {scene.shapes[layer].map(s => (
@@ -744,6 +754,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     imagesBelowAxes: imageLayer(images.belowAxes, 'below'),
     imagesAbove: imageLayer(images.above, 'above'),
     shapesAbove: shapeLayer('above'),
+    groupMeans,
   }
   return (
     <svg
@@ -775,6 +786,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       {axes.map(axis => <AxisLayer key={axis.id} axis={axis} opacity={axisOpacity(axis)} />)}
       {layers.imagesAbove}
       {layers.shapesAbove}
+      {layers.groupMeans}
       {barTexts}
       {standalone ? glMarks : glTraces.length > 0 && GlCanvas && <GlCanvas traces={glTraces} width={scene.width} height={scene.height} />}
       {scene.title && <MainTitle title={scene.title} />}

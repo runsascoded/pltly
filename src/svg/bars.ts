@@ -12,6 +12,7 @@
  * category position axes, histogram/funnel/waterfall/barpolar, `cornerradius`.
  */
 import { findExtremes, type AxisKind, type Extremes } from './autorange'
+import type { BarTrace } from './schema'
 
 const { abs, log, min, round, LN10 } = Math
 
@@ -197,6 +198,11 @@ class Sieve {
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && isFinite(v)
+
+/** A bar trace's orientation (plotly's default: horizontal with `x` but no `y`). */
+export function barOrientation(t: Pick<BarTrace, 'orientation' | 'x' | 'y'>): 'v' | 'h' {
+  return t.orientation ?? (t.x && !t.y ? 'h' : 'v')
+}
 
 /**
  * Cross-trace bar calc for the (visible) bar traces of one orientation on one pair of axes.

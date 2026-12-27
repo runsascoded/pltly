@@ -1,5 +1,10 @@
 # Group mean lines: a line across each group of grouped bars, at the group's mean (from crashes, wanted by path)
 
+## Status
+
+- **Phase 1 (done)**: `layout.groupmeans` flat lines over grouped bars, from pltly's bar layout; theme-aware default colors; `legendonly` traces and missing values left out of the mean, `groupmean: false` traces too (still spanned); `groupmeans.hovertemplate` on the unified title, `%{groupmean}` in `unifiedhovertitle` and bar `hovertemplate`s; `groupMeans(data, opts)`; lines stay put when a legend item is hovered or pinned (also with `activeStyle` widths and `soloMode: 'hide'`). crashes' by-month fixtures and gallery charts use it.
+- **Phase 2**: the trailing `window` mode, and its per-row hover mean.
+
 ## Context
 
 Two sites draw the same thing over `barmode: 'group'` charts that have a bar per year in each month:

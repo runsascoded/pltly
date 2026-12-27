@@ -159,3 +159,34 @@ describe('`bartextlayer`: bar labels with their bars, or over `layer: \'above\'`
     expect(order({ bartextlayer: 'above' })).toEqual(['bars 0', 'bars 1 @0.5', 'shapes-above', 'bartexts 0', 'label', 'label', 'bartexts 1 @0.5', 'label', 'label'])
   })
 })
+
+describe('`layout.groupmeans`: lines over the bars, which a hovered or pinned legend item leaves alone', () => {
+  // the first and last years' bars, narrowed when active, would pull a line from their bars' layout in
+  const data = ["'21", "'22", "'23"].map((name, k) => ({ type: 'bar' as const, name, x: ['Jan', 'Feb'], y: [2 + 2 * k, 1 + k], text: ['x', 'y'], textposition: 'outside' as const }))
+  const layout: SvgPlotProps['layout'] = { barmode: 'group', bartextlayer: 'above', groupmeans: { underlay: { width: 0 } }, yaxis: { range: [0, 10] } }
+  const render = (props: Partial<SvgPlotProps>) => renderToStaticMarkup(<SvgPlot data={data} width={500} height={300} measureText={measureText} layout={layout} activeStyle={() => ({ width: 0.1 })} {...props} />)
+  /** The lines' paths, and the layers in paint order. */
+  const lines = (props: Partial<SvgPlotProps>) => {
+    const html = render(props)
+    const layers = elements(html, 'g').map(g => g.class?.split(' ')[0]).filter(c => ['pltly-shapes-above', 'pltly-groupmeans', 'pltly-bartexts'].includes(c))
+    return { paths: elements(html.slice(html.indexOf('pltly-groupmeans')), 'path').slice(0, 2).map(p => p.d), layers: [...new Set(layers)] }
+  }
+
+  it('over the bars, under labels drawn above', () => {
+    expect(lines({}).layers).toEqual(['pltly-groupmeans', 'pltly-bartexts'])
+  })
+
+  it("pinning the first or last year, faded (its bars narrowed), keeps every year's lines", () => {
+    const idle = lines({}).paths
+    expect(idle).toEqual(['M96.9,172L232.1,172', 'M265.9,196L401.1,196'])
+    for (const soloTrace of ["'21", "'23"]) expect(lines({ soloTrace }).paths).toEqual(idle)
+  })
+
+  it("alone (`soloMode: 'hide'`), the y axis fits its bars, and Jan's line stays at every year's mean (4, of '23's 6)", () => {
+    const html = render({ soloTrace: "'23", soloMode: 'hide' })
+    const jan = elements(html.slice(html.indexOf('pltly-bars')), 'rect')[0]
+    const [top, base] = [Number(jan.y), Number(jan.y) + Number(jan.height)]
+    const [x0, y, x1] = lines({ soloTrace: "'23", soloMode: 'hide' }).paths[0].match(/[\d.]+/g)!.map(Number)
+    expect([x0, x1, Math.round((base - y) / (base - top) * 100) / 100]).toEqual([96.9, 232.1, 0.67])
+  })
+})
