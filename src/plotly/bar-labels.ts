@@ -27,6 +27,9 @@ export interface BarLabelsOpts {
   /** `all`: labels that overlap shrink, down to this font px, before they give way (`layout.bartextminsize`).
    *  Default: they keep their size. */
   minSize?: number
+  /** The labels' `textfont.shadow`: `'auto'` (a halo in the color contrasting theirs), a CSS `text-shadow`, or
+   *  `'none'`. Default: `'auto'` for `all`, whose labels cross other bars and lines; none for `highs`. */
+  shadow?: string
 }
 
 /** What a bar trace takes from `barLabels`: its labels, and where they go. */
@@ -38,7 +41,7 @@ export interface BarLabelProps {
   constraintext: 'none'
   /** (above the plot area, over the highest bars) */
   cliponaxis: false
-  textfont: { size: number }
+  textfont: { size: number, shadow?: string }
 }
 
 export interface BarLabels {
@@ -59,13 +62,15 @@ export interface BarLabels {
  *   series'.
  * - `highs`: over each x's highest bar (ties: the later series'), its value and series' name, across its bar and
  *   wider than it. One label per x, so it works at any density.
- * - `all`: every bar's value (not zeros), turned to read bottom to top over its bar. Where labels overlap, the earlier
- *   series' give way (or shrink first, with `minSize`), on the SVG backend.
+ * - `all`: every bar's value (not zeros), turned to read bottom to top over its bar, with a halo (`shadow`). Where
+ *   labels overlap, the earlier series' give way (or shrink first, with `minSize`), on the SVG backend.
  */
 export function barLabels(series: readonly BarLabelSeries[], coverage: LabelCoverage, {
   format = fmtNum, highText = (text, name) => `${text}<br>${name}`, highSize = LABEL_FONT, allSize = 9, minSize,
+  shadow = coverage === 'all' ? 'auto' : undefined,
 }: BarLabelsOpts = {}): BarLabels {
-  const place = (textangle: 0 | -90, size: number) => ({ textposition: 'outside', textangle, constraintext: 'none', cliponaxis: false, textfont: { size } } as const)
+  const place = (textangle: 0 | -90, size: number) =>
+    ({ textposition: 'outside', textangle, constraintext: 'none', cliponaxis: false, textfont: { size, ...shadow && shadow !== 'none' && { shadow } } } as const)
   const layer = { bartextlayer: 'above' } as const
   if (coverage === 'none') return { traces: series.map(() => place(0, highSize)), layout: layer, room: 0 }
   if (coverage === 'highs') {

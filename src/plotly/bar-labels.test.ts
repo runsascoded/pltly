@@ -7,7 +7,7 @@ const years = [
   { name: "'23", values: [82, 1500, null, 0] },
 ]
 const across = { textposition: 'outside', textangle: 0, constraintext: 'none', cliponaxis: false, textfont: { size: 11 } }
-const turned = { textposition: 'outside', textangle: -90, constraintext: 'none', cliponaxis: false, textfont: { size: 9 } }
+const turned = { textposition: 'outside', textangle: -90, constraintext: 'none', cliponaxis: false, textfont: { size: 9, shadow: 'auto' } }
 
 describe('barLabels', () => {
   it('highs: each x\'s highest bar (ties: the later series), its value and series; room for two lines', () => {
@@ -43,6 +43,13 @@ describe('barLabels', () => {
       room: 24,
     })
     expect(barLabels(years, 'all', { minSize: 7 }).layout).toEqual({ bartextlayer: 'above', annotationoverlap: 'hide', bartextpriority: 0, bartextminsize: 7 })
+  })
+  it('shadow: `all`\'s halo, changed or turned off; one for `highs` on request', () => {
+    expect([
+      barLabels(years, 'all', { shadow: '0 0 2px #fff' }).traces[0].textfont,
+      barLabels(years, 'all', { shadow: 'none' }).traces[0].textfont,
+      barLabels(years, 'highs', { shadow: 'auto' }).traces[0].textfont,
+    ]).toEqual([{ size: 9, shadow: '0 0 2px #fff' }, { size: 9 }, { size: 11, shadow: 'auto' }])
   })
   it('none: no text, placed as highs\' (for any an app adds); no room', () => {
     expect(barLabels(years, 'none')).toEqual({ traces: [across, across, across], layout: { bartextlayer: 'above' }, room: 0 })
