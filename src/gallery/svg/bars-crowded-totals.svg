@@ -1,0 +1,460 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pltly-svg" width="360" height="300" viewBox="0 0 360 300" font-family="Inter" overflow="visible">
+<defs>
+<clipPath id="pltly-clip-R0-xy">
+<rect x="34" y="20" width="320" height="250">
+</rect>
+</clipPath>
+</defs>
+<rect class="pltly-paper" width="360" height="300" fill="var(--pltly-paper-bg, #fff)">
+</rect>
+<rect class="pltly-plot-bg" data-subplot="xy" x="34" y="20" width="320" height="250" fill="var(--pltly-plot-bg, #fff)">
+</rect>
+<g class="pltly-ygrid">
+<line x1="34" y1="205.1" x2="354" y2="205.1" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="34" y1="140.19" x2="354" y2="140.19" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="34" y1="75.28999999999999" x2="354" y2="75.28999999999999" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+</g>
+<line x1="34" y1="270" x2="354" y2="270" stroke="var(--pltly-zeroline, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<g class="pltly-marks">
+<g class="pltly-bars" data-trace="0" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="41.26" y="162.91" width="9.479999999999999" height="107.09" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(46,173.1109581027668) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">330</text>
+<rect x="53.1" y="149.93" width="9.479999999999997" height="120.07" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(57.84,159.890576284585) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">370</text>
+<rect x="64.94" y="148.63" width="9.48" height="121.37" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(69.68,158.49303003952568) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">374</text>
+<rect x="76.78" y="145.39" width="9.479999999999997" height="124.61" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(81.52,155.64844071146246) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">384</text>
+<rect x="88.62" y="155.45" width="9.479999999999997" height="114.55000000000001" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(93.36,165.51683201581028) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">353</text>
+<rect x="100.46" y="167.13" width="9.480000000000004" height="102.87" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(105.19999999999999,176.34678616600792) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">317</text>
+<rect x="112.3" y="169.4" width="9.480000000000004" height="100.6" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(117.03999999999999,178.84845849802372) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">310</text>
+<rect x="124.14" y="173.62" width="9.480000000000004" height="96.38" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(128.88,183.5056747035573) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">297</text>
+<rect x="135.98000000000002" y="164.53" width="9.47999999999999" height="105.47" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(140.72,174.56896166007905) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">325</text>
+<rect x="147.82" y="159.02" width="9.480000000000004" height="110.97999999999999" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(152.56,169.24708656126484) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">342</text>
+<rect x="159.66" y="153.82" width="9.47999999999999" height="116.18" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(164.39999999999998,163.8903158102767) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">358</text>
+<rect x="171.5" y="144.74" width="9.47999999999999" height="125.26" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(176.24,154.9061201581028) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">386</text>
+<rect x="183.34" y="149.61" width="9.47999999999999" height="120.38999999999999" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(188.07999999999998,158.8267861660079) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">371</text>
+<rect x="195.18" y="151.88" width="9.47999999999999" height="118.12" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(199.92000000000002,162.14366640316206) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">364</text>
+<rect x="207.02" y="163.88" width="9.47999999999999" height="106.12" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(211.76,173.82141541501974) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">327</text>
+<rect x="218.86" y="173.3" width="9.47999999999999" height="96.69999999999999" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(223.60000000000002,183.44347549407115) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">298</text>
+<rect x="230.7" y="170.05" width="9.480000000000018" height="99.94999999999999" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(235.44,180.25444189723322) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">308</text>
+<rect x="242.54" y="168.43" width="9.480000000000018" height="101.57" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(247.28,177.8314272727273) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">313</text>
+<rect x="254.38" y="155.45" width="9.480000000000018" height="114.55000000000001" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(259.12,165.51683201581025) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">353</text>
+<rect x="266.22" y="176.86" width="9.47999999999999" height="93.13999999999999" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(270.96000000000004,186.8048992094862) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">287</text>
+<rect x="278.06" y="148.63" width="9.47999999999999" height="121.37" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(282.79999999999995,158.49303003952568) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">374</text>
+<rect x="289.9" y="146.04000000000002" width="9.47999999999999" height="123.96" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(294.64,156.16954031620557) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">382</text>
+<rect x="301.74" y="156.1" width="9.480000000000018" height="113.9" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(306.48,165.4143324110672) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">351</text>
+<rect x="313.58" y="167.78" width="9.480000000000018" height="102.22" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(318.32,177.0943324110672) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">315</text>
+<rect x="325.42" y="170.05" width="9.479999999999961" height="99.94999999999999" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(330.15999999999997,180.25444189723322) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">308</text>
+<rect x="337.26" y="173.94" width="9.480000000000018" height="96.06" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(342,184.08870118577073) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">296</text>
+</g>
+<g class="pltly-bars" data-trace="1" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="41.26" y="113.58" width="9.479999999999999" height="49.33" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(46,122.86646205533596) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">152</text>
+<rect x="53.1" y="102.23" width="9.479999999999997" height="47.7" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(57.84,111.54781620553358) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">147</text>
+<rect x="64.94" y="98.98" width="9.48" height="49.64999999999999" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(69.68,108.29433241106719) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">153</text>
+<rect x="76.78" y="103.85" width="9.479999999999997" height="41.540000000000006" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(81.52,113.22704071146242) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">128</text>
+<rect x="88.62" y="114.56" width="9.479999999999997" height="40.889999999999986" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(93.36,123.94226640316204) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">126</text>
+<rect x="100.46" y="132.07999999999998" width="9.480000000000004" height="35.05" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(105.19999999999999,141.53194229249007) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">108</text>
+<rect x="112.3" y="136.63" width="9.480000000000004" height="32.77000000000001" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(117.03999999999999,145.3259588932806) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">101</text>
+<rect x="124.14" y="132.07999999999998" width="9.480000000000004" height="41.540000000000006" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(128.88,141.4570407114624) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">128</text>
+<rect x="135.98000000000002" y="120.4" width="9.47999999999999" height="44.129999999999995" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(140.72,129.8101367588933) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">136</text>
+<rect x="147.82" y="106.12" width="9.480000000000004" height="52.900000000000006" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(152.56,115.53013675889328) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">163</text>
+<rect x="159.66" y="102.55" width="9.47999999999999" height="51.269999999999996" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(164.39999999999998,111.86781620553357) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">158</text>
+<rect x="171.5" y="98.98" width="9.47999999999999" height="45.75999999999999" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(176.24,107.66028181818182) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">141</text>
+<rect x="183.34" y="104.5" width="9.47999999999999" height="45.110000000000014" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(188.07999999999998,113.91536245059288) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">139</text>
+<rect x="195.18" y="115.21" width="9.47999999999999" height="36.67" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(199.92000000000002,123.85892766798418) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">113</text>
+<rect x="207.02" y="133.06" width="9.47999999999999" height="30.819999999999993" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(211.76,140.9372671936759) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">95</text>
+<rect x="218.86" y="136.95" width="9.47999999999999" height="36.35000000000001" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(223.60000000000002,145.60589525691697) scale(0.5945675889328056) rotate(90,0,-4.423828125)" style="white-space:pre">112</text>
+<rect x="230.7" y="132.41" width="9.480000000000018" height="37.640000000000015" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(235.44,141.0676371541502) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">116</text>
+<rect x="242.54" y="120.72" width="9.480000000000018" height="47.71000000000001" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(247.28,130.03781620553357) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">147</text>
+<rect x="254.38" y="106.45" width="9.480000000000018" height="48.999999999999986" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(259.12,114.97699486166007) scale(0.5945675889328056) rotate(90,0,-4.306640625)" style="white-space:pre">151</text>
+<rect x="266.22" y="139.22" width="9.47999999999999" height="37.640000000000015" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(270.96000000000004,147.8776371541502) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">116</text>
+<rect x="278.06" y="99.63" width="9.47999999999999" height="49" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(282.79999999999995,108.15699486166007) scale(0.5945675889328056) rotate(90,0,-4.306640625)" style="white-space:pre">151</text>
+<rect x="289.9" y="105.15" width="9.47999999999999" height="40.89" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(294.64,114.53226640316205) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">126</text>
+<rect x="301.74" y="115.86" width="9.480000000000018" height="40.239999999999995" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(306.48,125.31368418972333) scale(0.5945675889328056) rotate(90,0,-4.423828125)" style="white-space:pre">124</text>
+<rect x="313.58" y="133.38" width="9.480000000000018" height="34.400000000000006" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(318.32,142.8371679841897) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">106</text>
+<rect x="325.42" y="137.6" width="9.479999999999961" height="32.45000000000002" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(330.15999999999997,147.09548972332016) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">100</text>
+<rect x="337.26" y="132.73000000000002" width="9.480000000000018" height="41.209999999999994" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(342,141.95375375494072) scale(0.5945675889328056) rotate(90,0,-4.423828125)" style="white-space:pre">127</text>
+</g>
+<g class="pltly-bars" data-trace="2" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="41.26" y="51.93" width="9.479999999999999" height="61.65" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(46,61.392393675889316) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">190</text>
+<rect x="53.1" y="46.41" width="9.479999999999997" height="55.82000000000001" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(57.84,55.6337537549407) scale(0.5945675889328056) rotate(90,0,-4.423828125)" style="white-space:pre">172</text>
+<rect x="64.94" y="50.629999999999995" width="9.48" height="48.35000000000001" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(69.68,60.146392490118565) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">149</text>
+<rect x="76.78" y="54.52" width="9.479999999999997" height="49.32999999999999" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(81.52,63.80646205533596) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">152</text>
+<rect x="88.62" y="69.45" width="9.479999999999997" height="45.11" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(93.36,78.86536245059287) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">139</text>
+<rect x="100.46" y="87.95" width="9.480000000000004" height="44.129999999999995" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(105.19999999999999,97.36013675889326) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">136</text>
+<rect x="112.3" y="84.05" width="9.480000000000004" height="52.58" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(117.03999999999999,93.43226640316203) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">162</text>
+<rect x="124.14" y="77.89" width="9.480000000000004" height="54.19" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(128.88,87.11549565217389) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">167</text>
+<rect x="135.98000000000002" y="59.39" width="9.47999999999999" height="61.010000000000005" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(140.72,68.79839486166006) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">188</text>
+<rect x="147.82" y="48.36" width="9.480000000000004" height="57.760000000000005" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(152.56,57.529754940711456) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">178</text>
+<rect x="159.66" y="50.95" width="9.47999999999999" height="51.599999999999994" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(164.39999999999998,60.2782675889328) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">159</text>
+<rect x="171.5" y="47.06" width="9.47999999999999" height="51.92" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(176.24,56.51716798418971) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">160</text>
+<rect x="183.34" y="59.39" width="9.47999999999999" height="45.11" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(188.07999999999998,68.80536245059288) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">139</text>
+<rect x="195.18" y="66.53" width="9.47999999999999" height="48.67999999999999" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(199.92000000000002,75.89136363636362) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">150</text>
+<rect x="207.02" y="85.35" width="9.47999999999999" height="47.71000000000001" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(211.76,94.66781620553357) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">147</text>
+<rect x="218.86" y="87.95" width="9.47999999999999" height="49" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(223.60000000000002,96.47699486166006) scale(0.5945675889328056) rotate(90,0,-4.306640625)" style="white-space:pre">151</text>
+<rect x="230.7" y="74.64" width="9.480000000000018" height="57.769999999999996" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(235.44,83.80975494071146) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">178</text>
+<rect x="242.54" y="63.61" width="9.480000000000018" height="57.11" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(247.28,72.77975494071146) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">176</text>
+<rect x="254.38" y="45.11" width="9.480000000000018" height="61.34" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(259.12,54.52884624505928) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">189</text>
+<rect x="266.22" y="96.39" width="9.47999999999999" height="42.83" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(270.96000000000004,105.76355691699602) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">132</text>
+<rect x="278.06" y="51.93" width="9.47999999999999" height="47.699999999999996" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(282.79999999999995,61.247816205533574) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">147</text>
+<rect x="289.9" y="56.47" width="9.47999999999999" height="48.68000000000001" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(294.64,65.83136363636362) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">150</text>
+<rect x="301.74" y="71.07" width="9.480000000000018" height="44.79" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(306.48,80.47491106719367) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">138</text>
+<rect x="313.58" y="82.11" width="9.480000000000018" height="51.269999999999996" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(318.32,91.42781620553359) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">158</text>
+<rect x="325.42" y="85.03" width="9.479999999999961" height="52.56999999999999" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(330.15999999999997,94.41226640316204) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">162</text>
+<rect x="337.26" y="78.86" width="9.480000000000018" height="53.870000000000005" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(342,88.27884624505928) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">166</text>
+</g>
+<g class="pltly-bars" data-trace="3" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="41.26" y="43.81" width="9.479999999999999" height="8.120000000000001" fill="#d62728">
+</rect>
+<rect x="53.1" y="42.19" width="9.479999999999997" height="4.219999999999999" fill="#d62728">
+</rect>
+<rect x="64.94" y="42.519999999999996" width="9.48" height="8.11" fill="#d62728">
+</rect>
+<rect x="76.78" y="49.33" width="9.479999999999997" height="5.190000000000005" fill="#d62728">
+</rect>
+<rect x="88.62" y="59.07" width="9.479999999999997" height="10.380000000000003" fill="#d62728">
+</rect>
+<rect x="100.46" y="79.50999999999999" width="9.480000000000004" height="8.440000000000005" fill="#d62728">
+</rect>
+<rect x="112.3" y="77.89" width="9.480000000000004" height="6.159999999999997" fill="#d62728">
+</rect>
+<rect x="124.14" y="66.86" width="9.480000000000004" height="11.030000000000001" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(128.88,74.91145691699603) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">34</text>
+<rect x="135.98000000000002" y="51.6" width="9.47999999999999" height="7.789999999999999" fill="#d62728">
+</rect>
+<rect x="147.82" y="37" width="9.480000000000004" height="11.36" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(152.56,44.86333201581027) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">35</text>
+<rect x="159.66" y="43.17" width="9.47999999999999" height="7.779999999999998" fill="#d62728">
+</rect>
+<rect x="171.5" y="42.84" width="9.47999999999999" height="4.219999999999999" fill="#d62728">
+</rect>
+<rect x="183.34" y="50.629999999999995" width="9.47999999999999" height="8.760000000000002" fill="#d62728">
+</rect>
+<rect x="195.18" y="60.04" width="9.47999999999999" height="6.490000000000002" fill="#d62728">
+</rect>
+<rect x="207.02" y="73.35" width="9.47999999999999" height="11.999999999999993" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(211.76,81.11578577075097) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">37</text>
+<rect x="218.86" y="78.21000000000001" width="9.47999999999999" height="9.740000000000002" fill="#d62728">
+</rect>
+<rect x="230.7" y="67.5" width="9.480000000000018" height="7.140000000000001" fill="#d62728">
+</rect>
+<rect x="242.54" y="52.25" width="9.480000000000018" height="11.36" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(247.28,60.11333201581027) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">35</text>
+<rect x="254.38" y="37.65" width="9.480000000000018" height="7.460000000000001" fill="#d62728">
+</rect>
+<rect x="266.22" y="93.79" width="9.47999999999999" height="2.5999999999999943" fill="#d62728">
+</rect>
+<rect x="278.06" y="44.14" width="9.47999999999999" height="7.789999999999999" fill="#d62728">
+</rect>
+<rect x="289.9" y="51.6" width="9.47999999999999" height="4.869999999999997" fill="#d62728">
+</rect>
+<rect x="301.74" y="61.01" width="9.480000000000018" height="10.060000000000002" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(306.48,68.20792727272728) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">31</text>
+<rect x="313.58" y="73.99000000000001" width="9.480000000000018" height="8.119999999999997" fill="#d62728">
+</rect>
+<rect x="325.42" y="79.19" width="9.479999999999961" height="5.840000000000003" fill="#d62728">
+</rect>
+<rect x="337.26" y="68.15" width="9.480000000000018" height="10.71" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(342,76.10042687747035) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">33</text>
+</g>
+</g>
+<g class="pltly-xaxis" data-range="1999.9864864864865,2027.0135135135135">
+<g class="pltly-axis-labels">
+<text x="34.16" y="283" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2000</text>
+<text x="152.56" y="283" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2010</text>
+<text x="270.96000000000004" y="283" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2020</text>
+</g>
+</g>
+<g class="pltly-yaxis" data-range="0,770.3862660944206">
+<g class="pltly-axis-labels">
+<text x="33" y="274.2" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">0</text>
+<text x="33" y="209.29999999999998" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">200</text>
+<text x="33" y="144.39" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">400</text>
+<text x="33" y="79.49" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">600</text>
+</g>
+</g>
+<g class="pltly-annotations">
+<g class="pltly-annotation" data-index="0" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(34,27)">
+<rect x="0.5" y="0.5" width="23" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="11.826416015625" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">697</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="2" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(59,26)">
+<rect x="0.5" y="0.5" width="20" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="10.7333984375" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">701</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="4" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(81,42)">
+<rect x="0.5" y="0.5" width="23" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="12.143310546875" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">650</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="5" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(93,63)">
+<rect x="0.5" y="0.5" width="23" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="11.778076171875" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">587</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="7" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(117,50)">
+<rect x="0.5" y="0.5" width="23" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="12.175537109375" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">626</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="8" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(129,35)">
+<rect x="0.5" y="0.5" width="23" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="11.8291015625" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">673</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="9" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(142,20)">
+<rect x="0.5" y="0.5" width="21" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="10.752197265625" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">718</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="11" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(164,26)">
+<rect x="0.5" y="0.5" width="23" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="11.966064453125" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">700</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="13" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(188,43)">
+<rect x="0.5" y="0.5" width="23" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="12.076171875" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">647</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="15" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(213,61)">
+<rect x="0.5" y="0.5" width="21" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="10.91064453125" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">591</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="17" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(236,35)">
+<rect x="0.5" y="0.5" width="21" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="10.76025390625" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">671</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="18" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(248,21)">
+<rect x="0.5" y="0.5" width="21" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="10.76025390625" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">716</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="19" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(259,77)">
+<rect x="0.5" y="0.5" width="23" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="12.213134765625" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">543</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="20" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(271,27)">
+<rect x="0.5" y="0.5" width="23" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="12.23193359375" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">696</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="22" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(294,44)">
+<rect x="0.5" y="0.5" width="24" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="12.5166015625" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">644</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="23" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(306,57)">
+<rect x="0.5" y="0.5" width="24" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="12.433349609375" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">604</text>
+</g>
+</g>
+<g class="pltly-annotation" data-index="25" pointer-events="none">
+<g class="pltly-annotation-text" transform="translate(330,51)">
+<rect x="0.5" y="0.5" width="23" height="16" fill="rgba(0,0,0,0)" stroke="rgba(0,0,0,0)" stroke-width="1">
+</rect>
+<text x="12.119140625" y="12.65625" text-anchor="middle" font-family="Inter" font-size="11" fill="var(--pltly-text, #444)" style="white-space:pre">622</text>
+</g>
+</g>
+</g>
+</svg>

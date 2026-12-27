@@ -96,10 +96,10 @@ src/
 │   ├── symbols.ts       # `marker.symbol` paths (plotly's symbol_defs, by name)
 │   ├── pattern.ts       # `marker.pattern`: tile geometry and colors
 │   ├── PatternFill.tsx  # Renders patterns, and bar swatches for legend / unified hover
-│   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts
+│   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts; barTextBox: where one shows
 │   ├── shapes.ts        # `layout.shapes`: lines, rects and paths on axis or paper coordinates, sized in their units or px
 │   ├── images.ts        # `layout.images`: pictures on axis or paper coordinates, by layer
-│   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels
+│   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels; `annotationoverlap: 'hide'` (bar labels too, with `bartextpriority`)
 │   ├── AnnotationLayer.tsx  # Renders annotations; click / hover events
 │   ├── dash.ts          # line.dash → stroke-dasharray (plotly dashStyle)
 │   ├── modules.ts       # `pltly/svg/modules`: histogram, heatmap, scattergl, scaleanchor, images, pan (gestures); passed in `modules`, so apps that don't use them don't bundle them
@@ -134,7 +134,7 @@ src/
 │   └── index.ts
 ├── gallery/           # Charts drawn in Node (Inter fixtures) and compared with `gallery/svg/*.svg`; `README.md` shows them all. Not built
 │   ├── pie.tsx          # The pie configs (also the demo's `pie.html`)
-│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`
+│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`)
 │   └── gallery.test.tsx
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)

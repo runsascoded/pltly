@@ -387,6 +387,7 @@ const FIXTURE_LIST: InteractFixture[] = [
     props: { data: Array.from({ length: 26 }, (_, i) => ({ type: 'scatter', mode: 'lines', name: `${2001 + i}`, x: [1, 2, 3], y: [i, i + 3, i + 1] })), layout: { ...baseLayout, legend: {} } },
   },
   crowdedBars(),
+  crowdedBars(-1),
   hoverTitleTotal(),
   {
     id: 'tall-legend-end',
@@ -494,17 +495,24 @@ function onErrorDefault(): InteractFixture[] {
   ]
 }
 
-/** crashes' Car Crash Deaths on a phone: 26 stacked bars, inside labels, a total above each (an annotation). */
-function crowdedBars(): InteractFixture {
+/** crashes' Car Crash Deaths on a phone: 26 stacked bars, inside labels, a total above each (an annotation). With
+ *  `bartextpriority`, the inside labels the totals cover give way too. */
+function crowdedBars(bartextpriority?: number): InteractFixture {
   const years = Array.from({ length: 26 }, (_, i) => 2001 + i)
   const wave = (k: number, amp: number, base: number) => years.map((y, i) => Math.round(base + amp * Math.sin(i * 0.7 + k) - (y === 2020 ? base * 0.25 : 0) + ((i * 37 + k * 11) % 23)))
   const kinds: [string, number[]][] = [['Drivers', wave(0, 40, 330)], ['Passengers', wave(1, 25, 120)], ['Pedestrians', wave(2, 20, 150)], ['Cyclists', wave(3, 4, 14)]]
   const totals = years.map((_, i) => kinds.reduce((s, [, ys]) => s + ys[i], 0))
   const priority = interestPriority(totals)
   return {
-    id: 'crowded-bars',
-    title: "Crowded labels on a phone: `annotationoverlap`, `bartextpad`, `uniformtext` (SVG only)",
-    note: "totals that would overlap give way, keeping the latest year, the max and min, then peaks and troughs (`interestPriority`); inside labels fill the thin bars (`bartextpad: 'scaled'`), too-short segments drop (`uniformtext` hide, 7px). plotly ignores the first two",
+    ...bartextpriority === undefined ? {
+      id: 'crowded-bars',
+      title: "Crowded labels on a phone: `annotationoverlap`, `bartextpad`, `uniformtext` (SVG only)",
+      note: "totals that would overlap give way, keeping the latest year, the max and min, then peaks and troughs (`interestPriority`); inside labels fill the thin bars (`bartextpad: 'scaled'`), too-short segments drop (`uniformtext` hide, 7px). plotly ignores the first two",
+    } : {
+      id: 'crowded-bars-labels',
+      title: `The same, with \`bartextpriority: ${bartextpriority}\` (SVG only)`,
+      note: 'the inside labels a total covers give way to it (totals rank 0 and up), so none overlap',
+    },
     width: 360,
     svgOnly: true,
     props: {
@@ -517,6 +525,7 @@ function crowdedBars(): InteractFixture {
         uniformtext: { mode: 'hide', minsize: 7 },
         bartextpad: 'scaled',
         annotationoverlap: 'hide',
+        ...bartextpriority !== undefined && { bartextpriority },
         annotations: years.map((x, i) => ({ x, y: totals[i], text: `${totals[i]}`, showarrow: false, yanchor: 'bottom', font: { size: 10 }, priority: priority[i] })),
       },
     },

@@ -46,6 +46,9 @@ export interface BarText {
   /** From the point the label keeps at any `scale` (by its bar's edge, or center) to its center, per unit of `scale`. */
   dx: number
   dy: number
+  /** Its box before the transform, as fitted (glyphs' height, with `bartextpad: 'scaled'`): `barTextBox`. */
+  width: number
+  height: number
 }
 
 /** A bar in pixels, as drawn: position-axis edges and size-axis base → end (`y1 < y0` for a vertical
@@ -213,7 +216,19 @@ export function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont,
     cy,
     dx,
     dy,
+    width,
+    height,
   }
+}
+
+/** Where a label shows, in pixels: its box, scaled and turned as drawn (`BarLabel`'s transform), for overlap checks. */
+export function barTextBox({ x, y, scale, angle, cy, width, height }: BarText): { left: number, right: number, top: number, bottom: number } {
+  const a = angle * PI / 180
+  const w = scale * (abs(width * cos(a)) + abs(height * sin(a))) / 2
+  const h = scale * (abs(width * sin(a)) + abs(height * cos(a))) / 2
+  // (turned about its center, (0, cy) before the scale)
+  const yc = y + scale * cy
+  return { left: x - w, right: x + w, top: yc - h, bottom: yc + h }
 }
 
 /**

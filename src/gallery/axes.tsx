@@ -4,12 +4,13 @@ import { SceneSvg } from '../svg/SvgPlot'
 import { layoutScene } from '../svg/scene'
 import type { Layout, Trace, Y2AxisLayout } from '../svg/schema'
 import type { GalleryEnv, GalleryItem } from './pie'
+import { interestPriority } from '../core/interest'
 
 const W = 560
 const H = 320
 
-const figure = ({ font, measureText }: GalleryEnv, data: Trace[], layout: Layout) => (
-  <SceneSvg standalone scene={layoutScene(data, { width: W, height: H, font, ...layout }, { width: W, height: H, measureText })} />
+const figure = ({ font, measureText }: GalleryEnv, data: Trace[], layout: Layout, { width = W, height = H } = {}) => (
+  <SceneSvg standalone scene={layoutScene(data, { width, height, font, ...layout }, { width, height, measureText })} />
 )
 
 // crashes' "Car Crash Deaths": deaths by year (stacked bars), and the state's population (a line on a right y2)
@@ -61,6 +62,24 @@ const twelveMonths = (env: GalleryEnv) => figure(env, [2024, 2025, 2026].map((ye
   shapes: [{ type: 'line', xref: 'x', yref: 'paper', x0: '2026-01-01', x1: '2026-01-01', y0: 0, y1: 1, line: { color: '#888', width: 1, dash: 'dot' } }],
 })
 
+/** crashes' Car Crash Deaths on a phone: 26 stacked bars, inside labels, each year's total above (an annotation,
+ *  ranked by `interestPriority`). */
+const crashYears = Array.from({ length: 26 }, (_, i) => 2001 + i)
+const wave = (k: number, amp: number, base: number) => crashYears.map((y, i) => Math.round(base + amp * Math.sin(i * 0.7 + k) - (y === 2020 ? base * 0.25 : 0) + ((i * 37 + k * 11) % 23)))
+const kinds: [string, number[]][] = [['Drivers', wave(0, 40, 330)], ['Passengers', wave(1, 25, 120)], ['Pedestrians', wave(2, 20, 150)], ['Cyclists', wave(3, 4, 14)]]
+const totals = crashYears.map((_, i) => kinds.reduce((s, [, ys]) => s + ys[i], 0))
+const totalPriority = interestPriority(totals)
+const crowded = (bartextpriority?: number) => (env: GalleryEnv) => figure(env, kinds.map(([name, y]): Trace => ({ type: 'bar', name, x: crashYears, y, texttemplate: '%{y}', textposition: 'inside' })), {
+  barmode: 'stack',
+  showlegend: false,
+  margin: { l: 34, r: 6, t: 20, b: 30 },
+  uniformtext: { mode: 'hide', minsize: 7 },
+  bartextpad: 'scaled',
+  annotationoverlap: 'hide',
+  bartextpriority,
+  annotations: crashYears.map((x, i) => ({ x, y: totals[i], text: `${totals[i]}`, showarrow: false, yanchor: 'bottom', font: { size: 11 }, priority: totalPriority[i] })),
+}, { width: 360, height: 300 })
+
 export const AXES_GALLERY: GalleryItem[] = [
   {
     name: 'axes-y2-own-ticks',
@@ -85,5 +104,17 @@ export const AXES_GALLERY: GalleryItem[] = [
     title: '`line.segments`: one line, two colors',
     desc: "pltly: each 12-month line takes the calendar year's color: the year before's up to Jan 1 (dotted), its own after, which the legend shows. Each stays one trace, for hover, the legend and pins.",
     render: twelveMonths,
+  },
+  {
+    name: 'bars-crowded-totals',
+    title: "`annotationoverlap: 'hide'`: totals give way to each other",
+    desc: 'pltly: on a phone, the totals above the bars that would overlap give way, keeping the latest year, the max and min, then peaks and troughs (`interestPriority`). But a total can still cover the top label of the bar beside it.',
+    render: crowded(),
+  },
+  {
+    name: 'bars-crowded-labels',
+    title: '`bartextpriority`: and labels to totals',
+    desc: 'pltly: with `bartextpriority: -1`, the inside labels take part too, below every total, so the labels a total covers give way to it.',
+    render: crowded(-1),
   },
 ]

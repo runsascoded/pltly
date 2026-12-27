@@ -788,6 +788,12 @@ export interface Layout {
   /** pltly's (plotly ignores it, drawing them all): `'hide'` drops each annotation whose text (or box, with a
    *  background or border) overlaps one with a higher `priority`. Default `'show'`. */
   annotationoverlap?: 'show' | 'hide'
+  /** pltly's: with `annotationoverlap: 'hide'`, bar labels take part too, all at this priority. An annotation that
+   *  overlaps a label of higher priority gives way, and the reverse; labels give way to each other too (the earlier
+   *  trace's, then point's, first), and ties go to annotations. E.g. `-1` under annotations ranked by
+   *  `interestPriority` (0 and up): stack totals above bars keep their place, and the neighbors' labels they cover
+   *  go. Unset: bar labels neither hide nor hide anything. */
+  bartextpriority?: number
   /** What dragging the plot area does to the axes without `fixedrange` (`<SvgPlot>`'s `onRelayout` gets the new
    *  ranges): `'zoom'` (plotly's default) zooms to a box, `'pan'` pans; `'select'`, `'lasso'` and `false` do nothing.
    *  Touch drags scroll the page unless `touchDrag`. */
@@ -1302,6 +1308,7 @@ export const LAYOUT_SPEC: SpecNode = {
   images: (v: unknown) => Array.isArray(v),
   annotations: (v: unknown) => Array.isArray(v),
   annotationoverlap: ['show', 'hide'],
+  bartextpriority: isNumber,
   dragmode: ['pan', 'zoom', 'select', 'lasso', false],
   clickmode: ['event', 'none'],
   uirevision: IGNORED,

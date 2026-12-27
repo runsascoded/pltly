@@ -1631,3 +1631,45 @@ describe('`line.segments` (pltly): one trace, restyled from each `x` on', () => 
     ])
   })
 })
+
+describe('`bartextpriority` (pltly): bar labels in `annotationoverlap: \'hide\'`', () => {
+  // two stacks, each label at its segment's top; a wide annotation across the top ones
+  const stacks = (layout: Layout) => {
+    const s = scene([
+      { type: 'bar', x: ['a', 'b'], y: [10, 10], text: ['a0', 'b0'], textposition: 'inside' },
+      { type: 'bar', x: ['a', 'b'], y: [10, 10], text: ['a1', 'b1'], textposition: 'inside' },
+    ], {
+      barmode: 'stack',
+      yaxis: { range: [0, 20] },
+      annotations: [{ x: 'a', y: 19, text: 'X'.repeat(64), showarrow: false, priority: 0 }],
+      ...layout,
+    })
+    return { labels: s.bars.map(b => b.texts.map(t => t.lines[0])), annotations: s.annotations.length }
+  }
+  it('labels give way to annotations of higher priority, and the reverse; unset, neither hides the other', () => {
+    expect([
+      stacks({ annotationoverlap: 'hide' }),
+      stacks({ annotationoverlap: 'hide', bartextpriority: -1 }),
+      stacks({ annotationoverlap: 'hide', bartextpriority: 1 }),
+      // (ties go to annotations)
+      stacks({ annotationoverlap: 'hide', bartextpriority: 0 }),
+      stacks({ annotationoverlap: 'show', bartextpriority: -1 }),
+    ]).toEqual([
+      { labels: [['a0', 'b0'], ['a1', 'b1']], annotations: 1 },
+      { labels: [['a0', 'b0'], []], annotations: 1 },
+      { labels: [['a0', 'b0'], ['a1', 'b1']], annotations: 0 },
+      { labels: [['a0', 'b0'], []], annotations: 1 },
+      { labels: [['a0', 'b0'], ['a1', 'b1']], annotations: 1 },
+    ])
+  })
+  it('labels give way to each other too: the earlier trace\'s first', () => {
+    const grouped = (layout: Layout) => scene([
+      { type: 'bar', x: ['a'], y: [10], text: ['first label, long'], textposition: 'outside', constraintext: 'none' },
+      { type: 'bar', x: ['a'], y: [10], text: ['second label, long'], textposition: 'outside', constraintext: 'none' },
+    ], { barmode: 'group', bargap: 0.9, yaxis: { range: [0, 20] }, ...layout }).bars.map(b => b.texts.map(t => t.lines[0]))
+    expect([grouped({ annotationoverlap: 'hide' }), grouped({ annotationoverlap: 'hide', bartextpriority: 0 })]).toEqual([
+      [['first label, long'], ['second label, long']],
+      [['first label, long'], []],
+    ])
+  })
+})

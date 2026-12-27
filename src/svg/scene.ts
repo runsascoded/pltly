@@ -42,7 +42,7 @@ import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels,
 import { defaultMeasureText } from '../core/measure'
 import { patternScene, type PatternLayout, type PatternScene } from './pattern'
 import { pointTextOffset, splitLines, templateString } from './text'
-import { barText, hasBarText, uniformBarTexts, type BarText } from './barText'
+import { barText, barTextBox, hasBarText, uniformBarTexts, type BarText } from './barText'
 import { annotationExtremes, layoutAnnotations, resolveAnnotations, type AnnotationScene } from './annotations'
 import { layoutShapes, resolveShapes, shapeExtremes, type ShapeScene, type ToCalc } from './shapes'
 import type { ImageLayers, ResolvedImage } from './images'
@@ -1166,6 +1166,22 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     size: { width, height },
   })
 
+  // `annotationoverlap: 'hide'`: annotations that overlap give way by `priority`; with `bartextpriority` (pltly), bar
+  // labels take part too, at that priority
+  const hiding = layout.annotationoverlap === 'hide'
+  const labelPriority = hiding ? layout.bartextpriority : undefined
+  const labels = labelPriority === undefined ? [] : barMarks.flatMap((m, mi) => m.texts.map(t => ({ mi, t, box: barTextBox(t), priority: labelPriority })))
+  const { annotations: laidAnnotations, othersKept } = layoutAnnotations(annotations, {
+    axes: mapped,
+    gs: passes.gs,
+    size,
+    hoverlabel: layout.hoverlabel,
+    measure,
+    hideOverlaps: hiding ? { priority: i => layout.annotations![i].priority ?? 0, others: labels } : undefined,
+  })
+  const hidden = new Set(labels.filter((_, k) => !othersKept[k]).map(l => l.t))
+  const shownBars = hidden.size ? barMarks.map(m => ({ ...m, texts: m.texts.filter(t => !hidden.has(t)) })) : barMarks
+
   return {
     width,
     height,
@@ -1180,19 +1196,12 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     yaxis: results.y.scene,
     yaxis2: used.has('y2') ? results.y2.scene : null,
     heatmaps: heatmapMarks,
-    bars: barMarks,
+    bars: shownBars,
     scatters: scatterMarks,
     colorbars: passes.colorbars,
     shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),
     images: imagesModule ? imagesModule.layoutImages(images, byAxis(id => mapped[id].abs), passes.gs) : NO_IMAGES,
-    annotations: layoutAnnotations(annotations, {
-      axes: mapped,
-      gs: passes.gs,
-      size,
-      hoverlabel: layout.hoverlabel,
-      measure,
-      hideOverlaps: layout.annotationoverlap === 'hide' ? i => layout.annotations![i].priority ?? 0 : undefined,
-    }),
+    annotations: laidAnnotations,
     legend: passes.legend,
     title: mainTitle(layout, font, passes.gs, size),
     hover,

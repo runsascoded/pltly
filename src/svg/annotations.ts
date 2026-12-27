@@ -261,9 +261,10 @@ export function layoutAnnotations(annotations: readonly ResolvedAnnotation[], op
   size: { width: number, height: number }
   hoverlabel: HoverLabel | undefined
   measure: MeasureText
-  /** `layout.annotationoverlap: 'hide'`: each annotation's `priority` (by index). */
-  hideOverlaps?: (i: number) => number
-}): AnnotationScene[] {
+  /** `layout.annotationoverlap: 'hide'`: each annotation's `priority` (by index), and `others` that take part
+   *  (bar labels, with `layout.bartextpriority`): their boxes and priorities. */
+  hideOverlaps?: { priority: (i: number) => number, others?: readonly Overlapping[] }
+}): { annotations: AnnotationScene[], othersKept: boolean[] } {
   const { axes, gs, size, hoverlabel, measure, hideOverlaps } = opts
   const offscreen = ({ ref, v, tail }: Placement) => {
     if (ref === 'paper') return false
@@ -348,25 +349,31 @@ export function layoutAnnotations(annotations: readonly ResolvedAnnotation[], op
     }
     return [{ scene, footprint }]
   })
-  return (hideOverlaps ? withoutOverlaps(laid, hideOverlaps) : laid).map(l => l.scene)
+  if (!hideOverlaps) return { annotations: laid.map(l => l.scene), othersKept: [] }
+  const others = hideOverlaps.others ?? []
+  const kept = keepClear([...laid.map(l => ({ box: l.footprint, priority: hideOverlaps.priority(l.scene.i) })), ...others])
+  return { annotations: laid.filter((_, k) => kept[k]).map(l => l.scene), othersKept: kept.slice(laid.length) }
 }
 
 type Footprint = ReturnType<typeof rotateBox>
 
+/** Something `annotationoverlap: 'hide'` weighs against the annotations: its box, and priority. */
+export interface Overlapping { box: Footprint, priority: number }
+
 /**
- * `layout.annotationoverlap: 'hide'` (pltly's; plotly draws them all): from the highest `priority` down (ties:
- * the earlier annotation first), each annotation is kept unless it overlaps one already kept. Kept ones stay in
- * their order. Only text (or its box, when that has a background or border) counts, not lines to points.
+ * `layout.annotationoverlap: 'hide'` (pltly's; plotly draws them all): from the highest `priority` down (ties: the
+ * earlier item first: annotations, in order, then the others), each item is kept unless it overlaps one already
+ * kept. Only an annotation's text (or its box, when that has a background or border) counts, not lines to points.
  */
-function withoutOverlaps<L extends { scene: AnnotationScene, footprint: Footprint }>(laid: L[], priority: (i: number) => number): L[] {
-  const order = laid.map((_, k) => k).sort((p, q) => priority(laid[q].scene.i) - priority(laid[p].scene.i) || p - q)
+function keepClear(items: readonly Overlapping[]): boolean[] {
+  const order = items.map((_, k) => k).sort((p, q) => items[q].priority - items[p].priority || p - q)
   const kept: Footprint[] = []
-  const keep = new Set<number>()
+  const keep = items.map(() => false)
   for (const k of order) {
-    const b = laid[k].footprint
+    const b = items[k].box
     if (kept.some(o => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom)) continue
     kept.push(b)
-    keep.add(k)
+    keep[k] = true
   }
-  return laid.filter((_, k) => keep.has(k))
+  return keep
 }

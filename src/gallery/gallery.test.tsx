@@ -16,7 +16,7 @@ const env: GalleryEnv = { font: { family: 'Inter', size: 12 }, measureText: font
 /** An element per line, so diffs show what changed. */
 const pretty = (svg: string) => `${svg.replace(/></g, '>\n<')}\n`
 
-const SECTIONS: [string, GalleryItem[]][] = [['Pies', PIE_GALLERY], ['Axes and lines', AXES_GALLERY]]
+const SECTIONS: [string, GalleryItem[]][] = [['Pies', PIE_GALLERY], ['Axes, lines and bars', AXES_GALLERY]]
 
 for (const [section, items] of SECTIONS) {
   describe(section, () => {

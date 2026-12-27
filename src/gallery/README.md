@@ -58,7 +58,7 @@ A whole disc, its label in the middle.
 
 ![One slice][pie-one]
 
-## Axes and lines
+## Axes, lines and bars
 
 ### A second y axis, on its own ticks
 
@@ -84,6 +84,18 @@ pltly: each 12-month line takes the calendar year's color: the year before's up 
 
 ![`line.segments`: one line, two colors][lines-segments]
 
+### `annotationoverlap: 'hide'`: totals give way to each other
+
+pltly: on a phone, the totals above the bars that would overlap give way, keeping the latest year, the max and min, then peaks and troughs (`interestPriority`). But a total can still cover the top label of the bar beside it.
+
+![`annotationoverlap: 'hide'`: totals give way to each other][bars-crowded-totals]
+
+### `bartextpriority`: and labels to totals
+
+pltly: with `bartextpriority: -1`, the inside labels take part too, below every total, so the labels a total covers give way to it.
+
+![`bartextpriority`: and labels to totals][bars-crowded-labels]
+
 [pie-expenses]: svg/pie-expenses.svg
 [pie-expenses-legend]: svg/pie-expenses-legend.svg
 [pie-donut]: svg/pie-donut.svg
@@ -97,3 +109,5 @@ pltly: each 12-month line takes the calendar year's color: the year before's up 
 [axes-y2-sync]: svg/axes-y2-sync.svg
 [axes-y2-syncround]: svg/axes-y2-syncround.svg
 [lines-segments]: svg/lines-segments.svg
+[bars-crowded-totals]: svg/bars-crowded-totals.svg
+[bars-crowded-labels]: svg/bars-crowded-labels.svg
