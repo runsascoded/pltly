@@ -534,7 +534,8 @@ export interface Y2AxisLayout extends YAxisBase {
   overlaying?: 'y' | false
   /** pltly: with `tickmode: 'sync'`, an autoranged linear y2 stretches its range until the values at `y`'s ticks are
    *  round (multiples of 1, 2, 2.5 or 5 × 10ⁿ, the smallest step its data fits in), its zero at `y`'s when both
-   *  show one. Plotly leaves them where they fall (e.g. 0, 7.46, 14.9). */
+   *  show one. Plotly leaves them where they fall (e.g. 0, 7.46, 14.9). `alignDualAxes` (`pltly/plotly`) does much
+   *  the same from the app, for either backend, choosing both axes' ticks (and so moving `y`'s too). */
   syncround?: boolean
 }
 

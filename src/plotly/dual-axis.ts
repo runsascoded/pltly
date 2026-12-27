@@ -117,14 +117,6 @@ function bestCandidateForN(
   return best
 }
 
-/**
- * Compute aligned `dtick` + `range` for two y-axes so they share the same
- * number of gridlines. Both axes use "round number" tick intervals from the
- * 1-2-2.5-5 family.
- *
- * Returns `null` if no good alignment is found (caller should fall back to
- * Plotly defaults).
- */
 /** Resolve tick count range from density config, deprecated params, or defaults */
 function resolveTickRange(options: AlignDualAxesOptions): { minN: number; maxN: number } {
   const { density, height, minTicks, maxTicks } = options
@@ -146,6 +138,18 @@ function resolveTickRange(options: AlignDualAxesOptions): { minN: number; maxN: 
   return { minN: minTicks ?? 4, maxN: maxTicks ?? 8 }
 }
 
+/**
+ * Compute aligned `dtick` + `range` for two y-axes so they share the same
+ * number of gridlines. Both axes use "round number" tick intervals from the
+ * 1-2-2.5-5 family.
+ *
+ * Returns `null` if no good alignment is found (caller should fall back to
+ * Plotly defaults).
+ *
+ * Either backend draws the result. On the SVG backend, `yaxis2: { tickmode: 'sync', syncround: true }` does
+ * much the same from the layout alone: `y` keeps its own ticks and only `y2`'s range stretches, refitted to the
+ * plot's height on every layout.
+ */
 export function alignDualAxes(options: AlignDualAxesOptions): DualAxisAlignment | null {
   try {
     const {
