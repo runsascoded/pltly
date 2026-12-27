@@ -73,6 +73,11 @@ export interface SvgInteractionProps {
   inactiveStyle?: StyleFn
   /** Font weight of the pinned trace's legend text (default 600; `'normal'` disables). */
   boldWeight?: number | 'bold' | 'normal'
+  /** How the pinned trace's legend item shows it's pinned, beyond the bold (hover looks as it did): `'box'` (default)
+   *  a box behind the item, tinted with the legend's text color (`.pltly-legend-pin`, restyled by CSS); `'none'`.
+   *  The item's `<g>` has `pltly-legend-item--pinned` either way. Custom items (`legendItem`) draw their own, from
+   *  their state's `pinned`. */
+  legendPinStyle?: 'box' | 'none'
   /** With two y axes, fade the labels, title and gridlines of the one the active trace isn't on. */
   fadeInactiveAxis?: boolean
   /** Traces that follow the active one (e.g. its average): called with it (or `null`) and `data`, and drawn
@@ -270,6 +275,7 @@ function SvgPlotView({
   activeStyle,
   inactiveStyle,
   boldWeight = 600,
+  legendPinStyle = 'box',
   fadeInactiveAxis = false,
   linkedTraces,
   onRelayout,
@@ -381,6 +387,8 @@ function SvgPlotView({
       onDoubleClick: doubleClickEnabled ? () => { onResetSolo?.(); if (clickEnabled) onLegendDoubleClick() } : undefined,
     },
     fontWeight: (i: number) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
+    pinned: (i: number) => soloTrace !== null && nameOf(i) === soloTrace,
+    pinBox: legendPinStyle === 'box',
     ...legendItem && {
       renderItem: legendItem.render,
       itemState: (i: number): LegendItemState => {
@@ -393,7 +401,7 @@ function SvgPlotView({
         }
       },
     },
-  }), [hoverEnabled, clickEnabled, doubleClickEnabled, boldEnabled, boldWeight, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity])
+  }), [hoverEnabled, clickEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity])
 
   return (
     <div ref={ref} className={className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS} style={{ width: fixedW ?? '100%', ...style }}>

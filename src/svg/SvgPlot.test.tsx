@@ -114,3 +114,24 @@ describe('legend items stay put when one is bold (pinned)', () => {
     expect({ boxes: pinned.boxes, texts: pinned.texts }).toEqual({ boxes: idle.boxes, texts: idle.texts })
   })
 })
+
+describe('a pinned legend item looks pinned (`legendPinStyle`)', () => {
+  const data = ['Fatal', 'Injury', 'Other'].map((name, i) => ({ type: 'bar' as const, name, x: ['a', 'b'], y: [i + 1, i + 2] }))
+  const legend = (props: Partial<SvgPlotProps>) => {
+    const html = renderToStaticMarkup(<SvgPlot data={data} width={500} height={300} measureText={measureText} layout={{ legend: { traceorder: 'normal' } }} {...props} />)
+    const pick = ({ x, y, width, height }: Record<string, string>) => [x, y, width, height].map(Number)
+    return {
+      pinned: elements(html, 'g').filter(g => g.class?.includes('pltly-legend-item--pinned')).map(g => g['data-name']),
+      boxes: elements(html, 'rect').filter(r => r.class === 'pltly-legend-pin').map(pick),
+      hits: elements(html, 'rect').filter(r => r.class === 'pltly-legend-hit').map(pick),
+    }
+  }
+  it("pinned: a box behind the item, over its hit area (`'box'`, the default); `'none'`: just the class", () => {
+    const pinned = legend({ soloTrace: 'Injury' })
+    expect({ pinned: pinned.pinned, boxes: pinned.boxes }).toEqual({ pinned: ['Injury'], boxes: [pinned.hits[1]] })
+    const none = legend({ soloTrace: 'Injury', legendPinStyle: 'none' })
+    expect({ pinned: none.pinned, boxes: none.boxes }).toEqual({ pinned: ['Injury'], boxes: [] })
+    const idle = legend({})
+    expect({ pinned: idle.pinned, boxes: idle.boxes }).toEqual({ pinned: [], boxes: [] })
+  })
+})

@@ -106,7 +106,7 @@ src/
 │   ├── colorscale-check.ts  # Colorscale names and stop arrays the schema accepts (no colors)
 │   ├── schema.ts        # Supported plotly-subset attributes, as TS types and the runtime spec strict mode checks (`schema-parity.test.ts` keeps them in step); UnsupportedFeatureError
 │   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port)
-│   ├── LegendLayer.tsx  # Renders the legend (and custom items, `legendItem`); scrolls it when taller than `maxheight`
+│   ├── LegendLayer.tsx  # Renders the legend (and custom items, `legendItem`); a box behind the pinned item (`legendPinStyle`); scrolls it when taller than `maxheight`
 │   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes (and reserved margins) → plot area
 │   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge
 │   ├── text.ts          # `<br>` / `<b>` / `<sup>` / `<sub>` / `<span style>` line runs, text boxes, `%{…}` templates

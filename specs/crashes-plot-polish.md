@@ -29,6 +29,8 @@ Today a pinned item and a hovered one look the same (bold). Clicking an item pin
 
 crashes' NJ DOT chart pins a severity (Fatal / Injury / Other) to show it alone. With the default style, a screenshot shows which one is pinned.
 
+**Done (2026-12-27), SVG backend:** a pinned item gets a rounded box behind it (its hit area, `.pltly-legend-pin`, tinted with the legend's text color, so it suits light and dark themes), on top of the bold, and its `<g>` gets `pltly-legend-item--pinned`. Hover looks as it did. `legendPinStyle: 'none'` (on `<SvgPlot>`, `<SvgBackend>` and `<Plot>`) drops the box and keeps the class; CSS restyles `.pltly-legend-pin`. Custom items (`legendItem`) draw their own, from their state's `pinned`. The plotly backend is unchanged. Note crashes passes `boldWeight="normal"`, which §1 showed isn't needed: the bold never moved anything. Tests: `SvgPlot.test.tsx` (the box over the pinned item's hit area; `'none'`; nothing pinned) and e2e `svg-legend-pin.spec.ts` (click pins, hovering another leaves the box on the pinned one, a click elsewhere unpins), each with a negative control (no box drawn).
+
 ## 3. `textangle: 'auto'`: rotate counter-clockwise when asked
 
 `barText.ts#placeInside` turns a label that doesn't fit across its bar to `angle = 90`: clockwise, reading top to bottom, which matches plotly. Ryan prefers counter-clockwise (reading bottom to top), which is also the more common convention: y-axis titles, rotated tick labels and Excel's "rotate text up" all read upward.

@@ -107,6 +107,9 @@ export interface SvgBackendProps extends PlotBaseProps {
    *  mobile layout doesn't hide a request for gestures without `pan`). Keep the array stable (module-level or
    *  memoized). */
   modules?: SvgPlotProps['modules']
+  /** How the pinned trace's legend item shows it's pinned, beyond the bold: `'box'` (default) or `'none'`; see
+   *  `<SvgPlot legendPinStyle>`. */
+  legendPinStyle?: SvgPlotProps['legendPinStyle']
 }
 
 /** What `checkSvgProps` reads: `SvgBackendProps`, or `<Plot>`'s props on their way to it. */
@@ -264,6 +267,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         inactiveStyle={props.inactiveStyle}
         fadeInactiveAxis={props.fadeInactiveAxis}
         boldWeight={boldWeight ?? providerConfig.boldWeight ?? 600}
+        legendPinStyle={props.legendPinStyle}
         onHover={customHover?.handleHover ?? props.onHover}
         onUnhover={customHover?.handleUnhover ?? props.onUnhover}
         onClick={customHover?.handleClick}

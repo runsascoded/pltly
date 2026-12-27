@@ -41,6 +41,11 @@ export interface LegendRenderOpts {
   handlers?: LegendItemHandlers
   /** Font weight per trace index (e.g. the pinned trace bold). */
   fontWeight?: (trace: number) => string | number | undefined
+  /** Whether a trace's item is pinned: its `<g>` gets `pltly-legend-item--pinned`, and (`pinBox`) a box behind it. */
+  pinned?: (trace: number) => boolean
+  /** A pinned item (not a custom one, which draws its own) gets a box behind it, `pltly-legend-pin`: its hit area,
+   *  tinted with the legend's text color. */
+  pinBox?: boolean
   /** Draws custom items (`LegendItemScene.custom`); without it, they're left empty. */
   renderItem?: LegendItemRenderer['render']
   /** Each custom item's state, by trace index. */
@@ -89,9 +94,10 @@ function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendS
   const { text, hit, custom } = item
   const h = opts?.handlers
   const weight = opts?.fontWeight?.(item.trace)
+  const pinned = !!opts?.pinned?.(item.trace)
   return (
     <g
-      className="pltly-legend-item"
+      className={pinned ? 'pltly-legend-item pltly-legend-item--pinned' : 'pltly-legend-item'}
       data-trace={item.trace}
       // (legend drag reads names here: a custom item may show none, or another)
       data-name={item.name}
@@ -101,6 +107,9 @@ function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendS
       onClick={h?.onClick && (() => h.onClick!(item.trace))}
       onDoubleClick={h?.onDoubleClick && (() => h.onDoubleClick!(item.trace))}
     >
+      {pinned && opts?.pinBox && !custom && (
+        <rect className="pltly-legend-pin" x={hit.x} y={hit.y} width={hit.width} height={hit.height} rx={3} fill={font.color} fillOpacity={0.1} stroke={font.color} strokeOpacity={0.4} pointerEvents="none" />
+      )}
       {custom
         ? (
           <g className="pltly-legend-custom" transform={`translate(${custom.x},${custom.y})`}>
