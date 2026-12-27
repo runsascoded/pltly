@@ -10,11 +10,11 @@ const LINE_SPACING = 1.3;
  *   series'.
  * - `highs`: over each x's highest bar (ties: the later series'), its value and series' name, across its bar and
  *   wider than it. One label per x, so it works at any density.
- * - `all`: every bar's value (not zeros), turned to read bottom to top over its bar. Where labels overlap, the earlier
- *   series' give way (or shrink first, with `minSize`), on the SVG backend.
+ * - `all`: every bar's value (not zeros), turned to read bottom to top over its bar, with a halo (`shadow`). Where
+ *   labels overlap, the earlier series' give way (or shrink first, with `minSize`), on the SVG backend.
  */
-export function barLabels(series, coverage, { format = fmtNum, highText = (text, name) => `${text}<br>${name}`, highSize = LABEL_FONT, allSize = 9, minSize, } = {}) {
-    const place = (textangle, size) => ({ textposition: 'outside', textangle, constraintext: 'none', cliponaxis: false, textfont: { size } });
+export function barLabels(series, coverage, { format = fmtNum, highText = (text, name) => `${text}<br>${name}`, highSize = LABEL_FONT, allSize = 9, minSize, shadow = coverage === 'all' ? 'auto' : undefined, } = {}) {
+    const place = (textangle, size) => ({ textposition: 'outside', textangle, constraintext: 'none', cliponaxis: false, textfont: { size, ...shadow && shadow !== 'none' && { shadow } } });
     const layer = { bartextlayer: 'above' };
     if (coverage === 'none')
         return { traces: series.map(() => place(0, highSize)), layout: layer, room: 0 };

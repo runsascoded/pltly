@@ -17,6 +17,9 @@ export interface BarLabelsOpts {
     /** `all`: labels that overlap shrink, down to this font px, before they give way (`layout.bartextminsize`).
      *  Default: they keep their size. */
     minSize?: number;
+    /** The labels' `textfont.shadow`: `'auto'` (a halo in the color contrasting theirs), a CSS `text-shadow`, or
+     *  `'none'`. Default: `'auto'` for `all`, whose labels cross other bars and lines; none for `highs`. */
+    shadow?: string;
 }
 /** What a bar trace takes from `barLabels`: its labels, and where they go. */
 export interface BarLabelProps {
@@ -29,6 +32,7 @@ export interface BarLabelProps {
     cliponaxis: false;
     textfont: {
         size: number;
+        shadow?: string;
     };
 }
 export interface BarLabels {
@@ -53,7 +57,7 @@ export interface BarLabels {
  *   series'.
  * - `highs`: over each x's highest bar (ties: the later series'), its value and series' name, across its bar and
  *   wider than it. One label per x, so it works at any density.
- * - `all`: every bar's value (not zeros), turned to read bottom to top over its bar. Where labels overlap, the earlier
- *   series' give way (or shrink first, with `minSize`), on the SVG backend.
+ * - `all`: every bar's value (not zeros), turned to read bottom to top over its bar, with a halo (`shadow`). Where
+ *   labels overlap, the earlier series' give way (or shrink first, with `minSize`), on the SVG backend.
  */
-export declare function barLabels(series: readonly BarLabelSeries[], coverage: LabelCoverage, { format, highText, highSize, allSize, minSize, }?: BarLabelsOpts): BarLabels;
+export declare function barLabels(series: readonly BarLabelSeries[], coverage: LabelCoverage, { format, highText, highSize, allSize, minSize, shadow, }?: BarLabelsOpts): BarLabels;
