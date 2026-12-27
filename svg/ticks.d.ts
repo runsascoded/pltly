@@ -2,6 +2,8 @@ import { type RangeMode } from './autorange.js';
 export type { RangeMode };
 export type AxisType = 'linear' | 'log' | 'date' | 'category';
 export type TickMode = 'auto' | 'linear' | 'array';
+/** An axis's tick mode: `'sync'` puts an overlaying axis's ticks where its main axis's are (plotly ≥ 2.13). */
+export type AxisTickMode = TickMode | 'sync';
 /** plotly `exponentformat` (but the fork's `'SI extended'`): `'power'` labels are `×10<sup>p</sup>` markup. */
 export type ExponentFormat = 'B' | 'SI' | 'e' | 'E' | 'power' | 'none';
 /** Which tick labels get `tickprefix` / `ticksuffix` (hover labels get them unless `'none'`). */
@@ -24,8 +26,15 @@ export interface TickAxisConfig {
     padded?: boolean;
     /** Linear axes only (as in plotly, ignored for dates). Default `'normal'`. */
     rangemode?: RangeMode;
-    /** Defaults like plotly: `'array'` if `tickvals`, `'linear'` if `dtick`, else `'auto'`. */
-    tickmode?: TickMode;
+    /** Defaults like plotly: `'array'` if `tickvals`, `'linear'` if `dtick`, else `'auto'`. `'sync'` takes its values
+     *  from `sync` (without it, `'auto'`, as plotly treats an axis that overlays none). */
+    tickmode?: AxisTickMode;
+    /** `tickmode: 'sync'`: the values (and minor ones) at the main axis's ticks, in this axis's linear units. Labels
+     *  are formatted for `dtick`, if given, else the auto one (plotly `syncTicks`). */
+    sync?: {
+        values: number[];
+        minor?: number[];
+    };
     nticks?: number;
     /** Number (linear units / ms; log axes: log10 units), `'M<n>'` for date axes, or on log axes `'L<f>'` (every `f`
      *  in data units), `'D1'` (every digit between powers of 10) or `'D2'` (2 and 5). */
@@ -118,7 +127,7 @@ export interface TickState {
     exponentformat: ExponentFormat;
     separatethousands: boolean;
     minexponent: number;
-    tickmode: TickMode;
+    tickmode: AxisTickMode;
     tickvals?: number[];
     ticktext?: string[];
     /** Category axes: category names by index. */
@@ -184,3 +193,14 @@ export declare function computeTicksWithState(cfg: TickAxisConfig): {
     ticks: Ticks;
     state: TickState;
 };
+/**
+ * `syncround`: the range an overlaying axis stretches its own (`own`, autoranged) to, so that the values at its main
+ * axis's ticks are round: multiples of a step of 1, 2, 2.5 or 5 × 10ⁿ, the smallest that fits `own` in. When both
+ * ranges hold 0, and it's one of the main axis's ticks, the two zeros line up; otherwise the data sits as near the
+ * middle as the steps allow. `null` when the main axis's ticks aren't evenly spaced (fewer than two, or a string
+ * `dtick`).
+ */
+export declare function syncRoundRange(main: Pick<Ticks, 'values' | 'dtick' | 'range'>, own: [number, number]): {
+    range: [number, number];
+    step: number;
+} | null;

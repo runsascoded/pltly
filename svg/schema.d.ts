@@ -15,7 +15,7 @@
  */
 import type { GroupNorm, StackGaps } from './stack.js';
 import { type MarkerSymbol } from './symbols.js';
-import type { AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks.js';
+import type { AxisTickMode, AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks.js';
 import type { RangeMode } from './autorange.js';
 import type { PatternLayout } from './pattern.js';
 export declare class UnsupportedFeatureError extends Error {
@@ -400,7 +400,10 @@ export interface AxisLayout {
      *  autoranges both ends otherwise). */
     autorange?: boolean | 'min' | 'max';
     rangemode?: RangeMode;
-    tickmode?: TickMode;
+    /** `'sync'` (an overlaying `yaxis2`): its ticks go where `y`'s are, labeled with its own values there, and it draws
+     *  no grid of its own (`dtick` / `tick0` are ignored). See `Y2AxisLayout.syncround`, for round labels. On an axis
+     *  that overlays none, `'auto'`. */
+    tickmode?: AxisTickMode;
     nticks?: number;
     /** A number (log axes: log10 units), `'M<n>'` (date axes: every `n` months), or on log axes `'L<f>'` (every `f`, in
      *  data units), `'D1'` (every digit between powers of 10) or `'D2'` (2 and 5). */
@@ -533,6 +536,10 @@ export interface Y2AxisLayout extends YAxisBase {
     /** `'y'` draws it in `y`'s plot area, on its own scale. Without, it's a panel of its own (plotly subplot `xy2`),
      *  spanning its `domain`, e.g. stacked above or below `y`'s. */
     overlaying?: 'y' | false;
+    /** pltly: with `tickmode: 'sync'`, an autoranged linear y2 stretches its range until the values at `y`'s ticks are
+     *  round (multiples of 1, 2, 2.5 or 5 × 10ⁿ, the smallest step its data fits in), its zero at `y`'s when both
+     *  show one. Plotly leaves them where they fall (e.g. 0, 7.46, 14.9). */
+    syncround?: boolean;
 }
 export interface LegendLayout {
     orientation?: 'v' | 'h';

@@ -24,7 +24,7 @@ import { format as d3Format } from 'd3-format';
 import { utcFormat } from 'd3-time-format';
 import { findExtremes, getAutoRange } from './autorange.js';
 import { dateToMs } from '../core/dates.js';
-const { abs, ceil, floor, log, max, min, pow, round, LN10 } = Math;
+const { abs, ceil, floor, log, log10, max, min, pow, round, LN10 } = Math;
 // plotly: src/constants/numerical.ts
 const ONEAVGYEAR = 31557600000;
 const ONEAVGMONTH = 2629800000;
@@ -757,14 +757,14 @@ export function computeTicks(cfg) {
 export function computeTicksWithState(cfg) {
     const type = cfg.type ?? 'linear';
     const range = resolveRange(cfg, type);
-    const tickmode = cfg.tickmode ?? (cfg.tickvals ? 'array' : cfg.dtick ? 'linear' : 'auto');
+    const tickmode = cfg.tickmode === 'sync' && !cfg.sync ? 'auto' : cfg.tickmode ?? (cfg.tickvals ? 'array' : cfg.dtick ? 'linear' : 'auto');
     const exponentformat = cfg.exponentformat ?? 'B';
     const minexponent = cfg.minexponent ?? 3;
     const axrev = range[1] < range[0];
     // prepTicks: dtick / tick0
     let dtick;
     let tick0;
-    if (tickmode === 'linear') {
+    if (tickmode === 'linear' || (tickmode === 'sync' && cfg.dtick)) {
         dtick = cleanDtick(cfg.dtick, type);
         tick0 = linearTick0(cfg.tick0, dtick, type);
     }
@@ -832,6 +832,8 @@ export function computeTicksWithState(cfg) {
         const minor = cfg.minor && minorTickValues(cfg, cfg.minor, type, range, { dtick: ax.dtick, tick0 });
         return { ticks: { values, labels, range, dtick: null, ...styles && { styles }, ...minor && { minor } }, state: ax };
     }
+    if (cfg.sync && tickmode === 'sync')
+        return { ticks: labelled(cfg.sync.values, cfg.sync.minor), state: ax };
     const [startTick, endTickIn] = expandRange(range);
     let endTick = endTickIn;
     let x0 = tickFirst(startTick, dtick, tick0, axrev);
@@ -867,17 +869,67 @@ export function computeTicksWithState(cfg) {
             minor = minor.filter(v => !values.some(u => 10e6 + u === 10e6 + v));
         }
     }
-    const at = (i) => ({ first: i === 0, last: i === values.length - 1 });
-    if (isLog) {
-        // plotly `calcTicks`' `simpleLabel`: the digits between powers of 10 get no prefix / suffix
-        const isDLog = typeof dtick === 'string' && dtick.charAt(0) === 'D';
-        const texts = values.map(v => formatLog(v, ax, fontSize));
-        const labels = texts.map(({ text }, i) => isDLog && values[i] !== (values[i] | 0) ? text : withAffixes(text, ax, at(i)));
-        const styles = texts.map(({ size, dx, dy }) => ({ size, dx, dy }));
-        return { ticks: { values, labels, range, dtick, styles, ...minor && { minor } }, state: ax };
+    return { ticks: labelled(values, minor), state: ax };
+    function labelled(values, minor) {
+        const at = (i) => ({ first: i === 0, last: i === values.length - 1 });
+        if (isLog) {
+            // plotly `calcTicks`' `simpleLabel`: the digits between powers of 10 get no prefix / suffix
+            const isDLog = typeof dtick === 'string' && dtick.charAt(0) === 'D';
+            const texts = values.map(v => formatLog(v, ax, fontSize));
+            const labels = texts.map(({ text }, i) => isDLog && values[i] !== (values[i] | 0) ? text : withAffixes(text, ax, at(i)));
+            const styles = texts.map(({ size, dx, dy }) => ({ size, dx, dy }));
+            return { values, labels, range, dtick, styles, ...minor && { minor } };
+        }
+        const labels = values.map((v, i) => withAffixes(tickLabel(v, ax, false, state), ax, at(i)));
+        return { values, labels, range, dtick, ...minor && { minor } };
     }
-    const labels = values.map((v, i) => withAffixes(tickLabel(v, ax, false, state), ax, at(i)));
-    return { ticks: { values, labels, range, dtick, ...minor && { minor } }, state: ax };
+}
+/** A nice step: 1, 2, 2.5 or 5 × 10ⁿ. */
+const NICE = [1, 2, 2.5, 5];
+/**
+ * `syncround`: the range an overlaying axis stretches its own (`own`, autoranged) to, so that the values at its main
+ * axis's ticks are round: multiples of a step of 1, 2, 2.5 or 5 × 10ⁿ, the smallest that fits `own` in. When both
+ * ranges hold 0, and it's one of the main axis's ticks, the two zeros line up; otherwise the data sits as near the
+ * middle as the steps allow. `null` when the main axis's ticks aren't evenly spaced (fewer than two, or a string
+ * `dtick`).
+ */
+export function syncRoundRange(main, own) {
+    const { values, dtick, range: [r0, r1] } = main;
+    if (typeof dtick !== 'number' || !(dtick > 0) || values.length < 2 || r0 === r1)
+        return null;
+    const flip = r1 < r0;
+    // In tick-index units: ticks at integers, the main axis's range is [u0, u1]
+    const T0 = values[0];
+    const [u0, u1] = [(r0 - T0) / dtick, (r1 - T0) / dtick].map(u => flip ? -u : u);
+    const [A0, A1] = own[0] <= own[1] ? own : [own[1], own[0]];
+    const uZero = -T0 / dtick * (flip ? -1 : 1);
+    // (a zero at the main axis's end only takes data on that side of it)
+    const zeroTick = abs(uZero - round(uZero)) < 1e-9 && u0 <= uZero && uZero <= u1 && A0 <= 0 && 0 <= A1 && (u0 < uZero || A0 === 0) && (uZero < u1 || A1 === 0);
+    const ofs = (s) => {
+        // Values s * (u + m), m an integer: need s * (u0 + m) <= A0 and s * (u1 + m) >= A1
+        const lo = ceil(A1 / s - u1 - 1e-9);
+        const hi = floor(A0 / s - u0 + 1e-9);
+        if (zeroTick) {
+            const m = -round(uZero);
+            return lo <= m && m <= hi ? m : null;
+        }
+        if (lo > hi)
+            return null;
+        return min(max(round((A0 + A1) / 2 / s - (u0 + u1) / 2), lo), hi);
+    };
+    const span = A1 - A0;
+    let exp = floor(log10(span > 0 ? span / (u1 - u0) : max(abs(A0), 1)));
+    for (let tries = 0; tries < 40; tries++, exp++) {
+        for (const n of NICE) {
+            const s = n * pow(10, exp);
+            const m = ofs(s);
+            if (m === null)
+                continue;
+            // (not reversed, even along a reversed main axis)
+            return { range: [s * (u0 + m), s * (u1 + m)], step: s };
+        }
+    }
+    return null;
 }
 /** plotly: axes.ts#prepTicks — the auto tick count: about one per 80px (x) or 40px (y), 5 to 10; category axes,
  *  one label per `bigFont(tickfont.size)` px. */

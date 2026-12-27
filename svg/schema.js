@@ -266,7 +266,7 @@ const AXIS_SPEC = {
     range: (v) => Array.isArray(v) && v.length === 2 && v.every(x => x === null || isAxisInput(x) || typeof x === 'number'),
     autorange: [true, false, 'min', 'max'],
     rangemode: ['normal', 'tozero', 'nonnegative'],
-    tickmode: ['auto', 'linear', 'array'],
+    tickmode: ['auto', 'linear', 'array', 'sync'],
     nticks: isNonNegNumber,
     dtick: (v) => isNumber(v) || isString(v),
     tick0: isAxisInput,
@@ -331,7 +331,7 @@ const CONSTRAINT_SPEC = { scaleanchor: (v) => v === false || isAxisId(v), scaler
 const X_AXIS_SPEC = { ...AXIS_SPEC, ...CONSTRAINT_SPEC, side: ['bottom'], anchor: ['y', 'y2'], domain: isDomain, constraintoward: ['left', 'center', 'right'] };
 const Y_AXIS_BASE_SPEC = { ...AXIS_SPEC, ...CONSTRAINT_SPEC, side: ['left', 'right'], anchor: ['x', 'x2'], domain: isDomain, constraintoward: ['bottom', 'middle', 'top'] };
 const Y_AXIS_SPEC = { ...Y_AXIS_BASE_SPEC, overlaying: [false] };
-const Y2_AXIS_SPEC = { ...Y_AXIS_BASE_SPEC, overlaying: ['y', false] };
+const Y2_AXIS_SPEC = { ...Y_AXIS_BASE_SPEC, overlaying: ['y', false], syncround: [true, false] };
 const TITLE_SPEC = {
     text: (v) => isString(v) && isPlainHoverText(v),
     font: isFont,

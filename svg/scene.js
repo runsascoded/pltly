@@ -44,7 +44,7 @@ import { pointTextOffset, splitLines, templateString } from './text.js';
 import { barText, hasBarText, uniformBarTexts } from './barText.js';
 import { annotationExtremes, layoutAnnotations, resolveAnnotations } from './annotations.js';
 import { layoutShapes, resolveShapes, shapeExtremes } from './shapes.js';
-import { clipC2l, computeTicksWithState, dataHoverLabelText, dateInputToMs, dateToMs, hoverLabelText, msToDate } from './ticks.js';
+import { clipC2l, computeTicksWithState, dataHoverLabelText, dateInputToMs, dateToMs, hoverLabelText, msToDate, syncRoundRange } from './ticks.js';
 import { stackOpts, stackTraces } from './stack.js';
 const { abs, ceil, floor, log, max, min, round, sqrt, LN10 } = Math;
 // plotly: src/constants/alignment.ts
@@ -668,12 +668,13 @@ export function layoutScene(data, layout, opts) {
             });
             // plotly: plot_api.ts#doAutoRangeAndConstraints — `scaleanchor`s, after autorange
             const constrained = scaleanchorModule ? scaleanchorModule.enforce(constraints, autoranged, layout) : {};
-            const mapped = byAxis(id => {
+            const fitted = byAxis(id => {
                 const range = constrained[id];
                 const A = autoranged[id];
                 return range ? mapAxis(A.ax, range, A.offset, A.length) : A;
             });
-            const results = byAxis(id => axisScene(mapped[id], {
+            const sceneOf = (id, mapped, sync) => axisScene(mapped[id], {
+                sync,
                 anchor: mapped[anchorOf(id)],
                 // (an axis in use is in a panel)
                 counters: (panelsOf[id] ?? [0]).map(i => letterOf(id) === 'x' ? panels[i].yaxes.map(y => mapped[y]) : [mapped[panels[i].xaxis]]),
@@ -685,7 +686,18 @@ export function layoutScene(data, layout, opts) {
                 prev: prev[id],
                 // plotly: axes.ts#drawOne returns early for a hidden axis (`axis_defaults.ts` doesn't even read its lines, ticks or title)
                 drawn: used.has(id) && axes[id].input.visible !== false,
-            }));
+            });
+            // `tickmode: 'sync'`: y2's ticks where y's are, so y's first (its ticks don't depend on y2). With `syncround`
+            // (pltly), an autoranged linear y2 stretches its range until the values there are round: it has to fit its data
+            // and markers, not the 5% autorange padding (which could double the step for a few px).
+            const y2 = axes.y2;
+            const yFirst = mainAxis.y2 === 'y' && y2.input.tickmode === 'sync' ? sceneOf('y', fitted) : undefined;
+            const unpadded = (ext) => ext.map(({ min, max }) => ({ min: min.map(e => ({ ...e, extrapad: false })), max: max.map(e => ({ ...e, extrapad: false })) }));
+            const round = yFirst && y2.input.syncround && y2.type === 'linear' && autorangeOf(y2) === true && !constrained.y2
+                ? syncRoundRange(yFirst.ticks, resolveRange(y2, unpadded(extremes.y2), fitted.y2.length))
+                : null;
+            const mapped = round ? { ...fitted, y2: mapAxis(y2, round.range, fitted.y2.offset, fitted.y2.length) } : fitted;
+            const results = byAxis(id => id === 'y' && yFirst ? yFirst : sceneOf(id, mapped, id === 'y2' && yFirst ? { main: mapped.y, ticks: yFirst.ticks, step: round?.step } : undefined));
             const subplots = panels.map(({ id, xaxis, yaxes }) => {
                 const X = mapped[xaxis];
                 const Y = mapped[yaxes[0]];
@@ -1202,12 +1214,16 @@ export function isValidRange(range) {
 /** Explicit range, or autorange (plotly: autorange.ts#doAutoRange / getAutoRange). A partial autorange (`'min'` /
  *  `'max'`, with `range`'s other end `null`) autoranges as usual and then fixes the other end at `range`'s value, as
  *  plotly's `autorangeoptions.minallowed` / `maxallowed` (which `range` sets) replace it. */
+/** Whether an axis autoranges: both ends (`true`), one (`'min'` / `'max'`), or neither. */
+function autorangeOf({ input: { range, autorange } }) {
+    // plotly `getAutorangeDflt`: one `null` end autoranges that end
+    const partial = range && range.filter(v => v === null).length === 1 ? range[0] === null ? 'min' : 'max' : undefined;
+    return autorange ?? partial ?? !isValidRange(range);
+}
 function resolveRange(ax, ext, length) {
     const { input, type } = ax;
     const range = input.range;
-    // plotly `getAutorangeDflt`: one `null` end autoranges that end
-    const partial = range && range.filter(v => v === null).length === 1 ? range[0] === null ? 'min' : 'max' : undefined;
-    const ar = input.autorange ?? partial ?? !isValidRange(range);
+    const ar = autorangeOf(ax);
     // plotly `handleRangeDefaults`: `'max'` keeps `range[0]` only with `range[1]` `null` (`'min'` the reverse), and
     // otherwise drops the range and autoranges both ends (`autorangeoptions`' defaults, `minallowed` / `maxallowed`)
     const fixedEnd = ar === 'max' ? 0 : ar === 'min' ? 1 : undefined;
@@ -1243,21 +1259,29 @@ function resolveRange(ax, ext, length) {
  * plotly: axes.ts#drawOne and helpers; subroutines.ts#lsInner for line positions; tick label
  * placement, rotation, overflow, automargin push and title nudge in `axisLabels.ts`.
  */
-function axisScene(A, { anchor: C, counters, edges, forcing, hasBarsAlong, measure, paper, prev, drawn }) {
+function axisScene(A, { anchor: C, counters, edges, forcing, hasBarsAlong, measure, paper, prev, drawn, sync }) {
     const ax = A.ax;
     const { side } = ax;
     const isX = ax.letter === 'x';
     const input = ax.input;
     const tickInput = (v) => v !== undefined && ax.type === 'date' ? dateInputToMs(v) : v;
+    // plotly `syncTicks`: the main axis's tick → its pixel (`l2p`, to 0.01px) → this axis's value there. On a `syncround`
+    // range, the value is a multiple of the step, but for that rounding
+    const fromMain = sync && ((v) => {
+        const l = (sync.main.abs(v) - A.offset - A.b) / A.m;
+        return sync.step ? round(l / sync.step) * sync.step : l;
+    });
     const { ticks, state: tickState } = computeTicksWithState({
         type: ax.type,
         length: A.length,
         letter: ax.letter,
         range: A.range,
-        tickmode: input.tickmode,
+        // (plotly: `'sync'` on an axis that overlays none is `'auto'`, and its `dtick` / `tick0` are ignored)
+        tickmode: input.tickmode === 'sync' && !sync ? undefined : input.tickmode,
+        ...sync && fromMain && { sync: { values: sync.ticks.values.map(fromMain), minor: ax.minor ? sync.ticks.minor?.map(fromMain) : undefined } },
         nticks: input.nticks,
-        dtick: input.dtick,
-        tick0: tickInput(input.tick0),
+        dtick: input.tickmode === 'sync' ? sync?.step : input.dtick,
+        tick0: input.tickmode === 'sync' ? undefined : tickInput(input.tick0),
         tickformat: input.tickformat,
         tickvals: input.tickvals?.map(v => tickInput(v)),
         ticktext: input.ticktext,
@@ -1363,7 +1387,7 @@ function axisScene(A, { anchor: C, counters, edges, forcing, hasBarsAlong, measu
         return d ? { dasharray: d } : {};
     };
     let grid = null;
-    if (ax.showgrid) {
+    if (ax.showgrid && !sync) {
         const gridTicks = sceneTicks.filter(t => clipEnds(t.value));
         const isArray = (input.tickmode ?? (input.tickvals ? 'array' : 'auto')) === 'array';
         const dtick = typeof ticks.dtick === 'number' ? ticks.dtick : NaN;
@@ -1376,8 +1400,8 @@ function axisScene(A, { anchor: C, counters, edges, forcing, hasBarsAlong, measu
             ...dasharray(ax.griddash, ax.gridwidth),
         };
     }
-    const minorGridTicks = ax.minor?.showgrid ? minorPositions.filter(t => clipEnds(t.value)) : [];
-    const minorGrid = ax.minor?.showgrid
+    const minorGridTicks = ax.minor?.showgrid && !sync ? minorPositions.filter(t => clipEnds(t.value)) : [];
+    const minorGrid = ax.minor?.showgrid && !sync
         ? {
             segments: panels.flatMap(p => minorGridTicks.map(t => across(t.pos, p.across))),
             color: ax.minor.gridcolor,
@@ -1438,7 +1462,7 @@ function axisScene(A, { anchor: C, counters, edges, forcing, hasBarsAlong, measu
     const scene = drawn
         ? { ...base, ticks: sceneTicks, font: ax.showticklabels ? ax.tickfont : null, tickMarks, minorTickMarks, grid, minorGrid, zeroline, line, title }
         : { ...base, ticks: [], font: null, tickMarks: null, minorTickMarks: null, grid: null, minorGrid: null, zeroline: null, line: null, title: null };
-    return { scene, tickState, mainLinePosition: mainLinePos, push };
+    return { scene, ticks, tickState, mainLinePosition: mainLinePos, push };
 }
 function tick0Of(forceTick0, type) {
     // plotly: `ax.tick0 = ax.l2r(ax._forceTick0)` — dates round-trip through a date string
