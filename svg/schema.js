@@ -106,11 +106,13 @@ const SCATTER_MARKER_SPEC = {
     symbol: MARKER_SYMBOLS,
     line: { color: isString, width: isNonNegNumber },
 };
+export const LINE_SEGMENT_SPEC = { x: isAxisInput, color: isString, dash: DASHES, width: isNonNegNumber };
 export const SCATTER_SPEC = {
     ...TRACE_COMMON,
     type: ['scatter'],
     mode: isScatterMode,
-    line: SCATTER_LINE_SPEC,
+    // (each segment is checked against `LINE_SEGMENT_SPEC`, in `validate`)
+    line: { ...SCATTER_LINE_SPEC, segments: (v) => Array.isArray(v) },
     marker: SCATTER_MARKER_SPEC,
     connectgaps: [true, false],
     text: isHoverText,
@@ -483,6 +485,7 @@ export const LAYOUT_SPEC = {
     images: (v) => Array.isArray(v),
     annotations: (v) => Array.isArray(v),
     annotationoverlap: ['show', 'hide'],
+    bartextpriority: isNumber,
     dragmode: ['pan', 'zoom', 'select', 'lasso', false],
     clickmode: ['event', 'none'],
     uirevision: IGNORED,
@@ -560,8 +563,17 @@ export const letterOf = (id) => id.charAt(0);
 export function validate(data, layout, report = (attr, detail) => { throw new UnsupportedFeatureError(attr, detail); }) {
     data.forEach(trace => {
         const type = trace.type ?? 'scatter';
-        if (type === 'scatter')
+        if (type === 'scatter') {
             walk(trace, SCATTER_SPEC, 'scatter', report);
+            const { line, stackgroup } = trace;
+            if (line?.segments?.length && stackgroup)
+                report('scatter.line.segments', 'with `stackgroup`');
+            line?.segments?.forEach((s, i) => {
+                walk(s, LINE_SEGMENT_SPEC, `scatter.line.segments[${i}]`, report);
+                if (s.x === undefined)
+                    report(`scatter.line.segments[${i}].x`, 'required');
+            });
+        }
         else if (type === 'bar')
             walk(trace, BAR_SPEC, 'bar', report);
         else if (type === 'scattergl')

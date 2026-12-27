@@ -25,6 +25,9 @@ export interface BarText {
     /** From the point the label keeps at any `scale` (by its bar's edge, or center) to its center, per unit of `scale`. */
     dx: number;
     dy: number;
+    /** Its box before the transform, as fitted (glyphs' height, with `bartextpad: 'scaled'`): `barTextBox`. */
+    width: number;
+    height: number;
 }
 /** A bar in pixels, as drawn: position-axis edges and size-axis base → end (`y1 < y0` for a vertical
  *  bar pointing up). */
@@ -60,6 +63,13 @@ export interface BarTextArgs {
 /** Whether `t` can have labels at all (plotly's default `textposition` is `'auto'`). */
 export declare const hasBarText: (t: BarTrace) => boolean;
 export declare function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont, measure: MeasureText, minSize?: number): BarText | null;
+/** Where a label shows, in pixels: its box, scaled and turned as drawn (`BarLabel`'s transform), for overlap checks. */
+export declare function barTextBox({ x, y, scale, angle, cy, width, height }: BarText): {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+};
 /**
  * `layout.uniformtext`: every label (of all bar traces) at the size of the smallest. Labels that had to
  * shrink below `minsize` to fit are dropped (`'hide'`), or drawn at the common size anyway (`'show'`).

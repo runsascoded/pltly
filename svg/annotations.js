@@ -269,23 +269,27 @@ export function layoutAnnotations(annotations, opts) {
         };
         return [{ scene, footprint }];
     });
-    return (hideOverlaps ? withoutOverlaps(laid, hideOverlaps) : laid).map(l => l.scene);
+    if (!hideOverlaps)
+        return { annotations: laid.map(l => l.scene), othersKept: [] };
+    const others = hideOverlaps.others ?? [];
+    const kept = keepClear([...laid.map(l => ({ box: l.footprint, priority: hideOverlaps.priority(l.scene.i) })), ...others]);
+    return { annotations: laid.filter((_, k) => kept[k]).map(l => l.scene), othersKept: kept.slice(laid.length) };
 }
 /**
- * `layout.annotationoverlap: 'hide'` (pltly's; plotly draws them all): from the highest `priority` down (ties:
- * the earlier annotation first), each annotation is kept unless it overlaps one already kept. Kept ones stay in
- * their order. Only text (or its box, when that has a background or border) counts, not lines to points.
+ * `layout.annotationoverlap: 'hide'` (pltly's; plotly draws them all): from the highest `priority` down (ties: the
+ * earlier item first: annotations, in order, then the others), each item is kept unless it overlaps one already
+ * kept. Only an annotation's text (or its box, when that has a background or border) counts, not lines to points.
  */
-function withoutOverlaps(laid, priority) {
-    const order = laid.map((_, k) => k).sort((p, q) => priority(laid[q].scene.i) - priority(laid[p].scene.i) || p - q);
+function keepClear(items) {
+    const order = items.map((_, k) => k).sort((p, q) => items[q].priority - items[p].priority || p - q);
     const kept = [];
-    const keep = new Set();
+    const keep = items.map(() => false);
     for (const k of order) {
-        const b = laid[k].footprint;
+        const b = items[k].box;
         if (kept.some(o => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom))
             continue;
         kept.push(b);
-        keep.add(k);
+        keep[k] = true;
     }
-    return laid.filter((_, k) => keep.has(k));
+    return keep;
 }

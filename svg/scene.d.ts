@@ -205,6 +205,11 @@ export interface BarMark {
     xaxis: XAxisId;
     yaxis: YAxisId;
 }
+/** One style's part of a scatter line (`line.segments`): its polylines, and how they're stroked. */
+export interface LineRun extends Stroke {
+    segments: [number, number][][];
+    dasharray: string;
+}
 export interface ScatterMark {
     kind: 'scatter';
     trace: number;
@@ -217,10 +222,12 @@ export interface ScatterMark {
         color: string;
     }[];
     /** Polyline segments (split at gaps unless `connectgaps`), pixel `[x, y]` points, with a
-     *  `line.shape`'s corners. */
+     *  `line.shape`'s corners. With `line.segments` (pltly), `runs` are what's drawn: the line cut where its style
+     *  changes, in the line's own style first, then each segment's (`segments` is still the whole line). */
     line: {
         segments: [number, number][][];
         dasharray: string;
+        runs?: LineRun[];
     } & Stroke | null;
     /** `line`: the outline (`width` 0: none). */
     /** `r`: the markers' radius; a bubble trace's points each have their own. */
@@ -230,6 +237,7 @@ export interface ScatterMark {
             x: number;
             y: number;
             r?: number;
+            color?: string;
         }[];
         r: number;
         symbol: MarkerSymbol;

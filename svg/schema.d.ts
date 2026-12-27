@@ -76,17 +76,35 @@ interface TraceBase {
     /** @deprecated No effect in pltly: templates don't read `%{meta}`. */
     meta?: unknown;
 }
+/** A scatter trace's line (`width` default 2, `dash` `'solid'`, `shape` `'linear'`). */
+export interface ScatterLine {
+    color?: string;
+    width?: number;
+    dash?: Dash;
+    shape?: LineShape;
+}
+/** pltly: one of a scatter line's `segments`, which restyle it from their `x` on (in data order: e.g. a new color
+ *  where the calendar year starts). What it leaves unset is the line's own. The trace stays one trace, for hover, the
+ *  legend and pins (plotly needs a trace per style, and then hovers a row for each at the seam). Markers that take
+ *  the line's color take the segment's; the legend shows the line's own style. Not with `stackgroup`. */
+/** A scatter trace's line, with pltly's `segments`. */
+export interface ScatterTraceLine extends ScatterLine {
+    /** pltly: see `LineSegment`. */
+    segments?: LineSegment[];
+}
+export interface LineSegment {
+    /** Where it starts: an x value (a date string on a date axis, a name on a category axis). */
+    x: AxisInput;
+    color?: string;
+    dash?: Dash;
+    width?: number;
+}
 export interface ScatterTrace extends TraceBase {
     type?: 'scatter';
     /** `lines`, `markers` and `text`, joined by `+` in any order, or `'none'`. Default like plotly: `'lines+markers'`
      *  below 20 points, else `'lines'`. */
     mode?: ScatterMode;
-    line?: {
-        color?: string;
-        width?: number;
-        dash?: Dash;
-        shape?: LineShape;
-    };
+    line?: ScatterTraceLine;
     /** `line`: the markers' outline; `color` defaults to a line color that differs from the marker's, else `#444`,
      *  and `width` to 0. */
     /** `symbol`: `'circle'` (default), or another of `MARKER_SYMBOLS`; the line symbols (`'line-ns'`, `'line-ew'`) are
@@ -246,7 +264,7 @@ export interface ScatterGlTrace extends Omit<TraceBase, 'zorder'> {
     type: 'scattergl';
     /** `lines`, `markers`, both, or `'none'`. Default like `scatter`'s. */
     mode?: 'none' | 'lines' | 'markers' | 'lines+markers' | 'markers+lines';
-    line?: ScatterTrace['line'];
+    line?: ScatterLine;
     marker?: ScatterTrace['marker'];
     connectgaps?: boolean;
     /** Hover text. */
@@ -538,7 +556,8 @@ export interface Y2AxisLayout extends YAxisBase {
     overlaying?: 'y' | false;
     /** pltly: with `tickmode: 'sync'`, an autoranged linear y2 stretches its range until the values at `y`'s ticks are
      *  round (multiples of 1, 2, 2.5 or 5 × 10ⁿ, the smallest step its data fits in), its zero at `y`'s when both
-     *  show one. Plotly leaves them where they fall (e.g. 0, 7.46, 14.9). */
+     *  show one. Plotly leaves them where they fall (e.g. 0, 7.46, 14.9). `alignDualAxes` (`pltly/plotly`) does much
+     *  the same from the app, for either backend, choosing both axes' ticks (and so moving `y`'s too). */
     syncround?: boolean;
 }
 export interface LegendLayout {
@@ -825,6 +844,12 @@ export interface Layout {
     /** pltly's (plotly ignores it, drawing them all): `'hide'` drops each annotation whose text (or box, with a
      *  background or border) overlaps one with a higher `priority`. Default `'show'`. */
     annotationoverlap?: 'show' | 'hide';
+    /** pltly's: with `annotationoverlap: 'hide'`, bar labels take part too, all at this priority. An annotation that
+     *  overlaps a label of higher priority gives way, and the reverse; labels give way to each other too (the earlier
+     *  trace's, then point's, first), and ties go to annotations. E.g. `-1` under annotations ranked by
+     *  `interestPriority` (0 and up): stack totals above bars keep their place, and the neighbors' labels they cover
+     *  go. Unset: bar labels neither hide nor hide anything. */
+    bartextpriority?: number;
     /** What dragging the plot area does to the axes without `fixedrange` (`<SvgPlot>`'s `onRelayout` gets the new
      *  ranges): `'zoom'` (plotly's default) zooms to a box, `'pan'` pans; `'select'`, `'lasso'` and `false` do nothing.
      *  Touch drags scroll the page unless `touchDrag`. */
@@ -845,6 +870,7 @@ declare const IGNORED: "ignored";
 interface SpecNode {
     [key: string]: Check | typeof IGNORED | SpecNode;
 }
+export declare const LINE_SEGMENT_SPEC: SpecNode;
 export declare const SCATTER_SPEC: SpecNode;
 export declare const SCATTERGL_SPEC: SpecNode;
 export declare const BAR_SPEC: SpecNode;

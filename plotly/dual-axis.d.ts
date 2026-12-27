@@ -40,4 +40,16 @@ export interface DualAxisAlignment {
     /** Number of gridlines (shared) */
     tickCount: number;
 }
+/**
+ * Compute aligned `dtick` + `range` for two y-axes so they share the same
+ * number of gridlines. Both axes use "round number" tick intervals from the
+ * 1-2-2.5-5 family.
+ *
+ * Returns `null` if no good alignment is found (caller should fall back to
+ * Plotly defaults).
+ *
+ * Either backend draws the result. On the SVG backend, `yaxis2: { tickmode: 'sync', syncround: true }` does
+ * much the same from the layout alone: `y` keeps its own ticks and only `y2`'s range stretches, refitted to the
+ * plot's height on every layout.
+ */
 export declare function alignDualAxes(options: AlignDualAxesOptions): DualAxisAlignment | null;

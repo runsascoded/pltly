@@ -151,7 +151,18 @@ export function barText(t, args, layoutFont, measure, minSize = 0) {
         cy,
         dx,
         dy,
+        width,
+        height,
     };
+}
+/** Where a label shows, in pixels: its box, scaled and turned as drawn (`BarLabel`'s transform), for overlap checks. */
+export function barTextBox({ x, y, scale, angle, cy, width, height }) {
+    const a = angle * PI / 180;
+    const w = scale * (abs(width * cos(a)) + abs(height * sin(a))) / 2;
+    const h = scale * (abs(width * sin(a)) + abs(height * cos(a))) / 2;
+    // (turned about its center, (0, cy) before the scale)
+    const yc = y + scale * cy;
+    return { left: x - w, right: x + w, top: yc - h, bottom: yc + h };
 }
 /**
  * `layout.uniformtext`: every label (of all bar traces) at the size of the smallest. Labels that had to
