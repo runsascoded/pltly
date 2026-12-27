@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { groupMeans, positionMeans } from './groupMeans'
+import { groupMeans, positionMeans, trailingGroupMeans, trailingMeans } from './groupMeans'
 import { hoverPoints } from './hover'
 import { hoverLabels } from './hoverLabels'
 import type { MeasureText } from './legend'
@@ -147,5 +147,71 @@ describe('layout.groupmeans: hover', () => {
   it('in hover events', () => {
     const m = scene(data, { barmode: 'group', hovermode: 'x unified', groupmeans: {} }).hover
     expect(hoverPoints(m, { x: 150, y: 200 })!.points.map(p => p.trace.kind === 'bar' && p.index !== null ? p.trace.groupmean?.row[p.index] : null)).toEqual([4, 4, 4])
+  })
+})
+
+describe('trailingMeans', () => {
+  it("averages each point with the `window - 1` series before it at its position; none where one's missing, or too few before", () => {
+    expect(trailingMeans([
+      { pos: [0, 1], size: [10, 4] },
+      { pos: [0, 1], size: [20, 6] },
+      // (no value at 1: neither this series' window nor the next's is full there)
+      { pos: [1, 0], size: [undefined, 30] },
+      { pos: [0, 1, 2], size: [40, 8, 1] },
+    ], 2)).toEqual([
+      [undefined, undefined],
+      [15, 5],
+      [undefined, 25],
+      [35, undefined, undefined],
+    ])
+  })
+})
+
+describe('trailingGroupMeans', () => {
+  it("per trace, by point: windows over the bar traces in data order, `legendonly` ones too (not drawn, still counted), not `groupmean: false` ones", () => {
+    const data: Trace[] = [
+      bars("'19", [10, 4], { visible: 'legendonly', showlegend: false }),
+      bars("'20", [1000, 1000], { groupmean: false }),
+      bars("'21", [20, null]),
+      bars("'22", [30, 8]),
+      { type: 'scatter', x: ['Jan', 'Feb'], y: [1000, 1000] },
+    ]
+    expect(trailingGroupMeans(data, 2)).toEqual([
+      { trace: 0, means: [null, null] },
+      { trace: 2, means: [15, null] },
+      { trace: 3, means: [25, null] },
+    ])
+  })
+})
+
+describe('layout.groupmeans: trailing windows', () => {
+  // '19 is there for the windows only
+  const data = [
+    bars("'19", [2, 2], { visible: 'legendonly', showlegend: false }),
+    bars("'20", [4, 6], { hovertemplate: '%{y} (avg %{groupmean})' }),
+    bars("'21", [6, null], { hovertemplate: '%{y} (avg %{groupmean})' }),
+    bars("'22", [8, 8], { hovertemplate: '%{y} (avg %{groupmean})' }),
+  ]
+  const layout: Layout = { barmode: 'group', yaxis: { range: [0, 10] }, groupmeans: { window: 2, underlay: { width: 0 } } }
+
+  it("a point over each drawn bar, at its 2-year mean, joined to the next year's; a missing value breaks the line", () => {
+    // 3 drawn years in ±0.4 of each month: bar centers ∓0.2667 and 0; Feb '21 is missing, so its point and both its
+    // windows' are, leaving no Feb segment
+    const s = scene(data, layout)
+    expect(s.groupMeans!.calc.groups[0].segments.map(({ p0, s0, p1, s1 }) => [r6(p0), s0, r6(p1), s1])).toEqual([
+      [-0.266667, 3, 0, 5],
+      [0, 5, 0.266667, 7],
+    ])
+    // Jan: (96.67px, 250 - 3·20) → (150px, 150) → (203.33px, 110)
+    expect(s.groupMeans!.lines.map(l => l.d)).toEqual(['M96.67,190L150,150', 'M150,150L203.33,110'])
+  })
+
+  it("hover: each year's row its own mean; the title the month's", () => {
+    const m = scene(data, { ...layout, hovermode: 'x unified', groupmeans: { ...layout.groupmeans, hovertemplate: 'avg %{groupmean:.1f}' } }).hover
+    const u = hoverLabels(hoverPoints(m, { x: 150, y: 200 })!, m, measure).unified!
+    expect({ title: u.title?.lines, rows: u.items.map(i => i.text.lines.join('/')) }).toEqual({
+      title: ['Jan · avg 6.0'],
+      rows: ["'20 : 4 (avg 3)", "'21 : 6 (avg 5)", "'22 : 8 (avg 7)"],
+    })
   })
 })

@@ -1043,7 +1043,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     report('layout.groupmeans', `with \`barmode: '${barmode}'\``)
     showMeans = false
   }
-  const groupMeans = showMeans ? opts.groupMeans ?? figureGroupMeans(data, resolved, barResults) : undefined
+  const groupMeans = showMeans ? opts.groupMeans ?? figureGroupMeans(data, resolved, barResults, gm!.window) : undefined
   // plotly: autorange.ts#concatExtremes iterates the axis's traces in data order
   for (const t of resolved) {
     const e = traceExtremes.get(t.index)
@@ -2064,7 +2064,7 @@ const BAR_GROUPS = (['x', 'x2'] as const).flatMap(x => (['y', 'y2'] as const).fl
 
 /** `layout.groupmeans`' lines and hover means: per group of bars, over its `type: 'bar'` traces (not `visible:
  *  false`; `legendonly` ones in windows only). */
-function figureGroupMeans(data: readonly Trace[], resolved: readonly Resolved[], barResults: Map<number, BarTraceResult>): FigureGroupMeans {
+function figureGroupMeans(data: readonly Trace[], resolved: readonly Resolved[], barResults: Map<number, BarTraceResult>, window: number | undefined): FigureGroupMeans {
   const out: FigureGroupMeans = { groups: [], hover: new Map() }
   for (const [xaxis, yaxis, orientation] of BAR_GROUPS) {
     const traces = resolved.filter((t): t is ResolvedBar => t.kind === 'bar' && data[t.index].type === 'bar' && data[t.index].visible !== false && t.xaxis === xaxis && t.yaxis === yaxis && t.orientation === orientation)
@@ -2074,7 +2074,7 @@ function figureGroupMeans(data: readonly Trace[], resolved: readonly Resolved[],
       bars: t.visible ? barResults.get(t.index)!.bars : null,
       inMean: (data[t.index] as BarTrace).groupmean !== false,
       series: orientation === 'v' ? { pos: t.x, size: t.y } : { pos: t.y, size: t.x },
-    })))
+    })), window)
     out.groups.push({ xaxis, yaxis, orientation, segments: calc.segments })
     for (const [k, v] of calc.hover) out.hover.set(k, v)
   }

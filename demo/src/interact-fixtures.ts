@@ -392,6 +392,7 @@ const FIXTURE_LIST: InteractFixture[] = [
   byMonth(8, 'highs'),
   byMonth(26, 'all', 7),
   byMonthMeans(),
+  byMonthTrailing(),
   hoverTitleTotal(),
   {
     id: 'tall-legend-end',
@@ -588,6 +589,34 @@ function byMonthMeans(): InteractFixture {
       activeStyle: () => ({ width: 0.04 }),
     },
     next: (props, n) => n % 2 ? { ...props, data: props.data!.map(t => t.name === "'25" ? { ...t, visible: 'legendonly' } : t) } : props,
+  }
+}
+
+/** crashes' Fatalities by Month, "Avg: 3": each year's 3-year mean, month by month (`layout.groupmeans.window`),
+ *  counting the years before the first one drawn (`legendonly`, `showlegend: false`). */
+function byMonthTrailing(): InteractFixture {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const value = (year: number, i: number) => Math.round(42 + 10 * Math.sin((i - 3) * Math.PI / 6) + ((year * 7 + i * 11) % 17))
+  // `groupmeans` is pltly's: not in plotly's types
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data: any[] = Array.from({ length: 10 }, (_, k) => 2013 + k).map(year => ({
+    type: 'bar',
+    name: `'${String(year).slice(2)}`,
+    x: months,
+    y: months.map((_, i) => value(year, i)),
+    hovertemplate: '%{y} (3-yr avg %{groupmean:.1f})',
+    ...year < 2016 && { visible: 'legendonly', showlegend: false },
+  }))
+  return {
+    id: 'by-month-trailing',
+    title: "`layout.groupmeans.window`: each year's 3-year mean, month by month (SVG only)",
+    note: "a point over each year's bar at its mean with the 2 years before (from '13: '13–'15 are `legendonly`, unlegended), joined across the years; hover a month: each year's row has its own. Hovering or pinning a year leaves the lines alone",
+    svgOnly: true,
+    props: {
+      data,
+      layout: { ...baseLayout, barmode: 'group', hovermode: 'x unified', groupmeans: { window: 3 } },
+      activeStyle: () => ({ width: 0.04 }),
+    },
   }
 }
 

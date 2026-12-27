@@ -7,9 +7,9 @@ import { test, expect, type Page } from '@playwright/test'
 
 const ID = 'by-month-means'
 
-async function open(page: Page) {
-  await page.goto(`/svg-interact.html?fixture=${ID}&backend=svg`)
-  const plot = page.locator(`[data-plot="${ID}"][data-backend="svg"]`)
+async function open(page: Page, id = ID) {
+  await page.goto(`/svg-interact.html?fixture=${id}&backend=svg`)
+  const plot = page.locator(`[data-plot="${id}"][data-backend="svg"]`)
   // (attached: a flat line's box has no height, which Playwright counts as not visible)
   await plot.locator('.pltly-groupmeans path').first().waitFor({ state: 'attached' })
   const lines = () => plot.locator('.pltly-groupmeans path').evaluateAll(ps => ps.map(p => p.getAttribute('d')))
@@ -57,4 +57,25 @@ test("a month's mean on the unified hover box's title (`groupmeans.hovertemplate
   await expect(title).toHaveCount(1)
   // Jan: '18 60, '19 54, '21 55, '22 62, '23 56, '24 63, '25 57 ('20's 21 left out): 407 / 7
   expect((await title.allTextContents()).map(s => s.trim())).toEqual(['Jan · avg 58.1'])
+})
+
+test("trailing windows: a segment between each pair of years' points, which pinning leaves alone; each year's row its own mean", async ({ page }) => {
+  const { plot, lines, item } = await open(page, 'by-month-trailing')
+  const idle = await lines()
+  // 7 years drawn ('16–'22): 6 segments a month, each an underlay and a line
+  expect(idle.length).toBe(2 * 6 * 12)
+  await item("'22").click()
+  await page.mouse.move(0, 0)
+  expect(await lines()).toEqual(idle)
+  await item("'22").click()
+  const bar = plot.locator('.pltly-bars rect').first()
+  const b = (await bar.boundingBox())!
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+  const rows = plot.locator('.pltly-hover-unified .pltly-hover-item')
+  await expect(rows).toHaveCount(7)
+  // Jan: '13 47, '14 37, '15 44, '16 34, '17 41, '18 48, '19 38, '20 45, '21 35, '22 42
+  expect((await rows.allTextContents()).map(s => s.trim())).toEqual([
+    "'16 : 34 (3-yr avg 38.3)", "'17 : 41 (3-yr avg 39.7)", "'18 : 48 (3-yr avg 41.0)", "'19 : 38 (3-yr avg 42.3)",
+    "'20 : 45 (3-yr avg 43.7)", "'21 : 35 (3-yr avg 39.3)", "'22 : 42 (3-yr avg 40.7)",
+  ])
 })
