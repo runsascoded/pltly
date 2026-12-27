@@ -15,7 +15,7 @@
  */
 import type { GroupNorm, StackGaps } from './stack'
 import { MARKER_SYMBOLS, type MarkerSymbol } from './symbols'
-import type { AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks'
+import type { AxisTickMode, AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks'
 import type { RangeMode } from './autorange'
 import type { PatternLayout } from './pattern'
 import { parseColor } from '../core/color'
@@ -380,7 +380,10 @@ export interface AxisLayout {
    *  autoranges both ends otherwise). */
   autorange?: boolean | 'min' | 'max'
   rangemode?: RangeMode
-  tickmode?: TickMode
+  /** `'sync'` (an overlaying `yaxis2`): its ticks go where `y`'s are, labeled with its own values there, and it draws
+   *  no grid of its own (`dtick` / `tick0` are ignored). See `Y2AxisLayout.syncround`, for round labels. On an axis
+   *  that overlays none, `'auto'`. */
+  tickmode?: AxisTickMode
   nticks?: number
   /** A number (log axes: log10 units), `'M<n>'` (date axes: every `n` months), or on log axes `'L<f>'` (every `f`, in
    *  data units), `'D1'` (every digit between powers of 10) or `'D2'` (2 and 5). */
@@ -508,6 +511,10 @@ export interface Y2AxisLayout extends YAxisBase {
   /** `'y'` draws it in `y`'s plot area, on its own scale. Without, it's a panel of its own (plotly subplot `xy2`),
    *  spanning its `domain`, e.g. stacked above or below `y`'s. */
   overlaying?: 'y' | false
+  /** pltly: with `tickmode: 'sync'`, an autoranged linear y2 stretches its range until the values at `y`'s ticks are
+   *  round (multiples of 1, 2, 2.5 or 5 × 10ⁿ, the smallest step its data fits in), its zero at `y`'s when both
+   *  show one. Plotly leaves them where they fall (e.g. 0, 7.46, 14.9). */
+  syncround?: boolean
 }
 
 export interface LegendLayout {
@@ -1046,7 +1053,7 @@ const AXIS_SPEC: SpecNode = {
   range: (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(x => x === null || isAxisInput(x) || typeof x === 'number'),
   autorange: [true, false, 'min', 'max'],
   rangemode: ['normal', 'tozero', 'nonnegative'],
-  tickmode: ['auto', 'linear', 'array'],
+  tickmode: ['auto', 'linear', 'array', 'sync'],
   nticks: isNonNegNumber,
   dtick: (v: unknown) => isNumber(v) || isString(v),
   tick0: isAxisInput,
@@ -1111,7 +1118,7 @@ const CONSTRAINT_SPEC: SpecNode = { scaleanchor: (v: unknown) => v === false || 
 const X_AXIS_SPEC: SpecNode = { ...AXIS_SPEC, ...CONSTRAINT_SPEC, side: ['bottom'], anchor: ['y', 'y2'], domain: isDomain, constraintoward: ['left', 'center', 'right'] }
 const Y_AXIS_BASE_SPEC: SpecNode = { ...AXIS_SPEC, ...CONSTRAINT_SPEC, side: ['left', 'right'], anchor: ['x', 'x2'], domain: isDomain, constraintoward: ['bottom', 'middle', 'top'] }
 const Y_AXIS_SPEC: SpecNode = { ...Y_AXIS_BASE_SPEC, overlaying: [false] }
-const Y2_AXIS_SPEC: SpecNode = { ...Y_AXIS_BASE_SPEC, overlaying: ['y', false] }
+const Y2_AXIS_SPEC: SpecNode = { ...Y_AXIS_BASE_SPEC, overlaying: ['y', false], syncround: [true, false] }
 
 const TITLE_SPEC: SpecNode = {
   text: (v: unknown) => isString(v) && isPlainHoverText(v as string),

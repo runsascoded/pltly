@@ -331,6 +331,19 @@ const FIXTURE_LIST: InteractFixture[] = [
     // (`default-fade`'s props, which e2e compares it with)
     props: { data: lineData, layout: baseLayout },
   },
+  {
+    id: 'dual-axis-sync',
+    title: "Second y axis: `tickmode: 'sync'`",
+    note: "the right axis's ticks are where the left one's are (plotly labels them with whatever values fall there); pick `syncround` to stretch its range until those are round, its zero at the left one's",
+    props: { data: dualAxisData, layout: { ...dualAxisLayout, yaxis: { ...dualAxisLayout.yaxis, rangemode: 'tozero' }, yaxis2: { ...dualAxisLayout.yaxis2, rangemode: 'tozero', tickmode: 'sync' } } },
+  },
+  {
+    id: 'dual-axis-syncround',
+    title: "Second y axis: `tickmode: 'sync'`, `syncround` (SVG only)",
+    note: 'round values at the shared ticks (steps of 1, 2, 2.5 or 5 × 10ⁿ), both zeros together',
+    svgOnly: true,
+    props: { data: dualAxisData, layout: { ...dualAxisLayout, yaxis: { ...dualAxisLayout.yaxis, rangemode: 'tozero' }, yaxis2: { ...dualAxisLayout.yaxis2, rangemode: 'tozero', tickmode: 'sync', syncround: true } } },
+  },
   { id: 'dual-axis-fade', title: '`fadeInactiveAxis`', note: "hover C: the left axis's labels, title and gridlines fade; A or B: the right one's", props: { data: dualAxisData, layout: dualAxisLayout, fadeInactiveAxis: true } },
   {
     id: 'dual-axis-emphasis',

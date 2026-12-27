@@ -58,6 +58,26 @@ A whole disc, its label in the middle.
 
 ![One slice][pie-one]
 
+## Axes
+
+### A second y axis, on its own ticks
+
+The population axis picks its own ticks (2M, 4M, …), which don't line up with the deaths axis's gridlines.
+
+![A second y axis, on its own ticks][axes-y2-own-ticks]
+
+### `tickmode: 'sync'`: y2's ticks at y's
+
+As plotly draws it: the population axis's ticks go where the deaths axis's are, so they share its gridlines, labeled with whatever values fall there.
+
+![`tickmode: 'sync'`: y2's ticks at y's][axes-y2-sync]
+
+### `syncround`: and round values there
+
+pltly: the population axis's range stretches until the values at the shared ticks are round (steps of 1, 2, 2.5 or 5 × 10ⁿ), with both axes' zeros together.
+
+![`syncround`: and round values there][axes-y2-syncround]
+
 [pie-expenses]: svg/pie-expenses.svg
 [pie-expenses-legend]: svg/pie-expenses-legend.svg
 [pie-donut]: svg/pie-donut.svg
@@ -67,3 +87,6 @@ A whole disc, its label in the middle.
 [pie-many]: svg/pie-many.svg
 [pie-glyphs]: svg/pie-glyphs.svg
 [pie-one]: svg/pie-one.svg
+[axes-y2-own-ticks]: svg/axes-y2-own-ticks.svg
+[axes-y2-sync]: svg/axes-y2-sync.svg
+[axes-y2-syncround]: svg/axes-y2-syncround.svg

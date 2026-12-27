@@ -4,7 +4,7 @@ import { barCrossTraceCalc, type BarInput, type TickForcing } from './bars'
 import { combine, mix, parseColor, toRgbString, LIGHT_FRACTION } from '../core/color'
 import { hoverPoints, placedEventPoint } from './hover'
 import { layoutScene, marksInOrder, type LayoutSceneOpts, type Scene } from './scene'
-import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type LineShape, type ScatterTrace, type ShapeLayout, type Trace } from './schema'
+import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type LineShape, type ScatterTrace, type ShapeLayout, type Trace, type Y2AxisLayout } from './schema'
 import type { MeasureText } from './legend'
 import { heatmap, histogram, images, scaleanchor, scattergl } from './modules'
 
@@ -1523,5 +1523,48 @@ describe('modules (`pltly/svg/modules`)', () => {
     // `scaleanchor`: y widens to x's scale (40px a unit, over 200px), or just autoranges
     const ranges = (s: Scene) => [s.xaxis.range, s.yaxis!.range]
     expect([ranges(scene([LINE], ANCHOR)), ranges(lenient([LINE], ANCHOR))]).toEqual([[[0, 10], [-2, 3]], [[0, 10], [-0.05555555555555556, 1.0555555555555556]]])
+  })
+})
+
+describe("`tickmode: 'sync'`: y2's ticks where y's are (and `syncround`: round values there)", () => {
+  // crashes' deaths (bars) and population (a line on y2), both from zero
+  const data: Trace[] = [
+    { type: 'bar', x: [1, 2, 3], y: [590, 697, 620] },
+    { type: 'scatter', mode: 'lines', x: [1, 2, 3], y: [8.71e6, 8.9e6, 9.25e6], yaxis: 'y2' },
+  ]
+  const y2Of = (y2: Y2AxisLayout, layout: Layout = {}) => {
+    const s = scene(data, { yaxis: { rangemode: 'tozero' }, yaxis2: { overlaying: 'y', side: 'right', rangemode: 'tozero', ...y2 }, ...layout })
+    const Y2 = s.yaxis2!
+    const pos = (a: typeof Y2) => a.ticks.map(t => t.pos)
+    return { labels: Y2.ticks.map(t => t.text), atYs: JSON.stringify(pos(Y2)) === JSON.stringify(pos(s.yaxis)), range: Y2.range.map(Math.round), grid: Y2.grid !== null }
+  }
+  it("y's positions, labeled with y2's values there; no grid of its own; `syncround` stretches the range until they're round", () => {
+    expect([
+      y2Of({}),
+      y2Of({ tickmode: 'sync' }),
+      // (`dtick` / `tick0` are ignored, as in plotly)
+      y2Of({ tickmode: 'sync', dtick: 1e6, tick0: 5e5 }),
+      // 9.25M (its data: autorange's 5% padding doesn't count) over y's 3.67 intervals of 200 needs a 2.52M step → 5M;
+      // the zeros line up
+      y2Of({ tickmode: 'sync', syncround: true }),
+      // no zero in y2's range: steps of 200k, centered on the data
+      y2Of({ tickmode: 'sync', syncround: true, rangemode: 'normal' }),
+      // (only an autorange stretches)
+      y2Of({ tickmode: 'sync', syncround: true, range: [0, 1e7] }),
+    ]).toEqual([
+      { labels: ['0', '2M', '4M', '6M', '8M'], atYs: false, range: [0, 9736842], grid: true },
+      { labels: ['0', '2.65M', '5.31M', '7.96M'], atYs: true, range: [0, 9736842], grid: false },
+      { labels: ['0', '2.65M', '5.31M', '7.96M'], atYs: true, range: [0, 9736842], grid: false },
+      { labels: ['0', '5M', '10M', '15M'], atYs: true, range: [0, 18342105], grid: false },
+      { labels: ['8.6M', '8.8M', '9M', '9.2M'], atYs: true, range: [8600000, 9333684], grid: false },
+      { labels: ['0', '2.73M', '5.45M', '8.18M'], atYs: true, range: [0, 10000000], grid: false },
+    ])
+  })
+  it("`'sync'` on an axis that overlays none is `'auto'`", () => {
+    const yTicks = (layout: Layout) => scene(data.slice(0, 1), layout).yaxis.ticks.map(t => [t.text, t.pos])
+    expect(yTicks({ yaxis: { tickmode: 'sync' } })).toEqual(yTicks({}))
+    expect(y2Of({ tickmode: 'sync', overlaying: false, domain: [0.6, 1] }, { yaxis: { domain: [0, 0.4] } })).toEqual(
+      { ...y2Of({ overlaying: false, domain: [0.6, 1] }, { yaxis: { domain: [0, 0.4] } }), grid: true },
+    )
   })
 })

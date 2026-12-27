@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { ticks as d3Ticks } from 'd3-array'
 import { utcMonth } from 'd3-time'
-import { autoRange, computeTicks, computeTicksWithState, dateToMs, hoverLabelText, msToDate, templateNumberFormat, type TickAxisConfig } from './ticks'
+import { autoRange, computeTicks, computeTicksWithState, dateToMs, hoverLabelText, msToDate, syncRoundRange, templateNumberFormat, type TickAxisConfig } from './ticks'
 
 /** Date-axis ticks with values rendered as plotly date strings, for readable expectations. */
 function dateTicks(cfg: Omit<TickAxisConfig, 'type'>): { values: string[], labels: string[] } {
@@ -332,5 +332,29 @@ describe("formats d3 rejects (plotly's `adjustFormat` turns `+.1f` into `~+.1f`)
       templateNumberFormat('+.1f')(-2.5),
       templateNumberFormat('+.1f')(3),
     ]).toEqual([['−4', '−2', '0', '2', '4'], '−2.5', '1.25', '-2.5', '3'])
+  })
+})
+
+describe('syncRoundRange (`syncround`): the range that puts round values at the main axis\'s ticks', () => {
+  const main = (values: number[], range: [number, number], dtick: number | string = Math.abs(values[1] - values[0])) => ({ values, range, dtick })
+  it('lines up the zeros, with the smallest step of 1, 2, 2.5 or 5 × 10ⁿ the data fits in', () => {
+    // 0 at the bottom of both: 37.3 needs a step of at least 37.3 / 5.5 → 10
+    expect(syncRoundRange(main([0, 10, 20, 30, 40, 50], [0, 55]), [0, 37.3])).toEqual({ range: [0, 55], step: 10 })
+    // y goes below 0, so y2 does too, by as much: 9 / 4.8 → 2
+    expect(syncRoundRange(main([-10, 0, 10, 20, 30, 40], [-12, 48]), [0, 9])).toEqual({ range: [-2.4, 9.6], step: 2 })
+    // 9.2M / 1.05 → 10M... and 2.5 × 10ⁿ steps
+    expect(syncRoundRange(main([0, 200, 400, 600, 800], [0, 840]), [0, 9.2e6])).toEqual({ range: [0, 10.5e6], step: 2.5e6 })
+  })
+  it("without a zero on the main axis's ticks, centers the data as near as the steps allow", () => {
+    // [0, 37] in steps of 10, over 5 intervals: [-10, 40] (middle 15) beats [0, 50] (25)
+    expect(syncRoundRange(main([100, 120, 140, 160, 180, 200], [100, 200]), [0, 37])).toEqual({ range: [-10, 40], step: 10 })
+    // y's 0 at its top (reversed): y2's values grow up the plot, so its 0 can't be there; 0 lands on y's 50
+    expect(syncRoundRange(main([50, 40, 30, 20, 10, 0], [55, 0]), [0, 37])).toEqual({ range: [-5, 50], step: 10 })
+  })
+  it("`null` for ticks that aren't evenly spaced", () => {
+    expect([
+      syncRoundRange(main([0], [-1, 1], 1), [0, 5]),
+      syncRoundRange(main([0, 1, 2], [0, 2], 'D1'), [0, 5]),
+    ]).toEqual([null, null])
   })
 })

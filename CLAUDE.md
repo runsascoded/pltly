@@ -85,7 +85,7 @@ src/
 │   ├── hoverDismiss.ts  # listenHoverDismiss: drag clears hover, tap keeps it (both backends)
 │   └── tap.ts           # Tap vs. drag: the tap threshold, pointOf, touchSequence (two fingers are never a tap)
 ├── svg/               # SVG backend (experimental; specs/svg-backend.md)
-│   ├── ticks.ts         # Axis ticks (linear, log, date, category): plotly-parity values/labels via d3-format/d3-time-format, and minor ticks
+│   ├── ticks.ts         # Axis ticks (linear, log, date, category): plotly-parity values/labels via d3-format/d3-time-format, minor ticks, `tickmode: 'sync'` labels and `syncround` ranges
 │   ├── autorange.ts     # Multi-trace autorange (plotly extremes model)
 │   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve), sizes in data units on a log axis
 │   ├── histogram.ts     # `histogram` bins (plotly autoBin, shared bins, histfunc / histnorm / cumulative, hover spans), drawn as bars
@@ -134,6 +134,7 @@ src/
 │   └── index.ts
 ├── gallery/           # Charts drawn in Node (Inter fixtures) and compared with `gallery/svg/*.svg`; `README.md` shows them all. Not built
 │   ├── pie.tsx          # The pie configs (also the demo's `pie.html`)
+│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`
 │   └── gallery.test.tsx
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)

@@ -631,6 +631,17 @@ function dualAxisConfigs(): SvgConfig[] {
       }),
     },
     {
+      name: "yaxis2: `tickmode: 'sync'` (crashes FatalitiesPerYear)",
+      note: "the population line's axis puts its ticks where the bars' are, labeled with its values there (2.65M, …), and draws no grid",
+      data: [bar('Drivers', deaths, '#EF553B'), bar('Pedestrians', homicides, '#636EFA'), line('Population', population, { line: { color: '#888', width: 2, dash: 'dot' } })],
+      layout: base({
+        barmode: 'stack',
+        xaxis: { tickangle: -45, automargin: true },
+        yaxis: { automargin: true, rangemode: 'tozero' },
+        yaxis2: { ...right, tickmode: 'sync', tickformat: '~s', rangemode: 'tozero', automargin: true },
+      }),
+    },
+    {
       name: 'yaxis2: ratio (crashes Homicides)',
       note: 'grouped bars; `title.standoff` 10 / 5, `xaxis.domain: [0, 0.94]`, automargin from zero margins, explicit aligned ranges',
       data: [bar('Car crash deaths', deaths, '#EF553B'), bar('Homicides', homicides, '#7f7fb0'), line('Ratio', deaths.map((d, i) => d / homicides[i]), { line: { color: '#333', width: 5 } })],

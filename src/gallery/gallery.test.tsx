@@ -1,10 +1,11 @@
-/** The gallery: each chart in `pie.tsx` (etc.) drawn in Node, with text measured from the Inter fixtures, and
+/** The gallery: each chart in `pie.tsx`, `axes.tsx` drawn in Node, with text measured from the Inter fixtures, and
  *  compared with its file in `svg/`. `pnpm vitest run src/gallery -u` rewrites the files and `README.md`, which
  *  shows them all, for review in the diff. */
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
 import { fontMeasureText } from '../svg/fontMeasure'
+import { AXES_GALLERY } from './axes'
 import { PIE_GALLERY, type GalleryEnv, type GalleryItem } from './pie'
 
 const inter = (weight: number) => ({
@@ -15,7 +16,7 @@ const env: GalleryEnv = { font: { family: 'Inter', size: 12 }, measureText: font
 /** An element per line, so diffs show what changed. */
 const pretty = (svg: string) => `${svg.replace(/></g, '>\n<')}\n`
 
-const SECTIONS: [string, GalleryItem[]][] = [['Pies', PIE_GALLERY]]
+const SECTIONS: [string, GalleryItem[]][] = [['Pies', PIE_GALLERY], ['Axes', AXES_GALLERY]]
 
 for (const [section, items] of SECTIONS) {
   describe(section, () => {
