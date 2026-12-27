@@ -1,7 +1,7 @@
 import { isValidElement, type ReactElement } from 'react'
 import { describe, expect, test } from 'vitest'
-import { labelOptions } from '../core/plot-modes'
-import { labelToggleOptions, legendModeToggleOptions, modeToggleOptions, valueToggleOptions, type ToggleOption } from './plot-toggles'
+import { labelCoverageOptions, labelOptions } from '../core/plot-modes'
+import { labelCoverageToggleOptions, labelToggleOptions, legendModeToggleOptions, modeToggleOptions, valueToggleOptions, type ToggleOption } from './plot-toggles'
 import { LabelIcon, SeriesIcon } from './SeriesIcon'
 
 /** An option with its icon as `[component, props]`, to compare. */
@@ -30,6 +30,21 @@ describe('plot toggles', () => {
       { value: 'off', label: 'No labels', tip: 'No value labels', icon: [LabelIcon, { mode: 'off' }] },
       { value: 'in', label: 'Inside', tip: 'Values inside bars (where they fit): the bars are too narrow here', disabled: true, icon: [LabelIcon, { mode: 'in' }] },
       { value: 'out', label: 'Above', tip: 'Values above bars (stacked: each total): every stack is 100%', disabled: true, icon: [LabelIcon, { mode: 'out' }] },
+    ])
+  })
+
+  test('label coverage: all three, text only, those the plot can\'t draw disabled, saying why', () => {
+    expect([labelCoverageToggleOptions(labelCoverageOptions('group')), labelCoverageToggleOptions(labelCoverageOptions('stack'))]).toEqual([
+      [
+        { value: 'none', label: 'None', tip: 'No value labels' },
+        { value: 'highs', label: 'Highs', tip: "Each x's highest bar: its value, and which series" },
+        { value: 'all', label: 'All', tip: "Every bar's value, where it fits" },
+      ],
+      [
+        { value: 'none', label: 'None', tip: 'No value labels' },
+        { value: 'highs', label: 'Highs', tip: "Each x's highest bar: its value, and which series: a stack's bars don't stand side by side", disabled: true },
+        { value: 'all', label: 'All', tip: "Every bar's value, where it fits: a stack's bars don't stand side by side", disabled: true },
+      ],
     ])
   })
 

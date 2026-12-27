@@ -6,6 +6,9 @@ import { hoverPoints, placedEventPoint } from './hover'
 import { layoutScene, marksInOrder, type LayoutSceneOpts, type Scene } from './scene'
 import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type LineShape, type ScatterTrace, type ShapeLayout, type Trace, type Y2AxisLayout } from './schema'
 import type { MeasureText } from './legend'
+import { barTextBox, type BarText } from './barText'
+
+const { round } = Math
 import { heatmap, histogram, images, scaleanchor, scattergl } from './modules'
 
 const LAYOUT: Layout = { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false }
@@ -1662,14 +1665,39 @@ describe('`bartextpriority` (pltly): bar labels in `annotationoverlap: \'hide\'`
       { labels: [['a0', 'b0'], ['a1', 'b1']], annotations: 1 },
     ])
   })
-  it('labels give way to each other too: the earlier trace\'s first', () => {
+  it('labels give way to each other too: the later trace\'s stays, as it\'s drawn over the earlier\'s', () => {
     const grouped = (layout: Layout) => scene([
       { type: 'bar', x: ['a'], y: [10], text: ['first label, long'], textposition: 'outside', constraintext: 'none' },
       { type: 'bar', x: ['a'], y: [10], text: ['second label, long'], textposition: 'outside', constraintext: 'none' },
     ], { barmode: 'group', bargap: 0.9, yaxis: { range: [0, 20] }, ...layout }).bars.map(b => b.texts.map(t => t.lines[0]))
     expect([grouped({ annotationoverlap: 'hide' }), grouped({ annotationoverlap: 'hide', bartextpriority: 0 })]).toEqual([
       [['first label, long'], ['second label, long']],
-      [['first label, long'], []],
+      [[], ['second label, long']],
     ])
+  })
+  it('`bartextminsize`: a label shrinks before it gives way', () => {
+    // two bars 10px wide side by side, labels turned (13px across, ascent + descent), so they overlap by 3px; the
+    // first fits at 7px across: 10.5px (in 0.5px steps)
+    const turned = (layout: Layout) => scene([0, 1].map((k): Trace => ({
+      type: 'bar', x: ['a'], y: [10], text: [`label ${k}`], textposition: 'outside', textangle: -90, constraintext: 'none', textfont: { size: 20 },
+    })), { barmode: 'group', bargap: 0.95, yaxis: { range: [0, 20] }, annotationoverlap: 'hide', bartextpriority: 0, ...layout })
+      .bars.map(b => b.texts.map(t => [t.lines[0], round(t.scale * t.font.size * 100) / 100]))
+    expect([turned({}), turned({ bartextminsize: 11 }), turned({ bartextminsize: 10 }), turned({ bartextminsize: 20 })]).toEqual([
+      [[], [['label 1', 20]]],
+      [[], [['label 1', 20]]],
+      [[['label 0', 10.5]], [['label 1', 20]]],
+      [[], [['label 1', 20]]],
+    ])
+  })
+  it('`bartextminsize`: a shrunk label keeps its place at its bar\'s end', () => {
+    const turned = (layout: Layout) => scene([0, 1].map((k): Trace => ({
+      type: 'bar', x: ['a'], y: [10], text: [`label ${k}`], textposition: 'outside', textangle: -90, constraintext: 'none', textfont: { size: 20 },
+    })), { barmode: 'group', bargap: 0.95, yaxis: { range: [0, 20] }, annotationoverlap: 'hide', bartextpriority: 0, ...layout }).bars[0]
+    const plain = turned({ annotationoverlap: 'show' })
+    const shrunk = turned({ bartextminsize: 10 })
+    // (the label's bottom, at its bar's top, stays put; it's centered on its bar either way)
+    const box = (t: BarText) => barTextBox(t)
+    expect([round(box(shrunk.texts[0]).bottom * 100) / 100, (box(shrunk.texts[0]).left + box(shrunk.texts[0]).right) / 2])
+      .toEqual([round(box(plain.texts[0]).bottom * 100) / 100, (box(plain.texts[0]).left + box(plain.texts[0]).right) / 2])
   })
 })

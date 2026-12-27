@@ -17,7 +17,7 @@ src/
 │   ├── gaps.ts          # Gap detection, segment splitting
 │   ├── modes.ts         # Date vs linear mode wrappers
 │   ├── flatten.ts       # Nested ↔ flat format conversion
-│   ├── plot-modes.ts    # Plot / value / label / legend-click modes, what each offers, URL codecs
+│   ├── plot-modes.ts    # Plot / value / label / legend-click modes, label coverage (none / highs / all), what each offers, URL codecs
 │   ├── series-icons.ts  # Plot mode icons, as shapes and SVG markup
 │   ├── fmt.ts           # fmtNum, fmtPct (short labels)
 │   ├── interest.ts      # interestOrder / interestPriority: which points most deserve a label (last, max, min, first, peaks)
@@ -51,7 +51,7 @@ src/
 │   ├── usePlotAreaWidth.ts  # Width between the axes, either backend
 │   ├── useFittedTicks.ts    # <Plot>'s default year / date x ticks (`fitTicks` prop), both backends; re-fit on zoom / pan
 │   ├── SeriesIcon.tsx       # SeriesIcon, LabelIcon
-│   ├── plot-toggles.tsx     # The plot kit's toggles as options for `tk-toggle`'s `Toggle`: modeToggleOptions, valueToggleOptions, labelToggleOptions, legendModeToggleOptions
+│   ├── plot-toggles.tsx     # The plot kit's toggles as options for `tk-toggle`'s `Toggle`: modeToggleOptions, valueToggleOptions, labelToggleOptions, labelCoverageToggleOptions, legendModeToggleOptions
 │   ├── useUnifiedHoverY.ts  # Plotly side of `unifiedHoverY` (fixed unified hover box)
 │   ├── useRepelLabels.ts
 │   ├── useNotes.ts          # Which plot notes are open: hovered (marker, covered point, row) or pinned; handlers for either backend's <Plot>
@@ -70,6 +70,7 @@ src/
 │   ├── fit-ticks.ts     # fitTicks, yearTicks, monthTicks, hourTicks: as many labels as fit; fittedXTicks: <Plot>'s default
 │   ├── series-traces.ts # seriesTraces: stack / group / lines, counts / %, value labels
 │   ├── label-fit.ts     # Where value labels fit: across / along a bar, or above those that stand clear
+│   ├── bar-labels.ts    # barLabels: grouped bars' value labels by coverage (none / highs / all), their layout keys and top margin
 │   ├── legend-below.ts  # legendBelow: fixed distance under the axis, and its margin
 │   ├── notes.ts         # noteLayers / withNotes: plot notes' bands, lines and markers (by year / month / day); noteHoverTrace: their line in the unified hover box
 │   ├── colorscale.ts    # Built-in colorscales + sampling utilities
@@ -96,7 +97,7 @@ src/
 │   ├── symbols.ts       # `marker.symbol` paths (plotly's symbol_defs, by name)
 │   ├── pattern.ts       # `marker.pattern`: tile geometry and colors
 │   ├── PatternFill.tsx  # Renders patterns, and bar swatches for legend / unified hover
-│   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts; barTextBox: where one shows
+│   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts; barTextBox: where one shows; smaller sizes (`bartextminsize`)
 │   ├── shapes.ts        # `layout.shapes`: lines, rects and paths on axis or paper coordinates, sized in their units or px
 │   ├── images.ts        # `layout.images`: pictures on axis or paper coordinates, by layer
 │   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels; `annotationoverlap: 'hide'` (bar labels too, with `bartextpriority`)
@@ -134,7 +135,7 @@ src/
 │   └── index.ts
 ├── gallery/           # Charts drawn in Node (Inter fixtures) and compared with `gallery/svg/*.svg`; `README.md` shows them all. Not built
 │   ├── pie.tsx          # The pie configs (also the demo's `pie.html`)
-│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`)
+│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`)
 │   └── gallery.test.tsx
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)

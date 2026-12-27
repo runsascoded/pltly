@@ -4,7 +4,7 @@
  *  saying why, so the row keeps its width and the buttons don't move under the pointer (`specs/plot-kit.md`). */
 import type { ReactNode } from 'react'
 import type { IconColors } from '../core/series-icons'
-import type { LabelMode, LabelOff, LabelOption, LegendMode, PlotMode, ValueMode } from '../core/plot-modes'
+import type { LabelCoverage, LabelCoverageOff, LabelCoverageOption, LabelMode, LabelOff, LabelOption, LegendMode, PlotMode, ValueMode } from '../core/plot-modes'
 import { LabelIcon, SeriesIcon } from './SeriesIcon'
 
 export interface ToggleOption<V extends string> {
@@ -53,6 +53,29 @@ export function labelToggleOptions(options: readonly LabelOption[]): ToggleOptio
     label: LABEL_TEXT[mode],
     icon: <LabelIcon mode={mode} />,
     tip: off ? `${LABEL_TIPS[mode]}: ${LABEL_OFF[off]}` : LABEL_TIPS[mode],
+    ...off && { disabled: true },
+  }))
+}
+
+export const LABEL_COVERAGE_TEXT: Record<LabelCoverage, string> = { none: 'None', highs: 'Highs', all: 'All' }
+export const LABEL_COVERAGE_TIPS: Record<LabelCoverage, string> = {
+  none: 'No value labels',
+  highs: "Each x's highest bar: its value, and which series",
+  all: "Every bar's value, where it fits",
+}
+/** Why a label coverage option is off. */
+export const LABEL_COVERAGE_OFF: Record<LabelCoverageOff, string> = {
+  lines: 'lines have no value labels',
+  stack: "a stack's bars don't stand side by side",
+}
+
+/** Which bars get value labels: none, highs, all, from `labelCoverageOptions`: all three, those the plot can't draw
+ *  disabled, their tips saying why. */
+export function labelCoverageToggleOptions(options: readonly LabelCoverageOption[]): ToggleOption<LabelCoverage>[] {
+  return options.map(({ coverage, off }) => ({
+    value: coverage,
+    label: LABEL_COVERAGE_TEXT[coverage],
+    tip: off ? `${LABEL_COVERAGE_TIPS[coverage]}: ${LABEL_COVERAGE_OFF[off]}` : LABEL_COVERAGE_TIPS[coverage],
     ...off && { disabled: true },
   }))
 }

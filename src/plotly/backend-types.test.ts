@@ -17,6 +17,7 @@ import { noteHoverTrace, noteLayers } from './notes'
 import { repelLabels, repelToAnnotations } from './repel'
 import { narrowYearTicks, responsiveMargins } from './responsive'
 import { seriesTraces } from './series-traces'
+import { barLabels } from './bar-labels'
 import { LIGHT_THEME, themedLayout } from './theme'
 import { buildTraces } from './traces'
 
@@ -122,5 +123,16 @@ describe('helper outputs fit both backends', () => {
     const data = [{ x: 1, xEnd: 2, metrics: stats(2) }, { x: 2, xEnd: 3, metrics: stats(3) }]
     const built: Data[] = buildTraces({ data, traces: [{ metric: 'v', name: 'a', color: '#f00', showStddev: true }] })
     expect([st.traces.length, lines.traces.length, built.length > 0]).toEqual([2, 1, true])
+  })
+
+  it('bar labels', () => {
+    const series = [{ name: 'a', values: [1, 2] }, { name: 'b', values: [3, null] }]
+    for (const coverage of ['none', 'highs', 'all'] as const) {
+      const labels = barLabels(series, coverage, { minSize: 7 })
+      const traces = series.map((s, k) => ({ type: 'bar' as const, name: s.name, x: [2020, 2021], y: [...s.values], ...labels.traces[k] }))
+      both<Data[], Trace[]>(traces)
+      // (`layout`'s keys are the SVG backend's; plotly ignores them)
+      expect(unsupported(traces, { barmode: 'group', margin: { t: labels.room }, ...labels.layout })).toEqual([])
+    }
   })
 })

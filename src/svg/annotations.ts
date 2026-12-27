@@ -262,9 +262,10 @@ export function layoutAnnotations(annotations: readonly ResolvedAnnotation[], op
   hoverlabel: HoverLabel | undefined
   measure: MeasureText
   /** `layout.annotationoverlap: 'hide'`: each annotation's `priority` (by index), and `others` that take part
-   *  (bar labels, with `layout.bartextpriority`): their boxes and priorities. */
+   *  (bar labels, with `layout.bartextpriority`): their boxes and priorities. `othersKept`: which box each of those
+   *  keeps (`keepClear`). */
   hideOverlaps?: { priority: (i: number) => number, others?: readonly Overlapping[] }
-}): { annotations: AnnotationScene[], othersKept: boolean[] } {
+}): { annotations: AnnotationScene[], othersKept: (number | null)[] } {
   const { axes, gs, size, hoverlabel, measure, hideOverlaps } = opts
   const offscreen = ({ ref, v, tail }: Placement) => {
     if (ref === 'paper') return false
@@ -352,28 +353,33 @@ export function layoutAnnotations(annotations: readonly ResolvedAnnotation[], op
   if (!hideOverlaps) return { annotations: laid.map(l => l.scene), othersKept: [] }
   const others = hideOverlaps.others ?? []
   const kept = keepClear([...laid.map(l => ({ box: l.footprint, priority: hideOverlaps.priority(l.scene.i) })), ...others])
-  return { annotations: laid.filter((_, k) => kept[k]).map(l => l.scene), othersKept: kept.slice(laid.length) }
+  return { annotations: laid.filter((_, k) => kept[k] !== null).map(l => l.scene), othersKept: kept.slice(laid.length) }
 }
 
 type Footprint = ReturnType<typeof rotateBox>
 
-/** Something `annotationoverlap: 'hide'` weighs against the annotations: its box, and priority. */
-export interface Overlapping { box: Footprint, priority: number }
+/** Something `annotationoverlap: 'hide'` weighs against the annotations: its box, and priority; and smaller boxes
+ *  it could shrink to, before it gives way (bar labels, with `bartextminsize`), largest first. */
+export interface Overlapping { box: Footprint, priority: number, smaller?: readonly Footprint[] }
 
 /**
  * `layout.annotationoverlap: 'hide'` (pltly's; plotly draws them all): from the highest `priority` down (ties: the
  * earlier item first: annotations, in order, then the others), each item is kept unless it overlaps one already
- * kept. Only an annotation's text (or its box, when that has a background or border) counts, not lines to points.
+ * kept, or kept at the largest of its `smaller` boxes that doesn't. Only an annotation's text (or its box, when that
+ * has a background or border) counts, not lines to points. Each item's result: `null` if it gives way, else which
+ * box it keeps (0: its own, `j + 1`: `smaller[j]`).
  */
-function keepClear(items: readonly Overlapping[]): boolean[] {
+function keepClear(items: readonly Overlapping[]): (number | null)[] {
   const order = items.map((_, k) => k).sort((p, q) => items[q].priority - items[p].priority || p - q)
   const kept: Footprint[] = []
-  const keep = items.map(() => false)
+  const keep: (number | null)[] = items.map(() => null)
+  const clear = (b: Footprint) => !kept.some(o => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom)
   for (const k of order) {
-    const b = items[k].box
-    if (kept.some(o => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom)) continue
-    kept.push(b)
-    keep[k] = true
+    const boxes = [items[k].box, ...items[k].smaller ?? []]
+    const j = boxes.findIndex(clear)
+    if (j < 0) continue
+    kept.push(boxes[j])
+    keep[k] = j
   }
   return keep
 }

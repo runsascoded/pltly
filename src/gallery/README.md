@@ -96,6 +96,24 @@ pltly: with `bartextpriority: -1`, the inside labels take part too, below every 
 
 ![`bartextpriority`: and labels to totals][bars-crowded-labels]
 
+### `barLabels(…, 'highs')`: each month's highest year
+
+pltly: crashes' Fatalities by Month, 8 years. Over each month's highest bar (ties: the later year), its count and year, wider than the bar: one label per month, at any density. `room` grows the top margin for the two lines.
+
+![`barLabels(…, 'highs')`: each month's highest year][bars-coverage-highs]
+
+### `barLabels(…, 'all')`: every bar's count, where it fits
+
+pltly: every bar's count, turned. Where two overlap, the earlier year's gives way (`bartextpriority`), so the latest years keep theirs.
+
+![`barLabels(…, 'all')`: every bar's count, where it fits][bars-coverage-all]
+
+### `minSize`: shrink before giving way
+
+pltly: 26 years, with `minSize: 7` (`bartextminsize`): a label that overlaps another shrinks, down to 7px, and gives way only if it still overlaps.
+
+![`minSize`: shrink before giving way][bars-coverage-all-26]
+
 [pie-expenses]: svg/pie-expenses.svg
 [pie-expenses-legend]: svg/pie-expenses-legend.svg
 [pie-donut]: svg/pie-donut.svg
@@ -111,3 +129,6 @@ pltly: with `bartextpriority: -1`, the inside labels take part too, below every 
 [lines-segments]: svg/lines-segments.svg
 [bars-crowded-totals]: svg/bars-crowded-totals.svg
 [bars-crowded-labels]: svg/bars-crowded-labels.svg
+[bars-coverage-highs]: svg/bars-coverage-highs.svg
+[bars-coverage-all]: svg/bars-coverage-all.svg
+[bars-coverage-all-26]: svg/bars-coverage-all-26.svg

@@ -5,6 +5,10 @@ import { layoutScene } from '../svg/scene'
 import type { Layout, Trace, Y2AxisLayout } from '../svg/schema'
 import type { GalleryEnv, GalleryItem } from './pie'
 import { interestPriority } from '../core/interest'
+import type { LabelCoverage } from '../core/plot-modes'
+import { barLabels } from '../plotly/bar-labels'
+
+const { max } = Math
 
 const W = 560
 const H = 320
@@ -80,6 +84,25 @@ const crowded = (bartextpriority?: number) => (env: GalleryEnv) => figure(env, k
   annotations: crashYears.map((x, i) => ({ x, y: totals[i], text: `${totals[i]}`, showarrow: false, yanchor: 'bottom', font: { size: 11 }, priority: totalPriority[i] })),
 }, { width: 360, height: 300 })
 
+/** crashes' Fatalities by Month: a bar per year, grouped by month, labeled by `barLabels`' coverage. */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const byMonth = (n: number, coverage: LabelCoverage, minSize?: number) => (env: GalleryEnv) => {
+  const years = Array.from({ length: n }, (_, k) => 2026 - n + k)
+  const series = years.map((year, k) => ({
+    name: `'${String(year).slice(2)}`,
+    values: MONTHS.map((_, i) => Math.round(42 + 10 * Math.sin((i - 3) * Math.PI / 6) + ((year * 7 + i * 11) % 17) + (k === n - 1 && i === 6 ? 15 : 0))),
+  }))
+  const labels = barLabels(series, coverage, { minSize })
+  // light to dark blue, oldest to latest
+  const color = (k: number) => `hsl(212, 70%, ${72 - 47 * k / max(n - 1, 1)}%)`
+  return figure(env, series.map(({ name, values }, k): Trace => ({ type: 'bar', name, x: MONTHS, y: values, marker: { color: color(k) }, ...labels.traces[k] })), {
+    barmode: 'group',
+    showlegend: false,
+    margin: { l: 34, r: 6, t: 10 + labels.room, b: 26 },
+    ...labels.layout,
+  })
+}
+
 export const AXES_GALLERY: GalleryItem[] = [
   {
     name: 'axes-y2-own-ticks',
@@ -116,5 +139,23 @@ export const AXES_GALLERY: GalleryItem[] = [
     title: '`bartextpriority`: and labels to totals',
     desc: 'pltly: with `bartextpriority: -1`, the inside labels take part too, below every total, so the labels a total covers give way to it.',
     render: crowded(-1),
+  },
+  {
+    name: 'bars-coverage-highs',
+    title: "`barLabels(…, 'highs')`: each month's highest year",
+    desc: "pltly: crashes' Fatalities by Month, 8 years. Over each month's highest bar (ties: the later year), its count and year, wider than the bar: one label per month, at any density. `room` grows the top margin for the two lines.",
+    render: byMonth(8, 'highs'),
+  },
+  {
+    name: 'bars-coverage-all',
+    title: "`barLabels(…, 'all')`: every bar's count, where it fits",
+    desc: "pltly: every bar's count, turned. Where two overlap, the earlier year's gives way (`bartextpriority`), so the latest years keep theirs.",
+    render: byMonth(8, 'all'),
+  },
+  {
+    name: 'bars-coverage-all-26',
+    title: '`minSize`: shrink before giving way',
+    desc: 'pltly: 26 years, with `minSize: 7` (`bartextminsize`): a label that overlaps another shrinks, down to 7px, and gives way only if it still overlaps.',
+    render: byMonth(26, 'all', 7),
   },
 ]

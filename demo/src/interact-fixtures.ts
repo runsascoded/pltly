@@ -5,7 +5,8 @@ import type { LegendItemRenderer } from 'pltly/svg'
 import { chipItem } from './legend-chips'
 import { lineData, shadowData, recolorData, multiData, barData, baseLayout } from './fixtures'
 import { HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
-import { interestPriority } from 'pltly/core'
+import { interestPriority, type LabelCoverage } from 'pltly/core'
+import { barLabels } from 'pltly/plotly'
 
 export interface InteractFixture {
   id: string
@@ -388,6 +389,8 @@ const FIXTURE_LIST: InteractFixture[] = [
   },
   crowdedBars(),
   crowdedBars(-1),
+  byMonth(8, 'highs'),
+  byMonth(26, 'all', 7),
   hoverTitleTotal(),
   {
     id: 'tall-legend-end',
@@ -493,6 +496,29 @@ function onErrorDefault(): InteractFixture[] {
       props: { ...props, onError: false },
     },
   ]
+}
+
+/** crashes' Fatalities by Month: a bar per year, grouped by month, labeled by `barLabels`' coverage. */
+function byMonth(n: number, coverage: LabelCoverage, minSize?: number): InteractFixture {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const years = Array.from({ length: n }, (_, k) => 2026 - n + k)
+  const series = years.map((year, k) => ({
+    name: `'${String(year).slice(2)}`,
+    values: months.map((_, i) => Math.round(42 + 10 * Math.sin((i - 3) * Math.PI / 6) + ((year * 7 + i * 11) % 17) + (k === n - 1 && i === 6 ? 15 : 0))),
+  }))
+  const labels = barLabels(series, coverage, { minSize })
+  return {
+    id: `by-month-${coverage}`,
+    title: `\`barLabels(…, '${coverage}')\`: ${n} years by month (SVG only)`,
+    note: coverage === 'highs'
+      ? "over each month's highest bar, its count and year (ties: the later year); the top margin grows by `room` for the two lines"
+      : `every bar's count, turned; where two overlap, the earlier year's shrinks (to ${minSize}px, \`bartextminsize\`), then gives way (\`bartextpriority\`). plotly draws them all`,
+    svgOnly: true,
+    props: {
+      data: series.map(({ name, values }, k) => ({ type: 'bar', name, x: months, y: values, marker: { color: `hsl(212, 70%, ${72 - 47 * k / Math.max(n - 1, 1)}%)` }, ...labels.traces[k] })),
+      layout: { ...baseLayout, barmode: 'group', showlegend: false, margin: { l: 34, r: 6, t: 10 + labels.room, b: 26 }, ...labels.layout },
+    },
+  }
 }
 
 /** crashes' Car Crash Deaths on a phone: 26 stacked bars, inside labels, a total above each (an annotation). With

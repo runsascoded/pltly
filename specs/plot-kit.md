@@ -46,6 +46,7 @@ Same APIs as hbt's copies, so switching is mostly import changes. What differs:
 - **Codecs** are `{ encode, decode }` objects (`UrlCodec`), which is use-prms's `Param` shape. Unknown values decode to the default.
 - **Renamed**, since pltly's exports are shared: hbt's `fractions` → `seriesFractions`, `Series` → `PlotSeries`, `FADED` → `ICON_FADE`, `Shape` → `IconShape`, `IconMode` → `PlotMode`.
 - **`LabelIcon`** is exported beside `SeriesIcon`.
+- **Label coverage** (2026-12-27, from crashes, [`bar-label-coverage.md`](done/bar-label-coverage.md)): which bars get a label, beside `LabelMode`'s where. `LabelCoverage` (`none` / `highs` / `all`), `labelCoverageParam`, `labelCoverageOptions(mode)` (`pltly/core`), `labelCoverageToggleOptions` (`pltly/react`), and `barLabels(series, coverage)` (`pltly/plotly`), which fills in grouped bars' text and placement, the layout keys (`all`: labels give way, on the SVG backend), and the top margin they need. Standalone, not a `seriesTraces` option yet.
 - **SVG backend**: `seriesTraces` uses `uniformtext` and rotated annotations, which it now draws ([svg-backend.md](svg-backend.md#uniformtext-rotated-annotations)).
 - `narrowYearTicks` is deprecated. `getResponsiveTicks` stays: it picks `dtick`s for date and number axes, which `fitTicks` doesn't cover.
 
