@@ -70,6 +70,8 @@ Ryan asked for toggleable text labels on bar charts, and that this be something 
 
 pltly already has the pieces: `textposition: 'none'` (none), `uniformtext: { mode: 'hide', minsize }` (some: only labels that fit at `minsize`), and shrink-to-fit (all). crashes will build the toggle itself first. If the plot kit (`specs/plot-kit.md`) has a home for per-plot toggles, a stock "Labels" control mapping to those three settings would save each consumer writing it.
 
+**Not done, by design (2026-12-27):** the plot kit already has a labels toggle for plots built with `seriesTraces`: `labelOptions` (`pltly/core`) and `labelToggleOptions` (`pltly/react`), with off (none), in (inside each bar where it fits at ≥ 8px, else hidden, via `uniformtext: { mode: 'hide' }`: this section's "some") and out (above each bar, or each stack's total). A stock none / some / all for any bar figure waits on crashes' own toggle, as this section says; when that settles, a spec with what it ended up needing (e.g. "all", shrink-to-fit with no hiding, which the kit lacks) is the next step.
+
 ## Not needed from pltly
 
 - **Stacked panels** (population in its own band above the bars): `layout.yaxis*.domain` works already (`scene.ts`). crashes will try a non-overlaying `yaxis2` with `domain: [0.78, 1]` and come back if it breaks.

@@ -1,7 +1,7 @@
 /**
  * `line.segments` (pltly): one trace drawn in two colors stays one trace. Either side of the seam, unified hover
  * shows one row for it, its swatch in that side's color, and a legend pin keeps all of it lit
- * (`specs/crashes-plot-polish.md` §5).
+ * (`specs/done/crashes-plot-polish.md` §5).
  */
 import { test, expect, type Page } from '@playwright/test'
 

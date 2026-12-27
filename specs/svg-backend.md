@@ -1080,4 +1080,4 @@ Dragging (pan, box zoom), wheel zoom, `touch: 'drag'`, `'scrub'`'s two-finger pa
 [`errors.ts`]: ../src/core/errors.ts
 [`errors.test.ts`]: ../src/core/errors.test.ts
 [`svg-on-error.spec.ts`]: ../e2e/svg-on-error.spec.ts
-[`crashes-plot-polish.md`]: crashes-plot-polish.md
+[`crashes-plot-polish.md`]: done/crashes-plot-polish.md

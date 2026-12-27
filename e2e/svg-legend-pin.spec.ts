@@ -1,6 +1,6 @@
 /**
  * A pinned legend item looks pinned (a box behind it, `.pltly-legend-pin`, and `pltly-legend-item--pinned`), and a
- * hovered one doesn't: crashes' review (`specs/crashes-plot-polish.md` §2).
+ * hovered one doesn't: crashes' review (`specs/done/crashes-plot-polish.md` §2).
  */
 import { test, expect, type Page } from '@playwright/test'
 
