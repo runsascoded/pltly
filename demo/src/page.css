@@ -1,0 +1,14 @@
+/* The demo pages' dark colors (`<html data-theme="dark">`, from `page-theme.ts`), and narrow screens. */
+[data-theme="dark"] { color-scheme: dark; }
+[data-theme="dark"] body { background: #17171a; color: #ddd; }
+[data-theme="dark"] .panel, [data-theme="dark"] .plot { background: #1f1f23; border-color: #333; }
+[data-theme="dark"] h2 { color: #ccc; }
+[data-theme="dark"] .intro, [data-theme="dark"] p, [data-theme="dark"] .case p, [data-theme="dark"] .labels-off { color: #999; }
+[data-theme="dark"] .panel .tag { color: #777; }
+[data-theme="dark"] .panel .log { color: #aaa; }
+[data-theme="dark"] .seg button { background: #2a2a30; border-color: #444; }
+[data-theme="dark"] .seg button[aria-pressed="true"] { background: #2f3b52; border-color: #567; }
+
+/* A panel no wider than the page; the plot in it (`maxWidth: '100%'`) as wide as fits. */
+.panel, .plot { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.panel .log { overflow-wrap: anywhere; }

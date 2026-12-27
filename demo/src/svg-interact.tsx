@@ -4,6 +4,7 @@
 // hovering/clicking by hand. Exposes `window.interactState(id, backend)` and
 // `window.interactLogs` (`onActiveTraceChange` calls per `<id>:<backend>`) and
 // `window.annotationLogs` (annotation events, as `'<event> <index>'`).
+import './page-theme'
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Plot, PlotlyProvider, useTraceHighlight, type XRange } from 'pltly/react'
@@ -235,7 +236,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
   return (
     <div className="panel">
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
-      <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
+      <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600, maxWidth: '100%' }}>
         <AppBoundary>
           <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...fx.xRange && { xRange, onXRangeChange }} />
         </AppBoundary>

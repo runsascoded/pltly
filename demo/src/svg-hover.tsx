@@ -3,6 +3,7 @@
 // `e2e/svg-hover-parity.spec.ts` drives); otherwise every fixture renders side by side for hovering
 // by hand. Exposes `window.hoverSnapshot(id, backend)`, `window.hoverTargets(id)` (plotly side) and
 // `window.hoverLogs` (`onHover` / `onUnhover` calls per `<id>:<backend>`).
+import './page-theme'
 import { useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Plot, PlotlyProvider } from 'pltly/react'
@@ -127,7 +128,7 @@ function Panel({ fx, backend }: { fx: HoverFixture, backend: Backend }) {
   return (
     <div className="panel">
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
-      <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600 }}>
+      <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600, maxWidth: '100%' }}>
         <Plot {...fx.props} backend={BACKENDS[backend]} onHover={onHover} onUnhover={onUnhover} />
       </div>
       <div className="log">onHover: {last || '—'}</div>

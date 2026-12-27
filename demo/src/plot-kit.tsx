@@ -2,6 +2,7 @@
 // `usePlotAreaWidth`, and the URL codecs and icons behind its controls. URL params: `x` (`years` |
 // `hours`), `m` / `v` / `t` / `lg` (the kit's codecs), `w` (panel px), `backend` (only that one), `late` (ms
 // to show "Loading…" before mounting the plot, as apps that load data first do).
+import './page-theme'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Layout } from 'plotly.js'
@@ -76,7 +77,7 @@ function Panel({ backend, view, onFit }: { backend: Backend, view: View, onFit: 
       <p className="tag">{backend}: plot area <output data-width={backend}>{plotWidth}</output>px</p>
       {loaded
         ? (
-          <div ref={ref} data-plot={backend} style={{ width }}>
+          <div ref={ref} data-plot={backend} style={{ width, maxWidth: '100%' }}>
             <Plot backend={BACKENDS[backend]} soloMode={view.legend === 'solo' ? 'hide' : 'fade'} fadeOpacity={FADE_OPACITY} data={traces} layout={layout} style={{ height: margin.t + plotHeight + marginB }} />
           </div>
         )

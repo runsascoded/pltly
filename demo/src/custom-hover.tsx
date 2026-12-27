@@ -3,6 +3,7 @@
 // `onHover` / `onUnhover` (crashes' `YtdDeathsPlot`). `?fixture=<id>&backend=<plotly|svg>&wiring=<prop|events>`
 // renders one plot (what `e2e/custom-hover.spec.ts` drives); otherwise all of them, for hovering by
 // hand. `window.customHover[<id>:<backend>:<wiring>]` is the hook's latest state.
+import './page-theme'
 import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Plot, PlotlyProvider, useCustomHover } from 'pltly/react'
@@ -44,7 +45,7 @@ function Panel({ fx, backend, wiring }: { fx: CustomHoverFixture, backend: Backe
   return (
     <div className="panel">
       <div className="tag">{backend} · {wiring}</div>
-      <div data-plot={fx.id} data-backend={backend} style={{ width: 600, position: 'relative' }}>
+      <div data-plot={fx.id} data-backend={backend} style={{ width: 600, maxWidth: '100%', position: 'relative' }}>
         {wiring === 'prop'
           ? <Plot data={fx.data} layout={fx.layout} backend={BACKENDS[backend]} customHover={hover} />
           : <Plot

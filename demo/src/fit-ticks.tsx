@@ -1,6 +1,7 @@
 // `<Plot>`'s default x ticks on both backends: year and date axes that set no ticks get as many labels as fit, re-fit
 // after a zoom or pan. URL params: `x` (`years` | `months` | `decades` | `days`), `w` (panel px), `fit=0` (`fitTicks`
 // off), `drag` (`zoom` | `pan`: the axes zoom or pan, else they're fixed), `backend` (only that one).
+import './page-theme'
 import { useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Layout, PlotData } from 'plotly.js'
@@ -52,7 +53,7 @@ function Panel({ backend, view }: { backend: Backend, view: View }) {
   return (
     <div className="panel">
       <p className="tag">{backend}</p>
-      <div data-plot={backend} style={{ width }}>
+      <div data-plot={backend} style={{ width, maxWidth: '100%' }}>
         <Plot backend={BACKENDS[backend]} data={traces(x)} layout={layout} fitTicks={fit} style={{ height: 240 }} />
       </div>
     </div>

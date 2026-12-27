@@ -2,6 +2,7 @@
 // or pinned), path's (months, numbered markers, clipped to the x range, a summary line) and ctbk's (exact days on
 // monthly bars, and a line in the unified hover box). URL params: `case` (only that one), `backend` (only that one).
 // `window.noteStates[<case>:<backend>]`: the open notes, for `e2e/notes.spec.ts`.
+import './page-theme'
 import { createRoot } from 'react-dom/client'
 import { Plot, PlotNotes, PlotlyProvider, useNotes, useTheme, type PlotNotesProps } from 'pltly/react'
 import type { PlotNote } from 'pltly/core'
@@ -107,7 +108,7 @@ function Panel({ c, backend }: { c: Case, backend: Backend }) {
   const { isDark } = useTheme()
   window.noteStates[`${c.id}:${backend}`] = { previewed: state.previewed, pinned: state.pinned }
   return (
-    <div className="panel" data-case={c.id} data-backend={backend} style={{ width: 600 }}>
+    <div className="panel" data-case={c.id} data-backend={backend} style={{ width: 600, maxWidth: '100%' }}>
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <Plot data={c.data} layout={withNotes(c.layout, c.notes, { ...c.layers, dark: isDark })} backend={BACKENDS[backend]} {...state.handlers} />
       <PlotNotes state={state} {...c.list} />

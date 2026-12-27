@@ -1,3 +1,4 @@
+import './page-theme'
 import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Plot, PlotlyProvider } from 'pltly/react'
@@ -39,7 +40,7 @@ function DragReorderPlot({ id, svg = false, legend, width, legendItem }: { id: s
       {...legendItem && { legendItem } as object}
     />
   )
-  return width ? <div style={{ width }}>{plot}</div> : plot
+  return width ? <div style={{ width, maxWidth: '100%' }}>{plot}</div> : plot
 }
 
 function App() {
