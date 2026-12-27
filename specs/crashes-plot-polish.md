@@ -35,6 +35,8 @@ crashes' NJ DOT chart pins a severity (Fatal / Injury / Other) to show it alone.
 
 **Want:** a pltly-only layout key, e.g. `layout.barautoangle: 90 | -90` (default `90`, plotly's), used wherever `'auto'` picks a rotation (inside, and outside if it ever rotates). Explicit numeric `textangle` stays as is. An explicit `-90` already reads upward, but it turns every label, including the ones that fit horizontally.
 
+**Done (2026-12-27):** `layout.barautoangle: 90 | -90` (default `90`). With `-90`, an inside label `'auto'` turns reads bottom to top, in the same place; labels that fit across, and explicit `textangle`s, are unchanged. (`'auto'` never turns an outside label, here or in plotly.) Strict mode takes only `90` and `-90`. Tests: `barText.test.ts` (placement) and `scene.test.ts` (the layout key reaches the labels; `45` is rejected), with a negative control (the scene not passing it on).
+
 ## 4. `tickmode: 'sync'`, with round numbers on both axes
 
 crashes' "Car Crash Deaths" chart has a population line on `yaxis2` (`overlaying: 'y'`, `side: 'right'`, `rangemode: 'tozero'`). Ryan: "doesn't pltly have code for harmonizing some nice round-# ticks on y1 and y2 axes?" Today y2 gets its own ticks, which don't line up with y's gridlines.

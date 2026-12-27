@@ -326,6 +326,14 @@ describe('layoutScene: category axes, tick angles, automargin, title', () => {
     expect(auto.plot.height).toBeLessThan(230)
   })
 
+  it("`layout.barautoangle` (pltly's): the way `textangle: 'auto'` turns inside labels; strict mode takes `90` / `-90`", () => {
+    // (40 bars, a long label each: too wide across, they're turned)
+    const data: Trace[] = [{ type: 'bar', x: Array.from({ length: 40 }, (_, i) => i), y: Array(40).fill(10), text: 'a long label', textposition: 'inside' }]
+    const angles = (layout: Layout) => [...new Set(scene(data, layout).bars[0].texts.map(t => t.angle))]
+    expect([angles({}), angles({ barautoangle: 90 }), angles({ barautoangle: -90 })]).toEqual([[90], [90], [-90]])
+    expect(msg(() => scene(data, { barautoangle: 45 } as unknown as Layout))).toBe('UnsupportedFeatureError: layout.barautoangle (value 45)')
+  })
+
   it('automargin grows a margin past `layout.margin`, never below it: a wide enough margin keeps the plot area still as the labels change', () => {
     const bars = (ys: number[]): Trace[] => [{ type: 'bar', x: ['a', 'b'], y: ys }]
     // (`1,500`-style labels, then `200`-style ones: a hovered trace soloed by `visible`)

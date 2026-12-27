@@ -68,6 +68,9 @@ export interface BarTextArgs {
   /** `layout.bartextpad: 'scaled'`: a tenth of a thin bar's thickness for padding, and labels fitted by their
    *  glyphs' height (where the measure gives it), not their line's. */
   scaledPad?: boolean
+  /** `layout.barautoangle`: the turn `textangle: 'auto'` gives an inside label that fits better turned (default
+   *  `90`, plotly's). */
+  autoAngle?: 90 | -90
 }
 
 const at = <T>(v: T | T[] | undefined, i: number): T | undefined => Array.isArray(v) ? v[i] : v
@@ -114,14 +117,14 @@ function insidePad({ x0, x1, y0, y1 }: BarBox, isHorizontal: boolean, scaled: bo
   return scaled ? min(TEXTPAD, 0.1 * (isHorizontal ? abs(y1 - y0) : abs(x1 - x0))) : TEXTPAD
 }
 
-function placeInside({ x0, x1, y0, y1 }: BarBox, w: number, h: number, isHorizontal: boolean, constrained: boolean, textangle: number | 'auto', anchor: 'start' | 'middle' | 'end', padding: number): Placement {
+function placeInside({ x0, x1, y0, y1 }: BarBox, w: number, h: number, isHorizontal: boolean, constrained: boolean, textangle: number | 'auto', anchor: 'start' | 'middle' | 'end', padding: number, autoAngle: 90 | -90): Placement {
   let lx = abs(x1 - x0)
   let ly = abs(y1 - y0)
   const pad = lx > 2 * padding && ly > 2 * padding ? padding : 0
   lx -= 2 * pad
   ly -= 2 * pad
   let angle = textangle === 'auto' ? 0 : textangle
-  if (textangle === 'auto' && !(w <= lx && h <= ly) && (!(w > ly || h > lx) || w < h !== lx < ly)) angle = 90
+  if (textangle === 'auto' && !(w <= lx && h <= ly) && (!(w > ly || h > lx) || w < h !== lx < ly)) angle = autoAngle
   const t = rotatedSize(w, h, angle)
   const scale = constrained ? min(1, lx / t.x, ly / t.y) : 1
   let targetX = (x0 + x1) / 2
@@ -193,7 +196,7 @@ export function barText(t: BarTrace, args: BarTextArgs, layoutFont: BarTextFont,
   const textangle = t.textangle ?? 'auto'
   const { targetX, targetY, dx, dy, scale, angle } = position === 'outside'
     ? placeOutside(box, width, height, isHorizontal, constrained, textangle)
-    : placeInside(box, width, height, isHorizontal, constrained, textangle, t.insidetextanchor ?? 'end', padding)
+    : placeInside(box, width, height, isHorizontal, constrained, textangle, t.insidetextanchor ?? 'end', padding, args.autoAngle ?? 90)
   if (!(scale > 0)) return null
   // `text-anchor: middle`: centered on x = 0
   const cy = height / 2 - ascent

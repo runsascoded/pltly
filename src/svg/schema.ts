@@ -738,6 +738,9 @@ export interface Layout {
    *  rather than plotly's 3px, so a label turned to fit a thin bar can fill most of its width. Default
    *  `'fixed'`. */
   bartextpad?: 'fixed' | 'scaled'
+  /** pltly's (plotly ignores it): which way `textangle: 'auto'` turns an inside bar label that fits better turned:
+   *  `90` (plotly's) reads top to bottom, `-90` bottom to top, like a y axis title. Default `90`. */
+  barautoangle?: 90 | -90
   showlegend?: boolean
   legend?: LegendLayout
   /** Default `'closest'` (plotly's). `'y'` (rotated per-trace labels) is not supported. */
@@ -1254,6 +1257,7 @@ export const LAYOUT_SPEC: SpecNode = {
   bargroupgap: isFraction,
   uniformtext: { mode: [false, 'hide', 'show'], minsize: isNonNegNumber },
   bartextpad: ['fixed', 'scaled'],
+  barautoangle: [90, -90],
   showlegend: [true, false],
   legend: LEGEND_SPEC,
   hovermode: ['x', 'closest', 'x unified', 'y unified', false],

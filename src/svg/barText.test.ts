@@ -63,6 +63,11 @@ describe('barText: placement', () => {
     expect(placed({ text: 'abcdefghij', textangle: 0, constraintext: 'none' })).toEqual({ position: 'inside', x: 120, y: 109.5, scale: 1, angle: 0 })
   })
 
+  it("`autoAngle: -90` (`layout.barautoangle`): a label `'auto'` turns reads bottom to top, in the same place; others as they were", () => {
+    expect(placed({ text: 'abcdefghij' }, { autoAngle: -90 })).toEqual({ position: 'inside', x: 120, y: 133, scale: 1, angle: -90 })
+    expect([placed({}, { autoAngle: -90 }), placed({ text: 'abcdefghij', textangle: 45 }, { autoAngle: -90 })]).toEqual([placed({}), placed({ text: 'abcdefghij', textangle: 45 })])
+  })
+
   it('`insidetextanchor`', () => {
     expect([placed({ insidetextanchor: 'start' })?.y, placed({ insidetextanchor: 'middle' })?.y]).toEqual([190.5, 150])
   })

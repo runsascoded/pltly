@@ -1102,7 +1102,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     r.kind === 'bar' ? (data[r.index] as BarTrace).textposition !== 'none' : r.kind === 'scatter' && (r.hasMarkers || r.hasText)
   )).map(r => `${r.xaxis}${r.yaxis}`))
   const { uniformtext } = layout
-  const textArgs = { font, measure, minSize: uniformtext?.mode ? uniformtext.minsize : undefined, scaledPad: layout.bartextpad === 'scaled' }
+  const textArgs = { font, measure, minSize: uniformtext?.mode ? uniformtext.minsize : undefined, scaledPad: layout.bartextpad === 'scaled', autoAngle: layout.barautoangle }
   const heatmapMarks: HeatmapMark[] = []
   const barMarks: BarMark[] = []
   const scatterMarks: ScatterMark[] = []
@@ -1963,7 +1963,7 @@ function barMark(
   X: Mapped,
   Y: Mapped,
   opts: { gap: number, groupgap: number },
-  textArgs: { font: Scene['font'], measure: MeasureText, minSize: number | undefined, scaledPad: boolean, hideOutside: boolean, xFormat: TickState, yFormat: TickState },
+  textArgs: { font: Scene['font'], measure: MeasureText, minSize: number | undefined, scaledPad: boolean, autoAngle: 90 | -90 | undefined, hideOutside: boolean, xFormat: TickState, yFormat: TickState },
 ): BarMark {
   const isH = t.orientation === 'h'
   const [P, S] = isH ? [Y, X] : [X, Y]
@@ -2022,6 +2022,7 @@ function barMark(
         pos: di.p,
         size: di.s,
         scaledPad: textArgs.scaledPad,
+        autoAngle: textArgs.autoAngle,
       }, textArgs.font, textArgs.measure, textArgs.minSize)
       if (text) texts.push(text)
     }
