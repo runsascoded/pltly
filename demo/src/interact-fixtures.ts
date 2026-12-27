@@ -51,6 +51,20 @@ const dualAxisLayout = {
   yaxis2: { overlaying: 'y', side: 'right', title: { text: 'Right' } },
 } as const
 
+/** crashes' "Last 12 Months", monthly: a line per 12-month window, each in its calendar year's color (`line.segments`:
+ *  the year before's to Jan 1, its own after), the windows drawn over the latest's months. */
+const MONTHS_12 = Array.from({ length: 12 }, (_, i) => `${i < 6 ? 2025 : 2026}-${String((i + 6) % 12 + 1).padStart(2, '0')}-01`)
+const YEAR_COLORS: Record<number, string> = { 2024: '#4292c6', 2025: '#08519c', 2026: '#e6550d' }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const segmentsData: any[] = [2025, 2026].map((year, j) => ({
+  type: 'scatter',
+  mode: 'lines+markers',
+  name: `'${String(year).slice(2)}`,
+  x: MONTHS_12,
+  y: MONTHS_12.map((_, i) => Math.round((i + 1) * (48 + 6 * j) + 10 * Math.sin(i + j))),
+  line: { color: YEAR_COLORS[year], width: 3, segments: [{ x: MONTHS_12[0], color: YEAR_COLORS[year - 1] }, { x: '2026-01-01', color: YEAR_COLORS[year] }] },
+}))
+
 /** A dashed line at the mean of the active trace's `y` (or, with none active, `fallback`'s). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const avgLine = (extra: Record<string, unknown>, fallback: (all: any[]) => number[]): PlotProps['linkedTraces'] => (active, all) => {
@@ -343,6 +357,20 @@ const FIXTURE_LIST: InteractFixture[] = [
     note: 'round values at the shared ticks (steps of 1, 2, 2.5 or 5 × 10ⁿ), both zeros together',
     svgOnly: true,
     props: { data: dualAxisData, layout: { ...dualAxisLayout, yaxis: { ...dualAxisLayout.yaxis, rangemode: 'tozero' }, yaxis2: { ...dualAxisLayout.yaxis2, rangemode: 'tozero', tickmode: 'sync', syncround: true } } },
+  },
+  {
+    id: 'line-segments',
+    title: '`line.segments`: one line, two colors (SVG only)',
+    note: "each line takes the year before's color to Jan 1 (dotted), its own after; one trace still: one hover row either side of Jan 1, in that side's color, and the legend lights up the whole line",
+    svgOnly: true,
+    props: {
+      data: segmentsData,
+      layout: {
+        ...baseLayout,
+        hovermode: 'x unified',
+        shapes: [{ type: 'line', xref: 'x', yref: 'paper', x0: '2026-01-01', x1: '2026-01-01', y0: 0, y1: 1, line: { color: '#888', width: 1, dash: 'dot' } }],
+      },
+    },
   },
   { id: 'dual-axis-fade', title: '`fadeInactiveAxis`', note: "hover C: the left axis's labels, title and gridlines fade; A or B: the right one's", props: { data: dualAxisData, layout: dualAxisLayout, fadeInactiveAxis: true } },
   {

@@ -1568,3 +1568,66 @@ describe("`tickmode: 'sync'`: y2's ticks where y's are (and `syncround`: round v
     )
   })
 })
+
+describe('`line.segments` (pltly): one trace, restyled from each `x` on', () => {
+  // plot area x 50–450 (x 0–4, 100px each), y 50–250 (y 1–0)
+  const zigzag = (line: ScatterTrace['line'], extra: Partial<ScatterTrace> = {}, layout: Layout = {}) => scene(
+    [{ type: 'scatter', mode: 'lines', x: [0, 1, 2, 3, 4], y: [0, 1, 0, 1, 0], line: { color: '#00f', ...line }, ...extra }],
+    { xaxis: { range: [0, 4] }, yaxis: { range: [0, 1] }, ...layout },
+  )
+  const runs = (s: Scene) => s.scatters[0].line!.runs!.map(({ color, width, dasharray, segments }) => [color, width, dasharray, segments])
+  it('cuts the line at each `x`, at a point on it there, into runs in the line\'s style and then each segment\'s', () => {
+    expect(runs(zigzag({ segments: [{ x: 1.5, color: 'red', dash: 'dot' }] }))).toEqual([
+      ['#00f', 2, '', [[[50, 250], [150, 50], [200, 150]]]],
+      ['red', 2, '3px,3px', [[[200, 150], [250, 250], [350, 50], [450, 250]]]],
+    ])
+    // in `x` order whatever the input's; unset is the line's own (not the segment before's); a point at an `x` starts it
+    expect(runs(zigzag({ segments: [{ x: 3, width: 4 }, { x: 1.5, color: 'red' }] }))).toEqual([
+      ['#00f', 2, '', [[[50, 250], [150, 50], [200, 150]]]],
+      ['red', 2, '', [[[200, 150], [250, 250], [350, 50]]]],
+      ['#00f', 4, '', [[[350, 50], [450, 250]]]],
+    ])
+    // a reversed axis: still from `x` on, which is leftward
+    expect(runs(zigzag({ segments: [{ x: 1.5, color: 'red' }] }, {}, { xaxis: { range: [4, 0] } }))).toEqual([
+      ['#00f', 2, '', [[[450, 250], [350, 50], [300, 150]]]],
+      ['red', 2, '', [[[300, 150], [250, 250], [150, 50], [50, 250]]]],
+    ])
+    // each run keeps the gaps
+    expect(runs(zigzag({ segments: [{ x: 2.5, color: 'red' }] }, { y: [0, 1, null, 1, 0] }))).toEqual([
+      ['#00f', 2, '', [[[50, 250], [150, 50]]]],
+      ['red', 2, '', [[[350, 50], [450, 250]]]],
+    ])
+  })
+  it('a date axis: `x` as a date string', () => {
+    const s = scene(
+      [{ type: 'scatter', mode: 'lines', x: ['2025-12-28', '2025-12-31', '2026-01-03'], y: [1, 2, 3], line: { segments: [{ x: '2026-01-01', color: 'red' }] } }],
+      { xaxis: { range: ['2025-12-28', '2026-01-03'] }, yaxis: { range: [1, 3] } },
+    )
+    // Jan 1 is 4 of the range's 6 days in: 50 + 400 × 4 / 6
+    expect(s.scatters[0].line!.runs!.map(r => r.segments.map(seg => seg.map(([x]) => x)))).toEqual([[[50, 250, 316.67]], [[316.67, 450]]])
+  })
+  it('markers and hover take the segment\'s color, unless the markers have their own; the legend keeps the line\'s', () => {
+    const colors = (extra: Partial<ScatterTrace>) => {
+      const s = zigzag({ segments: [{ x: 1.5, color: 'red' }] }, { mode: 'lines+markers', ...extra }, { showlegend: true })
+      const t = s.hover.traces[0]
+      return {
+        markers: s.scatters[0].markers!.points.map(p => p.color ?? null),
+        hover: t.kind === 'scatter' ? t.color : null,
+        legend: s.legend!.items.map(i => i.line?.color),
+      }
+    }
+    expect(colors({})).toEqual({ markers: [null, null, 'red', 'red', 'red'], hover: ['#00f', '#00f', 'red', 'red', 'red'], legend: ['#00f'] })
+    expect(colors({ marker: { color: '#0a0' } })).toEqual({ markers: [null, null, null, null, null], hover: '#0a0', legend: ['#00f'] })
+  })
+  it('reports a segment without `x`, a bad attribute, and segments on a stacked trace', () => {
+    expect([
+      msg(() => zigzag({ segments: [{ color: 'red' } as never] })),
+      msg(() => zigzag({ segments: [{ x: 1, dash: 'wavy' as never }] })),
+      msg(() => zigzag({ segments: [{ x: 1, color: 'red' }] }, { stackgroup: 'a' })),
+    ]).toEqual([
+      'UnsupportedFeatureError: scatter.line.segments[0].x (required)',
+      'UnsupportedFeatureError: scatter.line.segments[0].dash (value "wavy")',
+      'UnsupportedFeatureError: scatter.line.segments (with `stackgroup`)',
+    ])
+  })
+})

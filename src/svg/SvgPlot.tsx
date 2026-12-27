@@ -646,19 +646,19 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     return (
       <g key={`s${sc.trace}`} className="pltly-scatter" data-trace={sc.trace} opacity={sc.opacity === 1 || sc.gl ? undefined : sc.opacity} clipPath={sc.clip ? clip : undefined}>
         {fills.map(f => <path key={`f${f.trace}`} className="pltly-fill" data-trace={f.trace} d={f.d} fill={f.color} stroke="none" clipPath={lineClip} />)}
-        {line && line.segments.map((seg, i) => (
+        {line && (line.runs ?? [line]).flatMap((run, k) => run.segments.map((seg, i) => (
           <polyline
-            key={i}
+            key={`${k}-${i}`}
             points={seg.map(([x, y]) => `${x},${y}`).join(' ')}
             fill="none"
-            stroke={line.color}
-            strokeWidth={line.width}
-            strokeDasharray={line.dasharray || undefined}
+            stroke={run.color}
+            strokeWidth={run.width}
+            strokeDasharray={run.dasharray || undefined}
             strokeLinejoin="round"
             opacity={glOpacity}
             clipPath={lineClip}
           />
-        ))}
+        )))}
         {markers && markers.points.map(p => (
           <MarkerShape
             key={p.i}
@@ -667,7 +667,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
             x={p.x}
             y={p.y}
             r={p.r ?? markers.r}
-            fill={markers.color}
+            fill={p.color ?? markers.color}
             opacity={markers.opacity * (glOpacity ?? 1)}
             stroke={markers.line.color}
             strokeWidth={markers.line.width}

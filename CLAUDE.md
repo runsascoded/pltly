@@ -134,7 +134,7 @@ src/
 │   └── index.ts
 ├── gallery/           # Charts drawn in Node (Inter fixtures) and compared with `gallery/svg/*.svg`; `README.md` shows them all. Not built
 │   ├── pie.tsx          # The pie configs (also the demo's `pie.html`)
-│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`
+│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`
 │   └── gallery.test.tsx
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)

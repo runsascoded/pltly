@@ -34,7 +34,7 @@ import { barCrossTraceCalc, type BarInput, type BarMode, type TickForcing } from
 import type { HistogramInput, HistogramResult } from './histogram'
 import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMode } from './autorange'
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from '../core/color'
-import { AXIS_IDS, defaultXRef, defaultYRef, letterOf, usedAxes, validate, xAxisIdOf, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Dash, type Datum, type HeatmapTrace, type HistogramTrace, type Layout, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type XAxisLayout, type XAxisId, type Y2AxisLayout, type YAxisId, type YAxisLayout } from './schema'
+import { AXIS_IDS, defaultXRef, defaultYRef, letterOf, usedAxes, validate, xAxisIdOf, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Dash, type Datum, type HeatmapTrace, type HistogramTrace, type Layout, type LineSegment, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type XAxisLayout, type XAxisId, type Y2AxisLayout, type YAxisId, type YAxisLayout } from './schema'
 import { dashStyle } from './dash'
 import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendItemSize, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type Margins, type PlotSize } from './margins'
@@ -190,6 +190,12 @@ export interface BarMark {
   yaxis: YAxisId
 }
 
+/** One style's part of a scatter line (`line.segments`): its polylines, and how they're stroked. */
+export interface LineRun extends Stroke {
+  segments: [number, number][][]
+  dasharray: string
+}
+
 export interface ScatterMark {
   kind: 'scatter'
   trace: number
@@ -198,11 +204,12 @@ export interface ScatterMark {
    *  `d`: SVG path data, built as plotly builds it (`scatter/plot.ts`). */
   fills: { trace: number, d: string, color: string }[]
   /** Polyline segments (split at gaps unless `connectgaps`), pixel `[x, y]` points, with a
-   *  `line.shape`'s corners. */
-  line: { segments: [number, number][][], dasharray: string } & Stroke | null
+   *  `line.shape`'s corners. With `line.segments` (pltly), `runs` are what's drawn: the line cut where its style
+   *  changes, in the line's own style first, then each segment's (`segments` is still the whole line). */
+  line: { segments: [number, number][][], dasharray: string, runs?: LineRun[] } & Stroke | null
   /** `line`: the outline (`width` 0: none). */
   /** `r`: the markers' radius; a bubble trace's points each have their own. */
-  markers: { points: { i: number, x: number, y: number, r?: number }[], r: number, symbol: MarkerSymbol, color: string, opacity: number, line: Stroke } | null
+  markers: { points: { i: number, x: number, y: number, r?: number, color?: string }[], r: number, symbol: MarkerSymbol, color: string, opacity: number, line: Stroke } | null
   /** Labels (`text` mode), over the markers. */
   texts: ScatterText[]
   /** Whether markers and labels are clipped to the plot area (`cliponaxis`); lines and fills always are. */
@@ -486,6 +493,10 @@ interface ResolvedScatter {
   lineWidth: number
   dash: string
   shape: LineShape
+  /** `line.segments` (pltly), by `x` (calc), each style complete; `markers`: whether markers take their colors (they
+   *  take the line's). `null` without. */
+  lineSegments: { x: number, color: string, width: number, dash: string }[] | null
+  markersFollowLine: boolean
   markerColor: string
   /** The marker's diameter; for a bubble trace, its sizes' mean (what the legend draws, as plotly's `boundVal`). */
   markerSize: number
@@ -1551,6 +1562,8 @@ function resolveScatter(
     lineWidth,
     dash: gl ? glDash(t.line?.dash ?? 'solid', lineWidth) : dashStyle(t.line?.dash ?? 'solid', lineWidth),
     shape: t.line?.shape ?? 'linear',
+    lineSegments: gl ? null : lineSegmentsOf(t.line?.segments, X, lineColor, lineWidth, t.line?.dash ?? 'solid'),
+    markersFollowLine: t.marker?.color === undefined,
     markerColor,
     markerSize: isBubble ? meanSize(t.marker!.size as (number | null)[]) : t.marker?.size as number | undefined ?? 6,
     bubble: isBubble ? bubbleSizes(t.marker!, len) : null,
@@ -1581,6 +1594,59 @@ function resolveScatter(
     stackgroup: t.stackgroup || null,
     stack: null,
   }
+}
+
+/** `line.segments`, resolved: by `x` (calc; ones with an invalid `x` dropped), each with the line's own style where
+ *  it leaves one unset. */
+function lineSegmentsOf(segments: LineSegment[] | undefined, X: AxisConverter, color: string, width: number, dash: Dash): ResolvedScatter['lineSegments'] {
+  if (!segments?.length) return null
+  return segments
+    .map(s => ({ x: X.conv(s.x), color: s.color ?? color, width: s.width ?? width, dash: dashStyle(s.dash ?? dash, s.width ?? width) }))
+    .filter((s): s is { x: number, color: string, width: number, dash: string } => isNum(s.x))
+    .sort((a, b) => a.x - b.x)
+}
+
+/** Which of a line's styles (`line.segments`) a calc x is in: 0, the line's own, before the first segment's `x`. */
+function styleIndex(segments: { x: number }[], x: number): number {
+  let k = 0
+  while (k < segments.length && x >= segments[k].x) k++
+  return k
+}
+
+/** `line.segments`: each polyline cut at each segment's `x` (pixel `breaks`, in data order; `dir` -1 along a reversed
+ *  axis), at a point on the line there, into runs of one style each (by style index: 0, the line's own). */
+function styleRuns(polylines: Pt[][], breaks: number[], dir: number): Pt[][][] {
+  const runs: Pt[][][] = Array.from({ length: breaks.length + 1 }, () => [])
+  const styleAt = (x: number) => {
+    let k = 0
+    while (k < breaks.length && dir * (x - breaks[k]) >= 0) k++
+    return k
+  }
+  for (const pl of polylines) {
+    if (!pl.length) continue
+    let k = styleAt(pl[0][0])
+    let cur: Pt[] = [pl[0]]
+    const add = (p: Pt) => {
+      const last = cur[cur.length - 1]
+      if (last[0] !== p[0] || last[1] !== p[1]) cur.push(p)
+    }
+    for (let j = 1; j < pl.length; j++) {
+      const [a, b] = [pl[j - 1], pl[j]]
+      const kb = styleAt(b[0])
+      while (k !== kb) {
+        // (the next break between a and b: a's style's start, going back; the next one's, going on)
+        const bx = breaks[kb > k ? k : k - 1]
+        const p: Pt = [bx, round2(a[1] + (bx - a[0]) / (b[0] - a[0]) * (b[1] - a[1]))]
+        add(p)
+        if (cur.length > 1) runs[k].push(cur)
+        k += kb > k ? 1 : -1
+        cur = [p]
+      }
+      add(b)
+    }
+    if (cur.length > 1) runs[k].push(cur)
+  }
+  return runs
 }
 
 /** plotly: bar/defaults.ts — `orientation` defaults to 'h' only when there's x but no y. */
@@ -2303,7 +2369,20 @@ function scatterMark(t: ResolvedScatter, input: ScatterTrace, zorder: number, se
   // plotly: drawing#hideOutsideRangePoint, on every trace of a subplot with a `cliponaxis: false` one
   const shown = (i: number) => isNum(t.x[i]) && isNum(t.y[i]) && !(stack && stack.gap[i] && !stack.inferZero)
     && !(args.hideOutside && !(inRange(X, t.x[i]!) && inRange(Y, t.y[i]!)))
+  const styles = t.lineSegments
   const line: ScatterMark['line'] = t.hasLines ? { segments, color: t.lineColor, width: t.lineWidth, dasharray: t.dash } : null
+  if (line && styles) {
+    const runs = styleRuns(segments, styles.map(s => X.abs(s.x)), X.m < 0 ? -1 : 1)
+    line.runs = runs.map((segments, k) => {
+      const { color, width, dash } = k ? styles[k - 1] : { color: t.lineColor, width: t.lineWidth, dash: t.dash }
+      return { segments, color, width, dasharray: dash }
+    })
+  }
+  // (markers that take the line's color take each segment's)
+  const markerColorAt = (i: number) => {
+    const k = styles && t.markersFollowLine ? styleIndex(styles, t.x[i]!) : 0
+    return k ? styles![k - 1].color : undefined
+  }
   let markers: ScatterMark['markers'] = null
   if (t.hasMarkers) {
     const points: { i: number, x: number, y: number, r?: number }[] = []
@@ -2311,7 +2390,8 @@ function scatterMark(t: ResolvedScatter, input: ScatterTrace, zorder: number, se
       if (!shown(i)) continue
       const di = dataIndex(i)
       const mrc = t.gl ? t.gl.mrc : t.bubble?.mrc
-      points.push({ i, x: X.abs(t.x[i]!), y: Y.abs(t.y[i]!), ...mrc && { r: di === null ? 0 : mrc[di] } })
+      const color = markerColorAt(i)
+      points.push({ i, x: X.abs(t.x[i]!), y: Y.abs(t.y[i]!), ...mrc && { r: di === null ? 0 : mrc[di] }, ...color && { color } })
     }
     markers = { points, r: t.gl ? t.gl.r : t.markerSize / 2, symbol: t.markerSymbol, color: t.markerColor, opacity: t.markerOpacity, line: { color: t.markerLineColor, width: t.gl ? t.gl.lineWidth : t.markerLineWidth } }
   }
@@ -2415,6 +2495,17 @@ function combineColors(front: string, back: string): string {
   const f = parseColor(front)
   if (!f) return front
   return toRgbString(combine(f, parseColor(back) ?? undefined))
+}
+
+/** Hover colors with `line.segments`: each point's segment's color, where the trace's is the line's (or markers'
+ *  that take it); else the trace's. */
+function segmentColors(r: ResolvedScatter, color: string): string | string[] {
+  const styles = r.lineSegments
+  if (!styles || !(color === r.lineColor || (color === r.markerColor && r.markersFollowLine))) return color
+  return r.x.map(x => {
+    const k = x === undefined ? 0 : styleIndex(styles, x)
+    return k ? styles[k - 1].color : color
+  })
 }
 
 /** plotly: scatter/get_trace_color.ts (scalar marker colors, no marker lines); the fill's color when nothing else shows. */
@@ -2630,7 +2721,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, used, anchorOf, 
         hasMarkers: r.hasMarkers,
         // plotly: drawing#makePointStyleFns `ms2mrc`: `(size || 6) / 2`, or a bubble's per point
         mrc: !r.hasMarkers ? 0 : r.bubble ? (stack ? stack.i.map(di => di === null ? 0 : r.bubble!.mrc[di]) : r.bubble.mrc) : (r.markerSize || 6) / 2,
-        color: scatterTraceColor(r),
+        color: segmentColors(r, scatterTraceColor(r)),
         sortedX,
         ...stack && { stack: { i: stack.i, s: stack.s } },
         // plotly: scattergl/calc.ts builds its tree from `TOO_MANY_POINTS`, on linear axes

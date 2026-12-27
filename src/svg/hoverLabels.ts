@@ -279,13 +279,18 @@ function layoutUnified(result: HoverResult, model: HoverModel, measure: MeasureT
       height += h
       width = max(width, box.width)
       const t = e.pt.trace
-      const barColor = t.kind === 'bar' && Array.isArray(e.pt.color) ? pointColor(e.pt.color, e.pt.index) : undefined
+      const own = Array.isArray(e.pt.color) ? pointColor(e.pt.color, e.pt.index) : undefined
+      const barColor = t.kind === 'bar' ? own : undefined
+      // (a scatter line's segment: its color, on the markers too where they take the line's)
+      const legend = t.kind === 'scatter' && own && t.legend.kind === 'scatter'
+        ? { ...t.legend, lineColor: own, ...t.legend.markerColor === t.legend.lineColor && { markerColor: own } }
+        : t.legend
       items.push({
         trace: t.index,
         x,
         y,
         text: { x: textGap, y: -lineHeight * ((box.lines.length - 1) / 2 - 0.3), anchor: 'start', lines: box.lines, font },
-        symbol: legendSymbol(t.legend, 0, 0, barColor),
+        symbol: legendSymbol(legend, 0, 0, barColor),
         symbolOpacity: t.legend.opacity,
       })
     }

@@ -83,12 +83,33 @@ interface TraceBase {
   meta?: unknown
 }
 
+/** A scatter trace's line (`width` default 2, `dash` `'solid'`, `shape` `'linear'`). */
+export interface ScatterLine { color?: string, width?: number, dash?: Dash, shape?: LineShape }
+
+/** pltly: one of a scatter line's `segments`, which restyle it from their `x` on (in data order: e.g. a new color
+ *  where the calendar year starts). What it leaves unset is the line's own. The trace stays one trace, for hover, the
+ *  legend and pins (plotly needs a trace per style, and then hovers a row for each at the seam). Markers that take
+ *  the line's color take the segment's; the legend shows the line's own style. Not with `stackgroup`. */
+/** A scatter trace's line, with pltly's `segments`. */
+export interface ScatterTraceLine extends ScatterLine {
+  /** pltly: see `LineSegment`. */
+  segments?: LineSegment[]
+}
+
+export interface LineSegment {
+  /** Where it starts: an x value (a date string on a date axis, a name on a category axis). */
+  x: AxisInput
+  color?: string
+  dash?: Dash
+  width?: number
+}
+
 export interface ScatterTrace extends TraceBase {
   type?: 'scatter'
   /** `lines`, `markers` and `text`, joined by `+` in any order, or `'none'`. Default like plotly: `'lines+markers'`
    *  below 20 points, else `'lines'`. */
   mode?: ScatterMode
-  line?: { color?: string, width?: number, dash?: Dash, shape?: LineShape }
+  line?: ScatterTraceLine
   /** `line`: the markers' outline; `color` defaults to a line color that differs from the marker's, else `#444`,
    *  and `width` to 0. */
   /** `symbol`: `'circle'` (default), or another of `MARKER_SYMBOLS`; the line symbols (`'line-ns'`, `'line-ew'`) are
@@ -231,7 +252,7 @@ export interface ScatterGlTrace extends Omit<TraceBase, 'zorder'> {
   type: 'scattergl'
   /** `lines`, `markers`, both, or `'none'`. Default like `scatter`'s. */
   mode?: 'none' | 'lines' | 'markers' | 'lines+markers' | 'markers+lines'
-  line?: ScatterTrace['line']
+  line?: ScatterLine
   marker?: ScatterTrace['marker']
   connectgaps?: boolean
   /** Hover text. */
@@ -883,11 +904,14 @@ const SCATTER_MARKER_SPEC: SpecNode = {
   line: { color: isString, width: isNonNegNumber },
 }
 
+export const LINE_SEGMENT_SPEC: SpecNode = { x: isAxisInput, color: isString, dash: DASHES, width: isNonNegNumber }
+
 export const SCATTER_SPEC: SpecNode = {
   ...TRACE_COMMON,
   type: ['scatter'],
   mode: isScatterMode,
-  line: SCATTER_LINE_SPEC,
+  // (each segment is checked against `LINE_SEGMENT_SPEC`, in `validate`)
+  line: { ...SCATTER_LINE_SPEC, segments: (v: unknown) => Array.isArray(v) },
   marker: SCATTER_MARKER_SPEC,
   connectgaps: [true, false],
   text: isHoverText,
@@ -1354,7 +1378,15 @@ export function validate(
 ): void {
   data.forEach(trace => {
     const type = trace.type ?? 'scatter'
-    if (type === 'scatter') walk(trace as Record<string, unknown>, SCATTER_SPEC, 'scatter', report)
+    if (type === 'scatter') {
+      walk(trace as Record<string, unknown>, SCATTER_SPEC, 'scatter', report)
+      const { line, stackgroup } = trace as ScatterTrace
+      if (line?.segments?.length && stackgroup) report('scatter.line.segments', 'with `stackgroup`')
+      line?.segments?.forEach((s, i) => {
+        walk(s as unknown as Record<string, unknown>, LINE_SEGMENT_SPEC, `scatter.line.segments[${i}]`, report)
+        if (s.x === undefined) report(`scatter.line.segments[${i}].x`, 'required')
+      })
+    }
     else if (type === 'bar') walk(trace as Record<string, unknown>, BAR_SPEC, 'bar', report)
     else if (type === 'scattergl') walk(trace as Record<string, unknown>, SCATTERGL_SPEC, 'scattergl', report)
     else if (type === 'histogram') walk(trace as Record<string, unknown>, HISTOGRAM_SPEC, 'histogram', report)

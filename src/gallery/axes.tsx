@@ -1,4 +1,4 @@
-/** Axes for the gallery (`gallery.test.tsx` draws them to `svg/`): the SVG backend's figures, laid out with
+/** Axes and lines for the gallery (`gallery.test.tsx` draws them to `svg/`): the SVG backend's figures, laid out with
  *  `layoutScene` and drawn as `<SceneSvg>`, after the apps that draw them. */
 import { SceneSvg } from '../svg/SvgPlot'
 import { layoutScene } from '../svg/scene'
@@ -30,6 +30,37 @@ const deaths = (y2: Y2AxisLayout) => (env: GalleryEnv) => figure(env, [
   yaxis2: { overlaying: 'y', side: 'right', tickformat: '~s', rangemode: 'tozero', automargin: true, tickfont: { color: '#888' }, title: { text: 'population', font: { color: '#888' } }, ...y2 },
 })
 
+// crashes' "Last 12 Months": a line per 365-day window (here July to June), each colored by calendar year, so the
+// same year has the same color on both lines it's on: the year before's to Jan 1, its own after (the legend's)
+const day = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+const windowDays = Array.from({ length: 365 }, (_, i) => day('2025-07-01', i))
+/** A deterministic daily count: about `rate` a day, with a weekly and a yearly swing. */
+const cumulative = (rate: number, seed: number) => {
+  let total = 0
+  return windowDays.map((_, i) => total += rate * (1 + 0.35 * Math.sin((i + seed) / 58) + 0.25 * Math.sin((i * 7 + seed) / 3.1)))
+}
+const YEAR_COLORS: Record<number, string> = { 2023: '#9ecae1', 2024: '#4292c6', 2025: '#08519c', 2026: '#e6550d' }
+const twelveMonths = (env: GalleryEnv) => figure(env, [2024, 2025, 2026].map((year, i): Trace => ({
+  type: 'scatter',
+  mode: 'lines',
+  name: `'${String(year).slice(2)}`,
+  x: windowDays,
+  y: cumulative(1.6 + 0.15 * i, 11 * i),
+  line: {
+    color: YEAR_COLORS[year],
+    width: year === 2026 ? 3 : 2,
+    // (every window drawn over the latest's dates, so its Jan 1 is at 2026's)
+    segments: [{ x: windowDays[0], color: YEAR_COLORS[year - 1] }, { x: '2026-01-01', color: YEAR_COLORS[year] }],
+  },
+})), {
+  showlegend: true,
+  legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.12 },
+  margin: { l: 50, r: 20, t: 20, b: 40 },
+  xaxis: { range: [windowDays[0], windowDays[364]] },
+  yaxis: { rangemode: 'tozero', title: { text: 'deaths (cumulative)' } },
+  shapes: [{ type: 'line', xref: 'x', yref: 'paper', x0: '2026-01-01', x1: '2026-01-01', y0: 0, y1: 1, line: { color: '#888', width: 1, dash: 'dot' } }],
+})
+
 export const AXES_GALLERY: GalleryItem[] = [
   {
     name: 'axes-y2-own-ticks',
@@ -48,5 +79,11 @@ export const AXES_GALLERY: GalleryItem[] = [
     title: "`syncround`: and round values there",
     desc: "pltly: the population axis's range stretches until the values at the shared ticks are round (steps of 1, 2, 2.5 or 5 × 10ⁿ), with both axes' zeros together.",
     render: deaths({ tickmode: 'sync', syncround: true }),
+  },
+  {
+    name: 'lines-segments',
+    title: '`line.segments`: one line, two colors',
+    desc: "pltly: each 12-month line takes the calendar year's color: the year before's up to Jan 1 (dotted), its own after, which the legend shows. Each stays one trace, for hover, the legend and pins.",
+    render: twelveMonths,
   },
 ]

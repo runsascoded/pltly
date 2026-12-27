@@ -60,6 +60,10 @@ Plotly can only do this by splitting the line into two traces (`legendgroup`, `s
 
 **Want:** a pltly-only `line.segments` (or similar): `[{ x: <break>, color?, dash?, width? }, …]`, each applying from its `x` onward, with the trace still a single trace for hover, legend and pins. Shapes for the dotted marker already exist (`layout.shapes`).
 
+**Done (2026-12-27), SVG backend:** `scatter.line.segments: [{ x, color?, dash?, width? }]` (type `LineSegment`). Each segment restyles the line from its `x` on, in data order (so leftward along a reversed axis; the input's order doesn't matter). What a segment leaves unset is the line's own style, not the previous segment's. The line is cut at a point on it at each `x`, so the seam is continuous; each style's part is a run in `ScatterMark.line.runs`. Markers that take the line's color (no `marker.color`) take the segment's, and so do hover labels and unified-hover swatches; the legend shows the line's own style. It's still one trace, for hover (one row either side of the seam), the legend and pins. Not with `stackgroup` (reported), and not on `scattergl`; the plotly backend ignores `segments` and draws the line's own style.
+- For the 12-month view, to have the legend show the year's own color: set `line.color` to it, then `segments: [{ x: <window start>, color: <year before's> }, { x: '<Jan 1>', color: <its own> }]`, plus the dotted Jan 1 `layout.shapes` line. The gallery's `lines-segments` chart, and the demo's `line-segments` fixture, do exactly this.
+- Tests: `scene.test.ts` (runs, seams, unset styles, a point at a break, reversed axis, gaps, a date axis, markers / hover / legend colors, what's reported), each with negative controls (axis direction ignored; hover colors not per point), and e2e `svg-line-segments.spec.ts` (one unified row either side of Jan 1, in that side's color; a legend pin lights the whole line), with a negative control.
+
 ## 6. Optional: a "bar labels: none / some / all" control in the plot kit
 
 Ryan asked for toggleable text labels on bar charts, and that this be something pltly provides for such plots in general.

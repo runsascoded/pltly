@@ -113,8 +113,8 @@ export interface HoverScatterTrace extends HoverTraceBase {
   hasMarkers: boolean
   /** plotly `di.mrc` (drawn marker radius), `0` without markers; a bubble trace's, per point. */
   mrc: number | number[]
-  /** `getTraceColor` result. */
-  color: string
+  /** `getTraceColor` result; per point (by index) with `line.segments`, each in its segment's color. */
+  color: string | string[]
   /** Valid x values are non-decreasing in data order (enables binary search). */
   sortedX: boolean
   /** Stacked: each point's index in the data (`x` / `y` are in x order, and the stack's tops; `null` for a point

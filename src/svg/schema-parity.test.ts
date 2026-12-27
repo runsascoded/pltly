@@ -22,6 +22,7 @@ const ROOTS: Root[] = [
   ['shape', 'SHAPE_SPEC', 'ShapeLayout'],
   ['image', 'IMAGE_SPEC', 'ImageLayout'],
   ['annotation', 'ANNOTATION_SPEC', 'AnnotationLayout'],
+  ['line segment', 'LINE_SEGMENT_SPEC', 'LineSegment'],
 ]
 
 type Literal = string | number | boolean

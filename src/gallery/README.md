@@ -58,7 +58,7 @@ A whole disc, its label in the middle.
 
 ![One slice][pie-one]
 
-## Axes
+## Axes and lines
 
 ### A second y axis, on its own ticks
 
@@ -78,6 +78,12 @@ pltly: the population axis's range stretches until the values at the shared tick
 
 ![`syncround`: and round values there][axes-y2-syncround]
 
+### `line.segments`: one line, two colors
+
+pltly: each 12-month line takes the calendar year's color: the year before's up to Jan 1 (dotted), its own after, which the legend shows. Each stays one trace, for hover, the legend and pins.
+
+![`line.segments`: one line, two colors][lines-segments]
+
 [pie-expenses]: svg/pie-expenses.svg
 [pie-expenses-legend]: svg/pie-expenses-legend.svg
 [pie-donut]: svg/pie-donut.svg
@@ -90,3 +96,4 @@ pltly: the population axis's range stretches until the values at the shared tick
 [axes-y2-own-ticks]: svg/axes-y2-own-ticks.svg
 [axes-y2-sync]: svg/axes-y2-sync.svg
 [axes-y2-syncround]: svg/axes-y2-syncround.svg
+[lines-segments]: svg/lines-segments.svg
