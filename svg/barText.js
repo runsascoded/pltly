@@ -12,7 +12,7 @@
  */
 import { contrast, textShadow } from '../core/color.js';
 import { LINE_SPACING, templateString, textBox } from './text.js';
-const { PI, abs, cos, max, min, sin } = Math;
+const { PI, abs, cos, floor, max, min, sin } = Math;
 /** plotly: traces/bar/constants.ts */
 const TEXTPAD = 3;
 const at = (v, i) => Array.isArray(v) ? v[i] : v;
@@ -171,9 +171,15 @@ export function barTextBox({ x, y, scale, angle, cy, width, height }) {
 export function uniformBarTexts(traces, { mode, minsize = 0 }) {
     const fits = (t) => t.scale * t.font.size >= minsize;
     const common = min(...traces.flat().filter(fits).map(t => t.scale * t.font.size));
-    return traces.map(texts => texts.filter(t => mode === 'show' || fits(t)).map(t => {
-        const scale = min(1, common / t.font.size);
-        const k = scale - t.scale;
-        return { ...t, scale, x: t.x + k * t.dx, y: t.y + k * (t.dy - t.cy) };
-    }));
+    return traces.map(texts => texts.filter(t => mode === 'show' || fits(t)).map(t => rescaled(t, min(1, common / t.font.size))));
+}
+/** A label drawn at another `scale`, keeping the point it keeps at any (by its bar's edge, or center). */
+export function rescaled(t, scale) {
+    const k = scale - t.scale;
+    return { ...t, scale, x: t.x + k * t.dx, y: t.y + k * (t.dy - t.cy) };
+}
+/** `layout.bartextminsize`: a label's smaller sizes, from its own down to `minsize` px, in 0.5px steps. */
+export function shrunkBarTexts(t, minsize) {
+    const steps = floor((t.scale * t.font.size - minsize) / 0.5 + 1e-9);
+    return Array.from({ length: max(0, steps) }, (_, j) => rescaled(t, t.scale - (j + 1) * 0.5 / t.font.size));
 }

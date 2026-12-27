@@ -52,6 +52,23 @@ export function labelOptions(mode, value, pctOf = 'total', unfit = []) {
 }
 /** The requested labels if the plot offers them, else its default; `'off'` if it offers none. */
 export const resolveLabels = (requested, allowed) => allowed.length ? resolve(requested, allowed) : 'off';
+/** `0` / `h` / `a`; absent (`null`): the plot's default (`labelCoverages(…)[0]`). */
+export const labelCoverageParam = codec(null, { none: '0', highs: 'h', all: 'a' });
+/** Label coverages in a toggle's order. */
+export const LABEL_COVERAGES = ['none', 'highs', 'all'];
+/** The label coverages a plot offers, its default first: grouped bars `highs`, then `all`; others only `none` (lines
+ *  have no labels; stacked bars, `LabelMode`'s inside / above). */
+export function labelCoverages(mode) {
+    return mode === 'group' ? ['highs', 'all', 'none'] : ['none'];
+}
+/** A coverage toggle's options: always all three, in `LABEL_COVERAGES` order, those the plot can't draw saying why
+ *  (as `labelOptions`). */
+export function labelCoverageOptions(mode) {
+    const offered = labelCoverages(mode);
+    return LABEL_COVERAGES.map(c => offered.includes(c) ? { coverage: c } : { coverage: c, off: mode === 'lines' ? 'lines' : 'stack' });
+}
+/** The requested coverage if the plot offers it, else its default. */
+export const resolveLabelCoverage = (requested, allowed) => resolve(requested, allowed);
 /** `h` for highlight; absent: solo. */
 export const legendModeParam = codec('solo', { solo: 's', highlight: 'h' });
 /** Faded series' opacity under `'highlight'`. */

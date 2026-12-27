@@ -41,7 +41,7 @@ import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels,
 import { defaultMeasureText } from '../core/measure.js';
 import { patternScene } from './pattern.js';
 import { pointTextOffset, splitLines, templateString } from './text.js';
-import { barText, barTextBox, hasBarText, uniformBarTexts } from './barText.js';
+import { barText, barTextBox, hasBarText, shrunkBarTexts, uniformBarTexts } from './barText.js';
 import { annotationExtremes, layoutAnnotations, resolveAnnotations } from './annotations.js';
 import { layoutShapes, resolveShapes, shapeExtremes } from './shapes.js';
 import { clipC2l, computeTicksWithState, dataHoverLabelText, dateInputToMs, dateToMs, hoverLabelText, msToDate, syncRoundRange } from './ticks.js';
@@ -757,10 +757,15 @@ export function layoutScene(data, layout, opts) {
         size: { width, height },
     });
     // `annotationoverlap: 'hide'`: annotations that overlap give way by `priority`; with `bartextpriority` (pltly), bar
-    // labels take part too, at that priority
+    // labels take part too, at that priority, the later trace's first (drawn over the earlier's), and shrinking to
+    // `bartextminsize` before they give way
     const hiding = layout.annotationoverlap === 'hide';
     const labelPriority = hiding ? layout.bartextpriority : undefined;
-    const labels = labelPriority === undefined ? [] : barMarks.flatMap((m, mi) => m.texts.map(t => ({ mi, t, box: barTextBox(t), priority: labelPriority })));
+    const minsize = layout.bartextminsize;
+    const labels = labelPriority === undefined ? [] : [...barMarks].reverse().flatMap(m => m.texts.map(t => {
+        const sizes = minsize === undefined ? [] : shrunkBarTexts(t, minsize);
+        return { t, sizes, box: barTextBox(t), priority: labelPriority, ...sizes.length && { smaller: sizes.map(barTextBox) } };
+    }));
     const { annotations: laidAnnotations, othersKept } = layoutAnnotations(annotations, {
         axes: mapped,
         gs: passes.gs,
@@ -769,8 +774,11 @@ export function layoutScene(data, layout, opts) {
         measure,
         hideOverlaps: hiding ? { priority: i => layout.annotations[i].priority ?? 0, others: labels } : undefined,
     });
-    const hidden = new Set(labels.filter((_, k) => !othersKept[k]).map(l => l.t));
-    const shownBars = hidden.size ? barMarks.map(m => ({ ...m, texts: m.texts.filter(t => !hidden.has(t)) })) : barMarks;
+    // each label as kept (maybe smaller), or `null` where it gives way
+    const fitted = new Map(labels.map((l, k) => { const j = othersKept[k]; return [l.t, j === null ? null : j ? l.sizes[j - 1] : l.t]; }));
+    const shownBars = labels.some((l, k) => othersKept[k] !== 0)
+        ? barMarks.map(m => ({ ...m, texts: m.texts.flatMap(t => { const f = fitted.get(t); return f === undefined ? [t] : f ? [f] : []; }) }))
+        : barMarks;
     return {
         width,
         height,

@@ -47,6 +47,31 @@ export declare const LABEL_MODES: readonly LabelMode[];
 export declare function labelOptions(mode: PlotMode, value: ValueMode, pctOf?: PctOf, unfit?: readonly LabelMode[]): LabelOption[];
 /** The requested labels if the plot offers them, else its default; `'off'` if it offers none. */
 export declare const resolveLabels: (requested: LabelMode | null, allowed: readonly LabelMode[]) => LabelMode;
+/**
+ * Which bars get a value label: none, each x's highest across the series (with its series' name), or every bar's,
+ * giving way where they overlap. For bars side by side, where the series share each x; `barLabels` (`pltly/plotly`)
+ * fills in their traces. Beside `LabelMode` (where labels go), for plots that pick which.
+ */
+export type LabelCoverage = 'none' | 'highs' | 'all';
+/** `0` / `h` / `a`; absent (`null`): the plot's default (`labelCoverages(…)[0]`). */
+export declare const labelCoverageParam: UrlCodec<LabelCoverage | null>;
+/** Label coverages in a toggle's order. */
+export declare const LABEL_COVERAGES: readonly LabelCoverage[];
+/** The label coverages a plot offers, its default first: grouped bars `highs`, then `all`; others only `none` (lines
+ *  have no labels; stacked bars, `LabelMode`'s inside / above). */
+export declare function labelCoverages(mode: PlotMode): LabelCoverage[];
+/** Why a plot can't draw a label coverage: lines have no value labels; a stack's bars don't stand side by side. */
+export type LabelCoverageOff = 'lines' | 'stack';
+/** A coverage toggle's option: `off` says why it's disabled, if it is. */
+export interface LabelCoverageOption {
+    coverage: LabelCoverage;
+    off?: LabelCoverageOff;
+}
+/** A coverage toggle's options: always all three, in `LABEL_COVERAGES` order, those the plot can't draw saying why
+ *  (as `labelOptions`). */
+export declare function labelCoverageOptions(mode: PlotMode): LabelCoverageOption[];
+/** The requested coverage if the plot offers it, else its default. */
+export declare const resolveLabelCoverage: (requested: LabelCoverage | null, allowed: readonly LabelCoverage[]) => LabelCoverage;
 /** What clicking a legend item does to the other series: hide them (`'solo'`), or fade them. In `<Plot>`:
  *  `soloMode={m === 'solo' ? 'hide' : 'fade'} fadeOpacity={FADE_OPACITY}`. */
 export type LegendMode = 'solo' | 'highlight';

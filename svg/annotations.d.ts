@@ -140,19 +140,22 @@ export declare function layoutAnnotations(annotations: readonly ResolvedAnnotati
     hoverlabel: HoverLabel | undefined;
     measure: MeasureText;
     /** `layout.annotationoverlap: 'hide'`: each annotation's `priority` (by index), and `others` that take part
-     *  (bar labels, with `layout.bartextpriority`): their boxes and priorities. */
+     *  (bar labels, with `layout.bartextpriority`): their boxes and priorities. `othersKept`: which box each of those
+     *  keeps (`keepClear`). */
     hideOverlaps?: {
         priority: (i: number) => number;
         others?: readonly Overlapping[];
     };
 }): {
     annotations: AnnotationScene[];
-    othersKept: boolean[];
+    othersKept: (number | null)[];
 };
 type Footprint = ReturnType<typeof rotateBox>;
-/** Something `annotationoverlap: 'hide'` weighs against the annotations: its box, and priority. */
+/** Something `annotationoverlap: 'hide'` weighs against the annotations: its box, and priority; and smaller boxes
+ *  it could shrink to, before it gives way (bar labels, with `bartextminsize`), largest first. */
 export interface Overlapping {
     box: Footprint;
     priority: number;
+    smaller?: readonly Footprint[];
 }
 export {};

@@ -845,11 +845,14 @@ export interface Layout {
      *  background or border) overlaps one with a higher `priority`. Default `'show'`. */
     annotationoverlap?: 'show' | 'hide';
     /** pltly's: with `annotationoverlap: 'hide'`, bar labels take part too, all at this priority. An annotation that
-     *  overlaps a label of higher priority gives way, and the reverse; labels give way to each other too (the earlier
-     *  trace's, then point's, first), and ties go to annotations. E.g. `-1` under annotations ranked by
-     *  `interestPriority` (0 and up): stack totals above bars keep their place, and the neighbors' labels they cover
-     *  go. Unset: bar labels neither hide nor hide anything. */
+     *  overlaps a label of higher priority gives way, and the reverse; labels give way to each other too (the later
+     *  trace's stays, as it's drawn over the earlier's; in a trace, the earlier point's), and ties go to annotations.
+     *  E.g. `-1` under annotations ranked by `interestPriority` (0 and up): stack totals above bars keep their place,
+     *  and the neighbors' labels they cover go. Unset: bar labels neither hide nor hide anything. */
     bartextpriority?: number;
+    /** pltly's: with `bartextpriority`, a label that overlaps one kept shrinks first, down to this font size (px), and
+     *  gives way only if it still overlaps. Unset: labels keep their size. */
+    bartextminsize?: number;
     /** What dragging the plot area does to the axes without `fixedrange` (`<SvgPlot>`'s `onRelayout` gets the new
      *  ranges): `'zoom'` (plotly's default) zooms to a box, `'pan'` pans; `'select'`, `'lasso'` and `false` do nothing.
      *  Touch drags scroll the page unless `touchDrag`. */

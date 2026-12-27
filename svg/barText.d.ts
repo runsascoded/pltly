@@ -75,3 +75,7 @@ export declare function barTextBox({ x, y, scale, angle, cy, width, height }: Ba
  * shrink below `minsize` to fit are dropped (`'hide'`), or drawn at the common size anyway (`'show'`).
  */
 export declare function uniformBarTexts(traces: readonly BarText[][], { mode, minsize }: UniformText): BarText[][];
+/** A label drawn at another `scale`, keeping the point it keeps at any (by its bar's edge, or center). */
+export declare function rescaled(t: BarText, scale: number): BarText;
+/** `layout.bartextminsize`: a label's smaller sizes, from its own down to `minsize` px, in 0.5px steps. */
+export declare function shrunkBarTexts(t: BarText, minsize: number): BarText[];

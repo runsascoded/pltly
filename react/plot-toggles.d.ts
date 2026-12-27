@@ -4,7 +4,7 @@
  *  saying why, so the row keeps its width and the buttons don't move under the pointer (`specs/plot-kit.md`). */
 import type { ReactNode } from 'react';
 import type { IconColors } from '../core/series-icons.js';
-import type { LabelMode, LabelOff, LabelOption, LegendMode, PlotMode, ValueMode } from '../core/plot-modes.js';
+import type { LabelCoverage, LabelCoverageOff, LabelCoverageOption, LabelMode, LabelOff, LabelOption, LegendMode, PlotMode, ValueMode } from '../core/plot-modes.js';
 export interface ToggleOption<V extends string> {
     value: V;
     /** Its name: shown as text, or naming its icon for screen readers. */
@@ -29,6 +29,13 @@ export declare const LABEL_OFF: Record<LabelOff, string>;
 /** Value labels: none, inside, above, from `seriesTraces(…).labelOptions` (or `labelOptions`): all three, those the
  *  plot can't draw disabled, their tips saying why. */
 export declare function labelToggleOptions(options: readonly LabelOption[]): ToggleOption<LabelMode>[];
+export declare const LABEL_COVERAGE_TEXT: Record<LabelCoverage, string>;
+export declare const LABEL_COVERAGE_TIPS: Record<LabelCoverage, string>;
+/** Why a label coverage option is off. */
+export declare const LABEL_COVERAGE_OFF: Record<LabelCoverageOff, string>;
+/** Which bars get value labels: none, highs, all, from `labelCoverageOptions`: all three, those the plot can't draw
+ *  disabled, their tips saying why. */
+export declare function labelCoverageToggleOptions(options: readonly LabelCoverageOption[]): ToggleOption<LabelCoverage>[];
 export declare const LEGEND_TEXT: Record<LegendMode, string>;
 export declare const LEGEND_TIPS: Record<LegendMode, string>;
 /** What a legend click does, SOLO or HIGHLIGHT, each icon drawn in the plot's mode. */
