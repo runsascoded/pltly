@@ -1,0 +1,54 @@
+# Plot polish from the crashes review (2026-12-27)
+
+From Ryan's review of crashes.hccs.dev's charts, which have all moved to pltly's SVG backend (crashes branch `svg`, reviewed at `http://m3:4017`). Each section stands alone; order is by how visible the problem is.
+
+## 1. Legend items mustn't move when one is hovered or pinned
+
+**Repro:** crashes "Reported Crashes" chart, Stack By → Make (12 items in a centered, horizontal legend). Hovering "Ford" shifts every item ~5 px left; hovering "Chevrolet" shifts them again.
+
+**Cause:** `react/Plot.tsx` sets the active item's `fontWeight` (default 600, `PlotlyProvider` / plot props), but the legend's layout (`legend.ts` → `computeLegendDimensions`) measures every item at its normal weight. The bold item is wider, the row is re-centered, and everything after it (or the whole row, when centered) moves.
+
+**Want:** item positions independent of which item is active. Measure each item at the widest weight it can be drawn in (the active weight, if one is configured), so the row's width and every item's x stay put. The `fontWeight` per-trace option in `LegendLayer` (consumers bolding a pinned trace) needs the same: measure at the widest weight it can return, or take a `maxFontWeight` hint.
+
+**Test:** a legend's item boxes are equal before and after hovering any item, for horizontal centered, horizontal left and vertical legends.
+
+## 2. Pinned legend items look pinned, by default
+
+Ryan: "can pltly offer a way to distinguish pinned LI in UI? and default UI for it?"
+
+Today a pinned item and a hovered one look the same (bold). Clicking an item pins it (`LegendItemState.pinned`), so a pinned item should say so on its own, with no consumer code: e.g. an outline or tinted pill behind the item, or an underline, plus the bold. Hover keeps today's look. A consumer can turn it off or restyle it (a `legend` option or CSS class on the item: `pltly-legend-item--pinned`).
+
+crashes' NJ DOT chart pins a severity (Fatal / Injury / Other) to show it alone. With the default style, a screenshot shows which one is pinned.
+
+## 3. `textangle: 'auto'`: rotate counter-clockwise when asked
+
+`barText.ts#placeInside` turns a label that doesn't fit across its bar to `angle = 90`: clockwise, reading top to bottom, which matches plotly. Ryan prefers counter-clockwise (reading bottom to top), which is also the more common convention: y-axis titles, rotated tick labels and Excel's "rotate text up" all read upward.
+
+**Want:** a pltly-only layout key, e.g. `layout.barautoangle: 90 | -90` (default `90`, plotly's), used wherever `'auto'` picks a rotation (inside, and outside if it ever rotates). Explicit numeric `textangle` stays as is. An explicit `-90` already reads upward, but it turns every label, including the ones that fit horizontally.
+
+## 4. `tickmode: 'sync'`, with round numbers on both axes
+
+crashes' "Car Crash Deaths" chart has a population line on `yaxis2` (`overlaying: 'y'`, `side: 'right'`, `rangemode: 'tozero'`). Ryan: "doesn't pltly have code for harmonizing some nice round-# ticks on y1 and y2 axes?" Today y2 gets its own ticks, which don't line up with y's gridlines.
+
+**Want:**
+- plotly's `tickmode: 'sync'` (plotly.js ≥ 2.13: an overlaying axis puts its ticks at the main axis's tick positions). `schema.ts` only allows `'auto' | 'linear' | 'array'` now.
+- Beyond plotly, so the synced labels are round: with `tickmode: 'sync'` and an auto range, stretch the overlaying axis's range until the shared positions land on round values. With `rangemode: 'tozero'`, keep 0 at y's 0 and pick y2's step from 1/2/2.5/5 × 10ⁿ, so that n_ticks × step ≥ the data max. Plotly leaves the labels un-round; this can be opt-in, e.g. `tickmode: 'sync'` plus `syncround: true`, if parity matters.
+
+## 5. One trace, two styles: switch color or dash partway along x
+
+crashes' "Last 12 Months" chart draws one line per year. In its 12-month view, a "year" runs from Dec 28 of the year before to Dec 27, and Ryan wants to try switching the line's color at Jan 1, where the calendar year changes, with a dotted Jan 1 marker.
+
+Plotly can only do this by splitting the line into two traces (`legendgroup`, `showlegend: false` on one), and then hover shows two rows at the seam, and legend hover and pin only light up half.
+
+**Want:** a pltly-only `line.segments` (or similar): `[{ x: <break>, color?, dash?, width? }, …]`, each applying from its `x` onward, with the trace still a single trace for hover, legend and pins. Shapes for the dotted marker already exist (`layout.shapes`).
+
+## 6. Optional: a "bar labels: none / some / all" control in the plot kit
+
+Ryan asked for toggleable text labels on bar charts, and that this be something pltly provides for such plots in general.
+
+pltly already has the pieces: `textposition: 'none'` (none), `uniformtext: { mode: 'hide', minsize }` (some: only labels that fit at `minsize`), and shrink-to-fit (all). crashes will build the toggle itself first. If the plot kit (`specs/plot-kit.md`) has a home for per-plot toggles, a stock "Labels" control mapping to those three settings would save each consumer writing it.
+
+## Not needed from pltly
+
+- **Stacked panels** (population in its own band above the bars): `layout.yaxis*.domain` works already (`scene.ts`). crashes will try a non-overlaying `yaxis2` with `domain: [0.78, 1]` and come back if it breaks.
+- **Larger labels inside wide bars:** shrink-to-fit exists, so crashes will raise its `textfont.size` and let pltly shrink labels where they don't fit.
