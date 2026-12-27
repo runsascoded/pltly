@@ -526,7 +526,7 @@ function crowdedBars(bartextpriority?: number): InteractFixture {
         bartextpad: 'scaled',
         annotationoverlap: 'hide',
         ...bartextpriority !== undefined && { bartextpriority },
-        annotations: years.map((x, i) => ({ x, y: totals[i], text: `${totals[i]}`, showarrow: false, yanchor: 'bottom', font: { size: 10 }, priority: priority[i] })),
+        annotations: years.map((x, i) => ({ x, y: totals[i], text: `${totals[i]}`, showarrow: false, yanchor: 'bottom', font: { size: 11 }, priority: priority[i] })),
       },
     },
   }

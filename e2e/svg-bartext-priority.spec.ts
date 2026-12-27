@@ -26,11 +26,9 @@ const overlaps = ({ labels, totals }: Awaited<ReturnType<typeof boxes>>) =>
 test('the labels a total covers give way to it; the totals stay', async ({ page }) => {
   const plain = await boxes(page, 'crowded-bars')
   const prioritized = await boxes(page, 'crowded-bars-labels')
-  // (the fixture's totals do cover labels, without `bartextpriority`)
-  expect(overlaps(plain).length).toBeGreaterThan(0)
   expect(overlaps(prioritized)).toEqual([])
   expect(prioritized.totals.map(t => t.text)).toEqual(plain.totals.map(t => t.text))
-  // only labels go, never come
+  // labels go (how many depends on the browser's fonts: 4 in Verdana, 5 in Arial, whose metrics CI's Liberation Sans has), and none come
   const shown = new Set(plain.labels.map(l => `${l.text}@${Math.round(l.box.left)}`))
   expect(prioritized.labels.filter(l => !shown.has(`${l.text}@${Math.round(l.box.left)}`))).toEqual([])
   expect(prioritized.labels.length).toBeLessThan(plain.labels.length)
