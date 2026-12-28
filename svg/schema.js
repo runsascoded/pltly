@@ -470,7 +470,7 @@ export const LAYOUT_SPEC = {
     barnorm: ['', 'fraction', 'percent'],
     bargap: isFraction,
     bargroupgap: isFraction,
-    uniformtext: { mode: [false, 'hide', 'show'], minsize: isNonNegNumber },
+    uniformtext: { mode: [false, 'hide', 'show'], minsize: isNonNegNumber, scope: ['plot', 'trace', 'label'] },
     bartextpad: ['fixed', 'scaled'],
     barautoangle: [90, -90],
     showlegend: [true, false],

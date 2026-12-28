@@ -71,10 +71,11 @@ export declare function barTextBox({ x, y, scale, angle, cy, width, height }: Ba
     bottom: number;
 };
 /**
- * `layout.uniformtext`: every label (of all bar traces) at the size of the smallest. Labels that had to
- * shrink below `minsize` to fit are dropped (`'hide'`), or drawn at the common size anyway (`'show'`).
+ * `layout.uniformtext`: labels at the size of the smallest in their `scope` (all bar traces', their trace's, or
+ * their own). Labels that had to shrink below `minsize` to fit don't count; they're dropped (`'hide'`), or drawn
+ * at their scope's size anyway (`'show'`; `minsize` when no label of it fits).
  */
-export declare function uniformBarTexts(traces: readonly BarText[][], { mode, minsize }: UniformText): BarText[][];
+export declare function uniformBarTexts(traces: readonly BarText[][], { mode, minsize, scope }: UniformText): BarText[][];
 /** A label drawn at another `scale`, keeping the point it keeps at any (by its bar's edge, or center). */
 export declare function rescaled(t: BarText, scale: number): BarText;
 /** `layout.bartextminsize`: a label's smaller sizes, from its own down to `minsize` px, in 0.5px steps. */
