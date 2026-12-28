@@ -40,10 +40,12 @@ import { autoMargins, baseSize, didMarginChange } from './margins.js';
 import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot } from './axisLabels.js';
 import { defaultMeasureText } from '../core/measure.js';
 import { patternScene } from './pattern.js';
-import { pointTextOffset, splitLines, templateString } from './text.js';
+import { pointTextOffset, splitLines, templateString, textBox as linesBox } from './text.js';
 import { barText, barTextBox, hasBarText, shrunkBarTexts, uniformBarTexts } from './barText.js';
 import { annotationExtremes, layoutAnnotations, resolveAnnotations } from './annotations.js';
 import { groupMeanCalc } from './groupMeans.js';
+import { barStacks, stackTotalBox } from './stackTotals.js';
+import { interestPriority } from '../core/interest.js';
 import { layoutShapes, resolveShapes, shapeExtremes } from './shapes.js';
 import { clipC2l, computeTicksWithState, dataHoverLabelText, dateInputToMs, dateToMs, hoverLabelText, msToDate, syncRoundRange } from './ticks.js';
 import { stackOpts, stackTraces } from './stack.js';
@@ -625,6 +627,14 @@ export function layoutScene(data, layout, opts) {
         showMeans = false;
     }
     const groupMeans = showMeans ? opts.groupMeans ?? figureGroupMeans(data, resolved, barResults, gm.window) : undefined;
+    // `layout.stacktotals` (pltly): each group of stacked bars' stacks, from the bars as laid out
+    const st = layout.stacktotals;
+    let showTotals = !!st && st.visible !== false;
+    if (showTotals && barmode !== 'stack' && barmode !== 'relative') {
+        report('layout.stacktotals', `with \`barmode: '${barmode}'\``);
+        showTotals = false;
+    }
+    const stackGroups = showTotals ? figureStacks(data, resolved, barResults, id => axes[id].type, report) : [];
     // plotly: autorange.ts#concatExtremes iterates the axis's traces in data order
     for (const t of resolved) {
         const e = traceExtremes.get(t.index);
@@ -644,6 +654,23 @@ export function layoutScene(data, layout, opts) {
         for (const id of axisIds) {
             extremes[id].push(...annotationExtremes(annotations, id, axes[id].type), ...shapeExtremes(shapes, id, axes[id].type));
         }
+    }
+    // stack totals: room past each stack's end (their texts as formatted later, so far as their size along the axis)
+    const totalsPad = st?.pad ?? 3;
+    const totalFont = (k) => {
+        const c = st?.font?.color;
+        return { family: st?.font?.family ?? font.family, size: st?.font?.size ?? font.size, color: (Array.isArray(c) ? c[k] : c) ?? font.color };
+    };
+    const totalText = (k, total, label) => st?.text?.[k] ?? templateString(st?.texttemplate ?? '%{total}', { total }, { totalLabel: label });
+    for (const g of stackGroups) {
+        const shown = g.stacks.filter(s => s.total > 0);
+        if (!shown.length)
+            continue;
+        const extents = shown.map(s => {
+            const box = linesBox(totalText(s.k, s.total, String(s.total)), totalFont(s.k), measure);
+            return totalsPad + (g.orientation === 'v' ? box.height : box.width);
+        });
+        extremes[g.orientation === 'v' ? g.yaxis : g.xaxis].push(findExtremes(shown.map(s => s.end), { ppad: extents, ppadMin: 0 }, 'linear'));
     }
     const { panels, panelsOf, anchor, mainAxis } = subplotLayout(data, layout, used);
     const constraints = scaleanchorModule ? scaleanchorModule.constraintGroups(layout, axisIds, id => axes[id].type) : [];
@@ -766,15 +793,37 @@ export function layoutScene(data, layout, opts) {
         size: { width, height },
         groupMeans,
     });
-    // `annotationoverlap: 'hide'`: annotations that overlap give way by `priority`; with `bartextpriority` (pltly), bar
-    // labels take part too, at that priority, the later trace's first (drawn over the earlier's), and shrinking to
-    // `bartextminsize` before they give way
+    // stack totals, past their stacks' ends (where those show), with their priorities; and the label each stands in
+    // for, a stack's only segment's (`soletext: 'hide'`), by trace and point
+    const totals = stackGroups.flatMap(g => {
+        const isH = g.orientation === 'h';
+        const sizeId = isH ? g.xaxis : g.yaxis;
+        const [P, S] = isH ? [mapped[g.yaxis], mapped[g.xaxis]] : [mapped[g.xaxis], mapped[g.yaxis]];
+        const priorities = totalPriorities(g.stacks, st.priority);
+        return g.stacks.flatMap(s => {
+            const center = (s.p0 + s.p1) / 2;
+            if (!(s.total > 0) || !inRange(P, center) || !inRange(S, s.end))
+                return [];
+            const label = dataHoverLabelText(results[sizeId].tickState, s.total, S.ax.input.hoverformat);
+            const f = totalFont(s.k);
+            const box = linesBox(totalText(s.k, s.total, label), f, measure);
+            const placed = stackTotalBox({ box, font: f, horizontal: isH, center: P.abs(center), end: S.abs(s.end), dir: S.m > 0 ? 1 : -1, pad: totalsPad });
+            const scene = { xaxis: g.xaxis, yaxis: g.yaxis, k: s.k, total: s.total, ...placed };
+            return [{ scene, priority: priorities[s.k], sole: st.soletext === 'show' || !s.sole ? undefined : `${s.sole.trace} ${s.sole.i}` }];
+        });
+    });
+    const soleOf = new Map(totals.flatMap((t, j) => t.sole === undefined ? [] : [[t.sole, j]]));
+    // `annotationoverlap: 'hide'`: annotations that overlap give way by `priority`, and stack totals take part; with
+    // `bartextpriority` (pltly), bar labels too, at that priority, the later trace's first (drawn over the earlier's),
+    // shrinking to `bartextminsize` before they give way; a stack's only segment's label, after its total, and only
+    // where that gives way
     const hiding = layout.annotationoverlap === 'hide';
     const labelPriority = hiding ? layout.bartextpriority : undefined;
     const minsize = layout.bartextminsize;
     const labels = labelPriority === undefined ? [] : [...barMarks].reverse().flatMap(m => m.texts.map(t => {
         const sizes = minsize === undefined ? [] : shrunkBarTexts(t, minsize);
-        return { t, sizes, box: barTextBox(t), priority: labelPriority, ...sizes.length && { smaller: sizes.map(barTextBox) } };
+        const unless = soleOf.get(`${m.trace} ${t.i}`);
+        return { t, sizes, box: barTextBox(t), priority: labelPriority, ...sizes.length && { smaller: sizes.map(barTextBox) }, ...unless !== undefined && { unless } };
     }));
     const { annotations: laidAnnotations, othersKept } = layoutAnnotations(annotations, {
         axes: mapped,
@@ -782,12 +831,20 @@ export function layoutScene(data, layout, opts) {
         size,
         hoverlabel: layout.hoverlabel,
         measure,
-        hideOverlaps: hiding ? { priority: i => layout.annotations[i].priority ?? 0, others: labels } : undefined,
+        hideOverlaps: hiding ? { priority: i => layout.annotations[i].priority ?? 0, others: [...totals.map(t => ({ box: t.scene.box, priority: t.priority })), ...labels] } : undefined,
     });
-    // each label as kept (maybe smaller), or `null` where it gives way
-    const fitted = new Map(labels.map((l, k) => { const j = othersKept[k]; return [l.t, j === null ? null : j ? l.sizes[j - 1] : l.t]; }));
-    const shownBars = labels.some((l, k) => othersKept[k] !== 0)
-        ? barMarks.map(m => ({ ...m, texts: m.texts.flatMap(t => { const f = fitted.get(t); return f === undefined ? [t] : f ? [f] : []; }) }))
+    const totalKept = totals.map((_, j) => !hiding || othersKept[j] !== null);
+    const labelKept = othersKept.slice(totals.length);
+    // each label as kept (maybe smaller), or `null` where it gives way; and those whose stack's total stands in for them
+    const fitted = new Map(labels.map((l, k) => { const j = labelKept[k]; return [l.t, j === null ? null : j ? l.sizes[j - 1] : l.t]; }));
+    const replaced = new Set([...soleOf].flatMap(([key, j]) => totalKept[j] ? [key] : []));
+    const shownBars = replaced.size || labels.some((l, k) => labelKept[k] !== 0)
+        ? barMarks.map(m => ({ ...m, texts: m.texts.flatMap(t => {
+                if (replaced.has(`${m.trace} ${t.i}`))
+                    return [];
+                const f = fitted.get(t);
+                return f === undefined ? [t] : f ? [f] : [];
+            }) }))
         : barMarks;
     return {
         width,
@@ -808,6 +865,7 @@ export function layoutScene(data, layout, opts) {
         scatters: scatterMarks,
         colorbars: passes.colorbars,
         shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),
+        ...totals.length > 0 && { stackTotals: totals.filter((_, j) => totalKept[j]).map(t => t.scene) },
         ...groupMeans && { groupMeans: { lines: layoutShapes(groupMeanShapes(groupMeans, gm, axes, font.color, paperBg), byAxis(id => mapped[id].abs), passes.gs).above, calc: groupMeans } },
         images: imagesModule ? imagesModule.layoutImages(images, byAxis(id => mapped[id].abs), passes.gs) : NO_IMAGES,
         annotations: laidAnnotations,
@@ -1575,6 +1633,34 @@ function figureGroupMeans(data, resolved, barResults, window) {
             out.hover.set(k, v);
     }
     return out;
+}
+/** `layout.stacktotals`' stacks: per group of bars (a pair of axes, one orientation) with a drawn one, over its bar
+ *  traces (not `visible: false`; `legendonly` ones only in the stacks' order). Not on a log value axis. */
+function figureStacks(data, resolved, barResults, typeOf, report) {
+    return BAR_GROUPS.flatMap(([xaxis, yaxis, orientation]) => {
+        const traces = resolved.filter((t) => t.kind === 'bar' && data[t.index].visible !== false && t.xaxis === xaxis && t.yaxis === yaxis && t.orientation === orientation);
+        if (!traces.some(t => t.visible))
+            return [];
+        if (typeOf(orientation === 'v' ? yaxis : xaxis) === 'log') {
+            report('layout.stacktotals', 'on a log value axis');
+            return [];
+        }
+        const v = orientation === 'v';
+        const stacks = barStacks(traces.map(t => ({ trace: t.index, pos: v ? t.x : t.y, size: v ? t.y : t.x, bars: t.visible ? barResults.get(t.index)?.bars ?? null : null })));
+        return [{ xaxis, yaxis, orientation, stacks }];
+    });
+}
+/** Stack totals' priorities, by stack (`k`): `interestPriority` over the shown ones' totals, or as given (0 past its
+ *  end). */
+function totalPriorities(stacks, priority) {
+    const n = stacks.length ? stacks[stacks.length - 1].k + 1 : 0;
+    if (Array.isArray(priority))
+        return Array.from({ length: n }, (_, k) => priority[k] ?? 0);
+    const totals = Array.from({ length: n }, () => null);
+    for (const s of stacks)
+        if (s.total > 0)
+            totals[s.k] = s.total;
+    return interestPriority(totals);
 }
 /** `layout.groupmeans`' lines as `layer: 'above'` shapes on their axes: every underlay, then every line. Default
  *  colors: the font's over the paper's, which follow the theme. */

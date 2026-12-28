@@ -37,6 +37,7 @@ import { type PatternScene } from './pattern.js';
 import { type BarText } from './barText.js';
 import { type AnnotationScene } from './annotations.js';
 import { type FigureGroupMeans } from './groupMeans.js';
+import { type StackTotalScene } from './stackTotals.js';
 import { type ShapeScene } from './shapes.js';
 import type { ImageLayers } from './images.js';
 import { type AxisType } from './ticks.js';
@@ -350,6 +351,9 @@ export interface Scene {
         lines: ShapeScene[];
         calc: FigureGroupMeans;
     };
+    /** `layout.stacktotals` (pltly): each stack's total past its end (those that give way to an overlap left out), over
+     *  the bar labels. */
+    stackTotals?: StackTotalScene[];
     /** `layout.images`, around the shapes of their layer (they don't widen the axes). */
     images: ImageLayers;
     /** `layout.annotations`, over everything but the hover labels. */

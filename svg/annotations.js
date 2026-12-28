@@ -271,23 +271,28 @@ export function layoutAnnotations(annotations, opts) {
     });
     if (!hideOverlaps)
         return { annotations: laid.map(l => l.scene), othersKept: [] };
-    const others = hideOverlaps.others ?? [];
+    const others = (hideOverlaps.others ?? []).map(o => o.unless === undefined ? o : { ...o, unless: o.unless + laid.length });
     const kept = keepClear([...laid.map(l => ({ box: l.footprint, priority: hideOverlaps.priority(l.scene.i) })), ...others]);
     return { annotations: laid.filter((_, k) => kept[k] !== null).map(l => l.scene), othersKept: kept.slice(laid.length) };
 }
 /**
  * `layout.annotationoverlap: 'hide'` (pltly's; plotly draws them all): from the highest `priority` down (ties: the
  * earlier item first: annotations, in order, then the others), each item is kept unless it overlaps one already
- * kept, or kept at the largest of its `smaller` boxes that doesn't. Only an annotation's text (or its box, when that
- * has a background or border) counts, not lines to points. Each item's result: `null` if it gives way, else which
- * box it keeps (0: its own, `j + 1`: `smaller[j]`).
+ * kept, or kept at the largest of its `smaller` boxes that doesn't. An item with `unless` is weighed at the lower of
+ * its priority and that item's, after it, and gives way if it's kept. Only an annotation's text (or its box, when
+ * that has a background or border) counts, not lines to points. Each item's result: `null` if it gives way, else
+ * which box it keeps (0: its own, `j + 1`: `smaller[j]`).
  */
 function keepClear(items) {
-    const order = items.map((_, k) => k).sort((p, q) => items[q].priority - items[p].priority || p - q);
+    const weight = (k) => { const u = items[k].unless; return u === undefined ? items[k].priority : min(items[k].priority, items[u].priority); };
+    const order = items.map((_, k) => k).sort((p, q) => weight(q) - weight(p) || p - q);
     const kept = [];
     const keep = items.map(() => null);
     const clear = (b) => !kept.some(o => b.left < o.right && o.left < b.right && b.top < o.bottom && o.top < b.bottom);
     for (const k of order) {
+        const u = items[k].unless;
+        if (u !== undefined && keep[u] !== null)
+            continue;
         const boxes = [items[k].box, ...items[k].smaller ?? []];
         const j = boxes.findIndex(clear);
         if (j < 0)

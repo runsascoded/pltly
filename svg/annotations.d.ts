@@ -140,8 +140,8 @@ export declare function layoutAnnotations(annotations: readonly ResolvedAnnotati
     hoverlabel: HoverLabel | undefined;
     measure: MeasureText;
     /** `layout.annotationoverlap: 'hide'`: each annotation's `priority` (by index), and `others` that take part
-     *  (bar labels, with `layout.bartextpriority`): their boxes and priorities. `othersKept`: which box each of those
-     *  keeps (`keepClear`). */
+     *  (stack totals; bar labels, with `layout.bartextpriority`): their boxes and priorities (`unless`: by index in
+     *  `others`). `othersKept`: which box each of those keeps (`keepClear`). */
     hideOverlaps?: {
         priority: (i: number) => number;
         others?: readonly Overlapping[];
@@ -151,11 +151,14 @@ export declare function layoutAnnotations(annotations: readonly ResolvedAnnotati
     othersKept: (number | null)[];
 };
 type Footprint = ReturnType<typeof rotateBox>;
-/** Something `annotationoverlap: 'hide'` weighs against the annotations: its box, and priority; and smaller boxes
- *  it could shrink to, before it gives way (bar labels, with `bartextminsize`), largest first. */
+/** Something `annotationoverlap: 'hide'` weighs against the annotations: its box, and priority; smaller boxes it
+ *  could shrink to, before it gives way (bar labels, with `bartextminsize`), largest first; and `unless`, an earlier
+ *  item (by index) that stands in for it, which it's weighed after, and gives way to when that one's kept (a stack's
+ *  only segment's label, to the stack's total). */
 export interface Overlapping {
     box: Footprint;
     priority: number;
     smaller?: readonly Footprint[];
+    unless?: number;
 }
 export {};
