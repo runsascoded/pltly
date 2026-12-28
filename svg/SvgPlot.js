@@ -339,7 +339,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
         for (const t of texts.values())
             if (!drawn.has(t.i))
                 children.push({ i: t.i, nodes: [_jsx(BarLabel, { t: t }, `t${t.i}`)] });
-        return (_jsx("g", { className: "pltly-bars", "data-trace": bar.trace, opacity: bar.opacity === 1 ? undefined : bar.opacity, stroke: bar.line.width ? bar.line.color : undefined, strokeWidth: bar.line.width || undefined, clipPath: bar.clipTexts ? clip : undefined, children: children.sort((a, b) => a.i - b.i).flatMap(c => c.nodes) }, `b${bar.trace}`));
+        return (_jsx("g", { className: "pltly-bars", "data-trace": bar.trace, opacity: bar.opacity === 1 ? undefined : bar.opacity, stroke: bar.line.width ? bar.line.color : undefined, strokeWidth: bar.line.width || undefined, shapeRendering: bar.crisp ? 'crispEdges' : undefined, clipPath: bar.clipTexts ? clip : undefined, children: children.sort((a, b) => a.i - b.i).flatMap(c => c.nodes) }, `b${bar.trace}`));
     };
     const scatterNode = (sc) => {
         const { fills, line, markers, texts } = sc;

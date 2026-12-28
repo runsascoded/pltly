@@ -203,6 +203,9 @@ export interface BarMark {
     line: Stroke;
     /** Trace `opacity` (plotly applies it to the trace group). */
     opacity: number;
+    /** `shape-rendering: crispEdges` on the trace group: no antialiasing, so neighboring bars show no seam (and a
+     *  sliver under its outline shows nothing). */
+    crisp: boolean;
     zorder: number;
     xaxis: XAxisId;
     yaxis: YAxisId;
