@@ -658,7 +658,6 @@ function datatable(): InteractFixture {
   }
 }
 
-/** crashes' Car Crash Deaths' unified box: the year's total (an invisible scatter) on the title line. */
 /** path's rides by month: a year per trace, and each month's mean over the years (`layout.groupmeans`, in the theme's
  *  colors), '20 left out. "next" hides '25 (`legendonly`), then shows it. */
 function byMonthMeans(): InteractFixture {
@@ -716,6 +715,7 @@ function byMonthTrailing(): InteractFixture {
   }
 }
 
+/** crashes' Car Crash Deaths' unified box: the year's total (an invisible scatter) on the title line. */
 function hoverTitleTotal(): InteractFixture {
   const years = [2016, 2017, 2018, 2019, 2020, 2021]
   const kinds: [string, number[]][] = [['Drivers', [10, 9, 12, 8, 11, 13]], ['Passengers', [3, 2, 4, 3, 1, 2]], ['Pedestrians', [14, 15, 11, 16, 12, 14]]]
