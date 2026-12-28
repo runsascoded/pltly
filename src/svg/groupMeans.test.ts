@@ -74,8 +74,8 @@ describe('layout.groupmeans: flat lines', () => {
     expect(s.groupMeans!.calc.groups.map(g => ({ ...g, segments: g.segments.map(({ p0, s0, p1, s1 }) => [r6(p0), s0, r6(p1), s1]) }))).toEqual([
       { xaxis: 'x', yaxis: 'y', orientation: 'v', segments: [[-0.4, 4, 0.4, 4], [0.6, 2, 1.4, 2]] },
     ])
-    const under = { fill: 'none', stroke: 'var(--pltly-paper-bg, #fff)', strokeWidth: 4, dasharray: '', opacity: 0.6, clip: 'xy' }
-    const line = { fill: 'none', stroke: 'var(--pltly-text, #444)', strokeWidth: 2, dasharray: '', opacity: 0.9, clip: 'xy' }
+    const under = { fill: 'none', stroke: 'var(--pltly-paper-bg, #fff)', strokeWidth: 6, dasharray: '', opacity: 0.8, clip: 'xy' }
+    const line = { fill: 'none', stroke: 'var(--pltly-text, #444)', strokeWidth: 3, dasharray: '', opacity: 1, clip: 'xy' }
     expect(s.groupMeans!.lines).toEqual([
       { i: 0, d: 'M70,170L230,170', ...under },
       { i: 1, d: 'M270,210L430,210', ...under },
@@ -99,11 +99,11 @@ describe('layout.groupmeans: flat lines', () => {
   })
 
   it('takes colors, widths, a dash and opacities; underlay width 0 for none', () => {
-    const s = scene(data, { barmode: 'group', yaxis, groupmeans: { line: { color: '#fff', width: 3, dash: 'dot', opacity: 1 }, underlay: { color: '#000', opacity: 0.5 } } })
+    const s = scene(data, { barmode: 'group', yaxis, groupmeans: { line: { color: '#fff', width: 4, dash: 'dot', opacity: 0.7 }, underlay: { color: '#000', opacity: 0.5 } } })
     expect(s.groupMeans!.lines.map(l => [l.stroke, l.strokeWidth, l.dasharray, l.opacity])).toEqual([
-      ['#000', 5, '', 0.5], ['#000', 5, '', 0.5], ['#fff', 3, '3px,3px', 1], ['#fff', 3, '3px,3px', 1],
+      ['#000', 7, '', 0.5], ['#000', 7, '', 0.5], ['#fff', 4, '4px,4px', 0.7], ['#fff', 4, '4px,4px', 0.7],
     ])
-    expect(scene(data, { barmode: 'group', yaxis, groupmeans: { underlay: { width: 0 } } }).groupMeans!.lines.map(l => l.strokeWidth)).toEqual([2, 2])
+    expect(scene(data, { barmode: 'group', yaxis, groupmeans: { underlay: { width: 0 } } }).groupMeans!.lines.map(l => l.strokeWidth)).toEqual([3, 3])
   })
 
   it('none without the option, with `visible: false`, or along stacks (reported)', () => {

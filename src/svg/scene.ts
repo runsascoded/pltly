@@ -2177,9 +2177,9 @@ function totalPriorities(stacks: readonly BarStack[], priority: 'interest' | num
 /** `layout.groupmeans`' lines as `layer: 'above'` shapes on their axes: every underlay, then every line. Default
  *  colors: the font's over the paper's, which follow the theme. */
 function groupMeanShapes(means: FigureGroupMeans, gm: GroupMeansLayout, axes: Record<AxisId, { type: AxisType }>, fontColor: string, paperBg: string): ResolvedShape[] {
-  const width = gm.line?.width ?? 2
-  const line = { color: gm.line?.color ?? fontColor, width, dash: gm.line?.dash ?? 'solid', opacity: gm.line?.opacity ?? 0.9 }
-  const underlay = { color: gm.underlay?.color ?? paperBg, width: gm.underlay?.width ?? width + 2, dash: 'solid', opacity: gm.underlay?.opacity ?? 0.6 }
+  const width = gm.line?.width ?? 3
+  const line = { color: gm.line?.color ?? fontColor, width, dash: gm.line?.dash ?? 'solid', opacity: gm.line?.opacity ?? 1 }
+  const underlay = { color: gm.underlay?.color ?? paperBg, width: gm.underlay?.width ?? width + 3, dash: 'solid', opacity: gm.underlay?.opacity ?? 0.8 }
   const segments = means.groups.flatMap(({ xaxis, yaxis, orientation, segments }) => {
     const [pa, sa] = orientation === 'v' ? [xaxis, yaxis] : [yaxis, xaxis]
     // (on a log value axis, shapes' calc units are log10s)
