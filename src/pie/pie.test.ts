@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { DEFAULT_COLORWAY } from '../core/colorway'
 import type { MeasureText } from '../core/measure'
-import { areaScale, fitRadius, midAngle, pieLayout, pieWedges, wedgePath, type PieLayout } from './pie'
+import { areaScale, fitRadius, midAngle, pieLayout, pieTip, pieWedges, polar, wedgePath, type PieLayout } from './pie'
 
 const { PI } = Math
 /** 6px a character, as tall as the font. */
@@ -209,5 +209,36 @@ describe('pies to compare: `radius`, `fitRadius`', () => {
     const [a, b] = [{ s: even, k: 1 }, { s: crowded, k: areaScale(1, 4) }].map(({ s, k }) => pieLayout(s, { ...box, radius: R, scale: k, legend: 'below' }))
     expect([a.cy, b.cy, a.legend!.y, b.legend!.y]).toEqual([a.cy, a.cy, a.legend!.y, a.legend!.y])
     expect((b.r / a.r) ** 2).toBeCloseTo(0.25, 9)
+  })
+})
+
+describe('pieTip', () => {
+  // 400 × 200: a radius of 92, centered at (200, 100). Two lines: 6px a character, 6px padding across → 54 wide;
+  // 12px lines, 4px padding above and below → 32 tall. Its anchor: 92, pulled out 6, then 4 → 102 from the center.
+  const opts = { width: 400, height: 200, font, measure, labels: 'inside' } as const
+  const tip = (L: PieLayout, i: number) => {
+    const { x, y, width, height, lines } = pieTip(L, i, [L.wedges[i].label, '1 · 50%'], { measure, pull: 6 })
+    return { x: r9(x), y: r9(y), width, height, lines }
+  }
+  test('out along the wedge\'s bisector, its near edge at the anchor: at 3 o\'clock to the right, at 9 to the left', () => {
+    const L = pieLayout(slices(1, 1), opts)
+    expect([L.r, L.cx, L.cy]).toEqual([92, 200, 100])
+    expect(tip(L, 0)).toEqual({ x: 302, y: 84, width: 54, height: 32, lines: ['A', '1 · 50%'] })
+    expect(tip(L, 1)).toEqual({ x: 200 - 102 - 54, y: 84, width: 54, height: 32, lines: ['B', '1 · 50%'] })
+  })
+  test('at 1:30, its bottom edge on the anchor, until the layout\'s top moves it back down', () => {
+    const L = pieLayout(slices(1, 1, 1, 1), opts)
+    const [ax, ay] = [200 + 102 * Math.SQRT1_2, 100 - 102 * Math.SQRT1_2]
+    // 16 / √½ out along the bisector puts the box's bottom edge at the anchor: 16 right, 16 up
+    expect(ay - 16 - 16).toBeLessThan(0)
+    expect(tip(L, 0)).toEqual({ x: r9(ax + 16 - 27), y: 0, width: 54, height: 32, lines: ['A', '1 · 50%'] })
+  })
+  test('a wedge labeled outside: in its label\'s place, its text where the label\'s starts, centered on its line', () => {
+    const L = pieLayout(slices(97, 3), { ...opts, labels: 'auto' })
+    const l = L.labels.find(l => !l.inside)!
+    expect([L.wedges[l.wedge].label, l.lines, l.anchor]).toEqual(['B', ['B 3%'], 'start'])
+    // the label pulls out with its wedge
+    const [px, py] = polar(6, midAngle(L.wedges[l.wedge]))
+    expect(tip(L, l.wedge)).toEqual({ x: r9(L.cx + px + l.x - 6), y: r9(L.cy + py + l.y - 16), width: 54, height: 32, lines: ['B', '1 · 50%'] })
   })
 })

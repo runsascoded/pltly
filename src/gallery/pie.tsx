@@ -65,6 +65,12 @@ export const PIE_GALLERY: GalleryItem[] = [
     render: env => <PieChart {...env} slices={EXPENSES} width={560} height={300} hole={0.5} legend="right" legendValue={w => usd(w.value)} pinned="Groceries" style={DARK} />,
   },
   {
+    name: 'pie-tip',
+    title: 'A tip, with no hole or legend',
+    desc: 'Nowhere else names a wedge labeled inside it (its label is just a percent), so the active one\'s name, value and percent go in a tip beside it (`tip`).',
+    render: env => <PieChart {...env} slices={EXPENSES} width={520} height={320} legendValue={w => usd(w.value)} pinned="Groceries" />,
+  },
+  {
     name: 'pie-compare',
     title: 'Two pies, sized by their totals',
     desc: 'Each pie\'s area is in proportion to its total (`areaScale`), as hccs-funds\' income and expenses are. Both are drawn from one `radius` (`fitRadius`), so their centers line up though their legends differ in length.',

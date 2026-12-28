@@ -28,8 +28,8 @@ function App() {
       <h1>pltly: pies</h1>
       <p className="intro">
         <code>pltly/pie</code>: our own pies and donuts, not plotly's. Hover or focus a wedge or a legend row to pick it,
-        click or tap to pin it, and click or tap anywhere else to unpin. The same charts, drawn in Node, are
-        in <code>src/gallery/svg/</code>.
+        click or tap to pin it, and click or tap anywhere else to unpin; arrow keys step through them. The same charts,
+        drawn in Node, are in <code>src/gallery/svg/</code>.
       </p>
       <div className="controls">
         <label><input type="checkbox" checked={dark} onChange={e => setDark(e.target.checked)} /> Dark</label>

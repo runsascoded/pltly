@@ -28,6 +28,12 @@ The pinned wedge pulls out and the others fade, in the pie and the legend. Color
 
 ![A pinned wedge, on a dark page][pie-pinned-dark]
 
+### A tip, with no hole or legend
+
+Nowhere else names a wedge labeled inside it (its label is just a percent), so the active one's name, value and percent go in a tip beside it (`tip`).
+
+![A tip, with no hole or legend][pie-tip]
+
 ### Two pies, sized by their totals
 
 Each pie's area is in proportion to its total (`areaScale`), as hccs-funds' income and expenses are. Both are drawn from one `radius` (`fitRadius`), so their centers line up though their legends differ in length.
@@ -154,6 +160,7 @@ pltly: each year's total over its stack, summed over the drawn traces (`legendon
 [pie-expenses-legend]: svg/pie-expenses-legend.svg
 [pie-donut]: svg/pie-donut.svg
 [pie-pinned-dark]: svg/pie-pinned-dark.svg
+[pie-tip]: svg/pie-tip.svg
 [pie-compare]: svg/pie-compare.svg
 [pie-phone]: svg/pie-phone.svg
 [pie-many]: svg/pie-many.svg

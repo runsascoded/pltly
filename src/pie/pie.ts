@@ -8,7 +8,7 @@ import { DEFAULT_COLORWAY } from '../core/colorway'
 import { fmtNum, fmtPct } from '../core/fmt'
 import { defaultMeasureText, type MeasureText } from '../core/measure'
 
-const { atan2, ceil, cos, hypot, max, min, PI, round, sin, sqrt } = Math
+const { abs, atan2, ceil, cos, hypot, max, min, PI, round, sin, sqrt } = Math
 const TAU = 2 * PI
 const FULL = TAU - 1e-9
 
@@ -430,6 +430,47 @@ export function pieLayout(slices: readonly PieSlice[], opts: PieLayoutOpts): Pie
 
 /** A wedge's middle angle. */
 export const midAngle = (w: Wedge) => (w.a0 + w.a1) / 2
+
+export interface PieTip {
+  /** Its box, in the layout's coordinates (not from the pie's center). */
+  x: number
+  y: number
+  width: number
+  height: number
+  /** The first line's drawn bold. */
+  lines: string[]
+}
+
+/** A tip's padding, px: across, and above and below its text. */
+export const TIP_PAD = [6, 4] as const
+/** Between the (pulled out) wedge's rim and its tip. */
+const TIP_GAP = 4
+
+/** Where a wedge's tip goes (its details, for a pie with nowhere else to show them: no hole, no legend). For a wedge
+ *  labeled outside, in its label's place, at the end of its leader (the tip says what the label did, and more);
+ *  else just past its rim, out along its bisector. Moved back inside the layout where it would cross an edge.
+ *  `pull`: how far the active wedge (and its label) pulls out. */
+export function pieTip(L: PieLayout, wedge: number, lines: string[], { measure, pull = 0 }: { measure: MeasureText, pull?: number }): PieTip {
+  const bold = { ...L.font, weight: 'bold' as const }
+  const width = max(0, ...lines.map((l, i) => measure(l, i ? L.font : bold).width)) + 2 * TIP_PAD[0]
+  const height = lines.length * L.lineHeight + 2 * TIP_PAD[1]
+  const a = midAngle(L.wedges[wedge])
+  const label = L.labels.find(l => l.wedge === wedge && !l.inside)
+  let x: number, y: number
+  if (label) {
+    const [px, py] = polar(pull, a)
+    x = L.cx + px + label.x + (label.anchor === 'end' ? TIP_PAD[0] - width : -TIP_PAD[0])
+    y = L.cy + py + label.y - height / 2
+  } else {
+    const [ux, uy] = polar(1, a)
+    const [ax, ay] = polar(L.r + pull + TIP_GAP, a)
+    // Out along the bisector until the box's nearest edge meets that point
+    const t = min(abs(ux) > 1e-9 ? width / 2 / abs(ux) : Infinity, abs(uy) > 1e-9 ? height / 2 / abs(uy) : Infinity)
+    x = L.cx + ax + ux * t - width / 2
+    y = L.cy + ay + uy * t - height / 2
+  }
+  return { x: max(0, min(L.width - width, x)), y: max(0, min(L.height - height, y)), width, height, lines }
+}
 
 /** The largest `radius` at which each of `pies`, drawn at its `scale`, fits a `width` × `height` box with its labels
  *  (its legend goes beside or below that box, outside it): pies laid out with it, and `areaScale`, compare by area and

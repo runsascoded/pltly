@@ -115,6 +115,139 @@ test('keyboard: focus picks a wedge, Enter pins it', async ({ page }) => {
   expect(await state(page)).toEqual({ pulled: ['Merch'], faded: OTHERS('Merch'), pinned: ['Merch'], bold: ['Merch'], center: ['Merch', '$1.2k · 1.3%'] })
 })
 
+/** The focused element in the donut: its kind (wedge or legend row) and label. */
+const focused = (page: Page) => page.evaluate(() => {
+  const el = document.activeElement
+  return el ? `${el.classList[0]}:${el.getAttribute('data-label')}` : null
+})
+const wedge = (page: Page, label: string) => page.locator(`${DONUT} .pltly-pie-wedge[data-label="${label}"]`)
+const row = (page: Page, label: string) => page.locator(`${DONUT} .pltly-pie-legend-row[data-label="${label}"]`)
+
+/** Presses each key, then notes where focus went and which wedges are pulled out and pinned. */
+async function steps(page: Page, keys: string[]) {
+  const seen: { key: string, focused: string | null, pulled: string[], pinned: string[] }[] = []
+  for (const key of keys) {
+    await page.keyboard.press(key)
+    await settle(page)
+    const { pulled, pinned } = await state(page)
+    seen.push({ key, focused: await focused(page), pulled, pinned })
+  }
+  return seen
+}
+
+test.describe('arrow keys', () => {
+  test('one tab stop among the wedges, one among the legend rows: the last focused (else the first); Tab goes from a wedge to its row', async ({ page }) => {
+    const tabStops = () => page.locator(DONUT).evaluate(el => [...el.querySelectorAll('[tabindex="0"]')].map(e => `${e.classList[0]}:${e.getAttribute('data-label')}`))
+    expect(await tabStops()).toEqual(['pltly-pie-wedge:Donations', 'pltly-pie-legend-row:Donations'])
+    await wedge(page, 'Grants').focus()
+    expect(await tabStops()).toEqual(['pltly-pie-wedge:Grants', 'pltly-pie-legend-row:Grants'])
+    await page.keyboard.press('Tab')
+    expect(await focused(page)).toBe('pltly-pie-legend-row:Grants')
+    await page.keyboard.press('Shift+Tab')
+    expect(await focused(page)).toBe('pltly-pie-wedge:Grants')
+  })
+
+  test('step through the wedges clockwise, and round; Home and End go to the ends; the focused wedge is picked', async ({ page }) => {
+    await wedge(page, 'Donations').focus()
+    const at = (key: string, label: string) => ({ key, focused: `pltly-pie-wedge:${label}`, pulled: [label], pinned: [] })
+    expect(await steps(page, ['ArrowRight', 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'End', 'ArrowUp', 'Home'])).toEqual([
+      at('ArrowRight', 'Grants'),
+      at('ArrowLeft', 'Donations'),
+      at('ArrowLeft', 'Interest'),
+      at('ArrowDown', 'Donations'),
+      at('End', 'Interest'),
+      at('ArrowUp', 'Merch'),
+      at('Home', 'Donations'),
+    ])
+  })
+
+  test('a pin moves with them', async ({ page }) => {
+    await wedge(page, 'Merch').focus()
+    const at = (key: string, label: string) => ({ key, focused: `pltly-pie-wedge:${label}`, pulled: [label], pinned: [label] })
+    expect(await steps(page, ['Enter', 'ArrowRight', 'ArrowRight', 'ArrowLeft'])).toEqual([
+      at('Enter', 'Merch'),
+      at('ArrowRight', 'Interest'),
+      at('ArrowRight', 'Donations'),
+      at('ArrowLeft', 'Interest'),
+    ])
+  })
+
+  test('legend rows step down and up', async ({ page }) => {
+    await row(page, 'Events').focus()
+    const at = (key: string, label: string) => ({ key, focused: `pltly-pie-legend-row:${label}`, pulled: [label], pinned: [] })
+    expect(await steps(page, ['ArrowDown', 'ArrowUp', 'ArrowUp'])).toEqual([
+      at('ArrowDown', 'Merch'),
+      at('ArrowUp', 'Events'),
+      at('ArrowUp', 'Grants'),
+    ])
+  })
+})
+
+test.describe('tip', () => {
+  const PIE = '[data-name="pie-expenses"]'
+  /** The tip's lines, and whether its box is inside the chart's. */
+  const tip = (page: Page) => page.locator(PIE).evaluate(el => {
+    const g = el.querySelector('.pltly-pie-tip')
+    if (!g) return null
+    const svg = el.querySelector('svg')!
+    const n = (e: Element, a: string) => Number(e.getAttribute(a))
+    const rect = g.querySelector('rect')!
+    return {
+      lines: [...g.querySelectorAll('tspan')].map(t => t.textContent!),
+      inside: n(rect, 'x') >= 0 && n(rect, 'y') >= 0 && n(rect, 'x') + n(rect, 'width') <= n(svg, 'width') && n(rect, 'y') + n(rect, 'height') <= n(svg, 'height'),
+    }
+  })
+  const groceries = async (page: Page) => {
+    const box = (await page.locator(`${PIE} .pltly-pie-label text`, { hasText: '19%' }).boundingBox())!
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+
+  test('a pie with no hole or legend: the active wedge\'s name, value and percent, beside it; leaving hides it', async ({ page }) => {
+    await page.goto('/pie.html?q=pie-expenses')
+    await page.waitForSelector(`${PIE} .pltly-pie-wedge`)
+    expect(await tip(page)).toBeNull()
+    const { x, y } = await groceries(page)
+    await page.mouse.move(x, y)
+    await settle(page)
+    expect(await tip(page)).toEqual({ lines: ['Groceries', '620 · 19%'], inside: true })
+    await away(page)
+    await settle(page)
+    expect(await tip(page)).toBeNull()
+  })
+
+  test('a wedge labeled outside: the tip takes its label\'s place', async ({ page }) => {
+    await page.goto('/pie.html?q=pie-expenses')
+    await page.waitForSelector(`${PIE} .pltly-pie-wedge`)
+    const outside = () => page.locator(PIE).evaluate(el => [...el.querySelectorAll('.pltly-pie-label')].filter(g => g.querySelector('polyline')).map(g => g.querySelector('text')?.textContent ?? null))
+    const all = ['Utilities 5.6%', 'Transit 4.1%', 'Health 2.9%', 'Phone 1.9%', 'Other 1.5%', 'Streaming 0.9%']
+    expect(await outside()).toEqual(all)
+    await page.locator(`${PIE} .pltly-pie-wedge[data-label="Streaming"]`).focus()
+    await settle(page)
+    expect(await tip(page)).toEqual({ lines: ['Streaming', '28 · 0.9%'], inside: true })
+    expect(await outside()).toEqual([...all.slice(0, -1), null])
+  })
+
+  test('a donut shows it in its middle, with no tip', async ({ page }) => {
+    const { x, y } = await onWedge(page, '33%')
+    await page.mouse.move(x, y)
+    await settle(page)
+    expect(await page.locator(`${DONUT} .pltly-pie-tip`).count()).toBe(0)
+    expect((await state(page)).center).toEqual(['Grants', '$30k · 33%'])
+  })
+
+  test.describe('touch', () => {
+    test.use({ hasTouch: true })
+    test('a tap shows it', async ({ page }) => {
+      await page.goto('/pie.html?q=pie-expenses')
+      await page.waitForSelector(`${PIE} .pltly-pie-wedge`)
+      const { x, y } = await groceries(page)
+      await page.touchscreen.tap(x, y)
+      await settle(page)
+      expect(await tip(page)).toEqual({ lines: ['Groceries', '620 · 19%'], inside: true })
+    })
+  })
+})
+
 test.describe('touch', () => {
   test.use({ hasTouch: true })
 

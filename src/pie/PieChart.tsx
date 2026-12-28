@@ -1,6 +1,7 @@
 /** `<PieChart>`: draws a `pieLayout`, and makes its wedges and legend rows pickable: hovering one (with a mouse or
- *  keyboard focus) makes it active, a click or tap pins it, and a click or tap anywhere else unpins it. The active
- *  wedge pulls out, the others fade, and a donut's middle shows its details. */
+ *  keyboard focus) makes it active, a click or tap pins it, and a click or tap anywhere else unpins it; arrow keys
+ *  step through them. The active wedge pulls out, the others fade, and a donut's middle shows its details (a pie
+ *  with no hole or legend: a tip by the wedge). */
 import { useEffect, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { fmtNum, fmtPct } from '../core/fmt'
 import { DEFAULT_FADE_OPACITY } from '../interaction/fade'
@@ -11,7 +12,7 @@ import { contrast } from '../core/color'
 import type { MeasureText } from '../core/measure'
 import { defaultMeasureText } from '../core/measure'
 import { useContainerWidth } from '../react/useContainerWidth'
-import { midAngle, PIE_FONT, pieLayout, polar, SWATCH, wedgePath, type PieFont, type PieLayoutOpts, type PieSlice, type Wedge } from './pie'
+import { midAngle, PIE_FONT, pieLayout, pieTip, polar, SWATCH, TIP_PAD, wedgePath, type PieFont, type PieLayoutOpts, type PieSlice, type Wedge } from './pie'
 
 const TEXT = 'var(--pltly-text, #444)'
 const PAPER = 'var(--pltly-paper-bg, #fff)'
@@ -40,6 +41,10 @@ export interface PieChartProps extends Omit<PieLayoutOpts, 'width' | 'height' | 
   /** A donut's middle, given the active wedge (or none) and the total. Default: the active wedge's label, value (as
    *  `legendValue` has it) and percent; else the total. */
   center?: (active: Wedge | null, total: number) => string[]
+  /** A box by the active wedge with its details: its lines (the first bold), or whether to show it. Default: shown
+   *  when the pie has no hole and no legend (nowhere else names a wedge whose label is inside it, or left out),
+   *  with its label, value (as `legendValue` has it) and percent. */
+  tip?: boolean | ((active: Wedge, total: number) => string[])
   /** Text and leaders. Default `var(--pltly-text, #444)`. */
   color?: string
   className?: string
@@ -58,12 +63,15 @@ export function PieChart(props: PieChartProps) {
 function PieSvg(props: PieChartProps & { width: number }) {
   const {
     slices, width, height, measureText, pinned: pinnedProp, onPinnedChange, onActiveChange, fadeOpacity = DEFAULT_FADE_OPACITY,
-    pull = 6, color = TEXT, className, style, 'aria-label': ariaLabel, ...opts
+    pull = 6, color = TEXT, center: centerProp, tip: tipProp, className, style, 'aria-label': ariaLabel, ...opts
   } = props
   const font = { ...PIE_FONT, ...props.font }
-  const L = pieLayout(slices, { ...opts, width, height, font, measure: measureText ?? defaultMeasureText() })
+  const measure = measureText ?? defaultMeasureText()
+  const L = pieLayout(slices, { ...opts, width, height, font, measure })
   const valueOf = (w: Wedge) => opts.legendValue ? opts.legendValue(w) : fmtNum(w.value)
-  const center = props.center ?? ((w: Wedge | null, total: number) => w ? [w.label, `${valueOf(w)} · ${fmtPct(w.frac)}`] : [fmtNum(total), 'Total'])
+  const details = (w: Wedge) => [w.label, `${valueOf(w)} · ${fmtPct(w.frac)}`]
+  const center = centerProp ?? ((w: Wedge | null, total: number) => w ? details(w) : [fmtNum(total), 'Total'])
+  const tipLines = typeof tipProp === 'function' ? tipProp : (tipProp ?? (L.r0 === 0 && !L.legend)) ? details : null
   const names = L.wedges.map(w => w.label)
   const { hoverTrace, over, out } = useHoverTrace(names)
   const [pinnedState, setPinnedState] = useState<string | null>(null)
@@ -80,26 +88,45 @@ function PieSvg(props: PieChartProps & { width: number }) {
   })
   useEffect(() => { onActiveChange?.(active) }, [active, onActiveChange])
   useOutsideDismiss(pinned !== null, resetSolo)
+  // One tab stop among the wedges, and one among the legend rows: the pinned slice's, else the last focused, else the
+  // first. Arrow keys step from there.
+  const [focused, setFocused] = useState<string | null>(null)
+  const tabStop = [pinned, focused].find(l => l !== null && names.includes(l)) ?? names[0]
 
   const toggle = (label: string) => onLegendClick({ data: [{ name: label }], curveNumber: 0 })
   const pick = (label: string) => ({
     'data-pltly-keep-pin': '',
     role: 'button',
-    tabIndex: 0,
+    tabIndex: label === tabStop ? 0 : -1,
     'aria-pressed': pinned === label,
     onPointerEnter: (e: PointerEvent) => { if (e.pointerType === 'mouse') over(label) },
     onPointerLeave: (e: PointerEvent) => { if (e.pointerType === 'mouse') out() },
-    onFocus: () => over(label),
+    onFocus: () => { setFocused(label); over(label) },
     onBlur: out,
     onClick: () => toggle(label),
-    onKeyDown: (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return
+    onKeyDown: (e: KeyboardEvent<SVGElement>) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        toggle(label)
+        return
+      }
+      const step = STEPS[e.key]
+      if (step === undefined) return
       e.preventDefault()
-      toggle(label)
+      // The next wedge clockwise (or the next legend row down), and round; Home and End: the first and last. A pin
+      // moves along with it.
+      const items = Array.from(e.currentTarget.parentElement!.children).filter(el => el.hasAttribute('data-label')) as SVGElement[]
+      const n = items.length
+      const i = items.indexOf(e.currentTarget)
+      const next = items[step === 'first' ? 0 : step === 'last' ? n - 1 : (i + step + n) % n]
+      next.focus()
+      if (pinned !== null) setPinned(next.getAttribute('data-label'))
     },
   })
   const opacityOf = (w: Wedge, faded: number) => active === null || active === w.label ? 1 : faded
-  const activeWedge = L.wedges.find(w => w.label === active) ?? null
+  const activeIndex = L.wedges.findIndex(w => w.label === active)
+  const activeWedge = L.wedges[activeIndex] ?? null
+  const tip = activeWedge && tipLines ? pieTip(L, activeIndex, tipLines(activeWedge, L.total), { measure, pull }) : null
   const lh = L.lineHeight
   const lineY = (y: number, n: number, i: number) => y - (n - 1) * lh / 2 + i * lh
   const transition = 'opacity 0.15s, transform 0.15s'
@@ -132,9 +159,12 @@ function PieSvg(props: PieChartProps & { width: number }) {
               transform={px || py ? `translate(${round2(px)},${round2(py)})` : undefined} style={{ transition }}
             >
               {l.leader && <polyline points={l.leader.map(p => p.map(round2).join(',')).join(' ')} fill="none" stroke={color} strokeOpacity={0.5} />}
-              <text x={round2(l.x)} textAnchor={l.anchor} dominantBaseline="central" fill={l.inside ? contrast(w.color) : color}>
-                {l.lines.map((line, i) => <tspan key={i} x={round2(l.x)} y={round2(lineY(l.y, l.lines.length, i))}>{line}</tspan>)}
-              </text>
+              {/* (an outside label's tip goes in its place) */}
+              {!(tip && l.wedge === activeIndex && !l.inside) && (
+                <text x={round2(l.x)} textAnchor={l.anchor} dominantBaseline="central" fill={l.inside ? contrast(w.color) : color}>
+                  {l.lines.map((line, i) => <tspan key={i} x={round2(l.x)} y={round2(lineY(l.y, l.lines.length, i))}>{line}</tspan>)}
+                </text>
+              )}
             </g>
           )
         })}
@@ -167,8 +197,24 @@ function PieSvg(props: PieChartProps & { width: number }) {
           })}
         </g>
       )}
+      {tip && (
+        <g className="pltly-pie-tip" pointerEvents="none" aria-hidden>
+          <rect
+            x={round2(tip.x)} y={round2(tip.y)} width={round2(tip.width)} height={round2(tip.height)} rx={3}
+            fill={PAPER} stroke={activeWedge!.color} strokeWidth={1}
+          />
+          <text dominantBaseline="central" fill={color}>
+            {tip.lines.map((line, i) => (
+              <tspan key={i} x={round2(tip.x + TIP_PAD[0])} y={round2(tip.y + TIP_PAD[1] + (i + 0.5) * lh)} fontWeight={i === 0 ? 'bold' : undefined}>{line}</tspan>
+            ))}
+          </text>
+        </g>
+      )}
     </svg>
   )
 }
+
+/** Arrow keys (and Home / End): how far they step through the wedges, or legend rows. */
+const STEPS: Record<string, number | 'first' | 'last'> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: 'first', End: 'last' }
 
 const round2 = (v: number) => Math.round(v * 100) / 100 || 0
