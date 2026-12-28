@@ -116,8 +116,10 @@ export {
 export {
   figureTable,
   formatCell,
+  roundCell,
   toCsv,
   csvFileName,
+  type CsvOpts,
   type DataTable,
   type TableCell,
   type TableTrace,

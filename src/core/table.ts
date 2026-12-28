@@ -3,7 +3,7 @@
  * series, and a "Total" over stacked bars; `toCsv` writes it. Pure, and typed by what it reads, so plotly's traces
  * and the SVG backend's both fit. `<PlotDataTable>` (`pltly/react`, `pltly/react/svg`) shows it under a chart.
  */
-import { formatLocale } from 'd3-format'
+import { formatLocale, formatSpecifier } from 'd3-format'
 import { dateInputToMs, ms2DateTime } from './dates'
 
 export type TableCell = string | number | null
@@ -14,6 +14,9 @@ export interface DataTable {
   rows: TableCell[][]
   /** How a cell shows in a table (a CSV keeps `rows` as they are). Default: `formatCell` */
   format?: (cell: TableCell, col: number) => string
+  /** How a cell reads in a rounded CSV (`toCsv(table, { rounded: true })`): as the table shows it, without thousands
+   *  separators, a currency symbol or an SI prefix. Default: `roundCell` */
+  csvFormat?: (cell: TableCell, col: number) => string
 }
 
 type Fields<K extends string> = { [k in K]?: unknown }
@@ -70,14 +73,24 @@ function titleOf(axis: Record<string, unknown>): string | undefined {
   return typeof text === 'string' && text.trim() !== '' ? text : undefined
 }
 
-/** A d3 number format, or `undefined` (a date format, or not one d3 reads) */
-function numberFormat(spec: unknown): ((v: number) => string) | undefined {
+/** A d3 number format's spec, or `undefined` (a date format, or not one d3 reads) */
+function numberSpec(spec: unknown): string | undefined {
   if (typeof spec !== 'string' || spec === '' || spec.startsWith('|')) return undefined
   try {
-    return d3Format(spec)
+    d3Format(spec)
+    return spec
   } catch {
     return undefined
   }
+}
+
+/** A number format for a rounded CSV: the same rounding, without thousands separators, a currency symbol, padding or
+ *  an SI prefix (`s` → `r`: the same significant digits) */
+function csvSpec(spec: string): string {
+  const s = formatSpecifier(spec)
+  Object.assign(s, { comma: false, symbol: '', width: undefined, fill: ' ', align: '>' })
+  if (s.type === 's') s.type = 'r'
+  return s.toString()
 }
 
 /** A header for x values, from what they are (see `FigureTableOpts.xLabel`) */
@@ -96,13 +109,22 @@ export function formatCell(cell: TableCell, col: number): string {
   return Number.isInteger(cell) ? d3Format(',')(cell) : d3Format(',.2f')(cell)
 }
 
+/** A cell in a rounded CSV, as `formatCell` shows it without thousands separators: whole numbers as they are, others
+ *  to 2 decimals; `null` as nothing */
+export function roundCell(cell: TableCell, col: number): string {
+  if (cell === null) return ''
+  if (typeof cell !== 'number' || col === 0 || Number.isInteger(cell)) return String(cell)
+  return d3Format('.2f')(cell)
+}
+
 interface Column {
   key: string
   name: string
   group: string
   bar: boolean
   values: Map<string, number | null>
-  fmt?: (v: number) => string
+  /** Its hover's number format (d3) */
+  spec?: string
   units: Set<string>
 }
 
@@ -155,7 +177,7 @@ export function figureTable(data: readonly TableTrace[], layout: TableLayout = {
     const letter = horizontal ? 'x' : 'y'
     const template = Array.isArray(t.hovertemplate) ? t.hovertemplate[0] : t.hovertemplate
     const fromTemplate = typeof template === 'string' ? new RegExp(`%\\{${letter}:([^}]+)\\}`).exec(template)?.[1] : undefined
-    col.fmt ??= numberFormat(horizontal ? t.xhoverformat : t.yhoverformat) ?? numberFormat(fromTemplate) ?? numberFormat(valAxis.hoverformat)
+    col.spec ??= numberSpec(horizontal ? t.xhoverformat : t.yhoverformat) ?? numberSpec(fromTemplate) ?? numberSpec(valAxis.hoverformat)
     col.units.add([valAxis.tickprefix, valAxis.ticksuffix].map(s => str(s).trim()).filter(Boolean).join(', '))
     const cats = arr(horizontal ? t.y : t.x)
     const vals = arr(horizontal ? t.x : t.y) ?? []
@@ -207,16 +229,22 @@ export function figureTable(data: readonly TableTrace[], layout: TableLayout = {
     return row
   })
 
-  const fmts = cols.map(c => c.fmt)
-  const totalFmts = new Set(summed.map(c => c.fmt))
-  if (total) fmts.push(totalFmts.size === 1 ? [...totalFmts][0] : undefined)
+  const specs = cols.map(c => c.spec)
+  const totalSpecs = new Set(summed.map(c => c.spec))
+  if (total) specs.push(totalSpecs.size === 1 ? [...totalSpecs][0] : undefined)
+  const shows = specs.map(s => s === undefined ? undefined : d3Format(s))
+  const csvs = specs.map(s => s === undefined ? undefined : d3Format(csvSpec(s)))
   const xAxisTitle = catAxis ? titleOf(catAxis) : undefined
   return {
     columns: [opts.xLabel ?? xAxisTitle ?? xHeader(xs) ?? (horizontalFirst ? 'y' : 'x'), ...cols.map(header), ...total ? ['Total'] : []],
     rows,
     format: (cell, col) => {
-      const f = col > 0 ? fmts[col - 1] : undefined
+      const f = col > 0 ? shows[col - 1] : undefined
       return f && typeof cell === 'number' ? f(cell) : formatCell(cell, col)
+    },
+    csvFormat: (cell, col) => {
+      const f = col > 0 ? csvs[col - 1] : undefined
+      return f && typeof cell === 'number' ? f(cell) : roundCell(cell, col)
     },
   }
 }
@@ -227,9 +255,17 @@ const csvCell = (v: TableCell): string => {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-/** A table as CSV: a header row, then `rows` as they are (`null` as an empty cell), quoted per RFC 4180 */
-export function toCsv({ columns, rows }: Pick<DataTable, 'columns' | 'rows'>): string {
-  return [columns, ...rows].map(r => r.map(csvCell).join(',')).join('\n') + '\n'
+export interface CsvOpts {
+  /** Numbers as the table shows them, without thousands separators (`csvFormat`, else `roundCell`). Default: as
+   *  plotted */
+  rounded?: boolean
+}
+
+/** A table as CSV: a header row, then `rows` (`null` as an empty cell), quoted per RFC 4180: as plotted, or rounded */
+export function toCsv(table: Pick<DataTable, 'columns' | 'rows' | 'csvFormat'>, { rounded = false }: CsvOpts = {}): string {
+  const round = table.csvFormat ?? roundCell
+  const rows = rounded ? table.rows.map(r => r.map((v, col) => round(v, col))) : table.rows
+  return [table.columns, ...rows].map(r => r.map(csvCell).join(',')).join('\n') + '\n'
 }
 
 /** A CSV's file name for a chart's name: "NJ Crash Data: People, by Victim Type" →

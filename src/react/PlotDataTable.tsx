@@ -19,6 +19,9 @@ export interface DataTableOptions extends FigureTableOpts {
   table?: DataTable
   /** Show the table at first (default: only the buttons) */
   defaultOpen?: boolean
+  /** The CSV's numbers: as plotted (`'raw'`, the default), or as the table shows them, without thousands separators
+   *  (`'rounded'`: `toCsv(table, { rounded: true })`) */
+  csv?: 'raw' | 'rounded'
   className?: string
   style?: CSSProperties
 }
@@ -61,8 +64,8 @@ function backgroundBehind(el: Element | null): string | undefined {
 }
 
 /** A CSV with anything past ASCII starts with a byte-order mark, so Excel reads it as UTF-8 */
-function download(table: DataTable, name?: string) {
-  const csv = toCsv(table)
+function download(table: DataTable, name: string | undefined, rounded: boolean) {
+  const csv = toCsv(table, { rounded })
   const blob = new Blob([/[^\x00-\x7f]/.test(csv) ? '\ufeff' + csv : csv], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -72,7 +75,7 @@ function download(table: DataTable, name?: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function PlotDataTable({ data, layout, table: given, name, defaultOpen = false, className, style, xLabel, formatX, legendonly, total }: PlotDataTableProps) {
+export function PlotDataTable({ data, layout, table: given, name, defaultOpen = false, csv = 'raw', className, style, xLabel, formatX, legendonly, total }: PlotDataTableProps) {
   const [open, setOpen] = useState(defaultOpen)
   const { isDark, theme } = useTheme()
   const ref = useRef<HTMLDivElement>(null)
@@ -93,7 +96,7 @@ export function PlotDataTable({ data, layout, table: given, name, defaultOpen = 
         <button type="button" className="pltly-datatable-toggle" aria-expanded={open} onClick={() => setOpen(!open)} style={BUTTON}>
           <span aria-hidden>{open ? '▾' : '▸'}</span> Table
         </button>
-        <button type="button" className="pltly-datatable-csv" onClick={() => download(table, name)} style={BUTTON}>
+        <button type="button" className="pltly-datatable-csv" onClick={() => download(table, name, csv === 'rounded')} style={BUTTON}>
           <span aria-hidden>⤓</span> CSV
         </button>
       </div>

@@ -162,7 +162,7 @@ The table has a row per x value (a horizontal bar's y) and a column per legend i
 - **Parts:** a `showlegend: false` trace with a shown one's name (and `legendgroup`) is part of it: a stack's parts sum, and a line's parts give its value where they meet.
 - **Total:** a "Total" column sums the bars under `barmode: 'stack'` or `'relative'` (`total` forces it on or off).
 - **Headers:** the first column takes the category axis' title; failing that, the values name it (Year, Month, Date). A value axis' `tickprefix` / `ticksuffix` labels its columns, e.g. "Ratio (×)".
-- **Numbers:** the table shows each column as its hover does (`yhoverformat`, a `%{y:…}` in `hovertemplate`, or the axis' `hoverformat`), else with thousands separators. The CSV keeps raw values.
+- **Numbers:** the table shows each column as its hover does (`yhoverformat`, a `%{y:…}` in `hovertemplate`, or the axis' `hoverformat`), else with thousands separators. The CSV keeps raw values; with `csv: 'rounded'`, it has the numbers as the table shows them, without thousands separators, a currency symbol or an SI prefix (`toCsv(table, { rounded: true })`).
 
 `name` names the file (`car-crash-deaths-by-year.csv`), `formatX` shows each x (e.g. a date as "Dec 28"), and `table` takes a table of the app's own. `<PlotDataTable data={…} layout={…} />` renders it apart from a plot. Its parts carry classes (`.pltly-datatable`, `-toggle`, `-csv`, `-scroll`), and custom properties theme them (`--pltly-datatable-border`, `-head-bg`, `-stripe`, `-max-height`). Its buttons, like any `[data-pltly-keep-pin]` region, leave a pinned trace pinned.
 
@@ -469,7 +469,7 @@ Framework-agnostic: aggregation algorithms, and the options and formatting behin
 | `iconSvg(iconShapes(mode, show), color)` | `SeriesIcon` as markup, for pages without React |
 | `MEAN_MODES` / `meanParam` / `resolveMeanMode(requested, allowed)` / `meanLabel(mode)` | A mean picker's modes (all years, a 10- / 5- / 3-year window, off), its URL codec, its default, and its name (`'5-yr avg'`) |
 | `seriesMeans(values, mode, prior)` / `meanLine(values, mode, prior)` | Each series' means by point, as `groupmeans` draws them, and the lines mode's mean line, from values (a Worker's card) |
-| `figureTable(data, layout, opts)` / `toCsv(table)` / `csvFileName(name)` | A chart's plotted numbers as a table (a row per x value, a column per legend item, a Total over stacked bars), as CSV, and a file name for it (`datatable`) |
+| `figureTable(data, layout, opts)` / `toCsv(table, { rounded })` / `csvFileName(name)` | A chart's plotted numbers as a table (a row per x value, a column per legend item, a Total over stacked bars), as CSV, and a file name for it (`datatable`) |
 | `xRangeOf(update)` / `withXRange(layout, range)` | The x range a `plotly_relayout` update asks for (`Date`s on a date axis, `null` to autorange), and a layout showing one: what `xRange` / `onXRangeChange` use |
 
 ## Bundle Size

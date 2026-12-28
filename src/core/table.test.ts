@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { csvFileName, figureTable as figureTableOf, formatCell, toCsv, type DataTable, type FigureTableOpts, type TableLayout } from './table'
+import { csvFileName, figureTable as figureTableOf, formatCell, roundCell, toCsv, type DataTable, type FigureTableOpts, type TableLayout } from './table'
 
 /** Traces with the fields a figure has, beyond those `figureTable` reads */
 const figureTable = (data: Record<string, unknown>[], layout?: TableLayout, opts?: FigureTableOpts) => figureTableOf(data, layout, opts)
@@ -147,6 +147,29 @@ describe('figureTable', () => {
     expect(shown(table)).toEqual([['1', '12.3', '-12,346', '50%', '-1,234.50']])
   })
 
+  it("a rounded CSV: numbers as the table shows them, without thousands separators, currency or SI prefixes", () => {
+    const table = figureTable([
+      { type: 'bar', name: 'pct', x: [2024], y: [12.345], hovertemplate: 'Fatal: %{y:.1f}%<extra></extra>' },
+      { type: 'bar', name: 'n', x: [2024], y: [-12345.678], yhoverformat: ',.0f' },
+      { type: 'bar', name: 'usd', x: [2024], y: [1234.5], yhoverformat: '$,.2f' },
+      { type: 'bar', name: 'si', x: [2024], y: [123456], yhoverformat: '.3s' },
+      { type: 'scatter', name: 'rate', yaxis: 'y2', x: [2024], y: [0.296187685369063] },
+      { type: 'scatter', name: 'share', yaxis: 'y2', x: [2024], y: [0.5], yhoverformat: '.1%' },
+      { type: 'scatter', name: 'big', x: [2024], y: [1234567] },
+    ])
+    expect(shown(table)).toEqual([['2024', '12.3', '-12,346', '$1,234.50', '123k', '0.30', '50.0%', '1,234,567']])
+    expect(toCsv(table, { rounded: true })).toBe('Year,pct,n,usd,si,rate,share,big\n2024,12.3,-12346,1234.50,123000,0.30,50.0%,1234567\n')
+    expect(toCsv(table)).toBe('Year,pct,n,usd,si,rate,share,big\n2024,12.345,-12345.678,1234.5,123456,0.296187685369063,0.5,1234567\n')
+  })
+
+  it("a stack's Total takes its parts' format when they share one", () => {
+    const table = figureTable([
+      { type: 'bar', name: 'a', x: [1], y: [1.26], yhoverformat: '.1f' },
+      { type: 'bar', name: 'b', x: [1], y: [2.22], yhoverformat: '.1f' },
+    ], { barmode: 'stack' })
+    expect(shown(table)).toEqual([['1', '1.3', '2.2', '3.5']])
+  })
+
   it('sums without float noise; numeric strings count; no traces, no rows', () => {
     expect(plain(figureTable([
       { type: 'bar', name: 'a', x: [1], y: [0.1] },
@@ -161,6 +184,13 @@ describe('formatCell', () => {
   it('thousands separators, 2 decimals unless whole; x values as they are', () => {
     expect([formatCell(1234567, 1), formatCell(-0.5, 1), formatCell(2024, 0), formatCell(1234.5, 0), formatCell(null, 1), formatCell('Jan', 1)])
       .toEqual(['1,234,567', '-0.50', '2024', '1234.5', '', 'Jan'])
+  })
+})
+
+describe('roundCell', () => {
+  it('whole numbers as they are, others to 2 decimals; x values as they are', () => {
+    expect([roundCell(1234567, 1), roundCell(-0.505, 1), roundCell(1234.5, 0), roundCell(null, 1), roundCell('Jan', 1)])
+      .toEqual(['1234567', '-0.51', '1234.5', '', 'Jan'])
   })
 })
 

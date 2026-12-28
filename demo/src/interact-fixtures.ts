@@ -637,9 +637,9 @@ function stackTotals(): InteractFixture {
 /** `datatable` (`specs/data-table.md`), on crashes' NJ crashes by severity: a "Table" toggle and a "CSV" download under
  *  the chart. Its table: a row per year, a column per legend item (a part a type stacks on top for 2025's projection,
  *  `showlegend: false` and of another name, stays out), the fatal rate (on y2, its header with the axis' `%`) and a
- *  Total over the stacked bars. */
+ *  Total over the stacked bars. "next" switches the CSV between raw and rounded (`csv: 'rounded'`). */
 function datatable(): InteractFixture {
-  const rate = UNIFORM_YEARS.map((_, i) => Math.round(SEVERITY[0][1][i] / SEVERITY.reduce((sum, [, y]) => sum + y[i], 0) * 1e5) / 1e3)
+  const rate = UNIFORM_YEARS.map((_, i) => SEVERITY[0][1][i] / SEVERITY.reduce((sum, [, y]) => sum + y[i], 0) * 100)
   return {
     id: 'datatable',
     title: '`datatable`: the numbers plotted, as a table and a CSV',
@@ -653,6 +653,8 @@ function datatable(): InteractFixture {
       layout: { ...baseLayout, barmode: 'stack', yaxis2: { overlaying: 'y', side: 'right', ticksuffix: '%', rangemode: 'tozero', showgrid: false, automargin: true } },
       datatable: { name: 'NJ crashes, by severity' },
     },
+    // the CSV rounded as the table shows it, then raw again
+    next: (props, n) => ({ ...props, datatable: { name: 'NJ crashes, by severity', csv: n % 2 ? 'rounded' : 'raw' } }),
   }
 }
 

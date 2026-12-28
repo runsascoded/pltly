@@ -2,7 +2,7 @@
  * `datatable` (`specs/data-table.md`), on both backends: under crashes' NJ crashes by severity, a "Table" toggle
  * shows the numbers plotted (a row per year, a column per legend item, the fatal rate with its axis' `%`, a Total over
  * the stack; 2025's projected part, of another name, stays out), scrolling under a sticky header past 15 rows; "CSV"
- * downloads them raw. Neither button unpins the pinned trace.
+ * downloads them raw, or (`csv: 'rounded'`) as the table shows them. Neither button unpins the pinned trace.
  */
 import { readFile } from 'node:fs/promises'
 import { test, expect, type Page } from '@playwright/test'
@@ -17,7 +17,7 @@ const FATAL = YEARS.map((y, i) => Math.round((550 + (i * 37) % 120) * dip(y)))
 const INJURY = YEARS.map((y, i) => Math.round((62_000 + (i * 7919) % 23_000) * dip(y)))
 const OTHER = YEARS.map((y, i) => Math.round((205_000 + (i * 104_729) % 35_000) * dip(y)))
 const TOTAL = YEARS.map((_, i) => FATAL[i] + INJURY[i] + OTHER[i])
-const RATE = YEARS.map((_, i) => Math.round(FATAL[i] / TOTAL[i] * 1e5) / 1e3)
+const RATE = YEARS.map((_, i) => FATAL[i] / TOTAL[i] * 100)
 
 const COLUMNS = ['Year', 'Fatal', 'Injury', 'Other', 'Fatal rate (%)', 'Total']
 const n = (v: number) => v.toLocaleString('en-US')
@@ -75,6 +75,16 @@ for (const backend of ['svg', 'plotly'] as const) {
       expect(await readFile(await download.path(), 'utf8')).toEqual([
         COLUMNS.map(c => c.includes(',') ? `"${c}"` : c).join(','),
         ...YEARS.map((y, i) => [y, FATAL[i], INJURY[i], OTHER[i], RATE[i], TOTAL[i]].join(',')),
+      ].join('\n') + '\n')
+    })
+
+    test("`csv: 'rounded'`: the numbers as the table shows them, without thousands separators", async ({ page }) => {
+      const panel = await open(page, backend)
+      await panel.locator('button.next').click()
+      const [download] = await Promise.all([page.waitForEvent('download'), panel.locator('.pltly-datatable-csv').click()])
+      expect(await readFile(await download.path(), 'utf8')).toEqual([
+        COLUMNS.map(c => c.includes(',') ? `"${c}"` : c).join(','),
+        ...YEARS.map((y, i) => [y, FATAL[i], INJURY[i], OTHER[i], RATE[i].toFixed(3), TOTAL[i]].join(',')),
       ].join('\n') + '\n')
     })
 
