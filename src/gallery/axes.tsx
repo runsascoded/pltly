@@ -109,6 +109,24 @@ const uniform = (series: [string, number[]][], scope?: 'trace') => (env: Gallery
   uniformtext: { mode: 'hide', minsize: 7, ...scope && { scope } },
 }, { height: 300 })
 
+/** A town's traffic deaths, by victim type (crashes' Wanaque): most years one, or none. */
+const TOWN_YEARS = Array.from({ length: 18 }, (_, i) => 2008 + i)
+const TOWN_DEATHS: [string, number[]][] = [
+  ['Driver', [1, 0, 1, 1, 0, 2, 0, 1, 0, 1, 1, 0, 1, 0, 2, 1, 0, 1]],
+  ['Passenger', [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]],
+  ['Pedestrian', [0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0]],
+  ['Cyclist', [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+]
+/** Each year's total over its stack (`layout.stacktotals`), and labels inside, but not in a year's only segment. */
+const townTotals = (env: GalleryEnv) => figure(env, TOWN_DEATHS.map(([name, y]): Trace => ({
+  type: 'bar', name, x: TOWN_YEARS, y, texttemplate: '%{y}', textposition: 'inside', textangle: 0,
+})), {
+  barmode: 'stack',
+  legend: { orientation: 'h', y: -0.12 },
+  margin: { l: 30, r: 6, t: 10, b: 50 },
+  stacktotals: {},
+}, { height: 300 })
+
 /** crashes' Fatalities by Month: a bar per year, grouped by month, labeled by `barLabels`' coverage. */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const byMonth = (n: number, coverage: LabelCoverage, minSize?: number) => (env: GalleryEnv) => {
@@ -202,5 +220,11 @@ export const AXES_GALLERY: GalleryItem[] = [
     title: "`scope: 'trace'`, 21 series",
     desc: "pltly: stacked by county, each county's labels at one size, those under 7px hidden. With `mode: false`, dozens would show at 0–6px; plot-wide, all would shrink to the tightest county's.",
     render: uniform(COUNTIES, 'trace'),
+  },
+  {
+    name: 'bars-stack-totals',
+    title: '`stacktotals`: totals over stacks',
+    desc: "pltly: each year's total over its stack, summed over the drawn traces (`legendonly` ones left out). A year with one victim type keeps no label inside, as its total says the same (`soletext: 'hide'`, the default); 2011, 2017, 2018 and 2023 keep theirs.",
+    render: townTotals,
   },
 ]

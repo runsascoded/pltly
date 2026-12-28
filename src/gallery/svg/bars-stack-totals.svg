@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pltly-svg" width="560" height="300" viewBox="0 0 560 300" font-family="Inter" overflow="visible">
+<defs>
+<clipPath id="pltly-clip-R0-xy">
+<rect x="30" y="10" width="524" height="228">
+</rect>
+</clipPath>
+</defs>
+<rect class="pltly-paper" width="560" height="300" fill="var(--pltly-paper-bg, #fff)">
+</rect>
+<rect class="pltly-plot-bg" data-subplot="xy" x="30" y="10" width="524" height="228" fill="var(--pltly-plot-bg, #fff)">
+</rect>
+<g class="pltly-ygrid">
+<line x1="30" y1="185.38" x2="554" y2="185.38" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="30" y1="132.76" x2="554" y2="132.76" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="30" y1="80.14" x2="554" y2="80.14" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="30" y1="27.52" x2="554" y2="27.52" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+</g>
+<line x1="30" y1="238" x2="554" y2="238" stroke="var(--pltly-zeroline, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<g class="pltly-marks">
+<g class="pltly-bars" data-trace="0" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="32.91" y="132.76" width="23.29" height="105.24" fill="#1f77b4">
+</rect>
+<rect x="91.13" y="132.76" width="23.29" height="105.24" fill="#1f77b4">
+</rect>
+<rect x="120.24" y="132.76" width="23.290000000000006" height="105.24" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(131.885,147.385)" style="white-space:pre">1</text>
+<rect x="178.47" y="27.52" width="23.289999999999992" height="210.48" fill="#1f77b4">
+</rect>
+<rect x="236.69" y="132.76" width="23.289999999999992" height="105.24" fill="#1f77b4">
+</rect>
+<rect x="294.91" y="132.76" width="23.289999999999964" height="105.24" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(306.555,147.385)" style="white-space:pre">1</text>
+<rect x="324.02" y="132.76" width="23.29000000000002" height="105.24" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(335.66499999999996,147.385)" style="white-space:pre">1</text>
+<rect x="382.24" y="132.76" width="23.289999999999964" height="105.24" fill="#1f77b4">
+</rect>
+<rect x="440.47" y="27.52" width="23.289999999999964" height="210.48" fill="#1f77b4">
+</rect>
+<rect x="469.58" y="132.76" width="23.29000000000002" height="105.24" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(481.225,147.385)" style="white-space:pre">1</text>
+<rect x="527.8" y="132.76" width="23.29000000000002" height="105.24" fill="#1f77b4">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="1" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="120.24" y="27.52" width="23.290000000000006" height="105.24000000000001" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(131.885,42.144999999999996)" style="white-space:pre">1</text>
+<rect x="324.02" y="27.52" width="23.29000000000002" height="105.24000000000001" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(335.66499999999996,42.144999999999996)" style="white-space:pre">1</text>
+</g>
+<g class="pltly-bars" data-trace="2" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="62.02" y="132.76" width="23.29" height="105.24" fill="#2ca02c">
+</rect>
+<rect x="207.58" y="132.76" width="23.289999999999992" height="105.24" fill="#2ca02c">
+</rect>
+<rect x="294.91" y="27.52" width="23.289999999999964" height="105.24000000000001" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(306.555,42.144999999999996)" style="white-space:pre">1</text>
+<rect x="411.36" y="132.76" width="23.279999999999973" height="105.24" fill="#2ca02c">
+</rect>
+<rect x="469.58" y="27.52" width="23.29000000000002" height="105.24000000000001" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(481.225,42.144999999999996)" style="white-space:pre">1</text>
+</g>
+<g class="pltly-bars" data-trace="3" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="265.8" y="132.76" width="23.289999999999964" height="105.24" fill="#d62728">
+</rect>
+</g>
+</g>
+<g class="pltly-xaxis" data-range="2007.5,2025.5">
+<g class="pltly-axis-labels">
+<text x="102.78" y="251" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2010</text>
+<text x="248.33" y="251" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2015</text>
+<text x="393.89" y="251" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2020</text>
+<text x="539.44" y="251" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2025</text>
+</g>
+</g>
+<g class="pltly-yaxis" data-range="0,2.166471800011135">
+<g class="pltly-axis-labels">
+<text x="29" y="242.2" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">0</text>
+<text x="29" y="189.57999999999998" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">0.5</text>
+<text x="29" y="136.95999999999998" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">1</text>
+<text x="29" y="84.34" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">1.5</text>
+<text x="29" y="31.72" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2</text>
+</g>
+</g>
+<g class="pltly-stacktotals" pointer-events="none">
+<text class="pltly-stacktotal" x="44.56" y="126.86546874999999" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">1</text>
+<text class="pltly-stacktotal" x="73.67" y="126.86546874999999" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">1</text>
+<text class="pltly-stacktotal" x="102.78" y="126.86546874999999" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">1</text>
+<text class="pltly-stacktotal" x="131.89" y="21.62546875" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">2</text>
+<text class="pltly-stacktotal" x="190.11" y="21.62546875" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">2</text>
+<text class="pltly-stacktotal" x="219.22" y="126.86546874999999" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">1</text>
+<text class="pltly-stacktotal" x="248.33" y="126.86546874999999" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">1</text>
+<text class="pltly-stacktotal" x="277.44" y="126.86546874999999" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">1</text>
+<text class="pltly-stacktotal" x="306.56" y="21.62546875" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">2</text>
+<text class="pltly-stacktotal" x="335.67" y="21.62546875" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">2</text>
+<text class="pltly-stacktotal" x="393.89" y="126.86546874999999" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">1</text>
+<text class="pltly-stacktotal" x="423" y="126.86546874999999" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">1</text>
+<text class="pltly-stacktotal" x="452.11" y="21.62546875" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">2</text>
+<text class="pltly-stacktotal" x="481.22" y="21.62546875" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">2</text>
+<text class="pltly-stacktotal" x="539.44" y="126.86546874999999" text-anchor="middle" font-family="Inter" font-size="12" fill="var(--pltly-text, #444)" style="white-space:pre">1</text>
+</g>
+<g class="pltly-legend">
+<rect class="pltly-legend-bg" x="30" y="265.36" width="374" height="29" fill="var(--pltly-paper-bg, #fff)" shape-rendering="crispEdges">
+</rect>
+<g class="pltly-legend-item" data-trace="3" data-name="Cyclist">
+<g class="pltly-legend-symbol">
+<rect x="44" y="273.86" width="12" height="12" fill="#d62728">
+</rect>
+</g>
+<text x="70" y="284.54" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter" style="white-space:pre">Cyclist</text>
+<rect class="pltly-legend-hit" x="30" y="270.36" width="83.203125" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+<g class="pltly-legend-item" data-trace="2" data-name="Pedestrian">
+<g class="pltly-legend-symbol">
+<rect x="127.203125" y="273.86" width="12" height="12" fill="#2ca02c">
+</rect>
+</g>
+<text x="153.203125" y="284.54" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter" style="white-space:pre">Pedestrian</text>
+<rect class="pltly-legend-hit" x="113.203125" y="270.36" width="105.568359375" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+<g class="pltly-legend-item" data-trace="1" data-name="Passenger">
+<g class="pltly-legend-symbol">
+<rect x="232.771484375" y="273.86" width="12" height="12" fill="#ff7f0e">
+</rect>
+</g>
+<text x="258.771484375" y="284.54" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter" style="white-space:pre">Passenger</text>
+<rect class="pltly-legend-hit" x="218.771484375" y="270.36" width="105.029296875" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+<g class="pltly-legend-item" data-trace="0" data-name="Driver">
+<g class="pltly-legend-symbol">
+<rect x="337.80078125" y="273.86" width="12" height="12" fill="#1f77b4">
+</rect>
+</g>
+<text x="363.80078125" y="284.54" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter" style="white-space:pre">Driver</text>
+<rect class="pltly-legend-hit" x="323.80078125" y="270.36" width="79.224609375" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+</g>
+</svg>

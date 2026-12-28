@@ -213,6 +213,31 @@ export interface GroupMeansLayout {
   hovertemplate?: string
 }
 
+/** `layout.stacktotals` (pltly's): each stack's total past its end. Stacks are a group of bars' drawn segments at a
+ *  position (a pair of axes, one orientation); per-stack arrays follow the order positions first appear over the
+ *  group's bar traces (`legendonly` ones too, so hiding one doesn't shift them): with traces that share an `x`, its
+ *  order. */
+export interface StackTotalsLayout {
+  /** Default `true`. */
+  visible?: boolean
+  /** Over `%{total}`, the sum of the stack's drawn segments' values (not `legendonly` traces'), as given (before
+   *  `barnorm`). Default `'%{total}'`, formatted as hover formats the value axis's values; e.g. `'%{total:,.0f}'`,
+   *  `'%{total:.2s}'`. A stack whose total isn't positive gets none. */
+  texttemplate?: string
+  /** By stack: its text, in place of `texttemplate`'s (`null`: that one). */
+  text?: (string | null)[]
+  /** Default: the layout's font. `color`: one, or by stack (`null`: the layout's). */
+  font?: { size?: number, color?: string | (string | null)[], family?: string }
+  /** Pixels between the stack's end and its total. Default 3 (as plotly's outside bar labels). */
+  pad?: number
+  /** With `annotationoverlap: 'hide'`, totals take part, at these priorities: `'interest'` (default),
+   *  `interestPriority` over each group's totals (1 and up); or one per stack. */
+  priority?: 'interest' | number[]
+  /** `'hide'` (default): a stack with one nonzero drawn segment drops that bar's label while its total shows (it'd
+   *  read the same number), and keeps it where the total gives way in an overlap. `'show'`: keeps it. */
+  soletext?: 'hide' | 'show'
+}
+
 /** Bar labels, on bars and histograms (a histogram's by bin, from the first nonempty one). */
 export interface BarTextAttrs {
   /** Bar labels (also shown on hover, as in plotly). `<br>` and `<b>` markup. */
@@ -839,6 +864,10 @@ export interface Layout {
    *  each year a trace), over the bars and under bar labels with `bartextlayer: 'above'`, with no hover rows or
    *  legend items. Not with `barmode` `'stack'` / `'relative'`. */
   groupmeans?: GroupMeansLayout
+  /** pltly's (plotly ignores it): each stack's total past its end, with `barmode` `'stack'` / `'relative'` (not on a
+   *  log value axis), over the bar labels and under the legend and annotations. With `annotationoverlap: 'hide'`,
+   *  totals hide and are hidden by priority (and bar labels, with `bartextpriority`). */
+  stacktotals?: StackTotalsLayout
   /** What dragging the plot area does to the axes without `fixedrange` (`<SvgPlot>`'s `onRelayout` gets the new
    *  ranges): `'zoom'` (plotly's default) zooms to a box, `'pan'` pans; `'select'`, `'lasso'` and `false` do nothing.
    *  Touch drags scroll the page unless `touchDrag`. */
@@ -1363,6 +1392,15 @@ export const LAYOUT_SPEC: SpecNode = {
     line: { color: isString, width: isNonNegNumber, dash: DASHES, opacity: isFraction },
     underlay: { color: isString, width: isNonNegNumber, opacity: isFraction },
     hovertemplate: isString,
+  },
+  stacktotals: {
+    visible: [true, false],
+    texttemplate: isString,
+    text: (v: unknown) => Array.isArray(v) && v.every(x => x === null || isString(x)),
+    font: { ...isFont, color: (v: unknown) => isString(v) || (Array.isArray(v) && v.every(x => x === null || isString(x))) },
+    pad: isNonNegNumber,
+    priority: (v: unknown) => v === 'interest' || (Array.isArray(v) && v.every(isNumber)),
+    soletext: ['hide', 'show'],
   },
   dragmode: ['pan', 'zoom', 'select', 'lasso', false],
   clickmode: ['event', 'none'],

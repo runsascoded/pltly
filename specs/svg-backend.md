@@ -719,6 +719,16 @@ From crashes' Fatalities by Month and path's month-by-year charts ([`group-mean-
 - **Plotly backend**: plotly ignores both keys, so it draws no lines.
 - **Tests**: `groupMeans.test.ts` (the means; the lines with `bargap` / `bargroupgap`, `legendonly`, `groupmean: false`, missing values, horizontal bars, colors; hover's title, rows and events; trailing windows, one broken by a gap, over a `legendonly` year), `SvgPlot.test.tsx` (paint order; pinned with `activeStyle`, and `soloMode: 'hide'`), e2e `svg-group-means.spec.ts` (`by-month-means`: hover and pin leave the lines alone, hiding a year moves them, the title's mean; `by-month-trailing`: the segments, pinned, and each row's mean); crashes' by-month fixtures and gallery charts use it.
 
+## Stack totals: each stack's total past its end
+
+From crashes' town pages ([`stack-totals.md`]): its two stacked charts drew totals as annotations it summed itself, so a year with one death read "1" inside its bar and "1" above.
+
+- **`layout.stacktotals`** (pltly's, [`stackTotals.ts`]): with `barmode` `'stack'` / `'relative'`, each stack's total (its drawn segments' values as given, before `barnorm`; `legendonly` traces left out) `pad` px past its far end, where positive. The value axis's autorange leaves room for it. `texttemplate` over `%{total}` (default: the value axis's hover format), per-stack `text` and `font.color`. Painted after the bar labels, unclipped (`.pltly-stacktotals`). Per-stack arrays follow the order positions first appear over the group's bar traces, `legendonly` ones too.
+- **`soletext: 'hide'`** (default): a stack with one nonzero drawn segment drops that bar's label while its total shows; by segments, not by text.
+- **Overlap**: under `annotationoverlap: 'hide'`, totals take part at `priority` (`'interest'` by default, or per stack). A lone segment's label is weighed right after its total (`Overlapping.unless`), so it comes back only where the total gives way.
+- **Legend**: totals follow what's drawn, so `soloMode: 'hide'` sums the pinned trace alone, and its labels go (each its stack's only segment).
+- **Tests**: `stackTotals.test.ts`, e2e `svg-stack-totals.spec.ts` (`stack-totals`), the gallery's `bars-stack-totals`.
+
 ## `uniformtext`, rotated annotations
 
 What `seriesTraces` ([plot-kit.md](plot-kit.md)) emits beyond the above. ctbk's `SmgByHour` uses `uniformtext` too.
@@ -1102,3 +1112,5 @@ Dragging (pan, box zoom), wheel zoom, `touch: 'drag'`, `'scrub'`'s two-finger pa
 [`uniformtext-scope.md`]: done/uniformtext-scope.md
 [`group-mean-lines.md`]: done/group-mean-lines.md
 [`groupMeans.ts`]: ../src/svg/groupMeans.ts
+[`stack-totals.md`]: done/stack-totals.md
+[`stackTotals.ts`]: ../src/svg/stackTotals.ts

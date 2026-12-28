@@ -8,6 +8,7 @@ export { findExtremes, concatExtremes, getAutoRange, type Extreme, type Extremes
 export { barText, type BarText, type BarTextArgs, type BarTextFont } from './barText'
 export { barCrossTraceCalc, type BarInput, type BarDatum, type BarMode } from './bars'
 export { groupMeanCalc, groupMeans, positionMeans, trailingGroupMeans, trailingMeans, type FigureGroupMeans, type GroupMeanCalc, type GroupMeansOpts, type GroupMeanTrace, type MeanSegment, type MeanSeries, type PositionMean } from './groupMeans'
+export { barStacks, stackTotalBox, type BarStack, type StackTotalScene, type StackTrace } from './stackTotals'
 export type { AnnotationScene } from './annotations'
 export type { AnnotationEvent, AnnotationHandlers } from './AnnotationLayer'
 export type { LegendItemRenderer, LegendItemState } from './LegendLayer'

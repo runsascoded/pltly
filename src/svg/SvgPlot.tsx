@@ -788,6 +788,11 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       {layers.shapesAbove}
       {layers.groupMeans}
       {barTexts}
+      {scene.stackTotals && scene.stackTotals.length > 0 && (
+        <g className="pltly-stacktotals" pointerEvents="none">
+          {scene.stackTotals.map(t => <TextAt key={`${t.xaxis}${t.yaxis} ${t.k}`} t={t.text} className="pltly-stacktotal" />)}
+        </g>
+      )}
       {standalone ? glMarks : glTraces.length > 0 && GlCanvas && <GlCanvas traces={glTraces} width={scene.width} height={scene.height} />}
       {scene.title && <MainTitle title={scene.title} />}
       {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}

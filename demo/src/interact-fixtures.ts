@@ -116,6 +116,14 @@ const COUNTY_SHARES: [string, number][] = [
 ]
 const COUNTIES: [string, number[]][] = COUNTY_SHARES.map(([name, share], k) => [name, UNIFORM_YEARS.map((y, i) => Math.round(share * 2800 * (0.9 + ((i * 31 + k * 17) % 20) / 100) * covidDip(y)))])
 const thousands = (v: number) => v >= 1000 ? `${Math.round(v / 1000)}k` : `${v}`
+// A town's traffic deaths, by victim type (crashes' Wanaque): most years one, or none (`stackTotals`)
+const TOWN_YEARS = Array.from({ length: 18 }, (_, i) => 2008 + i)
+const TOWN_DEATHS: [string, number[]][] = [
+  ['Driver', [1, 0, 1, 1, 0, 2, 0, 1, 0, 1, 1, 0, 1, 0, 2, 1, 0, 1]],
+  ['Passenger', [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]],
+  ['Pedestrian', [0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0]],
+  ['Cyclist', [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+]
 
 const FIXTURE_LIST: InteractFixture[] = [
   { id: 'default-fade', title: 'Default opacity fade', note: 'no styles: inactive traces fade to opacity 0.3', props: { data: lineData, layout: baseLayout } },
@@ -410,6 +418,7 @@ const FIXTURE_LIST: InteractFixture[] = [
   uniformScope('severity', 'plot'),
   uniformScope('severity', 'trace'),
   uniformScope('county', 'trace'),
+  stackTotals(),
   byMonthMeans(),
   byMonthTrailing(),
   hoverTitleTotal(),
@@ -603,6 +612,23 @@ function uniformScope(by: 'severity' | 'county', scope: 'plot' | 'trace'): Inter
         showlegend: by === 'severity',
         uniformtext: { mode: 'hide', minsize: 7, ...scope !== 'plot' && { scope } },
       },
+    },
+  }
+}
+
+/** `layout.stacktotals` (`specs/done/stack-totals.md`), on a town's deaths by victim type: each year's total over its
+ *  stack, and no label inside a year's only segment. Pinning a type (`soloMode: 'hide'`) leaves its bars, each its
+ *  year's only one: totals of it alone, and no labels. */
+function stackTotals(): InteractFixture {
+  return {
+    id: 'stack-totals',
+    title: '`layout.stacktotals` (SVG only)',
+    note: "each year's total over its stack; a year with one victim type keeps no label inside, as its total says the same. Pinning a type (`soloMode: 'hide'`) sums it alone, with no app code",
+    svgOnly: true,
+    props: {
+      data: TOWN_DEATHS.map(([name, y]) => ({ type: 'bar', name, x: TOWN_YEARS, y, texttemplate: '%{y}', textposition: 'inside', textangle: 0 })),
+      layout: { ...baseLayout, barmode: 'stack', stacktotals: {} },
+      soloMode: 'hide',
     },
   }
 }

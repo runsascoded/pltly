@@ -132,6 +132,12 @@ pltly: stacked by county, each county's labels at one size, those under 7px hidd
 
 ![`scope: 'trace'`, 21 series][bars-uniform-counties]
 
+### `stacktotals`: totals over stacks
+
+pltly: each year's total over its stack, summed over the drawn traces (`legendonly` ones left out). A year with one victim type keeps no label inside, as its total says the same (`soletext: 'hide'`, the default); 2011, 2017, 2018 and 2023 keep theirs.
+
+![`stacktotals`: totals over stacks][bars-stack-totals]
+
 [pie-expenses]: svg/pie-expenses.svg
 [pie-expenses-legend]: svg/pie-expenses-legend.svg
 [pie-donut]: svg/pie-donut.svg
@@ -153,3 +159,4 @@ pltly: stacked by county, each county's labels at one size, those under 7px hidd
 [bars-uniform-plot]: svg/bars-uniform-plot.svg
 [bars-uniform-trace]: svg/bars-uniform-trace.svg
 [bars-uniform-counties]: svg/bars-uniform-counties.svg
+[bars-stack-totals]: svg/bars-stack-totals.svg

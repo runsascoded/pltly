@@ -100,8 +100,9 @@ src/
 │   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts; `uniformtext` sizes (per plot, trace or label); barTextBox: where one shows; smaller sizes (`bartextminsize`)
 │   ├── shapes.ts        # `layout.shapes`: lines, rects and paths on axis or paper coordinates, sized in their units or px
 │   ├── groupMeans.ts    # `layout.groupmeans`: a line at each group of bars' mean (from their layout); groupMeans: the means of a figure's data
+│   ├── stackTotals.ts   # `layout.stacktotals`: each stack's total past its end (barStacks, stackTotalBox); a lone segment's label goes
 │   ├── images.ts        # `layout.images`: pictures on axis or paper coordinates, by layer
-│   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels; `annotationoverlap: 'hide'` (bar labels too, with `bartextpriority`)
+│   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels; `annotationoverlap: 'hide'` (stack totals, and bar labels with `bartextpriority`)
 │   ├── AnnotationLayer.tsx  # Renders annotations; click / hover events
 │   ├── dash.ts          # line.dash → stroke-dasharray (plotly dashStyle)
 │   ├── modules.ts       # `pltly/svg/modules`: histogram, heatmap, scattergl, scaleanchor, images, pan (gestures); passed in `modules`, so apps that don't use them don't bundle them
@@ -136,7 +137,7 @@ src/
 │   └── index.ts
 ├── gallery/           # Charts drawn in Node (Inter fixtures) and compared with `gallery/svg/*.svg`; `README.md` shows them all. Not built
 │   ├── pie.tsx          # The pie configs (also the demo's `pie.html`)
-│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`), over each month's mean (`groupmeans`); `uniformtext.scope`
+│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`), over each month's mean (`groupmeans`); `uniformtext.scope`; totals over stacks (`stacktotals`)
 │   └── gallery.test.tsx
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)
