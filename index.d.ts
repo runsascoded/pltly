@@ -30,6 +30,7 @@ export { aggregateDate, aggregateLinear, rollingDate, rollingLinear, getDefaultW
 export { modeParam, resolveMode, valueParam, labelParam, labelModes, labelOptions, LABEL_MODES, resolveLabels, legendModeParam, FADE_OPACITY, type PlotMode, type ValueMode, type PctOf, type LabelMode, type LabelOff, type LabelOption, type LegendMode, type UrlCodec, } from './core/plot-modes.js';
 export { iconShapes, iconSvg, type IconColors, type IconShow, } from './core/series-icons.js';
 export { fmtNum, fmtPct, } from './core/fmt.js';
+export { figureTable, formatCell, toCsv, csvFileName, type DataTable, type TableCell, type TableTrace, type TableLayout, type FigureTableOpts, } from './core/table.js';
 export { useAggregation, useDateAggregation, useLinearAggregation, type UseAggregationOptions, type UseAggregationResult, type UseDateAggregationOptions, type UseDateAggregationResult, type UseLinearAggregationOptions, type UseLinearAggregationResult, type DateAggregatedPoint as ReactDateAggregatedPoint, type DateSmoothedPoint as ReactDateSmoothedPoint, } from './react/useAggregation.js';
 export { useMultiSeriesAggregation, type SeriesData, type UseMultiSeriesAggregationOptions, type SeriesAggregatedData, type UseMultiSeriesAggregationResult, } from './react/useMultiSeriesAggregation.js';
 export { AggregationControl, type AggregationControlProps, } from './react/AggregationControl.js';
@@ -62,4 +63,5 @@ export { useLegendDragReorder, } from './react/useLegendDragReorder.js';
 export { SeriesIcon, LabelIcon, type SeriesIconProps, } from './react/SeriesIcon.js';
 export { PlotlyProvider, type PlotlyProviderProps, } from './react/PlotlyProvider.js';
 export { Plot, type PlotProps, } from './react/Plot.js';
+export { PlotDataTable, type PlotDataTableProps, type DataTableOptions, } from './react/PlotDataTable.js';
 export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch.js';

@@ -271,7 +271,8 @@ export declare function showsLegend(data: readonly Trace[], layout: Layout): boo
 export declare function legendTraceorder(inputs: readonly LegendTraceInput[], legend: LegendLayout, barmode: string): string;
 /**
  * plotly: get_legend_data.ts — entries grouped by legendgroup (when `grouped`), groups sorted by
- * their min `legendrank`, entries by `legendrank`, both reversed for `reversed`.
+ * their min `legendrank`, entries by `legendrank`; `reversed` reverses each group's entries, not the groups' order
+ * (all entries, when they make one group: not `grouped`, or no legendgroups).
  */
 export declare function legendGroups<T extends {
     legendgroup: string;

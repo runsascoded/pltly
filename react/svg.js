@@ -26,4 +26,5 @@ export * from './SeriesIcon.js';
 export * from './plot-toggles.js';
 export * from './useNotes.js';
 export * from './PlotNotes.js';
+export * from './PlotDataTable.js';
 export { mergePlotLayouts } from './mergePlotLayouts.js';

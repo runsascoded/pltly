@@ -1,4 +1,4 @@
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 /**
  * `<SvgBackend>`: the migration path in specs/svg-backend.md ("API / migration posture"), from
  * `pltly/react/svg`. Pass it to `<Plot backend={SvgBackend}>` to move one chart, or render it directly
@@ -12,6 +12,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mergePlotLayouts } from './mergePlotLayouts.js';
+import { dataTableOptions, PlotDataTable } from './PlotDataTable.js';
 import { useTheme } from './useTheme.js';
 import { useFittedTicks } from './useFittedTicks.js';
 import { useMatchMedia } from './useMatchMedia.js';
@@ -74,12 +75,14 @@ export function checkSvgProps(props, provider = {}) {
     }
 }
 export function SvgBackend(props) {
-    const { onError, errorFallback, data, layout, config, strict, style } = props;
+    const { onError, errorFallback, data, layout, config, strict, style, datatable } = props;
     const [errors] = useState(errorReporter);
-    if (onError === false)
-        return _jsx(SvgBackendView, { ...props });
+    const table = dataTableOptions(datatable);
+    // (outside the error boundary: a plot that fails to draw still has its numbers)
+    const plot = onError === false ? _jsx(SvgBackendView, { ...props }) : (
     // (catches an unsupported prop, here; `<SvgPlot>` catches its own failures, which keeps `legendRow`)
-    return (_jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, xRangeKey(props.xRange), config, strict], fallback: error => _jsx(ErrorFrame, { error: error, fallback: errorFallback, font: layout?.font, height: layout?.height, style: style }), children: _jsx(SvgBackendView, { ...props, onDrawn: errors.clear }) }));
+    _jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, xRangeKey(props.xRange), config, strict], fallback: error => _jsx(ErrorFrame, { error: error, fallback: errorFallback, font: layout?.font, height: layout?.height, style: style }), children: _jsx(SvgBackendView, { ...props, onDrawn: errors.clear }) }));
+    return table ? _jsxs(_Fragment, { children: [plot, _jsx(PlotDataTable, { data: data, layout: layout, ...table })] }) : plot;
 }
 function SvgBackendView({ onDrawn, ...props }) {
     const providerConfig = usePlotlyConfig();

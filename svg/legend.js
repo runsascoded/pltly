@@ -90,7 +90,8 @@ export function legendTraceorder(inputs, legend, barmode) {
 }
 /**
  * plotly: get_legend_data.ts — entries grouped by legendgroup (when `grouped`), groups sorted by
- * their min `legendrank`, entries by `legendrank`, both reversed for `reversed`.
+ * their min `legendrank`, entries by `legendrank`; `reversed` reverses each group's entries, not the groups' order
+ * (all entries, when they make one group: not `grouped`, or no legendgroups).
  */
 export function legendGroups(entries, traceorder) {
     const grouped = traceorder.includes('grouped');
@@ -119,8 +120,6 @@ export function legendGroups(entries, traceorder) {
         groups = groups.length ? [groups.map(g => g[0])] : [];
     const minRank = (g) => min(...g.map(t => t.legendrank));
     groups = groups.map((g, k) => ({ g, k })).sort((a, b) => (minRank(a.g) - minRank(b.g)) || (a.k - b.k)).map(({ g }) => g);
-    if (reversed)
-        groups.reverse();
     return groups.map(g => {
         const sorted = g.map((t, k) => ({ t, k })).sort((a, b) => (a.t.legendrank - b.t.legendrank) || (a.k - b.k)).map(({ t }) => t);
         return reversed ? sorted.reverse() : sorted;

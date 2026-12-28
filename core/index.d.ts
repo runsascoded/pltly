@@ -15,3 +15,4 @@ export * from './colorway.js';
 export * from './interest.js';
 export * from './notes.js';
 export * from './x-range.js';
+export * from './table.js';
