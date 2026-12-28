@@ -19,6 +19,7 @@ import { useMatchMedia } from './useMatchMedia.js';
 import { usePlotlyConfig } from './PlotlyProvider.js';
 import { SVG_LEGEND, useLegendDragReorder } from './useLegendDragReorder.js';
 import { themedHoverLabel, themedLayout } from '../plotly/theme.js';
+import { stackTraceorder, withStackTraceorder } from '../plotly/stack-order.js';
 import { autoMobileLayout } from '../mobile/touch.js';
 import { SvgPlot } from '../svg/SvgPlot.js';
 import { moduleOf } from '../svg/scene.js';
@@ -106,12 +107,14 @@ function SvgBackendView({ onDrawn, ...props }) {
     const rangedLayout = useMemo(() => withXRange(userLayout ?? {}, xRange), [userLayout, xKey]);
     const fittedTicks = useFittedTicks(fitTicks, data, rangedLayout, ref);
     const applyTicks = fittedTicks.apply;
+    // (a string, so a new `data` array alone doesn't rebuild the layout)
+    const stackOrder = useMemo(() => stackTraceorder(data, rangedLayout), [data, rangedLayout]);
     const layout = useMemo(() => {
-        const merged = applyTicks(mergePlotLayouts(disableTheme ? {} : themedLayout(theme), mobileFix ? autoMobileLayout(isTouch) : {}, rangedLayout));
+        const merged = withStackTraceorder(applyTicks(mergePlotLayouts(disableTheme ? {} : themedLayout(theme), mobileFix ? autoMobileLayout(isTouch) : {}, rangedLayout)), stackOrder);
         if (hasCustomHover)
             return { ...merged, hovermode: 'x' };
         return disableTheme ? merged : themedHoverLabel(merged, theme);
-    }, [disableTheme, mobileFix, theme, isTouch, rangedLayout, hasCustomHover, applyTicks]);
+    }, [disableTheme, mobileFix, theme, isTouch, rangedLayout, hasCustomHover, applyTicks, stackOrder]);
     const userOnRelayout = props.onRelayout;
     const onRelayout = useCallback(update => {
         if (!controlledX)

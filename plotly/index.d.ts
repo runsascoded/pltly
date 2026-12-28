@@ -18,3 +18,4 @@ export * from './series-traces.js';
 export * from './bar-labels.js';
 export * from './notes.js';
 export * from './means.js';
+export * from './stack-order.js';

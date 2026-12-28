@@ -43,6 +43,7 @@ export { getResponsiveTicks, createLayout, } from './plotly/layout.js';
 export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive.js';
 export { fadeColor, lightenColor, } from './plotly/fade.js';
 export { themedLayout, themedHoverLabel, DARK_THEME, LIGHT_THEME, } from './plotly/theme.js';
+export { stackTraceorder, withStackTraceorder, } from './plotly/stack-order.js';
 export { repelLabels, repelToAnnotations, } from './plotly/repel.js';
 export { getSeriesLineProps, } from './plotly/series-style.js';
 export { generateDateTicks, } from './plotly/date-ticks.js';

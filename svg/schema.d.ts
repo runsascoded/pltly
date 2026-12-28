@@ -209,15 +209,15 @@ export interface GroupMeansLayout {
      *  too (years before the first drawn one: `legendonly` traces with `showlegend: false`), not those with `groupmean:
      *  false`; a missing value, or too few traces before, leaves the point out, breaking the line. */
     window?: number;
-    /** Default: the layout's font color, width 2, opacity 0.9. */
+    /** Default: the layout's font color, width 3, opacity 1. */
     line?: {
         color?: string;
         width?: number;
         dash?: Dash;
         opacity?: number;
     };
-    /** A wider line under each, so it reads over bars of any color. Default: the paper color, `line.width + 2`,
-     *  opacity 0.6; width 0 for none. */
+    /** A wider line under each, so it reads over bars of any color. Default: the paper color, `line.width + 3`,
+     *  opacity 0.8; width 0 for none. */
     underlay?: {
         color?: string;
         width?: number;

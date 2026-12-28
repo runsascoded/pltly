@@ -40,6 +40,7 @@ export { getResponsiveTicks, createLayout, type ResponsiveTicksOptions, type Cre
 export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive.js';
 export { fadeColor, lightenColor, type FadeOptions, } from './plotly/fade.js';
 export { themedLayout, themedHoverLabel, DARK_THEME, LIGHT_THEME, type PlotTheme, } from './plotly/theme.js';
+export { stackTraceorder, withStackTraceorder, type StackOrderTrace, type StackOrderLayout, } from './plotly/stack-order.js';
 export { repelLabels, repelToAnnotations, } from './plotly/repel.js';
 export { type RepelPoint, type RepelObstacle, type RepelOptions, type RepelOffset, type RepelPlacement, type RepelLayout, } from './plotly/repel-types.js';
 export { getSeriesLineProps, type SeriesStrategy, type HslConfig, type SeriesStyleConfig, type LineProps, } from './plotly/series-style.js';

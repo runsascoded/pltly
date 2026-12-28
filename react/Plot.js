@@ -17,6 +17,7 @@ import { useUnifiedHoverY } from './useUnifiedHoverY.js';
 import { usePlotlyBrush } from './usePlotlyBrush.js';
 import { useLegendDragReorder } from './useLegendDragReorder.js';
 import { themedHoverLabel, themedLayout } from '../plotly/theme.js';
+import { stackTraceorder, withStackTraceorder } from '../plotly/stack-order.js';
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch.js';
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider.js';
 import { useAnnotationEvents } from './useAnnotationEvents.js';
@@ -251,11 +252,12 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
     // `mergedLayout`), and the ranges they had before it.
     const emptiedYAxes = useMemo(() => soloEmptiedYAxes(data, hideActiveTrace).join(), [data, hideActiveTrace]);
     const unsoloedRangesRef = useRef({});
+    const stackOrder = useMemo(() => stackTraceorder(data, rangedLayout), [data, rangedLayout]);
     const mergedLayout = useMemo(() => {
         // Layer order: theme → mobile-safe → user.
         const themed = disableTheme ? {} : themedLayout(theme);
         const mobile = disableMobileFix ? {} : autoMobileLayout(isTouch);
-        let merged = applyTicks(mergePlotLayouts(themed, mobile, rangedLayout ?? {}));
+        let merged = withStackTraceorder(applyTicks(mergePlotLayouts(themed, mobile, rangedLayout ?? {})), stackOrder);
         if (customHover)
             merged.hovermode = 'x';
         else if (!disableTheme)
@@ -276,7 +278,7 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data, layout: u
             }
         }
         return merged;
-    }, [disableTheme, disableMobileFix, theme, rangedLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes, applyTicks]);
+    }, [disableTheme, disableMobileFix, theme, rangedLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes, applyTicks, stackOrder]);
     const { remeasure, resizes } = usePlotlyAutosize(plotDivRef, mergedLayout, width > 0);
     useUnifiedHoverY(ref, mergedLayout.hovermode === 'x unified' ? unifiedHoverY : undefined);
     const mergedConfig = useMemo(() => {
