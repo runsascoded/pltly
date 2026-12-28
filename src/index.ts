@@ -113,6 +113,18 @@ export {
   fmtPct,
 } from './core/fmt'
 
+export {
+  figureTable,
+  formatCell,
+  toCsv,
+  csvFileName,
+  type DataTable,
+  type TableCell,
+  type TableTrace,
+  type TableLayout,
+  type FigureTableOpts,
+} from './core/table'
+
 // React hooks and components
 export {
   useAggregation,
@@ -330,6 +342,12 @@ export {
   Plot,
   type PlotProps,
 } from './react/Plot'
+
+export {
+  PlotDataTable,
+  type PlotDataTableProps,
+  type DataTableOptions,
+} from './react/PlotDataTable'
 
 // Mobile utilities
 export {

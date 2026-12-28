@@ -26,6 +26,7 @@ src/
 │   ├── defined.ts       # defined: an object without its `undefined` values, for `{ ...dflt, ...defined(own) }` (plotly reads `undefined` as unset)
 │   ├── errors.ts        # errorReporter: `onError` once per failure, until the plot draws (both backends)
 │   ├── notes.ts         # PlotNote (a shaded x-range or a point, with text): which notes cover an x, their dates, severity colors
+│   ├── table.ts         # figureTable: a chart's plotted numbers (a row per x value, a column per legend item, a Total over stacked bars, display formats from its hovers); toCsv, csvFileName
 │   ├── x-range.ts       # A controlled x range (`xRange` / `onXRangeChange`, both backends): read from relayout updates, compared, set on a layout
 │   ├── colorway.ts      # DEFAULT_COLORWAY: plotly's trace colors (both backends, pies)
 │   ├── color.ts         # Color parse/mix/contrast (default grid color, bar opacity, text on a fill); internal, not exported from `pltly/core`
@@ -56,6 +57,7 @@ src/
 │   ├── useRepelLabels.ts
 │   ├── useNotes.ts          # Which plot notes are open: hovered (marker, covered point, row) or pinned; handlers for either backend's <Plot>
 │   ├── PlotNotes.tsx        # <PlotNotes>: the open notes' text below the plot
+│   ├── PlotDataTable.tsx    # <PlotDataTable>: a "Table" toggle (the numbers plotted, `figureTable`) and a "CSV" download under a chart; both backends' `datatable` prop renders it
 │   └── index.ts
 ├── plotly/            # Plotly layout/trace helpers
 │   ├── traces.ts        # Build Plotly traces (line + stddev bands)

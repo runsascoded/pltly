@@ -14,6 +14,7 @@ import type { CSSProperties } from 'react'
 import type { PlotProps } from './Plot'
 import type { PlotBaseProps } from './plot-props'
 import { mergePlotLayouts } from './mergePlotLayouts'
+import { dataTableOptions, PlotDataTable } from './PlotDataTable'
 import { useTheme } from './useTheme'
 import { useFittedTicks } from './useFittedTicks'
 import { useMatchMedia } from './useMatchMedia'
@@ -138,11 +139,12 @@ export function checkSvgProps(props: SvgCheckedProps, provider: { legendLetterSp
 }
 
 export function SvgBackend(props: SvgBackendProps) {
-  const { onError, errorFallback, data, layout, config, strict, style } = props
+  const { onError, errorFallback, data, layout, config, strict, style, datatable } = props
   const [errors] = useState(errorReporter)
-  if (onError === false) return <SvgBackendView {...props} />
-  // (catches an unsupported prop, here; `<SvgPlot>` catches its own failures, which keeps `legendRow`)
-  return (
+  const table = dataTableOptions(datatable)
+  // (outside the error boundary: a plot that fails to draw still has its numbers)
+  const plot = onError === false ? <SvgBackendView {...props} /> : (
+    // (catches an unsupported prop, here; `<SvgPlot>` catches its own failures, which keeps `legendRow`)
     <PlotErrorBoundary
       onError={onError}
       reporter={errors}
@@ -152,6 +154,7 @@ export function SvgBackend(props: SvgBackendProps) {
       <SvgBackendView {...props} onDrawn={errors.clear} />
     </PlotErrorBoundary>
   )
+  return table ? <>{plot}<PlotDataTable data={data} layout={layout} {...table} /></> : plot
 }
 
 function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () => void }) {

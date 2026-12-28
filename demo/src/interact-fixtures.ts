@@ -419,6 +419,7 @@ const FIXTURE_LIST: InteractFixture[] = [
   uniformScope('severity', 'trace'),
   uniformScope('county', 'trace'),
   stackTotals(),
+  datatable(),
   byMonthMeans(),
   byMonthTrailing(),
   hoverTitleTotal(),
@@ -629,6 +630,28 @@ function stackTotals(): InteractFixture {
       data: TOWN_DEATHS.map(([name, y]) => ({ type: 'bar', name, x: TOWN_YEARS, y, texttemplate: '%{y}', textposition: 'inside', textangle: 0 })),
       layout: { ...baseLayout, barmode: 'stack', stacktotals: {} },
       soloMode: 'hide',
+    },
+  }
+}
+
+/** `datatable` (`specs/data-table.md`), on crashes' NJ crashes by severity: a "Table" toggle and a "CSV" download under
+ *  the chart. Its table: a row per year, a column per legend item (a part a type stacks on top for 2025's projection,
+ *  `showlegend: false` and of another name, stays out), the fatal rate (on y2, its header with the axis' `%`) and a
+ *  Total over the stacked bars. */
+function datatable(): InteractFixture {
+  const rate = UNIFORM_YEARS.map((_, i) => Math.round(SEVERITY[0][1][i] / SEVERITY.reduce((sum, [, y]) => sum + y[i], 0) * 1e5) / 1e3)
+  return {
+    id: 'datatable',
+    title: '`datatable`: the numbers plotted, as a table and a CSV',
+    note: 'a Table toggle and a CSV download, with no per-chart code: a row per year, a column per legend item, a Total over the stack',
+    props: {
+      data: [
+        ...SEVERITY.map(([name, y]) => ({ type: 'bar' as const, name, legendgroup: name, x: UNIFORM_YEARS, y, hovertemplate: `%{y:,}<extra>${name}</extra>` })),
+        { type: 'bar', name: 'Fatal (projected)', legendgroup: 'Fatal', showlegend: false, x: [2025], y: [140], marker: { color: '#c3c7fd' } },
+        { type: 'scatter', mode: 'lines', name: 'Fatal rate', x: UNIFORM_YEARS, y: rate, yaxis: 'y2', hovertemplate: '%{y:.3f}%<extra>Fatal rate</extra>' },
+      ],
+      layout: { ...baseLayout, barmode: 'stack', yaxis2: { overlaying: 'y', side: 'right', ticksuffix: '%', rangemode: 'tozero', showgrid: false, automargin: true } },
+      datatable: { name: 'NJ crashes, by severity' },
     },
   }
 }

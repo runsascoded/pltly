@@ -6,6 +6,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { StyleFn } from '../interaction/fade'
 import type { XRange, XRangeInput } from '../core/x-range'
+import type { DataTableOptions } from './PlotDataTable'
 
 /** What `customHover` (`useCustomHover`'s return) wires into the plot. */
 export interface CustomHoverHandlers {
@@ -40,6 +41,10 @@ export interface PlotBaseProps {
    *  `null`: nothing. (plotly draws what it can, so there's no box.) */
   errorFallback?: ReactNode | ((error: Error) => ReactNode)
   style?: CSSProperties
+  /** Under the chart, a "Table" toggle and a "CSV" download of the numbers it plots (`figureTable`: a row per x value,
+   *  a column per legend item, a "Total" over stacked bars), or of a `table` of its own. `true`: with defaults;
+   *  `{ name }`: what the chart shows, which names the file. See `<PlotDataTable>`. */
+  datatable?: boolean | DataTableOptions
   /** Disable automatic mobile touch fixes (default: false) */
   disableMobileFix?: boolean
   /** Disable automatic theme detection (default: false) */

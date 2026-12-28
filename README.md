@@ -14,6 +14,7 @@
 - **Label placement**: automatic repel solver for non-overlapping annotations
 - **Dual Y-axis alignment**: nice-number gridline alignment across two axes
 - **Aggregation**: window aggregation, rolling averages, and stddev bands (linear and log scale)
+- **Data tables**: any chart's numbers as a table under it, and a CSV download, with no per-chart code
 
 ## Install
 
@@ -146,6 +147,24 @@ With `hovermode: 'x unified'`, plotly moves the box up and down with the hovered
 ```tsx
 <Plot data={data} layout={{ hovermode: 'x unified' }} unifiedHoverY={24} />
 ```
+
+### The numbers plotted, as a table and a CSV
+
+`datatable` puts a "Table" toggle and a "CSV" download under the chart, on both backends:
+
+```tsx
+<Plot data={data} layout={layout} datatable={{ name: 'Car crash deaths, by year' }} />
+```
+
+The table has a row per x value (a horizontal bar's y) and a column per legend item, with no per-chart code (`figureTable(data, layout)`, `pltly/core`):
+
+- **Series:** bar and scatter traces with a `name`, drawn (`'legendonly'` ones with `legendonly: true`). Left out: `showlegend: false` helpers (12-month averages, σ bands), `fill: 'toself'` shapes, and traces with `meta: { table: false }`.
+- **Parts:** a `showlegend: false` trace with a shown one's name (and `legendgroup`) is part of it: a stack's parts sum, and a line's parts give its value where they meet.
+- **Total:** a "Total" column sums the bars under `barmode: 'stack'` or `'relative'` (`total` forces it on or off).
+- **Headers:** the first column takes the category axis' title; failing that, the values name it (Year, Month, Date). A value axis' `tickprefix` / `ticksuffix` labels its columns, e.g. "Ratio (×)".
+- **Numbers:** the table shows each column as its hover does (`yhoverformat`, a `%{y:…}` in `hovertemplate`, or the axis' `hoverformat`), else with thousands separators. The CSV keeps raw values.
+
+`name` names the file (`car-crash-deaths-by-year.csv`), `formatX` shows each x (e.g. a date as "Dec 28"), and `table` takes a table of the app's own. `<PlotDataTable data={…} layout={…} />` renders it apart from a plot. Its parts carry classes (`.pltly-datatable`, `-toggle`, `-csv`, `-scroll`), and custom properties theme them (`--pltly-datatable-border`, `-head-bg`, `-stripe`, `-max-height`). Its buttons, like any `[data-pltly-keep-pin]` region, leave a pinned trace pinned.
 
 ### Ticks that fit
 
@@ -422,6 +441,7 @@ Framework-agnostic: aggregation algorithms, and the options and formatting behin
 | `labelOptions(mode, value, pctOf, unfit)` | A label toggle's buttons: all three, each the plot can't draw saying why |
 | `fmtNum(n)` / `fmtPct(f)` | Short labels: `17k`, `1.5M`; `40%`, `4.5%` |
 | `iconSvg(iconShapes(mode, show), color)` | `SeriesIcon` as markup, for pages without React |
+| `figureTable(data, layout, opts)` / `toCsv(table)` / `csvFileName(name)` | A chart's plotted numbers as a table (a row per x value, a column per legend item, a Total over stacked bars), as CSV, and a file name for it (`datatable`) |
 | `xRangeOf(update)` / `withXRange(layout, range)` | The x range a `plotly_relayout` update asks for (`Date`s on a date axis, `null` to autorange), and a layout showing one: what `xRange` / `onXRangeChange` use |
 
 ## Bundle Size

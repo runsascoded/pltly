@@ -6,6 +6,7 @@ import { useFittedTicks, type FittedTicksLayout } from './useFittedTicks'
 import type { FitTicksTrace } from '../plotly/fit-ticks'
 import { usePlotlyAutosize } from './usePlotlyAutosize'
 import { useTheme } from './useTheme'
+import { dataTableOptions, PlotDataTable } from './PlotDataTable'
 import { useMatchMedia } from './useMatchMedia'
 import { useLegendHover } from './useLegendHover'
 import { useActiveTrace } from '../interaction/useActiveTrace'
@@ -170,6 +171,7 @@ export function PlotlyPlot({
   layout: userLayout,
   config: userConfig,
   style,
+  datatable,
   plotly: plotlyProp,
   disableMobileFix = false,
   disableTheme = false,
@@ -923,7 +925,7 @@ export function PlotlyPlot({
 
   const onMouseLeave = customHover?.handleMouseLeave
 
-  return (
+  const plot = (
     <div ref={ref} style={containerStyle} onContextMenu={disableMobileFix ? undefined : e => e.preventDefault()} onMouseLeave={onMouseLeave}>
       {width > 0
         ? <div ref={plotDivRef} style={{ width: '100%', height: '100%' }} />
@@ -932,4 +934,6 @@ export function PlotlyPlot({
       {legendRow}
     </div>
   )
+  const table = dataTableOptions(datatable)
+  return table ? <>{plot}<PlotDataTable data={data} layout={userLayout} {...table} /></> : plot
 }
