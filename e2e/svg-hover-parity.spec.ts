@@ -125,22 +125,13 @@ function diff(ours: unknown, plotly: unknown, path: string, out: Diff[], dev: De
  * Stock plotly 2.35.3 only (fixture → diff paths that may differ, and why). The fork (3.3.1) is what
  * consumers run and what `pltly/svg` follows.
  */
-const STOCK_UNIFIED_BG = "unified box background: with the legend hidden, stock 2.35.3 uses `paper_bgcolor` (transparent under pltly's theme); the fork always has a legend container and uses `combine(legend.bgcolor, paper_bgcolor)` (`fx/hoverlabel_defaults.ts`, `legend/defaults.ts#groupDefaults`), which `pltly/svg` follows"
 const STOCK_UNIFIED_ORDER = "unified rows for stacked bars: stock 2.35.3 lists them in trace order; the fork applies the main legend's `traceorder` (`reversed` for stacks; `fx/hover.ts#createHoverText` forces it onto the mock legend), which `pltly/svg` follows"
-const BG = /^hover\.unified\.bg\.fill$/
-const BG_AND_ORDER = /^hover\.unified\.(bg\.fill|items\[\d+\]\.(bar\.(fill|pattern)|text\.lines\[\d+\]))$/
+const ORDER = /^hover\.unified\.items\[\d+\]\.(bar\.(fill|pattern)|text\.lines\[\d+\])$/
 const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = {
-  ...Object.fromEntries([
-    'x-unified-lines', 'x-unified-markers', 'x-unified-bars-group', 'y-unified-hbars', 'x-unified-relative-line', 'date-x-unified',
-    'template-y-fmt', 'template-date', 'tickformat-pct', 'skip-shadows', 'legend-grouped', 'legend-fade', 'legend-hide', 'gaps',
-    'category-hbars-y-unified', 'zorder-x-unified', 'y2-x-unified', 'marker-opacity-x-unified', 'fill-unified', 'text-unified', 'affix-x-unified',
-    'stack-gaps-unified', 'x-unified-bubbles', 'stacked-x-unified-axis', 'stacked-x-unified', 'log-x-unified', 'power-x-unified',
-    'scattergl-x-unified', 'subplots-grid-x-unified-axis',
-  ].map(id => [id, { paths: BG, reason: STOCK_UNIFIED_BG }])),
   ...Object.fromEntries(['x-unified-bars-stack', 'y-unified-hbars-stack', 'date-monthly-bars', 'category-x-unified-stack', 'category-rotated-automargin', 'barnorm-x-unified', 'pattern-x-unified', 'pinned-x-unified', 'histogram-x-unified-stack']
-    .map(id => [id, { paths: BG_AND_ORDER, reason: `${STOCK_UNIFIED_BG}; ${STOCK_UNIFIED_ORDER}` }])),
+    .map(id => [id, { paths: ORDER, reason: STOCK_UNIFIED_ORDER }])),
   // rows of different heights, so the order moves everything in them
-  'bar-text-x-unified': { paths: /^hover\.unified\.(bg\.fill$|items\[)/, reason: `${STOCK_UNIFIED_BG}; ${STOCK_UNIFIED_ORDER}` },
+  'bar-text-x-unified': { paths: /^hover\.unified\.items\[/, reason: STOCK_UNIFIED_ORDER },
 }
 
 let plotlyVersion: string

@@ -1,7 +1,8 @@
 /**
  * A by-month plot's means (`demo/means.html`; `specs/done/mean-picker.md`): `withMeans`' hover rows on both
  * backends, a trailing window counting the years before the first shown, the lines mode's mean line, and the picker
- * (`meanToggleOptions`) kept in the URL (`meanParam`).
+ * (`meanToggleOptions`) kept in the URL (`meanParam`). And the unified box's background in a dark theme
+ * (`themedHoverLabel`).
  */
 import { test, expect, type Page } from '@playwright/test'
 
@@ -43,6 +44,18 @@ for (const backend of ['plotly', 'svg'] as const) {
     test('from 2016: the years without 4 before them have no mean; the rest are unchanged', async ({ page }) => {
       await page.goto(`/means.html?ma=5&from=2016&backend=${backend}`)
       expect(await january(page, backend)).toEqual(['Jan', '2016 : 34', '2017 : 43', '2018 : 52', '2019 : 44 (5-yr avg 43.0)', '2020 : 53 (5-yr avg 45.2)', ...FIVE])
+    })
+
+    test("the unified box on the theme's background, dark or light (`themedHoverLabel`; plotly: white over a transparent paper)", async ({ page }) => {
+      const fills: string[] = []
+      for (const theme of ['dark', 'light']) {
+        await page.goto(`/means.html?ma=5&backend=${backend}&theme=${theme}`)
+        await january(page, backend)
+        const box = page.locator(`[data-plot="${backend}"] ${SEL[backend].unified} ${backend === 'plotly' ? 'rect.bg' : 'rect'}`).first()
+        fills.push(await box.evaluate(r => getComputedStyle(r).fill))
+      }
+      // DARK_THEME.bg, LIGHT_THEME.bg
+      expect(fills).toEqual(['rgb(26, 26, 46)', 'rgb(255, 255, 255)'])
     })
 
     test("lines: a row for the latest 5 years' mean", async ({ page }) => {

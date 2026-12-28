@@ -51,7 +51,7 @@ function Panel({ backend, view }: { backend: Backend, view: View }) {
         <Plot
           backend={BACKENDS[backend]}
           data={data}
-          layout={{ barmode: 'group', hovermode: 'x unified', hoverlabel: { bgcolor: theme.bg, bordercolor: theme.grid, font: { color: theme.font } }, margin: { t: 10, r: 10, l: 40, b: 30 }, yaxis: { rangemode: 'tozero' }, ...layout }}
+          layout={{ barmode: 'group', hovermode: 'x unified', margin: { t: 10, r: 10, l: 40, b: 30 }, yaxis: { rangemode: 'tozero' }, ...layout }}
           style={{ height: 320 }}
         />
       </div>

@@ -22,7 +22,7 @@ import { useLegendDragReorder } from './useLegendDragReorder'
 import type { UseTraceHighlightReturn } from './useTraceHighlight'
 import type { PlotBaseProps } from './plot-props'
 import type { SvgBackendProps } from './SvgBackend'
-import { themedLayout } from '../plotly/theme'
+import { themedHoverLabel, themedLayout } from '../plotly/theme'
 import { fadeColor } from '../plotly/fade'
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch'
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider'
@@ -379,8 +379,9 @@ export function PlotlyPlot({
     // Layer order: theme → mobile-safe → user.
     const themed = disableTheme ? {} : themedLayout(theme)
     const mobile = disableMobileFix ? {} : autoMobileLayout(isTouch)
-    const merged: any = applyTicks(mergePlotLayouts(themed, mobile, rangedLayout ?? {}))
+    let merged: any = applyTicks(mergePlotLayouts(themed, mobile, rangedLayout ?? {}))
     if (customHover) merged.hovermode = 'x'
+    else if (!disableTheme) merged = themedHoverLabel(merged, theme)
     // In `soloMode: 'hide'` with an active trace, override the consumer's
     // pinned y-axis to autorange so the visible-only data is fit. The
     // consumer's pin is intended for the all-traces case (stable height

@@ -65,7 +65,7 @@ src/
 │   ├── layout.ts        # Layout helpers, responsive ticks, dual Y-axis
 │   ├── responsive.ts    # lerp, narrowYearTicks, responsiveMargins
 │   ├── fade.ts          # fadeColor, lightenColor
-│   ├── theme.ts         # themedLayout (and re-exports `core/theme.ts`)
+│   ├── theme.ts         # themedLayout; themedHoverLabel: a unified hover box on the theme's background, not white (both backends' <Plot>); re-exports `core/theme.ts`
 │   ├── repel.ts         # Label repulsion solver
 │   ├── repel-types.ts   # RepelPoint, RepelObstacle, RepelLineObstacle, etc.
 │   ├── series-style.ts  # Per-series line styling (hsl-nudge, dash)

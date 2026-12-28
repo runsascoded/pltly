@@ -95,7 +95,7 @@ The user wants every site with these plots to get the implementation and the def
   - Ignoring per-point templates on the SVG backend fails 2 unit tests and the 4 SVG e2e tests; plotly's still pass.
 - `pnpm check-consumer` on path and crashes (`svg`): no new errors or failing tests.
 
-**Found along the way** (not changed): `themedLayout` makes the paper transparent, so plotly's unified hover box (and the SVG backend's, which follows it) falls back to white behind the theme's light text in dark mode. Every app sets `hoverlabel` itself (path, crashes), and so does `demo/means.html`. A themed default belongs in `<Plot>`.
+**Found along the way**: `themedLayout` makes the paper transparent, so plotly's unified hover box (and the SVG backend's, which follows it) fell back to white behind the theme's light text in dark mode, and every app set `hoverlabel` itself (path, crashes). Fixed in the next commit: `themedHoverLabel` (`pltly/plotly`), which both backends' `<Plot>` apply after the app's layout, gives a unified box `theme.bg` where it would otherwise be white (no `hoverlabel.bgcolor`, a transparent paper and legend). Light mode is unchanged (white), and apps' own `hoverlabel`s win. `means.spec.ts` checks both themes on both backends; with it a no-op, both fail.
 
 [`core/means.ts`]: ../../src/core/means.ts
 [`plotly/means.ts`]: ../../src/plotly/means.ts

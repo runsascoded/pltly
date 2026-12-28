@@ -8,7 +8,7 @@
 
 - **Mobile-friendly**: touch scroll works naturally, with opt-in zoom/pan ([#2844], [#3252])
 - **Responsive**: margins, ticks, and fonts adapt to container width; year and date axes get as many tick labels as fit, unrotated, by default
-- **Themed**: auto-detects dark/light mode via `data-theme` or `prefers-color-scheme`
+- **Themed**: auto-detects dark/light mode via `data-theme` or `prefers-color-scheme`; a unified hover box takes the theme's background, not plotly's white
 - **Interactive legends**: hover to highlight, click to solo/pin, drag to reorder
 - **Custom hover**: touch-aware React tooltips replacing Plotly's native hover
 - **Label placement**: automatic repel solver for non-overlapping annotations
@@ -347,6 +347,7 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 | Export | Description |
 |--------|-------------|
 | `themedLayout(theme)` | Plotly layout props for a `PlotTheme` |
+| `themedHoverLabel(layout, theme)` | A unified hover box on the theme's background where it would be white (plotly's, over `themedLayout`'s transparent paper); `<Plot>` applies it on both backends |
 | `DARK_THEME` / `LIGHT_THEME` | Built-in theme presets |
 | `fadeColor(hex)` | Desaturate a hex color for inactive traces (HSL) |
 | `lightenColor(hex, amount)` | Blend a hex color toward white |

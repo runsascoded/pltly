@@ -194,6 +194,7 @@ export {
 
 export {
   themedLayout,
+  themedHoverLabel,
   DARK_THEME,
   LIGHT_THEME,
   type PlotTheme,
