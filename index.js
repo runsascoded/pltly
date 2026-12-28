@@ -32,6 +32,7 @@ export { modeParam, resolveMode, valueParam, labelParam, labelModes, labelOption
 export { iconShapes, iconSvg, } from './core/series-icons.js';
 export { fmtNum, fmtPct, } from './core/fmt.js';
 export { figureTable, formatCell, toCsv, csvFileName, } from './core/table.js';
+export { MEAN_MODES, meanParam, resolveMeanMode, meanLabel, meanWindow, seriesMeans, meanLine, } from './core/means.js';
 // React hooks and components
 export { useAggregation, useDateAggregation, useLinearAggregation, } from './react/useAggregation.js';
 export { useMultiSeriesAggregation, } from './react/useMultiSeriesAggregation.js';
@@ -49,6 +50,7 @@ export { getColorAt, getColors, lerpColor, INFERNO, VIRIDIS, PLASMA, GRAYSCALE, 
 export { fitTicks, hourTicks, yearTicks, hourLabel, monthTicks, xAxisFit, fitXTicks, fittedXTicks, fitValue, TICK_NUDGE, } from './plotly/fit-ticks.js';
 export { legendBelow, legendRows, } from './plotly/legend-below.js';
 export { seriesTraces, } from './plotly/series-traces.js';
+export { withMeans, } from './plotly/means.js';
 // React: container/breakpoint hooks
 export { usePlotAreaWidth, } from './react/usePlotAreaWidth.js';
 export { useContainerWidth, } from './react/useContainerWidth.js';

@@ -53,8 +53,9 @@ interface TraceBase {
     opacity?: number;
     /** `'all'`, `'none'`, `'skip'`, or `+`-joined `x`/`y`/`z`/`text`/`name`. */
     hoverinfo?: string;
-    /** `%{x}`, `%{y:,.0f}`, `%{x|%b %Y}`, `%{customdata[0]}`, `%{fullData.name}`, `<br>`, `<b>`, `<extra>…</extra>`. */
-    hovertemplate?: string;
+    /** `%{x}`, `%{y:,.0f}`, `%{x|%b %Y}`, `%{customdata[0]}`, `%{fullData.name}`, `<br>`, `<b>`, `<extra>…</extra>`; or
+     *  one per point. */
+    hovertemplate?: string | string[];
     hovertext?: Datum | Datum[];
     /** pltly's (plotly ignores it, and gives the trace a row): `'title'` puts the trace's hover text on a unified
      *  hover box's title line, after the x label (or `unifiedhovertitle`'s text) and a `' · '`, with no row of its

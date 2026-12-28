@@ -1,4 +1,5 @@
 import { jsx as _jsx } from "react/jsx-runtime";
+import { meanWindow } from '../core/means.js';
 import { LabelIcon, SeriesIcon } from './SeriesIcon.js';
 export const MODE_TEXT = { stack: 'Stacked', group: 'Grouped', lines: 'Lines' };
 export const MODE_TIPS = { stack: 'Stacked bars', group: 'Grouped bars', lines: 'Lines' };
@@ -67,4 +68,17 @@ export function legendModeToggleOptions(plotMode, colors) {
     return ['solo', 'highlight'].map(m => ({
         value: m, label: LEGEND_TEXT[m], icon: _jsx(SeriesIcon, { mode: plotMode, show: m, colors: colors }), tip: LEGEND_TIPS[m],
     }));
+}
+/** Each position's mean over every series, a trailing window, or none (`MEAN_MODES`, or those a plot allows): "All
+ *  yrs" / "5 yr" / "Off", tips saying what each averages. */
+export function meanToggleOptions(modes, { series = 'year', unit = 'yr', position = 'month' } = {}) {
+    return modes.map(m => {
+        const window = meanWindow(m);
+        if (m === 'off')
+            return { value: m, label: 'Off', tip: 'No means' };
+        if (window === undefined)
+            return { value: m, label: `All ${unit}s`, tip: `Each ${position}'s mean over the ${series}s shown` };
+        const before = window - 1;
+        return { value: m, label: `${window} ${unit}`, tip: `Each ${series}'s mean with the ${before === 1 ? series : `${before} ${series}s`} before it` };
+    });
 }

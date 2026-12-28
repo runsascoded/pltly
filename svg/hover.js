@@ -424,6 +424,17 @@ function heatmapHover(t, xa, ya, xval, yval, pd) {
 function clamp(v, lo, hi) {
     return v < lo ? lo : v > hi ? hi : v;
 }
+/** plotly `Lib.castOption`: a trace's value, or its point's where it's an array (a heatmap cell's `[row][column]`). */
+function pointOption(v, p) {
+    if (!Array.isArray(v))
+        return v;
+    if (p.index === null)
+        return undefined;
+    if (!p.cell)
+        return v[p.index];
+    const row = v[p.cell[0]];
+    return Array.isArray(row) ? row[p.cell[1]] : undefined;
+}
 /** plotly: fx/hover.ts#cleanPoint (our trace types: no error bars). */
 function cleanPoint(p, model) {
     const t = p.trace;
@@ -458,7 +469,7 @@ function cleanPoint(p, model) {
         name: t.name,
         text: p.text,
         hoverinfo: t.hoverinfo,
-        hovertemplate: t.hovertemplate,
+        hovertemplate: pointOption(t.hovertemplate, p),
         bgcolor: hl.bgcolor || undefined,
         borderColor: hl.bordercolor || undefined,
         fontFamily: hl.font.family || undefined,

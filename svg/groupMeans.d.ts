@@ -6,25 +6,10 @@
  * Pure: the means of a figure's data (`groupMeans`, `trailingGroupMeans`, for a table or a subtitle), and the lines
  * over its bars' layout (`groupMeanCalc`, which `layoutScene` draws as `scene.groupMeans`).
  */
+import { positionMeans, trailingMeans, type MeanSeries, type PositionMean } from '../core/means.js';
 import { type BarDatum } from './bars.js';
 import type { Datum, Trace, XAxisId, YAxisId } from './schema.js';
-/** One trace's bars: positions (calc units) and values (`undefined` where missing), by point. */
-export interface MeanSeries {
-    pos: readonly (number | undefined)[];
-    size: readonly (number | undefined)[];
-}
-/** A position's mean, over the `n` values there. */
-export interface PositionMean<P = number> {
-    pos: P;
-    mean: number;
-    n: number;
-}
-/** Each position's mean over `series`' values there (missing ones left out), in order of first appearance; none where
- *  no series has a value. */
-export declare function positionMeans(series: readonly MeanSeries[]): PositionMean[];
-/** Per series, per point: the mean of its value and those of the `window - 1` series before it, at its position;
- *  `undefined` where one of them has none there, or there are too few before. */
-export declare function trailingMeans(series: readonly MeanSeries[], window: number): (number | undefined)[][];
+export { positionMeans, trailingMeans, type MeanSeries, type PositionMean };
 /** A line segment: along the position axis (`p0` → `p1`, calc units) and the value axis (`s0` → `s1`, data units). */
 export interface MeanSegment {
     p0: number;

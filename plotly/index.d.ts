@@ -17,3 +17,4 @@ export * from './legend-below.js';
 export * from './series-traces.js';
 export * from './bar-labels.js';
 export * from './notes.js';
+export * from './means.js';

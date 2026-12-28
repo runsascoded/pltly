@@ -51,6 +51,7 @@ const isSpanOpen = (tag) => {
     return Object.entries(spanStyle(tag)).every(([k, v]) => SPAN_CSS[k]?.(v));
 };
 const isHovertemplate = (v) => isString(v) && [...v.matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b|sup|sub|extra)$/i));
+const isHovertemplates = (v) => isHovertemplate(v) || (Array.isArray(v) && v.every(t => t === null || t === undefined || isHovertemplate(t)));
 const isHoverText = (v) => (isScalar(v) && (typeof v !== 'string' || isPlainHoverText(v))) || (Array.isArray(v) && v.every(x => isScalar(x) && (typeof x !== 'string' || isPlainHoverText(x))));
 const isPlainHoverText = (v) => [...v.matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b|sup|sub)$/i));
 const oneOrEach = (check) => (v) => Array.isArray(v) ? v.every(check) : check(v);
@@ -81,7 +82,7 @@ const TRACE_BASE = {
     legendrank: isNumber,
     opacity: isFraction,
     hoverinfo: isHoverinfo,
-    hovertemplate: isHovertemplate,
+    hovertemplate: isHovertemplates,
     hovertext: isHoverText,
     hoverplacement: ['row', 'title'],
     hoverlabel: HOVERLABEL_SPEC,

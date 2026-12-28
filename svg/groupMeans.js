@@ -6,56 +6,11 @@
  * Pure: the means of a figure's data (`groupMeans`, `trailingGroupMeans`, for a table or a subtitle), and the lines
  * over its bars' layout (`groupMeanCalc`, which `layoutScene` draws as `scene.groupMeans`).
  */
+import { positionMeans, trailingMeans } from '../core/means.js';
 import { barOrientation } from './bars.js';
+export { positionMeans, trailingMeans };
 const { max, min } = Math;
 const isNum = (v) => typeof v === 'number' && isFinite(v);
-/** Each position's mean over `series`' values there (missing ones left out), in order of first appearance; none where
- *  no series has a value. */
-export function positionMeans(series) {
-    const sums = new Map();
-    for (const { pos, size } of series) {
-        for (let i = 0; i < min(pos.length, size.length); i++) {
-            const p = pos[i];
-            if (p === undefined)
-                continue;
-            let e = sums.get(p);
-            if (!e)
-                sums.set(p, e = { sum: 0, n: 0 });
-            const v = size[i];
-            if (isNum(v)) {
-                e.sum += v;
-                e.n++;
-            }
-        }
-    }
-    return [...sums].flatMap(([pos, { sum, n }]) => n ? [{ pos, mean: sum / n, n }] : []);
-}
-/** Per series, per point: the mean of its value and those of the `window - 1` series before it, at its position;
- *  `undefined` where one of them has none there, or there are too few before. */
-export function trailingMeans(series, window) {
-    const values = series.map(({ pos, size }) => {
-        const at = new Map();
-        for (let i = 0; i < min(pos.length, size.length); i++) {
-            const p = pos[i];
-            const v = size[i];
-            if (p !== undefined && isNum(v) && !at.has(p))
-                at.set(p, v);
-        }
-        return at;
-    });
-    return series.map(({ pos }, k) => pos.map(p => {
-        if (p === undefined || k + 1 < window)
-            return undefined;
-        let sum = 0;
-        for (let j = k - window + 1; j <= k; j++) {
-            const v = values[j].get(p);
-            if (v === undefined)
-                return undefined;
-            sum += v;
-        }
-        return sum / window;
-    }));
-}
 /**
  * The lines over a group of bars. Without `window`: at each position, a flat line from the first bar's start to the
  * last's end (every drawn bar's, those left out of the mean too, and the slots of missing values), at the mean of the

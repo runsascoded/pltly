@@ -88,7 +88,8 @@ interface HoverTraceBase {
     name: string;
     /** Resolved `hoverinfo` (`'all'`, `'none'`, or `+`-joined flags). */
     hoverinfo: string;
-    hovertemplate?: string;
+    /** The trace's, or its points' (plotly: `arrayOk`) */
+    hovertemplate?: string | readonly string[];
     /** Per-point or scalar hover text: `hovertext`, else `text` (plotly `fillText`). */
     hovertext?: Datum | Datum[];
     text?: Datum | Datum[];

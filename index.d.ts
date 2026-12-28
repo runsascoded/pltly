@@ -31,6 +31,7 @@ export { modeParam, resolveMode, valueParam, labelParam, labelModes, labelOption
 export { iconShapes, iconSvg, type IconColors, type IconShow, } from './core/series-icons.js';
 export { fmtNum, fmtPct, } from './core/fmt.js';
 export { figureTable, formatCell, toCsv, csvFileName, type DataTable, type TableCell, type TableTrace, type TableLayout, type FigureTableOpts, } from './core/table.js';
+export { MEAN_MODES, meanParam, resolveMeanMode, meanLabel, meanWindow, seriesMeans, meanLine, type MeanMode, type SeriesValues, } from './core/means.js';
 export { useAggregation, useDateAggregation, useLinearAggregation, type UseAggregationOptions, type UseAggregationResult, type UseDateAggregationOptions, type UseDateAggregationResult, type UseLinearAggregationOptions, type UseLinearAggregationResult, type DateAggregatedPoint as ReactDateAggregatedPoint, type DateSmoothedPoint as ReactDateSmoothedPoint, } from './react/useAggregation.js';
 export { useMultiSeriesAggregation, type SeriesData, type UseMultiSeriesAggregationOptions, type SeriesAggregatedData, type UseMultiSeriesAggregationResult, } from './react/useMultiSeriesAggregation.js';
 export { AggregationControl, type AggregationControlProps, } from './react/AggregationControl.js';
@@ -47,6 +48,7 @@ export { getColorAt, getColors, lerpColor, INFERNO, VIRIDIS, PLASMA, GRAYSCALE, 
 export { fitTicks, hourTicks, yearTicks, hourLabel, monthTicks, xAxisFit, fitXTicks, fittedXTicks, fitValue, TICK_NUDGE, type TickOption, type FittedTicks, type FitTicksOpts, type FitTicksTrace, type FitTicksAxis, type XAxisFit, type FittedAxisTicks, } from './plotly/fit-ticks.js';
 export { legendBelow, legendRows, type LegendBelowOpts, } from './plotly/legend-below.js';
 export { seriesTraces, type PlotSeries, type SeriesTraces, type SeriesTracesOpts, } from './plotly/series-traces.js';
+export { withMeans, type MeansFigure, type WithMeansOpts, } from './plotly/means.js';
 export { usePlotAreaWidth, } from './react/usePlotAreaWidth.js';
 export { useContainerWidth, } from './react/useContainerWidth.js';
 export { useBreakpoints, type BreakpointConfig, type Breakpoints, } from './react/useBreakpoints.js';
