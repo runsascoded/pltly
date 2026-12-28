@@ -140,6 +140,16 @@ describe('layoutScene legend', () => {
     expect(s.legend!.items.map(i => [i.name, i.y - ly])).toEqual([['g1a', 14.5], ['g1b', 33.5], ['g2a', 62.5]])
   })
 
+  it("`grouped+reversed` (stacked bars with legendgroups): each group's entries reversed, the groups in order (plotly: get_legend_data)", () => {
+    const s = scene([
+      { type: 'bar', name: 'a1', legendgroup: 'a', x: [1], y: [1] },
+      { type: 'bar', name: 'b', legendgroup: 'b', x: [1], y: [1] },
+      { type: 'bar', name: 'a2', legendgroup: 'a', x: [1], y: [1] },
+      line('c'),
+    ], { margin, barmode: 'stack' })
+    expect(s.legend!.items.map(i => i.name)).toEqual(['a2', 'a1', 'b', 'c'])
+  })
+
   it('draws marker, line+marker and bar symbols with plotly bounds', () => {
     const s = scene([
       { type: 'scatter', mode: 'markers', name: 'm', x: [1], y: [1], marker: { size: 30, color: '#f00', opacity: 0.1 } },
