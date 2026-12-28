@@ -30,7 +30,7 @@
  */
 import { DEFAULT_COLORWAY } from '../core/colorway.js';
 export { DEFAULT_COLORWAY };
-import { barCrossTraceCalc } from './bars.js';
+import { barCrossTraceCalc, barOrientation } from './bars.js';
 import { concatExtremes, findExtremes, getAutoRange } from './autorange.js';
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from '../core/color.js';
 import { AXIS_IDS, defaultXRef, defaultYRef, letterOf, usedAxes, validate, xAxisIdOf, yAxisIdOf, UnsupportedFeatureError } from './schema.js';
@@ -43,6 +43,7 @@ import { patternScene } from './pattern.js';
 import { pointTextOffset, splitLines, templateString } from './text.js';
 import { barText, barTextBox, hasBarText, shrunkBarTexts, uniformBarTexts } from './barText.js';
 import { annotationExtremes, layoutAnnotations, resolveAnnotations } from './annotations.js';
+import { groupMeanCalc } from './groupMeans.js';
 import { layoutShapes, resolveShapes, shapeExtremes } from './shapes.js';
 import { clipC2l, computeTicksWithState, dataHoverLabelText, dateInputToMs, dateToMs, hoverLabelText, msToDate, syncRoundRange } from './ticks.js';
 import { stackOpts, stackTraces } from './stack.js';
@@ -593,7 +594,7 @@ export function layoutScene(data, layout, opts) {
     }
     const barOpts = { mode: barmode, gap: layout.bargap ?? defaultBargap(resolved, data, barmode), groupgap: layout.bargroupgap ?? 0, total: layout.barnorm === 'percent' ? 100 : layout.barnorm === 'fraction' ? 1 : undefined };
     // plotly groups and stacks the bars of each pair of axes on their own
-    for (const [xaxis, yaxis, orientation] of ['x', 'x2'].flatMap(x => ['y', 'y2'].flatMap(y => [[x, y, 'v'], [x, y, 'h']]))) {
+    for (const [xaxis, yaxis, orientation] of BAR_GROUPS) {
         const bars = resolved.filter((t) => t.kind === 'bar' && t.visible && t.xaxis === xaxis && t.yaxis === yaxis && t.orientation === orientation);
         const xa = axes[xaxis];
         const ya = axes[yaxis];
@@ -616,6 +617,14 @@ export function layoutScene(data, layout, opts) {
                 : { x: r.sizeExtremes, y: r.posExtremes });
         });
     }
+    // `layout.groupmeans` (pltly): over the bars as laid out, unless given (and not along stacks)
+    const gm = layout.groupmeans;
+    let showMeans = !!gm && gm.visible !== false;
+    if (showMeans && (barmode === 'stack' || barmode === 'relative')) {
+        report('layout.groupmeans', `with \`barmode: '${barmode}'\``);
+        showMeans = false;
+    }
+    const groupMeans = showMeans ? opts.groupMeans ?? figureGroupMeans(data, resolved, barResults, gm.window) : undefined;
     // plotly: autorange.ts#concatExtremes iterates the axis's traces in data order
     for (const t of resolved) {
         const e = traceExtremes.get(t.index);
@@ -755,6 +764,7 @@ export function layoutScene(data, layout, opts) {
         font,
         barmode,
         size: { width, height },
+        groupMeans,
     });
     // `annotationoverlap: 'hide'`: annotations that overlap give way by `priority`; with `bartextpriority` (pltly), bar
     // labels take part too, at that priority, the later trace's first (drawn over the earlier's), and shrinking to
@@ -798,6 +808,7 @@ export function layoutScene(data, layout, opts) {
         scatters: scatterMarks,
         colorbars: passes.colorbars,
         shapes: layoutShapes(shapes, byAxis(id => mapped[id].abs), passes.gs),
+        ...groupMeans && { groupMeans: { lines: layoutShapes(groupMeanShapes(groupMeans, gm, axes, font.color, paperBg), byAxis(id => mapped[id].abs), passes.gs).above, calc: groupMeans } },
         images: imagesModule ? imagesModule.layoutImages(images, byAxis(id => mapped[id].abs), passes.gs) : NO_IMAGES,
         annotations: laidAnnotations,
         legend: passes.legend,
@@ -1225,9 +1236,6 @@ function styleRuns(polylines, breaks, dir) {
     return runs;
 }
 /** plotly: bar/defaults.ts — `orientation` defaults to 'h' only when there's x but no y. */
-function barOrientation(t) {
-    return t.orientation ?? (t.x && !t.y ? 'h' : 'v');
-}
 function resolveBar(t, index, visible, dfltColor, X, Y, report) {
     const n = min(t.x?.length ?? Infinity, t.y?.length ?? Infinity);
     const len = isFinite(n) ? n : 0;
@@ -1543,6 +1551,54 @@ function axisScene(A, { anchor: C, counters, edges, forcing, hasBarsAlong, measu
 function tick0Of(forceTick0, type) {
     // plotly: `ax.tick0 = ax.l2r(ax._forceTick0)` — dates round-trip through a date string
     return type === 'date' ? dateToMs(msToDate(forceTick0)) : forceTick0;
+}
+// ---------------------------------------------------------------------------
+// Marks
+/** The pairs of axes and orientations bars are grouped or stacked over, each on their own. */
+const BAR_GROUPS = ['x', 'x2'].flatMap(x => ['y', 'y2'].flatMap(y => [[x, y, 'v'], [x, y, 'h']]));
+/** `layout.groupmeans`' lines and hover means: per group of bars, over its `type: 'bar'` traces (not `visible:
+ *  false`; `legendonly` ones in windows only). */
+function figureGroupMeans(data, resolved, barResults, window) {
+    const out = { groups: [], hover: new Map() };
+    for (const [xaxis, yaxis, orientation] of BAR_GROUPS) {
+        const traces = resolved.filter((t) => t.kind === 'bar' && data[t.index].type === 'bar' && data[t.index].visible !== false && t.xaxis === xaxis && t.yaxis === yaxis && t.orientation === orientation);
+        if (!traces.some(t => t.visible))
+            continue;
+        const calc = groupMeanCalc(traces.map(t => ({
+            trace: t.index,
+            bars: t.visible ? barResults.get(t.index).bars : null,
+            inMean: data[t.index].groupmean !== false,
+            series: orientation === 'v' ? { pos: t.x, size: t.y } : { pos: t.y, size: t.x },
+        })), window);
+        out.groups.push({ xaxis, yaxis, orientation, segments: calc.segments });
+        for (const [k, v] of calc.hover)
+            out.hover.set(k, v);
+    }
+    return out;
+}
+/** `layout.groupmeans`' lines as `layer: 'above'` shapes on their axes: every underlay, then every line. Default
+ *  colors: the font's over the paper's, which follow the theme. */
+function groupMeanShapes(means, gm, axes, fontColor, paperBg) {
+    const width = gm.line?.width ?? 2;
+    const line = { color: gm.line?.color ?? fontColor, width, dash: gm.line?.dash ?? 'solid', opacity: gm.line?.opacity ?? 0.9 };
+    const underlay = { color: gm.underlay?.color ?? paperBg, width: gm.underlay?.width ?? width + 2, dash: 'solid', opacity: gm.underlay?.opacity ?? 0.6 };
+    const segments = means.groups.flatMap(({ xaxis, yaxis, orientation, segments }) => {
+        const [pa, sa] = orientation === 'v' ? [xaxis, yaxis] : [yaxis, xaxis];
+        // (on a log value axis, shapes' calc units are log10s)
+        const size = (v) => axes[sa].type === 'log' ? toLog(v) : v;
+        return segments.flatMap(({ p0, s0, p1, s1 }) => {
+            const [v0, v1] = [size(s0), size(s1)];
+            if (v0 === undefined || v1 === undefined)
+                return [];
+            const p = { ref: pa, anchor: null, v0: p0, v1: p1 };
+            const s = { ref: sa, anchor: null, v0, v1 };
+            return [orientation === 'v' ? { x: p, y: s } : { x: s, y: p }];
+        });
+    });
+    const styles = [...underlay.width ? [underlay] : [], ...line.width ? [line] : []];
+    return styles.flatMap(({ opacity, ...stroke }) => segments.map(({ x, y }) => ({
+        type: 'line', path: null, layer: 'above', x, y, opacity, fill: 'rgba(0,0,0,0)', line: stroke,
+    }))).map((shape, i) => ({ ...shape, i }));
 }
 /** plotly: by `zorder`, then subplot (an overlaying `yaxis2`'s above), then trace type (`traceLayerClasses`: heatmaps,
  *  bars, scatters), then data order. */
@@ -2054,7 +2110,7 @@ function spikeSettings(input, letter, hovermode, axisColor) {
  * paper_bgcolor)` and border color), `fx/defaults.ts` (traces inherit the layout `hoverlabel`;
  * `namelength` -1 with a `hovertemplate`), `lib/coerce.ts#coerceHoverinfo`.
  */
-function hoverModel({ data, layout, resolved, barResults, axes, used, anchorOf, subplots, font, barmode, size }) {
+function hoverModel({ data, layout, resolved, barResults, axes, used, anchorOf, subplots, font, barmode, size, groupMeans }) {
     const hovermode = layout.hovermode === undefined ? 'closest' : layout.hovermode;
     const unified = hovermode === 'x unified' || hovermode === 'y unified';
     const paper = layout.paper_bgcolor ?? BACKGROUND;
@@ -2251,6 +2307,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, used, anchorOf, 
                 lineWidth: r.lineWidth,
                 hasBase: r.base !== undefined,
                 ...r.histogram && { histogram: { ph: r.histogram.ph, pts: r.histogram.pts } },
+                ...groupMeans?.hover.has(r.index) && { groupmean: groupMeans.hover.get(r.index) },
             });
         }
     }
@@ -2276,6 +2333,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, used, anchorOf, 
         legendFont,
         legendBgcolor,
         legendBordercolor,
+        ...groupMeans && layout.groupmeans?.hovertemplate !== undefined && { groupMeanHovertemplate: layout.groupmeans.hovertemplate },
     };
 }
 function legendInputFor(t, r) {

@@ -137,24 +137,29 @@ function SvgPlotView({ data, layout = EMPTY_LAYOUT, width, height, strict = true
         const hide = soloMode === 'hide' && !!activeTrace;
         const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all;
         let baseLayout = view;
+        // every trace as given (for `hide`, which leaves only the active one)
+        let full;
+        const fullScene = () => full ?? (full = layoutScene(all, view, opts));
         if (hide) {
             baseLayout = { ...view, yaxis: { ...view.yaxis, autorange: true, range: undefined } };
             const emptied = soloEmptiedYAxes(data, activeTrace);
             if (emptied.length) {
-                const { yaxis, yaxis2 } = pinRanges(view, layoutScene(all, view, opts));
+                const { yaxis, yaxis2 } = pinRanges(view, fullScene());
                 if (emptied.includes('y'))
                     baseLayout.yaxis = yaxis;
                 if (emptied.includes('y2'))
                     baseLayout.yaxis2 = yaxis2;
             }
         }
-        const base = layoutScene(baseData, baseLayout, opts);
+        // `layout.groupmeans`' lines stay as every trace, unstyled, draws them
+        const means = (s) => s.groupMeans ? { ...opts, groupMeans: s.groupMeans.calc } : opts;
+        const base = layoutScene(baseData, baseLayout, hide && view.groupmeans ? means(fullScene()) : opts);
         if (!fadeEnabled || soloMode === 'hide')
             return base;
         const targets = fadeTargets(all, activeTrace, { fadeOpacity, activeStyle, inactiveStyle });
         if (!targets.some(Boolean))
             return base;
-        return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), opts);
+        return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), means(base));
     }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle]);
     sceneRef.current = scene;
     useEffect(() => { if (ref.current && w)
@@ -357,6 +362,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     const zeroLayer = (axis) => axis.zeroline && axis.zeroline.segments.map((s, i) => (_jsx(SegmentLine, { s: s, stroke: axis.zeroline.color, width: axis.zeroline.width }, `${axis.id}${i}`)));
     const { images } = scene;
     const imageLayer = (list, name) => list.length > 0 && (_jsx("g", { className: `pltly-images-${name}`, pointerEvents: "none", children: list.map(img => (_jsx("image", { href: img.href, x: img.x, y: img.y, width: img.width, height: img.height, preserveAspectRatio: img.preserveAspectRatio, opacity: img.opacity === 1 ? undefined : img.opacity, clipPath: clipOf(img.clip) }, img.i))) }));
+    const groupMeans = scene.groupMeans && scene.groupMeans.lines.length > 0 && (_jsx("g", { className: "pltly-groupmeans", pointerEvents: "none", children: scene.groupMeans.lines.map(s => _jsx("path", { d: s.d, fill: "none", stroke: s.stroke, strokeWidth: s.strokeWidth, strokeDasharray: s.dasharray || undefined, opacity: s.opacity === 1 ? undefined : s.opacity, clipPath: clipOf(s.clip) }, s.i)) }));
     const shapeLayer = (layer) => scene.shapes[layer].length > 0 && (_jsx("g", { className: `pltly-shapes-${layer}`, pointerEvents: "none", children: scene.shapes[layer].map(s => (_jsx("path", { d: s.d, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth, strokeDasharray: s.dasharray || undefined, opacity: s.opacity === 1 ? undefined : s.opacity, clipPath: clipOf(s.clip) }, s.i))) }));
     // (before the `<defs>`: they note the clips they use)
     const layers = {
@@ -365,9 +371,10 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
         imagesBelowAxes: imageLayer(images.belowAxes, 'below'),
         imagesAbove: imageLayer(images.above, 'above'),
         shapesAbove: shapeLayer('above'),
+        groupMeans,
     };
     return (_jsxs("svg", { xmlns: standalone ? 'http://www.w3.org/2000/svg' : undefined, className: "pltly-svg", width: scene.width, height: scene.height, viewBox: `0 0 ${scene.width} ${scene.height}`, fontFamily: scene.font.family, overflow: standalone ? 'visible' : undefined, style: standalone ? undefined : { display: 'block', overflow: 'visible' }, children: [_jsxs("defs", { children: [[...usedClips].map(c => {
                         const r = clipRect(c);
                         return _jsx("clipPath", { id: `${clipId}-${c}`, children: _jsx("rect", { x: r.x, y: r.y, width: r.width, height: r.height }) }, c);
-                    }), [...patterns].map(([key, p]) => _jsx(PatternDef, { id: patternIds.get(key), pattern: p }, key))] }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), scene.subplots.map(s => _jsx("rect", { className: "pltly-plot-bg", "data-subplot": s.id, x: s.x, y: s.y, width: s.width, height: s.height, fill: scene.plotBg }, s.id)), layers.imagesBelowPaper, layers.shapesBelow, layers.imagesBelowAxes, axes.map(axis => gridLayer(axis, axis.minorGrid, `pltly-${axis.id}minorgrid`)), axes.map(axis => gridLayer(axis, axis.grid, `pltly-${axis.id}grid`)), axes.map(zeroLayer), _jsx("g", { className: "pltly-marks", children: marks }), axes.map(axis => _jsx(AxisLayer, { axis: axis, opacity: axisOpacity(axis) }, axis.id)), layers.imagesAbove, layers.shapesAbove, barTexts, standalone ? glMarks : glTraces.length > 0 && GlCanvas && _jsx(GlCanvas, { traces: glTraces, width: scene.width, height: scene.height }), scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), scene.colorbars.map(cb => _jsx(ColorbarLayer, { cb: cb, id: `${clipId}-cb${cb.trace}` }, cb.trace)), scene.annotations.length > 0 && _jsx(AnnotationLayer, { annotations: scene.annotations, ...annotationOpts }), overlay] }));
+                    }), [...patterns].map(([key, p]) => _jsx(PatternDef, { id: patternIds.get(key), pattern: p }, key))] }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), scene.subplots.map(s => _jsx("rect", { className: "pltly-plot-bg", "data-subplot": s.id, x: s.x, y: s.y, width: s.width, height: s.height, fill: scene.plotBg }, s.id)), layers.imagesBelowPaper, layers.shapesBelow, layers.imagesBelowAxes, axes.map(axis => gridLayer(axis, axis.minorGrid, `pltly-${axis.id}minorgrid`)), axes.map(axis => gridLayer(axis, axis.grid, `pltly-${axis.id}grid`)), axes.map(zeroLayer), _jsx("g", { className: "pltly-marks", children: marks }), axes.map(axis => _jsx(AxisLayer, { axis: axis, opacity: axisOpacity(axis) }, axis.id)), layers.imagesAbove, layers.shapesAbove, layers.groupMeans, barTexts, standalone ? glMarks : glTraces.length > 0 && GlCanvas && _jsx(GlCanvas, { traces: glTraces, width: scene.width, height: scene.height }), scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), scene.colorbars.map(cb => _jsx(ColorbarLayer, { cb: cb, id: `${clipId}-cb${cb.trace}` }, cb.trace)), scene.annotations.length > 0 && _jsx(AnnotationLayer, { annotations: scene.annotations, ...annotationOpts }), overlay] }));
 });

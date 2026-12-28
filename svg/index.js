@@ -6,6 +6,7 @@ export * from './ticks.js';
 export { findExtremes, concatExtremes, getAutoRange } from './autorange.js';
 export { barText } from './barText.js';
 export { barCrossTraceCalc } from './bars.js';
+export { groupMeanCalc, groupMeans, positionMeans, trailingGroupMeans, trailingMeans } from './groupMeans.js';
 export * from './schema.js';
 export * from './scene.js';
 export * from './SvgPlot.js';

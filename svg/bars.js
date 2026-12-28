@@ -96,6 +96,10 @@ class Sieve {
     }
 }
 const isNum = (v) => typeof v === 'number' && isFinite(v);
+/** A bar trace's orientation (plotly's default: horizontal with `x` but no `y`). */
+export function barOrientation(t) {
+    return t.orientation ?? (t.x && !t.y ? 'h' : 'v');
+}
 /**
  * Cross-trace bar calc for the (visible) bar traces of one orientation on one pair of axes.
  * plotly: cross_trace_calc.ts#setGroupPositions. `group` mode leaves traces with an `offset` out of the

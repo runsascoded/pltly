@@ -12,6 +12,7 @@
  * category position axes, histogram/funnel/waterfall/barpolar, `cornerradius`.
  */
 import { type AxisKind, type Extremes } from './autorange.js';
+import type { BarTrace } from './schema.js';
 export type BarMode = 'group' | 'stack' | 'overlay' | 'relative';
 export interface BarInput {
     orientation: 'v' | 'h';
@@ -85,6 +86,8 @@ export declare function distinctVals(valsIn: number[]): {
     vals: number[];
     minDiff: number;
 };
+/** A bar trace's orientation (plotly's default: horizontal with `x` but no `y`). */
+export declare function barOrientation(t: Pick<BarTrace, 'orientation' | 'x' | 'y'>): 'v' | 'h';
 /**
  * Cross-trace bar calc for the (visible) bar traces of one orientation on one pair of axes.
  * plotly: cross_trace_calc.ts#setGroupPositions. `group` mode leaves traces with an `offset` out of the

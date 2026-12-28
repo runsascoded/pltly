@@ -676,6 +676,9 @@ export function eventPoint(p) {
     else if (t.kind === 'bar') {
         out.label = t.orientation === 'h' ? p.yVal : p.xVal;
         out.value = t.orientation === 'h' ? p.xVal : p.yVal;
+        const mean = p.index === null ? undefined : t.groupmean?.row[p.index];
+        if (mean !== undefined)
+            out.groupmean = mean;
     }
     // (a heatmap's arrays are `[row][column]`)
     const { cell } = p;

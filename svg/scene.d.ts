@@ -36,6 +36,7 @@ import { type AxisSide, type Box, type LabelRotation } from './axisLabels.js';
 import { type PatternScene } from './pattern.js';
 import { type BarText } from './barText.js';
 import { type AnnotationScene } from './annotations.js';
+import { type FigureGroupMeans } from './groupMeans.js';
 import { type ShapeScene } from './shapes.js';
 import type { ImageLayers } from './images.js';
 import { type AxisType } from './ticks.js';
@@ -343,6 +344,12 @@ export interface Scene {
         below: ShapeScene[];
         above: ShapeScene[];
     };
+    /** `layout.groupmeans` (pltly): the lines (underlays first), over the shapes above, and under bar labels with
+     *  `bartextlayer: 'above'`; and what they were drawn from, for `LayoutSceneOpts.groupMeans`. */
+    groupMeans?: {
+        lines: ShapeScene[];
+        calc: FigureGroupMeans;
+    };
     /** `layout.images`, around the shapes of their layer (they don't widen the axes). */
     images: ImageLayers;
     /** `layout.annotations`, over everything but the hover labels. */
@@ -377,6 +384,10 @@ export interface LayoutSceneOpts {
     /** What the figure needs beyond scatter and bar traces (`pltly/svg/modules`): `histogram`, `heatmap`, `scattergl`,
      *  `scaleanchor`, `images`. */
     modules?: readonly SvgModule[];
+    /** `layout.groupmeans`' lines and hover means, from another layout of the figure (`scene.groupMeans.calc`), in place
+     *  of this one's bars: `<SvgPlot>` passes the unstyled layout's, so restyling or hiding traces for a hovered or
+     *  pinned legend item leaves them alone. */
+    groupMeans?: FigureGroupMeans;
 }
 /** The module named `name`, if `modules` has it. */
 export declare function moduleOf<N extends SvgModuleName>(modules: readonly SvgModule[] | undefined, name: N): Extract<SvgModule, {

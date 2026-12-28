@@ -171,6 +171,7 @@ export const BAR_SPEC = {
     offsetgroup: isString,
     alignmentgroup: isString,
     marker: BAR_MARKER_SPEC,
+    groupmean: [true, false],
     ...BAR_TEXT_SPEC,
 };
 const HISTOGRAM_BINS_SPEC = { start: isNumber, end: isNumber, size: (v) => isNumber(v) && v > 0 };
@@ -488,6 +489,13 @@ export const LAYOUT_SPEC = {
     bartextpriority: isNumber,
     bartextminsize: isNonNegNumber,
     bartextlayer: ['traces', 'above'],
+    groupmeans: {
+        visible: [true, false],
+        window: (v) => Number.isInteger(v) && v >= 1,
+        line: { color: isString, width: isNonNegNumber, dash: DASHES, opacity: isFraction },
+        underlay: { color: isString, width: isNonNegNumber, opacity: isFraction },
+        hovertemplate: isString,
+    },
     dragmode: ['pan', 'zoom', 'select', 'lasso', false],
     clickmode: ['event', 'none'],
     uirevision: IGNORED,

@@ -174,9 +174,13 @@ function layoutUnified(result, model, measure, t0) {
     const c0 = result.points[0];
     const template = (axLetter === 'x' ? xa : yAxisOf(model, c0.trace)).unifiedHoverTitle;
     const lineHeight = font.size * LINE_SPACING;
-    const label = template ? templateString(template, axLetter === 'x' ? { x: c0.xVal } : { y: c0.yVal }, {}) : t0 ?? '';
+    // `layout.groupmeans` (pltly): the position's mean, from its first bar that has one
+    const groupmean = grouped.map(pt => pt.trace.kind === 'bar' && pt.index !== null ? pt.trace.groupmean?.flat[pt.index] : undefined).find(v => v !== undefined);
+    const meanData = groupmean === undefined ? {} : { groupmean };
+    const label = template ? templateString(template, { ...axLetter === 'x' ? { x: c0.xVal } : { y: c0.yVal }, ...meanData }, {}) : t0 ?? '';
+    const meanText = model.groupMeanHovertemplate !== undefined && groupmean !== undefined ? templateString(model.groupMeanHovertemplate, { x: c0.xVal, y: c0.yVal, groupmean }, {}) : '';
     const extras = grouped.filter(onTitle).sort((a, b) => a.trace.index - b.trace.index).map(pt => labelTexts(pt, true, mode, t0, false).text);
-    const titleText = [label, ...extras].filter(t => t !== '').join(' · ');
+    const titleText = [label, meanText, ...extras].filter(t => t !== '').join(' · ');
     const titleLines = titleText ? splitLines(titleText) : [];
     const titleWidth = titleText ? textBox(titleText, font, measure).width : 0;
     const titleHeight = lineHeight * titleLines.length;

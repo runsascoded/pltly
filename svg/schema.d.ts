@@ -191,6 +191,41 @@ export interface BarTrace extends TraceBase, BarTextAttrs {
         };
         pattern?: PatternLayout;
     };
+    /** pltly's, with `layout.groupmeans`: `false` leaves the trace's values out of the means (and out of trailing
+     *  windows), e.g. a year that would skew them; its bars are still drawn, and spanned by the lines. Default `true`. */
+    groupmean?: boolean;
+}
+/** `layout.groupmeans` (pltly's): lines at the means of grouped bars' values (`groupMeans` / `trailingGroupMeans` give
+ *  the numbers). Hovering or pinning a legend item leaves them alone. */
+export interface GroupMeansLayout {
+    /** Default `true`. */
+    visible?: boolean;
+    /** Unset: one flat line per position, across its group of bars (the first bar's start to the last's end), at the
+     *  mean of the drawn bars' values there; a `legendonly` trace, one with `groupmean: false` and a missing value are
+     *  left out, and a position with no values gets no line. `n` (a whole number, 1 or more): per trace, the mean of
+     *  its value and those of the `n - 1` traces before it in data order, as a point over its bar, joined to the next
+     *  drawn trace's at that position (a trailing n-year mean, each year a trace). Windows count `legendonly` traces
+     *  too (years before the first drawn one: `legendonly` traces with `showlegend: false`), not those with `groupmean:
+     *  false`; a missing value, or too few traces before, leaves the point out, breaking the line. */
+    window?: number;
+    /** Default: the layout's font color, width 2, opacity 0.9. */
+    line?: {
+        color?: string;
+        width?: number;
+        dash?: Dash;
+        opacity?: number;
+    };
+    /** A wider line under each, so it reads over bars of any color. Default: the paper color, `line.width + 2`,
+     *  opacity 0.6; width 0 for none. */
+    underlay?: {
+        color?: string;
+        width?: number;
+        opacity?: number;
+    };
+    /** A unified hover box's title gets this, after the x label and a `' · '`, where the position has a mean (e.g. `'avg
+     *  %{groupmean:.1f}'`). `%{groupmean}` is that mean in `xaxis.unifiedhovertitle.text` too, and in a bar trace's
+     *  `hovertemplate`, its point's: with `window`, the trace's trailing mean, else the position's. */
+    hovertemplate?: string;
 }
 /** Bar labels, on bars and histograms (a histogram's by bin, from the first nonempty one). */
 export interface BarTextAttrs {
@@ -858,6 +893,10 @@ export interface Layout {
      *  faded and clipped as its bars are), under the legend, colorbars and annotations; e.g. value labels over a mean
      *  line, which `layer: 'below'` would hide under the bars. Default `'traces'`. */
     bartextlayer?: 'traces' | 'above';
+    /** pltly's (plotly ignores it): lines at the means of grouped bars' values, by position (a month's over the years,
+     *  each year a trace), over the bars and under bar labels with `bartextlayer: 'above'`, with no hover rows or
+     *  legend items. Not with `barmode` `'stack'` / `'relative'`. */
+    groupmeans?: GroupMeansLayout;
     /** What dragging the plot area does to the axes without `fixedrange` (`<SvgPlot>`'s `onRelayout` gets the new
      *  ranges): `'zoom'` (plotly's default) zooms to a box, `'pan'` pans; `'select'`, `'lasso'` and `false` do nothing.
      *  Touch drags scroll the page unless `touchDrag`. */

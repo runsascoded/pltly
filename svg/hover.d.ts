@@ -159,6 +159,12 @@ export interface HoverBarTrace extends HoverTraceBase {
         ph?: [number, number][];
         pts: number[][];
     };
+    /** `layout.groupmeans` (pltly), by point: the mean at its position (`flat`: the unified title's), and its row's
+     *  (`row`: its event's `groupmean`, `%{groupmean}` in its `hovertemplate`). */
+    groupmean?: {
+        flat: readonly (number | undefined)[];
+        row: readonly (number | undefined)[];
+    };
 }
 export interface HoverHeatmapTrace extends HoverTraceBase {
     kind: 'heatmap';
@@ -225,6 +231,8 @@ export interface HoverModel {
     };
     legendBgcolor: string;
     legendBordercolor: string;
+    /** `layout.groupmeans.hovertemplate` (pltly): a unified box's title gets it where the position has a mean. */
+    groupMeanHovertemplate?: string;
 }
 /** An axis by id. */
 export declare const axisById: (model: HoverModel, id: AxisId) => HoverAxis;
@@ -352,6 +360,9 @@ export interface HoverEventPoint {
     /** Bars: plotly's `label` (position) and `value` (size). */
     label?: number | string;
     value?: number | string;
+    /** A bar's, with `layout.groupmeans` (pltly): its trailing mean (`window`), else its position's, where there is
+     *  one. */
+    groupmean?: number;
 }
 /** An emitted event's point: `HoverEventPoint` + where it's drawn. Not a plotly field: plotly events
  *  carry live axis objects (`xaxis.l2p`, `_offset`) to compute it from. */

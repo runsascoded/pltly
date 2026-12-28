@@ -6,6 +6,7 @@ export * from './ticks.js';
 export { findExtremes, concatExtremes, getAutoRange, type Extreme, type Extremes, type FindExtremesOpts } from './autorange.js';
 export { barText, type BarText, type BarTextArgs, type BarTextFont } from './barText.js';
 export { barCrossTraceCalc, type BarInput, type BarDatum, type BarMode } from './bars.js';
+export { groupMeanCalc, groupMeans, positionMeans, trailingGroupMeans, trailingMeans, type FigureGroupMeans, type GroupMeanCalc, type GroupMeansOpts, type GroupMeanTrace, type MeanSegment, type MeanSeries, type PositionMean } from './groupMeans.js';
 export type { AnnotationScene } from './annotations.js';
 export type { AnnotationEvent, AnnotationHandlers } from './AnnotationLayer.js';
 export type { LegendItemRenderer, LegendItemState } from './LegendLayer.js';
