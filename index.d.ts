@@ -30,7 +30,7 @@ export { aggregateDate, aggregateLinear, rollingDate, rollingLinear, getDefaultW
 export { modeParam, resolveMode, valueParam, labelParam, labelModes, labelOptions, LABEL_MODES, resolveLabels, legendModeParam, FADE_OPACITY, type PlotMode, type ValueMode, type PctOf, type LabelMode, type LabelOff, type LabelOption, type LegendMode, type UrlCodec, } from './core/plot-modes.js';
 export { iconShapes, iconSvg, type IconColors, type IconShow, } from './core/series-icons.js';
 export { fmtNum, fmtPct, } from './core/fmt.js';
-export { figureTable, formatCell, toCsv, csvFileName, type DataTable, type TableCell, type TableTrace, type TableLayout, type FigureTableOpts, } from './core/table.js';
+export { figureTable, formatCell, roundCell, toCsv, csvFileName, type CsvOpts, type DataTable, type TableCell, type TableTrace, type TableLayout, type FigureTableOpts, } from './core/table.js';
 export { MEAN_MODES, meanParam, resolveMeanMode, meanLabel, meanWindow, seriesMeans, meanLine, type MeanMode, type SeriesValues, } from './core/means.js';
 export { useAggregation, useDateAggregation, useLinearAggregation, type UseAggregationOptions, type UseAggregationResult, type UseDateAggregationOptions, type UseDateAggregationResult, type UseLinearAggregationOptions, type UseLinearAggregationResult, type DateAggregatedPoint as ReactDateAggregatedPoint, type DateSmoothedPoint as ReactDateSmoothedPoint, } from './react/useAggregation.js';
 export { useMultiSeriesAggregation, type SeriesData, type UseMultiSeriesAggregationOptions, type SeriesAggregatedData, type UseMultiSeriesAggregationResult, } from './react/useMultiSeriesAggregation.js';
@@ -39,7 +39,7 @@ export { buildTraces, type TraceConfig, type BuildTracesOptions, type PlotlyTrac
 export { getResponsiveTicks, createLayout, type ResponsiveTicksOptions, type CreateLayoutOptions, } from './plotly/layout.js';
 export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive.js';
 export { fadeColor, lightenColor, type FadeOptions, } from './plotly/fade.js';
-export { themedLayout, DARK_THEME, LIGHT_THEME, type PlotTheme, } from './plotly/theme.js';
+export { themedLayout, themedHoverLabel, DARK_THEME, LIGHT_THEME, type PlotTheme, } from './plotly/theme.js';
 export { repelLabels, repelToAnnotations, } from './plotly/repel.js';
 export { type RepelPoint, type RepelObstacle, type RepelOptions, type RepelOffset, type RepelPlacement, type RepelLayout, } from './plotly/repel-types.js';
 export { getSeriesLineProps, type SeriesStrategy, type HslConfig, type SeriesStyleConfig, type LineProps, } from './plotly/series-style.js';

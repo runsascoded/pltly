@@ -38,8 +38,8 @@ function backgroundBehind(el) {
     return undefined;
 }
 /** A CSV with anything past ASCII starts with a byte-order mark, so Excel reads it as UTF-8 */
-function download(table, name) {
-    const csv = toCsv(table);
+function download(table, name, rounded) {
+    const csv = toCsv(table, { rounded });
     const blob = new Blob([/[^\x00-\x7f]/.test(csv) ? '\ufeff' + csv : csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -48,7 +48,7 @@ function download(table, name) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export function PlotDataTable({ data, layout, table: given, name, defaultOpen = false, className, style, xLabel, formatX, legendonly, total }) {
+export function PlotDataTable({ data, layout, table: given, name, defaultOpen = false, csv = 'raw', className, style, xLabel, formatX, legendonly, total }) {
     const [open, setOpen] = useState(defaultOpen);
     const { isDark, theme } = useTheme();
     const ref = useRef(null);
@@ -62,7 +62,7 @@ export function PlotDataTable({ data, layout, table: given, name, defaultOpen = 
         return null;
     const format = table.format ?? formatCell;
     const head = { position: 'sticky', top: 0, background: `var(--pltly-datatable-head-bg, ${pageBg ?? theme.bg})`, borderBottom: `1px solid ${BORDER}` };
-    return (_jsxs("div", { ref: ref, className: ['pltly-datatable', className].filter(Boolean).join(' '), "data-pltly-keep-pin": "", style: { fontSize: '0.85em', margin: '0.25em 0 0.5em', ...style }, children: [_jsxs("div", { className: "pltly-datatable-buttons", style: { display: 'flex', justifyContent: 'flex-end', gap: '0.5em' }, children: [_jsxs("button", { type: "button", className: "pltly-datatable-toggle", "aria-expanded": open, onClick: () => setOpen(!open), style: BUTTON, children: [_jsx("span", { "aria-hidden": true, children: open ? '▾' : '▸' }), " Table"] }), _jsxs("button", { type: "button", className: "pltly-datatable-csv", onClick: () => download(table, name), style: BUTTON, children: [_jsx("span", { "aria-hidden": true, children: "\u2913" }), " CSV"] })] }), open && (_jsx("div", { className: "pltly-datatable-scroll", role: "region", "aria-label": name ? `${name}: data` : 'Chart data', tabIndex: 0, style: { maxHeight: 'var(--pltly-datatable-max-height, 27.4em)', overflow: 'auto', marginTop: '0.4em', border: `1px solid ${BORDER}`, borderRadius: 4 }, children: _jsxs("table", { style: { borderCollapse: 'collapse', width: '100%', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }, children: [_jsx("thead", { children: _jsx("tr", { children: table.columns.map((c, i) => _jsx("th", { scope: "col", style: { ...(i ? CELL : FIRST), ...head, fontWeight: 600 }, children: c }, i)) }) }), _jsx("tbody", { children: table.rows.map((r, ri) => (_jsx("tr", { style: ri % 2 ? { background: 'var(--pltly-datatable-stripe, color-mix(in srgb, currentColor 6%, transparent))' } : undefined, children: r.map((v, i) => i
+    return (_jsxs("div", { ref: ref, className: ['pltly-datatable', className].filter(Boolean).join(' '), "data-pltly-keep-pin": "", style: { fontSize: '0.85em', margin: '0.25em 0 0.5em', ...style }, children: [_jsxs("div", { className: "pltly-datatable-buttons", style: { display: 'flex', justifyContent: 'flex-end', gap: '0.5em' }, children: [_jsxs("button", { type: "button", className: "pltly-datatable-toggle", "aria-expanded": open, onClick: () => setOpen(!open), style: BUTTON, children: [_jsx("span", { "aria-hidden": true, children: open ? '▾' : '▸' }), " Table"] }), _jsxs("button", { type: "button", className: "pltly-datatable-csv", onClick: () => download(table, name, csv === 'rounded'), style: BUTTON, children: [_jsx("span", { "aria-hidden": true, children: "\u2913" }), " CSV"] })] }), open && (_jsx("div", { className: "pltly-datatable-scroll", role: "region", "aria-label": name ? `${name}: data` : 'Chart data', tabIndex: 0, style: { maxHeight: 'var(--pltly-datatable-max-height, 27.4em)', overflow: 'auto', marginTop: '0.4em', border: `1px solid ${BORDER}`, borderRadius: 4 }, children: _jsxs("table", { style: { borderCollapse: 'collapse', width: '100%', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4 }, children: [_jsx("thead", { children: _jsx("tr", { children: table.columns.map((c, i) => _jsx("th", { scope: "col", style: { ...(i ? CELL : FIRST), ...head, fontWeight: 600 }, children: c }, i)) }) }), _jsx("tbody", { children: table.rows.map((r, ri) => (_jsx("tr", { style: ri % 2 ? { background: 'var(--pltly-datatable-stripe, color-mix(in srgb, currentColor 6%, transparent))' } : undefined, children: r.map((v, i) => i
                                     ? _jsx("td", { style: CELL, children: format(v, i) }, i)
                                     : _jsx("th", { scope: "row", style: FIRST, children: format(v, i) }, i)) }, ri))) })] }) }))] }));
 }

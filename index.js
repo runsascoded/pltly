@@ -31,7 +31,7 @@ export { aggregateDate, aggregateLinear, rollingDate, rollingLinear, getDefaultW
 export { modeParam, resolveMode, valueParam, labelParam, labelModes, labelOptions, LABEL_MODES, resolveLabels, legendModeParam, FADE_OPACITY, } from './core/plot-modes.js';
 export { iconShapes, iconSvg, } from './core/series-icons.js';
 export { fmtNum, fmtPct, } from './core/fmt.js';
-export { figureTable, formatCell, toCsv, csvFileName, } from './core/table.js';
+export { figureTable, formatCell, roundCell, toCsv, csvFileName, } from './core/table.js';
 export { MEAN_MODES, meanParam, resolveMeanMode, meanLabel, meanWindow, seriesMeans, meanLine, } from './core/means.js';
 // React hooks and components
 export { useAggregation, useDateAggregation, useLinearAggregation, } from './react/useAggregation.js';
@@ -42,7 +42,7 @@ export { buildTraces, } from './plotly/traces.js';
 export { getResponsiveTicks, createLayout, } from './plotly/layout.js';
 export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive.js';
 export { fadeColor, lightenColor, } from './plotly/fade.js';
-export { themedLayout, DARK_THEME, LIGHT_THEME, } from './plotly/theme.js';
+export { themedLayout, themedHoverLabel, DARK_THEME, LIGHT_THEME, } from './plotly/theme.js';
 export { repelLabels, repelToAnnotations, } from './plotly/repel.js';
 export { getSeriesLineProps, } from './plotly/series-style.js';
 export { generateDateTicks, } from './plotly/date-ticks.js';

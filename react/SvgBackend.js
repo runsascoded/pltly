@@ -18,7 +18,7 @@ import { useFittedTicks } from './useFittedTicks.js';
 import { useMatchMedia } from './useMatchMedia.js';
 import { usePlotlyConfig } from './PlotlyProvider.js';
 import { SVG_LEGEND, useLegendDragReorder } from './useLegendDragReorder.js';
-import { themedLayout } from '../plotly/theme.js';
+import { themedHoverLabel, themedLayout } from '../plotly/theme.js';
 import { autoMobileLayout } from '../mobile/touch.js';
 import { SvgPlot } from '../svg/SvgPlot.js';
 import { moduleOf } from '../svg/scene.js';
@@ -108,7 +108,9 @@ function SvgBackendView({ onDrawn, ...props }) {
     const applyTicks = fittedTicks.apply;
     const layout = useMemo(() => {
         const merged = applyTicks(mergePlotLayouts(disableTheme ? {} : themedLayout(theme), mobileFix ? autoMobileLayout(isTouch) : {}, rangedLayout));
-        return hasCustomHover ? { ...merged, hovermode: 'x' } : merged;
+        if (hasCustomHover)
+            return { ...merged, hovermode: 'x' };
+        return disableTheme ? merged : themedHoverLabel(merged, theme);
     }, [disableTheme, mobileFix, theme, isTouch, rangedLayout, hasCustomHover, applyTicks]);
     const userOnRelayout = props.onRelayout;
     const onRelayout = useCallback(update => {

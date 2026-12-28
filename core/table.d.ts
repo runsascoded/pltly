@@ -5,6 +5,9 @@ export interface DataTable {
     rows: TableCell[][];
     /** How a cell shows in a table (a CSV keeps `rows` as they are). Default: `formatCell` */
     format?: (cell: TableCell, col: number) => string;
+    /** How a cell reads in a rounded CSV (`toCsv(table, { rounded: true })`): as the table shows it, without thousands
+     *  separators, a currency symbol or an SI prefix. Default: `roundCell` */
+    csvFormat?: (cell: TableCell, col: number) => string;
 }
 type Fields<K extends string> = {
     [k in K]?: unknown;
@@ -28,6 +31,9 @@ export interface FigureTableOpts {
 }
 /** A number with thousands separators, to 2 decimals unless whole; `null` as nothing */
 export declare function formatCell(cell: TableCell, col: number): string;
+/** A cell in a rounded CSV, as `formatCell` shows it without thousands separators: whole numbers as they are, others
+ *  to 2 decimals; `null` as nothing */
+export declare function roundCell(cell: TableCell, col: number): string;
 /**
  * A figure's plotted numbers: one row per x value (a horizontal bar's y), one column per series.
  *
@@ -44,8 +50,13 @@ export declare function formatCell(cell: TableCell, col: number): string;
  *   or the axis' `hoverformat`; `x…` for horizontal bars), else `formatCell`.
  */
 export declare function figureTable(data: readonly TableTrace[], layout?: TableLayout, opts?: FigureTableOpts): DataTable;
-/** A table as CSV: a header row, then `rows` as they are (`null` as an empty cell), quoted per RFC 4180 */
-export declare function toCsv({ columns, rows }: Pick<DataTable, 'columns' | 'rows'>): string;
+export interface CsvOpts {
+    /** Numbers as the table shows them, without thousands separators (`csvFormat`, else `roundCell`). Default: as
+     *  plotted */
+    rounded?: boolean;
+}
+/** A table as CSV: a header row, then `rows` (`null` as an empty cell), quoted per RFC 4180: as plotted, or rounded */
+export declare function toCsv(table: Pick<DataTable, 'columns' | 'rows' | 'csvFormat'>, { rounded }?: CsvOpts): string;
 /** A CSV's file name for a chart's name: "NJ Crash Data: People, by Victim Type" →
  *  "nj-crash-data-people-by-victim-type.csv"; `"data.csv"` for no name */
 export declare function csvFileName(name?: string): string;

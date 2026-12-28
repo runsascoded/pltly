@@ -17,6 +17,9 @@ export interface DataTableOptions extends FigureTableOpts {
     table?: DataTable;
     /** Show the table at first (default: only the buttons) */
     defaultOpen?: boolean;
+    /** The CSV's numbers: as plotted (`'raw'`, the default), or as the table shows them, without thousands separators
+     *  (`'rounded'`: `toCsv(table, { rounded: true })`) */
+    csv?: 'raw' | 'rounded';
     className?: string;
     style?: CSSProperties;
 }
@@ -28,4 +31,4 @@ export interface PlotDataTableProps extends DataTableOptions {
 }
 /** `datatable` (`<Plot>`'s, `<SvgBackend>`'s) as `<PlotDataTable>`'s options, or `undefined` for none */
 export declare const dataTableOptions: (datatable: boolean | DataTableOptions | undefined) => DataTableOptions | undefined;
-export declare function PlotDataTable({ data, layout, table: given, name, defaultOpen, className, style, xLabel, formatX, legendonly, total }: PlotDataTableProps): import("react/jsx-runtime").JSX.Element | null;
+export declare function PlotDataTable({ data, layout, table: given, name, defaultOpen, csv, className, style, xLabel, formatX, legendonly, total }: PlotDataTableProps): import("react/jsx-runtime").JSX.Element | null;
