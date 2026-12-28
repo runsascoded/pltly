@@ -98,6 +98,8 @@ For stacked bar charts, fading non-solo traces still takes up stack space. Use `
 <Plot data={stackedBars} layout={layout} soloMode="hide" />
 ```
 
+A stack's legend and unified hover box list it top-first, as it's drawn, on both backends. plotly does that too, until a trace has a `legendgroup`: then `grouped+reversed` reverses within each group, not the groups' order, so a group per series (to fade or hide its parts together) lists the stack bottom-first. When no group has more than one legend item, `<Plot>` sets `legend.traceorder: 'reversed'` (`stackTraceorder`); a layout's own `traceorder` wins.
+
 ### Event callbacks
 
 ```tsx
@@ -348,6 +350,7 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 |--------|-------------|
 | `themedLayout(theme)` | Plotly layout props for a `PlotTheme` |
 | `themedHoverLabel(layout, theme)` | A unified hover box on the theme's background where it would be white (plotly's, over `themedLayout`'s transparent paper); `<Plot>` applies it on both backends |
+| `stackTraceorder(data, layout)` / `withStackTraceorder(layout, order)` | `'reversed'` for a stack whose legendgroups have one legend item each (top-first, where plotly's `grouped+reversed` would list it bottom-first); `<Plot>` applies it on both backends |
 | `DARK_THEME` / `LIGHT_THEME` | Built-in theme presets |
 | `fadeColor(hex)` | Desaturate a hex color for inactive traces (HSL) |
 | `lightenColor(hex, amount)` | Blend a hex color toward white |

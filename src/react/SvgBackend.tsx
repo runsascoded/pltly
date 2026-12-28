@@ -22,6 +22,7 @@ import { usePlotlyConfig } from './PlotlyProvider'
 import { SVG_LEGEND, useLegendDragReorder } from './useLegendDragReorder'
 import type { UseTraceHighlightReturn } from './useTraceHighlight'
 import { themedHoverLabel, themedLayout } from '../plotly/theme'
+import { stackTraceorder, withStackTraceorder } from '../plotly/stack-order'
 import { autoMobileLayout } from '../mobile/touch'
 import type { DoubleClick, TouchMode } from '../svg/pan'
 import { SvgPlot, type SvgPlotProps } from '../svg/SvgPlot'
@@ -191,11 +192,13 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
   const rangedLayout = useMemo(() => withXRange(userLayout ?? {}, xRange), [userLayout, xKey])
   const fittedTicks = useFittedTicks(fitTicks, data, rangedLayout, ref)
   const applyTicks = fittedTicks.apply
+  // (a string, so a new `data` array alone doesn't rebuild the layout)
+  const stackOrder = useMemo(() => stackTraceorder(data, rangedLayout), [data, rangedLayout])
   const layout = useMemo(() => {
-    const merged = applyTicks(mergePlotLayouts<SvgLayout>(disableTheme ? {} : themedLayout(theme), mobileFix ? autoMobileLayout(isTouch) : {}, rangedLayout))
+    const merged = withStackTraceorder(applyTicks(mergePlotLayouts<SvgLayout>(disableTheme ? {} : themedLayout(theme), mobileFix ? autoMobileLayout(isTouch) : {}, rangedLayout)), stackOrder)
     if (hasCustomHover) return { ...merged, hovermode: 'x' as const }
     return disableTheme ? merged : themedHoverLabel(merged, theme)
-  }, [disableTheme, mobileFix, theme, isTouch, rangedLayout, hasCustomHover, applyTicks])
+  }, [disableTheme, mobileFix, theme, isTouch, rangedLayout, hasCustomHover, applyTicks, stackOrder])
   const userOnRelayout = props.onRelayout
   const onRelayout = useCallback<NonNullable<SvgPlotProps['onRelayout']>>(update => {
     if (!controlledX) fittedTicks.onRelayout(update)

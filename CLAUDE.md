@@ -74,6 +74,7 @@ src/
 │   ├── series-traces.ts # seriesTraces: stack / group / lines, counts / %, value labels
 │   ├── label-fit.ts     # Where value labels fit: across / along a bar, or above those that stand clear
 │   ├── means.ts         # withMeans: a by-month figure's means for a MeanMode (groupmeans and the years before, or a dotted line; each row's trailing mean)
+│   ├── stack-order.ts   # stackTraceorder: a stack's legend (and unified hover box) top-first when each legendgroup has one item (both backends' <Plot>)
 │   ├── bar-labels.ts    # barLabels: grouped bars' value labels by coverage (none / highs / all), their layout keys and top margin
 │   ├── legend-below.ts  # legendBelow: fixed distance under the axis, and its margin
 │   ├── notes.ts         # noteLayers / withNotes: plot notes' bands, lines and markers (by year / month / day); noteHoverTrace: their line in the unified hover box

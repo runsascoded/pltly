@@ -203,6 +203,13 @@ export {
 } from './plotly/theme'
 
 export {
+  stackTraceorder,
+  withStackTraceorder,
+  type StackOrderTrace,
+  type StackOrderLayout,
+} from './plotly/stack-order'
+
+export {
   repelLabels,
   repelToAnnotations,
 } from './plotly/repel'

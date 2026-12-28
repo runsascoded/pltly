@@ -23,6 +23,7 @@ import type { UseTraceHighlightReturn } from './useTraceHighlight'
 import type { PlotBaseProps } from './plot-props'
 import type { SvgBackendProps } from './SvgBackend'
 import { themedHoverLabel, themedLayout } from '../plotly/theme'
+import { stackTraceorder, withStackTraceorder } from '../plotly/stack-order'
 import { fadeColor } from '../plotly/fade'
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch'
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider'
@@ -375,11 +376,12 @@ export function PlotlyPlot({
   // `mergedLayout`), and the ranges they had before it.
   const emptiedYAxes = useMemo(() => soloEmptiedYAxes(data as any[], hideActiveTrace).join(), [data, hideActiveTrace])
   const unsoloedRangesRef = useRef<Record<string, [number, number]>>({})
+  const stackOrder = useMemo(() => stackTraceorder(data, rangedLayout), [data, rangedLayout])
   const mergedLayout = useMemo<Partial<Layout>>(() => {
     // Layer order: theme → mobile-safe → user.
     const themed = disableTheme ? {} : themedLayout(theme)
     const mobile = disableMobileFix ? {} : autoMobileLayout(isTouch)
-    let merged: any = applyTicks(mergePlotLayouts(themed, mobile, rangedLayout ?? {}))
+    let merged: any = withStackTraceorder(applyTicks(mergePlotLayouts(themed, mobile, rangedLayout ?? {})), stackOrder)
     if (customHover) merged.hovermode = 'x'
     else if (!disableTheme) merged = themedHoverLabel(merged, theme)
     // In `soloMode: 'hide'` with an active trace, override the consumer's
@@ -397,7 +399,7 @@ export function PlotlyPlot({
       }
     }
     return merged
-  }, [disableTheme, disableMobileFix, theme, rangedLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes, applyTicks])
+  }, [disableTheme, disableMobileFix, theme, rangedLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes, applyTicks, stackOrder])
   const { remeasure, resizes } = usePlotlyAutosize(plotDivRef, mergedLayout, width > 0)
   useUnifiedHoverY(ref, mergedLayout.hovermode === 'x unified' ? unifiedHoverY : undefined)
 
