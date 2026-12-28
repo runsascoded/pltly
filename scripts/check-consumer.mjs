@@ -40,26 +40,22 @@ for (const dep of Object.keys(ownPkg.dependencies ?? {})) {
 
 /** The app's own `paths`, which ours replace rather than merge with: kept relative to an inherited `baseUrl`, else
  *  made absolute (they're relative to the config that sets them). */
-const shown = JSON.parse(execFileSync(tsc, ['-p', join(app, tsconfig), '--showConfig'], { cwd: app, encoding: 'utf8' })).compilerOptions
+const shownConfig = JSON.parse(execFileSync(tsc, ['-p', join(app, tsconfig), '--showConfig'], { cwd: app, encoding: 'utf8' }))
+const shown = shownConfig.compilerOptions
 const appPaths = Object.fromEntries(Object.entries(shown.paths ?? {}).map(([k, vs]) => [k, shown.baseUrl ? vs : vs.map(v => resolve(app, v))]))
-const dist = join(pkg, 'dist')
 const base = {
   extends: join(app, tsconfig),
   compilerOptions: { noEmit: true, composite: false, incremental: false, tsBuildInfoFile: null },
-  include: [join(app, 'src')],
+  /** The config's own files (inherited, relative to it); a solution-style config (`references` only) has none: then
+   *  the app's `src` */
+  ...!shownConfig.files?.length && { include: [join(app, 'src')] },
 }
+/** `pltly`'s entries (`package.json` `exports`) → the copy's `.d.ts` files: every entry, so none falls back to the
+ *  app's pinned copy (whose types then clash with the build's) */
+const typePaths = Object.fromEntries(Object.entries(ownPkg.exports).map(([k, v]) => ['pltly' + k.slice(1), [join(pkg, v.types)]]))
 const local = {
   ...base,
-  compilerOptions: {
-    ...base.compilerOptions,
-    paths: {
-      ...appPaths,
-      'pltly': [join(dist, 'index.d.ts')],
-      'pltly/react/svg': [join(dist, 'react/svg.d.ts')],
-      'pltly/svg/static': [join(dist, 'svg/static.d.ts')],
-      'pltly/*': [join(dist, '*/index.d.ts')],
-    },
-  },
+  compilerOptions: { ...base.compilerOptions, paths: { ...appPaths, ...typePaths } },
 }
 /** The app's `tsc` errors with `config`, one per line, paths relative to the app. */
 function errors(name, config) {
