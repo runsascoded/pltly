@@ -219,12 +219,13 @@ test.describe('tip', () => {
     await page.goto('/pie.html?q=pie-expenses')
     await page.waitForSelector(`${PIE} .pltly-pie-wedge`)
     const outside = () => page.locator(PIE).evaluate(el => [...el.querySelectorAll('.pltly-pie-label')].filter(g => g.querySelector('polyline')).map(g => g.querySelector('text')?.textContent ?? null))
-    const all = ['Utilities 5.6%', 'Transit 4.1%', 'Health 2.9%', 'Phone 1.9%', 'Other 1.5%', 'Streaming 0.9%']
-    expect(await outside()).toEqual(all)
+    // Which wedges are labeled outside depends on the font's widths; the smallest, last clockwise, is in any
+    const before = await outside()
+    expect(before.at(-1)).toBe('Streaming 0.9%')
     await page.locator(`${PIE} .pltly-pie-wedge[data-label="Streaming"]`).focus()
     await settle(page)
     expect(await tip(page)).toEqual({ lines: ['Streaming', '28 · 0.9%'], inside: true })
-    expect(await outside()).toEqual([...all.slice(0, -1), null])
+    expect(await outside()).toEqual([...before.slice(0, -1), null])
   })
 
   test('a donut shows it in its middle, with no tip', async ({ page }) => {
