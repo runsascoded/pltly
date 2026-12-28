@@ -564,7 +564,9 @@ export interface XAxisLayout extends AxisLayout {
   constraintoward?: 'left' | 'center' | 'right'
 }
 
-interface YAxisBase extends AxisLayout {
+/** What `yaxis` and `yaxis2` share: the return type for a helper that builds either, whose caller adds `yaxis2`'s
+ *  `overlaying` / `syncround`. */
+export interface YAxisBase extends AxisLayout {
   /** Which side the labels and title go on (default `'left'`). */
   side?: 'left' | 'right'
   /** The x axis whose plot area's side it's drawn on (default: the first x axis in use). */
