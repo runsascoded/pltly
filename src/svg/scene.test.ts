@@ -7,6 +7,7 @@ import { layoutScene, marksInOrder, type LayoutSceneOpts, type Scene } from './s
 import { UnsupportedFeatureError, type AnnotationLayout, type Datum, type Layout, type LineShape, type ScatterTrace, type ShapeLayout, type Trace, type Y2AxisLayout } from './schema'
 import type { MeasureText } from './legend'
 import { barTextBox, type BarText } from './barText'
+import { sceneToSvg } from './static'
 
 const { round } = Math
 import { heatmap, histogram, images, scaleanchor, scattergl } from './modules'
@@ -1418,6 +1419,33 @@ describe('bars: base, offset groups, marker opacity', () => {
   it('`marker.opacity`: per bar, or for all; past the end of an array, opaque', () => {
     const opacities = (opacity?: number | number[]) => scene([{ type: 'bar', x: [1, 2, 3], y: [1, 2, 3], marker: { opacity } }]).bars[0].rects.map(r => r.opacity)
     expect([opacities(), opacities(0.5), opacities([0.3, 0.6])]).toEqual([[1, 1, 1], [0.5, 0.5, 0.5], [0.3, 0.6, 1]])
+  })
+})
+
+describe('bars: `crispEdges` (plotly bar/style.ts)', () => {
+  const bar = (y: number[], extra: Partial<Trace> = {}): Trace => ({ type: 'bar', x: [1, 2], y, ...extra } as Trace)
+  const crisp = (data: Trace[], layout: Layout = {}) => scene(data, layout).bars.map(b => b.crisp)
+  const outlined = { marker: { line: { width: 1, color: '#fff' } } }
+
+  it('stacked: when more than one trace is drawn, outlined or not', () => {
+    expect(crisp([bar([1, 2], outlined), bar([3, 4], outlined)], { barmode: 'stack' })).toEqual([true, true])
+    expect(crisp([bar([1, 2])], { barmode: 'stack' })).toEqual([false])
+    // a hidden trace isn't drawn, so doesn't count
+    expect(crisp([bar([1, 2]), bar([3, 4], { visible: 'legendonly' })], { barmode: 'stack' })).toEqual([false])
+    expect(crisp([bar([1, 2]), bar([3, 4])], { barmode: 'relative' })).toEqual([false, false])
+  })
+
+  it('gapless: when the trace has no outline', () => {
+    expect(crisp([bar([1, 2]), bar([3, 4], outlined)], { bargap: 0 })).toEqual([true, false])
+    expect(crisp([bar([1, 2])], { bargap: 0, bargroupgap: 0.1 })).toEqual([false])
+    expect(crisp([bar([1, 2]), bar([3, 4])])).toEqual([false, false])
+  })
+
+  it('on the trace group', () => {
+    const svg = sceneToSvg(scene([bar([1, 2]), bar([3, 4])], { barmode: 'stack' }))
+    expect([...svg.matchAll(/<g[^>]*class="pltly-bars"[^>]*>/g)].map(m => /shape-rendering="(\w+)"/.exec(m[0])?.[1])).toEqual(['crispEdges', 'crispEdges'])
+    const grouped = sceneToSvg(scene([bar([1, 2]), bar([3, 4])]))
+    expect([...grouped.matchAll(/<g[^>]*class="pltly-bars"[^>]*>/g)].map(m => /shape-rendering="(\w+)"/.exec(m[0])?.[1])).toEqual([undefined, undefined])
   })
 })
 

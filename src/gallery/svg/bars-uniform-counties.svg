@@ -26,7 +26,7 @@
 <line x1="44" y1="270" x2="554" y2="270" stroke="var(--pltly-zeroline, #444)" stroke-width="1" style="shape-rendering:crispEdges">
 </line>
 <g class="pltly-marks">
-<g class="pltly-bars" data-trace="0" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="0" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="248.54" width="25.5" height="21.460000000000008" fill="#1f77b4">
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(59.94,262.0044390637611) scale(0.9001668011837499)" style="white-space:pre">25k</text>
@@ -76,7 +76,7 @@
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(538.06,260.8144390637611) scale(0.9001668011837499)" style="white-space:pre">27k</text>
 </g>
-<g class="pltly-bars" data-trace="1" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="1" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="223.03" width="25.5" height="25.50999999999999" fill="#ff7f0e">
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(59.94,236.0460774818402) scale(0.8615980629539964)" style="white-space:pre">30k</text>
@@ -126,7 +126,7 @@
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(538.06,238.42607748184022) scale(0.8615980629539964)" style="white-space:pre">26k</text>
 </g>
-<g class="pltly-bars" data-trace="2" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="2" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="200.71" width="25.5" height="22.319999999999993" fill="#2ca02c">
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(59.94,211.82054075867637) scale(0.6976809254775352)" style="white-space:pre">26k</text>
@@ -176,7 +176,7 @@
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(538.06,213.13054075867635) scale(0.6976809254775352)" style="white-space:pre">27k</text>
 </g>
-<g class="pltly-bars" data-trace="3" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="3" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="181.45" width="25.5" height="19.26000000000002" fill="#d62728">
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(59.94,193.6974576271186) scale(0.7954802259886994)" style="white-space:pre">23k</text>
@@ -225,7 +225,7 @@
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(538.06,194.05745762711862) scale(0.7954802259886994)" style="white-space:pre">24k</text>
 </g>
-<g class="pltly-bars" data-trace="4" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="4" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="165.09" width="25.5" height="16.359999999999985" fill="#9467bd">
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(59.94,175.31182405165455) scale(0.6212321764864145)" style="white-space:pre">19k</text>
@@ -274,7 +274,7 @@
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(538.06,174.84182405165458) scale(0.6212321764864145)" style="white-space:pre">20k</text>
 </g>
-<g class="pltly-bars" data-trace="5" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="5" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="151.5" width="25.5" height="13.590000000000003" fill="#8c564b">
 </rect>
 <rect x="79.06" y="151.26" width="25.5" height="15.170000000000016" fill="#8c564b">
@@ -313,7 +313,7 @@
 <rect x="525.31" y="150.31" width="25.5" height="14.310000000000002" fill="#8c564b">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="6" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="6" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="138.34" width="25.5" height="13.159999999999997" fill="#e377c2">
 </rect>
 <rect x="79.06" y="136.53" width="25.5" height="14.72999999999999" fill="#e377c2">
@@ -353,7 +353,7 @@
 <rect x="525.31" y="136.43" width="25.5" height="13.879999999999995" fill="#e377c2">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="7" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="7" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="122.75" width="25.5" height="15.590000000000003" fill="#7f7f7f">
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(59.94,132.62754640839384) scale(0.5916168953457082)" style="white-space:pre">18k</text>
@@ -393,7 +393,7 @@
 <rect x="525.31" y="122.99" width="25.5" height="13.440000000000012" fill="#7f7f7f">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="8" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="8" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="107.58" width="25.5" height="15.170000000000002" fill="#bcbd22">
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(59.94,117.56963680387409) scale(0.601259079903148)" style="white-space:pre">18k</text>
@@ -433,7 +433,7 @@
 <rect x="525.31" y="109.97" width="25.5" height="13.019999999999996" fill="#bcbd22">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="9" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="9" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="92.85" width="25.5" height="14.730000000000004" fill="#17becf">
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(59.94,102.72754640839386) scale(0.5916168953457092)" style="white-space:pre">17k</text>
@@ -475,7 +475,7 @@
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(538.06,104.39754640839386) scale(0.5916168953457092)" style="white-space:pre">18k</text>
 </g>
-<g class="pltly-bars" data-trace="10" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="10" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="80.93" width="25.5" height="11.919999999999987" fill="#1f77b4">
 </rect>
 <rect x="79.06" y="84.05" width="25.5" height="10.850000000000009" fill="#1f77b4">
@@ -509,7 +509,7 @@
 <rect x="525.31" y="82" width="25.5" height="12.519999999999996" fill="#1f77b4">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="11" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="11" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="71.68" width="25.5" height="9.250000000000007" fill="#ff7f0e">
 </rect>
 <rect x="79.06" y="73.75" width="25.5" height="10.299999999999997" fill="#ff7f0e">
@@ -543,7 +543,7 @@
 <rect x="525.31" y="72.27000000000001" width="25.5" height="9.729999999999997" fill="#ff7f0e">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="12" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="12" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="62.71" width="25.5" height="8.969999999999999" fill="#2ca02c">
 </rect>
 <rect x="79.06" y="63.74" width="25.5" height="10.009999999999998" fill="#2ca02c">
@@ -577,7 +577,7 @@
 <rect x="525.31" y="62.83" width="25.5" height="9.440000000000005" fill="#2ca02c">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="13" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="13" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="54.03" width="25.5" height="8.68" fill="#d62728">
 </rect>
 <rect x="79.06" y="54.01" width="25.5" height="9.730000000000004" fill="#d62728">
@@ -611,7 +611,7 @@
 <rect x="525.31" y="53.68" width="25.5" height="9.149999999999999" fill="#d62728">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="14" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="14" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="45.02" width="25.5" height="9.009999999999998" fill="#9467bd">
 </rect>
 <rect x="79.06" y="45.75" width="25.5" height="8.259999999999998" fill="#9467bd">
@@ -645,7 +645,7 @@
 <rect x="525.31" y="45.92" width="25.5" height="7.759999999999998" fill="#9467bd">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="15" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="15" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="40.010000000000005" width="25.5" height="5.010000000000002" fill="#8c564b">
 </rect>
 <rect x="79.06" y="41.17" width="25.5" height="4.579999999999998" fill="#8c564b">
@@ -679,7 +679,7 @@
 <rect x="525.31" y="41.620000000000005" width="25.5" height="4.300000000000001" fill="#8c564b">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="16" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="16" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="36.370000000000005" width="25.5" height="3.6400000000000006" fill="#e377c2">
 </rect>
 <rect x="79.06" y="37.84" width="25.5" height="3.330000000000002" fill="#e377c2">
@@ -713,7 +713,7 @@
 <rect x="525.31" y="37.8" width="25.5" height="3.8200000000000003" fill="#e377c2">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="17" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="17" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="32.83" width="25.5" height="3.5400000000000027" fill="#7f7f7f">
 </rect>
 <rect x="79.06" y="34.629999999999995" width="25.5" height="3.210000000000001" fill="#7f7f7f">
@@ -747,7 +747,7 @@
 <rect x="525.31" y="34.08" width="25.5" height="3.7200000000000024" fill="#7f7f7f">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="18" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="18" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="30.08" width="25.5" height="2.75" fill="#bcbd22">
 </rect>
 <rect x="79.06" y="31.56" width="25.5" height="3.0700000000000003" fill="#bcbd22">
@@ -781,7 +781,7 @@
 <rect x="525.31" y="31.19" width="25.5" height="2.889999999999997" fill="#bcbd22">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="19" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="19" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="27.42" width="25.5" height="2.6599999999999966" fill="#17becf">
 </rect>
 <rect x="79.06" y="28.59" width="25.5" height="2.969999999999999" fill="#17becf">
@@ -815,7 +815,7 @@
 <rect x="525.31" y="28.38" width="25.5" height="2.8100000000000023" fill="#17becf">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="20" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="20" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="47.19" y="25.7" width="25.5" height="2.3000000000000007" fill="#1f77b4">
 </rect>
 <rect x="79.06" y="26.66" width="25.5" height="2.34" fill="#1f77b4">

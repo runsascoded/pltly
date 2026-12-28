@@ -22,7 +22,7 @@
 <line x1="30" y1="238" x2="554" y2="238" stroke="var(--pltly-zeroline, #444)" stroke-width="1" style="shape-rendering:crispEdges">
 </line>
 <g class="pltly-marks">
-<g class="pltly-bars" data-trace="0" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="0" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="32.91" y="132.76" width="23.29" height="105.24" fill="#1f77b4">
 </rect>
 <rect x="91.13" y="132.76" width="23.29" height="105.24" fill="#1f77b4">
@@ -50,7 +50,7 @@
 <rect x="527.8" y="132.76" width="23.29000000000002" height="105.24" fill="#1f77b4">
 </rect>
 </g>
-<g class="pltly-bars" data-trace="1" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="1" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="120.24" y="27.52" width="23.290000000000006" height="105.24000000000001" fill="#ff7f0e">
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(131.885,42.144999999999996)" style="white-space:pre">1</text>
@@ -58,7 +58,7 @@
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(335.66499999999996,42.144999999999996)" style="white-space:pre">1</text>
 </g>
-<g class="pltly-bars" data-trace="2" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="2" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="62.02" y="132.76" width="23.29" height="105.24" fill="#2ca02c">
 </rect>
 <rect x="207.58" y="132.76" width="23.289999999999992" height="105.24" fill="#2ca02c">
@@ -72,7 +72,7 @@
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(481.225,42.144999999999996)" style="white-space:pre">1</text>
 </g>
-<g class="pltly-bars" data-trace="3" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="3" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="265.8" y="132.76" width="23.289999999999964" height="105.24" fill="#d62728">
 </rect>
 </g>

@@ -20,7 +20,7 @@
 <line x1="34" y1="270" x2="354" y2="270" stroke="var(--pltly-zeroline, #444)" stroke-width="1" style="shape-rendering:crispEdges">
 </line>
 <g class="pltly-marks">
-<g class="pltly-bars" data-trace="0" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="0" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="41.26" y="162.91" width="9.479999999999999" height="107.09" fill="#1f77b4">
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(46,173.1109581027668) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">330</text>
@@ -100,7 +100,7 @@
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(342,184.08870118577073) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">296</text>
 </g>
-<g class="pltly-bars" data-trace="1" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="1" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="41.26" y="113.58" width="9.479999999999999" height="49.33" fill="#ff7f0e">
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(46,122.86646205533596) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">152</text>
@@ -180,7 +180,7 @@
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(342,141.95375375494072) scale(0.5945675889328056) rotate(90,0,-4.423828125)" style="white-space:pre">127</text>
 </g>
-<g class="pltly-bars" data-trace="2" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="2" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="41.26" y="51.93" width="9.479999999999999" height="61.65" fill="#2ca02c">
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(46,61.392393675889316) scale(0.5945675889328056) rotate(90,0,-4.3740234375)" style="white-space:pre">190</text>
@@ -254,7 +254,7 @@
 </rect>
 <text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(342,88.27884624505928) scale(0.5945675889328056) rotate(90,0,-4.365234375)" style="white-space:pre">166</text>
 </g>
-<g class="pltly-bars" data-trace="3" clip-path="url(#pltly-clip-R0-xy)">
+<g class="pltly-bars" data-trace="3" shape-rendering="crispEdges" clip-path="url(#pltly-clip-R0-xy)">
 <rect x="41.26" y="43.81" width="9.479999999999999" height="8.120000000000001" fill="#d62728">
 </rect>
 <rect x="53.1" y="42.19" width="9.479999999999997" height="4.219999999999999" fill="#d62728">

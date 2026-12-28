@@ -638,7 +638,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     ] }))
     for (const t of texts.values()) if (!drawn.has(t.i)) children.push({ i: t.i, nodes: [<BarLabel key={`t${t.i}`} t={t} />] })
     return (
-      <g key={`b${bar.trace}`} className="pltly-bars" data-trace={bar.trace} opacity={bar.opacity === 1 ? undefined : bar.opacity} stroke={bar.line.width ? bar.line.color : undefined} strokeWidth={bar.line.width || undefined} clipPath={bar.clipTexts ? clip : undefined}>
+      <g key={`b${bar.trace}`} className="pltly-bars" data-trace={bar.trace} opacity={bar.opacity === 1 ? undefined : bar.opacity} stroke={bar.line.width ? bar.line.color : undefined} strokeWidth={bar.line.width || undefined} shapeRendering={bar.crisp ? 'crispEdges' : undefined} clipPath={bar.clipTexts ? clip : undefined}>
         {children.sort((a, b) => a.i - b.i).flatMap(c => c.nodes)}
       </g>
     )

@@ -188,6 +188,9 @@ export interface BarMark {
   line: Stroke
   /** Trace `opacity` (plotly applies it to the trace group). */
   opacity: number
+  /** `shape-rendering: crispEdges` on the trace group: no antialiasing, so neighboring bars show no seam (and a
+   *  sliver under its outline shows nothing). */
+  crisp: boolean
   zorder: number
   xaxis: XAxisId
   yaxis: YAxisId
@@ -1196,6 +1199,11 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
       scatterMarks.push(mark)
       filled.push({ r: t, mark, segments, zero: { x: zeroPx(X), y: zeroPx(Y) } })
     }
+  }
+  // plotly: bar/style.ts — stacked bars (of more than one drawn trace), and gapless bars without an outline, turn off
+  // antialiasing, so no seam opens between neighbors
+  for (const m of barMarks) {
+    m.crisp = (barmode === 'stack' && barMarks.length > 1) || (barOpts.gap === 0 && barOpts.groupgap === 0 && !(data[m.trace] as BarTrace).marker?.line?.width)
   }
   scatterFills(filled)
   if (uniformtext?.mode) uniformBarTexts(barMarks.map(b => b.texts), uniformtext).forEach((texts, i) => { barMarks[i].texts = texts })
@@ -2309,6 +2317,7 @@ function barMark(
     clipTexts: input.cliponaxis !== false,
     line: { color: t.lineColor, width: lw },
     opacity: t.opacity,
+    crisp: false,
     zorder: input.zorder ?? 0,
     xaxis: t.xaxis,
     yaxis: t.yaxis,
