@@ -91,7 +91,8 @@ interface HoverTraceBase {
   name: string
   /** Resolved `hoverinfo` (`'all'`, `'none'`, or `+`-joined flags). */
   hoverinfo: string
-  hovertemplate?: string
+  /** The trace's, or its points' (plotly: `arrayOk`) */
+  hovertemplate?: string | readonly string[]
   /** Per-point or scalar hover text: `hovertext`, else `text` (plotly `fillText`). */
   hovertext?: Datum | Datum[]
   text?: Datum | Datum[]
@@ -729,6 +730,15 @@ function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v
 }
 
+/** plotly `Lib.castOption`: a trace's value, or its point's where it's an array (a heatmap cell's `[row][column]`). */
+function pointOption<T>(v: T | readonly T[] | undefined, p: { index: number | null, cell?: [number, number] }): T | undefined {
+  if (!Array.isArray(v)) return v as T | undefined
+  if (p.index === null) return undefined
+  if (!p.cell) return v[p.index]
+  const row = v[p.cell[0]]
+  return Array.isArray(row) ? row[p.cell[1]] : undefined
+}
+
 /** plotly: fx/hover.ts#cleanPoint (our trace types: no error bars). */
 function cleanPoint(p: RawPoint, model: HoverModel): HoverPoint {
   const t = p.trace
@@ -763,7 +773,7 @@ function cleanPoint(p: RawPoint, model: HoverModel): HoverPoint {
     name: t.name,
     text: p.text,
     hoverinfo: t.hoverinfo,
-    hovertemplate: t.hovertemplate,
+    hovertemplate: pointOption(t.hovertemplate, p),
     bgcolor: hl.bgcolor || undefined,
     borderColor: hl.bordercolor || undefined,
     fontFamily: hl.font.family || undefined,

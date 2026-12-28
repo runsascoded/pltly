@@ -125,6 +125,18 @@ export {
   type FigureTableOpts,
 } from './core/table'
 
+export {
+  MEAN_MODES,
+  meanParam,
+  resolveMeanMode,
+  meanLabel,
+  meanWindow,
+  seriesMeans,
+  meanLine,
+  type MeanMode,
+  type SeriesValues,
+} from './core/means'
+
 // React hooks and components
 export {
   useAggregation,
@@ -260,6 +272,12 @@ export {
   type SeriesTraces,
   type SeriesTracesOpts,
 } from './plotly/series-traces'
+
+export {
+  withMeans,
+  type MeansFigure,
+  type WithMeansOpts,
+} from './plotly/means'
 
 // React: container/breakpoint hooks
 export {

@@ -6,69 +6,15 @@
  * Pure: the means of a figure's data (`groupMeans`, `trailingGroupMeans`, for a table or a subtitle), and the lines
  * over its bars' layout (`groupMeanCalc`, which `layoutScene` draws as `scene.groupMeans`).
  */
+import { positionMeans, trailingMeans, type MeanSeries, type PositionMean } from '../core/means'
 import { barOrientation, type BarDatum } from './bars'
 import type { Datum, Trace, XAxisId, YAxisId } from './schema'
+
+export { positionMeans, trailingMeans, type MeanSeries, type PositionMean }
 
 const { max, min } = Math
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && isFinite(v)
-
-/** One trace's bars: positions (calc units) and values (`undefined` where missing), by point. */
-export interface MeanSeries {
-  pos: readonly (number | undefined)[]
-  size: readonly (number | undefined)[]
-}
-
-/** A position's mean, over the `n` values there. */
-export interface PositionMean<P = number> {
-  pos: P
-  mean: number
-  n: number
-}
-
-/** Each position's mean over `series`' values there (missing ones left out), in order of first appearance; none where
- *  no series has a value. */
-export function positionMeans(series: readonly MeanSeries[]): PositionMean[] {
-  const sums = new Map<number, { sum: number, n: number }>()
-  for (const { pos, size } of series) {
-    for (let i = 0; i < min(pos.length, size.length); i++) {
-      const p = pos[i]
-      if (p === undefined) continue
-      let e = sums.get(p)
-      if (!e) sums.set(p, e = { sum: 0, n: 0 })
-      const v = size[i]
-      if (isNum(v)) {
-        e.sum += v
-        e.n++
-      }
-    }
-  }
-  return [...sums].flatMap(([pos, { sum, n }]) => n ? [{ pos, mean: sum / n, n }] : [])
-}
-
-/** Per series, per point: the mean of its value and those of the `window - 1` series before it, at its position;
- *  `undefined` where one of them has none there, or there are too few before. */
-export function trailingMeans(series: readonly MeanSeries[], window: number): (number | undefined)[][] {
-  const values = series.map(({ pos, size }) => {
-    const at = new Map<number, number>()
-    for (let i = 0; i < min(pos.length, size.length); i++) {
-      const p = pos[i]
-      const v = size[i]
-      if (p !== undefined && isNum(v) && !at.has(p)) at.set(p, v)
-    }
-    return at
-  })
-  return series.map(({ pos }, k) => pos.map(p => {
-    if (p === undefined || k + 1 < window) return undefined
-    let sum = 0
-    for (let j = k - window + 1; j <= k; j++) {
-      const v = values[j].get(p)
-      if (v === undefined) return undefined
-      sum += v
-    }
-    return sum / window
-  }))
-}
 
 /** A line segment: along the position axis (`p0` → `p1`, calc units) and the value axis (`s0` → `s1`, data units). */
 export interface MeanSegment {

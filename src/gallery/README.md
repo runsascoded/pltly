@@ -114,6 +114,18 @@ pltly: 26 years, with `minSize: 7` (`bartextminsize`): a label that overlaps ano
 
 ![`minSize`: shrink before giving way][bars-coverage-all-26]
 
+### `withMeans(…, { mode: '5' })`: each year's 5-year mean
+
+pltly: a mean picker's 5-year mode (`meanToggleOptions`, `?ma=5`). Each year's bar is topped by its mean with the 4 years before it (`groupmeans.window`), joined across the years; the 4 years before 2021 count, as hidden traces, so 2021 has one too. 2026 is still in progress: from October, no bar and no mean.
+
+![`withMeans(…, { mode: '5' })`: each year's 5-year mean][means-window-bars]
+
+### `plot: 'lines'`: the latest 5 years' mean
+
+pltly: the same years as lines, and one dotted line through the latest 5 years' mean at each month, the right end of the bars' trailing lines. From October, which 2026 hasn't reached, it's 2021–25's.
+
+![`plot: 'lines'`: the latest 5 years' mean][means-window-lines]
+
 ### `uniformtext`: one label size for the plot
 
 plotly's: every label at the size of the one that shrinks most to fit its bar, those under 7px hidden. Injury's short labels shrink to the size of Other's long ones.
@@ -156,6 +168,8 @@ pltly: each year's total over its stack, summed over the drawn traces (`legendon
 [bars-coverage-highs]: svg/bars-coverage-highs.svg
 [bars-coverage-all]: svg/bars-coverage-all.svg
 [bars-coverage-all-26]: svg/bars-coverage-all-26.svg
+[means-window-bars]: svg/means-window-bars.svg
+[means-window-lines]: svg/means-window-lines.svg
 [bars-uniform-plot]: svg/bars-uniform-plot.svg
 [bars-uniform-trace]: svg/bars-uniform-trace.svg
 [bars-uniform-counties]: svg/bars-uniform-counties.svg

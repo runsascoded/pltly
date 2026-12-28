@@ -317,6 +317,13 @@ describe('hover labels', () => {
     expect(s.labels.map(l => [l.nums.lines, l.name?.lines])).toEqual([[['7'], ['B']], [['3.0'], ['A']]])
   })
 
+  it('hovertemplate per point (plotly `arrayOk`): each point its own; one past the end, the default text', () => {
+    const m = model([{ ...lines[0], hovertemplate: x.slice(0, 4).map(i => `%{y} #${i}<extra></extra>`) }, lines[1]], { hovermode: 'x' })
+    const at = (px: number) => hoverLabels(hoverPoints(m, { x: px, y: 110 })!, m, measure).labels.map(l => [l.nums.lines, l.name?.lines])
+    expect(at(171)).toEqual([[['7'], ['B']], [['3 #3'], undefined]])
+    expect(at(211)).toEqual([[['6'], ['B']], [['4'], ['A']]])
+  })
+
   it('names truncate at `namelength` (plotly `plainText`)', () => {
     expect(plainText('A very long trace name', 15)).toEqual('A very long ...')
     expect(plainText('Short', 15)).toEqual('Short')

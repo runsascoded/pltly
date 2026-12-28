@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pltly-svg" width="560" height="320" viewBox="0 0 560 320" font-family="Inter" overflow="visible">
+<defs>
+<clipPath id="pltly-clip-R0-xy">
+<rect x="34" y="10" width="508" height="284">
+</rect>
+</clipPath>
+</defs>
+<rect class="pltly-paper" width="560" height="320" fill="var(--pltly-paper-bg, #fff)">
+</rect>
+<rect class="pltly-plot-bg" data-subplot="xy" x="34" y="10" width="508" height="284" fill="var(--pltly-plot-bg, #fff)">
+</rect>
+<g class="pltly-xgrid">
+<line x1="80.18" y1="10" x2="80.18" y2="294" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="126.36" y1="10" x2="126.36" y2="294" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="172.55" y1="10" x2="172.55" y2="294" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="218.73" y1="10" x2="218.73" y2="294" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="264.90999999999997" y1="10" x2="264.90999999999997" y2="294" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="311.09" y1="10" x2="311.09" y2="294" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="357.27" y1="10" x2="357.27" y2="294" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="403.45" y1="10" x2="403.45" y2="294" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="449.64" y1="10" x2="449.64" y2="294" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="495.82" y1="10" x2="495.82" y2="294" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+</g>
+<g class="pltly-ygrid">
+<line x1="34" y1="286.35" x2="542" y2="286.35" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="34" y1="220.82" x2="542" y2="220.82" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="34" y1="155.28" x2="542" y2="155.28" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="34" y1="89.74" x2="542" y2="89.74" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="34" y1="24.2" x2="542" y2="24.2" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+</g>
+<g class="pltly-marks">
+<g class="pltly-scatter" data-trace="0" clip-path="url(#pltly-clip-R0-xy)">
+<polyline points="34,279.8 80.18,201.15 126.36,214.26 172.55,220.82 218.73,115.95 264.90999999999997,129.06 311.09,161.83 357.27,96.29 403.45,161.83 449.64,233.92 495.82,194.6 542,260.14" fill="none" stroke="hsl(212, 70%, 72%)" stroke-width="2" stroke-linejoin="round">
+</polyline>
+</g>
+<g class="pltly-scatter" data-trace="1" clip-path="url(#pltly-clip-R0-xy)">
+<polyline points="34,220.82 80.18,253.58 126.36,155.28 172.55,161.83 218.73,168.38 264.90999999999997,70.08 311.09,102.85 357.27,148.72 403.45,102.85 449.64,174.94 495.82,247.03 542,201.15" fill="none" stroke="hsl(212, 70%, 62.6%)" stroke-width="2" stroke-linejoin="round">
+</polyline>
+</g>
+<g class="pltly-scatter" data-trace="2" clip-path="url(#pltly-clip-R0-xy)">
+<polyline points="34,273.25 80.18,194.6 126.36,207.71 172.55,102.85 218.73,109.4 264.90999999999997,122.51 311.09,43.86 357.27,89.74 403.45,155.28 449.64,115.95 495.82,188.05 542,253.58" fill="none" stroke="hsl(212, 70%, 53.2%)" stroke-width="2" stroke-linejoin="round">
+</polyline>
+</g>
+<g class="pltly-scatter" data-trace="3" clip-path="url(#pltly-clip-R0-xy)">
+<polyline points="34,214.26 80.18,247.03 126.36,148.72 172.55,155.28 218.73,161.83 264.90999999999997,63.52 311.09,96.29 357.27,30.75 403.45,96.29 449.64,168.38 495.82,129.06 542,194.6" fill="none" stroke="hsl(212, 70%, 43.8%)" stroke-width="2" stroke-linejoin="round">
+</polyline>
+</g>
+<g class="pltly-scatter" data-trace="4" clip-path="url(#pltly-clip-R0-xy)">
+<polyline points="34,155.28 80.18,188.05 126.36,201.15 172.55,96.29 218.73,102.85 264.90999999999997,115.95 311.09,37.31 357.27,83.18 403.45,148.72 449.64,109.4 495.82,181.49 542,135.62" fill="none" stroke="hsl(212, 70%, 34.4%)" stroke-width="2" stroke-linejoin="round">
+</polyline>
+</g>
+<g class="pltly-scatter" data-trace="5" clip-path="url(#pltly-clip-R0-xy)">
+<polyline points="34,207.71 80.18,129.06 126.36,142.17 172.55,148.72 218.73,43.86 264.90999999999997,56.97 311.09,89.74 357.27,24.2 403.45,89.74" fill="none" stroke="hsl(212, 70%, 25%)" stroke-width="2" stroke-linejoin="round">
+</polyline>
+</g>
+<g class="pltly-scatter" data-trace="6" clip-path="url(#pltly-clip-R0-xy)">
+<polyline points="34,214.26 80.18,202.46 126.36,171.01 172.55,132.99 218.73,117.26 264.90999999999997,85.81 311.09,74.01 357.27,75.32 403.45,118.58 449.64,160.52 495.82,188.05 542,209.02" fill="none" stroke="#212529" stroke-width="3" stroke-dasharray="3px,3px" stroke-linejoin="round">
+</polyline>
+</g>
+</g>
+<g class="pltly-xaxis" data-range="0,11">
+<g class="pltly-axis-labels">
+<text x="34" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Jan</text>
+<text x="80.18" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Feb</text>
+<text x="126.36" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Mar</text>
+<text x="172.55" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Apr</text>
+<text x="218.73" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">May</text>
+<text x="264.90999999999997" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Jun</text>
+<text x="311.09" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Jul</text>
+<text x="357.27" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Aug</text>
+<text x="403.45" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Sep</text>
+<text x="449.64" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Oct</text>
+<text x="495.82" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Nov</text>
+<text x="542" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Dec</text>
+</g>
+</g>
+<g class="pltly-yaxis" data-range="38.833333333333336,82.16666666666667">
+<g class="pltly-axis-labels">
+<text x="33" y="290.55" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">40</text>
+<text x="33" y="225.01999999999998" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">50</text>
+<text x="33" y="159.48" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">60</text>
+<text x="33" y="93.94" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">70</text>
+<text x="33" y="28.4" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">80</text>
+</g>
+</g>
+</svg>

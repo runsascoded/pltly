@@ -1,0 +1,431 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pltly-svg" width="560" height="320" viewBox="0 0 560 320" font-family="Inter" overflow="visible">
+<defs>
+<clipPath id="pltly-clip-R0-xy">
+<rect x="34" y="10" width="520" height="284">
+</rect>
+</clipPath>
+</defs>
+<rect class="pltly-paper" width="560" height="320" fill="var(--pltly-paper-bg, #fff)">
+</rect>
+<rect class="pltly-plot-bg" data-subplot="xy" x="34" y="10" width="520" height="284" fill="var(--pltly-plot-bg, #fff)">
+</rect>
+<g class="pltly-ygrid">
+<line x1="34" y1="226.55" x2="554" y2="226.55" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="34" y1="159.1" x2="554" y2="159.1" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="34" y1="91.65" x2="554" y2="91.65" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="34" y1="24.2" x2="554" y2="24.2" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+</g>
+<line x1="34" y1="294" x2="554" y2="294" stroke="var(--pltly-zeroline, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<g class="pltly-marks">
+<g class="pltly-bars" data-trace="4" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="38.33" y="155.73" width="5.779999999999999" height="138.27" fill="hsl(212, 70%, 72%)">
+</rect>
+<rect x="81.67" y="115.26" width="5.769999999999996" height="178.74" fill="hsl(212, 70%, 72%)">
+</rect>
+<rect x="125" y="122" width="5.780000000000001" height="172" fill="hsl(212, 70%, 72%)">
+</rect>
+<rect x="168.33" y="125.38" width="5.780000000000001" height="168.62" fill="hsl(212, 70%, 72%)">
+</rect>
+<rect x="211.67" y="71.42" width="5.77000000000001" height="222.57999999999998" fill="hsl(212, 70%, 72%)">
+</rect>
+<rect x="255" y="78.16" width="5.780000000000001" height="215.84" fill="hsl(212, 70%, 72%)">
+</rect>
+<rect x="298.33" y="95.02" width="5.78000000000003" height="198.98000000000002" fill="hsl(212, 70%, 72%)">
+</rect>
+<rect x="341.67" y="61.3" width="5.769999999999982" height="232.7" fill="hsl(212, 70%, 72%)">
+</rect>
+<rect x="385" y="95.02" width="5.779999999999973" height="198.98000000000002" fill="hsl(212, 70%, 72%)">
+</rect>
+<rect x="428.33" y="132.12" width="5.78000000000003" height="161.88" fill="hsl(212, 70%, 72%)">
+</rect>
+<rect x="471.67" y="111.89" width="5.769999999999982" height="182.11" fill="hsl(212, 70%, 72%)">
+</rect>
+<rect x="515" y="145.61" width="5.779999999999973" height="148.39" fill="hsl(212, 70%, 72%)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="5" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="44.11" y="125.38" width="5.780000000000001" height="168.62" fill="hsl(212, 70%, 62.6%)">
+</rect>
+<rect x="87.44" y="142.24" width="5.780000000000001" height="151.76" fill="hsl(212, 70%, 62.6%)">
+</rect>
+<rect x="130.78" y="91.65" width="5.780000000000001" height="202.35" fill="hsl(212, 70%, 62.6%)">
+</rect>
+<rect x="174.11" y="95.02" width="5.779999999999973" height="198.98000000000002" fill="hsl(212, 70%, 62.6%)">
+</rect>
+<rect x="217.44" y="98.4" width="5.780000000000001" height="195.6" fill="hsl(212, 70%, 62.6%)">
+</rect>
+<rect x="260.78" y="47.81" width="5.780000000000001" height="246.19" fill="hsl(212, 70%, 62.6%)">
+</rect>
+<rect x="304.11" y="64.67" width="5.779999999999973" height="229.32999999999998" fill="hsl(212, 70%, 62.6%)">
+</rect>
+<rect x="347.44" y="88.28" width="5.78000000000003" height="205.72" fill="hsl(212, 70%, 62.6%)">
+</rect>
+<rect x="390.78" y="64.67" width="5.78000000000003" height="229.32999999999998" fill="hsl(212, 70%, 62.6%)">
+</rect>
+<rect x="434.11" y="101.77" width="5.779999999999973" height="192.23000000000002" fill="hsl(212, 70%, 62.6%)">
+</rect>
+<rect x="477.44" y="138.87" width="5.78000000000003" height="155.13" fill="hsl(212, 70%, 62.6%)">
+</rect>
+<rect x="520.78" y="115.26" width="5.78000000000003" height="178.74" fill="hsl(212, 70%, 62.6%)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="6" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="49.89" y="152.36" width="5.780000000000001" height="141.64" fill="hsl(212, 70%, 53.2%)">
+</rect>
+<rect x="93.22" y="111.89" width="5.780000000000001" height="182.11" fill="hsl(212, 70%, 53.2%)">
+</rect>
+<rect x="136.56" y="118.63" width="5.769999999999996" height="175.37" fill="hsl(212, 70%, 53.2%)">
+</rect>
+<rect x="179.89" y="64.67" width="5.780000000000001" height="229.32999999999998" fill="hsl(212, 70%, 53.2%)">
+</rect>
+<rect x="223.22" y="68.03999999999999" width="5.780000000000001" height="225.96" fill="hsl(212, 70%, 53.2%)">
+</rect>
+<rect x="266.56" y="74.79" width="5.77000000000001" height="219.20999999999998" fill="hsl(212, 70%, 53.2%)">
+</rect>
+<rect x="309.89" y="34.32" width="5.78000000000003" height="259.68" fill="hsl(212, 70%, 53.2%)">
+</rect>
+<rect x="353.22" y="57.93" width="5.779999999999973" height="236.07" fill="hsl(212, 70%, 53.2%)">
+</rect>
+<rect x="396.56" y="91.65" width="5.769999999999982" height="202.35" fill="hsl(212, 70%, 53.2%)">
+</rect>
+<rect x="439.89" y="71.42" width="5.78000000000003" height="222.57999999999998" fill="hsl(212, 70%, 53.2%)">
+</rect>
+<rect x="483.22" y="108.51" width="5.779999999999973" height="185.49" fill="hsl(212, 70%, 53.2%)">
+</rect>
+<rect x="526.56" y="142.24" width="5.769999999999982" height="151.76" fill="hsl(212, 70%, 53.2%)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="7" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="55.67" y="122" width="5.77" height="172" fill="hsl(212, 70%, 43.8%)">
+</rect>
+<rect x="99" y="138.87" width="5.780000000000001" height="155.13" fill="hsl(212, 70%, 43.8%)">
+</rect>
+<rect x="142.32999999999998" y="88.28" width="5.780000000000001" height="205.72" fill="hsl(212, 70%, 43.8%)">
+</rect>
+<rect x="185.67" y="91.65" width="5.77000000000001" height="202.35" fill="hsl(212, 70%, 43.8%)">
+</rect>
+<rect x="229" y="95.02" width="5.780000000000001" height="198.98000000000002" fill="hsl(212, 70%, 43.8%)">
+</rect>
+<rect x="272.33000000000004" y="44.44" width="5.780000000000001" height="249.56" fill="hsl(212, 70%, 43.8%)">
+</rect>
+<rect x="315.67" y="61.3" width="5.769999999999982" height="232.7" fill="hsl(212, 70%, 43.8%)">
+</rect>
+<rect x="359" y="27.57" width="5.779999999999973" height="266.43" fill="hsl(212, 70%, 43.8%)">
+</rect>
+<rect x="402.33" y="61.3" width="5.78000000000003" height="232.7" fill="hsl(212, 70%, 43.8%)">
+</rect>
+<rect x="445.67" y="98.4" width="5.769999999999982" height="195.6" fill="hsl(212, 70%, 43.8%)">
+</rect>
+<rect x="489" y="78.16" width="5.779999999999973" height="215.84" fill="hsl(212, 70%, 43.8%)">
+</rect>
+<rect x="532.3299999999999" y="111.89" width="5.78000000000003" height="182.11" fill="hsl(212, 70%, 43.8%)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="8" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="61.44" y="91.65" width="5.779999999999998" height="202.35" fill="hsl(212, 70%, 34.4%)">
+</rect>
+<rect x="104.78" y="108.51" width="5.780000000000001" height="185.49" fill="hsl(212, 70%, 34.4%)">
+</rect>
+<rect x="148.11" y="115.26" width="5.780000000000001" height="178.74" fill="hsl(212, 70%, 34.4%)">
+</rect>
+<rect x="191.44" y="61.3" width="5.780000000000001" height="232.7" fill="hsl(212, 70%, 34.4%)">
+</rect>
+<rect x="234.78" y="64.67" width="5.780000000000001" height="229.32999999999998" fill="hsl(212, 70%, 34.4%)">
+</rect>
+<rect x="278.11" y="71.42" width="5.779999999999973" height="222.57999999999998" fill="hsl(212, 70%, 34.4%)">
+</rect>
+<rect x="321.44" y="30.95" width="5.78000000000003" height="263.05" fill="hsl(212, 70%, 34.4%)">
+</rect>
+<rect x="364.78" y="54.55" width="5.78000000000003" height="239.45" fill="hsl(212, 70%, 34.4%)">
+</rect>
+<rect x="408.11" y="88.28" width="5.779999999999973" height="205.72" fill="hsl(212, 70%, 34.4%)">
+</rect>
+<rect x="451.44" y="68.03999999999999" width="5.78000000000003" height="225.96" fill="hsl(212, 70%, 34.4%)">
+</rect>
+<rect x="494.78" y="105.14" width="5.78000000000003" height="188.86" fill="hsl(212, 70%, 34.4%)">
+</rect>
+<rect x="538.11" y="81.53" width="5.779999999999973" height="212.47" fill="hsl(212, 70%, 34.4%)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="9" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="67.22" y="118.63" width="5.780000000000001" height="175.37" fill="hsl(212, 70%, 25%)">
+</rect>
+<rect x="110.56" y="78.16" width="5.769999999999996" height="215.84" fill="hsl(212, 70%, 25%)">
+</rect>
+<rect x="153.89" y="84.91" width="5.780000000000001" height="209.09" fill="hsl(212, 70%, 25%)">
+</rect>
+<rect x="197.22" y="88.28" width="5.780000000000001" height="205.72" fill="hsl(212, 70%, 25%)">
+</rect>
+<rect x="240.56" y="34.32" width="5.77000000000001" height="259.68" fill="hsl(212, 70%, 25%)">
+</rect>
+<rect x="283.89" y="41.06" width="5.780000000000001" height="252.94" fill="hsl(212, 70%, 25%)">
+</rect>
+<rect x="327.22" y="57.93" width="5.779999999999973" height="236.07" fill="hsl(212, 70%, 25%)">
+</rect>
+<rect x="370.56" y="24.2" width="5.769999999999982" height="269.8" fill="hsl(212, 70%, 25%)">
+</rect>
+<rect x="413.89" y="57.93" width="5.78000000000003" height="236.07" fill="hsl(212, 70%, 25%)">
+</rect>
+</g>
+</g>
+<g class="pltly-xaxis" data-range="-0.5,11.5">
+<g class="pltly-axis-labels">
+<text x="55.67" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Jan</text>
+<text x="99" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Feb</text>
+<text x="142.32999999999998" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Mar</text>
+<text x="185.67" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Apr</text>
+<text x="229" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">May</text>
+<text x="272.33000000000004" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Jun</text>
+<text x="315.67" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Jul</text>
+<text x="359" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Aug</text>
+<text x="402.33" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Sep</text>
+<text x="445.67" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Oct</text>
+<text x="489" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Nov</text>
+<text x="532.3299999999999" y="307" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Dec</text>
+</g>
+</g>
+<g class="pltly-yaxis" data-range="0,84.21052631578948">
+<g class="pltly-axis-labels">
+<text x="33" y="298.2" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">0</text>
+<text x="33" y="230.75" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">20</text>
+<text x="33" y="163.29999999999998" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">40</text>
+<text x="33" y="95.85000000000001" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">60</text>
+<text x="33" y="28.4" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">80</text>
+</g>
+</g>
+<g class="pltly-groupmeans" pointer-events="none">
+<path d="M41.22,147.63L47,140.21" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M84.56,153.03L90.33,145.61" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M127.89,136.84L133.67000000000002,129.42000000000002" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M171.22,117.28L177,109.86" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M214.56,97.72L220.33,90.3" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M257.89,93L263.66999999999996,85.58" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M301.22,86.93L307,79.51" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M344.56,87.6L350.33,80.18" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M387.89,98.4L393.67,90.98" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M431.22,124.03L437,116.61" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M474.56,138.19L480.33,130.76999999999998" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M517.89,148.98L523.6700000000001,141.56" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M47,140.21L52.78,144.26" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M90.33,145.61L96.11,138.19" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M133.67000000000002,129.42000000000002L139.44,122" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M177,109.86L182.78,102.44" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M220.33,90.3L226.11,82.88" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M263.66999999999996,85.58L269.44,78.16" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M307,79.51L312.78,72.09" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M350.33,80.18L356.11,72.75999999999999" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M393.67,90.98L399.44,83.56" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M437,116.61L442.78,109.19" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M480.33,130.76999999999998L486.11,123.35" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M523.6700000000001,141.56L529.44,134.14" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M52.78,144.26L58.56,136.84" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M96.11,138.19L101.89,130.76999999999998" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M139.44,122L145.22,114.58" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M182.78,102.44L188.56,95.02" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M226.11,82.88L231.89,86.93" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M269.44,78.16L275.22,70.74000000000001" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M312.78,72.09L318.56,64.67" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M356.11,72.75999999999999L361.89,65.34" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M399.44,83.56L405.22,76.14" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M442.78,109.19L448.56,101.77" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M486.11,123.35L491.89,115.93" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M529.44,134.14L535.22,126.72" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M58.56,136.84L64.33,129.42000000000002" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M101.89,130.76999999999998L107.67,123.35" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M145.22,114.58L151,107.16" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M188.56,95.02L194.33,87.6" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M231.89,86.93L237.67,79.51" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M275.22,70.74000000000001L281,63.32" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M318.56,64.67L324.33,57.25" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M361.89,65.34L367.67,57.93" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M405.22,76.14L411,80.18" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M448.56,101.77L454.33,94.35" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M491.89,115.93L497.67,108.51" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M535.22,126.72L541,119.3" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M64.33,129.42000000000002L70.11,122" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M107.67,123.35L113.44,115.93" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M151,107.16L156.78,99.74" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M194.33,87.6L200.11,80.18" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M237.67,79.51L243.44,72.09" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M281,63.32L286.78,55.9" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M324.33,57.25L330.11,49.83" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M367.67,57.93L373.44,50.51" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M411,80.18L416.78,72.75999999999999" fill="none" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" opacity="0.6" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M41.22,147.63L47,140.21" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M84.56,153.03L90.33,145.61" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M127.89,136.84L133.67000000000002,129.42000000000002" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M171.22,117.28L177,109.86" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M214.56,97.72L220.33,90.3" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M257.89,93L263.66999999999996,85.58" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M301.22,86.93L307,79.51" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M344.56,87.6L350.33,80.18" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M387.89,98.4L393.67,90.98" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M431.22,124.03L437,116.61" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M474.56,138.19L480.33,130.76999999999998" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M517.89,148.98L523.6700000000001,141.56" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M47,140.21L52.78,144.26" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M90.33,145.61L96.11,138.19" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M133.67000000000002,129.42000000000002L139.44,122" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M177,109.86L182.78,102.44" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M220.33,90.3L226.11,82.88" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M263.66999999999996,85.58L269.44,78.16" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M307,79.51L312.78,72.09" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M350.33,80.18L356.11,72.75999999999999" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M393.67,90.98L399.44,83.56" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M437,116.61L442.78,109.19" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M480.33,130.76999999999998L486.11,123.35" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M523.6700000000001,141.56L529.44,134.14" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M52.78,144.26L58.56,136.84" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M96.11,138.19L101.89,130.76999999999998" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M139.44,122L145.22,114.58" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M182.78,102.44L188.56,95.02" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M226.11,82.88L231.89,86.93" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M269.44,78.16L275.22,70.74000000000001" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M312.78,72.09L318.56,64.67" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M356.11,72.75999999999999L361.89,65.34" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M399.44,83.56L405.22,76.14" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M442.78,109.19L448.56,101.77" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M486.11,123.35L491.89,115.93" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M529.44,134.14L535.22,126.72" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M58.56,136.84L64.33,129.42000000000002" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M101.89,130.76999999999998L107.67,123.35" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M145.22,114.58L151,107.16" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M188.56,95.02L194.33,87.6" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M231.89,86.93L237.67,79.51" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M275.22,70.74000000000001L281,63.32" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M318.56,64.67L324.33,57.25" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M361.89,65.34L367.67,57.93" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M405.22,76.14L411,80.18" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M448.56,101.77L454.33,94.35" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M491.89,115.93L497.67,108.51" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M535.22,126.72L541,119.3" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M64.33,129.42000000000002L70.11,122" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M107.67,123.35L113.44,115.93" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M151,107.16L156.78,99.74" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M194.33,87.6L200.11,80.18" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M237.67,79.51L243.44,72.09" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M281,63.32L286.78,55.9" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M324.33,57.25L330.11,49.83" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M367.67,57.93L373.44,50.51" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+<path d="M411,80.18L416.78,72.75999999999999" fill="none" stroke="var(--pltly-text, #444)" stroke-width="2" opacity="0.9" clip-path="url(#pltly-clip-R0-xy)">
+</path>
+</g>
+</svg>

@@ -7,6 +7,7 @@ import type { GalleryEnv, GalleryItem } from './pie'
 import { interestPriority } from '../core/interest'
 import type { LabelCoverage } from '../core/plot-modes'
 import { barLabels } from '../plotly/bar-labels'
+import { withMeans } from '../plotly/means'
 
 const { max } = Math
 
@@ -148,6 +149,24 @@ const byMonth = (n: number, coverage: LabelCoverage, minSize?: number) => (env: 
   })
 }
 
+/** path's rides by month, 2021–26 (2026 through September), the 4 years before counted in 5-year means (`withMeans`). */
+const MEAN_YEARS = Array.from({ length: 10 }, (_, k) => 2017 + k)
+const MEAN_VALUES = MEAN_YEARS.map((year, k) => MONTHS.map((_, i) => year === 2026 && i > 8 ? null : Math.round(40 + 10 * Math.sin((i - 3) * Math.PI / 6) + ((year * 7 + i * 11) % 17) + 2 * k)))
+const means = (plot: 'group' | 'lines') => (env: GalleryEnv) => {
+  const shown = MEAN_YEARS.slice(4)
+  // light to dark blue, oldest to latest
+  const color = (k: number) => `hsl(212, 70%, ${72 - 47 * k / (shown.length - 1)}%)`
+  const traces = shown.map((year, k): Trace => {
+    const name = `'${String(year).slice(2)}`
+    const y = MEAN_VALUES[k + 4]
+    return plot === 'group'
+      ? { type: 'bar', name, x: MONTHS, y, marker: { color: color(k) } }
+      : { type: 'scatter', mode: 'lines', name, x: MONTHS, y, line: { color: color(k), width: 2 } }
+  })
+  const { data, layout } = withMeans(traces, { mode: '5', plot, prior: MEAN_VALUES.slice(0, 4) })
+  return figure(env, data, { barmode: 'group', showlegend: false, margin: { l: 34, r: plot === 'lines' ? 18 : 6, t: 10, b: 26 }, ...layout })
+}
+
 export const AXES_GALLERY: GalleryItem[] = [
   {
     name: 'axes-y2-own-ticks',
@@ -202,6 +221,18 @@ export const AXES_GALLERY: GalleryItem[] = [
     title: '`minSize`: shrink before giving way',
     desc: 'pltly: 26 years, with `minSize: 7` (`bartextminsize`): a label that overlaps another shrinks, down to 7px, and gives way only if it still overlaps.',
     render: byMonth(26, 'all', 7),
+  },
+  {
+    name: 'means-window-bars',
+    title: "`withMeans(…, { mode: '5' })`: each year's 5-year mean",
+    desc: "pltly: a mean picker's 5-year mode (`meanToggleOptions`, `?ma=5`). Each year's bar is topped by its mean with the 4 years before it (`groupmeans.window`), joined across the years; the 4 years before 2021 count, as hidden traces, so 2021 has one too. 2026 is still in progress: from October, no bar and no mean.",
+    render: means('group'),
+  },
+  {
+    name: 'means-window-lines',
+    title: "`plot: 'lines'`: the latest 5 years' mean",
+    desc: "pltly: the same years as lines, and one dotted line through the latest 5 years' mean at each month, the right end of the bars' trailing lines. From October, which 2026 hasn't reached, it's 2021–25's.",
+    render: means('lines'),
   },
   {
     name: 'bars-uniform-plot',

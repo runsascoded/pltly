@@ -205,6 +205,30 @@ Labels get the most readable fit their bars allow. Inside a bar: across it, else
 
 For controls, `pltly/core` has the options each plot mode offers (`resolveMode`, `labelModes`, `labelOptions`, `resolveLabels`) and one-letter URL codecs for them (`modeParam`, `valueParam`, `labelParam`, `legendModeParam`, which fit [use-prms]'s `Param`); `SeriesIcon` and `LabelIcon` are icons for their buttons. `demo/plot-kit.html` puts it all together, on both backends.
 
+### Each month's mean: over all years, a trailing window, or none
+
+A plot with a trace per year and the months on x can show each month's mean over the years shown (`'all'`), each year's mean with the years before it (`'5'`), or none (`'off'`). `withMeans` (`pltly/plotly`) builds the figure for a mode:
+
+```tsx
+import { MEAN_MODES, meanParam, resolveMeanMode } from 'pltly/core'
+import { withMeans } from 'pltly/plotly'
+import { meanToggleOptions, useTheme } from 'pltly/react/svg'
+
+const mode = resolveMeanMode(requested, MEAN_MODES)  // `requested` from `meanParam`: `?ma=5`
+const { theme } = useTheme()
+const { data, layout } = withMeans(yearTraces, {
+  mode,
+  plot: 'group',                 // or 'lines'
+  prior: valuesOfEarlierYears,   // counted in the windows, so a later first year doesn't shorten them
+  format: ',.0f',
+  theme,
+})
+// <Toggle options={meanToggleOptions(MEAN_MODES)} value={mode} onChange={…} />: "All yrs", "10 yr", "5 yr", "3 yr", "Off"
+<Plot backend={SvgBackend} data={data} layout={{ ...myLayout, barmode: 'group', ...layout }} />
+```
+
+As grouped bars, the SVG backend draws the means (`layout.groupmeans`): a line across each month's bars, with the mean on the hover box's title, or each year's trailing mean over its bar, joined across the years. As lines, a dotted line goes through each month's mean, or the latest 5 years' there. With a window, each year's hover row gets its mean (`2024 : 55 (5-yr avg 50.6)`), on either backend. The math is in `pltly/core` too (`seriesMeans`, `meanLine`), so a Worker's card can draw the same numbers. `demo/means.html` has the picker on both backends.
+
 ### Custom hover tooltips
 
 Replace Plotly's native tooltips with a React component:
@@ -332,6 +356,7 @@ import { aggregate, rolling, generateStepWindows } from 'pltly/core'
 | `yearTicks(first, last, width)` / `monthTicks(lo, hi, width)` / `hourTicks(width)` | Year / month / hour-of-day tick labels, as many as fit unrotated |
 | `fitTicks(n, width, options)` | The first of several ways to label evenly spaced ticks that fits |
 | `seriesTraces(x, series, options)` | Stacked bars, grouped bars or lines; counts or %; value labels (see [above][series-traces]) |
+| `withMeans(traces, options)` | A by-month plot's means for a `MeanMode`: `groupmeans` and the years before (grouped bars), or a dotted mean line (lines); each row's trailing mean (see [above][means]) |
 | `legendBelow(options)` | A legend a fixed distance below the axis, and the margin that holds it |
 | `narrowYearTicks(years)` | Abbreviated year ticks, rotated (deprecated: use `yearTicks`) |
 | `responsiveMargins(width, defaults, narrow?, threshold?)` | Width-adaptive margins |
@@ -441,6 +466,8 @@ Framework-agnostic: aggregation algorithms, and the options and formatting behin
 | `labelOptions(mode, value, pctOf, unfit)` | A label toggle's buttons: all three, each the plot can't draw saying why |
 | `fmtNum(n)` / `fmtPct(f)` | Short labels: `17k`, `1.5M`; `40%`, `4.5%` |
 | `iconSvg(iconShapes(mode, show), color)` | `SeriesIcon` as markup, for pages without React |
+| `MEAN_MODES` / `meanParam` / `resolveMeanMode(requested, allowed)` / `meanLabel(mode)` | A mean picker's modes (all years, a 10- / 5- / 3-year window, off), its URL codec, its default, and its name (`'5-yr avg'`) |
+| `seriesMeans(values, mode, prior)` / `meanLine(values, mode, prior)` | Each series' means by point, as `groupmeans` draws them, and the lines mode's mean line, from values (a Worker's card) |
 | `figureTable(data, layout, opts)` / `toCsv(table)` / `csvFileName(name)` | A chart's plotted numbers as a table (a row per x value, a column per legend item, a Total over stacked bars), as CSV, and a file name for it (`datatable`) |
 | `xRangeOf(update)` / `withXRange(layout, range)` | The x range a `plotly_relayout` update asks for (`Date`s on a date axis, `null` to autorange), and a layout showing one: what `xRange` / `onXRangeChange` use |
 
@@ -465,6 +492,7 @@ MIT
 [#3252]: https://github.com/plotly/plotly.js/issues/3252
 [Quick Start]: #quick-start
 [series-traces]: #stacked-grouped-or-lines-with-labels-that-fit
+[means]: #each-months-mean-over-all-years-a-trailing-window-or-none
 [ticks-that-fit]: #ticks-that-fit
 [use-prms]: https://github.com/runsascoded/use-prms
 [`plotly.js-basic-dist`]: https://www.npmjs.com/package/plotly.js-basic-dist

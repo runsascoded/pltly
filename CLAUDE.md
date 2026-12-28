@@ -26,6 +26,7 @@ src/
 │   ├── defined.ts       # defined: an object without its `undefined` values, for `{ ...dflt, ...defined(own) }` (plotly reads `undefined` as unset)
 │   ├── errors.ts        # errorReporter: `onError` once per failure, until the plot draws (both backends)
 │   ├── notes.ts         # PlotNote (a shaded x-range or a point, with text): which notes cover an x, their dates, severity colors
+│   ├── means.ts         # MeanMode (all years, a trailing window, off), meanParam, meanLabel; positionMeans / trailingMeans, seriesMeans, meanLine (DOM-free: Workers' cards)
 │   ├── table.ts         # figureTable: a chart's plotted numbers (a row per x value, a column per legend item, a Total over stacked bars, display formats from its hovers); toCsv, csvFileName
 │   ├── x-range.ts       # A controlled x range (`xRange` / `onXRangeChange`, both backends): read from relayout updates, compared, set on a layout
 │   ├── colorway.ts      # DEFAULT_COLORWAY: plotly's trace colors (both backends, pies)
@@ -52,7 +53,7 @@ src/
 │   ├── usePlotAreaWidth.ts  # Width between the axes, either backend
 │   ├── useFittedTicks.ts    # <Plot>'s default year / date x ticks (`fitTicks` prop), both backends; re-fit on zoom / pan
 │   ├── SeriesIcon.tsx       # SeriesIcon, LabelIcon
-│   ├── plot-toggles.tsx     # The plot kit's toggles as options for `tk-toggle`'s `Toggle`: modeToggleOptions, valueToggleOptions, labelToggleOptions, labelCoverageToggleOptions, legendModeToggleOptions
+│   ├── plot-toggles.tsx     # The plot kit's toggles as options for `tk-toggle`'s `Toggle`: modeToggleOptions, valueToggleOptions, labelToggleOptions, labelCoverageToggleOptions, legendModeToggleOptions, meanToggleOptions
 │   ├── useUnifiedHoverY.ts  # Plotly side of `unifiedHoverY` (fixed unified hover box)
 │   ├── useRepelLabels.ts
 │   ├── useNotes.ts          # Which plot notes are open: hovered (marker, covered point, row) or pinned; handlers for either backend's <Plot>
@@ -72,6 +73,7 @@ src/
 │   ├── fit-ticks.ts     # fitTicks, yearTicks, monthTicks, hourTicks: as many labels as fit; fittedXTicks: <Plot>'s default
 │   ├── series-traces.ts # seriesTraces: stack / group / lines, counts / %, value labels
 │   ├── label-fit.ts     # Where value labels fit: across / along a bar, or above those that stand clear
+│   ├── means.ts         # withMeans: a by-month figure's means for a MeanMode (groupmeans and the years before, or a dotted line; each row's trailing mean)
 │   ├── bar-labels.ts    # barLabels: grouped bars' value labels by coverage (none / highs / all), their layout keys and top margin
 │   ├── legend-below.ts  # legendBelow: fixed distance under the axis, and its margin
 │   ├── notes.ts         # noteLayers / withNotes: plot notes' bands, lines and markers (by year / month / day); noteHoverTrace: their line in the unified hover box
@@ -101,7 +103,7 @@ src/
 │   ├── PatternFill.tsx  # Renders patterns, and bar swatches for legend / unified hover
 │   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts; `uniformtext` sizes (per plot, trace or label); barTextBox: where one shows; smaller sizes (`bartextminsize`)
 │   ├── shapes.ts        # `layout.shapes`: lines, rects and paths on axis or paper coordinates, sized in their units or px
-│   ├── groupMeans.ts    # `layout.groupmeans`: a line at each group of bars' mean (from their layout); groupMeans: the means of a figure's data
+│   ├── groupMeans.ts    # `layout.groupmeans`: a line at each group of bars' mean (from their layout); groupMeans: the means of a figure's data (the math: `core/means.ts`)
 │   ├── stackTotals.ts   # `layout.stacktotals`: each stack's total past its end (barStacks, stackTotalBox); a lone segment's label goes
 │   ├── images.ts        # `layout.images`: pictures on axis or paper coordinates, by layer
 │   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels; `annotationoverlap: 'hide'` (stack totals, and bar labels with `bartextpriority`)
@@ -122,7 +124,7 @@ src/
 │   ├── figure.ts        # figureOf: what an <SvgPlot> last drew (plotly's gd.data / gd.layout), for toImage
 │   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / x2 / y / y2 axes, a panel per axis pair, each axis along its anchor, categories, automargin passes, title); layoutRange
 │   ├── constraints.ts   # `scaleanchor` / `scaleratio`: constraint groups, `enforce` (ranges widen to match scales), what a drag carries along (`dragLinks`, `linkedZoom`)
-│   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search; `scattergl`'s WebGL rules, heatmap cells)
+│   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search; `scattergl`'s WebGL rules, heatmap cells); per-point `hovertemplate`s
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
 │   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene; touch scrub (`touch: 'scrub'`)
 │   ├── movable.ts       # Which axes a drag, the wheel or a pinch could move (`dragmode`, `fixedrange`); outside the `pan` module, so `<SvgPlot>` can tell a plot asks for gestures
@@ -139,7 +141,7 @@ src/
 │   └── index.ts
 ├── gallery/           # Charts drawn in Node (Inter fixtures) and compared with `gallery/svg/*.svg`; `README.md` shows them all. Not built
 │   ├── pie.tsx          # The pie configs (also the demo's `pie.html`)
-│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`), over each month's mean (`groupmeans`); `uniformtext.scope`; totals over stacks (`stacktotals`)
+│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`), over each month's mean (`groupmeans`); `uniformtext.scope`; totals over stacks (`stacktotals`); 5-year means, as bars and lines (`withMeans`)
 │   └── gallery.test.tsx
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)

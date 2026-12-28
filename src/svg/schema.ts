@@ -59,8 +59,9 @@ interface TraceBase {
   opacity?: number
   /** `'all'`, `'none'`, `'skip'`, or `+`-joined `x`/`y`/`z`/`text`/`name`. */
   hoverinfo?: string
-  /** `%{x}`, `%{y:,.0f}`, `%{x|%b %Y}`, `%{customdata[0]}`, `%{fullData.name}`, `<br>`, `<b>`, `<extra>…</extra>`. */
-  hovertemplate?: string
+  /** `%{x}`, `%{y:,.0f}`, `%{x|%b %Y}`, `%{customdata[0]}`, `%{fullData.name}`, `<br>`, `<b>`, `<extra>…</extra>`; or
+   *  one per point. */
+  hovertemplate?: string | string[]
   hovertext?: Datum | Datum[]
   /** pltly's (plotly ignores it, and gives the trace a row): `'title'` puts the trace's hover text on a unified
    *  hover box's title line, after the x label (or `unifiedhovertitle`'s text) and a `' · '`, with no row of its
@@ -925,6 +926,7 @@ const isSpanOpen = (tag: string) => {
   return Object.entries(spanStyle(tag)).every(([k, v]) => SPAN_CSS[k]?.(v))
 }
 const isHovertemplate = (v: unknown) => isString(v) && [...(v as string).matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b|sup|sub|extra)$/i))
+const isHovertemplates = (v: unknown) => isHovertemplate(v) || (Array.isArray(v) && v.every(t => t === null || t === undefined || isHovertemplate(t)))
 const isHoverText = (v: unknown) => (isScalar(v) && (typeof v !== 'string' || isPlainHoverText(v))) || (Array.isArray(v) && v.every(x => isScalar(x) && (typeof x !== 'string' || isPlainHoverText(x))))
 const isPlainHoverText = (v: string) => [...v.matchAll(HOVER_TAGS)].every(isMarkup(/^(br|b|sup|sub)$/i))
 const oneOrEach = (check: (v: unknown) => boolean) => (v: unknown) => Array.isArray(v) ? v.every(check) : check(v)
@@ -956,7 +958,7 @@ const TRACE_BASE: SpecNode = {
   legendrank: isNumber,
   opacity: isFraction,
   hoverinfo: isHoverinfo,
-  hovertemplate: isHovertemplate,
+  hovertemplate: isHovertemplates,
   hovertext: isHoverText,
   hoverplacement: ['row', 'title'],
   hoverlabel: HOVERLABEL_SPEC,

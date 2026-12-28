@@ -1,7 +1,8 @@
 import { isValidElement, type ReactElement } from 'react'
 import { describe, expect, test } from 'vitest'
+import { MEAN_MODES } from '../core/means'
 import { labelCoverageOptions, labelOptions } from '../core/plot-modes'
-import { labelCoverageToggleOptions, labelToggleOptions, legendModeToggleOptions, modeToggleOptions, valueToggleOptions, type ToggleOption } from './plot-toggles'
+import { labelCoverageToggleOptions, labelToggleOptions, legendModeToggleOptions, meanToggleOptions, modeToggleOptions, valueToggleOptions, type ToggleOption } from './plot-toggles'
 import { LabelIcon, SeriesIcon } from './SeriesIcon'
 
 /** An option with its icon as `[component, props]`, to compare. */
@@ -52,6 +53,20 @@ describe('plot toggles', () => {
     expect(legendModeToggleOptions('group', 'mono').map(plain)).toEqual([
       { value: 'solo', label: 'Solo', tip: 'Solo: clicking a legend item hides the others', icon: [SeriesIcon, { mode: 'group', show: 'solo', colors: 'mono' }] },
       { value: 'highlight', label: 'Highlight', tip: 'Highlight: clicking a legend item fades the others', icon: [SeriesIcon, { mode: 'group', show: 'highlight', colors: 'mono' }] },
+    ])
+  })
+
+  test("means: all years, each window, off; tips saying what each averages, in the plot's words", () => {
+    expect(meanToggleOptions(MEAN_MODES)).toEqual([
+      { value: 'all', label: 'All yrs', tip: "Each month's mean over the years shown" },
+      { value: '10', label: '10 yr', tip: "Each year's mean with the 9 years before it" },
+      { value: '5', label: '5 yr', tip: "Each year's mean with the 4 years before it" },
+      { value: '3', label: '3 yr', tip: "Each year's mean with the 2 years before it" },
+      { value: 'off', label: 'Off', tip: 'No means' },
+    ])
+    expect(meanToggleOptions(['2', 'all'], { series: 'season', unit: 'szn', position: 'week' })).toEqual([
+      { value: '2', label: '2 szn', tip: "Each season's mean with the season before it" },
+      { value: 'all', label: 'All szns', tip: "Each week's mean over the seasons shown" },
     ])
   })
 })

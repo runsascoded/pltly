@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { withMeans } from '../plotly/means'
 import { groupMeans, positionMeans, trailingGroupMeans, trailingMeans } from './groupMeans'
 import { hoverPoints } from './hover'
 import { hoverLabels } from './hoverLabels'
@@ -213,5 +214,30 @@ describe('layout.groupmeans: trailing windows', () => {
       title: ['Jan · avg 6.0'],
       rows: ["'20 : 4 (avg 3)", "'21 : 6 (avg 5)", "'22 : 8 (avg 7)"],
     })
+  })
+})
+
+describe('withMeans (`pltly/plotly`) on the SVG backend', () => {
+  // the year before '20 counts in the 2-year windows
+  const years = [bars("'20", [4, 6]), bars("'21", [6, null]), bars("'22", [8, 8])]
+  const prior = [[0, 2], [2, 2]]
+  const unified = (data: Trace[], layout: Layout) => {
+    const m = scene(data, { ...layout, barmode: 'group', hovermode: 'x unified', yaxis: { range: [0, 10] } }).hover
+    const u = hoverLabels(hoverPoints(m, { x: 150, y: 200 })!, m, measure).unified!
+    return { title: u.title?.lines, rows: u.items.map(i => i.text.lines.join('/')) }
+  }
+
+  it("a window: each row's trailing mean is the one its line is drawn at, the year before counted", () => {
+    const { data, layout } = withMeans(years, { mode: '2', plot: 'group', prior })
+    const s = scene(data, { ...layout, barmode: 'group', yaxis: { range: [0, 10] } })
+    expect(s.groupMeans!.calc.groups[0].segments.map(({ s0, s1 }) => [s0, s1])).toEqual([[3, 5], [5, 7]])
+    expect(unified(data, layout)).toEqual({ title: ['Jan'], rows: ["'20 : 4 (2-yr avg 3.0)", "'21 : 6 (2-yr avg 5.0)", "'22 : 8 (2-yr avg 7.0)"] })
+  })
+
+  it("`'all'`: the month's mean in the title; `'off'`: no lines", () => {
+    const all = withMeans(years, { mode: 'all', plot: 'group', format: '.2f' })
+    expect(unified(all.data, all.layout)).toEqual({ title: ['Jan · avg 6.00'], rows: ["'20 : 4", "'21 : 6", "'22 : 8"] })
+    const off = withMeans(years, { mode: 'off', plot: 'group' })
+    expect(scene(off.data, { ...off.layout, barmode: 'group' }).groupMeans).toEqual(undefined)
   })
 })

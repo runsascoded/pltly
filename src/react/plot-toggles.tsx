@@ -3,6 +3,7 @@
  *  depend on tk. Text and tips are hbt's. A toggle keeps its options: one that doesn't apply is disabled, with a tip
  *  saying why, so the row keeps its width and the buttons don't move under the pointer (`specs/plot-kit.md`). */
 import type { ReactNode } from 'react'
+import { meanWindow, type MeanMode } from '../core/means'
 import type { IconColors } from '../core/series-icons'
 import type { LabelCoverage, LabelCoverageOff, LabelCoverageOption, LabelMode, LabelOff, LabelOption, LegendMode, PlotMode, ValueMode } from '../core/plot-modes'
 import { LabelIcon, SeriesIcon } from './SeriesIcon'
@@ -91,4 +92,24 @@ export function legendModeToggleOptions(plotMode: PlotMode, colors?: IconColors)
   return (['solo', 'highlight'] as const).map(m => ({
     value: m, label: LEGEND_TEXT[m], icon: <SeriesIcon mode={plotMode} show={m} colors={colors} />, tip: LEGEND_TIPS[m],
   }))
+}
+
+/** The words a mean toggle uses: what a trace is (`series`, `'year'`; `unit`, its short form, `'yr'`), and a point's
+ *  position (`'month'`). */
+export interface MeanToggleWords {
+  series?: string
+  unit?: string
+  position?: string
+}
+
+/** Each position's mean over every series, a trailing window, or none (`MEAN_MODES`, or those a plot allows): "All
+ *  yrs" / "5 yr" / "Off", tips saying what each averages. */
+export function meanToggleOptions(modes: readonly MeanMode[], { series = 'year', unit = 'yr', position = 'month' }: MeanToggleWords = {}): ToggleOption<MeanMode>[] {
+  return modes.map(m => {
+    const window = meanWindow(m)
+    if (m === 'off') return { value: m, label: 'Off', tip: 'No means' }
+    if (window === undefined) return { value: m, label: `All ${unit}s`, tip: `Each ${position}'s mean over the ${series}s shown` }
+    const before = window - 1
+    return { value: m, label: `${window} ${unit}`, tip: `Each ${series}'s mean with the ${before === 1 ? series : `${before} ${series}s`} before it` }
+  })
 }

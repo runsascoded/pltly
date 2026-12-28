@@ -13,6 +13,7 @@ import { alignDualAxes } from './dual-axis'
 import { createLayout } from './layout'
 import { fittedXTicks, hourTicks, monthTicks, yearTicks } from './fit-ticks'
 import { legendBelow } from './legend-below'
+import { withMeans } from './means'
 import { noteHoverTrace, noteLayers } from './notes'
 import { repelLabels, repelToAnnotations } from './repel'
 import { narrowYearTicks, responsiveMargins } from './responsive'
@@ -123,6 +124,20 @@ describe('helper outputs fit both backends', () => {
     const data = [{ x: 1, xEnd: 2, metrics: stats(2) }, { x: 2, xEnd: 3, metrics: stats(3) }]
     const built: Data[] = buildTraces({ data, traces: [{ metric: 'v', name: 'a', color: '#f00', showStddev: true }] })
     expect([st.traces.length, lines.traces.length, built.length > 0]).toEqual([2, 1, true])
+  })
+
+  it('means', () => {
+    const years = seriesTraces(['Jan', 'Feb'], [{ name: "'22", color: '#f00', values: [1, 2] }, { name: "'23", color: '#00f', values: [3, null] }], { mode: 'group', value: 'n' })
+    for (const plot of ['group', 'lines'] as const) {
+      for (const mode of ['all', '2', 'off'] as const) {
+        const means = withMeans(years.traces, { mode, plot, prior: [[1, 1]] })
+        both<Data[], Trace[]>(means.data)
+        // `groupmeans` is the SVG backend's; plotly ignores it
+        const plotly: PL = { barmode: years.barmode, ...means.layout }
+        expect(unsupported(means.data, { barmode: years.barmode, ...means.layout })).toEqual([])
+        expect(plotly.barmode).toEqual('group')
+      }
+    }
   })
 
   it('bar labels', () => {
