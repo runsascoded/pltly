@@ -84,6 +84,31 @@ const crowded = (bartextpriority?: number) => (env: GalleryEnv) => figure(env, k
   annotations: crashYears.map((x, i) => ({ x, y: totals[i], text: `${totals[i]}`, showarrow: false, yanchor: 'bottom', font: { size: 11 }, priority: totalPriority[i] })),
 }, { width: 360, height: 300 })
 
+const UNIFORM_YEARS = Array.from({ length: 16 }, (_, i) => 2010 + i)
+const covidDip = (year: number) => year === 2020 ? 0.8 : 1
+const SEVERITY: [string, number[]][] = [
+  ['Fatal', UNIFORM_YEARS.map((y, i) => Math.round((550 + (i * 37) % 120) * covidDip(y)))],
+  ['Injury', UNIFORM_YEARS.map((y, i) => Math.round((62_000 + (i * 7919) % 23_000) * covidDip(y)))],
+  ['Other', UNIFORM_YEARS.map((y, i) => Math.round((205_000 + (i * 104_729) % 35_000) * covidDip(y)))],
+]
+/** NJ's 21 counties, by rough share of its crashes. */
+const COUNTY_SHARES: [string, number][] = [
+  ['Middlesex', 10], ['Bergen', 10], ['Essex', 9], ['Monmouth', 8], ['Ocean', 7], ['Hudson', 6], ['Morris', 6], ['Camden', 6], ['Union', 6], ['Passaic', 6], ['Burlington', 5],
+  ['Mercer', 4], ['Gloucester', 4], ['Somerset', 4], ['Atlantic', 3.5], ['Cumberland', 2], ['Sussex', 1.5], ['Hunterdon', 1.5], ['Warren', 1.2], ['Cape May', 1.2], ['Salem', 0.8],
+]
+const COUNTIES: [string, number[]][] = COUNTY_SHARES.map(([name, share], k) => [name, UNIFORM_YEARS.map((y, i) => Math.round(share * 2800 * (0.9 + ((i * 31 + k * 17) % 20) / 100) * covidDip(y)))])
+const thousands = (v: number) => v >= 1000 ? `${Math.round(v / 1000)}k` : `${v}`
+/** crashes' NJ DOT crashes, stacked, labeled inside: `uniformtext`, labels under 7px hidden, in a `scope`. */
+const uniform = (series: [string, number[]][], scope?: 'trace') => (env: GalleryEnv) => figure(env, series.map(([name, y]): Trace => ({
+  type: 'bar', name, x: UNIFORM_YEARS, y, text: y.map(thousands), textposition: 'inside', textangle: 0,
+})), {
+  barmode: 'stack',
+  showlegend: series.length < 5,
+  legend: { orientation: 'h', y: -0.12 },
+  margin: { l: 44, r: 6, t: 10, b: series.length < 5 ? 50 : 30 },
+  uniformtext: { mode: 'hide', minsize: 7, ...scope && { scope } },
+}, { height: 300 })
+
 /** crashes' Fatalities by Month: a bar per year, grouped by month, labeled by `barLabels`' coverage. */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const byMonth = (n: number, coverage: LabelCoverage, minSize?: number) => (env: GalleryEnv) => {
@@ -159,5 +184,23 @@ export const AXES_GALLERY: GalleryItem[] = [
     title: '`minSize`: shrink before giving way',
     desc: 'pltly: 26 years, with `minSize: 7` (`bartextminsize`): a label that overlaps another shrinks, down to 7px, and gives way only if it still overlaps.',
     render: byMonth(26, 'all', 7),
+  },
+  {
+    name: 'bars-uniform-plot',
+    title: "`uniformtext`: one label size for the plot",
+    desc: "plotly's: every label at the size of the one that shrinks most to fit its bar, those under 7px hidden. Injury's short labels shrink to the size of Other's long ones.",
+    render: uniform(SEVERITY),
+  },
+  {
+    name: 'bars-uniform-trace',
+    title: "`uniformtext.scope: 'trace'`: one per series",
+    desc: "pltly: each series' labels share a size, so Injury's are as large as they fit and Other's no smaller than they need. Labels under 7px still hide.",
+    render: uniform(SEVERITY, 'trace'),
+  },
+  {
+    name: 'bars-uniform-counties',
+    title: "`scope: 'trace'`, 21 series",
+    desc: "pltly: stacked by county, each county's labels at one size, those under 7px hidden. With `mode: false`, dozens would show at 0–6px; plot-wide, all would shrink to the tightest county's.",
+    render: uniform(COUNTIES, 'trace'),
   },
 ]

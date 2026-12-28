@@ -232,13 +232,25 @@ export function barTextBox({ x, y, scale, angle, cy, width, height }: BarText): 
 }
 
 /**
- * `layout.uniformtext`: every label (of all bar traces) at the size of the smallest. Labels that had to
- * shrink below `minsize` to fit are dropped (`'hide'`), or drawn at the common size anyway (`'show'`).
+ * `layout.uniformtext`: labels at the size of the smallest in their `scope` (all bar traces', their trace's, or
+ * their own). Labels that had to shrink below `minsize` to fit don't count; they're dropped (`'hide'`), or drawn
+ * at their scope's size anyway (`'show'`; `minsize` when no label of it fits).
  */
-export function uniformBarTexts(traces: readonly BarText[][], { mode, minsize = 0 }: UniformText): BarText[][] {
-  const fits = (t: BarText) => t.scale * t.font.size >= minsize
-  const common = min(...traces.flat().filter(fits).map(t => t.scale * t.font.size))
-  return traces.map(texts => texts.filter(t => mode === 'show' || fits(t)).map(t => rescaled(t, min(1, common / t.font.size))))
+export function uniformBarTexts(traces: readonly BarText[][], { mode, minsize = 0, scope = 'plot' }: UniformText): BarText[][] {
+  const size = (t: BarText) => t.scale * t.font.size
+  const fits = (t: BarText) => size(t) >= minsize
+  const shared = (texts: readonly BarText[]) => {
+    const fit = texts.filter(fits)
+    return fit.length ? min(...fit.map(size)) : minsize
+  }
+  const plot = scope === 'plot' ? shared(traces.flat()) : 0
+  return traces.map(texts => {
+    const trace = scope === 'trace' ? shared(texts) : 0
+    return texts.filter(t => mode === 'show' || fits(t)).map(t => {
+      const common = scope === 'plot' ? plot : scope === 'trace' ? trace : shared([t])
+      return rescaled(t, min(1, common / t.font.size))
+    })
+  })
 }
 
 /** A label drawn at another `scale`, keeping the point it keeps at any (by its bar's edge, or center). */

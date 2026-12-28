@@ -35,3 +35,19 @@ Plotly ignores the attribute, so a plotly-backend chart falls back to plot-wide 
 ## Consumer
 
 nj-crashes, `CrashPlot.tsx`: today it sets `uniformtext` only when not stacking by severity (by severity every labelled segment is tall, so `mode: false` is safe there). With `scope: 'trace'` it would set `uniformtext: { mode: 'hide', minsize: 7, scope: 'trace' }` for every stack and drop the special case.
+
+## Done (2026-12-27)
+
+As asked: `layout.uniformtext.scope?: 'plot' | 'trace' | 'label'` (SVG backend; default `'plot'`; plotly ignores it). In `uniformBarTexts` (`src/svg/barText.ts`), each label takes the smallest size among the labels of its scope that fit at `minsize` or more. Labels under `minsize` count toward no size, and are dropped (`'hide'`) or drawn at their scope's size (`'show'`). Without a `mode`, `uniformtext` still does nothing, whatever the scope.
+
+- With `'show'`, a scope with no label at `minsize` or more draws its labels at `minsize`. That's new for `'plot'` too, where the code used to draw them at full size (plotly's common size is then infinite).
+- `'label'` with `'show'`: a label too small for its bar is drawn at `minsize`, past its bar.
+
+Tests:
+- `scene.test.ts`, `uniformtext.scope`: the acceptance cases, on a 3-trace stack where one trace's labels fit at 12px, one's at 10.27px, and one has a label under 7px. Negative control: with `scope` ignored, it fails.
+- e2e `svg-uniformtext-scope.spec.ts`, on demo fixtures `uniform-severity-plot` / `uniform-severity-trace` / `uniform-county-trace`:
+  - by severity, plot-wide gives one size for every label; `'trace'` gives one per series, Injury's larger than Other's (which keeps the plot-wide size);
+  - by county (21 series), one size per series, more than one across them, none under 7px, some hidden.
+  - It passes with Arial too (CI's font), and fails with `scope` ignored.
+- Gallery: `bars-uniform-plot`, `bars-uniform-trace`, `bars-uniform-counties`.
+

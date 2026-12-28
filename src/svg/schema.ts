@@ -624,13 +624,18 @@ export interface LegendLayout {
   uirevision?: unknown
 }
 
-/** `layout.uniformtext`: bar labels take the size of the one that shrinks most to fit its bar. */
+/** `layout.uniformtext`: bar labels take the size of the one that shrinks most to fit its bar (in their `scope`). */
 export interface UniformText {
   /** Labels that would shrink below `minsize`: `'hide'` drops them, `'show'` draws them past their bars.
-   *  Default `false`: each label has its own size. */
+   *  Default `false`: each label has its own size, and none is dropped (`minsize` and `scope` don't apply). */
   mode?: false | 'hide' | 'show'
   /** Default 0. Labels with a smaller font start from this size. */
   minsize?: number
+  /** pltly's: which labels share a size. `'plot'` (plotly's): every bar trace's. `'trace'`: each trace's, so a
+   *  trace of short labels in tall segments doesn't shrink to another's long ones. `'label'`: each as large as fits
+   *  its bar (`mode: false`'s sizes, with `minsize` dropping the smallest). Labels below `minsize` don't count
+   *  toward their scope's size. Default `'plot'`; plotly ignores it. */
+  scope?: 'plot' | 'trace' | 'label'
 }
 
 /** `layout.title` (container- or paper-referenced; `automargin` isn't supported). */
@@ -1333,7 +1338,7 @@ export const LAYOUT_SPEC: SpecNode = {
   barnorm: ['', 'fraction', 'percent'],
   bargap: isFraction,
   bargroupgap: isFraction,
-  uniformtext: { mode: [false, 'hide', 'show'], minsize: isNonNegNumber },
+  uniformtext: { mode: [false, 'hide', 'show'], minsize: isNonNegNumber, scope: ['plot', 'trace', 'label'] },
   bartextpad: ['fixed', 'scaled'],
   barautoangle: [90, -90],
   showlegend: [true, false],

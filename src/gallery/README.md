@@ -114,6 +114,24 @@ pltly: 26 years, with `minSize: 7` (`bartextminsize`): a label that overlaps ano
 
 ![`minSize`: shrink before giving way][bars-coverage-all-26]
 
+### `uniformtext`: one label size for the plot
+
+plotly's: every label at the size of the one that shrinks most to fit its bar, those under 7px hidden. Injury's short labels shrink to the size of Other's long ones.
+
+![`uniformtext`: one label size for the plot][bars-uniform-plot]
+
+### `uniformtext.scope: 'trace'`: one per series
+
+pltly: each series' labels share a size, so Injury's are as large as they fit and Other's no smaller than they need. Labels under 7px still hide.
+
+![`uniformtext.scope: 'trace'`: one per series][bars-uniform-trace]
+
+### `scope: 'trace'`, 21 series
+
+pltly: stacked by county, each county's labels at one size, those under 7px hidden. With `mode: false`, dozens would show at 0–6px; plot-wide, all would shrink to the tightest county's.
+
+![`scope: 'trace'`, 21 series][bars-uniform-counties]
+
 [pie-expenses]: svg/pie-expenses.svg
 [pie-expenses-legend]: svg/pie-expenses-legend.svg
 [pie-donut]: svg/pie-donut.svg
@@ -132,3 +150,6 @@ pltly: 26 years, with `minSize: 7` (`bartextminsize`): a label that overlaps ano
 [bars-coverage-highs]: svg/bars-coverage-highs.svg
 [bars-coverage-all]: svg/bars-coverage-all.svg
 [bars-coverage-all-26]: svg/bars-coverage-all-26.svg
+[bars-uniform-plot]: svg/bars-uniform-plot.svg
+[bars-uniform-trace]: svg/bars-uniform-trace.svg
+[bars-uniform-counties]: svg/bars-uniform-counties.svg

@@ -1,0 +1,872 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pltly-svg" width="560" height="300" viewBox="0 0 560 300" font-family="Inter" overflow="visible">
+<defs>
+<clipPath id="pltly-clip-R0-xy">
+<rect x="44" y="10" width="510" height="260">
+</rect>
+</clipPath>
+</defs>
+<rect class="pltly-paper" width="560" height="300" fill="var(--pltly-paper-bg, #fff)">
+</rect>
+<rect class="pltly-plot-bg" data-subplot="xy" x="44" y="10" width="510" height="260" fill="var(--pltly-plot-bg, #fff)">
+</rect>
+<g class="pltly-ygrid">
+<line x1="44" y1="227.42" x2="554" y2="227.42" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="44" y1="184.85" x2="554" y2="184.85" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="44" y1="142.27" x2="554" y2="142.27" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="44" y1="99.7" x2="554" y2="99.7" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="44" y1="57.12" x2="554" y2="57.12" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="44" y1="14.54" x2="554" y2="14.54" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+</g>
+<line x1="44" y1="270" x2="554" y2="270" stroke="var(--pltly-zeroline, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<g class="pltly-marks">
+<g class="pltly-bars" data-trace="0" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="248.54" width="25.5" height="21.460000000000008" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(59.94,262.0044390637611) scale(0.9001668011837499)" style="white-space:pre">25k</text>
+<rect x="79.06" y="245.92" width="25.5" height="24.080000000000013" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(91.81,259.3844390637611) scale(0.9001668011837499)" style="white-space:pre">28k</text>
+<rect x="110.94" y="248.06" width="25.5" height="21.939999999999998" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(123.69,261.52443906376106) scale(0.9001668011837499)" style="white-space:pre">26k</text>
+<rect x="142.81" y="245.44" width="25.5" height="24.560000000000002" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(155.56,258.90443906376106) scale(0.9001668011837499)" style="white-space:pre">29k</text>
+<rect x="174.69" y="247.59" width="25.5" height="22.409999999999997" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(187.44,261.0544390637611) scale(0.9001668011837499)" style="white-space:pre">26k</text>
+<rect x="206.56" y="244.97" width="25.5" height="25.03" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(219.31,258.4344390637611) scale(0.9001668011837499)" style="white-space:pre">29k</text>
+<rect x="238.44" y="247.11" width="25.5" height="22.889999999999986" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(251.19,260.57443906376113) scale(0.9001668011837499)" style="white-space:pre">27k</text>
+<rect x="270.31" y="244.49" width="25.5" height="25.50999999999999" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(283.06,257.95443906376113) scale(0.9001668011837499)" style="white-space:pre">30k</text>
+<rect x="302.19" y="246.63" width="25.5" height="23.370000000000005" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(314.94,260.0944390637611) scale(0.9001668011837499)" style="white-space:pre">27k</text>
+<rect x="334.06" y="244.01" width="25.5" height="25.99000000000001" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(346.81,257.4744390637611) scale(0.9001668011837499)" style="white-space:pre">31k</text>
+<rect x="365.94" y="250.93" width="25.5" height="19.069999999999993" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(378.69,264.3944390637611) scale(0.9001668011837499)" style="white-space:pre">22k</text>
+<rect x="397.81" y="248.3" width="25.5" height="21.69999999999999" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(410.56,261.76443906376113) scale(0.9001668011837499)" style="white-space:pre">25k</text>
+<rect x="429.69" y="245.68" width="25.5" height="24.319999999999993" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(442.44,259.14443906376107) scale(0.9001668011837499)" style="white-space:pre">29k</text>
+<rect x="461.56" y="247.83" width="25.5" height="22.169999999999987" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(474.31,261.2944390637611) scale(0.9001668011837499)" style="white-space:pre">26k</text>
+<rect x="493.44" y="245.2" width="25.5" height="24.80000000000001" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(506.19000000000005,258.6644390637611) scale(0.9001668011837499)" style="white-space:pre">29k</text>
+<rect x="525.31" y="247.35" width="25.5" height="22.650000000000006" fill="#1f77b4">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(538.06,260.8144390637611) scale(0.9001668011837499)" style="white-space:pre">27k</text>
+</g>
+<g class="pltly-bars" data-trace="1" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="223.03" width="25.5" height="25.50999999999999" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(59.94,236.0460774818402) scale(0.8615980629539964)" style="white-space:pre">30k</text>
+<rect x="79.06" y="222.55" width="25.5" height="23.369999999999976" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(91.81,235.5660774818402) scale(0.8615980629539964)" style="white-space:pre">27k</text>
+<rect x="110.94" y="222.08" width="25.5" height="25.97999999999999" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(123.69,235.0960774818402) scale(0.8615980629539964)" style="white-space:pre">31k</text>
+<rect x="142.81" y="221.6" width="25.5" height="23.840000000000003" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(155.56,234.61607748184022) scale(0.8615980629539964)" style="white-space:pre">28k</text>
+<rect x="174.69" y="225.89" width="25.5" height="21.700000000000017" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(187.44,238.9060774818402) scale(0.8615980629539964)" style="white-space:pre">25k</text>
+<rect x="206.56" y="220.65" width="25.5" height="24.319999999999993" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(219.31,233.66607748184023) scale(0.8615980629539964)" style="white-space:pre">29k</text>
+<rect x="238.44" y="224.94" width="25.5" height="22.170000000000016" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(251.19,237.95607748184023) scale(0.8615980629539964)" style="white-space:pre">26k</text>
+<rect x="270.31" y="219.69" width="25.5" height="24.80000000000001" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(283.06,232.70607748184023) scale(0.8615980629539964)" style="white-space:pre">29k</text>
+<rect x="302.19" y="223.98" width="25.5" height="22.650000000000006" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(314.94,236.9960774818402) scale(0.8615980629539964)" style="white-space:pre">27k</text>
+<rect x="334.06" y="218.74" width="25.5" height="25.269999999999982" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(346.81,231.7560774818402) scale(0.8615980629539964)" style="white-space:pre">30k</text>
+<rect x="365.94" y="232.42" width="25.5" height="18.51000000000002" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(378.69,245.4360774818402) scale(0.8615980629539964)" style="white-space:pre">22k</text>
+<rect x="397.81" y="222.55" width="25.5" height="25.75" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(410.56,235.5660774818402) scale(0.8615980629539964)" style="white-space:pre">30k</text>
+<rect x="429.69" y="222.08" width="25.5" height="23.599999999999994" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(442.44,235.09607748184024) scale(0.8615980629539964)" style="white-space:pre">28k</text>
+<rect x="461.56" y="226.37" width="25.5" height="21.460000000000008" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(474.31,239.38607748184023) scale(0.8615980629539964)" style="white-space:pre">25k</text>
+<rect x="493.44" y="221.12" width="25.5" height="24.079999999999984" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(506.19000000000005,234.1360774818402) scale(0.8615980629539964)" style="white-space:pre">28k</text>
+<rect x="525.31" y="225.41" width="25.5" height="21.939999999999998" fill="#ff7f0e">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(538.06,238.42607748184022) scale(0.8615980629539964)" style="white-space:pre">26k</text>
+</g>
+<g class="pltly-bars" data-trace="2" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="200.71" width="25.5" height="22.319999999999993" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(59.94,211.82054075867637) scale(0.6976809254775352)" style="white-space:pre">26k</text>
+<rect x="79.06" y="202.17" width="25.5" height="20.380000000000024" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(91.81,213.28054075867632) scale(0.6976809254775352)" style="white-space:pre">24k</text>
+<rect x="110.94" y="199.33" width="25.5" height="22.75" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(123.69,210.44054075867635) scale(0.6976809254775352)" style="white-space:pre">27k</text>
+<rect x="142.81" y="200.78" width="25.5" height="20.819999999999993" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(155.56,211.89054075867634) scale(0.6976809254775352)" style="white-space:pre">24k</text>
+<rect x="174.69" y="202.72" width="25.5" height="23.169999999999987" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(187.44,213.83054075867634) scale(0.6976809254775352)" style="white-space:pre">27k</text>
+<rect x="206.56" y="199.4" width="25.5" height="21.25" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(219.31,210.51054075867637) scale(0.6976809254775352)" style="white-space:pre">25k</text>
+<rect x="238.44" y="205.62" width="25.5" height="19.319999999999993" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(251.19,216.73054075867634) scale(0.6976809254775352)" style="white-space:pre">23k</text>
+<rect x="270.31" y="198.02" width="25.5" height="21.669999999999987" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(283.06,209.13054075867637) scale(0.6976809254775352)" style="white-space:pre">25k</text>
+<rect x="302.19" y="204.24" width="25.5" height="19.73999999999998" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(314.94,215.35054075867635) scale(0.6976809254775352)" style="white-space:pre">23k</text>
+<rect x="334.06" y="196.64" width="25.5" height="22.100000000000023" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(346.81,207.75054075867635) scale(0.6976809254775352)" style="white-space:pre">26k</text>
+<rect x="365.94" y="216.29" width="25.5" height="16.129999999999995" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(378.69,227.40054075867633) scale(0.6976809254775352)" style="white-space:pre">19k</text>
+<rect x="397.81" y="200.02" width="25.5" height="22.53" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(410.56,211.13054075867637) scale(0.6976809254775352)" style="white-space:pre">26k</text>
+<rect x="429.69" y="201.48" width="25.5" height="20.600000000000023" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(442.44,212.59054075867633) scale(0.6976809254775352)" style="white-space:pre">24k</text>
+<rect x="461.56" y="203.41" width="25.5" height="22.960000000000008" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(474.31,214.52054075867633) scale(0.6976809254775352)" style="white-space:pre">27k</text>
+<rect x="493.44" y="200.09" width="25.5" height="21.03" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(506.19000000000005,211.20054075867637) scale(0.6976809254775352)" style="white-space:pre">25k</text>
+<rect x="525.31" y="202.02" width="25.5" height="23.389999999999986" fill="#2ca02c">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(538.06,213.13054075867635) scale(0.6976809254775352)" style="white-space:pre">27k</text>
+</g>
+<g class="pltly-bars" data-trace="3" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="181.45" width="25.5" height="19.26000000000002" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(59.94,193.6974576271186) scale(0.7954802259886994)" style="white-space:pre">23k</text>
+<rect x="79.06" y="184.62" width="25.5" height="17.549999999999983" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(91.81,196.86745762711863) scale(0.7954802259886994)" style="white-space:pre">21k</text>
+<rect x="110.94" y="179.68" width="25.5" height="19.650000000000006" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(123.69,191.92745762711863) scale(0.7954802259886994)" style="white-space:pre">23k</text>
+<rect x="142.81" y="182.86" width="25.5" height="17.919999999999987" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(155.56,195.10745762711863) scale(0.7954802259886994)" style="white-space:pre">21k</text>
+<rect x="174.69" y="182.69" width="25.5" height="20.03" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(187.44,194.93745762711862) scale(0.7954802259886994)" style="white-space:pre">24k</text>
+<rect x="206.56" y="181.09" width="25.5" height="18.310000000000002" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(219.31,193.33745762711865) scale(0.7954802259886994)" style="white-space:pre">22k</text>
+<rect x="238.44" y="185.22" width="25.5" height="20.400000000000006" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(251.19,197.46745762711862) scale(0.7954802259886994)" style="white-space:pre">24k</text>
+<rect x="270.31" y="179.33" width="25.5" height="18.689999999999998" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(283.06,191.57745762711863) scale(0.7954802259886994)" style="white-space:pre">22k</text>
+<rect x="302.19" y="183.45" width="25.5" height="20.79000000000002" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(314.94,195.6974576271186) scale(0.7954802259886994)" style="white-space:pre">24k</text>
+<rect x="334.06" y="177.56" width="25.5" height="19.079999999999984" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(346.81,189.80745762711862) scale(0.7954802259886994)" style="white-space:pre">22k</text>
+<rect x="365.94" y="202.4" width="25.5" height="13.889999999999986" fill="#d62728">
+</rect>
+<rect x="397.81" y="180.57" width="25.5" height="19.450000000000017" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(410.56,192.8174576271186) scale(0.7954802259886994)" style="white-space:pre">23k</text>
+<rect x="429.69" y="183.74" width="25.5" height="17.73999999999998" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(442.44,195.98745762711863) scale(0.7954802259886994)" style="white-space:pre">21k</text>
+<rect x="461.56" y="183.57" width="25.5" height="19.840000000000003" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(474.31,195.8174576271186) scale(0.7954802259886994)" style="white-space:pre">23k</text>
+<rect x="493.44" y="181.97" width="25.5" height="18.120000000000005" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(506.19000000000005,194.21745762711862) scale(0.7954802259886994)" style="white-space:pre">21k</text>
+<rect x="525.31" y="181.81" width="25.5" height="20.210000000000008" fill="#d62728">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(538.06,194.05745762711862) scale(0.7954802259886994)" style="white-space:pre">24k</text>
+</g>
+<g class="pltly-bars" data-trace="4" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="165.09" width="25.5" height="16.359999999999985" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(59.94,175.31182405165455) scale(0.6212321764864145)" style="white-space:pre">19k</text>
+<rect x="79.06" y="166.43" width="25.5" height="18.189999999999998" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(91.81,176.6518240516546) scale(0.6212321764864145)" style="white-space:pre">21k</text>
+<rect x="110.94" y="162.99" width="25.5" height="16.689999999999998" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(123.69,173.2118240516546) scale(0.6212321764864145)" style="white-space:pre">20k</text>
+<rect x="142.81" y="167.67" width="25.5" height="15.190000000000026" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(155.56,177.89182405165457) scale(0.6212321764864145)" style="white-space:pre">18k</text>
+<rect x="174.69" y="165.66" width="25.5" height="17.03" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(187.44,175.88182405165458) scale(0.6212321764864145)" style="white-space:pre">20k</text>
+<rect x="206.56" y="165.57" width="25.5" height="15.52000000000001" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(219.31,175.79182405165454) scale(0.6212321764864145)" style="white-space:pre">18k</text>
+<rect x="238.44" y="167.86" width="25.5" height="17.359999999999985" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(251.19,178.0818240516546) scale(0.6212321764864145)" style="white-space:pre">20k</text>
+<rect x="270.31" y="163.47" width="25.5" height="15.860000000000014" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(283.06,173.69182405165455) scale(0.6212321764864145)" style="white-space:pre">19k</text>
+<rect x="302.19" y="165.76" width="25.5" height="17.689999999999998" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(314.94,175.98182405165454) scale(0.6212321764864145)" style="white-space:pre">21k</text>
+<rect x="334.06" y="161.37" width="25.5" height="16.189999999999998" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(346.81,171.59182405165456) scale(0.6212321764864145)" style="white-space:pre">19k</text>
+<rect x="365.94" y="187.98" width="25.5" height="14.420000000000016" fill="#9467bd">
+</rect>
+<rect x="397.81" y="164.04" width="25.5" height="16.53" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(410.56,174.26182405165454) scale(0.6212321764864145)" style="white-space:pre">19k</text>
+<rect x="429.69" y="168.72" width="25.5" height="15.02000000000001" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(442.44,178.94182405165458) scale(0.6212321764864145)" style="white-space:pre">18k</text>
+<rect x="461.56" y="166.71" width="25.5" height="16.859999999999985" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(474.31,176.9318240516546) scale(0.6212321764864145)" style="white-space:pre">20k</text>
+<rect x="493.44" y="166.62" width="25.5" height="15.349999999999994" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(506.19000000000005,176.84182405165456) scale(0.6212321764864145)" style="white-space:pre">18k</text>
+<rect x="525.31" y="164.62" width="25.5" height="17.189999999999998" fill="#9467bd">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(538.06,174.84182405165458) scale(0.6212321764864145)" style="white-space:pre">20k</text>
+</g>
+<g class="pltly-bars" data-trace="5" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="151.5" width="25.5" height="13.590000000000003" fill="#8c564b">
+</rect>
+<rect x="79.06" y="151.26" width="25.5" height="15.170000000000016" fill="#8c564b">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(91.81,161.24963680387407) scale(0.601259079903147)" style="white-space:pre">18k</text>
+<rect x="110.94" y="149.12" width="25.5" height="13.870000000000005" fill="#8c564b">
+</rect>
+<rect x="142.81" y="152.22" width="25.5" height="15.449999999999989" fill="#8c564b">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(155.56,162.20963680387408) scale(0.601259079903147)" style="white-space:pre">18k</text>
+<rect x="174.69" y="151.5" width="25.5" height="14.159999999999997" fill="#8c564b">
+</rect>
+<rect x="206.56" y="152.69" width="25.5" height="12.879999999999995" fill="#8c564b">
+</rect>
+<rect x="238.44" y="153.41" width="25.5" height="14.450000000000017" fill="#8c564b">
+</rect>
+<rect x="270.31" y="150.31" width="25.5" height="13.159999999999997" fill="#8c564b">
+</rect>
+<rect x="302.19" y="151.03" width="25.5" height="14.72999999999999" fill="#8c564b">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(314.94,161.01963680387408) scale(0.601259079903147)" style="white-space:pre">17k</text>
+<rect x="334.06" y="147.93" width="25.5" height="13.439999999999998" fill="#8c564b">
+</rect>
+<rect x="365.94" y="175.97" width="25.5" height="12.009999999999991" fill="#8c564b">
+</rect>
+<rect x="397.81" y="150.31" width="25.5" height="13.72999999999999" fill="#8c564b">
+</rect>
+<rect x="429.69" y="153.41" width="25.5" height="15.310000000000002" fill="#8c564b">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(442.44,163.39963680387407) scale(0.601259079903147)" style="white-space:pre">18k</text>
+<rect x="461.56" y="152.69" width="25.5" height="14.02000000000001" fill="#8c564b">
+</rect>
+<rect x="493.44" y="151.03" width="25.5" height="15.590000000000003" fill="#8c564b">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(506.19000000000005,161.01963680387408) scale(0.601259079903147)" style="white-space:pre">18k</text>
+<rect x="525.31" y="150.31" width="25.5" height="14.310000000000002" fill="#8c564b">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="6" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="138.34" width="25.5" height="13.159999999999997" fill="#e377c2">
+</rect>
+<rect x="79.06" y="136.53" width="25.5" height="14.72999999999999" fill="#e377c2">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(91.81,146.51963680387408) scale(0.601259079903147)" style="white-space:pre">17k</text>
+<rect x="110.94" y="135.67000000000002" width="25.5" height="13.450000000000003" fill="#e377c2">
+</rect>
+<rect x="142.81" y="137.2" width="25.5" height="15.019999999999996" fill="#e377c2">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(155.56,147.1896368038741) scale(0.601259079903147)" style="white-space:pre">18k</text>
+<rect x="174.69" y="137.76999999999998" width="25.5" height="13.730000000000004" fill="#e377c2">
+</rect>
+<rect x="206.56" y="137.39" width="25.5" height="15.299999999999997" fill="#e377c2">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(219.31,147.37963680387406) scale(0.601259079903147)" style="white-space:pre">18k</text>
+<rect x="238.44" y="139.39" width="25.5" height="14.02000000000001" fill="#e377c2">
+</rect>
+<rect x="270.31" y="134.72" width="25.5" height="15.590000000000003" fill="#e377c2">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(283.06,144.70963680387408) scale(0.601259079903147)" style="white-space:pre">18k</text>
+<rect x="302.19" y="136.72" width="25.5" height="14.310000000000002" fill="#e377c2">
+</rect>
+<rect x="334.06" y="134.91" width="25.5" height="13.02000000000001" fill="#e377c2">
+</rect>
+<rect x="365.94" y="164.29" width="25.5" height="11.680000000000007" fill="#e377c2">
+</rect>
+<rect x="397.81" y="137.01" width="25.5" height="13.299999999999997" fill="#e377c2">
+</rect>
+<rect x="429.69" y="138.53" width="25.5" height="14.879999999999995" fill="#e377c2">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(442.44,148.5196368038741) scale(0.601259079903147)" style="white-space:pre">17k</text>
+<rect x="461.56" y="139.1" width="25.5" height="13.590000000000003" fill="#e377c2">
+</rect>
+<rect x="493.44" y="135.86" width="25.5" height="15.170000000000002" fill="#e377c2">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(506.19000000000005,145.8496368038741) scale(0.601259079903147)" style="white-space:pre">18k</text>
+<rect x="525.31" y="136.43" width="25.5" height="13.879999999999995" fill="#e377c2">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="7" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="122.75" width="25.5" height="15.590000000000003" fill="#7f7f7f">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(59.94,132.62754640839384) scale(0.5916168953457082)" style="white-space:pre">18k</text>
+<rect x="79.06" y="122.22" width="25.5" height="14.310000000000002" fill="#7f7f7f">
+</rect>
+<rect x="110.94" y="122.65" width="25.5" height="13.019999999999996" fill="#7f7f7f">
+</rect>
+<rect x="142.81" y="122.61" width="25.5" height="14.590000000000003" fill="#7f7f7f">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(155.56,132.48754640839385) scale(0.5916168953457082)" style="white-space:pre">17k</text>
+<rect x="174.69" y="124.46" width="25.5" height="13.310000000000002" fill="#7f7f7f">
+</rect>
+<rect x="206.56" y="122.51" width="25.5" height="14.879999999999995" fill="#7f7f7f">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(219.31,132.38754640839386) scale(0.5916168953457082)" style="white-space:pre">17k</text>
+<rect x="238.44" y="125.8" width="25.5" height="13.58999999999999" fill="#7f7f7f">
+</rect>
+<rect x="270.31" y="119.55" width="25.5" height="15.170000000000002" fill="#7f7f7f">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(283.06,129.42754640839385) scale(0.5916168953457082)" style="white-space:pre">18k</text>
+<rect x="302.19" y="122.84" width="25.5" height="13.879999999999995" fill="#7f7f7f">
+</rect>
+<rect x="334.06" y="119.46" width="25.5" height="15.450000000000003" fill="#7f7f7f">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(346.81,129.33754640839385) scale(0.5916168953457082)" style="white-space:pre">18k</text>
+<rect x="365.94" y="152.96" width="25.5" height="11.329999999999984" fill="#7f7f7f">
+</rect>
+<rect x="397.81" y="124.13" width="25.5" height="12.88000000000001" fill="#7f7f7f">
+</rect>
+<rect x="429.69" y="124.08" width="25.5" height="14.450000000000003" fill="#7f7f7f">
+</rect>
+<rect x="461.56" y="125.94" width="25.5" height="13.159999999999997" fill="#7f7f7f">
+</rect>
+<rect x="493.44" y="121.13" width="25.5" height="14.730000000000004" fill="#7f7f7f">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#fff" stroke="none" font-family="Inter" transform="translate(506.19000000000005,131.00754640839386) scale(0.5916168953457082)" style="white-space:pre">17k</text>
+<rect x="525.31" y="122.99" width="25.5" height="13.440000000000012" fill="#7f7f7f">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="8" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="107.58" width="25.5" height="15.170000000000002" fill="#bcbd22">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(59.94,117.56963680387409) scale(0.601259079903148)" style="white-space:pre">18k</text>
+<rect x="79.06" y="108.35" width="25.5" height="13.870000000000005" fill="#bcbd22">
+</rect>
+<rect x="110.94" y="107.2" width="25.5" height="15.450000000000003" fill="#bcbd22">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(123.69,117.18963680387411) scale(0.601259079903148)" style="white-space:pre">18k</text>
+<rect x="142.81" y="108.44" width="25.5" height="14.170000000000002" fill="#bcbd22">
+</rect>
+<rect x="174.69" y="111.59" width="25.5" height="12.86999999999999" fill="#bcbd22">
+</rect>
+<rect x="206.56" y="108.06" width="25.5" height="14.450000000000003" fill="#bcbd22">
+</rect>
+<rect x="238.44" y="112.64" width="25.5" height="13.159999999999997" fill="#bcbd22">
+</rect>
+<rect x="270.31" y="104.82" width="25.5" height="14.730000000000004" fill="#bcbd22">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(283.06,114.80963680387408) scale(0.601259079903148)" style="white-space:pre">17k</text>
+<rect x="302.19" y="109.4" width="25.5" height="13.439999999999998" fill="#bcbd22">
+</rect>
+<rect x="334.06" y="104.44" width="25.5" height="15.019999999999996" fill="#bcbd22">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(346.81,114.42963680387409) scale(0.601259079903148)" style="white-space:pre">18k</text>
+<rect x="365.94" y="141.98" width="25.5" height="10.980000000000018" fill="#bcbd22">
+</rect>
+<rect x="397.81" y="108.82" width="25.5" height="15.310000000000002" fill="#bcbd22">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(410.56,118.80963680387408) scale(0.601259079903148)" style="white-space:pre">18k</text>
+<rect x="429.69" y="110.06" width="25.5" height="14.019999999999996" fill="#bcbd22">
+</rect>
+<rect x="461.56" y="110.35" width="25.5" height="15.590000000000003" fill="#bcbd22">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(474.31,120.33963680387409) scale(0.601259079903148)" style="white-space:pre">18k</text>
+<rect x="493.44" y="106.82" width="25.5" height="14.310000000000002" fill="#bcbd22">
+</rect>
+<rect x="525.31" y="109.97" width="25.5" height="13.019999999999996" fill="#bcbd22">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="9" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="92.85" width="25.5" height="14.730000000000004" fill="#17becf">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(59.94,102.72754640839386) scale(0.5916168953457092)" style="white-space:pre">17k</text>
+<rect x="79.06" y="94.9" width="25.5" height="13.449999999999989" fill="#17becf">
+</rect>
+<rect x="110.94" y="92.18" width="25.5" height="15.019999999999996" fill="#17becf">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(123.69,102.05754640839388) scale(0.5916168953457092)" style="white-space:pre">18k</text>
+<rect x="142.81" y="94.71" width="25.5" height="13.730000000000004" fill="#17becf">
+</rect>
+<rect x="174.69" y="96.28" width="25.5" height="15.310000000000002" fill="#17becf">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(187.44,106.15754640839387) scale(0.5916168953457092)" style="white-space:pre">18k</text>
+<rect x="206.56" y="94.04" width="25.5" height="14.019999999999996" fill="#17becf">
+</rect>
+<rect x="238.44" y="97.05" width="25.5" height="15.590000000000003" fill="#17becf">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(251.19,106.92754640839387) scale(0.5916168953457092)" style="white-space:pre">18k</text>
+<rect x="270.31" y="90.51" width="25.5" height="14.309999999999988" fill="#17becf">
+</rect>
+<rect x="302.19" y="96.38" width="25.5" height="13.02000000000001" fill="#17becf">
+</rect>
+<rect x="334.06" y="89.85" width="25.5" height="14.590000000000003" fill="#17becf">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(346.81,99.72754640839386) scale(0.5916168953457092)" style="white-space:pre">17k</text>
+<rect x="365.94" y="131.32999999999998" width="25.5" height="10.649999999999991" fill="#17becf">
+</rect>
+<rect x="397.81" y="93.95" width="25.5" height="14.86999999999999" fill="#17becf">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(410.56,103.82754640839387) scale(0.5916168953457092)" style="white-space:pre">17k</text>
+<rect x="429.69" y="96.47" width="25.5" height="13.590000000000003" fill="#17becf">
+</rect>
+<rect x="461.56" y="95.19" width="25.5" height="15.159999999999997" fill="#17becf">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(474.31,105.06754640839387) scale(0.5916168953457092)" style="white-space:pre">18k</text>
+<rect x="493.44" y="92.94" width="25.5" height="13.879999999999995" fill="#17becf">
+</rect>
+<rect x="525.31" y="94.52" width="25.5" height="15.450000000000003" fill="#17becf">
+</rect>
+<text class="pltly-bartext pltly-bartext-inside" text-anchor="middle" font-size="12" fill="#444" stroke="none" font-family="Inter" transform="translate(538.06,104.39754640839386) scale(0.5916168953457092)" style="white-space:pre">18k</text>
+</g>
+<g class="pltly-bars" data-trace="10" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="80.93" width="25.5" height="11.919999999999987" fill="#1f77b4">
+</rect>
+<rect x="79.06" y="84.05" width="25.5" height="10.850000000000009" fill="#1f77b4">
+</rect>
+<rect x="110.94" y="80.02" width="25.5" height="12.16000000000001" fill="#1f77b4">
+</rect>
+<rect x="142.81" y="83.62" width="25.5" height="11.08999999999999" fill="#1f77b4">
+</rect>
+<rect x="174.69" y="83.88" width="25.5" height="12.400000000000006" fill="#1f77b4">
+</rect>
+<rect x="206.56" y="82.72" width="25.5" height="11.320000000000007" fill="#1f77b4">
+</rect>
+<rect x="238.44" y="84.41" width="25.5" height="12.64" fill="#1f77b4">
+</rect>
+<rect x="270.31" y="78.95" width="25.5" height="11.560000000000002" fill="#1f77b4">
+</rect>
+<rect x="302.19" y="83.5" width="25.5" height="12.879999999999995" fill="#1f77b4">
+</rect>
+<rect x="334.06" y="78.04" width="25.5" height="11.809999999999988" fill="#1f77b4">
+</rect>
+<rect x="365.94" y="122.75" width="25.5" height="8.579999999999998" fill="#1f77b4">
+</rect>
+<rect x="397.81" y="81.91" width="25.5" height="12.040000000000006" fill="#1f77b4">
+</rect>
+<rect x="429.69" y="85.51" width="25.5" height="10.959999999999994" fill="#1f77b4">
+</rect>
+<rect x="461.56" y="82.91" width="25.5" height="12.280000000000001" fill="#1f77b4">
+</rect>
+<rect x="493.44" y="81.74" width="25.5" height="11.200000000000003" fill="#1f77b4">
+</rect>
+<rect x="525.31" y="82" width="25.5" height="12.519999999999996" fill="#1f77b4">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="11" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="71.68" width="25.5" height="9.250000000000007" fill="#ff7f0e">
+</rect>
+<rect x="79.06" y="73.75" width="25.5" height="10.299999999999997" fill="#ff7f0e">
+</rect>
+<rect x="110.94" y="70.58" width="25.5" height="9.439999999999998" fill="#ff7f0e">
+</rect>
+<rect x="142.81" y="75.04" width="25.5" height="8.579999999999998" fill="#ff7f0e">
+</rect>
+<rect x="174.69" y="74.25" width="25.5" height="9.629999999999995" fill="#ff7f0e">
+</rect>
+<rect x="206.56" y="73.94" width="25.5" height="8.780000000000001" fill="#ff7f0e">
+</rect>
+<rect x="238.44" y="74.59" width="25.5" height="9.819999999999993" fill="#ff7f0e">
+</rect>
+<rect x="270.31" y="69.97999999999999" width="25.5" height="8.970000000000006" fill="#ff7f0e">
+</rect>
+<rect x="302.19" y="73.49000000000001" width="25.5" height="10.009999999999998" fill="#ff7f0e">
+</rect>
+<rect x="334.06" y="68.89" width="25.5" height="9.150000000000006" fill="#ff7f0e">
+</rect>
+<rect x="365.94" y="114.59" width="25.5" height="8.159999999999997" fill="#ff7f0e">
+</rect>
+<rect x="397.81" y="72.56" width="25.5" height="9.349999999999994" fill="#ff7f0e">
+</rect>
+<rect x="429.69" y="75.11" width="25.5" height="10.400000000000006" fill="#ff7f0e">
+</rect>
+<rect x="461.56" y="73.37" width="25.5" height="9.54" fill="#ff7f0e">
+</rect>
+<rect x="493.44" y="73.06" width="25.5" height="8.679999999999993" fill="#ff7f0e">
+</rect>
+<rect x="525.31" y="72.27000000000001" width="25.5" height="9.729999999999997" fill="#ff7f0e">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="12" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="62.71" width="25.5" height="8.969999999999999" fill="#2ca02c">
+</rect>
+<rect x="79.06" y="63.74" width="25.5" height="10.009999999999998" fill="#2ca02c">
+</rect>
+<rect x="110.94" y="61.42" width="25.5" height="9.159999999999997" fill="#2ca02c">
+</rect>
+<rect x="142.81" y="64.83" width="25.5" height="10.210000000000008" fill="#2ca02c">
+</rect>
+<rect x="174.69" y="64.91" width="25.5" height="9.340000000000003" fill="#2ca02c">
+</rect>
+<rect x="206.56" y="63.55" width="25.5" height="10.39" fill="#2ca02c">
+</rect>
+<rect x="238.44" y="65.05" width="25.5" height="9.540000000000006" fill="#2ca02c">
+</rect>
+<rect x="270.31" y="61.31" width="25.5" height="8.669999999999995" fill="#2ca02c">
+</rect>
+<rect x="302.19" y="63.76" width="25.5" height="9.730000000000004" fill="#2ca02c">
+</rect>
+<rect x="334.06" y="60.02" width="25.5" height="8.869999999999997" fill="#2ca02c">
+</rect>
+<rect x="365.94" y="106.65" width="25.5" height="7.939999999999998" fill="#2ca02c">
+</rect>
+<rect x="397.81" y="63.5" width="25.5" height="9.060000000000002" fill="#2ca02c">
+</rect>
+<rect x="429.69" y="65" width="25.5" height="10.11" fill="#2ca02c">
+</rect>
+<rect x="461.56" y="64.12" width="25.5" height="9.25" fill="#2ca02c">
+</rect>
+<rect x="493.44" y="62.76" width="25.5" height="10.300000000000004" fill="#2ca02c">
+</rect>
+<rect x="525.31" y="62.83" width="25.5" height="9.440000000000005" fill="#2ca02c">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="13" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="54.03" width="25.5" height="8.68" fill="#d62728">
+</rect>
+<rect x="79.06" y="54.01" width="25.5" height="9.730000000000004" fill="#d62728">
+</rect>
+<rect x="110.94" y="52.56" width="25.5" height="8.86" fill="#d62728">
+</rect>
+<rect x="142.81" y="54.92" width="25.5" height="9.909999999999997" fill="#d62728">
+</rect>
+<rect x="174.69" y="55.85" width="25.5" height="9.059999999999995" fill="#d62728">
+</rect>
+<rect x="206.56" y="53.44" width="25.5" height="10.11" fill="#d62728">
+</rect>
+<rect x="238.44" y="55.8" width="25.5" height="9.25" fill="#d62728">
+</rect>
+<rect x="270.31" y="51.01" width="25.5" height="10.300000000000004" fill="#d62728">
+</rect>
+<rect x="302.19" y="54.32" width="25.5" height="9.439999999999998" fill="#d62728">
+</rect>
+<rect x="334.06" y="51.43" width="25.5" height="8.590000000000003" fill="#d62728">
+</rect>
+<rect x="365.94" y="98.94" width="25.5" height="7.710000000000008" fill="#d62728">
+</rect>
+<rect x="397.81" y="54.73" width="25.5" height="8.770000000000003" fill="#d62728">
+</rect>
+<rect x="429.69" y="55.18" width="25.5" height="9.82" fill="#d62728">
+</rect>
+<rect x="461.56" y="55.15" width="25.5" height="8.969999999999999" fill="#d62728">
+</rect>
+<rect x="493.44" y="52.75" width="25.5" height="10.009999999999998" fill="#d62728">
+</rect>
+<rect x="525.31" y="53.68" width="25.5" height="9.149999999999999" fill="#d62728">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="14" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="45.02" width="25.5" height="9.009999999999998" fill="#9467bd">
+</rect>
+<rect x="79.06" y="45.75" width="25.5" height="8.259999999999998" fill="#9467bd">
+</rect>
+<rect x="110.94" y="45.05" width="25.5" height="7.510000000000005" fill="#9467bd">
+</rect>
+<rect x="142.81" y="46.49" width="25.5" height="8.43" fill="#9467bd">
+</rect>
+<rect x="174.69" y="48.17" width="25.5" height="7.68" fill="#9467bd">
+</rect>
+<rect x="206.56" y="44.84" width="25.5" height="8.599999999999994" fill="#9467bd">
+</rect>
+<rect x="238.44" y="47.95" width="25.5" height="7.849999999999994" fill="#9467bd">
+</rect>
+<rect x="270.31" y="42.24" width="25.5" height="8.769999999999996" fill="#9467bd">
+</rect>
+<rect x="302.19" y="46.31" width="25.5" height="8.009999999999998" fill="#9467bd">
+</rect>
+<rect x="334.06" y="42.51" width="25.5" height="8.920000000000002" fill="#9467bd">
+</rect>
+<rect x="365.94" y="92.4" width="25.5" height="6.539999999999992" fill="#9467bd">
+</rect>
+<rect x="397.81" y="45.63" width="25.5" height="9.099999999999994" fill="#9467bd">
+</rect>
+<rect x="429.69" y="46.83" width="25.5" height="8.350000000000001" fill="#9467bd">
+</rect>
+<rect x="461.56" y="47.56" width="25.5" height="7.589999999999996" fill="#9467bd">
+</rect>
+<rect x="493.44" y="44.23" width="25.5" height="8.520000000000003" fill="#9467bd">
+</rect>
+<rect x="525.31" y="45.92" width="25.5" height="7.759999999999998" fill="#9467bd">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="15" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="40.010000000000005" width="25.5" height="5.010000000000002" fill="#8c564b">
+</rect>
+<rect x="79.06" y="41.17" width="25.5" height="4.579999999999998" fill="#8c564b">
+</rect>
+<rect x="110.94" y="39.94" width="25.5" height="5.109999999999996" fill="#8c564b">
+</rect>
+<rect x="142.81" y="41.81" width="25.5" height="4.680000000000003" fill="#8c564b">
+</rect>
+<rect x="174.69" y="42.97" width="25.5" height="5.200000000000003" fill="#8c564b">
+</rect>
+<rect x="206.56" y="40.07" width="25.5" height="4.770000000000003" fill="#8c564b">
+</rect>
+<rect x="238.44" y="43.61" width="25.5" height="4.340000000000003" fill="#8c564b">
+</rect>
+<rect x="270.31" y="37.379999999999995" width="25.5" height="4.860000000000003" fill="#8c564b">
+</rect>
+<rect x="302.19" y="41.870000000000005" width="25.5" height="4.440000000000001" fill="#8c564b">
+</rect>
+<rect x="334.06" y="37.55" width="25.5" height="4.959999999999997" fill="#8c564b">
+</rect>
+<rect x="365.94" y="88.78" width="25.5" height="3.6200000000000045" fill="#8c564b">
+</rect>
+<rect x="397.81" y="40.57" width="25.5" height="5.060000000000002" fill="#8c564b">
+</rect>
+<rect x="429.69" y="42.21" width="25.5" height="4.619999999999997" fill="#8c564b">
+</rect>
+<rect x="461.56" y="42.41" width="25.5" height="5.150000000000006" fill="#8c564b">
+</rect>
+<rect x="493.44" y="39.510000000000005" width="25.5" height="4.719999999999995" fill="#8c564b">
+</rect>
+<rect x="525.31" y="41.620000000000005" width="25.5" height="4.300000000000001" fill="#8c564b">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="16" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="36.370000000000005" width="25.5" height="3.6400000000000006" fill="#e377c2">
+</rect>
+<rect x="79.06" y="37.84" width="25.5" height="3.330000000000002" fill="#e377c2">
+</rect>
+<rect x="110.94" y="36.22" width="25.5" height="3.7200000000000024" fill="#e377c2">
+</rect>
+<rect x="142.81" y="38.42" width="25.5" height="3.389999999999997" fill="#e377c2">
+</rect>
+<rect x="174.69" y="39.18" width="25.5" height="3.789999999999999" fill="#e377c2">
+</rect>
+<rect x="206.56" y="36.6" width="25.5" height="3.469999999999999" fill="#e377c2">
+</rect>
+<rect x="238.44" y="39.75" width="25.5" height="3.8599999999999994" fill="#e377c2">
+</rect>
+<rect x="270.31" y="33.84" width="25.5" height="3.539999999999999" fill="#e377c2">
+</rect>
+<rect x="302.19" y="38.66" width="25.5" height="3.210000000000001" fill="#e377c2">
+</rect>
+<rect x="334.06" y="33.93" width="25.5" height="3.620000000000001" fill="#e377c2">
+</rect>
+<rect x="365.94" y="86.15" width="25.5" height="2.6299999999999955" fill="#e377c2">
+</rect>
+<rect x="397.81" y="36.89" width="25.5" height="3.6799999999999997" fill="#e377c2">
+</rect>
+<rect x="429.69" y="38.85" width="25.5" height="3.3599999999999994" fill="#e377c2">
+</rect>
+<rect x="461.56" y="38.66" width="25.5" height="3.7499999999999964" fill="#e377c2">
+</rect>
+<rect x="493.44" y="36.08" width="25.5" height="3.4300000000000033" fill="#e377c2">
+</rect>
+<rect x="525.31" y="37.8" width="25.5" height="3.8200000000000003" fill="#e377c2">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="17" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="32.83" width="25.5" height="3.5400000000000027" fill="#7f7f7f">
+</rect>
+<rect x="79.06" y="34.629999999999995" width="25.5" height="3.210000000000001" fill="#7f7f7f">
+</rect>
+<rect x="110.94" y="32.61" width="25.5" height="3.6099999999999994" fill="#7f7f7f">
+</rect>
+<rect x="142.81" y="35.129999999999995" width="25.5" height="3.2900000000000027" fill="#7f7f7f">
+</rect>
+<rect x="174.69" y="35.5" width="25.5" height="3.6799999999999997" fill="#7f7f7f">
+</rect>
+<rect x="206.56" y="33.239999999999995" width="25.5" height="3.360000000000003" fill="#7f7f7f">
+</rect>
+<rect x="238.44" y="36" width="25.5" height="3.75" fill="#7f7f7f">
+</rect>
+<rect x="270.31" y="30.41" width="25.5" height="3.4299999999999997" fill="#7f7f7f">
+</rect>
+<rect x="302.19" y="34.83" width="25.5" height="3.830000000000002" fill="#7f7f7f">
+</rect>
+<rect x="334.06" y="30.43" width="25.5" height="3.5" fill="#7f7f7f">
+</rect>
+<rect x="365.94" y="83.03" width="25.5" height="3.1200000000000045" fill="#7f7f7f">
+</rect>
+<rect x="397.81" y="33.31" width="25.5" height="3.580000000000002" fill="#7f7f7f">
+</rect>
+<rect x="429.69" y="35.59" width="25.5" height="3.2600000000000016" fill="#7f7f7f">
+</rect>
+<rect x="461.56" y="35.010000000000005" width="25.5" height="3.6499999999999986" fill="#7f7f7f">
+</rect>
+<rect x="493.44" y="32.75" width="25.5" height="3.3299999999999983" fill="#7f7f7f">
+</rect>
+<rect x="525.31" y="34.08" width="25.5" height="3.7200000000000024" fill="#7f7f7f">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="18" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="30.08" width="25.5" height="2.75" fill="#bcbd22">
+</rect>
+<rect x="79.06" y="31.56" width="25.5" height="3.0700000000000003" fill="#bcbd22">
+</rect>
+<rect x="110.94" y="29.81" width="25.5" height="2.8000000000000007" fill="#bcbd22">
+</rect>
+<rect x="142.81" y="32.010000000000005" width="25.5" height="3.1199999999999974" fill="#bcbd22">
+</rect>
+<rect x="174.69" y="32.629999999999995" width="25.5" height="2.870000000000001" fill="#bcbd22">
+</rect>
+<rect x="206.56" y="30.64" width="25.5" height="2.599999999999998" fill="#bcbd22">
+</rect>
+<rect x="238.44" y="33.08" width="25.5" height="2.9200000000000017" fill="#bcbd22">
+</rect>
+<rect x="270.31" y="27.74" width="25.5" height="2.6700000000000017" fill="#bcbd22">
+</rect>
+<rect x="302.19" y="31.85" width="25.5" height="2.979999999999997" fill="#bcbd22">
+</rect>
+<rect x="334.06" y="27.71" width="25.5" height="2.719999999999999" fill="#bcbd22">
+</rect>
+<rect x="365.94" y="80.6" width="25.5" height="2.430000000000007" fill="#bcbd22">
+</rect>
+<rect x="397.81" y="30.54" width="25.5" height="2.7699999999999996" fill="#bcbd22">
+</rect>
+<rect x="429.69" y="32.5" width="25.5" height="3.09" fill="#bcbd22">
+</rect>
+<rect x="461.56" y="32.18" width="25.5" height="2.830000000000002" fill="#bcbd22">
+</rect>
+<rect x="493.44" y="30.18" width="25.5" height="2.5700000000000003" fill="#bcbd22">
+</rect>
+<rect x="525.31" y="31.19" width="25.5" height="2.889999999999997" fill="#bcbd22">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="19" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="27.42" width="25.5" height="2.6599999999999966" fill="#17becf">
+</rect>
+<rect x="79.06" y="28.59" width="25.5" height="2.969999999999999" fill="#17becf">
+</rect>
+<rect x="110.94" y="27.09" width="25.5" height="2.719999999999999" fill="#17becf">
+</rect>
+<rect x="142.81" y="28.98" width="25.5" height="3.030000000000001" fill="#17becf">
+</rect>
+<rect x="174.69" y="29.86" width="25.5" height="2.7699999999999996" fill="#17becf">
+</rect>
+<rect x="206.56" y="27.55" width="25.5" height="3.09" fill="#17becf">
+</rect>
+<rect x="238.44" y="30.25" width="25.5" height="2.8299999999999983" fill="#17becf">
+</rect>
+<rect x="270.31" y="25.17" width="25.5" height="2.5699999999999985" fill="#17becf">
+</rect>
+<rect x="302.19" y="28.96" width="25.5" height="2.8900000000000006" fill="#17becf">
+</rect>
+<rect x="334.06" y="25.08" width="25.5" height="2.630000000000001" fill="#17becf">
+</rect>
+<rect x="365.94" y="78.24" width="25.5" height="2.3599999999999994" fill="#17becf">
+</rect>
+<rect x="397.81" y="27.85" width="25.5" height="2.6899999999999977" fill="#17becf">
+</rect>
+<rect x="429.69" y="29.5" width="25.5" height="3" fill="#17becf">
+</rect>
+<rect x="461.56" y="29.43" width="25.5" height="2.75" fill="#17becf">
+</rect>
+<rect x="493.44" y="27.12" width="25.5" height="3.0599999999999987" fill="#17becf">
+</rect>
+<rect x="525.31" y="28.38" width="25.5" height="2.8100000000000023" fill="#17becf">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="20" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.19" y="25.7" width="25.5" height="2.3000000000000007" fill="#1f77b4">
+</rect>
+<rect x="79.06" y="26.66" width="25.5" height="2.34" fill="#1f77b4">
+</rect>
+<rect x="110.94" y="25.33" width="25.5" height="2.67" fill="#1f77b4">
+</rect>
+<rect x="142.81" y="27" width="25.5" height="2" fill="#1f77b4">
+</rect>
+<rect x="174.69" y="28" width="25.5" height="2" fill="#1f77b4">
+</rect>
+<rect x="206.56" y="25.55" width="25.5" height="2" fill="#1f77b4">
+</rect>
+<rect x="238.44" y="28.42" width="25.5" height="2.5799999999999983" fill="#1f77b4">
+</rect>
+<rect x="270.31" y="23.130000000000003" width="25.5" height="2.039999999999999" fill="#1f77b4">
+</rect>
+<rect x="302.19" y="27" width="25.5" height="2" fill="#1f77b4">
+</rect>
+<rect x="334.06" y="23" width="25.5" height="2.08" fill="#1f77b4">
+</rect>
+<rect x="365.94" y="76.72" width="25.5" height="2.280000000000001" fill="#1f77b4">
+</rect>
+<rect x="397.81" y="26" width="25.5" height="2" fill="#1f77b4">
+</rect>
+<rect x="429.69" y="27.55" width="25.5" height="2.4499999999999993" fill="#1f77b4">
+</rect>
+<rect x="461.56" y="27.65" width="25.5" height="2.3500000000000014" fill="#1f77b4">
+</rect>
+<rect x="493.44" y="25.130000000000003" width="25.5" height="2.869999999999999" fill="#1f77b4">
+</rect>
+<rect x="525.31" y="26.57" width="25.5" height="2.4299999999999997" fill="#1f77b4">
+</rect>
+</g>
+</g>
+<g class="pltly-xaxis" data-range="2009.5,2025.5">
+<g class="pltly-axis-labels">
+<text x="59.94" y="283" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2010</text>
+<text x="219.31" y="283" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2015</text>
+<text x="378.69" y="283" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2020</text>
+<text x="538.06" y="283" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2025</text>
+</g>
+</g>
+<g class="pltly-yaxis" data-range="0,305335.7894736842">
+<g class="pltly-axis-labels">
+<text x="43" y="274.2" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">0</text>
+<text x="43" y="231.61999999999998" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">50k</text>
+<text x="43" y="189.04999999999998" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">100k</text>
+<text x="43" y="146.47" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">150k</text>
+<text x="43" y="103.9" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">200k</text>
+<text x="43" y="61.31999999999999" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">250k</text>
+<text x="43" y="18.74" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">300k</text>
+</g>
+</g>
+</svg>

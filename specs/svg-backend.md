@@ -723,7 +723,8 @@ From crashes' Fatalities by Month and path's month-by-year charts ([`group-mean-
 
 What `seriesTraces` ([plot-kit.md](plot-kit.md)) emits beyond the above. ctbk's `SmgByHour` uses `uniformtext` too.
 
-- **`layout.uniformtext`** ([`barText.ts`]`#uniformBarTexts`, from `traces/bar/uniform_text.ts`): bar labels all take the size of the one that shrinks most to fit. With `mode: 'hide'`, those that would be smaller than `minsize` are dropped and don't count; with `'show'`, they're drawn at the common size, past their bars. A label keeps its edge by the bar's end (or its center) in place as it shrinks. plotly computes the common size per subplot but applies the last one's to all; here, it's over all bar traces. That only shows with bars on both `y` and `y2`.
+- **`layout.uniformtext`** ([`barText.ts`]`#uniformBarTexts`, from `traces/bar/uniform_text.ts`): bar labels all take the size of the one that shrinks most to fit. With `mode: 'hide'`, those that would be smaller than `minsize` are dropped and don't count; with `'show'`, they're drawn at the common size, past their bars. A label keeps its edge by the bar's end (or its center) in place as it shrinks. plotly computes the common size per subplot but applies the last one's to all; here, it's over all bar traces. That only shows with bars on both `y` and `y2`. With `'show'` and no label at `minsize` or more, they're drawn at `minsize` (plotly's common size is then infinite).
+  - **`uniformtext.scope`** (pltly, 2026-12-27, [`uniformtext-scope.md`]): which labels share a size. `'plot'` (default, plotly's): all of them. `'trace'`: each trace's, so a stack's series of short labels in tall segments isn't shrunk to another's long ones. `'label'`: each its own fitted size, as with `mode: false`, but `minsize` still hides (or, with `'show'`, sets the size of) the smallest. Labels under `minsize` count toward no size. For crashes' NJ DOT stacks, by severity (3 series) and by county (21). Tests: `uniformtext.scope` in `scene.test.ts`, e2e `svg-uniformtext-scope.spec.ts`, the gallery's `bars-uniform-*`.
 - **Annotations' `textangle`**: the box turns about its center. Without a line, anchors and autorange use the turned box's extent; with one, the anchors are the unturned box's, as in plotly. `hovertext` labels sit beside the turned box.
 - **Parity**: 12 scene fixtures, 6 of them `seriesTraces` + `legendBelow` figures.
 
@@ -1098,5 +1099,6 @@ Dragging (pan, box zoom), wheel zoom, `touch: 'drag'`, `'scrub'`'s two-finger pa
 [`crashes-plot-polish.md`]: done/crashes-plot-polish.md
 [`bar-label-coverage.md`]: done/bar-label-coverage.md
 [`bar-text-above-shapes.md`]: done/bar-text-above-shapes.md
+[`uniformtext-scope.md`]: done/uniformtext-scope.md
 [`group-mean-lines.md`]: done/group-mean-lines.md
 [`groupMeans.ts`]: ../src/svg/groupMeans.ts

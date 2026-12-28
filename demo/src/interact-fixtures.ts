@@ -101,6 +101,22 @@ const jointLayout = {
   yaxis2: { domain: [0.82, 1] },
 }
 
+// crashes' NJ DOT crashes, by severity and by county (`uniformScope`)
+const UNIFORM_YEARS = Array.from({ length: 16 }, (_, i) => 2010 + i)
+const covidDip = (year: number) => year === 2020 ? 0.8 : 1
+const SEVERITY: [string, number[]][] = [
+  ['Fatal', UNIFORM_YEARS.map((y, i) => Math.round((550 + (i * 37) % 120) * covidDip(y)))],
+  ['Injury', UNIFORM_YEARS.map((y, i) => Math.round((62_000 + (i * 7919) % 23_000) * covidDip(y)))],
+  ['Other', UNIFORM_YEARS.map((y, i) => Math.round((205_000 + (i * 104_729) % 35_000) * covidDip(y)))],
+]
+/** NJ's 21 counties, by rough share of its crashes. */
+const COUNTY_SHARES: [string, number][] = [
+  ['Middlesex', 10], ['Bergen', 10], ['Essex', 9], ['Monmouth', 8], ['Ocean', 7], ['Hudson', 6], ['Morris', 6], ['Camden', 6], ['Union', 6], ['Passaic', 6], ['Burlington', 5],
+  ['Mercer', 4], ['Gloucester', 4], ['Somerset', 4], ['Atlantic', 3.5], ['Cumberland', 2], ['Sussex', 1.5], ['Hunterdon', 1.5], ['Warren', 1.2], ['Cape May', 1.2], ['Salem', 0.8],
+]
+const COUNTIES: [string, number[]][] = COUNTY_SHARES.map(([name, share], k) => [name, UNIFORM_YEARS.map((y, i) => Math.round(share * 2800 * (0.9 + ((i * 31 + k * 17) % 20) / 100) * covidDip(y)))])
+const thousands = (v: number) => v >= 1000 ? `${Math.round(v / 1000)}k` : `${v}`
+
 const FIXTURE_LIST: InteractFixture[] = [
   { id: 'default-fade', title: 'Default opacity fade', note: 'no styles: inactive traces fade to opacity 0.3', props: { data: lineData, layout: baseLayout } },
   {
@@ -391,6 +407,9 @@ const FIXTURE_LIST: InteractFixture[] = [
   crowdedBars(-1),
   byMonth(8, 'highs'),
   byMonth(26, 'all', 7),
+  uniformScope('severity', 'plot'),
+  uniformScope('severity', 'trace'),
+  uniformScope('county', 'trace'),
   byMonthMeans(),
   byMonthTrailing(),
   hoverTitleTotal(),
@@ -557,6 +576,32 @@ function crowdedBars(bartextpriority?: number): InteractFixture {
         annotationoverlap: 'hide',
         ...bartextpriority !== undefined && { bartextpriority },
         annotations: years.map((x, i) => ({ x, y: totals[i], text: `${totals[i]}`, showarrow: false, yanchor: 'bottom', font: { size: 11 }, priority: priority[i] })),
+      },
+    },
+  }
+}
+
+
+/** crashes' NJ DOT crashes, stacked by severity or by county, labeled inside, labels too small to read hidden
+ *  (`uniformtext` hide, 7px). `scope: 'trace'` sizes each series' labels alike, apart from the other series'. */
+function uniformScope(by: 'severity' | 'county', scope: 'plot' | 'trace'): InteractFixture {
+  const series = by === 'severity' ? SEVERITY : COUNTIES
+  return {
+    id: `uniform-${by}-${scope}`,
+    title: `Stacked by ${by}, \`uniformtext\`${scope === 'plot' ? '' : ` \`scope: '${scope}'\``} (SVG only)`,
+    note: by === 'county'
+      ? "21 series: each county's labels at one size, those under 7px hidden. Without a scope, every county's would shrink to the tightest; with `mode: false`, dozens would show at 0–6px"
+      : scope === 'plot'
+        ? "plotly's: every label at the size of the one that shrinks most, so Injury's short labels (\"82k\") shrink to Other's long ones (\"230k\")"
+        : "each series' labels at one size: Injury's, short, larger than Other's. plotly ignores `scope`, sizing them all alike",
+    svgOnly: true,
+    props: {
+      data: series.map(([name, y]) => ({ type: 'bar', name, x: UNIFORM_YEARS, y, text: y.map(thousands), textposition: 'inside', textangle: 0 })),
+      layout: {
+        ...baseLayout,
+        barmode: 'stack',
+        showlegend: by === 'severity',
+        uniformtext: { mode: 'hide', minsize: 7, ...scope !== 'plot' && { scope } },
       },
     },
   }

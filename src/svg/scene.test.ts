@@ -1303,6 +1303,25 @@ describe('bar labels, zorder', () => {
     expect(sizes({ mode: 'hide', minsize: 11 })).toEqual([[], [[0, 11, 11], [1, 11, 11]]])
   })
 
+  it("`uniformtext.scope`: one size per plot, per trace, or per label", () => {
+    // 6px per char at any font size; bars 160px wide, less 2 × 3px: up to 25 chars fit at 12px
+    const sizes = (uniformtext: Layout['uniformtext']) => scene(['a', 'b', 'c'].map((c, k) => ({
+      type: 'bar' as const, x: [1, 2], y: [5, 5], text: [[20, 24], [30, 20], [50, 5]][k].map(n => c.repeat(n)), textposition: 'inside' as const, textangle: 0, textfont: { size: 12 },
+    })), { barmode: 'stack', height: 600, uniformtext }).bars.map(b => b.texts.map(t => [t.i, +(t.font.size * t.scale).toFixed(6)]))
+    const shrunk = (n: number) => +(12 * 154 / (6 * n)).toFixed(6)
+    const hide = { mode: 'hide', minsize: 7 } as const
+    // 'c' × 50 shrinks to 6.16px: under `minsize`, so it's hidden and counts toward no size
+    expect(sizes(hide)).toEqual([[[0, shrunk(30)], [1, shrunk(30)]], [[0, shrunk(30)], [1, shrunk(30)]], [[1, shrunk(30)]]])
+    expect(sizes({ ...hide, scope: 'plot' })).toEqual(sizes(hide))
+    expect(sizes({ ...hide, scope: 'trace' })).toEqual([[[0, 12], [1, 12]], [[0, shrunk(30)], [1, shrunk(30)]], [[1, 12]]])
+    expect(sizes({ ...hide, scope: 'label' })).toEqual([[[0, 12], [1, 12]], [[0, shrunk(30)], [1, 12]], [[1, 12]]])
+    // `'show'`: the hidden label drawn at its scope's size (its own: `minsize`)
+    expect(sizes({ ...hide, mode: 'show', scope: 'trace' })).toEqual([[[0, 12], [1, 12]], [[0, shrunk(30)], [1, shrunk(30)]], [[0, 12], [1, 12]]])
+    expect(sizes({ ...hide, mode: 'show', scope: 'label' })).toEqual([[[0, 12], [1, 12]], [[0, shrunk(30)], [1, 12]], [[0, 7], [1, 12]]])
+    // without a `mode`, each label has its own size and none is dropped, whatever the scope
+    expect(sizes({ mode: false, minsize: 7, scope: 'trace' })).toEqual([[[0, 12], [1, 12]], [[0, shrunk(30)], [1, 12]], [[0, shrunk(50)], [1, 12]]])
+  })
+
   it('`marksInOrder`: by `zorder`, then bars before scatters', () => {
     const s = scene([
       { x: [1, 2], y: [1, 2] },
