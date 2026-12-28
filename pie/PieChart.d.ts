@@ -1,6 +1,7 @@
 /** `<PieChart>`: draws a `pieLayout`, and makes its wedges and legend rows pickable: hovering one (with a mouse or
- *  keyboard focus) makes it active, a click or tap pins it, and a click or tap anywhere else unpins it. The active
- *  wedge pulls out, the others fade, and a donut's middle shows its details. */
+ *  keyboard focus) makes it active, a click or tap pins it, and a click or tap anywhere else unpins it; arrow keys
+ *  step through them. The active wedge pulls out, the others fade, and a donut's middle shows its details (a pie
+ *  with no hole or legend: a tip by the wedge). */
 import { type CSSProperties } from 'react';
 import type { MeasureText } from '../core/measure.js';
 import { type PieFont, type PieLayoutOpts, type PieSlice, type Wedge } from './pie.js';
@@ -26,6 +27,10 @@ export interface PieChartProps extends Omit<PieLayoutOpts, 'width' | 'height' | 
     /** A donut's middle, given the active wedge (or none) and the total. Default: the active wedge's label, value (as
      *  `legendValue` has it) and percent; else the total. */
     center?: (active: Wedge | null, total: number) => string[];
+    /** A box by the active wedge with its details: its lines (the first bold), or whether to show it. Default: shown
+     *  when the pie has no hole and no legend (nowhere else names a wedge whose label is inside it, or left out),
+     *  with its label, value (as `legendValue` has it) and percent. */
+    tip?: boolean | ((active: Wedge, total: number) => string[]);
     /** Text and leaders. Default `var(--pltly-text, #444)`. */
     color?: string;
     className?: string;

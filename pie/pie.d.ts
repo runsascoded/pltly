@@ -134,6 +134,25 @@ export declare const SWATCH = 10;
 export declare function pieLayout(slices: readonly PieSlice[], opts: PieLayoutOpts): PieLayout;
 /** A wedge's middle angle. */
 export declare const midAngle: (w: Wedge) => number;
+export interface PieTip {
+    /** Its box, in the layout's coordinates (not from the pie's center). */
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    /** The first line's drawn bold. */
+    lines: string[];
+}
+/** A tip's padding, px: across, and above and below its text. */
+export declare const TIP_PAD: readonly [6, 4];
+/** Where a wedge's tip goes (its details, for a pie with nowhere else to show them: no hole, no legend). For a wedge
+ *  labeled outside, in its label's place, at the end of its leader (the tip says what the label did, and more);
+ *  else just past its rim, out along its bisector. Moved back inside the layout where it would cross an edge.
+ *  `pull`: how far the active wedge (and its label) pulls out. */
+export declare function pieTip(L: PieLayout, wedge: number, lines: string[], { measure, pull }: {
+    measure: MeasureText;
+    pull?: number;
+}): PieTip;
 /** The largest `radius` at which each of `pies`, drawn at its `scale`, fits a `width` × `height` box with its labels
  *  (its legend goes beside or below that box, outside it): pies laid out with it, and `areaScale`, compare by area and
  *  line up by center. Its options are `PieChart`'s: `font` defaults to plotly's family at 12px, `measureText` to a
