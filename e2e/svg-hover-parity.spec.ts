@@ -183,7 +183,9 @@ for (const fx of HOVER_FIXTURES) {
     console.log(`${fx.id}: ${pos.length} positions (${hovered} hovered${spikeOnly ? `, ${spikeOnly} spikes only` : ''}), max label deviation ${dev.label.toFixed(3)}px, spike ${dev.spike.toFixed(3)}px${accepted.length ? `, ${accepted.length} accepted diffs` : ''}`)
     expect(unexpected.slice(0, 20)).toEqual([])
     expect(svg.log).toEqual(plotly.log)
-    if (expected) expect(accepted.length, `expected diff no longer occurs (${expected.reason}); remove it`).toBeGreaterThan(0)
+    for (const e of expected) {
+      expect(stepDiffs.filter(d => e.paths.test(d.path)).length, `expected diff no longer occurs (${e.reason}); remove it`).toBeGreaterThan(0)
+    }
   })
 }
 
