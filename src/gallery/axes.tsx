@@ -208,13 +208,13 @@ const MOVING_DAYS: [string, string, (y: number) => number][] = [
   ['DST ends', '#f47230', y => nthWeek(y, 10, 0, 1)],
   ['Thanksgiving', '#6a4ce2', y => nthWeek(y, 10, 4, 4)],
 ]
-const daysByWeek = (width: number, font: number) => (env: GalleryEnv) => figure(env, [{
+const daysByWeek = (width: number, font: number, poles?: 'bent') => (env: GalleryEnv) => figure(env, [{
   type: 'heatmap', x: Array.from({ length: 53 }, (_, i) => i), y: DAY_YEARS, ygap: 1, colorscale: 'Blues', showscale: false,
   z: DAY_YEARS.map(y => Array.from({ length: 53 }, (_, w) => 2100 + 700 * Math.sin(w / 8.3) + ((w * 37 + y * 11) % 400))),
 }], {
   margin: { t: 10, r: 10, b: 30, l: 44 },
   showlegend: true,
-  legend: { placement: 'x', font: { size: font } },
+  legend: { placement: 'x', font: { size: font }, ...poles && { poles } },
   xaxis: { range: [-0.5, 52.5], showgrid: false, zeroline: false, tickmode: 'array', tickvals: [2, 15, 28, 41], ticktext: ['Jan', 'Apr', 'Jul', 'Oct'] },
   yaxis: { range: [2014.5, 2024.5], dtick: 2, showgrid: false, zeroline: false },
   shapes: MOVING_DAYS.flatMap(([name, color, week]) => DAY_YEARS.map((y, i) => ({
@@ -360,6 +360,12 @@ export const AXES_GALLERY: GalleryItem[] = [
     title: '…on a phone',
     desc: 'The same at 340px: more of the items overlap, so more tiers, each still over its week.',
     render: daysByWeek(340, 11),
+  },
+  {
+    name: 'legend-at-x-bent',
+    title: "…with `poles: 'bent'`",
+    desc: "pltly: at 340px, the items in 2 rows, each as near over its week as it goes; a pole that doesn't stand over its week drops (through a gap in the row below) to a band over the plot, runs across it to its week, then down. The runs' lanes are ordered so none crosses another pole (runs apart share one).",
+    render: daysByWeek(340, 11, 'bent'),
   },
   {
     name: 'bars-position-room',

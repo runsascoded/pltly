@@ -47,3 +47,20 @@ Ryan's instinct was a panel floating over the plot rather than a dock under it. 
      - e2e (`svg-touch-pan.spec.ts`; fixtures `touch-pan`, `heatmap-touch-pan`), 8 tests: the one-finger pan; a vertical swipe scrolling; the zoom-only pinch; the long press's sideways and vertical scrubs; a move before the press staying a pan; the loupe following the finger and going when it lifts; a long press lifted in place pinning nothing.
      - Negative controls: 8, each failing.
      - Checked on a Pixel 7 emulation: `tmp/loupe-pixel7.png`.
+5. **Done:** `legend.poles: 'bent'`, with `placement: 'x'` (the `strip` module's `stripBent`).
+   - Each pole drops from its item through a gap in the rows below, runs across a band over the plot in a lane, then down at its x.
+   - Rows: every way of splitting the items among rows is tried (up to 512; past it, they take turns by x). Each item goes as near over its x as it can. Where an item below is in the way, its pole drops past that item's far end from its own pole, so the run back doesn't cross it. As with straight poles, items from some x on can flip. Items without an x ("Hide all") go where they fit, as with straight poles.
+   - Lanes: a pole that drops into the band within another's run goes above it, and one that leaves the band there goes below. Some cases cross whatever the lanes: a run inside another, a straight pole through a run, or runs that meet going opposite ways. Runs apart share a lane.
+   - Choice: the fewest crossings, then the least height (rows and lanes), then the shortest runs. The straight layout counts as a candidate when it has no crossings, so `'bent'` is never taller than `'straight'`.
+   - While zoomed, the band keeps its unzoomed height, as the tiers do (`legendStripBand`), so the plot doesn't move.
+   - Results on /days (`legend-at-x-bent`):
+     - 760px: 1 row (straight: 3 tiers).
+     - 390px: 3 rows, straight, because bending saves no row there.
+     - 360px: 3 rows (straight: 6).
+     - Gallery, by week at 340px: 2 rows (straight: 6 tiers).
+     - "About 2 rows" holds where the items fit in 2 rows with poles clear of the row below. With 6 days and "Hide all" at font 12 on a 390px phone, they don't.
+   - Tests:
+     - Unit (`legend.test.ts`): /days at 3 widths, and a scene's poles and zoomed band.
+     - e2e (`legend-bent.spec.ts`): the drawn geometry. No overlaps; each pole on its day's marks; no pole through an item; no two poles crossing. Row counts at 760, 360 and 390px.
+     - Gallery: `legend-at-x-bent`.
+     - Negative controls: 9 fail. The lane order, crossings-first scoring and the row search fail the gallery's snapshot only.

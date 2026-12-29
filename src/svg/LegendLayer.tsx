@@ -453,8 +453,10 @@ export function LegendLayer({ legend, opts }: { legend: LegendScene, opts?: Lege
       {legend.items.some(i => i.pole) && (
         // (`placement: 'x'`: each item's line to its x, under the items)
         <g className="pltly-legend-poles" pointerEvents="none">
-          {legend.items.map(({ trace, pole, opacity }) => pole && (
-            <line key={trace} className="pltly-legend-pole" data-trace={trace} x1={pole.x} x2={pole.x} y1={pole.y1} y2={pole.y2} stroke={pole.color} strokeWidth={1} opacity={opacity === 1 ? undefined : opacity} shapeRendering="crispEdges" />
+          {legend.items.map(({ trace, pole, opacity }) => pole && (pole.bend
+            // (`poles: 'bent'`: down to its lane, across to its x, down)
+            ? <path key={trace} className="pltly-legend-pole" data-trace={trace} d={`M${pole.x},${pole.y1}V${pole.bend.y}H${pole.bend.x}V${pole.y2}`} fill="none" stroke={pole.color} strokeWidth={1} opacity={opacity === 1 ? undefined : opacity} shapeRendering="crispEdges" />
+            : <line key={trace} className="pltly-legend-pole" data-trace={trace} x1={pole.x} x2={pole.x} y1={pole.y1} y2={pole.y2} stroke={pole.color} strokeWidth={1} opacity={opacity === 1 ? undefined : opacity} shapeRendering="crispEdges" />
           ))}
         </g>
       )}

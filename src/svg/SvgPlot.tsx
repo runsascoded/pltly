@@ -468,7 +468,7 @@ function SvgPlotView({
   // it with its neighbor's tier)
   const stripRef = useRef<StripTier[] | undefined>(undefined)
   // (and, zoomed or panned, as many tiers as unzoomed: the plot doesn't move as items leave the range)
-  const tiersRef = useRef<number | undefined>(undefined)
+  const tiersRef = useRef<{ tiers?: number, band?: number }>({})
   const zoomed = view !== ranged
   // (`legendButtons`, as the layout sees them: by value, so an app's inline object doesn't lay the plot out again)
   const buttonCount = legendButtons?.buttons.length ?? 0
@@ -477,7 +477,7 @@ function SvgPlotView({
   const buttonsLayout = useMemo(() => buttonCount ? { count: buttonCount, size: buttonSize, toggles: buttonToggles } : undefined, [buttonCount, buttonSize, buttonToggles])
   const scene = useMemo(() => {
     if (!w) return null
-    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, legendButtons: buttonsLayout, modules, legendStrip: stripRef.current, legendStripTiers: zoomed ? tiersRef.current : undefined }
+    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, legendButtons: buttonsLayout, modules, legendStrip: stripRef.current, legendStripTiers: zoomed ? tiersRef.current.tiers : undefined, legendStripBand: zoomed ? tiersRef.current.band : undefined }
     // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
     const hide = soloMode === 'hide' && !!activeTrace
     const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all
@@ -505,7 +505,7 @@ function SvgPlotView({
 
   sceneRef.current = scene
   if (scene?.legend?.strip) stripRef.current = scene.legend.strip
-  if (!zoomed) tiersRef.current = scene?.legend?.tiers
+  if (!zoomed) tiersRef.current = { tiers: scene?.legend?.tiers, band: scene?.legend?.band }
   // (`heatmap`'s, read when it mounts, as `pan` is)
   const [{ useColorbarHighlight }] = useState<ColorbarHook>(() => moduleOf(modules, 'heatmap') ?? NO_COLORBAR)
   const colorbarOpts = useColorbarHighlight(scene, ref, { fadeOpacity: fadeOpacity ?? DEFAULT_FADE_OPACITY, colorbarLabel, onColorbarHover })

@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { showsLegend, type LegendEntry, type LegendItemSize, type LegendScene, type MeasureText } from './legend'
 import { strip } from './modules'
-import { stripTiers, type StripSlot } from './strip'
+import { stripBent, stripTiers, type StripSlot } from './strip'
 import { autoMargins } from './margins'
-import { layoutScene, type LayoutSceneOpts } from './scene'
+import { layoutScene, type LayoutSceneOpts, type Scene } from './scene'
 import { UnsupportedFeatureError, type Layout, type Trace } from './schema'
 
 /** Deterministic stub: every character is half an em wide. */
@@ -523,6 +523,82 @@ describe("`legend.placement: 'x'`: items over their x, in tiers", () => {
   })
 })
 
+describe("`legend.poles: 'bent'`: items in rows, poles bent across to their x", () => {
+  const flag = { at: 5, drawn: 5, end: 21, top: 0, color: 'c' }
+  const days: [number | null, number][] = [[189, 100], [402, 120], [670, 98], [830, 102], [839, 94], [899, 114], [null, 50]]
+  /** /days' moving days (and "Hide all", no x), their x's and the strip's width scaled by `k` */
+  const scaled = (k: number) => ({
+    items: days.map(([x, width]) => ({ x: x === null ? null : Math.round(x * k), width, pole: flag })),
+    bounds: { lo: 0, hi: Math.round(1060 * k), gap: 10, start: 0, fromRight: false },
+  })
+  /** Each slot as `[row, left, pole]`; bent, with `→ x @ y` (its lane's y in the band); `'flip'` when flipped */
+  const placed = (slots: StripSlot[]) => slots.map(s => [s.tier, s.left, s.pole, ...s.bend ? [`→ ${s.bend.to} @ ${s.bend.y}`] : [], ...s.flip ? ['flip'] : []])
+  const tiers = (slots: StripSlot[]) => Math.max(...slots.map(s => s.tier + 1))
+
+  it('as wide as straight poles need 2 tiers: one row, the crowd at the right end bent apart, its runs in one lane', () => {
+    const { items, bounds } = scaled(1)
+    const { slots, rows, band } = stripBent(items, bounds, 20)
+    expect({ straight: tiers(stripTiers(items, bounds)), rows, band }).toEqual({ straight: 2, rows: 1, band: 4 })
+    expect(placed(slots)).toEqual([
+      [0, 184, 189], [0, 397, 402],
+      [0, 622, 627, '→ 670 @ 2'], [0, 730, 735, '→ 830 @ 2'], [0, 842, 847, '→ 839 @ 2'], [0, 946, 951, '→ 899 @ 2'],
+      [0, 0, null],
+    ])
+  })
+
+  it("half as wide (straight: 4 tiers): 2 rows, each pole in the row above dropping between the items below it", () => {
+    const { items, bounds } = scaled(0.5)
+    const { slots, rows, band } = stripBent(items, bounds, 20)
+    expect({ straight: tiers(stripTiers(items, bounds)), rows, band }).toEqual({ straight: 4, rows: 2, band: 4 })
+    // (row 1's poles at 201, 348 and 472: past row 0's text, DST starts' (95–190), Labor Day's (242–335) and DST ends'
+    // (350–439), by 2px or more)
+    expect(placed(slots)).toEqual([
+      [0, 90, 95], [1, 86, 201, 'flip'], [0, 242, 335, 'flip'],
+      [1, 251, 348, '→ 415 @ 2', 'flip'], [0, 350, 439, '→ 420 @ 2', 'flip'], [1, 363, 472, '→ 450 @ 2', 'flip'],
+      [0, 0, null],
+    ])
+  })
+
+  it('runs that meet, going the same way, take lanes in turn: the one dropping within the other\'s run goes above it', () => {
+    const { items, bounds } = scaled(0.4)
+    const { slots, rows, band } = stripBent(items, bounds, 20)
+    expect({ straight: tiers(stripTiers(items, bounds)), rows, band }).toEqual({ straight: 4, rows: 2, band: 8 })
+    // (DST ends' run, 378 → 336, and Thanksgiving's, 411 → 360: DST ends drops within Thanksgiving's, and Thanksgiving
+    // leaves the band within DST ends', so DST ends' lane is above)
+    expect(placed(slots)).toEqual([
+      [0, 71, 76], [1, 58, 173, '→ 161 @ 2', 'flip'], [0, 181, 274, '→ 268 @ 2', 'flip'],
+      [1, 190, 287, '→ 332 @ 2', 'flip'], [0, 289, 378, '→ 336 @ 2', 'flip'], [1, 302, 411, '→ 360 @ 6', 'flip'],
+      [0, 0, null],
+    ])
+  })
+
+  it('in a scene: bent poles drawn down to their lane, across and down; zoomed, `legendStripBand` keeps the band as tall (the plot stays put)', () => {
+    const shapes: Layout['shapes'] = [2, 2.2, 2.4, 8].map((v, i) => ({ type: 'line' as const, xref: 'x' as const, x0: v, x1: v, y0: 0, y1: 1, yref: 'paper' as const, name: `at ${v}`, showlegend: true, legendx: v, line: { color: ['#e6550d', '#31a354', '#756bb1', '#636363'][i], width: 2 } }))
+    const layout: Layout = { margin: { t: 10, b: 30, l: 40, r: 20 }, shapes, legend: { placement: 'x', poles: 'bent' } }
+    const data = [line('a', { x: [0, 10], showlegend: false })]
+    const full = scene(data, { ...layout, xaxis: { range: [0, 10] } })
+    const zoomed = (opts: Partial<LayoutSceneOpts>) => scene(data, { ...layout, xaxis: { range: [5, 10] } }, opts)
+    const [fresh, kept] = [zoomed({}), zoomed({ legendStripTiers: full.legend!.tiers, legendStripBand: full.legend!.band })]
+    const bends = (s: Scene) => s.legend!.items.map(i => [i.name, i.pole && (i.pole.bend ? 'bent' : 'straight')])
+    expect([full, fresh, kept].map(s => [bends(s), s.legend!.tiers, s.legend!.band, r2(s.plot.y)])).toEqual([
+      // (the first over its x; the next two dropping past it, across to theirs, in two lanes)
+      [[['at 2', 'straight'], ['at 2.2', 'bent'], ['at 2.4', 'bent'], ['at 8', 'straight']], 1, 8, r2(full.plot.y)],
+      [[['at 8', 'straight']], 1, 0, r2(fresh.plot.y)],
+      [[['at 8', 'straight']], 1, 8, r2(full.plot.y)],
+    ])
+    expect(fresh.plot.y < full.plot.y).toBe(true)
+    // (down from its item to its lane, across to its x, then down to the plot)
+    const pole = full.legend!.items[1].pole!
+    expect([pole.y1 < pole.bend!.y, pole.bend!.y < pole.y2, r2(pole.y2), r2(pole.bend!.x)]).toEqual([true, true, r2(full.plot.y), r2(full.plot.x + full.plot.width * 0.22)])
+  })
+
+  it("where no run saves a row, the straight layout, unbent (here, the first item flipped and the second not, which the bent search's flips, from some x on, don't try)", () => {
+    const items = [{ x: 100, width: 80, pole: flag }, { x: 140, width: 80, pole: flag }]
+    const bounds = { lo: 0, hi: 200, gap: 10, start: 0, fromRight: false }
+    const { slots, rows, band } = stripBent(items, bounds, 20)
+    expect({ slots: placed(slots), rows, band }).toEqual({ slots: [[0, 25, 100, 'flip'], [0, 120, 140]], rows: 1, band: 0 })
+  })
+})
 describe('`legendButtons`: buttons in place of the symbol', () => {
   const B = { count: 2, size: 16, toggles: true }
 

@@ -168,6 +168,12 @@ The same at 340px: more of the items overlap, so more tiers, each still over its
 
 ![…on a phone][legend-at-x-narrow]
 
+### …with `poles: 'bent'`
+
+pltly: at 340px, the items in 2 rows, each as near over its week as it goes; a pole that doesn't stand over its week drops (through a gap in the row below) to a band over the plot, runs across it to its week, then down. The runs' lanes are ordered so none crosses another pole (runs apart share one).
+
+![…with `poles: 'bent'`][legend-at-x-bent]
+
 ### `constraintextto: 'position'`: labels as wide as their month
 
 pltly: path's rides, 2016's values over its bars. Each label may be as wide as its month, less 3px, not its bar (plotly's `constraintext`), so here they're all full size (14px).
@@ -249,6 +255,7 @@ pltly: an eye (`eyeIcon`, `click: 'toggle'`) that shows or hides its line, struc
 [bars-stack-totals]: svg/bars-stack-totals.svg
 [legend-at-x]: svg/legend-at-x.svg
 [legend-at-x-narrow]: svg/legend-at-x-narrow.svg
+[legend-at-x-bent]: svg/legend-at-x-bent.svg
 [bars-position-room]: svg/bars-position-room.svg
 [bars-position-room-phone]: svg/bars-position-room-phone.svg
 [bars-position-room-bar]: svg/bars-position-room-bar.svg

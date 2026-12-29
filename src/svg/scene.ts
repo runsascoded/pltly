@@ -363,6 +363,9 @@ export interface LayoutSceneOpts {
   /** `legend.placement: 'x'`: the strip's least height, in tiers: `<SvgPlot>` passes the unzoomed strip's
    *  (`scene.legend.tiers`) while zoomed or panned, so the plot doesn't move as items leave the range */
   legendStripTiers?: number
+  /** `legend.poles: 'bent'`: the band the poles run across in, at least this tall (px): `<SvgPlot>` passes the unzoomed
+   *  strip's (`scene.legend.band`) while zoomed or panned, as `legendStripTiers` */
+  legendStripBand?: number
 }
 
 /** The module named `name`, if `modules` has it. */
@@ -1141,6 +1144,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     itemSize: opts.legendItemSize,
     legendStrip: opts.legendStrip,
     legendStripTiers: opts.legendStripTiers,
+    legendStripBand: opts.legendStripBand,
     strip: stripModule,
     legendAt: (mapped, gs) => t => {
       if (!t.at) return null
@@ -1394,6 +1398,7 @@ function layoutPasses(args: {
   itemSize?: LegendItemSize
   legendStrip?: readonly StripTier[]
   legendStripTiers?: number
+  legendStripBand?: number
   strip?: StripModule
   /** `legend.placement: 'x'`: an item's x, in px, by the axes as drawn (`'off'`: off its axis's range) */
   legendAt: (mapped: Record<AxisId, Mapped>, gs: PlotSize) => (t: LegendTraceInput) => number | null | 'off'
@@ -1447,7 +1452,7 @@ function layoutPasses(args: {
     const drawn = args.drawAxes(gs, prev)
     if (autoexpand) axisPushes = axes.map(ax => drawn.results[ax.id].push)
     if (L && strip) {
-      const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip, args.legendStripTiers, args.strip)
+      const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip, args.legendStripTiers, args.legendStripBand, args.strip)
       legend = r.scene
       if (autoexpand) legendPush = r.push
     }

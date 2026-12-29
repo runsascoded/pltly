@@ -854,6 +854,9 @@ function legendTargetFixtures(): InteractFixture[] {
     legendTip: (item, target) => target === 'swatch' ? item.hidden ? `Mark ${item.trace} on each row` : `Hide ${item.trace}'s marks` : null,
   })
   const thanksgiving = MOVING.find(m => m.key === 'thanksgiving')!
+  // (pltly's `legend.poles`, which plotly's `Legend` type doesn't have)
+  const BENT = { poles: 'bent' as const }
+  const bentDays = (p: InteractFixture['props']): InteractFixture['props'] => ({ ...p, layout: { ...p.layout, legend: { ...p.layout?.legend, ...BENT } } })
   // (Halloween's marks 4 columns earlier, DST ends' 4 later: afresh, Labor Day and Halloween would swap tiers)
   const NUDGE = { halloween: -4, 'dst-end': 4 }
   const lines = ['Crashes', 'Injuries', 'Deaths'].map((name, i) => ({
@@ -906,6 +909,16 @@ function legendTargetFixtures(): InteractFixture[] {
       colorbarEvents: true,
       props: daysFigure(() => 0),
       next: (_, n) => [daysFigure(() => 0), daysFigure(y => 330 - thanksgiving.day(y)), daysFigure(() => 0, NUDGE)][n % 3],
+    },
+    {
+      id: 'legend-at-x-bent',
+      title: "`legend.poles: 'bent'`: the strip in fewer rows, each pole bent across to its day",
+      note: "each item as near over its day as it goes; one that isn't drops (through a gap in the rows below) to a band over the plot, runs across it in a lane to its day, then down. No run crosses another pole. Narrow the window (or open it on a phone) to see the rows fill; \"next\" lines the rows up on Thanksgiving",
+      svgOnly: true,
+      width: 760,
+      legendEvents: true,
+      props: bentDays(daysFigure(() => 0)),
+      next: (_, n) => bentDays(n % 2 ? daysFigure(y => 330 - thanksgiving.day(y)) : daysFigure(() => 0)),
     },
     {
       id: 'legend-buttons',

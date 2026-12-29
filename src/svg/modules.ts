@@ -24,7 +24,7 @@ import { constraintGroups, enforce } from './constraints'
 import { layoutImages, resolveImages } from './images'
 import { usePan } from './usePan'
 import { ZoomLayer } from './ZoomLayer'
-import { stripTiers } from './strip'
+import { stripBent, stripTiers } from './strip'
 
 /** `histogram` traces: their bins (shared bins, `histfunc` / `histnorm` / `cumulative`), drawn as bars. */
 export const histogram = { name: 'histogram', binHistograms } as const
@@ -41,8 +41,9 @@ export const images = { name: 'images', resolveImages, layoutImages } as const
  *  (`scrollZoom`), one finger drags (`touch: 'drag'`) or two pan and pinch x (`touch: 'scrub'`), and a double-click
  *  or double tap resets. `<SvgPlot>` reads it when it mounts. */
 export const pan = { name: 'pan', usePan, ZoomLayer } as const
-/** `legend.placement: 'x'`: the legend as a strip over the plot, each item over its x (`legendx`), in tiers. */
-export const strip = { name: 'strip', stripTiers } as const
+/** `legend.placement: 'x'`: the legend as a strip over the plot, each item over its x (`legendx`), in tiers; or, with
+ *  `legend.poles: 'bent'`, in rows, its pole bent across to its x. */
+export const strip = { name: 'strip', stripTiers, stripBent } as const
 
 export type HistogramModule = typeof histogram
 export type HeatmapModule = typeof heatmap
