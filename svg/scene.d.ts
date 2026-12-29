@@ -31,7 +31,7 @@
 import { DEFAULT_COLORWAY } from '../core/colorway.js';
 export { DEFAULT_COLORWAY };
 import { type AxisId, type AxisInput, type Layout, type Report, type Trace, type XAxisId, type YAxisId } from './schema.js';
-import { type LegendItemSize, type LegendScene, type MeasureText } from './legend.js';
+import { type LegendItemSize, type LegendScene, type MeasureText, type StripTier } from './legend.js';
 import { type AxisSide, type Box, type LabelRotation } from './axisLabels.js';
 import { type PatternScene } from './pattern.js';
 import { type BarText } from './barText.js';
@@ -397,6 +397,10 @@ export interface LayoutSceneOpts {
      *  of this one's bars: `<SvgPlot>` passes the unstyled layout's, so restyling or hiding traces for a hovered or
      *  pinned legend item leaves them alone. */
     groupMeans?: FigureGroupMeans;
+    /** `legend.placement: 'x'`: the last layout's tiers and flips (`scene.legend.strip`), which stand while they still
+     *  give a layout with no more crossings or tiers than a fresh one: `<SvgPlot>` passes its last scene's, so items
+     *  don't swap tiers when their x's move a little. */
+    legendStrip?: readonly StripTier[];
 }
 /** The module named `name`, if `modules` has it. */
 export declare function moduleOf<N extends SvgModuleName>(modules: readonly SvgModule[] | undefined, name: N): Extract<SvgModule, {

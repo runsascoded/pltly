@@ -9,13 +9,14 @@
  * `x.range`, which has no range of its own to reset to (a double-click asks for `null`).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { keptRanges, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, zoomAbout, zoomBox, zoomRanges } from './pan.js';
+import { keptRanges, MIN_PINCH, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, zoomAbout, zoomBox, zoomRanges } from './pan.js';
 import { AXIS_KEYS, dragAxes, dragMode, zoomAxes } from './movable.js';
 import { movedBeyondTap } from '../interaction/tap.js';
 import { dragLinks, fixedAxes, linkedZoom } from './constraints.js';
 import { letterOf } from './schema.js';
 import { isValidRange, layoutRange, subplotAt } from './scene.js';
 import { sameXRange, xRangeOf } from '../core/x-range.js';
+const { abs } = Math;
 /** plotly pans and zooms from the first px of movement (`dragbox`'s `minDrag: 1`; `zoomBox` has the zoom's
  *  thresholds). */
 const MIN_DRAG = 1;
@@ -351,6 +352,13 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             if (!pinch || !pinch.ids.includes(e.pointerId))
                 return;
             const [a, b] = pinch.ids.map(id => touches.get(id).x - pinch.left);
+            // (fingers that start closer than `MIN_PINCH`, stacked, only pan; once they spread that far, it's a pinch from
+            // there: the panned range, the fingers as they are)
+            if (abs(pinch.start[1] - pinch.start[0]) < MIN_PINCH && abs(b - a) >= MIN_PINCH) {
+                const panned = pinchRange(pinch.base[pinch.panel.xaxis], pinch.start, [a, b], pinch.panel.width);
+                pinch.base = { ...pinch.base, ...pinched(pinch, panned) };
+                pinch.start = [a, b];
+            }
             pinch.range = pinchRange(pinch.base[pinch.panel.xaxis], pinch.start, [a, b], pinch.panel.width);
             setDragged(asLayout(pinched(pinch, pinch.range), pinch.types));
         };

@@ -54,6 +54,10 @@ export interface LegendRenderOpts {
     };
     /** An item's `aria-description` (its parts' tips) */
     description?: (trace: number) => string | undefined;
+    /** Whether a click on a part does something (built in): with the pointer over it (a finger: while it's down), its
+     *  hit region is tinted, the legend's text color at 0.14, so it shows which part a click would hit. Custom items
+     *  show their own. Any hovered region has `pltly-legend-hit--hover`, for an app's own style. */
+    clickable?: (trace: number, target: LegendTarget) => boolean;
 }
 /** A hit region's least height on a touch screen (a coarse pointer), px */
 export declare const TOUCH_HIT = 24;

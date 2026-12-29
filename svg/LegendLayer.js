@@ -10,6 +10,8 @@ const { max, min } = Math;
 // plotly: components/legend/constants.ts
 const SCROLLBAR_COLOR = '#808BA4';
 const IDLE = { hovered: false, pinned: false, active: false, dimmed: false };
+/** A hovered hit region's tint (the legend's text color), when a click on it does something */
+const HOVER_TINT = 0.14;
 /** A hit region's least height on a touch screen (a coarse pointer), px */
 export const TOUCH_HIT = 24;
 /** Arrow keys (and Home / End): how far they step through the items */
@@ -58,7 +60,20 @@ function LegendItem({ item, font, opts, focus, minHit }) {
     const [swatchX, swatchW, labelX, labelW] = item.flipped
         ? [edge, hit.x + hit.width - edge, hit.x, edge - hit.x]
         : [hit.x, edge - hit.x, edge, hit.x + hit.width - edge];
-    const hitProps = { fill: 'transparent', pointerEvents: 'all', style: { cursor: 'pointer' } };
+    // the part a click would hit, tinted while the pointer's over it (a finger: while it's down; it leaves as it lifts)
+    const [hot, setHot] = useState(null);
+    const hitClass = (target) => `pltly-legend-hit${split ? ` pltly-legend-${target}-hit` : ''}${hot === target ? ' pltly-legend-hit--hover' : ''}`;
+    const hitProps = (target) => {
+        const lit = hot === target && !custom && !!opts?.clickable?.(item.trace, target);
+        return {
+            fill: lit ? font.color : 'transparent',
+            ...lit && { fillOpacity: HOVER_TINT, rx: 3 },
+            pointerEvents: 'all',
+            style: { cursor: 'pointer' },
+            onPointerEnter: () => setHot(target),
+            onPointerLeave: () => setHot(null),
+        };
+    };
     // The keyboard: focus hovers the label (keyboard focus only: a click focuses the item too, and the pointer has
     // hovered its part), Enter / Space click it, Shift+Enter / Space the swatch; arrows, Home and End step; Escape
     // leaves
@@ -101,8 +116,8 @@ function LegendItem({ item, font, opts, focus, minHit }) {
         ].filter(Boolean).join(' '), "data-trace": item.trace, "data-name": item.name, opacity: item.opacity === 1 ? undefined : item.opacity, ...!split && on('label'), onDoubleClick: h?.onDoubleClick && !all ? () => h.onDoubleClick(item.trace) : undefined, ...keys, children: [pinned && opts?.pinBox && !custom && (_jsx("rect", { className: "pltly-legend-pin", x: item.hit.x, y: item.hit.y, width: item.hit.width, height: item.hit.height, rx: 3, fill: font.color, fillOpacity: 0.1, stroke: font.color, strokeOpacity: 0.4, pointerEvents: "none" })), focus?.ring && (_jsx("rect", { className: "pltly-legend-focus", x: item.hit.x - 1, y: item.hit.y - 1, width: item.hit.width + 2, height: item.hit.height + 2, rx: 4, fill: "none", stroke: font.color, strokeWidth: 1.5, strokeOpacity: 0.8, pointerEvents: "none" })), custom
                 ? (_jsx("g", { className: "pltly-legend-custom", transform: `translate(${custom.x},${custom.y})`, children: opts?.renderItem?.(custom.entry, opts.itemState?.(item.trace) ?? IDLE) }))
                 : (_jsxs(_Fragment, { children: [_jsx("g", { className: "pltly-legend-symbol", opacity: item.symbolOpacity === 1 ? undefined : item.symbolOpacity, children: _jsx(SymbolShapes, { symbol: item, hollow: opts?.hollow?.(item.trace) }) }), _jsx("text", { x: text.x, y: text.y, textAnchor: "start", fontSize: font.size, fill: font.color, fontFamily: font.family, fontWeight: weight, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: text.lines, x: text.x, y: text.y }) })] })), split
-                ? (_jsxs(_Fragment, { children: [_jsx("rect", { className: "pltly-legend-hit pltly-legend-swatch-hit", x: swatchX, y: hit.y, width: swatchW, height: hit.height, ...hitProps, ...on('swatch') }), _jsx("rect", { className: "pltly-legend-hit pltly-legend-label-hit", x: labelX, y: hit.y, width: labelW, height: hit.height, ...hitProps, ...on('label') })] }))
-                : _jsx("rect", { className: "pltly-legend-hit", x: hit.x, y: hit.y, width: hit.width, height: hit.height, ...hitProps })] }));
+                ? (_jsxs(_Fragment, { children: [_jsx("rect", { className: hitClass('swatch'), x: swatchX, y: hit.y, width: swatchW, height: hit.height, ...hitProps('swatch'), ...on('swatch') }), _jsx("rect", { className: hitClass('label'), x: labelX, y: hit.y, width: labelW, height: hit.height, ...hitProps('label'), ...on('label') })] }))
+                : _jsx("rect", { className: hitClass('label'), x: hit.x, y: hit.y, width: hit.width, height: hit.height, ...hitProps('label') })] }));
 }
 /**
  * Wheel, touch drag, and scrollbar drag. Past either end, wheel and touch go on to scroll the page.

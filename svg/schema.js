@@ -146,6 +146,7 @@ const BAR_TEXT_SPEC = {
     textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString, shadow: isStringOrStringArray },
     textangle: (v) => v === 'auto' || isAngle(v),
     constraintext: ['inside', 'outside', 'both', 'none'],
+    constraintextto: ['bar', 'position'],
     insidetextanchor: ['end', 'middle', 'start'],
     cliponaxis: [true, false],
 };

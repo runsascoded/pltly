@@ -191,10 +191,13 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
     const [{ usePan, ZoomLayer }] = useState(() => moduleOf(modules, 'pan') ?? NO_PAN);
     useGesturesReport(usePan !== NO_PAN.usePan, ranged, dataIn, scrollZoom, touch, strict, ref);
     const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl });
+    // `legend.placement: 'x'`: the last layout's tiers, kept while they work (an item's x moving a little doesn't swap
+    // it with its neighbor's tier)
+    const stripRef = useRef(undefined);
     const scene = useMemo(() => {
         if (!w)
             return null;
-        const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, modules };
+        const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, modules, legendStrip: stripRef.current };
         // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
         const hide = soloMode === 'hide' && !!activeTrace;
         const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all;
@@ -224,6 +227,8 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
         return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), means(base));
     }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle]);
     sceneRef.current = scene;
+    if (scene?.legend?.strip)
+        stripRef.current = scene.legend.strip;
     const colorbarOpts = useColorbarHighlight(scene, ref, { fadeOpacity: fadeOpacity ?? DEFAULT_FADE_OPACITY, colorbarLabel, onColorbarHover });
     useEffect(() => { if (ref.current && w)
         recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h }, legendItem, modules }); }, [all, view, w, h, legendItem, modules]);
@@ -264,7 +269,10 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
             if (!item)
                 return;
             const part = item.querySelector(`.pltly-legend-${target}-hit`) ?? item;
-            setTip({ i, target, anchor: tipAnchor(part.getBoundingClientRect(), item.querySelector('text')) });
+            const box = part.getBoundingClientRect();
+            // (`placement: 'x'`: over the whole strip, so it covers none of the items in the tiers above)
+            const top = sceneRef.current?.legend?.strip ? ref.current?.querySelector('.pltly-legend-bg')?.getBoundingClientRect().top : undefined;
+            setTip({ i, target, anchor: tipAnchor(top === undefined ? box : { left: box.left, right: box.right, top, bottom: box.bottom }, item.querySelector('text')) });
         };
         /** `onLegendItem`: whether the built-in action goes ahead */
         const report = (i, target, kind) => {
@@ -347,6 +355,13 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
         return {
             handlers,
             split: splitTargets(itemTargets) || !!onLegendItem || !!legendTip,
+            // (what `onClick` does with it, built in; an app acting on a part in `onLegendItem` can style it by its class)
+            clickable: (i, target) => {
+                if (i === SHOW_ALL_TRACE)
+                    return true;
+                const action = itemTargets[target].click;
+                return action === 'toggle' || (action === 'pin' && pinEnabled && itemShape(i) === null);
+            },
             hollow: (i) => { const n = nameOf(i); return !!n && hidden.has(n); },
             fontWeight: (i) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
             pinned: (i) => soloTrace !== null && nameOf(i) === soloTrace,

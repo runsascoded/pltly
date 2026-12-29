@@ -28,6 +28,12 @@ export interface BarText {
     /** Its box before the transform, as fitted (glyphs' height, with `bartextpad: 'scaled'`): `barTextBox`. */
     width: number;
     height: number;
+    /** `constraintextto: 'position'`: the plot's extent along the position axis, which `keptWithin` keeps it inside */
+    within?: {
+        axis: 'x' | 'y';
+        lo: number;
+        hi: number;
+    };
 }
 /** A bar in pixels, as drawn: position-axis edges and size-axis base → end (`y1 < y0` for a vertical
  *  bar pointing up). */
@@ -59,6 +65,13 @@ export interface BarTextArgs {
     /** `layout.barautoangle`: the turn `textangle: 'auto'` gives an inside label that fits better turned (default
      *  `90`, plotly's). */
     autoAngle?: 90 | -90;
+    /** The bar's position along the position axis, in pixels: how wide it is (the space between positions), and the
+     *  plot's extent (`lo` < `hi`). Outside labels fit it with `constraintextto: 'position'` (else it's unused). */
+    room?: {
+        width: number;
+        lo: number;
+        hi: number;
+    };
 }
 /** Whether `t` can have labels at all (plotly's default `textposition` is `'auto'`). */
 export declare const hasBarText: (t: BarTrace) => boolean;
@@ -70,6 +83,27 @@ export declare function barTextBox({ x, y, scale, angle, cy, width, height }: Ba
     top: number;
     bottom: number;
 };
+/**
+ * `constraintextto: 'position'`: one trace's labels kept inside the plot (along their position axis). If one runs past
+ * an end, they all shift in, alike, so they keep one offset from their bars and from each other (as wide as their
+ * positions, less a gap, they don't overlap), as far as the other end allows. Whatever that leaves (a zoomed-in range)
+ * slides in as far as its neighbor's label leaves room (`POSITION_GAP` from it), and past that shrinks, alone. Labels
+ * whose bars are off the plot stay, clipped with them. (After `uniformBarTexts`, so a label shrunk here doesn't shrink
+ * its trace's others.)
+ */
+export declare function keptWithin(texts: readonly BarText[]): BarText[];
+/** A line in pixels, along the position axis (`p0` → `p1`) and the size axis (`s0` → `s1`) */
+export interface PxSegment {
+    p0: number;
+    s0: number;
+    p1: number;
+    s1: number;
+}
+/**
+ * `layout.groupmeans`: outside labels moved off the lines that run through them, away from their bars, until clear of
+ * them by `clearance` (half the line's width, and a gap).
+ */
+export declare function clearOfLines(texts: readonly BarText[], lines: readonly PxSegment[], isHorizontal: boolean, clearance: number): BarText[];
 /**
  * `layout.uniformtext`: labels at the size of the smallest in their `scope` (all bar traces', their trace's, or
  * their own). Labels that had to shrink below `minsize` to fit don't count; they're dropped (`'hide'`), or drawn

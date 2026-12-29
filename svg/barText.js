@@ -12,9 +12,11 @@
  */
 import { contrast, textShadow } from '../core/color.js';
 import { LINE_SPACING, templateString, textBox } from './text.js';
-const { PI, abs, cos, floor, max, min, sin } = Math;
+const { PI, abs, cos, floor, max, min, sign, sin } = Math;
 /** plotly: traces/bar/constants.ts */
 const TEXTPAD = 3;
+/** `constraintextto: 'position'`: what an outside label leaves of its position, so neighbors don't touch */
+const POSITION_GAP = 3;
 const at = (v, i) => Array.isArray(v) ? v[i] : v;
 /** plotly: bar/helpers.ts#coerceString */
 const toText = (v) => typeof v === 'number' ? String(v) : typeof v === 'string' ? v : '';
@@ -83,12 +85,16 @@ function placeInside({ x0, x1, y0, y1 }, w, h, isHorizontal, constrained, textan
     }
     return { targetX, targetY, dx, dy, scale, angle };
 }
-function placeOutside({ x0, x1, y0, y1 }, w, h, isHorizontal, constrained, textangle) {
+/** `room`: the width the label fits (`constraintextto: 'position'`), as turned; else its bar's thickness (plotly's,
+ *  unturned) */
+function placeOutside({ x0, x1, y0, y1 }, w, h, isHorizontal, constrained, textangle, room) {
     const thickness = isHorizontal ? abs(y1 - y0) : abs(x1 - x0);
     const pad = thickness > 2 * TEXTPAD ? TEXTPAD : 0;
-    const scale = constrained ? min(1, thickness / (isHorizontal ? h : w)) : 1;
     const angle = textangle === 'auto' ? 0 : textangle;
     const t = rotatedSize(w, h, angle);
+    const scale = !constrained ? 1
+        : room !== undefined ? min(1, max(room, thickness) / (isHorizontal ? t.y : t.x))
+            : min(1, thickness / (isHorizontal ? h : w));
     const [dirX, dirY] = [-dirSign(x1, x0), dirSign(y0, y1)];
     return isHorizontal
         ? { targetX: x1 + dirX * pad, targetY: (y0 + y1) / 2, dx: dirX * t.x / 2, dy: 0, scale, angle }
@@ -131,8 +137,9 @@ export function barText(t, args, layoutFont, measure, minSize = 0) {
     const constraintext = t.constraintext ?? 'both';
     const constrained = constraintext === 'both' || constraintext === position;
     const textangle = t.textangle ?? 'auto';
+    const room = position === 'outside' && t.constraintextto === 'position' ? args.room : undefined;
     const { targetX, targetY, dx, dy, scale, angle } = position === 'outside'
-        ? placeOutside(box, width, height, isHorizontal, constrained, textangle)
+        ? placeOutside(box, width, height, isHorizontal, constrained, textangle, room && room.width - POSITION_GAP)
         : placeInside(box, width, height, isHorizontal, constrained, textangle, t.insidetextanchor ?? 'end', padding, args.autoAngle ?? 90);
     if (!(scale > 0))
         return null;
@@ -153,6 +160,7 @@ export function barText(t, args, layoutFont, measure, minSize = 0) {
         dy,
         width,
         height,
+        ...room && { within: { axis: isHorizontal ? 'y' : 'x', lo: room.lo, hi: room.hi } },
     };
 }
 /** Where a label shows, in pixels: its box, scaled and turned as drawn (`BarLabel`'s transform), for overlap checks. */
@@ -163,6 +171,83 @@ export function barTextBox({ x, y, scale, angle, cy, width, height }) {
     // (turned about its center, (0, cy) before the scale)
     const yc = y + scale * cy;
     return { left: x - w, right: x + w, top: yc - h, bottom: yc + h };
+}
+/** A label's extent along its position axis */
+const span = (t, axis) => {
+    const b = barTextBox(t);
+    return axis === 'x' ? [b.left, b.right] : [b.top, b.bottom];
+};
+const moved = (t, axis, d) => d ? axis === 'x' ? { ...t, x: t.x + d } : { ...t, y: t.y + d } : t;
+/**
+ * `constraintextto: 'position'`: one trace's labels kept inside the plot (along their position axis). If one runs past
+ * an end, they all shift in, alike, so they keep one offset from their bars and from each other (as wide as their
+ * positions, less a gap, they don't overlap), as far as the other end allows. Whatever that leaves (a zoomed-in range)
+ * slides in as far as its neighbor's label leaves room (`POSITION_GAP` from it), and past that shrinks, alone. Labels
+ * whose bars are off the plot stay, clipped with them. (After `uniformBarTexts`, so a label shrunk here doesn't shrink
+ * its trace's others.)
+ */
+export function keptWithin(texts) {
+    const within = texts.find(t => t.within)?.within;
+    if (!within)
+        return [...texts];
+    const { axis, lo, hi } = within;
+    const over = (t) => { const [a0, a1] = span(t, axis); return !!t.within && (a0 + a1) / 2 >= lo && (a0 + a1) / 2 <= hi; };
+    const shown = texts.filter(over);
+    if (!shown.length)
+        return [...texts];
+    const left = min(...shown.map(t => span(t, axis)[0]));
+    const right = max(...shown.map(t => span(t, axis)[1]));
+    const shift = left < lo ? min(lo - left, max(0, hi - right)) : right > hi ? -min(right - hi, max(0, left - lo)) : 0;
+    const out = texts.map(t => over(t) ? moved(t, axis, shift) : t);
+    const order = out.map((t, k) => ({ k, s: span(t, axis) })).filter(({ k }) => over(texts[k])).sort((a, b) => a.s[0] + a.s[1] - b.s[0] - b.s[1]);
+    order.forEach(({ k, s: [a0, a1] }, j) => {
+        if (a0 >= lo && a1 <= hi)
+            return;
+        // (between the plot's end and the neighbors' labels, as they were)
+        const from = j > 0 ? max(lo, order[j - 1].s[1] + POSITION_GAP) : lo;
+        const to = j < order.length - 1 ? min(hi, order[j + 1].s[0] - POSITION_GAP) : hi;
+        if (!(to > from))
+            return;
+        const t = out[k];
+        const fit = a1 - a0 > to - from ? rescaled(t, t.scale * (to - from) / (a1 - a0)) : t;
+        const [b0, b1] = span(fit, axis);
+        out[k] = moved(fit, axis, b0 < from ? from - b0 : b1 > to ? to - b1 : 0);
+    });
+    return out;
+}
+/**
+ * `layout.groupmeans`: outside labels moved off the lines that run through them, away from their bars, until clear of
+ * them by `clearance` (half the line's width, and a gap).
+ */
+export function clearOfLines(texts, lines, isHorizontal, clearance) {
+    return texts.map(t => {
+        if (t.position !== 'outside')
+            return t;
+        // (away from the bar: where its offset points)
+        const dir = sign(isHorizontal ? t.dx : t.dy);
+        let out = t;
+        // (a move can meet another line, a trailing mean's join)
+        for (let n = 0; n <= lines.length; n++) {
+            const b = barTextBox(out);
+            const [a0, a1] = isHorizontal ? [b.top, b.bottom] : [b.left, b.right];
+            const [c0, c1] = isHorizontal ? [b.left, b.right] : [b.top, b.bottom];
+            let need = 0;
+            for (const l of lines) {
+                const lo = max(a0, min(l.p0, l.p1)), hi = min(a1, max(l.p0, l.p1));
+                if (lo > hi)
+                    continue;
+                const at = (p) => l.p1 === l.p0 ? l.s0 : l.s0 + (l.s1 - l.s0) * (p - l.p0) / (l.p1 - l.p0);
+                const s0 = min(at(lo), at(hi)) - clearance, s1 = max(at(lo), at(hi)) + clearance;
+                if (s1 <= c0 || s0 >= c1)
+                    continue;
+                need = max(need, dir > 0 ? s1 - c0 : c1 - s0);
+            }
+            if (!need)
+                break;
+            out = moved(out, isHorizontal ? 'x' : 'y', dir * need);
+        }
+        return out;
+    });
 }
 /**
  * `layout.uniformtext`: labels at the size of the smallest in their `scope` (all bar traces', their trace's, or
