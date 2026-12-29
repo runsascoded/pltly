@@ -168,6 +168,30 @@ The same at 340px: more of the items overlap, so more tiers, each still over its
 
 ![…on a phone][legend-at-x-narrow]
 
+### `constraintextto: 'position'`: labels as wide as their month
+
+pltly: path's rides, 2016's values over its bars. Each label may be as wide as its month, less 3px, not its bar (plotly's `constraintext`), so here they're all full size (14px).
+
+![`constraintextto: 'position'`: labels as wide as their month][bars-position-room]
+
+### …on a phone
+
+At 340px, a month is 24px: the labels shrink to fit it, all alike (`uniformtext` `scope: 'trace'`), with no two touching.
+
+![…on a phone][bars-position-room-phone]
+
+### …and plotly's: each label as wide as its bar
+
+`constraintextto: 'bar'` (the default): each label fits its 4px bar, so all shrink to a few pixels.
+
+![…and plotly's: each label as wide as its bar][bars-position-room-bar]
+
+### …with the last year
+
+2025's bars are right of their months' middles, so Dec's label would run past the plot's end. The labels all shift in together, keeping one offset from their bars and one size.
+
+![…with the last year][bars-position-room-end]
+
 ### `colorbar.highlight`: the cells near a value
 
 pltly: hovering the colorbar at 450 (or dragging along it, or its arrow keys) keeps the months within 5% of the range of it (430–470), and fades the rest, and the bar outside that range.
@@ -207,5 +231,9 @@ The months of 520 or more, including those past `zmax` (600), which are colored,
 [bars-stack-totals]: svg/bars-stack-totals.svg
 [legend-at-x]: svg/legend-at-x.svg
 [legend-at-x-narrow]: svg/legend-at-x-narrow.svg
+[bars-position-room]: svg/bars-position-room.svg
+[bars-position-room-phone]: svg/bars-position-room-phone.svg
+[bars-position-room-bar]: svg/bars-position-room-bar.svg
+[bars-position-room-end]: svg/bars-position-room-end.svg
 [colorbar-highlight-near]: svg/colorbar-highlight-near.svg
 [colorbar-highlight-above]: svg/colorbar-highlight-above.svg

@@ -449,6 +449,7 @@ const FIXTURE_LIST: InteractFixture[] = [
   ...legendTargetFixtures(),
   byMonthMeans(),
   byMonthTrailing(),
+  barLabelsPosition(),
   hoverTitleTotal(),
   {
     id: 'tall-legend-end',
@@ -950,6 +951,47 @@ function byMonthMeans(): InteractFixture {
       activeStyle: () => ({ width: 0.04 }),
     },
     next: (props, n) => n % 2 ? { ...props, data: props.data!.map(t => t.name === "'25" ? { ...t, visible: 'legendonly' } : t) } : props,
+  }
+}
+
+/** path's by-month plots: 15 years' bars by month, the active year's values over its (narrowed) bars. `constraintextto:
+ *  'position'` (pltly's) lets them be as wide as a month, less a gap, not a quarter of one (plotly's, `'bar'`). */
+function barLabelsPosition(): InteractFixture {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const years = Array.from({ length: 15 }, (_, k) => 2011 + k)
+  const rides = (year: number, m: number) => 1000 * Math.round(300 + 40 * Math.sin((m - 2) * Math.PI / 6) + ((year * 13 + m * 7) % 30) - (year === 2020 && m > 2 ? 180 : 0))
+  const figure = (to: 'position' | 'bar', active = '2016', means = false): InteractFixture['props'] => ({
+    data: years.map(year => ({ type: 'bar' as const, name: String(year), x: months.map((_, m) => m + 1), y: months.map((_, m) => rides(year, m)) })),
+    layout: {
+      ...baseLayout,
+      height: 260,
+      // (room over the tallest bars for their labels, which aren't clipped to the plot)
+      margin: { ...baseLayout.margin, t: 24 },
+      barmode: 'group',
+      xaxis: { tickmode: 'array', tickvals: months.map((_, m) => m + 1), ticktext: months },
+      // (one size for the year's labels, the smallest any needs)
+      uniformtext: { mode: 'show', scope: 'trace' },
+      // B&T's: each month's mean (a label a line would run through lifts past it)
+      ...means && { groupmeans: {} },
+    },
+    activeStyle: (t: { y?: number[] }) => ({
+      width: 0.25,
+      zorder: 100,
+      text: (t.y ?? []).map(v => `<b>${Math.round(v / 1000)}k</b>`),
+      textposition: 'outside',
+      textfont: { size: 14 },
+      cliponaxis: false,
+      ...{ constraintextto: to },
+    }),
+    externalActiveTrace: active,
+  })
+  return {
+    id: 'bar-labels-position',
+    title: "Outside bar labels as wide as their position (`constraintextto: 'position'`): path's by-month plots",
+    note: "2016 is active (hover or pin another year): its labels fill up to a month's width, less a gap, full size where that fits, all shrunk alike (`uniformtext` `scope: 'trace'`) where it doesn't (a phone); Jan's and Dec's stay inside the plot. \"next\": plotly's `'bar'` (shrunk to a quarter of a month), then 2025 active: its labels shift left together, so Dec's is in the plot; then 2016 with each month's mean (`groupmeans`): a label its month's line would run through (Jan's, Mar's) lifts past it",
+    svgOnly: true,
+    props: figure('position'),
+    next: (_, n) => [figure('position'), figure('bar'), figure('position', '2025'), figure('position', '2016', true)][n % 4],
   }
 }
 

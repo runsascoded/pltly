@@ -151,6 +151,25 @@ const byMonth = (n: number, coverage: LabelCoverage, minSize?: number) => (env: 
   })
 }
 
+/** path's rides by month: 15 years' bars a month, one year's values over its (`activeStyle`'s), on a phone or not */
+const RIDE_YEARS = Array.from({ length: 15 }, (_, k) => 2011 + k)
+const rides = (width: number, to: 'bar' | 'position', active = 2016) => (env: GalleryEnv) => figure(env, RIDE_YEARS.map((year, k): Trace => {
+  const y = MONTHS.map((_, i) => Math.round(1000 * (300 + 40 * Math.sin((i - 2) * Math.PI / 6) + ((year * 7 + i * 13) % 23) - (year === 2020 && i > 2 ? 150 : 0))))
+  const on = year === active
+  return {
+    type: 'bar', name: String(year), x: MONTHS, y,
+    marker: { color: on ? '#8c564b' : `hsla(${k * 24}, 50%, 70%, 0.5)` },
+    ...on && { width: 0.25, zorder: 100, text: y.map(v => `<b>${round(v / 1000)}k</b>`), textposition: 'outside', textfont: { size: 14 }, cliponaxis: false, constraintextto: to },
+  }
+}), {
+  barmode: 'group',
+  showlegend: false,
+  margin: { l: 40, r: 6, t: 24, b: 26 },
+  // (narrow: month names that fit flat)
+  ...width < 400 && { xaxis: { tickfont: { size: 10 } }, yaxis: { tickfont: { size: 10 } } },
+  uniformtext: { mode: 'show', scope: 'trace' },
+}, { width, height: 240 })
+
 /** path's rides by month, 2021–26 (2026 through September), the 4 years before counted in 5-year means (`withMeans`). */
 const MEAN_YEARS = Array.from({ length: 10 }, (_, k) => 2017 + k)
 const MEAN_VALUES = MEAN_YEARS.map((year, k) => MONTHS.map((_, i) => year === 2026 && i > 8 ? null : Math.round(40 + 10 * Math.sin((i - 3) * Math.PI / 6) + ((year * 7 + i * 11) % 17) + 2 * k)))
@@ -317,6 +336,30 @@ export const AXES_GALLERY: GalleryItem[] = [
     title: '…on a phone',
     desc: 'The same at 340px: more of the items overlap, so more tiers, each still over its week.',
     render: daysByWeek(340, 11),
+  },
+  {
+    name: 'bars-position-room',
+    title: "`constraintextto: 'position'`: labels as wide as their month",
+    desc: "pltly: path's rides, 2016's values over its bars. Each label may be as wide as its month, less 3px, not its bar (plotly's `constraintext`), so here they're all full size (14px).",
+    render: rides(W, 'position'),
+  },
+  {
+    name: 'bars-position-room-phone',
+    title: '…on a phone',
+    desc: "At 340px, a month is 24px: the labels shrink to fit it, all alike (`uniformtext` `scope: 'trace'`), with no two touching.",
+    render: rides(340, 'position'),
+  },
+  {
+    name: 'bars-position-room-bar',
+    title: "…and plotly's: each label as wide as its bar",
+    desc: "`constraintextto: 'bar'` (the default): each label fits its 4px bar, so all shrink to a few pixels.",
+    render: rides(340, 'bar'),
+  },
+  {
+    name: 'bars-position-room-end',
+    title: '…with the last year',
+    desc: "2025's bars are right of their months' middles, so Dec's label would run past the plot's end. The labels all shift in together, keeping one offset from their bars and one size.",
+    render: rides(340, 'position', 2025),
   },
   {
     name: 'colorbar-highlight-near',

@@ -1748,3 +1748,58 @@ describe('`bartextpriority` (pltly): bar labels in `annotationoverlap: \'hide\'`
       .toEqual([round(box(plain.texts[0]).bottom * 100) / 100, (box(plain.texts[0]).left + box(plain.texts[0]).right) / 2])
   })
 })
+
+describe("`constraintextto: 'position'` (pltly): a by-month plot's active year's labels (path's)", () => {
+  /** 0.6em a character, so sizes matter; lines 1.2em */
+  const sized: MeasureText = (text, font) => ({ width: text.length * font.size * 0.6, height: font.size * 1.2, ascent: font.size * 0.9, descent: font.size * 0.3 })
+  /** 15 years' bars by month; year `active`'s labeled ("328k"; June's "1234k"), narrowed, as path's `activeStyle` has it */
+  const byMonth = (width: number, active: number, to?: 'position') => {
+    const data = Array.from({ length: 15 }, (_, k): Trace => ({
+      type: 'bar',
+      x: Array.from({ length: 12 }, (_, m) => m + 1),
+      y: Array.from({ length: 12 }, (_, m) => m === 5 ? 1_234_000 : 300_000 + 1000 * m),
+      ...k === active && { width: 0.25, textposition: 'outside', textfont: { size: 14 }, constraintextto: to, text: Array.from({ length: 12 }, (_, m) => m === 5 ? '1234k' : '300k') },
+    }))
+    const s = scene(data, { width, margin: { l: 36, r: 16, t: 30, b: 30 }, barmode: 'group', uniformtext: { mode: 'show', scope: 'trace' } }, { width, measureText: sized })
+    const { x, width: w } = s.plot
+    const boxes = s.bars[active].texts.map(barTextBox)
+    const r2 = (v: number) => Math.round(v * 100) / 100
+    return {
+      slot: r2(w / 12),
+      sizes: [...new Set(s.bars[active].texts.map(t => r2(t.scale * t.font.size)))],
+      widths: [...new Set(boxes.map(b => r2(b.right - b.left)))].sort((a, b) => a - b),
+      // the ends' space to the plot's edges, and the narrowest gap between neighbors
+      ends: [r2(boxes[0].left - x), r2(x + w - boxes[11].right)],
+      gap: r2(Math.min(...boxes.slice(1).map((b, i) => b.left - boxes[i].right))),
+    }
+  }
+
+  it("a phone: shrunk to a month's width less 3px, all to June's size; the first year's shift right, so Jan's is in the plot", () => {
+    // 30px a month; "300k" is 4 × 8.4 = 33.6px at 14px, "1234k" 42px: 27/42 of 14px is 9px. The first year's bars are
+    // 11.2px left of their months' middles: Jan's label, from 29px, is 7px past the plot's start (36), so all move 7px
+    expect([byMonth(412, 0), byMonth(412, 0, 'position')]).toEqual([
+      // plotly's: shrunk to the bar (7.5px)
+      { slot: 30, sizes: [2.5], widths: [6, 7.5], ends: [0.8, 23.2], gap: 23.25 },
+      { slot: 30, sizes: [9], widths: [21.6, 27], ends: [0, 8.4], gap: 5.7 },
+    ])
+  })
+
+  it("the last year's shift left", () => {
+    expect(byMonth(412, 14, 'position')).toEqual({ slot: 30, sizes: [9], widths: [21.6, 27], ends: [8.4, 0], gap: 5.7 })
+  })
+
+  it("`groupmeans`: a label its month's line would run through lifts 4px over it (half the underlay's 6px, and 1)", () => {
+    // 5px a unit; each month's mean is 20 (y = 150). "18": its bar's top at 160, its label from 157 up: lifts. "30":
+    // from 97 up, clear. "20": from 147 up, 3px over the line: lifts
+    const s = scene(['18', '30', '20'].map((_, k): Trace => ({
+      type: 'bar', x: [0, 1, 2], y: [[18, 30, 20], [20, 10, 20], [22, 20, 20]][k],
+      ...k === 0 && { text: ['18', '30', '20'], textposition: 'outside' },
+    })), { barmode: 'group', yaxis: { range: [0, 40] }, groupmeans: {} }, { measureText: sized })
+    const lineY = s.plot.y + 100
+    expect(s.bars[0].texts.map(t => Math.round((barTextBox(t).bottom - lineY) * 100) / 100)).toEqual([-4, -53, -4])
+  })
+
+  it('a desktop: full size, where 14px fits', () => {
+    expect(byMonth(1280, 0, 'position')).toEqual({ slot: 102.33, sizes: [14], widths: [33.6, 42], ends: [0, 68.73], gap: 64.53 })
+  })
+})

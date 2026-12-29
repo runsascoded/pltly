@@ -38,3 +38,25 @@ A pltly-only attribute (plotly ignores it), on the trace since only the active o
 - A demo fixture: grouped bars, 12 positions × 15 traces, one active trace with labels, at phone and desktop widths, showing full-size labels where they fit, uniformly shrunk ones where they don't, none overlapping and none clipped at the ends.
 - Tests in the style of the existing bar-text ones (`barText.test.ts`, scene parity where plotly has an equivalent; this one has none, so pltly-only fixtures).
 - Tell path the dist SHA. path will set the attribute in its `activeStyle` (PATH and B&T alike, one font size for both) and drop a stale comment there about `constraintext` causing relayout lag, which dates from Plotly.js.
+
+## Done
+
+- **`trace.constraintextto: 'bar' | 'position'`** (pltly's; plotly ignores it). `constraintext` still says whether an outside label is constrained (`'both'`, the default, or `'outside'`); this says to what: its bar's thickness (`'bar'`, plotly's) or its position's (`'position'`).
+  - A position's width is the trace's position spacing (`bardelta`) in pixels, less a 3px gap. One trace's labels sit one spacing apart, so labels that fit it can't overlap.
+  - The fit is by the label as turned (`textangle`), across the position axis; a position is never narrower than its bar.
+  - Inside labels fit their bars as ever.
+  - So B&T should drop `constraintext: 'none'` (which constrains nothing) and set `constraintextto: 'position'`, as PATH does.
+- **One size per trace:** `uniformtext: { mode: 'show', scope: 'trace' }` composes with it (tested): each label fits its position, then the trace's take the smallest size any needed.
+- **The plot's ends:** if a label runs past an end, the trace's labels all shift in together (`keptWithin`), so they keep one offset from their bars and from each other, and one size. The shift is at most the active bar's offset from its position's middle (9px on a phone with 2025 active, 1.5px with 2016). A trace's labels span at most n positions less a gap, so a shift that works exists whenever the positions fill the plot.
+  - Moving only the end label, as far as its neighbor allowed and shrinking the rest of the way, was the first try. On a phone with the last year active, Dec's label came out at 5.4px against the others' 8.4.
+  - What a shift can't fix (a zoomed-in range, both ends full) falls back to that per-label rule. Labels whose bars are off the plot stay put, clipped with them.
+  - It runs after `uniformtext`, so a label shrunk by the fallback doesn't shrink its trace's others.
+- **Labels under the means:** a `groupmeans` line no longer runs through an outside label. The label lifts, away from its bar, until it's 1px clear of the line's underlay (`clearOfLines`, for any outside bar label under `groupmeans`, flat or trailing). `textfont.shadow: 'auto'` and `bartextlayer: 'above'` aren't needed for it. The gallery's two coverage figures over means changed accordingly: labels that were crossed now sit over the line, and a few crowded labels that gave way now show.
+- **A shared active-labels helper:** not done. The parts path and crashes vary (format, color by theme, size) are most of the style, and `uniformtext` is a layout key a trace style can't set, so a helper would only move a few lines.
+- **Tops:** an outside label over the tallest bars is clipped at the plot's top unless the trace sets `cliponaxis: false` (and the layout leaves a top margin), as B&T does. PATH's comment about `cliponaxis` causing relayout lag dates from Plotly.js; on the SVG backend it's a plain attribute.
+- Gallery: `bars-position-room` (560px, full size), `-phone` (340px, shrunk alike), `-bar` (plotly's, at 340px) and `-end` (2025, shifted in).
+- Demo: `?fixture=bar-labels-position&backend=svg`: 12 months × 15 years, 2016 active; "next" cycles plotly's `'bar'`, 2025 active (the shift), and 2016 with `groupmeans` (the lift).
+- Tests:
+  - unit (`barText.test.ts`): the fit (vs. `'bar'`, gated by `constraintext`, turned, horizontal, never under the bar), `keptWithin` (shift together, the fallback, off-plot labels, horizontal), `uniformtext` composing, `clearOfLines` (clearance, multiple lines, slanted, negative bars, inside labels, horizontal);
+  - scene (`scene.test.ts`): path's by-month figure on a phone (vs. plotly's `'bar'`), the first and last years, a desktop, and the `groupmeans` lift;
+  - e2e (`e2e/bar-labels-position.spec.ts`, 5): desktop full size, `'bar'`, phone shrunk alike with no overlaps, 2025's shift, `groupmeans`.

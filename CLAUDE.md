@@ -110,7 +110,7 @@ src/
 │   ├── symbols.ts       # `marker.symbol` paths (plotly's symbol_defs, by name)
 │   ├── pattern.ts       # `marker.pattern`: tile geometry and colors
 │   ├── PatternFill.tsx  # Renders patterns, and bar swatches for legend / unified hover
-│   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts; `uniformtext` sizes (per plot, trace or label); barTextBox: where one shows; smaller sizes (`bartextminsize`)
+│   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts; `uniformtext` sizes (per plot, trace or label); barTextBox: where one shows; smaller sizes (`bartextminsize`); `constraintextto: 'position'`: outside labels as wide as their position (a trace's shifted in together at the plot's ends, `keptWithin`); clearOfLines: lifted past `groupmeans` lines
 │   ├── shapes.ts        # `layout.shapes`: lines, rects and paths on axis or paper coordinates, sized in their units or px; `showlegend` gives one a legend item
 │   ├── groupMeans.ts    # `layout.groupmeans`: a line at each group of bars' mean (from their layout); groupMeans: the means of a figure's data (the math: `core/means.ts`)
 │   ├── stackTotals.ts   # `layout.stacktotals`: each stack's total past its end (barStacks, stackTotalBox); a lone segment's label goes
@@ -150,7 +150,7 @@ src/
 │   └── index.ts
 ├── gallery/           # Charts drawn in Node (Inter fixtures) and compared with `gallery/svg/*.svg`; `README.md` shows them all. Not built
 │   ├── pie.tsx          # The pie configs (also the demo's `pie.html`)
-│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`), over each month's mean (`groupmeans`); `uniformtext.scope`; totals over stacks (`stacktotals`); 5-year means, as bars and lines (`withMeans`); a colorbar highlight (`'near'`, `'above'`)
+│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`), over each month's mean (`groupmeans`); `uniformtext.scope`; totals over stacks (`stacktotals`); 5-year means, as bars and lines (`withMeans`); labels as wide as their month (`constraintextto: 'position'`), on a phone, and plotly's; a colorbar highlight (`'near'`, `'above'`)
 │   └── gallery.test.tsx
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)

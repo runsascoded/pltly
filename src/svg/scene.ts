@@ -42,7 +42,7 @@ import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels,
 import { defaultMeasureText } from '../core/measure'
 import { patternScene, type PatternLayout, type PatternScene } from './pattern'
 import { pointTextOffset, splitLines, templateString, textBox as linesBox } from './text'
-import { barText, barTextBox, hasBarText, shrunkBarTexts, uniformBarTexts, type BarText } from './barText'
+import { barText, barTextBox, clearOfLines, hasBarText, keptWithin, shrunkBarTexts, uniformBarTexts, type BarText, type PxSegment } from './barText'
 import { annotationExtremes, layoutAnnotations, resolveAnnotations, type AnnotationScene } from './annotations'
 import { groupMeanCalc, type FigureGroupMeans } from './groupMeans'
 import { barStacks, stackTotalBox, type BarStack, type StackTotalScene } from './stackTotals'
@@ -1226,6 +1226,26 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   }
   scatterFills(filled)
   if (uniformtext?.mode) uniformBarTexts(barMarks.map(b => b.texts), uniformtext).forEach((texts, i) => { barMarks[i].texts = texts })
+  for (const m of barMarks) if (m.texts.some(t => t.within)) m.texts = keptWithin(m.texts)
+  // `groupmeans`' lines don't run through outside labels: they lift past them
+  if (groupMeans) {
+    const width = gm!.line?.width ?? 3
+    const clearance = max(width, gm!.underlay?.width ?? width + 3) / 2 + 1
+    for (const m of barMarks) {
+      const r = resolved.find(r => r.index === m.trace)
+      const isH = r?.kind === 'bar' && r.orientation === 'h'
+      const g = groupMeans.groups.find(g => g.xaxis === m.xaxis && g.yaxis === m.yaxis && g.orientation === (isH ? 'h' : 'v'))
+      if (!g || !m.texts.some(t => t.position === 'outside')) continue
+      const [P, S] = isH ? [mapped[m.yaxis], mapped[m.xaxis]] : [mapped[m.xaxis], mapped[m.yaxis]]
+      // (on a log value axis, calc units are log10s)
+      const size = (v: number) => S.ax.type === 'log' ? toLog(v) : v
+      const lines = g.segments.flatMap(({ p0, s0, p1, s1 }): PxSegment[] => {
+        const [v0, v1] = [size(s0), size(s1)]
+        return v0 === undefined || v1 === undefined ? [] : [{ p0: P.abs(p0), s0: S.abs(v0), p1: P.abs(p1), s1: S.abs(v1) }]
+      })
+      m.texts = clearOfLines(m.texts, lines, isH, clearance)
+    }
+  }
 
   const hover = hoverModel({
     data,
@@ -2321,6 +2341,8 @@ function barMark(
         size: di.s,
         scaledPad: textArgs.scaledPad,
         autoAngle: textArgs.autoAngle,
+        // (the space between positions, at this one)
+        room: { width: abs(P.l2p(di.center + calc.bardelta / 2) - P.l2p(di.center - calc.bardelta / 2)), lo: P.offset, hi: P.offset + P.length },
       }, textArgs.font, textArgs.measure, textArgs.minSize)
       if (text) texts.push(text)
     }

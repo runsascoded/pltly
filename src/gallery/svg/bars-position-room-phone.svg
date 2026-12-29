@@ -1,0 +1,474 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pltly-svg" width="340" height="240" viewBox="0 0 340 240" font-family="Inter" overflow="visible">
+<defs>
+<clipPath id="pltly-clip-R0-xy">
+<rect x="40" y="24" width="294" height="190">
+</rect>
+</clipPath>
+</defs>
+<rect class="pltly-paper" width="340" height="240" fill="var(--pltly-paper-bg, #fff)">
+</rect>
+<rect class="pltly-plot-bg" data-subplot="xy" x="40" y="24" width="294" height="190" fill="var(--pltly-plot-bg, #fff)">
+</rect>
+<g class="pltly-ygrid">
+<line x1="40" y1="164" x2="334" y2="164" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="40" y1="114" x2="334" y2="114" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="40" y1="64" x2="334" y2="64" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+</g>
+<line x1="40" y1="214" x2="334" y2="214" stroke="var(--pltly-zeroline, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<g class="pltly-marks">
+<g class="pltly-bars" data-trace="0" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="42.45" y="80.82" width="1.3099999999999996" height="133.18" fill="hsla(0, 50%, 70%, 0.5)">
+</rect>
+<rect x="66.95" y="67" width="1.3100000000000023" height="147" fill="hsla(0, 50%, 70%, 0.5)">
+</rect>
+<rect x="91.45" y="62" width="1.3099999999999952" height="152" fill="hsla(0, 50%, 70%, 0.5)">
+</rect>
+<rect x="115.95" y="45.5" width="1.3100000000000023" height="168.5" fill="hsla(0, 50%, 70%, 0.5)">
+</rect>
+<rect x="140.45" y="43.18" width="1.3100000000000023" height="170.82" fill="hsla(0, 50%, 70%, 0.5)">
+</rect>
+<rect x="164.95" y="34" width="1.3100000000000023" height="180" fill="hsla(0, 50%, 70%, 0.5)">
+</rect>
+<rect x="189.45" y="41.68" width="1.3100000000000023" height="172.32" fill="hsla(0, 50%, 70%, 0.5)">
+</rect>
+<rect x="213.95" y="54" width="1.3100000000000023" height="160" fill="hsla(0, 50%, 70%, 0.5)">
+</rect>
+<rect x="238.45" y="57.5" width="1.3100000000000023" height="156.5" fill="hsla(0, 50%, 70%, 0.5)">
+</rect>
+<rect x="262.95" y="72.5" width="1.3100000000000023" height="141.5" fill="hsla(0, 50%, 70%, 0.5)">
+</rect>
+<rect x="287.45" y="73.32" width="1.3100000000000023" height="140.68" fill="hsla(0, 50%, 70%, 0.5)">
+</rect>
+<rect x="311.95" y="81" width="1.3100000000000023" height="133" fill="hsla(0, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="1" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="43.76" y="77.32" width="1.2999999999999998" height="136.68" fill="hsla(24, 50%, 70%, 0.5)">
+</rect>
+<rect x="68.26" y="63.5" width="1.2999999999999972" height="150.5" fill="hsla(24, 50%, 70%, 0.5)">
+</rect>
+<rect x="92.75999999999999" y="58.5" width="1.3000000000000043" height="155.5" fill="hsla(24, 50%, 70%, 0.5)">
+</rect>
+<rect x="117.26" y="53.5" width="1.2999999999999972" height="160.5" fill="hsla(24, 50%, 70%, 0.5)">
+</rect>
+<rect x="141.76" y="39.68" width="1.2999999999999972" height="174.32" fill="hsla(24, 50%, 70%, 0.5)">
+</rect>
+<rect x="166.26" y="42" width="1.2999999999999972" height="172" fill="hsla(24, 50%, 70%, 0.5)">
+</rect>
+<rect x="190.76" y="38.18" width="1.3000000000000114" height="175.82" fill="hsla(24, 50%, 70%, 0.5)">
+</rect>
+<rect x="215.26" y="50.5" width="1.3000000000000114" height="163.5" fill="hsla(24, 50%, 70%, 0.5)">
+</rect>
+<rect x="239.76" y="54" width="1.3000000000000114" height="160" fill="hsla(24, 50%, 70%, 0.5)">
+</rect>
+<rect x="264.26" y="69" width="1.3000000000000114" height="145" fill="hsla(24, 50%, 70%, 0.5)">
+</rect>
+<rect x="288.76" y="81.32" width="1.3000000000000114" height="132.68" fill="hsla(24, 50%, 70%, 0.5)">
+</rect>
+<rect x="313.26" y="77.5" width="1.3000000000000114" height="136.5" fill="hsla(24, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="2" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="45.06" y="73.82" width="1.3100000000000005" height="140.18" fill="hsla(48, 50%, 70%, 0.5)">
+</rect>
+<rect x="69.56" y="71.5" width="1.3100000000000023" height="142.5" fill="hsla(48, 50%, 70%, 0.5)">
+</rect>
+<rect x="94.06" y="55" width="1.3099999999999952" height="159" fill="hsla(48, 50%, 70%, 0.5)">
+</rect>
+<rect x="118.56" y="50" width="1.3100000000000023" height="164" fill="hsla(48, 50%, 70%, 0.5)">
+</rect>
+<rect x="143.06" y="36.18" width="1.3100000000000023" height="177.82" fill="hsla(48, 50%, 70%, 0.5)">
+</rect>
+<rect x="167.56" y="38.5" width="1.3100000000000023" height="175.5" fill="hsla(48, 50%, 70%, 0.5)">
+</rect>
+<rect x="192.06" y="46.18" width="1.3100000000000023" height="167.82" fill="hsla(48, 50%, 70%, 0.5)">
+</rect>
+<rect x="216.56" y="47" width="1.3100000000000023" height="167" fill="hsla(48, 50%, 70%, 0.5)">
+</rect>
+<rect x="241.06" y="62" width="1.3100000000000023" height="152" fill="hsla(48, 50%, 70%, 0.5)">
+</rect>
+<rect x="265.56" y="65.5" width="1.3100000000000023" height="148.5" fill="hsla(48, 50%, 70%, 0.5)">
+</rect>
+<rect x="290.06" y="77.82" width="1.3100000000000023" height="136.18" fill="hsla(48, 50%, 70%, 0.5)">
+</rect>
+<rect x="314.56" y="74" width="1.3100000000000023" height="140" fill="hsla(48, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="3" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="46.37" y="70.32" width="1.3099999999999996" height="143.68" fill="hsla(72, 50%, 70%, 0.5)">
+</rect>
+<rect x="70.87" y="68" width="1.3099999999999987" height="146" fill="hsla(72, 50%, 70%, 0.5)">
+</rect>
+<rect x="95.37" y="63" width="1.3100000000000023" height="151" fill="hsla(72, 50%, 70%, 0.5)">
+</rect>
+<rect x="119.87" y="46.5" width="1.3100000000000023" height="167.5" fill="hsla(72, 50%, 70%, 0.5)">
+</rect>
+<rect x="144.37" y="44.18" width="1.3100000000000023" height="169.82" fill="hsla(72, 50%, 70%, 0.5)">
+</rect>
+<rect x="168.87" y="35" width="1.3100000000000023" height="179" fill="hsla(72, 50%, 70%, 0.5)">
+</rect>
+<rect x="193.37" y="42.68" width="1.3100000000000023" height="171.32" fill="hsla(72, 50%, 70%, 0.5)">
+</rect>
+<rect x="217.87" y="43.5" width="1.3100000000000023" height="170.5" fill="hsla(72, 50%, 70%, 0.5)">
+</rect>
+<rect x="242.37" y="58.5" width="1.3100000000000023" height="155.5" fill="hsla(72, 50%, 70%, 0.5)">
+</rect>
+<rect x="266.87" y="73.5" width="1.3100000000000023" height="140.5" fill="hsla(72, 50%, 70%, 0.5)">
+</rect>
+<rect x="291.37" y="74.32" width="1.3100000000000023" height="139.68" fill="hsla(72, 50%, 70%, 0.5)">
+</rect>
+<rect x="315.87" y="82" width="1.3100000000000023" height="132" fill="hsla(72, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="4" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="47.68" y="78.32" width="1.3000000000000007" height="135.68" fill="hsla(96, 50%, 70%, 0.5)">
+</rect>
+<rect x="72.18" y="64.5" width="1.2999999999999972" height="149.5" fill="hsla(96, 50%, 70%, 0.5)">
+</rect>
+<rect x="96.68" y="59.5" width="1.2999999999999972" height="154.5" fill="hsla(96, 50%, 70%, 0.5)">
+</rect>
+<rect x="121.18" y="43" width="1.2999999999999972" height="171" fill="hsla(96, 50%, 70%, 0.5)">
+</rect>
+<rect x="145.68" y="40.68" width="1.2999999999999972" height="173.32" fill="hsla(96, 50%, 70%, 0.5)">
+</rect>
+<rect x="170.18" y="43" width="1.299999999999983" height="171" fill="hsla(96, 50%, 70%, 0.5)">
+</rect>
+<rect x="194.68" y="39.18" width="1.299999999999983" height="174.82" fill="hsla(96, 50%, 70%, 0.5)">
+</rect>
+<rect x="219.18" y="51.5" width="1.299999999999983" height="162.5" fill="hsla(96, 50%, 70%, 0.5)">
+</rect>
+<rect x="243.68" y="55" width="1.299999999999983" height="159" fill="hsla(96, 50%, 70%, 0.5)">
+</rect>
+<rect x="268.18" y="70" width="1.299999999999983" height="144" fill="hsla(96, 50%, 70%, 0.5)">
+</rect>
+<rect x="292.68" y="70.82" width="1.299999999999983" height="143.18" fill="hsla(96, 50%, 70%, 0.5)">
+</rect>
+<rect x="317.18" y="78.5" width="1.3000000000000114" height="135.5" fill="hsla(96, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="6" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="50.29" y="71.32" width="1.3100000000000005" height="142.68" fill="hsla(144, 50%, 70%, 0.5)">
+</rect>
+<rect x="74.78999999999999" y="69" width="1.3100000000000023" height="145" fill="hsla(144, 50%, 70%, 0.5)">
+</rect>
+<rect x="99.28999999999999" y="64" width="1.3100000000000023" height="150" fill="hsla(144, 50%, 70%, 0.5)">
+</rect>
+<rect x="123.79" y="47.5" width="1.309999999999988" height="166.5" fill="hsla(144, 50%, 70%, 0.5)">
+</rect>
+<rect x="148.29000000000002" y="45.18" width="1.309999999999988" height="168.82" fill="hsla(144, 50%, 70%, 0.5)">
+</rect>
+<rect x="172.79" y="36" width="1.3100000000000023" height="178" fill="hsla(144, 50%, 70%, 0.5)">
+</rect>
+<rect x="197.29" y="43.68" width="1.3100000000000023" height="170.32" fill="hsla(144, 50%, 70%, 0.5)">
+</rect>
+<rect x="221.79" y="44.5" width="1.3100000000000023" height="169.5" fill="hsla(144, 50%, 70%, 0.5)">
+</rect>
+<rect x="246.29" y="59.5" width="1.3100000000000023" height="154.5" fill="hsla(144, 50%, 70%, 0.5)">
+</rect>
+<rect x="270.78999999999996" y="63" width="1.3100000000000023" height="151" fill="hsla(144, 50%, 70%, 0.5)">
+</rect>
+<rect x="295.28999999999996" y="75.32" width="1.3100000000000307" height="138.68" fill="hsla(144, 50%, 70%, 0.5)">
+</rect>
+<rect x="319.79" y="83" width="1.3100000000000023" height="131" fill="hsla(144, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="7" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="51.6" y="79.32" width="1.3000000000000007" height="134.68" fill="hsla(168, 50%, 70%, 0.5)">
+</rect>
+<rect x="76.1" y="65.5" width="1.2999999999999972" height="148.5" fill="hsla(168, 50%, 70%, 0.5)">
+</rect>
+<rect x="100.6" y="60.5" width="1.2999999999999972" height="153.5" fill="hsla(168, 50%, 70%, 0.5)">
+</rect>
+<rect x="125.1" y="44" width="1.3000000000000114" height="170" fill="hsla(168, 50%, 70%, 0.5)">
+</rect>
+<rect x="149.6" y="41.68" width="1.3000000000000114" height="172.32" fill="hsla(168, 50%, 70%, 0.5)">
+</rect>
+<rect x="174.1" y="44" width="1.3000000000000114" height="170" fill="hsla(168, 50%, 70%, 0.5)">
+</rect>
+<rect x="198.6" y="40.18" width="1.3000000000000114" height="173.82" fill="hsla(168, 50%, 70%, 0.5)">
+</rect>
+<rect x="223.1" y="52.5" width="1.3000000000000114" height="161.5" fill="hsla(168, 50%, 70%, 0.5)">
+</rect>
+<rect x="247.6" y="56" width="1.3000000000000114" height="158" fill="hsla(168, 50%, 70%, 0.5)">
+</rect>
+<rect x="272.1" y="71" width="1.3000000000000114" height="143" fill="hsla(168, 50%, 70%, 0.5)">
+</rect>
+<rect x="296.6" y="71.82" width="1.2999999999999545" height="142.18" fill="hsla(168, 50%, 70%, 0.5)">
+</rect>
+<rect x="321.1" y="79.5" width="1.2999999999999545" height="134.5" fill="hsla(168, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="8" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="52.9" y="75.82" width="1.3100000000000005" height="138.18" fill="hsla(192, 50%, 70%, 0.5)">
+</rect>
+<rect x="77.4" y="73.5" width="1.3100000000000023" height="140.5" fill="hsla(192, 50%, 70%, 0.5)">
+</rect>
+<rect x="101.9" y="57" width="1.3100000000000023" height="157" fill="hsla(192, 50%, 70%, 0.5)">
+</rect>
+<rect x="126.4" y="52" width="1.309999999999988" height="162" fill="hsla(192, 50%, 70%, 0.5)">
+</rect>
+<rect x="150.9" y="38.18" width="1.309999999999988" height="175.82" fill="hsla(192, 50%, 70%, 0.5)">
+</rect>
+<rect x="175.4" y="40.5" width="1.3100000000000023" height="173.5" fill="hsla(192, 50%, 70%, 0.5)">
+</rect>
+<rect x="199.9" y="36.68" width="1.3100000000000023" height="177.32" fill="hsla(192, 50%, 70%, 0.5)">
+</rect>
+<rect x="224.4" y="49" width="1.3100000000000023" height="165" fill="hsla(192, 50%, 70%, 0.5)">
+</rect>
+<rect x="248.9" y="64" width="1.3100000000000023" height="150" fill="hsla(192, 50%, 70%, 0.5)">
+</rect>
+<rect x="273.4" y="67.5" width="1.3100000000000023" height="146.5" fill="hsla(192, 50%, 70%, 0.5)">
+</rect>
+<rect x="297.9" y="79.82" width="1.3100000000000023" height="134.18" fill="hsla(192, 50%, 70%, 0.5)">
+</rect>
+<rect x="322.4" y="76" width="1.3100000000000023" height="138" fill="hsla(192, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="9" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="54.21" y="72.32" width="1.3099999999999987" height="141.68" fill="hsla(216, 50%, 70%, 0.5)">
+</rect>
+<rect x="78.71000000000001" y="70" width="1.3100000000000023" height="144" fill="hsla(216, 50%, 70%, 0.5)">
+</rect>
+<rect x="103.21000000000001" y="53.5" width="1.3099999999999952" height="160.5" fill="hsla(216, 50%, 70%, 0.5)">
+</rect>
+<rect x="127.71" y="123.5" width="1.3100000000000023" height="90.5" fill="hsla(216, 50%, 70%, 0.5)">
+</rect>
+<rect x="152.20999999999998" y="121.18" width="1.3100000000000023" height="92.82" fill="hsla(216, 50%, 70%, 0.5)">
+</rect>
+<rect x="176.71" y="112" width="1.3100000000000023" height="102" fill="hsla(216, 50%, 70%, 0.5)">
+</rect>
+<rect x="201.21" y="119.68" width="1.3100000000000023" height="94.32" fill="hsla(216, 50%, 70%, 0.5)">
+</rect>
+<rect x="225.71" y="120.5" width="1.3100000000000023" height="93.5" fill="hsla(216, 50%, 70%, 0.5)">
+</rect>
+<rect x="250.21" y="135.5" width="1.3100000000000023" height="78.5" fill="hsla(216, 50%, 70%, 0.5)">
+</rect>
+<rect x="274.71000000000004" y="139" width="1.3100000000000023" height="75" fill="hsla(216, 50%, 70%, 0.5)">
+</rect>
+<rect x="299.21" y="151.32" width="1.3100000000000023" height="62.68000000000001" fill="hsla(216, 50%, 70%, 0.5)">
+</rect>
+<rect x="323.71" y="159" width="1.3100000000000023" height="55" fill="hsla(216, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="10" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="55.519999999999996" y="80.32" width="1.3000000000000007" height="133.68" fill="hsla(240, 50%, 70%, 0.5)">
+</rect>
+<rect x="80.02000000000001" y="66.5" width="1.2999999999999972" height="147.5" fill="hsla(240, 50%, 70%, 0.5)">
+</rect>
+<rect x="104.52" y="61.5" width="1.2999999999999972" height="152.5" fill="hsla(240, 50%, 70%, 0.5)">
+</rect>
+<rect x="129.01999999999998" y="45" width="1.2999999999999972" height="169" fill="hsla(240, 50%, 70%, 0.5)">
+</rect>
+<rect x="153.51999999999998" y="42.68" width="1.2999999999999972" height="171.32" fill="hsla(240, 50%, 70%, 0.5)">
+</rect>
+<rect x="178.02" y="33.5" width="1.299999999999983" height="180.5" fill="hsla(240, 50%, 70%, 0.5)">
+</rect>
+<rect x="202.52" y="41.18" width="1.299999999999983" height="172.82" fill="hsla(240, 50%, 70%, 0.5)">
+</rect>
+<rect x="227.02" y="53.5" width="1.299999999999983" height="160.5" fill="hsla(240, 50%, 70%, 0.5)">
+</rect>
+<rect x="251.52" y="57" width="1.299999999999983" height="157" fill="hsla(240, 50%, 70%, 0.5)">
+</rect>
+<rect x="276.02" y="72" width="1.299999999999983" height="142" fill="hsla(240, 50%, 70%, 0.5)">
+</rect>
+<rect x="300.52" y="72.82" width="1.3000000000000114" height="141.18" fill="hsla(240, 50%, 70%, 0.5)">
+</rect>
+<rect x="325.02" y="80.5" width="1.3000000000000114" height="133.5" fill="hsla(240, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="11" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="56.82" y="76.82" width="1.3099999999999987" height="137.18" fill="hsla(264, 50%, 70%, 0.5)">
+</rect>
+<rect x="81.32" y="63" width="1.3100000000000023" height="151" fill="hsla(264, 50%, 70%, 0.5)">
+</rect>
+<rect x="105.82" y="58" width="1.3100000000000023" height="156" fill="hsla(264, 50%, 70%, 0.5)">
+</rect>
+<rect x="130.32" y="53" width="1.3100000000000023" height="161" fill="hsla(264, 50%, 70%, 0.5)">
+</rect>
+<rect x="154.82" y="39.18" width="1.3100000000000023" height="174.82" fill="hsla(264, 50%, 70%, 0.5)">
+</rect>
+<rect x="179.32" y="41.5" width="1.3100000000000023" height="172.5" fill="hsla(264, 50%, 70%, 0.5)">
+</rect>
+<rect x="203.82" y="37.68" width="1.3100000000000023" height="176.32" fill="hsla(264, 50%, 70%, 0.5)">
+</rect>
+<rect x="228.32" y="50" width="1.3100000000000023" height="164" fill="hsla(264, 50%, 70%, 0.5)">
+</rect>
+<rect x="252.82" y="53.5" width="1.3100000000000023" height="160.5" fill="hsla(264, 50%, 70%, 0.5)">
+</rect>
+<rect x="277.32" y="68.5" width="1.3100000000000023" height="145.5" fill="hsla(264, 50%, 70%, 0.5)">
+</rect>
+<rect x="301.82" y="80.82" width="1.3100000000000023" height="133.18" fill="hsla(264, 50%, 70%, 0.5)">
+</rect>
+<rect x="326.32" y="77" width="1.3100000000000023" height="137" fill="hsla(264, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="12" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="58.129999999999995" y="73.32" width="1.3100000000000023" height="140.68" fill="hsla(288, 50%, 70%, 0.5)">
+</rect>
+<rect x="82.63" y="71" width="1.3099999999999952" height="143" fill="hsla(288, 50%, 70%, 0.5)">
+</rect>
+<rect x="107.13" y="54.5" width="1.3100000000000023" height="159.5" fill="hsla(288, 50%, 70%, 0.5)">
+</rect>
+<rect x="131.63" y="49.5" width="1.3100000000000023" height="164.5" fill="hsla(288, 50%, 70%, 0.5)">
+</rect>
+<rect x="156.13" y="35.68" width="1.3100000000000023" height="178.32" fill="hsla(288, 50%, 70%, 0.5)">
+</rect>
+<rect x="180.63" y="38" width="1.3100000000000023" height="176" fill="hsla(288, 50%, 70%, 0.5)">
+</rect>
+<rect x="205.13" y="45.68" width="1.3100000000000023" height="168.32" fill="hsla(288, 50%, 70%, 0.5)">
+</rect>
+<rect x="229.63" y="46.5" width="1.3100000000000023" height="167.5" fill="hsla(288, 50%, 70%, 0.5)">
+</rect>
+<rect x="254.13" y="61.5" width="1.3100000000000023" height="152.5" fill="hsla(288, 50%, 70%, 0.5)">
+</rect>
+<rect x="278.63" y="65" width="1.3100000000000023" height="149" fill="hsla(288, 50%, 70%, 0.5)">
+</rect>
+<rect x="303.13" y="77.32" width="1.3100000000000023" height="136.68" fill="hsla(288, 50%, 70%, 0.5)">
+</rect>
+<rect x="327.63" y="73.5" width="1.3100000000000023" height="140.5" fill="hsla(288, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="13" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="59.44" y="81.32" width="1.2999999999999972" height="132.68" fill="hsla(312, 50%, 70%, 0.5)">
+</rect>
+<rect x="83.94" y="67.5" width="1.3000000000000043" height="146.5" fill="hsla(312, 50%, 70%, 0.5)">
+</rect>
+<rect x="108.44" y="62.5" width="1.2999999999999972" height="151.5" fill="hsla(312, 50%, 70%, 0.5)">
+</rect>
+<rect x="132.94" y="46" width="1.2999999999999972" height="168" fill="hsla(312, 50%, 70%, 0.5)">
+</rect>
+<rect x="157.44" y="43.68" width="1.2999999999999972" height="170.32" fill="hsla(312, 50%, 70%, 0.5)">
+</rect>
+<rect x="181.94" y="34.5" width="1.3000000000000114" height="179.5" fill="hsla(312, 50%, 70%, 0.5)">
+</rect>
+<rect x="206.44" y="42.18" width="1.3000000000000114" height="171.82" fill="hsla(312, 50%, 70%, 0.5)">
+</rect>
+<rect x="230.94" y="43" width="1.3000000000000114" height="171" fill="hsla(312, 50%, 70%, 0.5)">
+</rect>
+<rect x="255.44" y="58" width="1.3000000000000114" height="156" fill="hsla(312, 50%, 70%, 0.5)">
+</rect>
+<rect x="279.94" y="73" width="1.3000000000000114" height="141" fill="hsla(312, 50%, 70%, 0.5)">
+</rect>
+<rect x="304.44" y="73.82" width="1.3000000000000114" height="140.18" fill="hsla(312, 50%, 70%, 0.5)">
+</rect>
+<rect x="328.94" y="81.5" width="1.3000000000000114" height="132.5" fill="hsla(312, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="14" clip-path="url(#pltly-clip-R0-xy)">
+<rect x="60.739999999999995" y="77.82" width="1.3100000000000023" height="136.18" fill="hsla(336, 50%, 70%, 0.5)">
+</rect>
+<rect x="85.24000000000001" y="64" width="1.3099999999999952" height="150" fill="hsla(336, 50%, 70%, 0.5)">
+</rect>
+<rect x="109.74" y="59" width="1.3100000000000023" height="155" fill="hsla(336, 50%, 70%, 0.5)">
+</rect>
+<rect x="134.24" y="54" width="1.3100000000000023" height="160" fill="hsla(336, 50%, 70%, 0.5)">
+</rect>
+<rect x="158.74" y="40.18" width="1.3100000000000023" height="173.82" fill="hsla(336, 50%, 70%, 0.5)">
+</rect>
+<rect x="183.24" y="42.5" width="1.3100000000000023" height="171.5" fill="hsla(336, 50%, 70%, 0.5)">
+</rect>
+<rect x="207.74" y="38.68" width="1.3100000000000023" height="175.32" fill="hsla(336, 50%, 70%, 0.5)">
+</rect>
+<rect x="232.24" y="51" width="1.3100000000000023" height="163" fill="hsla(336, 50%, 70%, 0.5)">
+</rect>
+<rect x="256.74" y="54.5" width="1.3100000000000023" height="159.5" fill="hsla(336, 50%, 70%, 0.5)">
+</rect>
+<rect x="281.24" y="69.5" width="1.3100000000000023" height="144.5" fill="hsla(336, 50%, 70%, 0.5)">
+</rect>
+<rect x="305.74" y="70.32" width="1.3100000000000023" height="143.68" fill="hsla(336, 50%, 70%, 0.5)">
+</rect>
+<rect x="330.24" y="78" width="1.3100000000000023" height="136" fill="hsla(336, 50%, 70%, 0.5)">
+</rect>
+</g>
+<g class="pltly-bars" data-trace="5">
+<rect x="46.57" y="74.82" width="6.129999999999999" height="139.18" fill="#8c564b" clip-path="url(#pltly-clip-R0-xy)">
+</rect>
+<text class="pltly-bartext pltly-bartext-outside" text-anchor="middle" font-size="14" fill="var(--pltly-text, #444)" stroke="none" font-family="Inter" transform="translate(50.250437487847556,69.75486292047444) scale(0.6115385683731004)" style="white-space:pre">
+<tspan font-weight="bold">278k</tspan>
+</text>
+<rect x="71.07" y="72.5" width="6.130000000000003" height="141.5" fill="#8c564b" clip-path="url(#pltly-clip-R0-xy)">
+</rect>
+<text class="pltly-bartext pltly-bartext-outside" text-anchor="middle" font-size="14" fill="var(--pltly-text, #444)" stroke="none" font-family="Inter" transform="translate(74.75043748784753,67.43486292047443) scale(0.6115385683731004)" style="white-space:pre">
+<tspan font-weight="bold">283k</tspan>
+</text>
+<rect x="95.57" y="56" width="6.130000000000003" height="158" fill="#8c564b" clip-path="url(#pltly-clip-R0-xy)">
+</rect>
+<text class="pltly-bartext pltly-bartext-outside" text-anchor="middle" font-size="14" fill="var(--pltly-text, #444)" stroke="none" font-family="Inter" transform="translate(99.25043748784753,50.93486292047443) scale(0.6115385683731004)" style="white-space:pre">
+<tspan font-weight="bold">316k</tspan>
+</text>
+<rect x="120.07" y="51" width="6.13000000000001" height="163" fill="#8c564b" clip-path="url(#pltly-clip-R0-xy)">
+</rect>
+<text class="pltly-bartext pltly-bartext-outside" text-anchor="middle" font-size="14" fill="var(--pltly-text, #444)" stroke="none" font-family="Inter" transform="translate(123.75043748784753,45.93486292047444) scale(0.6115385683731004)" style="white-space:pre">
+<tspan font-weight="bold">326k</tspan>
+</text>
+<rect x="144.57" y="37.18" width="6.13000000000001" height="176.82" fill="#8c564b" clip-path="url(#pltly-clip-R0-xy)">
+</rect>
+<text class="pltly-bartext pltly-bartext-outside" text-anchor="middle" font-size="14" fill="var(--pltly-text, #444)" stroke="none" font-family="Inter" transform="translate(148.25043748784753,32.11486292047443) scale(0.6115385683731004)" style="white-space:pre">
+<tspan font-weight="bold">354k</tspan>
+</text>
+<rect x="169.07" y="39.5" width="6.1299999999999955" height="174.5" fill="#8c564b" clip-path="url(#pltly-clip-R0-xy)">
+</rect>
+<text class="pltly-bartext pltly-bartext-outside" text-anchor="middle" font-size="14" fill="var(--pltly-text, #444)" stroke="none" font-family="Inter" transform="translate(172.75043748784753,34.43486292047443) scale(0.6115385683731004)" style="white-space:pre">
+<tspan font-weight="bold">349k</tspan>
+</text>
+<rect x="193.57" y="35.68" width="6.1299999999999955" height="178.32" fill="#8c564b" clip-path="url(#pltly-clip-R0-xy)">
+</rect>
+<text class="pltly-bartext pltly-bartext-outside" text-anchor="middle" font-size="14" fill="var(--pltly-text, #444)" stroke="none" font-family="Inter" transform="translate(197.25043748784753,30.614862920474433) scale(0.6115385683731004)" style="white-space:pre">
+<tspan font-weight="bold">357k</tspan>
+</text>
+<rect x="218.07" y="48" width="6.1299999999999955" height="166" fill="#8c564b" clip-path="url(#pltly-clip-R0-xy)">
+</rect>
+<text class="pltly-bartext pltly-bartext-outside" text-anchor="middle" font-size="14" fill="var(--pltly-text, #444)" stroke="none" font-family="Inter" transform="translate(221.75043748784753,42.93486292047443) scale(0.6115385683731004)" style="white-space:pre">
+<tspan font-weight="bold">332k</tspan>
+</text>
+<rect x="242.57" y="63" width="6.1299999999999955" height="151" fill="#8c564b" clip-path="url(#pltly-clip-R0-xy)">
+</rect>
+<text class="pltly-bartext pltly-bartext-outside" text-anchor="middle" font-size="14" fill="var(--pltly-text, #444)" stroke="none" font-family="Inter" transform="translate(246.25043748784753,57.93486292047443) scale(0.6115385683731004)" style="white-space:pre">
+<tspan font-weight="bold">302k</tspan>
+</text>
+<rect x="267.07" y="66.5" width="6.1299999999999955" height="147.5" fill="#8c564b" clip-path="url(#pltly-clip-R0-xy)">
+</rect>
+<text class="pltly-bartext pltly-bartext-outside" text-anchor="middle" font-size="14" fill="var(--pltly-text, #444)" stroke="none" font-family="Inter" transform="translate(270.75043748784753,61.43486292047443) scale(0.6115385683731004)" style="white-space:pre">
+<tspan font-weight="bold">295k</tspan>
+</text>
+<rect x="291.57" y="78.82" width="6.1299999999999955" height="135.18" fill="#8c564b" clip-path="url(#pltly-clip-R0-xy)">
+</rect>
+<text class="pltly-bartext pltly-bartext-outside" text-anchor="middle" font-size="14" fill="var(--pltly-text, #444)" stroke="none" font-family="Inter" transform="translate(295.25043748784753,73.75486292047442) scale(0.6115385683731004)" style="white-space:pre">
+<tspan font-weight="bold">270k</tspan>
+</text>
+<rect x="316.07" y="75" width="6.1299999999999955" height="139" fill="#8c564b" clip-path="url(#pltly-clip-R0-xy)">
+</rect>
+<text class="pltly-bartext pltly-bartext-outside" text-anchor="middle" font-size="14" fill="var(--pltly-text, #444)" stroke="none" font-family="Inter" transform="translate(319.75043748784753,69.93486292047444) scale(0.6115385683731004)" style="white-space:pre">
+<tspan font-weight="bold">278k</tspan>
+</text>
+</g>
+</g>
+<g class="pltly-xaxis" data-range="-0.5,11.5">
+<g class="pltly-axis-labels">
+<text x="52.25" y="225" text-anchor="middle" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">Jan</text>
+<text x="76.75" y="225" text-anchor="middle" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">Feb</text>
+<text x="101.25" y="225" text-anchor="middle" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">Mar</text>
+<text x="125.75" y="225" text-anchor="middle" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">Apr</text>
+<text x="150.25" y="225" text-anchor="middle" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">May</text>
+<text x="174.75" y="225" text-anchor="middle" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">Jun</text>
+<text x="199.25" y="225" text-anchor="middle" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">Jul</text>
+<text x="223.75" y="225" text-anchor="middle" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">Aug</text>
+<text x="248.25" y="225" text-anchor="middle" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">Sep</text>
+<text x="272.75" y="225" text-anchor="middle" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">Oct</text>
+<text x="297.25" y="225" text-anchor="middle" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">Nov</text>
+<text x="321.75" y="225" text-anchor="middle" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">Dec</text>
+</g>
+</g>
+<g class="pltly-yaxis" data-range="0,380000">
+<g class="pltly-axis-labels">
+<text x="39" y="217.5" text-anchor="end" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">0</text>
+<text x="39" y="167.5" text-anchor="end" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">100k</text>
+<text x="39" y="117.5" text-anchor="end" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">200k</text>
+<text x="39" y="67.5" text-anchor="end" font-size="10" fill="var(--pltly-text, #444)" font-family="Inter">300k</text>
+</g>
+</g>
+</svg>

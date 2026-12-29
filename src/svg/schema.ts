@@ -257,6 +257,11 @@ export interface BarTextAttrs {
   textangle?: number | 'auto'
   /** Which labels shrink to fit their bar (default `'both'`). */
   constraintext?: 'inside' | 'outside' | 'both' | 'none'
+  /** pltly's (plotly ignores it): what an outside label shrinks to fit, when `constraintext` constrains it: its bar's
+   *  thickness (`'bar'`, the default, plotly's), or its position's (`'position'`: the space between positions, less a
+   *  3px gap, so it can be wider than a thin bar, and one trace's labels don't overlap). A trace's labels shift in
+   *  together, rather than run past the plot's ends. */
+  constraintextto?: 'bar' | 'position'
   insidetextanchor?: 'end' | 'middle' | 'start'
   /** `false`: labels may overflow the plot area. */
   cliponaxis?: boolean
@@ -1063,6 +1068,7 @@ const BAR_TEXT_SPEC: SpecNode = {
   textfont: { size: isNumOrNumArray, color: isStringOrStringArray, family: isString, shadow: isStringOrStringArray },
   textangle: (v: unknown) => v === 'auto' || isAngle(v),
   constraintext: ['inside', 'outside', 'both', 'none'],
+  constraintextto: ['bar', 'position'],
   insidetextanchor: ['end', 'middle', 'start'],
   cliponaxis: [true, false],
 }

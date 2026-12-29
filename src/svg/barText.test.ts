@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barText, uniformBarTexts, type BarText, type BarTextArgs } from './barText'
+import { barText, barTextBox, clearOfLines, keptWithin, uniformBarTexts, type BarText, type BarTextArgs } from './barText'
 import type { MeasureText } from './legend'
 import type { BarTrace } from './schema'
 
@@ -102,6 +102,157 @@ describe('barText: placement', () => {
     const blank = { isBlank: true, box: { ...bar.box, y1: 200 } }
     expect([placed({}, blank), placed({ textposition: 'inside' }, blank)]).toEqual([null, null])
     expect(placed({ textposition: 'outside' }, blank)).toEqual({ position: 'outside', x: 120, y: 190.5, scale: 1, angle: 0 })
+  })
+})
+
+describe("`constraintextto: 'position'`: outside labels as wide as their position, less 3px", () => {
+  /** The 40px bar in a 100px position, on a plot from x = 50 to 450 */
+  const room = { width: 100, lo: 50, hi: 450 }
+  const scale = (t: Partial<BarTrace>, args: Partial<BarTextArgs> = {}) => { const r = label({ textposition: 'outside', ...t }, { room, ...args }); return r && round6(r.scale) }
+
+  it("fits 97px, not the bar's 40: full size where that fits, shrunk to it where it doesn't", () => {
+    // 60px, and 120px
+    expect([
+      scale({ text: 'abcdefghij' }),
+      scale({ text: 'abcdefghij', constraintextto: 'position' }),
+      scale({ text: 'abcdefghijklmnopqrst' }),
+      scale({ text: 'abcdefghijklmnopqrst', constraintextto: 'position' }),
+    ]).toEqual([round6(40 / 60), 1, round6(40 / 120), round6(97 / 120)])
+  })
+
+  it("only where `constraintext` constrains outside labels; inside ones fit their bar as ever; without a `room`, the bar's", () => {
+    const wide = { text: 'abcdefghijklmnopqrst', constraintextto: 'position' as const }
+    expect([
+      scale({ ...wide, constraintext: 'outside' }),
+      scale({ ...wide, constraintext: 'none' }),
+      scale({ ...wide, constraintext: 'inside' }),
+      scale(wide, { room: undefined }),
+      scale({ ...wide, textposition: 'inside', textangle: 0 }),
+      scale({ ...wide, textposition: 'inside', textangle: 0, constraintextto: undefined }),
+    ]).toEqual([round6(97 / 120), 1, 1, round6(40 / 120), round6(34 / 120), round6(34 / 120)])
+  })
+
+  it("a turned label fits by its width across the position axis; a position narrower than its bar is the bar's", () => {
+    // (turned, 13px across, on a 4px bar in a 10px position)
+    const thin = { box: { ...bar.box, x1: 104 } }
+    expect([
+      scale({ text: 'abcdefghij', constraintextto: 'position', textangle: -90 }, { ...thin, room: { ...room, width: 10 } }),
+      scale({ text: 'abcdefghij', constraintextto: 'position' }, { room: { ...room, width: 20 } }),
+    ]).toEqual([round6(7 / 13), round6(40 / 60)])
+  })
+
+  it('horizontal bars: across their height', () => {
+    // 13px high, on a 5px bar in a 12px position
+    const box = { x0: 100, x1: 200, y0: 45, y1: 40 }
+    expect(scale({ constraintextto: 'position' }, { isHorizontal: true, box, room: { width: 12, lo: 0, hi: 300 } })).toEqual(round6(9 / 13))
+  })
+
+  it("`keptWithin`: if a label runs past the plot's end, the trace's labels shift in together, as far as the other end allows", () => {
+    /** 60px labels ("abcdefghij") over 40px bars from each of `x0s` */
+    const kept = (x0s: number[], args: Partial<BarTextArgs> = {}, text = 'abcdefghij') => keptWithin(x0s.map(x0 =>
+      label({ textposition: 'outside', constraintextto: 'position', text }, { room, box: { ...bar.box, x0, x1: x0 + 40 }, ...args })!,
+    )).map(t => { const b = barTextBox(t); return [b.left, b.right, round6(t.scale)] })
+    expect([
+      // the first from 30: all 20px right
+      kept([40, 140, 240]),
+      // the last to 470: all 20px left
+      kept([320, 420]),
+      // inside: as they were; a bar off the plot (its label's middle at 20): its label too, clipped with it
+      kept([100, 200]),
+      kept([0, 100]),
+    ]).toEqual([
+      [[50, 110, 1], [150, 210, 1], [250, 310, 1]],
+      [[290, 350, 1], [390, 450, 1]],
+      [[90, 150, 1], [190, 250, 1]],
+      [[-10, 50, 1], [90, 150, 1]],
+    ])
+  })
+
+  it("`keptWithin`: what a shift can't fix (both ends full) slides in as far as its neighbor's label leaves room, less 3px, then shrinks, alone", () => {
+    const kept = (x0s: number[], args: Partial<BarTextArgs> = {}, text = 'abcdefghij') => keptWithin(x0s.map(x0 =>
+      label({ textposition: 'outside', constraintextto: 'position', text }, { room, box: { ...bar.box, x0, x1: x0 + 40 }, ...args })!,
+    )).map(t => { const b = barTextBox(t); return [b.left, b.right, round6(t.scale)] })
+    expect([
+      // the last ends at the plot's: the first slides to 50, 23px short of its neighbor
+      kept([40, 160, 400]),
+      // its neighbor's from 90: 37px, from 50 to 87
+      kept([40, 100, 400]),
+      // 30 chars, shrunk to 97px, on a 90px plot: to 90px
+      kept([200], { room: { width: 100, lo: 200, hi: 290 } }, 'abcdefghijklmnopqrstuvwxyzabcd'),
+    ]).toEqual([
+      [[50, 110, 1], [150, 210, 1], [390, 450, 1]],
+      [[50, 87, round6(37 / 60)], [90, 150, 1], [390, 450, 1]],
+      [[200, 290, round6(90 / 180)]],
+    ])
+  })
+
+  it('`keptWithin`: only `within` labels; horizontal bars along y', () => {
+    const t = label({ textposition: 'outside', constraintextto: 'position' }, { room })!
+    const plain = label({ textposition: 'outside' }, { room, box: { ...bar.box, x0: 40, x1: 80 } })!
+    expect([keptWithin([t])[0] === t, keptWithin([plain])[0] === plain, plain.within, t.within]).toEqual([true, true, undefined, { axis: 'x', lo: 50, hi: 450 }])
+    // 13px high, centered at y = 5
+    const h = label({ textposition: 'outside', constraintextto: 'position' }, { isHorizontal: true, box: { x0: 100, x1: 200, y0: 10, y1: 0 }, room: { width: 30, lo: 0, hi: 300 } })!
+    expect([h.within, barTextBox(keptWithin([h])[0]).top]).toEqual([{ axis: 'y', lo: 0, hi: 300 }, 0])
+  })
+
+  it("with `uniformtext` `scope: 'trace'`, a trace's labels share the smallest size any needs", () => {
+    // (10px bars, 30px positions)
+    const at = (text: string) => label({ textposition: 'outside', constraintextto: 'position', text }, { box: { ...bar.box, x1: 110 }, room: { ...room, width: 30 } })!
+    const [texts] = uniformBarTexts([[at('9.8M'), at('10.3M'), at('ab')]], { mode: 'show', scope: 'trace' })
+    // 24, 30 and 12px in 27: only "10.3M" shrinks alone; with `uniformtext`, all to 27/30 of 10px
+    expect([[at('9.8M'), at('10.3M'), at('ab')].map(t => round6(t.scale)), texts.map(t => round6(t.scale * t.font.size))]).toEqual([
+      [1, 0.9, 1],
+      [9, 9, 9],
+    ])
+  })
+})
+
+describe('`clearOfLines` (`layout.groupmeans`): outside labels lift past lines that run through them', () => {
+  /** "abcd" over the bar (24 × 13px, from y = 84 to 97: 3px over its top, at 100), as moved */
+  const lifted = (lines: Parameters<typeof clearOfLines>[1], t: Partial<BarTrace> = {}, args: Partial<BarTextArgs> = {}) => {
+    const [moved] = clearOfLines([label({ textposition: 'outside', ...t }, args)!], lines, !!args.isHorizontal, 4)
+    const b = barTextBox(moved)
+    return [b.left, b.right, b.top, b.bottom]
+  }
+  const flat = (s: number, p0 = 90, p1 = 150) => ({ p0, s0: s, p1, s1: s })
+  it("a line through it, or within `clearance` (4px) of it: the label's bottom goes 4px over it; others stay", () => {
+    expect([
+      lifted([]),
+      lifted([flat(85)]),
+      lifted([flat(94)]),
+      // (2px under it; 4px over it)
+      lifted([flat(99)]),
+      lifted([flat(80)]),
+      // (not across it)
+      lifted([flat(85, 0, 90)]),
+    ]).toEqual([
+      [108, 132, 84, 97],
+      [108, 132, 68, 81],
+      [108, 132, 77, 90],
+      [108, 132, 82, 95],
+      [108, 132, 84, 97],
+      [108, 132, 84, 97],
+    ])
+  })
+  it('past each line in turn; a slanted one by its highest point over the label; below a negative bar, down', () => {
+    expect([
+      lifted([flat(85), flat(70)]),
+      // (82 over the label's right end)
+      lifted([{ p0: 100, s0: 90, p1: 140, s1: 80 }]),
+      // (from 203 under the bar's end, at 200)
+      lifted([flat(205)], {}, { box: { ...bar.box, y0: 100, y1: 200 } }),
+      // (inside labels: as they are)
+      lifted([flat(110)], { textposition: 'inside' }),
+    ]).toEqual([
+      [108, 132, 53, 66],
+      [108, 132, 65, 78],
+      [108, 132, 209, 222],
+      [108, 132, 103, 116],
+    ])
+  })
+  it('horizontal bars: rightward', () => {
+    // "abcd" from x = 203 to 227, over y 40–60; a line at x = 210, across y 30–70
+    expect(lifted([{ p0: 30, s0: 210, p1: 70, s1: 210 }], {}, { isHorizontal: true, box: { x0: 100, x1: 200, y0: 60, y1: 40 } })).toEqual([214, 238, 43.5, 56.5])
   })
 })
 
