@@ -143,3 +143,17 @@ export function luminance(c: string): number {
   }
   return 0.2126 * lin(rgba.r) + 0.7152 * lin(rgba.g) + 0.0722 * lin(rgba.b)
 }
+
+/** WCAG contrast ratio (1–21) between two colors, each over white where translucent */
+export function contrastRatio(a: string, b: string): number {
+  const lum = (c: string) => luminance(toRgbString(combine(rgbOf(c))))
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/** Text that reads on a background (WCAG AA, 4.5:1): the first of `prefer` that does, else plotly's `contrast` pick
+ *  (`#444` or white) if it does, else black or white, whichever reads better */
+export function readableText(bg: string, prefer: readonly (string | undefined)[] = []): string {
+  for (const c of [...prefer, contrast(bg)]) if (c && contrastRatio(c, bg) >= 4.5) return c
+  return contrastRatio('#000', bg) >= contrastRatio('#fff', bg) ? '#000' : '#fff'
+}

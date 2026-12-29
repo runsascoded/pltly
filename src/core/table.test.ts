@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { csvFileName, figureTable as figureTableOf, formatCell, roundCell, toCsv, type DataTable, type FigureTableOpts, type TableLayout } from './table'
+import { cellKey, csvFileName, figureTable as figureTableOf, formatCell, pointX, roundCell, toCsv, type DataTable, type FigureTableOpts, type TableLayout } from './table'
 
 /** Traces with the fields a figure has, beyond those `figureTable` reads */
 const figureTable = (data: Record<string, unknown>[], layout?: TableLayout, opts?: FigureTableOpts) => figureTableOf(data, layout, opts)
@@ -199,6 +199,21 @@ describe('figureTable', () => {
       columns: ['x', 'Fatal', 'Fatal, projected', 'Injury', 'Total'],
       rows: [[1, 11, 1, 100, 111], [2, 22, 2, 200, 222]],
     })
+  })
+
+  it("`columnTraces`: each column's traces in `data` (a part's in its own too), a Total's none; `pointX` finds a point's row", () => {
+    const data = [
+      { type: 'bar', name: 'skip', x: [1], y: [1], showlegend: false },
+      { type: 'bar', name: 'Fatal', x: [1, 2], y: [1, 2] },
+      { type: 'bar', name: 'Injury', x: [1, 2], y: [10, 20] },
+      { type: 'bar', name: 'Fatal', x: [1, 2], y: [3, 4], meta: { table: { part: 'projected' } } },
+    ]
+    const table = figureTable(data, { barmode: 'stack' })
+    expect([table.columns, table.columnTraces]).toEqual([['x', 'Fatal', 'Fatal (projected)', 'Injury', 'Total'], [[1, 3], [3], [2], []]])
+    const keys = table.rows.map(r => cellKey(r[0]))
+    expect([pointX(data[2], 1), keys.indexOf(cellKey(pointX(data[2], 1)))]).toEqual([2, 1])
+    expect([pointX({ type: 'bar', orientation: 'h', x: [5], y: ['a'] }, 0), pointX({ y: [5, 6] }, 1), pointX({ x: [new Date(2024, 4, 1)] }, 0)])
+      .toEqual(['a', 1, '2024-05-01'])
   })
 
   it('sums without float noise; numeric strings count; no traces, no rows', () => {

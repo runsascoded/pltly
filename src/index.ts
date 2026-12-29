@@ -203,6 +203,15 @@ export {
 } from './plotly/theme'
 
 export {
+  defaultHovermode,
+  traceColors,
+  withHoverColors,
+  withHoverLabelDefaults,
+  TRACE_BGCOLOR,
+  type DefaultHovermode,
+} from './plotly/hover-defaults'
+
+export {
   stackTraceorder,
   withStackTraceorder,
   type StackOrderTrace,
@@ -346,6 +355,16 @@ export {
   HoverBox,
   type HoverBoxProps,
 } from './react/HoverBox'
+
+export {
+  useHoverDock,
+  type DockReadout,
+  type DockRow,
+  type HoverDock,
+  type HoverDockOptions,
+  type HoverDockProps,
+  type HoverPlacement,
+} from './react/HoverDock'
 
 export {
   useRepelLabels,

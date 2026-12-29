@@ -420,6 +420,8 @@ const FIXTURE_LIST: InteractFixture[] = [
   uniformScope('county', 'trace'),
   stackTotals(),
   datatable(),
+  ...dock(),
+  ...hoverDefaults(),
   byMonthMeans(),
   byMonthTrailing(),
   hoverTitleTotal(),
@@ -656,6 +658,68 @@ function datatable(): InteractFixture {
     // the CSV rounded as the table shows it, then raw again
     next: (props, n) => ({ ...props, datatable: { name: 'NJ crashes, by severity', csv: n % 2 ? 'rounded' : 'raw' } }),
   }
+}
+
+/** `hover: 'dock'` (`specs/hover-defaults-and-dock.md`), on the same chart: the numbers at the hovered x in a panel
+ *  under it, a click pins (×, Escape, or a click outside unpins); `'auto'`: the box with a mouse, the dock on a phone;
+ *  a scrub (SVG's `touch: 'scrub'`) moves the pin. */
+function dock(): InteractFixture[] {
+  const { props } = datatable()
+  const base = { ...props, datatable: undefined }
+  return [
+    {
+      id: 'dock',
+      title: "`hover: 'dock'`: the numbers under the chart, not over it",
+      note: 'hover for the numbers at a year, click to pin them (× or Escape unpins); the box stays away from the bars',
+      props: { ...base, hover: 'dock' },
+    },
+    {
+      id: 'dock-auto',
+      title: "`hover: 'auto'`: the box with a mouse, the dock on a phone",
+      note: 'the box here; on a touch device, a tap pins the year in a dock under the chart',
+      props: { ...base, hover: 'auto' },
+    },
+    {
+      id: 'dock-scrub',
+      title: "`hover: 'dock'` with `config.touch: 'scrub'` (SVG only)",
+      note: 'on a touch device, drag a finger sideways: the dock follows it, and stays where it lifts',
+      svgOnly: true,
+      props: { ...base, hover: 'dock', config: { touch: 'scrub' } as PlotProps['config'] },
+    },
+  ]
+}
+
+/** `<Plot>`'s hover defaults (`specs/hover-defaults-and-dock.md`): no `hovermode`, a unified box (on the page's
+ *  background); per-point boxes on the page's colors, each with its trace's color as its border; `hoverlabel.bgcolor:
+ *  'trace'`, plotly's boxes in their trace's color, with text that reads on them (black on crashes' orange, not
+ *  plotly's #444). */
+function hoverDefaults(): InteractFixture[] {
+  const { props } = datatable()
+  const lines = ['#e76624', '#17becf', '#bcbd22'].map((color, i) => ({
+    type: 'scatter' as const, mode: 'lines' as const, name: ['Crashes', 'Injuries', 'Deaths'][i], x: UNIFORM_YEARS,
+    y: UNIFORM_YEARS.map((_, j) => 100 * (i + 1) + ((j * (37 + 11 * i)) % 50)), line: { color },
+  }))
+  const layout = { ...baseLayout, hovermode: undefined }
+  return [
+    {
+      id: 'hover-default',
+      title: 'no `hovermode`: a unified box, on the page\'s background',
+      note: "plotly's default is `closest`; `<Plot>`'s, for bars and lines, `x unified`",
+      props: { ...props, datatable: undefined, layout: { ...props.layout, hovermode: undefined } },
+    },
+    {
+      id: 'hover-point',
+      title: "per-point boxes (`hovermode: 'x'`) on the page's colors, bordered in each trace's",
+      note: "plotly draws them in the trace's color, under #444 or white text (2.9:1 on this orange)",
+      props: { data: lines, layout: { ...layout, hovermode: 'x' } },
+    },
+    {
+      id: 'hover-trace',
+      title: "`hoverlabel.bgcolor: 'trace'`: boxes in their trace's color, with text that reads on them",
+      note: "black on the orange and the cyan, where plotly's #444 falls short of 4.5:1",
+      props: { data: lines, layout: { ...layout, hovermode: 'x', hoverlabel: { bgcolor: 'trace' } } },
+    },
+  ]
 }
 
 /** path's rides by month: a year per trace, and each month's mean over the years (`layout.groupmeans`, in the theme's

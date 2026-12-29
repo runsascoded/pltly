@@ -53,7 +53,10 @@ export const barData: any[] = [
   { type: 'bar', name: 'C', x, y: x.map(v => v * 0.8 + 1), marker: { color: '#2ca02c' } },
 ]
 
+/** (`hovermode: 'closest'`: plotly's default, which these fixtures were written for; `<Plot>`'s is unified for bars
+ *  and lines) */
 export const baseLayout: any = {
+  hovermode: 'closest',
   height: 220,
   margin: { l: 36, r: 16, t: 8, b: 28 },
   showlegend: true,

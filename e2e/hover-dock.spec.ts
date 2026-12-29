@@ -1,0 +1,164 @@
+/**
+ * `hover: 'dock'` (`specs/hover-defaults-and-dock.md`), on both backends: the numbers at the hovered x in a panel
+ * under the chart (in the legend's order, a stack top-first), at a fixed height, in place of the box. A click pins an
+ * x (with a × to unpin), which stays while the pointer moves elsewhere; a click on it again, its ×, Escape, or a click
+ * outside unpins; clicks in the dock don't. On a phone, hover is ignored, a tap pins, and (SVG, `touch: 'scrub'`) a
+ * scrub moves the pin. `hover: 'auto'`: the box with a mouse, the dock on a phone.
+ */
+import { test, expect, type Page } from '@playwright/test'
+
+type Backend = 'plotly' | 'svg'
+const AREA = { plotly: '.nsewdrag', svg: '.pltly-plot-bg' }
+/** Either backend's own hover labels */
+const BOX = { plotly: '.hoverlayer .hovertext', svg: '.pltly-hover-label, .pltly-hover-unified' }
+const root = (id: string, backend: Backend) => `[data-plot="${id}"][data-backend="${backend}"]`
+
+async function open(page: Page, id: string, backend: Backend) {
+  await page.goto(`/svg-interact.html?fixture=${id}&backend=${backend}`)
+  await page.locator(`${root(id, backend)} ${AREA[backend]}`).first().waitFor()
+}
+
+/** The dock: its head, its rows ("name: value"), its resting text, whether it's pinned (and shows its ×) */
+const dock = (page: Page) => page.evaluate(() => {
+  const el = document.querySelector('.pltly-dock')
+  if (!el) return null
+  return {
+    head: el.querySelector('.pltly-dock-head')?.textContent ?? null,
+    rows: [...el.querySelectorAll('.pltly-dock-row')].map(r => [...r.children].slice(1).map(c => c.textContent).join(': ')),
+    rest: el.querySelector('.pltly-dock-rest')?.textContent ?? null,
+    pinned: el.hasAttribute('data-pinned') && !!el.querySelector('.pltly-dock-unpin'),
+  }
+})
+const height = (page: Page) => page.locator('.pltly-dock').evaluate(el => el.getBoundingClientRect().height)
+
+/** Hover a point, then click it: as a pointer does, past plotly's 50ms hover throttle (a click takes the last hover's
+ *  points) and the dock's 300ms repeat window */
+async function click(page: Page, p: { x: number, y: number }) {
+  await page.mouse.move(p.x, p.y)
+  await page.waitForTimeout(350)
+  await page.mouse.down()
+  await page.mouse.up()
+}
+
+/** The plot area's point at fraction `fx` across, halfway down */
+async function at(page: Page, id: string, backend: Backend, fx: number) {
+  const box = (await page.locator(`${root(id, backend)} ${AREA[backend]}`).first().boundingBox())!
+  return { x: Math.round(box.x + box.width * fx), y: Math.round(box.y + box.height * 0.5) }
+}
+
+// demo/src/interact-fixtures.ts' SEVERITY (as in `datatable.spec.ts`), 2010–2025 across the plot area
+const YEARS = Array.from({ length: 16 }, (_, i) => 2010 + i)
+const dip = (year: number) => year === 2020 ? 0.8 : 1
+const FATAL = YEARS.map((y, i) => Math.round((550 + (i * 37) % 120) * dip(y)))
+const INJURY = YEARS.map((y, i) => Math.round((62_000 + (i * 7919) % 23_000) * dip(y)))
+const OTHER = YEARS.map((y, i) => Math.round((205_000 + (i * 104_729) % 35_000) * dip(y)))
+const n = (v: number) => v.toLocaleString('en-US')
+/** The year at `fx` across, and the dock's rows for it: the legend's order (the rate line, then the stack top-first) */
+const year = (fx: number) => {
+  const i = Math.floor(fx * 16)
+  const total = FATAL[i] + INJURY[i] + OTHER[i]
+  return {
+    head: String(YEARS[i]),
+    rows: [`Fatal rate (%): ${(FATAL[i] / total * 100).toFixed(3)}`, `Other: ${n(OTHER[i])}`, `Injury: ${n(INJURY[i])}`, `Fatal: ${n(FATAL[i])}`, `Total: ${n(total)}`],
+  }
+}
+const HINT = { head: null, rows: [], rest: 'Hover over the chart for its numbers; click to pin them', pinned: false }
+
+for (const backend of ['svg', 'plotly'] as const) {
+  test.describe(backend, () => {
+    test('hover shows the numbers under the chart, no box; leaving, the hint; the height stays', async ({ page }) => {
+      await open(page, 'dock', backend)
+      expect(await dock(page)).toEqual(HINT)
+      const rest = await height(page)
+      const p = await at(page, 'dock', backend, 0.28)
+      await page.mouse.move(p.x, p.y)
+      await expect.poll(() => dock(page)).toEqual({ ...year(0.28), rest: null, pinned: false })
+      expect([await page.locator(`${root('dock', backend)} ${BOX[backend]}`).count(), await height(page)]).toEqual([0, rest])
+      const q = await at(page, 'dock', backend, 0.78)
+      await page.mouse.move(q.x, q.y)
+      await expect.poll(() => dock(page)).toEqual({ ...year(0.78), rest: null, pinned: false })
+      await page.mouse.move(1, 1)
+      await expect.poll(() => dock(page)).toEqual(HINT)
+    })
+
+    test('a click pins: hovering elsewhere keeps it; Escape, a click outside, its ×, or a click on it again unpins', async ({ page }) => {
+      await open(page, 'dock', backend)
+      const [p, q] = [await at(page, 'dock', backend, 0.28), await at(page, 'dock', backend, 0.78)]
+      const pinnedAt = { ...year(0.28), rest: null, pinned: true }
+      const pin = async () => {
+        await click(page, p)
+        await expect.poll(() => dock(page)).toEqual(pinnedAt)
+      }
+      await pin()
+      await page.mouse.move(q.x, q.y)
+      await page.waitForTimeout(200)
+      expect(await dock(page)).toEqual(pinnedAt)
+
+      // clicks in the dock keep it
+      await page.locator('.pltly-dock-row').first().click()
+      expect(await dock(page)).toEqual(pinnedAt)
+      await page.keyboard.press('Escape')
+      await expect.poll(() => dock(page)).toEqual(HINT)
+
+      await pin()
+      await page.mouse.click(5, 5)
+      await expect.poll(() => dock(page)).toEqual(HINT)
+
+      await pin()
+      await page.locator('.pltly-dock-unpin').click()
+      await expect.poll(() => dock(page)).toEqual(HINT)
+
+      // a click on another x moves the pin; on the pinned x, unpins (the hover then shows it: on plotly, once the pointer
+      // moves, as plotly clears its hover on a click)
+      await pin()
+      await click(page, q)
+      await expect.poll(() => dock(page)).toEqual({ ...year(0.78), rest: null, pinned: true })
+      await click(page, q)
+      await page.mouse.move(q.x + 2, q.y)
+      await expect.poll(() => dock(page)).toEqual({ ...year(0.78), rest: null, pinned: false })
+    })
+
+    test("`hover: 'auto'` with a mouse: the box, no dock", async ({ page }) => {
+      await open(page, 'dock-auto', backend)
+      const p = await at(page, 'dock-auto', backend, 0.28)
+      await page.mouse.move(p.x, p.y)
+      await expect.poll(() => page.locator(`${root('dock-auto', backend)} ${BOX[backend]}`).count()).toBeGreaterThan(0)
+      expect(await dock(page)).toBeNull()
+    })
+  })
+}
+
+test.describe('phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 412, height: 839 } })
+
+  for (const backend of ['svg', 'plotly'] as const) {
+    test(`${backend}: \`hover: 'auto'\` docks; a tap pins, a tap outside unpins`, async ({ page }) => {
+      await open(page, 'dock-auto', backend)
+      const tapHint = { ...HINT, rest: 'Tap the chart for its numbers' }
+      expect(await dock(page)).toEqual(tapHint)
+      const p = await at(page, 'dock-auto', backend, 0.28)
+      await page.touchscreen.tap(p.x, p.y)
+      await expect.poll(() => dock(page)).toEqual({ ...year(0.28), rest: null, pinned: true })
+      expect(await page.locator(`${root('dock-auto', backend)} ${BOX[backend]}`).count()).toBe(0)
+      await page.touchscreen.tap(200, 5)
+      await expect.poll(() => dock(page)).toEqual(tapHint)
+    })
+  }
+
+  test("svg, `touch: 'scrub'`: a finger dragged sideways moves the pin, which stays when it lifts", async ({ page }) => {
+    await open(page, 'dock-scrub', 'svg')
+    const [a, b] = [await at(page, 'dock-scrub', 'svg', 0.2), await at(page, 'dock-scrub', 'svg', 0.7)]
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: a.y }] })
+    await touch('touchStart', a.x)
+    for (let i = 1; i <= 8; i++) {
+      await touch('touchMove', Math.round(a.x + (b.x - a.x) * i / 8))
+      // (a frame per move, so none is coalesced away)
+      await page.evaluate(() => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+    }
+    await touch('touchEnd', b.x)
+    await page.waitForTimeout(300)
+    expect(await dock(page)).toEqual({ ...year(0.7), rest: null, pinned: true })
+  })
+})

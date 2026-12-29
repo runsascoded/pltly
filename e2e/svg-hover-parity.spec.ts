@@ -134,6 +134,14 @@ const EXPECTED_DIFFS_STOCK: Record<string, { paths: RegExp, reason: string }> = 
   'bar-text-x-unified': { paths: /^hover\.unified\.items\[/, reason: STOCK_UNIFIED_ORDER },
 }
 
+/** On every plotly build: where `pltly/svg` differs from plotly by design (fixture → diff paths, and why) */
+const EXPECTED_DIFFS: Record<string, { paths: RegExp, reason: string }> = {
+  'hoverlabel-styled': {
+    paths: /^hover\.labels\[\d+\]\.nameRect\.fill$/,
+    reason: "a name's tag on a see-through plot takes the box's `hoverlabel.bgcolor`, not plotly's white (`hoverLabels.ts`' `nameBg`)",
+  },
+}
+
 let plotlyVersion: string
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage()
@@ -166,9 +174,10 @@ for (const fx of HOVER_FIXTURES) {
       diff(svg.steps[k].snap, p.snap, '', out, dev, labelPxTol(fx.id))
       return out.map(d => ({ at: p.pos.map(v => +v.toFixed(2)), ...d }))
     })
-    const expected = plotlyVersion.startsWith('2.') ? EXPECTED_DIFFS_STOCK[fx.id] : undefined
-    const accepted = expected ? stepDiffs.filter(d => expected.paths.test(d.path)) : []
-    const unexpected = expected ? stepDiffs.filter(d => !expected.paths.test(d.path)) : stepDiffs
+    const expected = [EXPECTED_DIFFS[fx.id], plotlyVersion.startsWith('2.') ? EXPECTED_DIFFS_STOCK[fx.id] : undefined].filter(e => e !== undefined)
+    const isExpected = (d: Diff) => expected.some(e => e.paths.test(d.path))
+    const accepted = stepDiffs.filter(isExpected)
+    const unexpected = stepDiffs.filter(d => !isExpected(d))
     const hovered = plotly.steps.filter(s => s.snap.points.length).length
     const spikeOnly = plotly.steps.filter(s => !s.snap.points.length && s.snap.hover.spikes.length).length
     console.log(`${fx.id}: ${pos.length} positions (${hovered} hovered${spikeOnly ? `, ${spikeOnly} spikes only` : ''}), max label deviation ${dev.label.toFixed(3)}px, spike ${dev.spike.toFixed(3)}px${accepted.length ? `, ${accepted.length} accepted diffs` : ''}`)

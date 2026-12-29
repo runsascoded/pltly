@@ -27,10 +27,10 @@ src/
 │   ├── errors.ts        # errorReporter: `onError` once per failure, until the plot draws (both backends)
 │   ├── notes.ts         # PlotNote (a shaded x-range or a point, with text): which notes cover an x, their dates, severity colors
 │   ├── means.ts         # MeanMode (all years, a trailing window, off), meanParam, meanLabel; positionMeans / trailingMeans, seriesMeans, meanLine (DOM-free: Workers' cards)
-│   ├── table.ts         # figureTable: a chart's plotted numbers (a row per x value, a column per legend item, a part's own column (`meta.table.part`), a Total over stacked bars, display formats from its hovers); toCsv, csvFileName
+│   ├── table.ts         # figureTable: a chart's plotted numbers (a row per x value, a column per legend item, a part's own column (`meta.table.part`), a Total over stacked bars, display formats from its hovers, each column's traces); toCsv, csvFileName; pointX / cellKey: a hover point's row
 │   ├── x-range.ts       # A controlled x range (`xRange` / `onXRangeChange`, both backends): read from relayout updates, compared, set on a layout
 │   ├── colorway.ts      # DEFAULT_COLORWAY: plotly's trace colors (both backends, pies)
-│   ├── color.ts         # Color parse/mix/contrast (default grid color, bar opacity, text on a fill); internal, not exported from `pltly/core`
+│   ├── color.ts         # Color parse/mix/contrast (default grid color, bar opacity, text on a fill), contrastRatio / readableText (WCAG 4.5:1); internal, not exported from `pltly/core`
 │   ├── measure.ts       # MeasureText; canvas text measurement (the SVG backend's layout, pies); `pltly/svg` exports it
 │   └── index.ts
 ├── react/             # React hooks and components
@@ -58,6 +58,7 @@ src/
 │   ├── useRepelLabels.ts
 │   ├── useNotes.ts          # Which plot notes are open: hovered (marker, covered point, row) or pinned; handlers for either backend's <Plot>
 │   ├── PlotNotes.tsx        # <PlotNotes>: the open notes' text below the plot
+│   ├── HoverDock.tsx        # useHoverDock: `hover: 'dock'` / `'auto'` (both backends' <Plot>): the numbers at the hovered x (`figureTable`'s row, the legend's order) in a fixed-height panel under the chart; a click / tap pins, a scrub moves the pin, ×, Escape or a click outside unpins
 │   ├── PlotDataTable.tsx    # <PlotDataTable>: a "Table" toggle (the numbers plotted, `figureTable`) and a "CSV" download under a chart; both backends' `datatable` prop renders it. useDataTable: the buttons (icons, with tooltips) for a row the page has, the table apart
 │   └── index.ts
 ├── plotly/            # Plotly layout/trace helpers
@@ -65,7 +66,8 @@ src/
 │   ├── layout.ts        # Layout helpers, responsive ticks, dual Y-axis
 │   ├── responsive.ts    # lerp, narrowYearTicks, responsiveMargins
 │   ├── fade.ts          # fadeColor, lightenColor
-│   ├── theme.ts         # themedLayout; themedHoverLabel: a unified hover box on the theme's background, not white (both backends' <Plot>); re-exports `core/theme.ts`
+│   ├── theme.ts         # themedLayout; themedHoverLabel: a unified hover box on the theme's background, not white; re-exports `core/theme.ts`
+│   ├── hover-defaults.ts  # <Plot>'s hover defaults (both backends): defaultHovermode (`x unified` for bars and lines, `closest` otherwise); withHoverLabelDefaults: boxes on the page's colors, text at 4.5:1; withHoverColors: per-point boxes bordered in their trace's color (`hoverlabel.bgcolor: 'trace'`: plotly's, with readable text); traceColors
 │   ├── repel.ts         # Label repulsion solver
 │   ├── repel-types.ts   # RepelPoint, RepelObstacle, RepelLineObstacle, etc.
 │   ├── series-style.ts  # Per-series line styling (hsl-nudge, dash)

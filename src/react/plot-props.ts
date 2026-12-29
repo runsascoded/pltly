@@ -7,6 +7,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { StyleFn } from '../interaction/fade'
 import type { XRange, XRangeInput } from '../core/x-range'
 import type { DataTableOptions } from './PlotDataTable'
+import type { HoverDockOptions, HoverPlacement } from './HoverDock'
 
 /** What `customHover` (`useCustomHover`'s return) wires into the plot. */
 export interface CustomHoverHandlers {
@@ -96,6 +97,15 @@ export interface PlotBaseProps {
   /** Replace Plotly's native hover with custom React hover. When provided,
    *  suppresses native tooltips and wires plotly_hover/unhover to the hook's handlers. */
   customHover?: CustomHoverHandlers
+  /** Where the hover readout goes: the box over the chart (`'box'`, the default), a dock under it (`'dock'`: the
+   *  numbers at the hovered or pinned x, at a fixed height; see `useHoverDock`), or the box with a mouse and the dock
+   *  on a device without hover (`'auto'`). An app's `customHover` replaces both.
+   *
+   *  The box sits nearest the data, and hides some of it; the dock hides nothing, keeps its place while pinned (so a
+   *  reader can compare it with other x's), and suits phones, where a box would sit under the thumb. */
+  hover?: HoverPlacement
+  /** The dock's resting content, rows and style (`hover: 'dock'` / `'auto'`) */
+  dock?: HoverDockOptions
   /** Enable drag-to-reorder legend items. Callback receives new trace name order. */
   onTraceReorder?: (newOrder: string[]) => void
   /** Called when the active (highlighted) trace changes. null = no trace active. */

@@ -15,13 +15,15 @@ import type { PlotProps } from './Plot'
 import type { PlotBaseProps } from './plot-props'
 import { mergePlotLayouts } from './mergePlotLayouts'
 import { dataTableOptions, PlotDataTable } from './PlotDataTable'
+import { useHoverDock } from './HoverDock'
 import { useTheme } from './useTheme'
 import { useFittedTicks } from './useFittedTicks'
 import { useMatchMedia } from './useMatchMedia'
 import { usePlotlyConfig } from './PlotlyProvider'
 import { SVG_LEGEND, useLegendDragReorder } from './useLegendDragReorder'
 import type { UseTraceHighlightReturn } from './useTraceHighlight'
-import { themedHoverLabel, themedLayout } from '../plotly/theme'
+import { themedLayout } from '../plotly/theme'
+import { defaultHovermode, withHoverColors, withHoverLabelDefaults } from '../plotly/hover-defaults'
 import { stackTraceorder, withStackTraceorder } from '../plotly/stack-order'
 import { autoMobileLayout } from '../mobile/touch'
 import type { DoubleClick, TouchMode } from '../svg/pan'
@@ -171,7 +173,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
     fitTicks = true,
     legendRow,
     boldWeight,
-    customHover,
+    customHover: ownCustomHover,
     xRange,
   } = props
   const { theme } = useTheme()
@@ -182,9 +184,12 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
   // needs `pan` on every device)
   const lacksPan = !moduleOf(props.modules, 'pan') && gestureAsks(userLayout ?? {}, props.config?.scrollZoom, touch).length > 0
   const mobileFix = !disableMobileFix && touch === 'scroll' && !lacksPan
+  const ref = useRef<HTMLDivElement>(null)
+  // `hover: 'dock'`: the numbers under the chart, through the `customHover` events
+  const dock = useHoverDock({ data, layout: userLayout, hover: props.hover, dock: props.dock, customHover: ownCustomHover }, ref)
+  const customHover = ownCustomHover ?? dock.customHover
   // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
   const hasCustomHover = !!customHover
-  const ref = useRef<HTMLDivElement>(null)
   // a controlled x range: the fitted ticks fit it (and not the drag's relayouts)
   const controlledX = xRange !== undefined
   const xKey = xRangeKey(xRange)
@@ -194,11 +199,12 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
   const applyTicks = fittedTicks.apply
   // (a string, so a new `data` array alone doesn't rebuild the layout)
   const stackOrder = useMemo(() => stackTraceorder(data, rangedLayout), [data, rangedLayout])
+  const autoHovermode = useMemo(() => defaultHovermode(data), [data])
   const layout = useMemo(() => {
     const merged = withStackTraceorder(applyTicks(mergePlotLayouts<SvgLayout>(disableTheme ? {} : themedLayout(theme), mobileFix ? autoMobileLayout(isTouch) : {}, rangedLayout)), stackOrder)
-    if (hasCustomHover) return { ...merged, hovermode: 'x' as const }
-    return disableTheme ? merged : themedHoverLabel(merged, theme)
-  }, [disableTheme, mobileFix, theme, isTouch, rangedLayout, hasCustomHover, applyTicks, stackOrder])
+    if (hasCustomHover) return { ...merged, hovermode: ownCustomHover ? 'x' as const : dock.hovermode }
+    return withHoverLabelDefaults(merged, theme, { hovermode: autoHovermode, themed: !disableTheme })
+  }, [disableTheme, mobileFix, theme, isTouch, rangedLayout, hasCustomHover, ownCustomHover, dock.hovermode, applyTicks, stackOrder, autoHovermode])
   const userOnRelayout = props.onRelayout
   const onRelayout = useCallback<NonNullable<SvgPlotProps['onRelayout']>>(update => {
     if (!controlledX) fittedTicks.onRelayout(update)
@@ -206,9 +212,9 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
   }, [fittedTicks, userOnRelayout, controlledX])
   const highlight = props.highlight
   const plotData = useMemo(() => {
-    const d = hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none' as const, hovertemplate: undefined })) : data
+    const d = hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none' as const, hovertemplate: undefined })) : withHoverColors(data, layout)
     return highlight ? highlight.fadeTraces(d) : d
-  }, [data, hasCustomHover, highlight])
+  }, [data, hasCustomHover, highlight, layout])
   // `onTraceReorder`: drag legend items to reorder, re-attached after each render (as on the plotly backend)
   const names = useMemo(() => props.traceNames ?? data.map(t => t.name).filter((n): n is string => !!n), [props.traceNames, data])
   const { handlers: { onUpdate: attachDrag }, isDragging } = useLegendDragReorder(ref, names, props.onTraceReorder, SVG_LEGEND)
@@ -243,7 +249,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
     document.addEventListener('touchstart', onTouchOutside, { passive: true })
     return () => document.removeEventListener('touchstart', onTouchOutside)
   }, [dismissCustomHover])
-  return (
+  const plot = (
     <div
       ref={ref}
       onMouseLeave={customHover?.handleMouseLeave}
@@ -298,4 +304,5 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
       {legendRow}
     </div>
   )
+  return dock.node ? <>{plot}{dock.node}</> : plot
 }

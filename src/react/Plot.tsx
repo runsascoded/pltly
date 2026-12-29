@@ -7,6 +7,7 @@ import type { FitTicksTrace } from '../plotly/fit-ticks'
 import { usePlotlyAutosize } from './usePlotlyAutosize'
 import { useTheme } from './useTheme'
 import { dataTableOptions, PlotDataTable } from './PlotDataTable'
+import { useHoverDock } from './HoverDock'
 import { useMatchMedia } from './useMatchMedia'
 import { useLegendHover } from './useLegendHover'
 import { useActiveTrace } from '../interaction/useActiveTrace'
@@ -22,7 +23,8 @@ import { useLegendDragReorder } from './useLegendDragReorder'
 import type { UseTraceHighlightReturn } from './useTraceHighlight'
 import type { PlotBaseProps } from './plot-props'
 import type { SvgBackendProps } from './SvgBackend'
-import { themedHoverLabel, themedLayout } from '../plotly/theme'
+import { themedLayout } from '../plotly/theme'
+import { defaultHovermode, withHoverColors, withHoverLabelDefaults } from '../plotly/hover-defaults'
 import { stackTraceorder, withStackTraceorder } from '../plotly/stack-order'
 import { fadeColor } from '../plotly/fade'
 import { autoMobileLayout, autoMobileConfig } from '../mobile/touch'
@@ -197,7 +199,9 @@ export function PlotlyPlot({
   brush: brushOpt,
   onBrushChange,
   soloMode = 'fade',
-  customHover,
+  customHover: ownCustomHover,
+  hover,
+  dock: dockOpts,
   onTraceReorder,
   onActiveTraceChange,
   onHoverTraceChange,
@@ -223,6 +227,9 @@ export function PlotlyPlot({
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
+  // `hover: 'dock'`: the numbers under the chart, through the `customHover` events
+  const dock = useHoverDock({ data, layout: userLayout, hover, dock: dockOpts, customHover: ownCustomHover }, ref)
+  const customHover = ownCustomHover ?? dock.customHover
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
   const [errors] = useState(errorReporter)
@@ -377,13 +384,15 @@ export function PlotlyPlot({
   const emptiedYAxes = useMemo(() => soloEmptiedYAxes(data as any[], hideActiveTrace).join(), [data, hideActiveTrace])
   const unsoloedRangesRef = useRef<Record<string, [number, number]>>({})
   const stackOrder = useMemo(() => stackTraceorder(data, rangedLayout), [data, rangedLayout])
+  // (a string, so a new `data` array alone doesn't rebuild the layout)
+  const autoHovermode = useMemo(() => defaultHovermode(data), [data])
   const mergedLayout = useMemo<Partial<Layout>>(() => {
     // Layer order: theme → mobile-safe → user.
     const themed = disableTheme ? {} : themedLayout(theme)
     const mobile = disableMobileFix ? {} : autoMobileLayout(isTouch)
     let merged: any = withStackTraceorder(applyTicks(mergePlotLayouts(themed, mobile, rangedLayout ?? {})), stackOrder)
-    if (customHover) merged.hovermode = 'x'
-    else if (!disableTheme) merged = themedHoverLabel(merged, theme)
+    if (customHover) merged.hovermode = ownCustomHover ? 'x' : dock.hovermode
+    else merged = withHoverLabelDefaults(merged, theme, { hovermode: autoHovermode, themed: !disableTheme })
     // In `soloMode: 'hide'` with an active trace, override the consumer's
     // pinned y-axis to autorange so the visible-only data is fit. The
     // consumer's pin is intended for the all-traces case (stable height
@@ -399,7 +408,7 @@ export function PlotlyPlot({
       }
     }
     return merged
-  }, [disableTheme, disableMobileFix, theme, rangedLayout, customHover, isTouch, hideActiveTrace, emptiedYAxes, applyTicks, stackOrder])
+  }, [disableTheme, disableMobileFix, theme, rangedLayout, customHover, ownCustomHover, dock.hovermode, isTouch, hideActiveTrace, emptiedYAxes, applyTicks, stackOrder, autoHovermode])
   const { remeasure, resizes } = usePlotlyAutosize(plotDivRef, mergedLayout, width > 0)
   useUnifiedHoverY(ref, mergedLayout.hovermode === 'x unified' ? unifiedHoverY : undefined)
 
@@ -607,16 +616,16 @@ export function PlotlyPlot({
     applyFadeSolo()
   }, [activeTrace, applyFadeSolo])
 
-  // Suppress native hover when customHover is active
+  // Suppress native hover when customHover is active; else per-point boxes' colors (`withHoverColors`)
   const finalData = useMemo(() => {
-    if (!customHover) return styledData
+    if (!customHover) return withHoverColors(styledData, mergedLayout)
     return styledData.map(trace => {
       const t = trace as any
       const patched: any = { ...t, hoverinfo: 'none' }
       delete patched.hovertemplate
       return patched as Data
     })
-  }, [styledData, customHover])
+  }, [styledData, customHover, mergedLayout])
 
   // --- Linked traces: secondary traces that follow the active legend item ---
   const linkedTracesFnRef = useRef(linkedTracesFn)
@@ -938,5 +947,5 @@ export function PlotlyPlot({
     </div>
   )
   const table = dataTableOptions(datatable)
-  return table ? <>{plot}<PlotDataTable data={data} layout={userLayout} {...table} /></> : plot
+  return table || dock.node ? <>{plot}{dock.node}{table && <PlotDataTable data={data} layout={userLayout} {...table} />}</> : plot
 }
