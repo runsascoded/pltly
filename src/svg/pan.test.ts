@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AxisId, Layout } from './schema'
-import { keptRanges, ms2DateTime, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, zoomAbout, zoomBox, zoomCorners, zoomRanges, type ZoomBox } from './pan'
+import { keptRanges, ms2DateTime, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, withinBounds, zoomAbout, zoomBox, zoomCorners, zoomRanges, type ZoomBox } from './pan'
 import { dragAxes, zoomAxes } from './movable'
 
 const ms = (s: string) => Date.parse(`${s}Z`)
@@ -31,6 +31,25 @@ describe('panRange', () => {
       panRange([0, 10], 'y', 50, 500),
       panRange([100, 200], 'y2', -25, 250),
     ]).toEqual([[-1, 9], [1, 11], [1, 11], [90, 190]])
+  })
+})
+
+describe('withinBounds: `minallowed` / `maxallowed` during a drag', () => {
+  it('shifts a range back in at its span, and no wider than the bounds; one end bounded, the other free', () => {
+    expect([
+      withinBounds([2, 5], [1, 10]),
+      withinBounds([-1, 2], [1, 10]),
+      withinBounds([8, 12], [1, 10]),
+      withinBounds([0, 12], [1, 10]),
+      withinBounds([-50, -40], [1, null]),
+      withinBounds([95, 120], [null, 100]),
+      withinBounds([-5, 200], [0, null]),
+      withinBounds([3, 4], undefined),
+    ]).toEqual([[2, 5], [1, 4], [6, 10], [1, 10], [1, 11], [75, 100], [0, 205], [3, 4]])
+  })
+
+  it('a reversed range stays reversed', () => {
+    expect([withinBounds([2, -1], [1, 10]), withinBounds([12, 0], [1, 10])]).toEqual([[4, 1], [10, 1]])
   })
 })
 

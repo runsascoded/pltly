@@ -249,6 +249,21 @@ const FIXTURE_LIST: InteractFixture[] = [
     xRange: { initial: [2, 8] },
   },
   {
+    id: 'pan-bounds',
+    title: '`minallowed` / `maxallowed`: a pan stops at the data, a zoom out goes no further (SVG only)',
+    note: "x shows 3–6 of the data's 1–10. Drag the plot area far either way: x stops at 1 or 10 while you drag (no snap back when you let go). The wheel zooms out to 1–10 at most",
+    svgOnly: true,
+    props: { data: lineData, layout: { ...baseLayout, dragmode: 'pan', xaxis: { range: [3, 6], minallowed: 1, maxallowed: 10 }, yaxis: { fixedrange: true } }, config: { scrollZoom: true } },
+  },
+  {
+    id: 'touch-scrub-bounds',
+    title: "`minallowed` / `maxallowed` with `touch: 'scrub'` (SVG only; crashes' /days)",
+    note: "on a touch device: two fingers pan x, stopping at the data's 1 or 10; a pinch out goes no further than 1–10, and at an edge it zooms about the edge. A controlled x range (3–6 to start)",
+    svgOnly: true,
+    props: { data: lineData, layout: { ...baseLayout, hovermode: 'x unified', xaxis: { minallowed: 1, maxallowed: 10 }, yaxis: { fixedrange: true } }, config: { touch: 'scrub' } as PlotProps['config'] },
+    xRange: { initial: [3, 6] },
+  },
+  {
     id: 'zoom-date',
     title: 'box zoom on a date axis',
     note: "`onRelayout` gets the x range as date strings, as plotly's does",

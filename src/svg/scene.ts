@@ -128,6 +128,8 @@ export interface AxisScene {
   side: AxisSide
   type: AxisType
   range: [number, number]
+  /** `minallowed` / `maxallowed`, in `range`'s units (`null`: none): what a pan or zoom stays within */
+  bounds?: [number | null, number | null]
   /** Category axes: category names by index (plotly `ax._categories`). */
   categories: string[] | null
   /** Tick label angle as drawn (plotly `ax._tickAngles`; 0 when unrotated). */
@@ -1904,7 +1906,33 @@ function autorangeOf({ input: { range, autorange } }: ResolvedAxis): boolean | '
   return autorange ?? partial ?? !isValidRange(range)
 }
 
+/** An axis's `minallowed` / `maxallowed`, in its range's units (`null` for a missing one; `null` for neither). */
+function boundsOf(ax: ResolvedAxis): [number | null, number | null] | null {
+  const { minallowed, maxallowed } = ax.input
+  if (minallowed === undefined && maxallowed === undefined) return null
+  const at = (v: AxisInput | undefined) => v === undefined ? null : axisPosition(ax)(v) ?? null
+  return [at(minallowed), at(maxallowed)]
+}
+
+/** plotly `limitRange`: `range` cut at `minallowed` / `maxallowed` (an end past one moves to it). */
+function limitRange(ax: ResolvedAxis, range: [number, number]): [number, number] {
+  const bounds = boundsOf(ax)
+  if (!bounds) return range
+  const [lo, hi] = bounds
+  const rev = range[1] < range[0]
+  let [a, b] = rev ? [range[1], range[0]] : range
+  if (lo !== null && a < lo) a = lo
+  if (hi !== null && b > hi) b = hi
+  // (plotly: an empty range opens a unit past the bound)
+  if (a >= b) [a, b] = lo !== null ? [lo, hi === null ? lo + 1 : min(lo + 1, hi)] : [hi! - 1, hi!]
+  return rev ? [b, a] : [a, b]
+}
+
 function resolveRange(ax: ResolvedAxis, ext: Extremes[], length: number): [number, number] {
+  return limitRange(ax, resolveRangeUnbounded(ax, ext, length))
+}
+
+function resolveRangeUnbounded(ax: ResolvedAxis, ext: Extremes[], length: number): [number, number] {
   const { input, type } = ax
   const range = input.range
   const ar = autorangeOf(ax)
@@ -2183,7 +2211,8 @@ function axisScene(A: Mapped, { anchor: C, counters, edges, forcing, hasBarsAlon
     })
   }
 
-  const base = { id: ax.id, letter: ax.letter, side, type: ax.type, range: A.range, categories: ax.categories, tickAngle: placed.angle }
+  const bounds = boundsOf(ax)
+  const base = { id: ax.id, letter: ax.letter, side, type: ax.type, range: A.range, ...bounds && { bounds }, categories: ax.categories, tickAngle: placed.angle }
   const scene: AxisScene = drawn
     ? { ...base, ticks: sceneTicks, font: ax.showticklabels ? ax.tickfont : null, tickMarks, minorTickMarks, grid, minorGrid, zeroline, line, title }
     : { ...base, ticks: [], font: null, tickMarks: null, minorTickMarks: null, grid: null, minorGrid: null, zeroline: null, line: null, title: null }

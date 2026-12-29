@@ -80,6 +80,24 @@ export function panRange(range: readonly [number, number], id: AxisId, px: numbe
   return [range[0] + shift, range[1] + shift]
 }
 
+/** An axis's `minallowed` / `maxallowed`, in its range's units (`null`: that end has none) */
+export type AxisBounds = readonly [number | null, number | null]
+
+/** `range` within `bounds`, at its span: shifted back in, and no wider than they are. So a pan stops at an edge, a
+ *  zoom out stops at the bounds, and a zoom about a point that would cross an edge keeps the edge in place, on every
+ *  move of a drag (plotly's `limitRange` cuts a range at the end: its pans narrow, then snap). */
+export function withinBounds(range: readonly [number, number], bounds: AxisBounds | undefined): [number, number] {
+  if (!bounds) return [range[0], range[1]]
+  const [lo, hi] = bounds
+  const rev = range[1] < range[0]
+  let [a, b] = rev ? [range[1], range[0]] : [range[0], range[1]]
+  const span = b - a
+  if (lo !== null && hi !== null && span >= hi - lo) [a, b] = [lo, hi]
+  else if (lo !== null && a < lo) [a, b] = [lo, lo + span]
+  else if (hi !== null && b > hi) [a, b] = [hi - span, hi]
+  return rev ? [b, a] : [a, b]
+}
+
 /** plotly's `plotly_relayout` update for panned `ranges`: `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }` per axis. */
 export function relayoutUpdate(ranges: Partial<Record<AxisId, readonly [number, number]>>, types: Partial<Record<AxisId, AxisType>>): Record<string, number | string> {
   const out: Record<string, number | string> = {}

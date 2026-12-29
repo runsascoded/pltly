@@ -202,6 +202,34 @@ describe('layoutScene', () => {
     expect(x).toEqual([Date.UTC(2024, 0, 3), scene(dates).xaxis.range[1]])
   })
 
+  it("`minallowed` / `maxallowed` cut a range past them, given or autoranged (plotly `limitRange`); in the scene as `bounds`", () => {
+    const data: Trace[] = [{ type: 'scatter', mode: 'lines', x: [0, 1, 2], y: [0, 10, 5] }]
+    const [lo, hi] = scene(data).yaxis.range
+    const y = (yaxis: Layout['yaxis']) => { const { range, bounds } = scene(data, { yaxis }).yaxis; return { range, bounds } }
+    expect([
+      y({ range: [-5, 20], minallowed: 0, maxallowed: 12 }),
+      y({ minallowed: 0 }),
+      y({ maxallowed: 8 }),
+      y({ range: [2, 6], minallowed: 0, maxallowed: 12 }),
+      y({ range: [20, -5], minallowed: 0, maxallowed: 12 }),
+      // (empty past a bound: a unit inside it)
+      y({ range: [20, 30], maxallowed: 12 }),
+      y({ range: [2, 6] }),
+    ]).toEqual([
+      { range: [0, 12], bounds: [0, 12] },
+      { range: [0, hi], bounds: [0, null] },
+      { range: [lo, 8], bounds: [null, 8] },
+      { range: [2, 6], bounds: [0, 12] },
+      { range: [12, 0], bounds: [0, 12] },
+      { range: [11, 12], bounds: [null, 12] },
+      { range: [2, 6], bounds: undefined },
+    ])
+    // a date axis's, as plotly reads a date string: its wall clock
+    const dates: Trace[] = [{ type: 'scatter', mode: 'lines', x: ['2024-01-01', '2024-01-05', '2024-01-10'], y: [1, 2, 3] }]
+    const { range, bounds } = scene(dates, { xaxis: { minallowed: '2024-01-03', maxallowed: '2024-01-08' } }).xaxis
+    expect({ range, bounds }).toEqual({ range: [Date.UTC(2024, 0, 3), Date.UTC(2024, 0, 8)], bounds: [Date.UTC(2024, 0, 3), Date.UTC(2024, 0, 8)] })
+  })
+
   it('splits lines at gaps unless `connectgaps`', () => {
     const data = (connectgaps: boolean): Trace[] => [{ type: 'scatter', mode: 'lines', connectgaps, x: [0, 1, 2, 3], y: [1, null, 2, 3] }]
     expect(scene(data(false)).scatters[0].line!.segments.map(s => s.length)).toEqual([1, 2])

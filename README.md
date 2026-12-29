@@ -444,6 +444,8 @@ On touch screens, a swipe over an SVG plot scrolls the page, and a tap shows the
 
 With either, `<Plot>`'s mobile layout (which turns dragging off on touch devices) steps aside. `config.scrollZoom: true` zooms with the wheel, as plotly's.
 
+An axis's `minallowed` / `maxallowed` (plotly's) bound what it shows. On the SVG backend every gesture stays within them as it moves: a pan stops at an edge, a zoom out (wheel or pinch) stops at the bounds, and a pinch at an edge zooms about the edge. plotly's pans narrow past a bound, then snap back. A controlled x (`xRange`) gets the bounded range, so the app needs no clamp of its own.
+
 In a browser, `figureOf` and `toImage` export a plot as shown, as `Plotly.toImage(gd, …)` does for plotly:
 
 ```ts
