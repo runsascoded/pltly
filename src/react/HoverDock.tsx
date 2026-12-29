@@ -19,6 +19,11 @@
  *
  * Class names to find the parts by (`pltly-dock`, `-head`, `-rows`, `-row`, `-swatch`, `-unpin`, `-rest`); custom
  * properties to theme it: `--pltly-dock-height`, `--pltly-dock-border`.
+ *
+ * `hover: 'float'`: the same readout in a panel over the chart, not under it: at its top or bottom edge, on the side
+ * away from the pointer (or finger), as tall as its rows (up to `--pltly-dock-height`), on the page's background
+ * (`--pltly-dock-bg`), and only while something's hovered or pinned. It sticks to the screen's edge while the chart
+ * runs past it (`position: sticky`), so a chart taller than the screen shows it too (`.pltly-float`, `[data-side]`).
  */
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { cellKey, pointX, type TableCell, type TableLayout, type TableTrace } from '../core/table-row'
@@ -28,7 +33,7 @@ import type { CustomHoverHandlers } from './plot-props'
 import { LazyDockPanel } from './lazy'
 import { useMatchMedia } from './useMatchMedia'
 
-export type HoverPlacement = 'box' | 'dock' | 'auto'
+export type HoverPlacement = 'box' | 'dock' | 'float' | 'auto'
 
 export interface DockRow {
   name: string
@@ -92,6 +97,12 @@ const dockBoxStyle = (dock: HoverDockOptions): CSSProperties => ({
   lineHeight: 1.4, fontVariantNumeric: 'tabular-nums', ...dock.style,
 })
 
+/** The floating panel's box (`hover: 'float'`): as tall as its rows, up to the dock's height */
+const floatBoxStyle = (dock: HoverDockOptions): CSSProperties => ({
+  ...dockBoxStyle(dock), height: 'auto', maxHeight: 'var(--pltly-dock-height, 6.6em)', margin: '0.25em',
+  boxShadow: '0 1px 4px rgba(0, 0, 0, 0.25)', ...dock.style,
+})
+
 /** What `useHoverDock` takes of `<Plot>`'s props */
 export interface HoverDockProps {
   data: readonly TableTrace[]
@@ -110,6 +121,8 @@ export interface HoverDock {
   hovermode: 'x' | 'closest'
   /** The dock, for under the chart; `null` when not docked */
   node: ReactNode
+  /** The chart with its dock: under it, or (`'float'`) over it */
+  place: (plot: ReactNode) => ReactNode
   /** Docked: the pinned heatmap cell, for the plot's outline (`<SvgPlot pinnedCell>`) */
   pinnedCell?: CellRef | null
 }
@@ -125,7 +138,14 @@ function eventKey(data: readonly TableTrace[], event: { points?: { curveNumber?:
 
 export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock {
   const noHover = useMatchMedia('(hover: none)')
-  const docked = !customHover && (hover === 'dock' || (hover === 'auto' && noHover))
+  const floating = !customHover && hover === 'float'
+  const docked = floating || (!customHover && (hover === 'dock' || (hover === 'auto' && noHover)))
+  // `'float'`: the side of the chart the panel goes on, away from the pointer
+  const [side, setSide] = useState<'top' | 'bottom'>('top')
+  const awayFrom = useCallback((e?: { clientY?: number }) => {
+    const r = container.current?.getBoundingClientRect()
+    if (r && e?.clientY !== undefined) setSide(e.clientY < r.top + r.height / 2 ? 'bottom' : 'top')
+  }, [container])
   const horizontal = useMemo(() => data.length > 0 && data.every(t => t.type === 'bar' && t.orientation === 'h'), [data])
   // a heatmap's cells: the hovered one and the pinned one, not an x
   const cells = useMemo(() => data.some(t => t.type === 'heatmap'), [data])
@@ -142,6 +162,7 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
 
   const handlers = useMemo<CustomHoverHandlers>(() => ({
     handleHover: event => {
+      if (floating) awayFrom(event.event)
       const c = eventCell(event)
       if (c) {
         // a mouse, or a scrub (a touch device's other hovers are noise)
@@ -156,6 +177,7 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
     },
     handleUnhover: () => { setHoveredCell(null); if (!noHover) setHovered(null) },
     handleClick: event => {
+      if (floating) awayFrom(event.event)
       const c = eventCell(event)
       const k = c ? `${c.trace}:${c.cell.join(',')}` : eventKey(data, event)
       if (k === null) return
@@ -182,11 +204,27 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
       setHovered(null)
       setHoveredCell(null)
     },
-  }), [data, noHover, container])
+  }), [data, noHover, container, floating, awayFrom])
 
   const hovermode = horizontal ? 'closest' : 'x'
-  if (!docked) return { hovermode, node: null }
+  if (!docked) return { hovermode, node: null, place: plot => plot }
 
-  const node = <LazyDockPanel box={dockBoxStyle(dock)} data={data} layout={layout} dock={dock} cells={cells} hovered={hovered} pinned={pinned} hoveredCell={hoveredCell} pinnedCell={pinnedCell} noHover={noHover} unpin={unpin} />
-  return { customHover: handlers, hovermode, node, pinnedCell }
+  const panel = <LazyDockPanel box={floating ? floatBoxStyle(dock) : dockBoxStyle(dock)} floating={floating} data={data} layout={layout} dock={dock} cells={cells} hovered={hovered} pinned={pinned} hoveredCell={hoveredCell} pinnedCell={pinnedCell} noHover={noHover} unpin={unpin} />
+  if (!floating) return { customHover: handlers, hovermode, node: panel, place: plot => <>{plot}{panel}</>, pinnedCell }
+  // (a sticky line at the chart's edge, taking no room, the panel hanging from it over the chart; before the chart for
+  // the top, after it for the bottom, the chart in the same place either way. The pointer passes through it all (but
+  // the ×) to the chart, so moving toward the panel hovers the chart under it, and sends it to the other side)
+  const node = (
+    <div className="pltly-float" data-side={side} style={{ position: 'sticky', [side]: 0, height: 0, zIndex: 2, pointerEvents: 'none' }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, [side]: 0 }}>{panel}</div>
+    </div>
+  )
+  const place = (plot: ReactNode) => (
+    <div className="pltly-float-wrap" style={{ position: 'relative' }}>
+      {side === 'top' && node}
+      {plot}
+      {side === 'bottom' && node}
+    </div>
+  )
+  return { customHover: handlers, hovermode, node, place, pinnedCell }
 }

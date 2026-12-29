@@ -14,7 +14,7 @@ const DockPanel = lazy(() => import('./DockPanel'))
 
 /** The hover dock's readout, loaded with the first chart that docks; its box (empty) until then */
 export const LazyDockPanel = (props: DockPanelProps) => (
-  <Suspense fallback={<div className="pltly-dock-loading" aria-busy style={props.box} />}>
+  <Suspense fallback={props.floating ? null : <div className="pltly-dock-loading" aria-busy style={props.box} />}>
     <DockPanel {...props} />
   </Suspense>
 )

@@ -1128,5 +1128,5 @@ export function PlotlyPlot({
     </div>
   )
   const table = dataTableOptions(datatable)
-  return table || dock.node ? <>{plot}{dock.node}{table && <LazyDataTable data={data} layout={userLayout} {...table} />}</> : plot
+  return table ? <>{dock.place(plot)}<LazyDataTable data={data} layout={userLayout} {...table} /></> : dock.place(plot)
 }

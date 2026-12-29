@@ -9,6 +9,7 @@ import { sameCell, type CellRef } from '../interaction/cells'
 import { traceColors } from '../plotly/hover-defaults'
 import { stackTraceorder, type StackOrderTrace } from '../plotly/stack-order'
 import type { DockCell, DockReadout, HoverDockOptions } from './HoverDock'
+import { useTheme } from './useTheme'
 
 type HeatTrace = TableTrace & { z?: unknown, hovertext?: unknown, text?: unknown, x0?: unknown, dx?: unknown, y0?: unknown, dy?: unknown, transpose?: boolean }
 
@@ -54,6 +55,8 @@ const cellReadout = (c: DockCell, pinned: boolean): DockReadout => ({
 export interface DockPanelProps {
   /** The dock's box (its height fixed), also the placeholder's while this loads */
   box: CSSProperties
+  /** `hover: 'float'`: over the chart, on the page's background, and nothing at rest */
+  floating?: boolean
   data: readonly TableTrace[]
   layout?: TableLayout
   dock: HoverDockOptions
@@ -69,7 +72,8 @@ export interface DockPanelProps {
   unpin: () => void
 }
 
-export default function DockPanel({ box, data, layout, dock, cells, hovered, pinned, hoveredCell, pinnedCell, noHover, unpin }: DockPanelProps) {
+export default function DockPanel({ box, floating, data, layout, dock, cells, hovered, pinned, hoveredCell, pinnedCell, noHover, unpin }: DockPanelProps) {
+  const bg = useTheme().theme.bg
   const table = useMemo(() => cells ? null : figureTable(data, layout), [cells, data, layout])
   const colors = useMemo(() => traceColors(data, (layout as { colorway?: string[] } | undefined)?.colorway), [data, layout])
   // the legend's order: a stack top-first (`stackTraceorder`), or the layout's `traceorder`
@@ -93,6 +97,7 @@ export default function DockPanel({ box, data, layout, dock, cells, hovered, pin
     pinned: pinned !== null && row !== undefined,
   } : null
   const hint = noHover ? 'Tap the chart for its numbers' : 'Hover over the chart for its numbers; click to pin them'
+  if (floating && !readout) return null
   return (
     <div
       className={['pltly-dock', dock.className].filter(Boolean).join(' ')}
@@ -100,7 +105,7 @@ export default function DockPanel({ box, data, layout, dock, cells, hovered, pin
       data-pinned={readout?.pinned ? '' : undefined}
       role="region"
       aria-label="Chart readout"
-      style={box}
+      style={floating ? { background: `var(--pltly-dock-bg, ${bg})`, ...box } : box}
     >
       {readout
         ? dock.render ? dock.render(readout) : readout.cells ? <DockCells cells={readout.cells} /> : <DockRows readout={readout} />
@@ -108,7 +113,7 @@ export default function DockPanel({ box, data, layout, dock, cells, hovered, pin
       {readout?.pinned && (
         <button
           type="button" className="pltly-dock-unpin" aria-label="Unpin" onClick={unpin}
-          style={{ position: 'absolute', top: '0.2em', right: '0.3em', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', font: 'inherit', fontSize: '1.1em', lineHeight: 1, padding: '0.1em 0.3em', opacity: 0.7 }}
+          style={{ position: 'absolute', top: '0.2em', right: '0.3em', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', font: 'inherit', fontSize: '1.1em', lineHeight: 1, padding: '0.1em 0.3em', opacity: 0.7, pointerEvents: 'auto' }}
         >
           ×
         </button>

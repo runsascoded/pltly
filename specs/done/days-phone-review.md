@@ -53,6 +53,7 @@ Ryan's instinct was a panel floating over the plot rather than a dock under it. 
    - Lanes: a pole that drops into the band within another's run goes above it, and one that leaves the band there goes below. Some cases cross whatever the lanes: a run inside another, a straight pole through a run, or runs that meet going opposite ways. Runs apart share a lane.
    - Choice: the fewest crossings, then the least height (rows and lanes), then the shortest runs. The straight layout counts as a candidate when it has no crossings, so `'bent'` is never taller than `'straight'`.
    - While zoomed, the band keeps its unzoomed height, as the tiers do (`legendStripBand`), so the plot doesn't move.
+   - `prior`, as with straight poles: each item's last row and flip stand while they give a layout with no more crossings or height. Without it, panning /days 28–36px left rearranged both, and they came back at 24px.
    - Results on /days (`legend-at-x-bent`):
      - 760px: 1 row (straight: 3 tiers).
      - 390px: 3 rows, straight, because bending saves no row there.
@@ -64,3 +65,24 @@ Ryan's instinct was a panel floating over the plot rather than a dock under it. 
      - e2e (`legend-bent.spec.ts`): the drawn geometry. No overlaps; each pole on its day's marks; no pole through an item; no two poles crossing. Row counts at 760, 360 and 390px.
      - Gallery: `legend-at-x-bent`.
      - Negative controls: 9 fail. The lane order, crossings-first scoring and the row search fail the gallery's snapshot only.
+2. (follow-up, from crashes' adoption) A heatmap that mounts showed nothing until its first image was encoded, a gap the synchronous `toDataURL` had hidden. It now draws a live canvas (`.pltly-heatmap-pending`) until then. Redraws keep the last image, as before. e2e: `heatmap-image.spec.ts` holds each encode back 1s and checks both cases. The live highlight canvas is now `.pltly-heatmap-live` alone; the colorbar specs look for that. Note for apps: Chrome encodes `toBlob` in idle time, so an app animating meanwhile holds the image back. Negative controls: 2, each failing. Also fixed: the colorbar specs' drag tests raced the hold (item 1) under load; a 10 logged first, from a hold before the first move, is now dropped before the exact comparison.
+6. **Done:** `hover: 'float'`, both backends: the dock's readout in a panel over the chart, not under it.
+   - The panel goes on the half away from the pointer or finger, at the top or bottom edge.
+   - It is as tall as its rows, up to `--pltly-dock-height`, on the page's background (`--pltly-dock-bg`).
+   - It shows only while something is hovered or pinned.
+   - It sticks to the screen's edge while the chart runs past it (`position: sticky` on a zero-height holder before or after the chart). A chart taller than the screen still shows it.
+   - The pointer passes through it to the chart, except for its ×. Moving toward it hovers the chart under it and sends it to the other side.
+   - Pinning works as with the dock.
+   - `useHoverDock` returns `place(plot)`, which both backends use.
+   - Demo: `dock-float`. e2e (`hover-dock.spec.ts`, both backends): the sides, pinning, and a chart taller than the screen. Negative controls: 4, each failing (the holders catching the pointer, a fixed side, not sticky, shown at rest).
+   - Also fixed: the dock spec's first check didn't wait for the readout's `import()`.
+
+## Done
+
+All six items are in, each with e2e tests (and gallery figures where it draws something new) and negative controls:
+1. A colorbar takes a touch only once it moves along the bar, or holds still (`9e0fa50`).
+2. Heatmap images encode with `toBlob`, keeping the last image until the next is ready (`a7c2734`). A live canvas shows until the first image is ready.
+3. `minallowed` / `maxallowed` bound every gesture as it moves (`aa42e7a`).
+4. `touch: 'pan'`, the long press, and `loupe` (`65223f0`).
+5. `legend.poles: 'bent'` (`99b2622`). "About 2 rows" holds where the items fit in 2 rows with their poles clear of the row below. Elsewhere it takes the least height without crossings, and it is never taller than straight poles.
+6. `hover: 'float'`.

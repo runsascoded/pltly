@@ -325,5 +325,5 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
       {legendRow}
     </div>
   )
-  return dock.node ? <>{plot}{dock.node}</> : plot
+  return dock.place(plot)
 }

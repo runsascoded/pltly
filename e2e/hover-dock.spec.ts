@@ -46,6 +46,32 @@ async function at(page: Page, id: string, backend: Backend, fx: number) {
   return { x: Math.round(box.x + box.width * fx), y: Math.round(box.y + box.height * 0.5) }
 }
 
+/** The plot area's point at fractions `fx` across and `fy` down */
+async function atXY(page: Page, id: string, backend: Backend, fx: number, fy: number) {
+  const box = (await page.locator(`${root(id, backend)} ${AREA[backend]}`).first().boundingBox())!
+  return { x: Math.round(box.x + box.width * fx), y: Math.round(box.y + box.height * fy) }
+}
+
+/** `hover: 'float'`'s panel: the dock's readout, the side it's on, and its gap (px, past its margin) from the chart's
+ *  edge on that side, or (`screen`) the screen's top */
+const float = (page: Page, edge: 'chart' | 'screen' = 'chart') => page.evaluate(edge => {
+  const el = document.querySelector('.pltly-float .pltly-dock')
+  if (!el) return null
+  const side = el.closest('.pltly-float')!.getAttribute('data-side')
+  const chart = el.closest('.pltly-float-wrap')!.getBoundingClientRect()
+  const r = el.getBoundingClientRect()
+  const margin = parseFloat(getComputedStyle(el).marginTop)
+  // (`|| 0`: not -0)
+  const px = (v: number) => Math.round(v) || 0
+  return {
+    side,
+    gap: px(edge === 'screen' ? r.top - margin : side === 'top' ? r.top - margin - chart.top : chart.bottom - r.bottom - margin),
+    head: el.querySelector('.pltly-dock-head')?.textContent ?? null,
+    rows: [...el.querySelectorAll('.pltly-dock-row')].map(r => [...r.children].slice(1).map(c => c.textContent).join(': ')),
+    pinned: el.hasAttribute('data-pinned') && !!el.querySelector('.pltly-dock-unpin'),
+  }
+}, edge)
+
 // demo/src/interact-fixtures.ts' SEVERITY (as in `datatable.spec.ts`), 2010–2025 across the plot area
 const YEARS = Array.from({ length: 16 }, (_, i) => 2010 + i)
 const dip = (year: number) => year === 2020 ? 0.8 : 1
@@ -68,7 +94,8 @@ for (const backend of ['svg', 'plotly'] as const) {
   test.describe(backend, () => {
     test('hover shows the numbers under the chart, no box; leaving, the hint; the height stays', async ({ page }) => {
       await open(page, 'dock', backend)
-      expect(await dock(page)).toEqual(HINT)
+      // (the readout loads with `import()`)
+      await expect.poll(() => dock(page)).toEqual(HINT)
       const rest = await height(page)
       const p = await at(page, 'dock', backend, 0.28)
       await page.mouse.move(p.x, p.y)
@@ -116,6 +143,47 @@ for (const backend of ['svg', 'plotly'] as const) {
       await click(page, q)
       await page.mouse.move(q.x + 2, q.y)
       await expect.poll(() => dock(page)).toEqual({ ...year(0.78), rest: null, pinned: false })
+    })
+
+    test("`hover: 'float'`: hovered, the numbers in a panel over the chart, on the half away from the pointer; nothing at rest, no box", async ({ page }) => {
+      const id = 'dock-float'
+      await open(page, id, backend)
+      expect(await float(page)).toBeNull()
+      const lower = await atXY(page, id, backend, 0.28, 0.8)
+      await page.mouse.move(lower.x, lower.y)
+      await expect.poll(() => float(page)).toEqual({ side: 'top', gap: 0, ...year(0.28), pinned: false })
+      // (toward the panel: the pointer passes through it, and it goes to the other side)
+      const upper = await atXY(page, id, backend, 0.78, 0.1)
+      await page.mouse.move(upper.x, upper.y)
+      await expect.poll(() => float(page)).toEqual({ side: 'bottom', gap: 0, ...year(0.78), pinned: false })
+      expect(await page.locator(`${root(id, backend)} ${BOX[backend]}`).count()).toEqual(0)
+      await page.mouse.move(1, 1)
+      await expect.poll(() => float(page)).toBeNull()
+    })
+
+    test("`hover: 'float'`: a click pins, the panel still away from the pointer; its × unpins", async ({ page }) => {
+      const id = 'dock-float'
+      await open(page, id, backend)
+      await click(page, await atXY(page, id, backend, 0.28, 0.8))
+      await expect.poll(() => float(page)).toEqual({ side: 'top', gap: 0, ...year(0.28), pinned: true })
+      const upper = await atXY(page, id, backend, 0.78, 0.1)
+      await page.mouse.move(upper.x, upper.y)
+      await expect.poll(() => float(page)).toEqual({ side: 'bottom', gap: 0, ...year(0.28), pinned: true })
+      await page.locator('.pltly-dock-unpin').click()
+      await page.mouse.move(1, 1)
+      await expect.poll(() => float(page)).toBeNull()
+    })
+
+    test("`hover: 'float'` on a chart taller than the screen: the panel at the screen's top, not the chart's (out of view)", async ({ page }) => {
+      const id = 'dock-float'
+      await open(page, id, backend)
+      const chart = (await page.locator(`${root(id, backend)} .pltly-float-wrap`).boundingBox())!
+      // (the screen a little over half the chart's height, scrolled to its lower part)
+      await page.setViewportSize({ width: 1280, height: Math.round(chart.height * 0.6) })
+      await page.evaluate(dy => window.scrollBy(0, dy), Math.round(chart.y + chart.height * 0.4))
+      const lower = await atXY(page, id, backend, 0.28, 0.85)
+      await page.mouse.move(lower.x, lower.y)
+      await expect.poll(() => float(page, 'screen')).toEqual({ side: 'top', gap: 0, ...year(0.28), pinned: false })
     })
 
     test("`hover: 'auto'` with a mouse: the box, no dock", async ({ page }) => {

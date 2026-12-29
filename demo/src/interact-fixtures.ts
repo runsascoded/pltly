@@ -732,6 +732,12 @@ function dock(): InteractFixture[] {
       props: { ...base, hover: 'auto' },
     },
     {
+      id: 'dock-float',
+      title: "`hover: 'float'`: the numbers in a panel over the chart, away from the pointer",
+      note: "hover in the lower half: the panel's at the top; in the upper half, at the bottom. Click to pin (× or Escape unpins). On a chart taller than the screen it sticks to the screen's edge",
+      props: { ...base, hover: 'float' },
+    },
+    {
       id: 'dock-scrub',
       title: "`hover: 'dock'` with `config.touch: 'scrub'` (SVG only)",
       note: 'on a touch device, drag a finger sideways: the dock follows it, and stays where it lifts',
