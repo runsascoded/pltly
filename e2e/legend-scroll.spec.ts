@@ -154,3 +154,22 @@ test("svg: `overflow: 'shrink'` fits 14 entries without scrolling, in a smaller 
     names: Array.from({ length: 14 }, (_, i) => `${2013 + i}`), scrollbars: 0, small: true,
   })
 })
+
+test('svg: the keyboard scrolls the focused entry into view', async ({ page }) => {
+  await open(page, 'svg')
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? null)
+  for (let i = 0; i < 30 && await focused() !== '2001'; i++) await page.keyboard.press('Tab')
+  expect(await focused()).toBe('2001')
+  await page.keyboard.press('End')
+  expect(await focused()).toBe('2026')
+  await expect.poll(() => reachable(page, 'svg')).toEqual(ALL.slice(-SHOWN))
+  // past the last, the first
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => reachable(page, 'svg')).toEqual(ALL.slice(0, SHOWN))
+  // a step past the last shown scrolls the least that shows it (the first entry, partly out, is still in reach)
+  for (let i = 0; i < SHOWN; i++) await page.keyboard.press('ArrowDown')
+  expect(await focused()).toBe(ALL[SHOWN])
+  await expect.poll(() => reachable(page, 'svg')).toEqual(ALL.slice(0, SHOWN + 1))
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => reachable(page, 'svg')).toEqual(ALL.slice(1, SHOWN + 2))
+})

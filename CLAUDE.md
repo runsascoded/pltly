@@ -45,6 +45,7 @@ src/
 │   ├── useBreakpoints.ts
 │   ├── useTheme.ts
 │   ├── useLegendHover.ts    # Plotly's legend hover, by part (swatch / label, by the pointer's x), for `legend.swatch` / `label`
+│   ├── LegendItem.tsx       # <LegendItem>: an HTML legend's swatch + label (box, line, icon; hollow when `hidden`); `onTarget` splits the parts' hover and click; a tab stop (Enter / Space the label, Shift the swatch)
 │   ├── useSoloTrace.ts
 │   ├── useTraceHighlight.ts  # Decoupled highlight/solo for custom legends
 │   ├── usePlotlyBrush.ts     # Selection brushing via Plotly events
@@ -117,7 +118,7 @@ src/
 │   ├── colorscale-check.ts  # Colorscale names and stop arrays the schema accepts (no colors)
 │   ├── schema.ts        # Supported plotly-subset attributes, as TS types and the runtime spec strict mode checks (`schema-parity.test.ts` keeps them in step); UnsupportedFeatureError
 │   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port); `legend.showall`'s "Hide all" / "Show all" item; shapes' items (`shapes[].showlegend`)
-│   ├── LegendLayer.tsx  # Renders the legend (and custom items, `legendItem`); a box behind the pinned item (`legendPinStyle`); a swatch and a label hit region when their actions differ; hollow swatches (traces toggled off); scrolls it when taller than `maxheight`
+│   ├── LegendLayer.tsx  # Renders the legend (and custom items, `legendItem`); a box behind the pinned item (`legendPinStyle`); a swatch and a label hit region when their actions differ, 24px tall on touch; hollow swatches (traces toggled off); scrolls it when taller than `maxheight`; the keyboard (one tab stop, arrows step, Enter / Space the label, Shift the swatch; a focus ring, scrolled into view)
 │   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes (and reserved margins) → plot area
 │   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge
 │   ├── text.ts          # `<br>` / `<b>` / `<sup>` / `<sub>` / `<span style>` line runs, text boxes, `%{…}` templates

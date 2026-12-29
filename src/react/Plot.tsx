@@ -887,7 +887,10 @@ export function PlotlyPlot({
     const trace = shape ? undefined : event.data?.[event.curveNumber]
     if (trace?.meta === SHOW_ALL_META) {
       const all = legendNames(dataIn as readonly FadeTrace[], userShapes)
-      setHidden(all.some(n => !hidden.has(n)) ? new Set(all) : NO_NAMES)
+      const hide = all.some(n => !hidden.has(n))
+      setHidden(hide ? new Set(all) : NO_NAMES)
+      // (a hidden trace isn't pinned)
+      if (hide && soloTrace !== null) { resetSolo(); userOnResetSolo?.() }
       return false
     }
     if (!useInternalLegend) return userOnLegendClick?.(event) ?? true

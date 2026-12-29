@@ -451,7 +451,10 @@ function SvgPlotView({
       onClick: clickEnabled || toggles || onLegendItem ? (i, target) => {
         if (i === SHOW_ALL_TRACE) {
           const names = legendNames(dataIn, layoutIn.shapes)
-          setHidden(names.some(n => !hidden.has(n)) ? new Set(names) : NO_NAMES)
+          const hide = names.some(n => !hidden.has(n))
+          setHidden(hide ? new Set(names) : NO_NAMES)
+          // (a hidden trace isn't pinned)
+          if (hide && soloTrace !== null) { resetSolo(); onResetSolo?.() }
           return
         }
         const n = nameOf(i)

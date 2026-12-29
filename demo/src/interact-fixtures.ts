@@ -18,7 +18,9 @@ export interface InteractFixture {
   /** Shows SVG-only layout keys, which plotly ignores: the backends differ on purpose, so the parity spec skips it. */
   svgOnly?: true
   /** Drawn with a custom legend (HTML buttons) and `useTraceHighlight`'s `highlight`, in place of the plot's legend. */
-  customLegend?: true
+  /** The page's own legend, `highlight` driving the fade: buttons, or (`'targets'`) `<LegendItem>`s whose swatch toggles
+   *  the trace (`hiddenTraces`) and whose label pins it */
+  customLegend?: true | 'targets'
   /** Custom legend items (`SvgBackend`'s `legendItem`; SVG only). */
   legendItem?: LegendItemRenderer
   /** The props after the panel's "next" button is pressed `n` times (an app changing them after mount). */
@@ -356,6 +358,14 @@ const FIXTURE_LIST: InteractFixture[] = [
     title: '`highlight`: a custom legend (`useTraceHighlight`)',
     note: "the buttons drive the fade (`fadeTraces`: faded line colors, 0.7 for a hovered trace while another is pinned); the plot's own legend is off",
     customLegend: true,
+    props: { data: lineData, layout: { ...baseLayout, showlegend: false } },
+  },
+  {
+    id: 'custom-legend-targets',
+    title: '`<LegendItem onTarget>`: an HTML legend whose swatch and label act apart',
+    note: "the swatch toggles the trace (`hiddenTraces`, a hollow swatch), the label pins it (`useTraceHighlight`); a tab stop each: focus hovers the label, Enter / Space click it, Shift+Enter / Space the swatch",
+    customLegend: 'targets',
+    legendEvents: true,
     props: { data: lineData, layout: { ...baseLayout, showlegend: false } },
   },
   {

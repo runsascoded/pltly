@@ -52,3 +52,20 @@ Phases, a commit each: (1) the SVG legend and (2) the plotly backend, (3) shapes
 - **SVG legend**: shape items' indices are `-2 - i` (`shapeItemTrace` / `itemShape` in `src/svg/legend.ts`), below "Show all"'s `-1`. `showsLegend` counts a shape item twice, as plotly does (its `showlegend` is always explicit), so one shape item shows the legend. Shape paths carry `data-index` (plotly's attribute).
 - **Plotly backend**: a click on a shape's item is told apart by `event.node.__data__[0].trace._isShape` (plotly's `curveNumber` there is the shape's index). Its hidden shapes are applied in `mergedLayout`.
 - Tests: `legend-targets.test.ts` (which shapes hide, by item and group), `legend.test.ts` (shape items' symbols, order, `showsLegend`); `e2e/legend-targets.spec.ts` (both backends: a swatch hides a holiday's ticks, the label is the app's and its events carry the shape, a pinning label doesn't pin a shape, Hide / Show all); demo fixtures `legend-shapes`, `legend-shapes-pin`.
+
+### 4: the keyboard, touch, and the HTML `<LegendItem>`
+
+- **SVG legend keyboard** (`src/svg/LegendLayer.tsx`), when it has handlers: one tab stop (the pinned item's, else the last focused, else the first), as `<PieChart>` does. Focus hovers the item's label (`onLegendItem` hears it), arrows / Home / End step and wrap, Enter / Space click the label, Shift+Enter / Space the swatch, Escape leaves. Only keyboard focus (`:focus-visible`) counts: a click focuses the item too, but its pointer has already hovered its part. A focus ring (`.pltly-legend-focus`) in the legend's text color, and a scrolling legend brings the focused item into view (the least scroll, but the first and last items to either end). Items are `role="button"` with `aria-pressed` and `aria-label`.
+- **Touch**: with a coarse pointer, hit regions are at least 24px tall (`TOUCH_HIT`), centered on the item; the pin box keeps the item's size.
+- **"Hide all" unpins** a pinned trace (both backends), as hiding the pinned trace does.
+- **HTML `<LegendItem>`** (`src/react/LegendItem.tsx`): `hidden` draws the swatch hollow (a box outlined, a line dotted; class `pltly-legend-item--hidden`), and `onTarget(target, kind)` gives the swatch (`.pltly-legend-swatch`) and the label (`.pltly-legend-label`) their own hover and click. An item with `onClick` or `onTarget` is a tab stop (`role="button"`, `aria-pressed`; `tabIndex` overrides it), each item its own: focus hovers the label (`onTarget`), Enter / Space click it, Shift+Enter / Space the swatch.
+- Tests: `e2e/legend-targets.spec.ts` (the SVG keyboard; a click isn't a label hover; touch hit heights on an emulated phone; "Hide all" unpins, both backends; `<LegendItem onTarget>` with the mouse and the keyboard, both backends, on the `custom-legend-targets` fixture: the swatch toggles through `hiddenTraces`, the label pins through `useTraceHighlight`), `e2e/legend-scroll.spec.ts` (the keyboard scrolls the focused entry into view).
+
+## Done
+
+All four phases. What crashes `/days` can do now, in place of `HolidayLegend`: give each holiday's first tick `name` + `showlegend: true` and the rest its `legendgroup`, set `legend.swatch.click: 'toggle'` and `legend.label.click: false`, and handle the label's click in `onLegendItem` (`e.shape` is the item's shape; `e.target === 'label'`). `legend.showall` adds "Hide all" / "Show all".
+
+Left out, for a later spec if wanted:
+- **Custom `legendItem` renderers** keep one hit region (pltly can't tell where an app's drawing puts its swatch).
+- **The plotly backend's legend** takes no keyboard: plotly draws it, and pltly only routes its pointer events.
+- **The HTML `<LegendItem>`** has no 24px touch minimum (its size is the app's CSS), and each item is its own tab stop: no single roving one for a `<LegendRow>`.

@@ -3,9 +3,10 @@
  * its own click (pin, toggle) and hover (its trace, its `legendgroup`). A swatch's toggle hides its trace and draws the
  * swatch hollow; `showall` adds "Hide all" / "Show all"; `onLegendItem` hears each part's hover, unhover and click, and
  * returning `false` skips pltly's own action. Shapes with `showlegend` are items too: a swatch hides the shape and its
- * `legendgroup`'s.
+ * `legendgroup`'s. The SVG legend takes the keyboard (one tab stop), and its hit regions are 24px tall on touch; the
+ * HTML `<LegendItem onTarget>` splits its parts the same way.
  */
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, devices, type Page } from '@playwright/test'
 
 type Backend = 'plotly' | 'svg'
 const BACKENDS: Backend[] = ['plotly', 'svg']
@@ -148,6 +149,18 @@ for (const backend of BACKENDS) {
       expect(await logs(page, key)).toEqual(['hidden: Crashes, Injuries, Deaths', 'hidden: '])
     })
 
+    test('"Hide all" unpins the pinned trace', async ({ page }) => {
+      await open(page, id, backend)
+      await click(page, id, backend, 'Crashes', 'label')
+      await click(page, id, backend, 'Hide all', 'label')
+      await away(page)
+      await expect.poll(() => looks(page, id, backend)).toEqual(['hidden', 'hidden', 'hidden'])
+      expect(await active(page, key)).toEqual(['Crashes', null])
+      await click(page, id, backend, 'Show all', 'label')
+      await away(page)
+      await expect.poll(() => looks(page, id, backend)).toEqual(['on', 'on', 'on'])
+    })
+
     test("`itemclick: 'toggle'`: a label click hides its trace too", async ({ page }) => {
       const id = 'legend-toggle-all'
       const yRange = () => page.evaluate(([id, b]) => window.interactState(id, b as 'plotly' | 'svg').y.range.map(v => Math.round(v * 100) / 100), [id, backend])
@@ -269,6 +282,159 @@ for (const backend of BACKENDS) {
         await expect.poll(() => shapes(page, id, backend)).toEqual([0, 1, 2, 3])
         expect(await logs(page, key)).toEqual(['hidden: Easter, Thanksgiving', 'hidden: '])
       })
+    })
+  })
+}
+
+/** Tab until a legend item has the focus; its name */
+async function tabTo(page: Page, sel: string) {
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.press('Tab')
+    const name = await page.evaluate(sel => {
+      const el = document.activeElement
+      return el?.matches(sel) ? el.getAttribute('aria-label') ?? el.textContent : null
+    }, sel)
+    if (name !== null) return name
+  }
+  throw new Error(`no ${sel} in the tab order`)
+}
+
+test.describe('svg: the keyboard', () => {
+  const backend = 'svg'
+  const id = 'legend-toggle'
+  const key = `${id}:${backend}`
+  /** The items' `tabindex`es, and which has the focus ring */
+  const focus = (page: Page) => page.evaluate(root => [...document.querySelectorAll(`${root} .pltly-legend-item`)].map(g =>
+    `${g.getAttribute('data-name')} ${g.getAttribute('tabindex')}${g.querySelector('.pltly-legend-focus') ? ' (ring)' : ''}`,
+  ), root(id, backend))
+
+  test('one tab stop; focus hovers the label, arrows step, Shift+Enter clicks the swatch, Enter the label', async ({ page }) => {
+    await open(page, id, backend)
+    expect(await tabTo(page, `${root(id, backend)} .pltly-legend-item`)).toBe('Crashes')
+    await expect.poll(() => looks(page, id, backend)).toEqual(['on', 'faded', 'faded'])
+    expect(await focus(page)).toEqual(['Crashes 0 (ring)', 'Injuries -1', 'Deaths -1', 'Hide all -1'])
+
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => looks(page, id, backend)).toEqual(['faded', 'on', 'faded'])
+    expect(await focus(page)).toEqual(['Crashes -1', 'Injuries 0 (ring)', 'Deaths -1', 'Hide all -1'])
+
+    // the swatch: a toggle
+    await page.keyboard.press('Shift+Enter')
+    await expect.poll(() => looks(page, id, backend)).toEqual(['on', 'hidden', 'on'])
+    // the label: a pin (which shows it); the pinned item is the tab stop
+    await page.keyboard.press('Enter')
+    await expect.poll(() => looks(page, id, backend)).toEqual(['faded', 'on', 'faded'])
+    expect(await active(page, key)).toEqual(['Crashes', 'Injuries', null, 'Injuries'])
+
+    // End: "Hide all", which Space clicks (and the pinned trace, hidden, is unpinned)
+    await page.keyboard.press('End')
+    expect(await focus(page)).toEqual(['Crashes -1', 'Injuries 0', 'Deaths -1', 'Hide all -1 (ring)'])
+    await page.keyboard.press(' ')
+    await expect.poll(() => looks(page, id, backend)).toEqual(['hidden', 'hidden', 'hidden'])
+    expect(await active(page, key)).toEqual(['Crashes', 'Injuries', null, 'Injuries', null])
+    // past the last, the first; Escape leaves the legend
+    await page.keyboard.press('ArrowDown')
+    expect(await focus(page)).toEqual(['Crashes 0 (ring)', 'Injuries -1', 'Deaths -1', 'Show all -1'])
+    await page.keyboard.press('Escape')
+    expect(await focus(page)).toEqual(['Crashes 0', 'Injuries -1', 'Deaths -1', 'Show all -1'])
+
+    expect(await logs(page, key)).toEqual([
+      'hover label Crashes', 'unhover label Crashes', 'hover label Injuries',
+      'click swatch Injuries', 'hidden: Injuries', 'click label Injuries', 'hidden: ',
+      'unhover label Injuries', 'hidden: Crashes, Injuries, Deaths', 'hover label Crashes', 'unhover label Crashes',
+    ])
+  })
+
+  test("a click focuses an item, but isn't a hover of its label", async ({ page }) => {
+    await open(page, id, backend)
+    await click(page, id, backend, 'Deaths', 'swatch')
+    await away(page)
+    await expect.poll(() => looks(page, id, backend)).toEqual(['on', 'on', 'hidden'])
+    expect(await logs(page, key)).toEqual(['hover swatch Deaths', 'click swatch Deaths', 'hidden: Deaths', 'unhover swatch Deaths'])
+    expect(await focus(page)).toEqual(['Crashes 0', 'Injuries -1', 'Deaths -1', 'Hide all -1'])
+  })
+})
+
+test.describe('svg: touch', () => {
+  // (a phone, as Chromium emulates it: a coarse pointer)
+  const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
+  test.use(phone)
+  test('hit regions are at least 24px tall', async ({ page }) => {
+    const id = 'legend-toggle'
+    await open(page, id, 'svg')
+    const heights = await page.evaluate(root => [...document.querySelectorAll(`${root} .pltly-legend-item`)].map(g =>
+      [...g.querySelectorAll('.pltly-legend-hit')].map(r => Number(r.getAttribute('height'))),
+    ), root(id, 'svg'))
+    // (a swatch and a label each, and "Hide all"'s one)
+    expect(heights).toEqual([[24, 24], [24, 24], [24, 24], [24]])
+  })
+})
+
+for (const backend of BACKENDS) {
+  test.describe(`${backend}: \`<LegendItem onTarget>\` (an HTML legend)`, () => {
+    const id = 'custom-legend-targets'
+    const key = `${id}:${backend}`
+    const ITEMS = '.custom-legend .pltly-legend-item'
+    let base: (string | null)[] = []
+    /** Each trace: hidden, faded (its line color not its own: `fadeTraces`), or on */
+    const looksCustom = (page: Page) => page.evaluate(([id, backend]) =>
+      window.interactState(id, backend as 'plotly' | 'svg').traces.map(t => ({ drawn: t.drawn, color: t.lineColor })), [id, backend],
+    ).then(ts => ts.map((t, i) => !t.drawn ? 'hidden' : t.color === base[i] ? 'on' : 'faded'))
+    const openCustom = async (page: Page) => {
+      await page.goto(`/svg-interact.html?fixture=${id}&backend=${backend}`)
+      await page.locator(ITEMS).first().waitFor()
+      // (each trace's own color, once drawn)
+      const colors = () => page.evaluate(([id, backend]) => {
+        try { return window.interactState(id, backend as 'plotly' | 'svg').traces.map(t => t.lineColor) } catch { return null }
+      }, [id, backend])
+      await expect.poll(async () => (await colors())?.every(c => c !== null) ?? false).toBe(true)
+      base = (await colors())!
+    }
+    /** The items: names, and states (hidden: by its class, and as drawn: a line swatch dotted, unfilled) */
+    const items = (page: Page) => page.evaluate(sel => [...document.querySelectorAll(sel)].map(e => {
+      const swatch = getComputedStyle(e.querySelector('.pltly-legend-swatch > span')!)
+      const hollow = swatch.borderTopStyle === 'dotted' && swatch.backgroundColor === 'rgba(0, 0, 0, 0)'
+      return [e.textContent, e.classList.contains('pltly-legend-item--hidden') && '(hidden)', hollow && '(hollow)', e.getAttribute('aria-pressed') === 'true' && '(pinned)'].filter(Boolean).join(' ')
+    }), ITEMS)
+    const at = async (page: Page, name: string, target: 'swatch' | 'label') => {
+      const b = (await page.locator(ITEMS, { hasText: name }).locator(`.pltly-legend-${target}`).boundingBox())!
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    }
+
+    test('the swatch toggles its trace (hollow), the label hovers and pins it', async ({ page }) => {
+      await openCustom(page)
+      const swatch = await at(page, 'B', 'swatch')
+      await page.mouse.move(swatch.x, swatch.y)
+      await page.mouse.click(swatch.x, swatch.y)
+      await away(page)
+      await expect.poll(() => looksCustom(page)).toEqual(['on', 'hidden', 'on'])
+      expect(await items(page)).toEqual(['A', 'B (hidden) (hollow)', 'C'])
+
+      const label = await at(page, 'C', 'label')
+      await page.mouse.move(label.x, label.y)
+      await expect.poll(() => looksCustom(page)).toEqual(['faded', 'hidden', 'on'])
+      await page.mouse.click(label.x, label.y)
+      await away(page)
+      await expect.poll(() => looksCustom(page)).toEqual(['faded', 'hidden', 'on'])
+      expect(await items(page)).toEqual(['A', 'B (hidden) (hollow)', 'C (pinned)'])
+      expect(await logs(page, key)).toEqual(['hover swatch B', 'click swatch B', 'hidden: B', 'unhover swatch B', 'hover label C', 'click label C', 'unhover label C'])
+    })
+
+    test('the keyboard: a tab stop each, focus hovers the label, Shift+Enter clicks the swatch, Enter the label', async ({ page }) => {
+      await openCustom(page)
+      expect(await tabTo(page, ITEMS)).toBe('A')
+      await expect.poll(() => looksCustom(page)).toEqual(['on', 'faded', 'faded'])
+      await page.keyboard.press('Tab')
+      await expect.poll(() => looksCustom(page)).toEqual(['faded', 'on', 'faded'])
+      await page.keyboard.press('Shift+Enter')
+      await expect.poll(() => items(page)).toEqual(['A', 'B (hidden) (hollow)', 'C'])
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Enter')
+      await expect.poll(() => items(page)).toEqual(['A', 'B (hidden) (hollow)', 'C (pinned)'])
+      await expect.poll(() => looksCustom(page)).toEqual(['faded', 'hidden', 'on'])
+      expect(await logs(page, key)).toEqual([
+        'hover label A', 'unhover label A', 'hover label B', 'click swatch B', 'hidden: B', 'unhover label B', 'hover label C', 'click label C',
+      ])
     })
   })
 }

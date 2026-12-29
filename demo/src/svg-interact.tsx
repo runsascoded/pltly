@@ -7,7 +7,8 @@
 import './page-theme'
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Plot, PlotlyProvider, useTraceHighlight, type PlotProps, type XRange } from 'pltly/react'
+import { LegendItem, Plot, PlotlyProvider, useTraceHighlight, type PlotProps, type XRange } from 'pltly/react'
+import { DEFAULT_COLORWAY } from 'pltly/core'
 import { FIXTURES, type InteractFixture } from './interact-fixtures'
 import { normColor } from './svg-compare'
 
@@ -237,12 +238,13 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     setErrorLog(l => [...l, entry])
   }, [key])
   const [legendLog, setLegendLog] = useState<string[]>([])
+  const pushLegend = useCallback((entry: string) => {
+    ;(window.legendItemLogs[key] ??= []).push(entry)
+    setLegendLog(l => [...l.slice(-5), entry])
+  }, [key])
   const legendHandlers = useMemo(() => {
-    if (!fx.legendEvents) return undefined
-    const push = (entry: string) => {
-      ;(window.legendItemLogs[key] ??= []).push(entry)
-      setLegendLog(l => [...l.slice(-5), entry])
-    }
+    if (!fx.legendEvents || fx.customLegend) return undefined
+    const push = pushLegend
     return {
       onLegendItem: (e: Parameters<NonNullable<PlotProps['onLegendItem']>>[0]) => {
         push(`${e.kind} ${e.target} ${e.trace}${e.shape === undefined ? '' : ` (shape ${e.shape}, curve ${e.curveNumber})`}`)
@@ -250,20 +252,47 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       },
       onHiddenTracesChange: (names: string[]) => push(`hidden: ${names.join(', ')}`),
     }
-  }, [fx, key])
+  }, [fx, pushLegend])
   const names = useMemo(() => props.data.map(t => (t as { name?: string }).name ?? ''), [props.data])
   const highlight = useTraceHighlight(names)
+  // `customLegend: 'targets'`: the swatch toggles (`hiddenTraces`), the label pins
+  const [hidden, setHidden] = useState<string[]>([])
+  const onTarget = (name: string) => (target: 'swatch' | 'label', kind: 'click' | 'hover' | 'unhover') => {
+    pushLegend(`${kind} ${target} ${name}`)
+    if (target === 'label' && kind !== 'click') highlight.setHoverTrace(kind === 'hover' ? name : null)
+    if (kind !== 'click') return
+    if (target === 'label') { highlight.togglePin(name); return }
+    const next = hidden.includes(name) ? hidden.filter(n => n !== name) : [...hidden, name]
+    setHidden(next)
+    pushLegend(`hidden: ${next.join(', ')}`)
+  }
   return (
     <div className="panel">
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600, maxWidth: '100%' }}>
         <AppBoundary>
-          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} />
+          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} {...fx.customLegend === 'targets' && { hiddenTraces: hidden }} />
         </AppBoundary>
       </div>
-      {fx.customLegend && (
+      {fx.customLegend === true && (
         <div className="custom-legend">
           {names.map(name => <button key={name} data-legend-button={name} {...highlight.handlers(name)}>{name}</button>)}
+        </div>
+      )}
+      {fx.customLegend === 'targets' && (
+        <div className="custom-legend">
+          {names.map((name, i) => (
+            <LegendItem
+              key={name}
+              type="line"
+              color={(props.data[i] as { line?: { color?: string } }).line?.color ?? DEFAULT_COLORWAY[i % DEFAULT_COLORWAY.length]}
+              label={name}
+              hidden={hidden.includes(name)}
+              pinned={highlight.pinnedTrace === name}
+              faded={highlight.activeTrace !== null && highlight.activeTrace !== name}
+              onTarget={onTarget(name)}
+            />
+          ))}
         </div>
       )}
       {fx.next && <button className="next" onClick={() => setN(n => n + 1)}>next ({n})</button>}
@@ -271,7 +300,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       {onXRangeChange && <div className="log">onXRangeChange: {xRangeLog.join(' → ')} (xRange: {JSON.stringify(xRange)})</div>}
       {annotationHandlers && <div className="log">annotations: {annotationLog.join(' → ')}</div>}
       {errorLog.length > 0 && <div className="log">onError: {errorLog.join(' → ')}</div>}
-      {legendHandlers && <div className="log legend-log">onLegendItem: {legendLog.join(' → ')}</div>}
+      {fx.legendEvents && <div className="log legend-log">{fx.customLegend ? 'onTarget' : 'onLegendItem'}: {legendLog.join(' → ')}</div>}
       <div className="log">onActiveTraceChange: {log.map(v => v ?? 'null').join(' → ')}</div>
     </div>
   )

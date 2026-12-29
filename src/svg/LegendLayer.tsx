@@ -1,7 +1,8 @@
 /** Renders the legend, and scrolls it when it's taller than `maxheight`. */
-import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { SHOW_ALL_TRACE, type LegendEntry, type LegendItemScene, type LegendItemSize, type LegendScene } from './legend'
 import type { LegendTarget } from '../interaction/legend-targets'
+import { useMatchMedia } from '../react/useMatchMedia'
 import { BarSwatch } from './PatternFill'
 import { TextAt, TextLines } from './TextLines'
 import { symbolPath, type MarkerSymbol } from './symbols'
@@ -61,6 +62,21 @@ export interface LegendRenderOpts {
 
 const IDLE: LegendItemState = { hovered: false, pinned: false, active: false, dimmed: false }
 
+/** A hit region's least height on a touch screen (a coarse pointer), px */
+export const TOUCH_HIT = 24
+
+/** Arrow keys (and Home / End): how far they step through the items */
+const STEPS: Record<string, number | 'first' | 'last'> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: 'first', End: 'last' }
+
+/** An item's keyboard focus: whether it's the legend's one tab stop, and has the focus ring */
+interface ItemFocus {
+  tabStop: boolean
+  ring: boolean
+  /** Keyboard focus came, or went */
+  onFocus: (trace: number) => void
+  onBlur: (trace: number) => void
+}
+
 /** A hollow swatch's outline, px */
 const HOLLOW_STROKE = 1.5
 
@@ -114,8 +130,18 @@ export function SymbolShapes({ symbol, hollow }: { symbol: Pick<LegendItemScene,
   )
 }
 
-function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendScene['font'], opts?: LegendRenderOpts }) {
-  const { text, hit, custom } = item
+function LegendItem({ item, font, opts, focus, minHit }: {
+  item: LegendItemScene
+  font: LegendScene['font']
+  opts?: LegendRenderOpts
+  /** Without it, the item isn't focusable (no handlers) */
+  focus?: ItemFocus
+  /** The hit regions' least height (`TOUCH_HIT` on touch) */
+  minHit: number
+}) {
+  const { text, custom } = item
+  const grow = max(0, (minHit - item.hit.height) / 2)
+  const hit = { ...item.hit, y: item.hit.y - grow, height: item.hit.height + 2 * grow }
   const h = opts?.handlers
   const weight = opts?.fontWeight?.(item.trace)
   const pinned = !!opts?.pinned?.(item.trace)
@@ -130,6 +156,33 @@ function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendS
   // the swatch's region runs to just before the text
   const edge = min(max(text.x - 2, hit.x), hit.x + hit.width)
   const hitProps = { fill: 'transparent', pointerEvents: 'all', style: { cursor: 'pointer' } } as const
+  // The keyboard: focus hovers the label (keyboard focus only: a click focuses the item too, and the pointer has
+  // hovered its part), Enter / Space click it, Shift+Enter / Space the swatch; arrows, Home and End step; Escape
+  // leaves
+  const keys = focus && {
+    role: 'button',
+    tabIndex: focus.tabStop ? 0 : -1,
+    'aria-pressed': all ? undefined : pinned,
+    'aria-label': item.name,
+    style: { outline: 'none' },
+    onFocus: (e: FocusEvent<SVGGElement>) => { if (e.currentTarget.matches(':focus-visible')) focus.onFocus(item.trace) },
+    onBlur: () => { if (focus.ring) focus.onBlur(item.trace) },
+    onKeyDown: (e: KeyboardEvent<SVGGElement>) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        h?.onClick?.(item.trace, e.shiftKey ? 'swatch' : 'label')
+        return
+      }
+      if (e.key === 'Escape') { e.currentTarget.blur(); return }
+      const step = STEPS[e.key]
+      if (step === undefined) return
+      e.preventDefault()
+      const items = Array.from(e.currentTarget.parentElement!.querySelectorAll<SVGGElement>(':scope > .pltly-legend-item[tabindex]'))
+      const n = items.length
+      const i = items.indexOf(e.currentTarget)
+      items[step === 'first' ? 0 : step === 'last' ? n - 1 : (i + step + n) % n].focus()
+    },
+  }
   return (
     <g
       className={[
@@ -143,9 +196,13 @@ function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendS
       opacity={item.opacity === 1 ? undefined : item.opacity}
       {...!split && on('label')}
       onDoubleClick={h?.onDoubleClick && !all ? () => h.onDoubleClick!(item.trace) : undefined}
+      {...keys}
     >
       {pinned && opts?.pinBox && !custom && (
-        <rect className="pltly-legend-pin" x={hit.x} y={hit.y} width={hit.width} height={hit.height} rx={3} fill={font.color} fillOpacity={0.1} stroke={font.color} strokeOpacity={0.4} pointerEvents="none" />
+        <rect className="pltly-legend-pin" x={item.hit.x} y={item.hit.y} width={item.hit.width} height={item.hit.height} rx={3} fill={font.color} fillOpacity={0.1} stroke={font.color} strokeOpacity={0.4} pointerEvents="none" />
+      )}
+      {focus?.ring && (
+        <rect className="pltly-legend-focus" x={item.hit.x - 1} y={item.hit.y - 1} width={item.hit.width + 2} height={item.hit.height + 2} rx={4} fill="none" stroke={font.color} strokeWidth={1.5} strokeOpacity={0.8} pointerEvents="none" />
       )}
       {custom
         ? (
@@ -224,6 +281,14 @@ function useLegendScroll(maxTop: number, barMax: number, startAtEnd: boolean) {
     }
   }, [maxTop])
 
+  /** Scrolls an item (`y0`–`y1`, in the items' coordinates) into the clip (`c0`–`c1`): the least it takes, but the first
+   *  and last items to either end */
+  const reveal = useCallback((y0: number, y1: number, c0: number, c1: number, end?: 'first' | 'last') => {
+    const t = topRef.current
+    const to = end === 'first' ? 0 : end === 'last' ? maxTop : y0 - t < c0 ? y0 - c0 : y1 - t > c1 ? y1 - c1 : t
+    if (to !== t) setScrolled(max(0, min(to, maxTop)))
+  }, [maxTop])
+
   const drag = useRef<{ y: number, top: number } | null>(null)
   const bar = {
     onPointerDown: (e: PointerEvent<SVGRectElement>) => {
@@ -238,14 +303,44 @@ function useLegendScroll(maxTop: number, barMax: number, startAtEnd: boolean) {
     onPointerUp: () => { drag.current = null },
     onPointerCancel: () => { drag.current = null },
   }
-  return { ref, top, bar }
+  return { ref, top, bar, reveal }
 }
 
 export function LegendLayer({ legend, opts }: { legend: LegendScene, opts?: LegendRenderOpts }) {
   const { bg, scroll } = legend
   const clipId = `pltly-legend-${useId().replace(/:/g, '')}`
-  const { ref, top, bar } = useLegendScroll(scroll?.max ?? 0, scroll?.barMax ?? 0, scroll?.startAtEnd ?? false)
-  const items = legend.items.map(item => <LegendItem key={item.trace} item={item} font={legend.font} opts={opts} />)
+  const { ref, top, bar, reveal } = useLegendScroll(scroll?.max ?? 0, scroll?.barMax ?? 0, scroll?.startAtEnd ?? false)
+  const h = opts?.handlers
+  const interactive = !!(h?.onClick || h?.onMouseOver)
+  const minHit = useMatchMedia('(pointer: coarse)') && interactive ? TOUCH_HIT : 0
+  // One tab stop: the pinned item's, else the last focused, else the first. `ring`: the item keyboard focus is on
+  const [focused, setFocused] = useState<number | null>(null)
+  const [ring, setRing] = useState<number | null>(null)
+  const traces = legend.items.map(i => i.trace)
+  const tabStop = [traces.find(t => opts?.pinned?.(t)), focused].find(t => t !== undefined && t !== null && traces.includes(t)) ?? traces[0]
+  const onFocus = (trace: number) => {
+    setFocused(trace)
+    setRing(trace)
+    const k = legend.items.findIndex(i => i.trace === trace)
+    const item = legend.items[k]
+    const end = k === 0 ? 'first' : k === legend.items.length - 1 ? 'last' : undefined
+    if (scroll && item) reveal(item.hit.y, item.hit.y + item.hit.height, scroll.clip.y, scroll.clip.y + scroll.clip.height, end)
+    h?.onMouseOver?.(trace, 'label')
+  }
+  const onBlur = (trace: number) => {
+    setRing(r => r === trace ? null : r)
+    h?.onMouseOut?.(trace, 'label')
+  }
+  const items = legend.items.map(item => (
+    <LegendItem
+      key={item.trace}
+      item={item}
+      font={legend.font}
+      opts={opts}
+      minHit={minHit}
+      focus={interactive ? { tabStop: item.trace === tabStop, ring: ring === item.trace, onFocus, onBlur } : undefined}
+    />
+  ))
   return (
     <g ref={ref} className="pltly-legend">
       <rect
