@@ -32,7 +32,7 @@ src/
 │   ├── x-range.ts       # A controlled x range (`xRange` / `onXRangeChange`, both backends): read from relayout updates, compared, set on a layout
 │   ├── colorway.ts      # DEFAULT_COLORWAY: plotly's trace colors (both backends, pies)
 │   ├── color.ts         # Color parse/mix/contrast (default grid color, bar opacity, text on a fill), contrastRatio / readableText (WCAG 4.5:1); internal, not exported from `pltly/core`
-│   ├── measure.ts       # MeasureText; canvas text measurement (the SVG backend's layout, pies), cached, the cache cleared when fonts finish loading (`subscribeFonts`: a webfont after the first layout, and charts lay out again); `pltly/svg` exports it
+│   ├── measure.ts       # MeasureText; canvas text measurement (the SVG backend's layout, pies; both draw text `geometricPrecision`, as it's measured, so Linux's hinting doesn't widen it), cached, the cache cleared when fonts finish loading (`subscribeFonts`: a webfont after the first layout, and charts lay out again); `pltly/svg` exports it
 │   └── index.ts
 ├── react/             # React hooks and components
 │   ├── Plot.tsx         # Composed <Plot> with all features wired together; `backend` takes another renderer

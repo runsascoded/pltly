@@ -27,7 +27,7 @@ describe('SvgPlot (static markup)', () => {
         measureText={measureText}
       />,
     )
-    expect(elements(html, 'svg')).toEqual([{ class: 'pltly-svg', width: '300', height: '200', viewBox: '0 0 300 200', 'font-family': '&quot;Open Sans&quot;, verdana, arial, sans-serif', style: 'display:block;overflow:visible' }])
+    expect(elements(html, 'svg')).toEqual([{ class: 'pltly-svg', width: '300', height: '200', viewBox: '0 0 300 200', 'font-family': '&quot;Open Sans&quot;, verdana, arial, sans-serif', 'text-rendering': 'geometricPrecision', style: 'display:block;overflow:visible' }])
     // x range [0.5, 2.5] (bar extents) over 240px: 0.8-wide bars → 96px
     expect(elements(html, 'rect').filter(r => r.fill === '#123456').map(r => [r.x, r.width])).toEqual([['52', '96'], ['172', '96']])
     expect(elements(html, 'polyline').map(p => [p.stroke, p['stroke-width'], p['stroke-dasharray']])).toEqual([['#abcdef', '2', '9px,9px']])

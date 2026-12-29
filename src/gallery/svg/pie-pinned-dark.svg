@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="560" height="300" viewBox="0 0 560 300" class="pltly-pie" role="group" font-family="Inter" font-size="12" style="--pltly-text:#e4e4e4;--pltly-paper-bg:#1a1a2e;background:#1a1a2e">
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="300" viewBox="0 0 560 300" class="pltly-pie" role="group" font-family="Inter" font-size="12" text-rendering="geometricPrecision" style="--pltly-text:#e4e4e4;--pltly-paper-bg:#1a1a2e;background:#1a1a2e">
 <g transform="translate(165.455078125,150)">
 <path class="pltly-pie-wedge" data-label="Rent" d="M110.21,41.03A117.6,117.6 0 0 1 -117.5,-4.89L-58.75,-2.44A58.8,58.8 0 0 0 55.1,20.52Z" fill="#1f77b4" stroke="var(--pltly-paper-bg, #fff)" stroke-width="1" opacity="0.3" aria-label="Rent: $1.5k (45%)" style="transition:opacity 0.15s, transform 0.15s;cursor:pointer;outline:none" data-pltly-keep-pin="" role="button" tabindex="-1" aria-pressed="false">
 </path>

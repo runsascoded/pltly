@@ -222,6 +222,10 @@ function useContainerSize(enabled: boolean) {
 }
 
 const EMPTY_LAYOUT: Layout = {}
+/** Text drawn as it's measured (`canvasMeasureText`'s): unhinted, its glyphs at fractional positions. Otherwise Chrome
+ *  on Linux at 1× hints SVG text, rounding each glyph's advance, and a label runs up to a few px past the width the
+ *  layout gave it (into a pole beside it, or the next item) */
+const TEXT_RENDERING = 'geometricPrecision'
 const NO_TRACES: Trace[] = []
 const NO_NAMES: ReadonlySet<string> = new Set()
 
@@ -942,6 +946,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       height={scene.height}
       viewBox={`0 0 ${scene.width} ${scene.height}`}
       fontFamily={scene.font.family}
+      textRendering={TEXT_RENDERING}
       overflow={standalone ? 'visible' : undefined}
       style={standalone ? undefined : { display: 'block', overflow: 'visible' }}
     >

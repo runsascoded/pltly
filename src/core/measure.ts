@@ -54,7 +54,9 @@ export const canvasMeasureText: MeasureText = (text, font) => {
     if (!ctx) throw new Error('pltly: no canvas 2D context for text measurement')
     ctx.font = css
     // SVG `<text>` kerns (e.g. Arial "Pe", "Am"); canvas' default `textRendering` ('auto') doesn't at
-    // small sizes, which made widths up to ~0.9px wider than plotly's `getBoundingClientRect`
+    // small sizes, which made widths up to ~0.9px wider than plotly's `getBoundingClientRect`. The SVG
+    // backend and pies draw their text `geometricPrecision` too, so it runs as wide as measured where
+    // Chrome would otherwise hint it (Linux, at 1×)
     if ('textRendering' in ctx) ctx.textRendering = 'geometricPrecision'
     const tm = ctx.measureText(text)
     m = { width: tm.width, height: font.size, ascent: tm.fontBoundingBoxAscent, descent: tm.fontBoundingBoxDescent, inkAscent: tm.actualBoundingBoxAscent, inkDescent: tm.actualBoundingBoxDescent }

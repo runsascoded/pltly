@@ -137,7 +137,7 @@ function PieSvg(props: PieChartProps & { width: number }) {
     <svg
       xmlns="http://www.w3.org/2000/svg" width={L.width} height={L.height} viewBox={`0 0 ${L.width} ${L.height}`}
       className={['pltly-pie', className].filter(Boolean).join(' ')} role="group" aria-label={ariaLabel}
-      fontFamily={font.family} fontSize={font.size} style={style}
+      fontFamily={font.family} fontSize={font.size} textRendering="geometricPrecision" style={style}
     >
       <g transform={`translate(${L.cx},${L.cy})`}>
         {L.wedges.map(w => {

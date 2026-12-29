@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="pltly-svg" width="560" height="320" viewBox="0 0 560 320" font-family="Inter" overflow="visible">
+<svg xmlns="http://www.w3.org/2000/svg" class="pltly-svg" width="560" height="320" viewBox="0 0 560 320" font-family="Inter" text-rendering="geometricPrecision" overflow="visible">
 <defs>
 <clipPath id="pltly-clip-R0-xy">
 <rect x="34" y="42" width="520" height="252">
