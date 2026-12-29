@@ -107,7 +107,8 @@ export interface SvgBackendProps extends PlotBaseProps {
   /** What the figure needs beyond scatter and bar traces: `histogram`, `heatmap`, `scattergl`, `scaleanchor`, `images`,
    *  and `pan` for gestures that move the plot (drag, wheel, pinch), from `pltly/svg/modules`, so apps that don't use
    *  them don't bundle them. A figure that needs one it wasn't given throws `UnsupportedFeatureError` naming it
-   *  (plotly's default `dragmode` asks for nothing: without `pan`, a drag just doesn't zoom), on every device (the
+   *  (plotly's default `dragmode` asks for nothing: without `pan`, a drag just doesn't zoom, which a development build
+   *  notes in the console, once per page; `dragmode: false` drops it), on every device (the
    *  mobile layout doesn't hide a request for gestures without `pan`). Keep the array stable (module-level or
    *  memoized). */
   modules?: SvgPlotProps['modules']

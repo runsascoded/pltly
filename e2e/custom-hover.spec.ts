@@ -23,8 +23,8 @@ const IDLE: CustomHoverC = { isActive: false, x: null, groups: [], position: nul
  *  fixtures' points 1, 3, 6, 8 and 10, within plotly's 20px `hoverdistance`. */
 const AT = [0.02, 0.24, 0.54, 0.79, 0.98]
 
-async function open(page: Page, id: string, backend: Backend, wiring: Wiring) {
-  await page.goto(`/custom-hover.html?fixture=${id}&backend=${backend}&wiring=${wiring}`)
+async function open(page: Page, id: string, backend: Backend, wiring: Wiring, query = '') {
+  await page.goto(`/custom-hover.html?fixture=${id}&backend=${backend}&wiring=${wiring}${query}`)
   const plot = page.locator(plotSelector(backend)).first()
   await plot.waitFor()
   const box = (await plot.boundingBox())!
@@ -92,4 +92,17 @@ test.describe('touch', () => {
     if (isStock) expect(plotly.states.map(s => s.x)).toEqual([null, null, null, null])
     else expect(svg).toEqual(plotly)
   })
+})
+
+test('`HoverBox`: the page\'s colors, light or dark (following a change); `--pltly-hover-*` override them', async ({ page }) => {
+  const { at } = await open(page, CUSTOM_HOVER_FIXTURES[0].id, 'svg', 'prop', '&theme=light')
+  await page.mouse.move(...at(AT[2]))
+  const box = page.locator('.tooltip')
+  const colors = () => box.evaluate(e => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color])
+  // (`LIGHT_THEME`'s `bg` and `font`, then `DARK_THEME`'s)
+  expect(await colors()).toEqual(['rgb(255, 255, 255)', 'rgb(33, 37, 41)'])
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
+  await expect.poll(colors).toEqual(['rgb(26, 26, 46)', 'rgb(228, 228, 228)'])
+  await page.evaluate(() => document.documentElement.style.setProperty('--pltly-hover-bg', 'rgb(1, 2, 3)'))
+  expect(await colors()).toEqual(['rgb(1, 2, 3)', 'rgb(228, 228, 228)'])
 })

@@ -33,7 +33,7 @@ import type { PanModule, ScatterglModule, SvgModule } from './modules'
 import { TextAt, TextLines } from './TextLines'
 import type { DoubleClick, TouchMode } from './pan'
 import type { RelayoutUpdate } from './usePan'
-import { gestureAsks } from './movable'
+import { dragAxes, gestureAsks } from './movable'
 import { recordFigure, SVG_PLOT_CLASS } from './figure'
 import { ErrorFrame, PlotErrorBoundary, type ErrorFallback } from './PlotErrorBoundary'
 import { errorReporter } from '../core/errors'
@@ -204,11 +204,33 @@ const NO_PAN: Gestures = {
   ZoomLayer: () => null,
 }
 
+/** What a development build logs (once per page) for a plot whose drag would zoom, with `pan`. */
+const DRAG_NOTE = "[pltly] A plot leaves `dragmode` unset (plotly's default, 'zoom') but has no `pan` module, so dragging " +
+  "over it does nothing. To zoom, pass `pan` from 'pltly/svg/modules' in `modules`; to drop this note, set `dragmode: false`. " +
+  '(Development builds only, once per page.)'
+let dragNoted = false
+
+/** (Node's, or what a bundler writes in its place; the build has no Node types) */
+declare const process: { env: { NODE_ENV?: string } }
+
+/** A development build: bundlers replace `process.env.NODE_ENV` (as React's own checks need it); a browser with nothing
+ *  to replace it throws, and isn't one. */
+function isDev(): boolean {
+  try { return process.env.NODE_ENV !== 'production' } catch { return false }
+}
+
 /** A plot that asks for gestures (`gestureAsks`) without the `pan` module: reported once per change (`strict`: thrown,
- *  to the error boundary). */
+ *  to the error boundary). One that leaves `dragmode` unset asks for nothing (a drag just doesn't zoom), but a
+ *  development build notes it, once per page: a plot that zoomed before `pan` was a module doesn't, silently. */
 function useGesturesReport(pan: boolean, layout: Layout, scrollZoom: boolean | undefined, touch: TouchMode, strict: boolean) {
   const asked = pan ? '' : gestureAsks(layout, scrollZoom, touch).join(', ')
   useMemo(() => { if (asked) reporter(strict)(asked, needsModule('pan')) }, [asked, strict])
+  const wouldZoom = !pan && layout.dragmode === undefined && dragAxes(layout).length > 0
+  useEffect(() => {
+    if (!wouldZoom || dragNoted || !isDev()) return
+    dragNoted = true
+    console.info(DRAG_NOTE)
+  }, [wouldZoom])
 }
 
 /** Pin `layout`'s axes to `scene`'s resolved ranges (plotly's `applyFadeSolo` pins them after a

@@ -59,6 +59,7 @@ src/
 │   ├── useRepelLabels.ts
 │   ├── useNotes.ts          # Which plot notes are open: hovered (marker, covered point, row) or pinned; handlers for either backend's <Plot>
 │   ├── PlotNotes.tsx        # <PlotNotes>: the open notes' text below the plot
+│   ├── HoverBox.tsx         # <HoverBox>: `useCustomHover`'s box by the pointer, on the page's colors (`useTheme`; `--pltly-hover-bg` / `-color` / `-border` override them)
 │   ├── HoverDock.tsx        # useHoverDock: `hover: 'dock'` / `'auto'` (both backends' <Plot>): the numbers at the hovered x (`figureTable`'s row, the legend's order) in a fixed-height panel under the chart; a click / tap pins, a scrub moves the pin, ×, Escape or a click outside unpins
 │   ├── PlotDataTable.tsx    # <PlotDataTable>: a "Table" toggle (the numbers plotted, `figureTable`) and a "CSV" download under a chart; both backends' `datatable` prop renders it. useDataTable: the buttons (icons, with tooltips) for a row the page has, the table apart
 │   └── index.ts
@@ -137,7 +138,7 @@ src/
 │   ├── pan.ts           # `dragmode` `'pan'` / `'zoom'`: which axes move, pan and zoom-box math (aspect-locked when constrained), wheel zoom and pinch math, plotly's `onRelayout` update
 │   ├── usePan.ts        # The drag: pan previews, the zoom box, wheel zoom (`scrollZoom`), two-finger pinch, keeps the ranges, double-click / double-tap reset
 │   ├── GlCanvas.tsx     # `scattergl` traces on a canvas over the plot (plotly's WebGL layer); `sceneToSvg` draws them as SVG
-│   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG (bar labels over shapes with `bartextlayer: 'above'`), legend + hover interactions
+│   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG (bar labels over shapes with `bartextlayer: 'above'`), legend + hover interactions; gestures asked for without `pan` (and, in development builds, a note for a drag that would zoom)
 │   ├── PlotErrorBoundary.tsx  # A plot that fails to draw: caught (by default; `onError`), and a box its size says so (`errorFallback`)
 │   └── index.ts
 ├── pie/               # `pltly/pie`: pies and donuts, our own design (not plotly's `pie`; specs/pie.md); no plotly.js, no SVG-backend code

@@ -6,7 +6,7 @@
 import './page-theme'
 import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Plot, PlotlyProvider, useCustomHover } from 'pltly/react'
+import { HoverBox, Plot, PlotlyProvider, useCustomHover } from 'pltly/react'
 import { CUSTOM_HOVER_FIXTURES, type CustomHoverFixture } from './custom-hover-configs'
 
 import { BACKENDS, type Backend } from './backends'
@@ -55,12 +55,15 @@ function Panel({ fx, backend, wiring }: { fx: CustomHoverFixture, backend: Backe
               onHover={hover.handleHover}
               onUnhover={hover.handleUnhover}
             />}
-        {isActive && position && (
-          <div className="tooltip" style={{ position: 'absolute', left: position.x + 8, top: position.y, background: '#222', color: '#eee', padding: '4px 8px', fontSize: 12, pointerEvents: 'none' }}>
-            <b>{String(x)}</b>
-            {groups.map(g => <div key={g.key}>{g.key}: {g.point.y}</div>)}
-          </div>
-        )}
+        {/* (its colors: the page's, light or dark) */}
+        <HoverBox state={hover} className="tooltip">
+          {(groups, x) => (
+            <>
+              <b>{String(x)}</b>
+              {groups.map(g => <div key={g.key}>{g.key}: {g.point.y}</div>)}
+            </>
+          )}
+        </HoverBox>
       </div>
     </div>
   )

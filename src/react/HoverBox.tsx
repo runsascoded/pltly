@@ -1,6 +1,8 @@
 import React, { useRef, useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
+import type { PlotTheme } from '../core/theme'
 import type { CustomHoverState, HoverGroup, HoverTrace } from './useCustomHover'
+import { useTheme } from './useTheme'
 
 export interface HoverBoxProps<T extends object = HoverTrace> {
   state: CustomHoverState<T>
@@ -11,18 +13,23 @@ export interface HoverBoxProps<T extends object = HoverTrace> {
   className?: string
   /** Inline styles for the outer container */
   style?: CSSProperties
+  /** Its colors' defaults (the plot's `theme`, if it has its own). Default: the page's, light or dark (`useTheme`:
+   *  `<html data-theme>`, else `prefers-color-scheme`), as `<Plot>`'s hover boxes take them */
+  theme?: PlotTheme
 }
 
 /**
  * Positioned hover box that renders near the Plotly hover location.
- * Handles viewport-aware flipping and dark/light theme via CSS variables.
+ * Handles viewport-aware flipping; its colors follow the page's light or dark theme (`theme`).
  *
  * Style with CSS variables:
- * - `--pltly-hover-bg` (default: `rgba(26, 26, 46, 0.95)`)
- * - `--pltly-hover-border` (default: `#555`)
- * - `--pltly-hover-color` (default: `#eee`)
+ * - `--pltly-hover-bg` (default: the theme's background)
+ * - `--pltly-hover-border` (default: its text color, at 30%)
+ * - `--pltly-hover-color` (default: the theme's text color)
  */
-export function HoverBox<T extends object = HoverTrace>({ state, children, offset, className, style }: HoverBoxProps<T>) {
+export function HoverBox<T extends object = HoverTrace>({ state, children, offset, className, style, theme: themeProp }: HoverBoxProps<T>) {
+  const page = useTheme().theme
+  const theme = themeProp ?? page
   const { groups, x, position, isActive } = state
   const boxRef = useRef<HTMLDivElement>(null)
   const [flip, setFlip] = useState<{ x: boolean; y: boolean }>({ x: false, y: false })
@@ -52,12 +59,12 @@ export function HoverBox<T extends object = HoverTrace>({ state, children, offse
     left,
     top,
     transform: `translate(${flip.x ? '-100%' : '0'}, ${flip.y ? '-100%' : '0'})`,
-    background: 'var(--pltly-hover-bg, rgba(26, 26, 46, 0.95))',
-    border: '1px solid var(--pltly-hover-border, #555)',
+    background: `var(--pltly-hover-bg, ${theme.bg})`,
+    border: '1px solid var(--pltly-hover-border, color-mix(in srgb, currentColor 30%, transparent))',
     borderRadius: 4,
     padding: '6px 10px',
     fontSize: 12,
-    color: 'var(--pltly-hover-color, #eee)',
+    color: `var(--pltly-hover-color, ${theme.font})`,
     pointerEvents: 'none',
     whiteSpace: 'nowrap',
     zIndex: 1000,

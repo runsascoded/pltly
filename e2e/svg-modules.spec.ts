@@ -71,3 +71,31 @@ test('the zoom box shades light over a dark page (`?theme=dark`: the page and it
   expect(await page.evaluate(() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor])).toEqual(['dark', 'rgb(23, 23, 26)'])
   expect(await drag(page, 'zoom', [120, 60])).toBe('rgba(255,255,255,0.3)')
 })
+
+test('a development build notes, once per page, a plot whose drag would zoom with `pan`, without it', async ({ page }) => {
+  const infos: string[] = []
+  const warnings: string[] = []
+  // (pltly's; React's dev build logs its own)
+  page.on('console', m => {
+    if (m.type() === 'info' && m.text().startsWith('[pltly]')) infos.push(m.text())
+    if (m.type() === 'warning') warnings.push(m.text())
+  })
+  const NOTE = "[pltly] A plot leaves `dragmode` unset (plotly's default, 'zoom') but has no `pan` module, so dragging over it " +
+    "does nothing. To zoom, pass `pan` from 'pltly/svg/modules' in `modules`; to drop this note, set `dragmode: false`. " +
+    '(Development builds only, once per page.)'
+  // (two such plots)
+  await page.goto('/svg-interact.html?fixture=zoom,legend-shapes&backend=svg&modules=')
+  for (const id of ['zoom', 'legend-shapes']) await page.locator(bg(id)).waitFor()
+  expect(infos).toEqual([NOTE])
+  // (an explicit `dragmode` fails instead; with `pan`, a drag zooms)
+  for (const [id, modules] of [['pan-x', ''], ['zoom', 'pan']]) {
+    infos.length = 0
+    await open(page, id, modules)
+    expect([id, modules, infos]).toEqual([id, modules, []])
+  }
+  // (`strict: false`: an explicit `dragmode` is warned about, and the plot draws; no note besides)
+  infos.length = 0
+  await page.goto('/svg-interact.html?fixture=pan-x&backend=svg&modules=&strict=0')
+  await page.locator(bg('pan-x')).waitFor()
+  expect({ infos, warnings }).toEqual({ infos: [], warnings: ["pltly/svg: ignoring unsupported layout.dragmode (needs `pan` from 'pltly/svg/modules', in `modules`)"] })
+})
