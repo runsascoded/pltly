@@ -775,6 +775,55 @@ function legendTargetFixtures(): InteractFixture[] {
       config,
     },
   })
+  // crashes' /days: a row per year, a column per day of the year; each moving day marked on each row, and its legend
+  // item over its median column (`legendx`); "next" lines the rows up on Thanksgiving, which moves them
+  const YEARS = Array.from({ length: 10 }, (_, i) => 2015 + i)
+  const doy = (y: number, m: number, d: number) => (Date.UTC(y, m, d) - Date.UTC(y, 0, 1)) / 864e5
+  /** The `n`th (from 1; -1: last) weekday `wd` (0: Sunday) of month `m` */
+  const nth = (y: number, m: number, wd: number, n: number) => {
+    if (n < 0) {
+      const last = new Date(Date.UTC(y, m + 1, 0))
+      return doy(y, m, last.getUTCDate() - (last.getUTCDay() - wd + 7) % 7)
+    }
+    return doy(y, m, 1 + (wd - new Date(Date.UTC(y, m, 1)).getUTCDay() + 7) % 7 + 7 * (n - 1))
+  }
+  const MOVING: { key: string, name: string, color: string, day: (y: number) => number }[] = [
+    { key: 'dst-start', name: 'DST starts', color: '#00b894', day: y => nth(y, 2, 0, 2) },
+    { key: 'memorial', name: 'Memorial Day', color: '#e24d8b', day: y => nth(y, 4, 1, -1) },
+    { key: 'labor', name: 'Labor Day', color: '#008a17', day: y => nth(y, 8, 1, 1) },
+    { key: 'halloween', name: 'Halloween', color: '#d28e05', day: y => doy(y, 9, 31) },
+    { key: 'dst-end', name: 'DST ends', color: '#f47230', day: y => nth(y, 10, 0, 1) },
+    { key: 'thanksgiving', name: 'Thanksgiving', color: '#6a4ce2', day: y => nth(y, 10, 4, 4) },
+  ]
+  const median = (vs: number[]) => [...vs].sort((a, b) => a - b)[vs.length >> 1]
+  const daysFigure = (shift: (y: number) => number): InteractFixture['props'] => ({
+    data: [{
+      type: 'heatmap', x: Array.from({ length: 366 }, (_, i) => i), y: YEARS, ygap: 1, colorscale: 'Blues', hoverongaps: false,
+      z: YEARS.map(y => Array.from({ length: 366 }, (_, c) => {
+        const d = c - shift(y)
+        return d < 0 || d >= 365 ? null : 300 + 120 * Math.sin(d / 58) + ((d * 37 + y * 11) % 90) + (d % 7 === 5 ? 160 : 0)
+      })),
+      colorbar: { thickness: 10, len: 0.9, outlinewidth: 0 },
+    }],
+    layout: {
+      ...baseLayout,
+      height: 330,
+      margin: { t: 20, r: 10, b: 30, l: 44 },
+      hovermode: 'closest',
+      showlegend: true,
+      legend: { placement: 'x', swatch: { click: 'toggle' }, label: { click: false }, showall: true, font: { size: 12 } },
+      xaxis: { range: [-0.5, 365.5], showgrid: false, zeroline: false, tickmode: 'array', tickvals: [15, 105, 196, 288], ticktext: ['Jan', 'Apr', 'Jul', 'Oct'] },
+      yaxis: { range: [2014.5, 2024.5], dtick: 2, showgrid: false, zeroline: false },
+      shapes: MOVING.flatMap(md => YEARS.map((y, i) => ({
+        type: 'line' as const, xref: 'x' as const, yref: 'y' as const, x0: md.day(y) + shift(y), x1: md.day(y) + shift(y), y0: y + 0.5, y1: y + 0.25,
+        line: { color: md.color, width: 2 }, legendgroup: md.key,
+        ...i === 0 && { name: md.name, showlegend: true, legendx: median(YEARS.map(yy => md.day(yy) + shift(yy))) },
+      }))),
+    },
+    config,
+    legendTip: (item, target) => target === 'swatch' ? item.hidden ? `Mark ${item.trace} on each row` : `Hide ${item.trace}'s marks` : null,
+  })
+  const thanksgiving = MOVING.find(m => m.key === 'thanksgiving')!
   const lines = ['Crashes', 'Injuries', 'Deaths'].map((name, i) => ({
     type: 'scatter' as const, mode: 'lines' as const, name, x, y: x.map(v => 10 * (i + 1) + ((v * (7 + 3 * i)) % 9)),
   }))
@@ -814,6 +863,16 @@ function legendTargetFixtures(): InteractFixture[] {
         config,
         legendTip: (item, target) => `${target === 'swatch' ? 'The swatch' : 'The label'}: ${item.hidden ? 'show' : 'hide'} ${item.trace}`,
       },
+    },
+    {
+      id: 'legend-at-x',
+      title: "Legend items over their x (`legend.placement: 'x'`, `legendx`): crashes' /days",
+      note: "each moving day's item stands over its median column, a line down to the rows; where they'd overlap they stack (Halloween, DST ends, Thanksgiving), and no line crosses an item. \"Hide all\" (no x) goes at the left. The swatch shows or hides a day's marks; \"next\" lines the rows up on Thanksgiving, and the items follow",
+      svgOnly: true,
+      width: 760,
+      legendEvents: true,
+      props: daysFigure(() => 0),
+      next: (_, n) => daysFigure(n % 2 ? y => 330 - thanksgiving.day(y) : () => 0),
     },
     legendShapes('legend-shapes', 'Shapes as legend items (`shapes[].showlegend`)', "a swatch hides or shows its holiday's marks; the label is the app's (`label.click: false`)", { click: false }),
     legendShapes('legend-shapes-pin', 'Shapes as legend items, the label pinning (the default)', "a shape's item isn't pinned"),

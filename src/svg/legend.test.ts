@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { showsLegend, type LegendEntry, type LegendItemSize, type LegendScene, type MeasureText } from './legend'
+import { showsLegend, stripTiers, type LegendEntry, type LegendItemSize, type LegendScene, type MeasureText, type StripSlot } from './legend'
 import { autoMargins } from './margins'
 import { layoutScene } from './scene'
 import type { Layout, Trace } from './schema'
 
 /** Deterministic stub: every character is half an em wide. */
+const { floor, max, min } = Math
+
 const measureText: MeasureText = (text, font) => ({ width: text.length * font.size / 2, height: font.size })
 const scene = (data: Trace[], layout: Layout) => layoutScene(data, { width: 500, height: 300, ...layout }, { width: 500, height: 300, measureText })
 const line = (name: string, extra: Partial<Trace> = {}): Trace => ({ type: 'scatter', mode: 'lines', name, x: [0, 1], y: [0, 1], ...extra } as Trace)
@@ -348,5 +350,98 @@ describe('shapes as legend items (`shapes[].showlegend`)', () => {
       showsLegend([], { shapes: [{ ...shapes[0], visible: false }] }),
       showsLegend([], { shapes: [shapes[1]] }),
     ]).toEqual([true, false, false])
+  })
+})
+
+describe("`legend.placement: 'x'`: items over their x, in tiers", () => {
+  const flag = { at: 5, drawn: 5, end: 21, top: 0, color: 'c' }
+  const bounds = { lo: 0, hi: 1060, gap: 10, start: 50, fromRight: false }
+  /** Each slot as `[tier, left, pole]`, and `'flip'` when flipped */
+  const placed = (slots: StripSlot[]) => slots.map(s => s.flip ? [s.tier, s.left, s.pole, 'flip'] : [s.tier, s.left, s.pole])
+  const days: [string, number | null, number][] = [
+    ['DST starts', 189, 100], ['Memorial Day', 402, 120], ['Labor Day', 670, 98],
+    ['Halloween', 830, 102], ['DST ends', 839, 94], ['Thanksgiving', 899, 114], ['Hide all', null, 50],
+  ]
+
+  it("/days' moving days: the fewest tiers with no crossing, items flipped (text before their x) where that saves one; no x: from `start`", () => {
+    expect(placed(stripTiers(days.map(([, x, width]) => ({ x, width, pole: flag })), bounds))).toEqual([
+      [0, 184, 189], [0, 397, 402],
+      // (Labor Day and Halloween flipped, leftward from their x: Halloween's text clears Thanksgiving's, DST ends
+      // over both, its pole clear of Halloween's text)
+      [0, 577, 670, 'flip'], [0, 733, 830, 'flip'], [1, 834, 839], [0, 894, 899],
+      [0, 50, null],
+    ])
+  })
+
+  it('no x: packed from the right end (`fromRight`), past items and the poles that pass through a tier', () => {
+    const items = [{ x: 950, width: 40, pole: flag }, { x: 700, width: 280, pole: flag }, { x: null, width: 60, pole: flag }]
+    // (700's item can't flip, past `lo`: overlapping 950's, it's in tier 1, its pole through tier 0 at 700; the last
+    // fits in tier 0 between that pole and 950's item)
+    expect(placed(stripTiers(items, { ...bounds, lo: 500, start: 1000, fromRight: true }))).toEqual([[0, 945, 950], [1, 695, 700], [0, 875, null]])
+    // (from the left, the same tier: after 700's pole)
+    expect(placed(stripTiers(items, { ...bounds, lo: 500, start: 690, fromRight: false }))).toEqual([[0, 945, 950], [1, 695, 700], [0, 703, null]])
+    // (with room to flip, all three in tier 0: 700's text before its x)
+    expect(placed(stripTiers(items, { ...bounds, start: 1000, fromRight: true }))).toEqual([[0, 945, 950], [0, 425, 700, 'flip'], [0, 875, null]])
+  })
+
+  it('items past the right end flip, their text before their x: a crowd there rises rightward', () => {
+    const items = [{ x: 950, width: 114, pole: flag }, { x: 900, width: 94, pole: flag }]
+    expect(placed(stripTiers(items, { ...bounds, hi: 1000 }))).toEqual([[1, 841, 950, 'flip'], [0, 811, 900, 'flip']])
+    // (past `STRIP_SEARCH`, only those that wouldn't fit)
+    const many = [...items, ...Array.from({ length: 8 }, (_, i) => ({ x: 10 + 40 * i, width: 20, pole: flag }))]
+    expect(placed(stripTiers(many, { ...bounds, hi: 1000 })).slice(0, 3)).toEqual([[1, 841, 950, 'flip'], [0, 811, 900, 'flip'], [0, 5, 10]])
+    // (one a little past it moves in, unflipped, as long as its pole still meets its symbol (5–21px in))
+    expect(placed(stripTiers([{ x: 960, width: 50, pole: flag }], { ...bounds, hi: 1000 }))).toEqual([[0, 950, 960]])
+    expect(placed(stripTiers([{ x: 980, width: 50, pole: flag }], { ...bounds, hi: 1000 }))).toEqual([[0, 935, 980, 'flip']])
+  })
+
+  it('one that has to move in from an end crosses its own pole, the last resort', () => {
+    // (too wide to stand on either side of its x)
+    expect(placed(stripTiers([{ x: 500, width: 900, pole: flag }], { ...bounds, hi: 1000 }))).toEqual([[0, 100, 500]])
+  })
+
+  // (the layout keeps poles 2px clear of items where it can: x's closer than that are drawn as near as they are)
+  it('a random sweep: no two items in a tier within `gap`, and no pole through anything drawn of an item below it', () => {
+    let seed = 7
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31
+    for (let n = 0; n < 200; n++) {
+      const items = Array.from({ length: 2 + floor(rand() * 9) }, () => ({ x: rand() < 0.1 ? null : 40 + rand() * 900, width: 30 + rand() * 120, pole: flag }))
+      // (wide enough that nothing moves to fit)
+      const slots = stripTiers(items, { ...bounds, hi: 2000 })
+      for (const s of slots) {
+        for (const o of slots) {
+          if (o === s) continue
+          if (o.tier === s.tier) expect([n, o.left >= s.right + 10 || o.right <= s.left - 10]).toEqual([n, true])
+          if (s.pole !== null && o.tier < s.tier) expect([n, s.pole < o.drawn[0] || s.pole > o.drawn[1]]).toEqual([n, true])
+        }
+      }
+    }
+  })
+
+  it('in a figure: each pole at its x on the axis, down to the plot; the strip above pushes the top margin; an x off the range has none', () => {
+    const shapes: Layout['shapes'] = [
+      { type: 'line', xref: 'x', x0: 2, x1: 2, y0: 0, y1: 1, yref: 'paper', name: 'two', showlegend: true, legendx: 2, line: { color: '#e6550d', width: 2 } },
+      { type: 'line', xref: 'x', x0: 2.2, x1: 2.2, y0: 0, y1: 1, yref: 'paper', name: 'near two', showlegend: true, legendx: 2.2, line: { color: '#31a354', width: 2 } },
+      { type: 'line', xref: 'x', x0: 8, x1: 8, y0: 0, y1: 1, yref: 'paper', name: 'eight', showlegend: true, legendx: 8, line: { color: '#756bb1', width: 2 } },
+      { type: 'line', xref: 'x', x0: 0, x1: 0, y0: 0, y1: 1, yref: 'paper', name: 'off', showlegend: true, legendx: 20, line: { color: '#636363', width: 2 } },
+    ]
+    const s = scene([line('a', { x: [0, 10], showlegend: false })], {
+      margin: { t: 10, b: 30, l: 40, r: 20 }, xaxis: { range: [0, 10] }, shapes, legend: { placement: 'x' },
+    })
+    const { x, y, width } = s.plot
+    const px = (v: number) => r2(x + width * v / 10)
+    const legend = s.legend!
+    expect(legend.items.map(i => [i.name, i.pole && r2(i.pole.x), i.pole && r2(i.pole.y2), i.pole?.color ?? null])).toEqual([
+      ['off', null, null, null],
+      ['two', px(2), r2(y), '#e6550d'],
+      ['near two', px(2.2), r2(y), '#31a354'],
+      ['eight', px(8), r2(y), '#756bb1'],
+    ])
+    // (two tiers: "near two" over its x, "two" a tier above it; "off", with no pole, at the left in the lower)
+    const rows = [...new Set(legend.items.map(i => r2(i.y)))]
+    const [upper, lower] = [min(...rows), max(...rows)]
+    expect([rows.length, legend.items.map(i => [i.name, r2(i.y)])]).toEqual([2, [['off', lower], ['two', upper], ['near two', lower], ['eight', lower]]])
+    // (the strip sits right over the plot, which it pushed down)
+    expect([r2(legend.y + legend.height), y > 10]).toEqual([r2(y), true])
   })
 })

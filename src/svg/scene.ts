@@ -1123,6 +1123,19 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     axes: axisIds.map(id => axes[id]),
     measure,
     itemSize: opts.legendItemSize,
+    legendAt: (mapped, gs) => t => {
+      if (!t.at) return null
+      if (t.at.axis === 'paper') {
+        const f = typeof t.at.x === 'number' ? t.at.x : NaN
+        return f >= 0 && f <= 1 ? gs.l + gs.w * f : null
+      }
+      const m = mapped[t.at.axis]
+      const l = shapePositions[t.at.axis](t.at.x as AxisInput)
+      if (l === undefined || !isFinite(l)) return null
+      const [a, b] = m.range.map(m.abs)
+      const px = m.abs(l)
+      return px >= min(a, b) - 0.5 && px <= max(a, b) + 0.5 ? px : null
+    },
     report,
     drawAxes: (gs, prev) => {
       const autoranged = byAxis(id => {
@@ -1340,6 +1353,8 @@ function layoutPasses(args: {
   axes: ResolvedAxis[]
   measure: MeasureText
   itemSize?: LegendItemSize
+  /** `legend.placement: 'x'`: an item's x, in px, by the axes as drawn */
+  legendAt: (mapped: Record<AxisId, Mapped>, gs: PlotSize) => (t: LegendTraceInput) => number | null
   report: Report
   drawAxes: (gs: PlotSize, prev: Record<AxisId, AxisPrev>) => DrawnAxes
 }): { gs: PlotSize, legend: LegendScene | null, colorbars: ColorbarScene[], axes: DrawnAxes } {
@@ -1363,8 +1378,10 @@ function layoutPasses(args: {
     const oldMargins = gs
     let legend: LegendScene | null = null
     let colorbars: ColorbarScene[] = []
+    // (a strip over the plot: laid out by the axes' x, after them; its push is the top margin, which doesn't move x)
+    const strip = L?.placement === 'x'
     const marginPushers = () => {
-      if (L) {
+      if (L && !strip) {
         const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize)
         legend = r.scene
         if (autoexpand) {
@@ -1381,6 +1398,11 @@ function layoutPasses(args: {
     if (didMarginChange(oldMargins, gs)) marginPushers()
     const drawn = args.drawAxes(gs, prev)
     if (autoexpand) axisPushes = axes.map(ax => drawn.results[ax.id].push)
+    if (L && strip) {
+      const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs))
+      legend = r.scene
+      if (autoexpand) legendPush = r.push
+    }
     const gsNew = doAutoMargin()
     if (didMarginChange(gs, gsNew) && ++redraws < maxRedraws) {
       gs = gsNew

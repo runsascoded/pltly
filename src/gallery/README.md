@@ -156,6 +156,18 @@ pltly: each year's total over its stack, summed over the drawn traces (`legendon
 
 ![`stacktotals`: totals over stacks][bars-stack-totals]
 
+### `legend.placement: 'x'`: each item over its x
+
+pltly: crashes' /days by week. Each moving day's item stands over its median week (`legendx`), a line down to the rows; Halloween and DST ends, a week apart, and Thanksgiving step up leftward, and no line crosses an item.
+
+![`legend.placement: 'x'`: each item over its x][legend-at-x]
+
+### …on a phone
+
+The same at 340px: more of the items overlap, so more tiers, each still over its week.
+
+![…on a phone][legend-at-x-narrow]
+
 [pie-expenses]: svg/pie-expenses.svg
 [pie-expenses-legend]: svg/pie-expenses-legend.svg
 [pie-donut]: svg/pie-donut.svg
@@ -181,3 +193,5 @@ pltly: each year's total over its stack, summed over the drawn traces (`legendon
 [bars-uniform-trace]: svg/bars-uniform-trace.svg
 [bars-uniform-counties]: svg/bars-uniform-counties.svg
 [bars-stack-totals]: svg/bars-stack-totals.svg
+[legend-at-x]: svg/legend-at-x.svg
+[legend-at-x-narrow]: svg/legend-at-x-narrow.svg

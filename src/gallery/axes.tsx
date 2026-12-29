@@ -8,14 +8,15 @@ import { interestPriority } from '../core/interest'
 import type { LabelCoverage } from '../core/plot-modes'
 import { barLabels } from '../plotly/bar-labels'
 import { withMeans } from '../plotly/means'
+import { heatmap, type SvgModule } from '../svg/modules'
 
-const { max } = Math
+const { floor, max } = Math
 
 const W = 560
 const H = 320
 
-const figure = ({ font, measureText }: GalleryEnv, data: Trace[], layout: Layout, { width = W, height = H } = {}) => (
-  <SceneSvg standalone scene={layoutScene(data, { width, height, font, ...layout }, { width, height, measureText })} />
+const figure = ({ font, measureText }: GalleryEnv, data: Trace[], layout: Layout, { width = W, height = H, modules }: { width?: number, height?: number, modules?: SvgModule[] } = {}) => (
+  <SceneSvg standalone scene={layoutScene(data, { width, height, font, ...layout }, { width, height, measureText, modules })} />
 )
 
 // crashes' "Car Crash Deaths": deaths by year (stacked bars), and the state's population (a line on a right y2)
@@ -167,6 +168,40 @@ const means = (plot: 'group' | 'lines') => (env: GalleryEnv) => {
   return figure(env, data, { barmode: 'group', showlegend: false, margin: { l: 34, r: plot === 'lines' ? 18 : 6, t: 10, b: 26 }, ...layout })
 }
 
+// crashes' /days, by week: a row per year, each moving day marked on its row, its legend item over its median week
+const DAY_YEARS = Array.from({ length: 10 }, (_, i) => 2015 + i)
+const weekOf = (y: number, m: number, d: number) => (Date.UTC(y, m, d) - Date.UTC(y, 0, 1)) / 6048e5
+/** The `n`th (from 1; -1: last) weekday `wd` (0: Sunday) of month `m`, as a week of the year */
+const nthWeek = (y: number, m: number, wd: number, n: number) => {
+  if (n < 0) {
+    const last = new Date(Date.UTC(y, m + 1, 0))
+    return weekOf(y, m, last.getUTCDate() - (last.getUTCDay() - wd + 7) % 7)
+  }
+  return weekOf(y, m, 1 + (wd - new Date(Date.UTC(y, m, 1)).getUTCDay() + 7) % 7 + 7 * (n - 1))
+}
+const MOVING_DAYS: [string, string, (y: number) => number][] = [
+  ['DST starts', '#00b894', y => nthWeek(y, 2, 0, 2)],
+  ['Memorial Day', '#e24d8b', y => nthWeek(y, 4, 1, -1)],
+  ['Labor Day', '#008a17', y => nthWeek(y, 8, 1, 1)],
+  ['Halloween', '#d28e05', y => weekOf(y, 9, 31)],
+  ['DST ends', '#f47230', y => nthWeek(y, 10, 0, 1)],
+  ['Thanksgiving', '#6a4ce2', y => nthWeek(y, 10, 4, 4)],
+]
+const daysByWeek = (width: number, font: number) => (env: GalleryEnv) => figure(env, [{
+  type: 'heatmap', x: Array.from({ length: 53 }, (_, i) => i), y: DAY_YEARS, ygap: 1, colorscale: 'Blues', showscale: false,
+  z: DAY_YEARS.map(y => Array.from({ length: 53 }, (_, w) => 2100 + 700 * Math.sin(w / 8.3) + ((w * 37 + y * 11) % 400))),
+}], {
+  margin: { t: 10, r: 10, b: 30, l: 44 },
+  showlegend: true,
+  legend: { placement: 'x', font: { size: font } },
+  xaxis: { range: [-0.5, 52.5], showgrid: false, zeroline: false, tickmode: 'array', tickvals: [2, 15, 28, 41], ticktext: ['Jan', 'Apr', 'Jul', 'Oct'] },
+  yaxis: { range: [2014.5, 2024.5], dtick: 2, showgrid: false, zeroline: false },
+  shapes: MOVING_DAYS.flatMap(([name, color, week]) => DAY_YEARS.map((y, i) => ({
+    type: 'line' as const, x0: floor(week(y)), x1: floor(week(y)), y0: y + 0.5, y1: y + 0.2, line: { color, width: 3 },
+    legendgroup: name, ...i === 0 && { name, showlegend: true, legendx: floor([...DAY_YEARS.map(week)].sort((a, b) => a - b)[5]) },
+  }))),
+}, { width, height: 300, modules: [heatmap] })
+
 export const AXES_GALLERY: GalleryItem[] = [
   {
     name: 'axes-y2-own-ticks',
@@ -257,5 +292,17 @@ export const AXES_GALLERY: GalleryItem[] = [
     title: '`stacktotals`: totals over stacks',
     desc: "pltly: each year's total over its stack, summed over the drawn traces (`legendonly` ones left out). A year with one victim type keeps no label inside, as its total says the same (`soletext: 'hide'`, the default); 2011, 2017, 2018 and 2023 keep theirs.",
     render: townTotals,
+  },
+  {
+    name: 'legend-at-x',
+    title: "`legend.placement: 'x'`: each item over its x",
+    desc: "pltly: crashes' /days by week. Each moving day's item stands over its median week (`legendx`), a line down to the rows; Halloween and DST ends, a week apart, and Thanksgiving step up leftward, and no line crosses an item.",
+    render: daysByWeek(W, 12),
+  },
+  {
+    name: 'legend-at-x-narrow',
+    title: '…on a phone',
+    desc: 'The same at 340px: more of the items overlap, so more tiers, each still over its week.',
+    render: daysByWeek(340, 11),
   },
 ]

@@ -158,8 +158,11 @@ function LegendItem({ item, font, opts, focus, minHit }: {
     onMouseOut: h?.onMouseOut && (() => h.onMouseOut!(item.trace, target)),
     onClick: h?.onClick && (() => h.onClick!(item.trace, target)),
   })
-  // the swatch's region runs to just before the text
-  const edge = min(max(text.x - 2, hit.x), hit.x + hit.width)
+  // the swatch's region runs to just before the text (flipped, from just after it)
+  const edge = item.flipped?.edge ?? min(max(text.x - 2, hit.x), hit.x + hit.width)
+  const [swatchX, swatchW, labelX, labelW] = item.flipped
+    ? [edge, hit.x + hit.width - edge, hit.x, edge - hit.x]
+    : [hit.x, edge - hit.x, edge, hit.x + hit.width - edge]
   const hitProps = { fill: 'transparent', pointerEvents: 'all', style: { cursor: 'pointer' } } as const
   // The keyboard: focus hovers the label (keyboard focus only: a click focuses the item too, and the pointer has
   // hovered its part), Enter / Space click it, Shift+Enter / Space the swatch; arrows, Home and End step; Escape
@@ -230,8 +233,8 @@ function LegendItem({ item, font, opts, focus, minHit }: {
       {split
         ? (
           <>
-            <rect className="pltly-legend-hit pltly-legend-swatch-hit" x={hit.x} y={hit.y} width={edge - hit.x} height={hit.height} {...hitProps} {...on('swatch')} />
-            <rect className="pltly-legend-hit pltly-legend-label-hit" x={edge} y={hit.y} width={hit.x + hit.width - edge} height={hit.height} {...hitProps} {...on('label')} />
+            <rect className="pltly-legend-hit pltly-legend-swatch-hit" x={swatchX} y={hit.y} width={swatchW} height={hit.height} {...hitProps} {...on('swatch')} />
+            <rect className="pltly-legend-hit pltly-legend-label-hit" x={labelX} y={hit.y} width={labelW} height={hit.height} {...hitProps} {...on('label')} />
           </>
         )
         : <rect className="pltly-legend-hit" x={hit.x} y={hit.y} width={hit.width} height={hit.height} {...hitProps} />}
@@ -362,6 +365,14 @@ export function LegendLayer({ legend, opts }: { legend: LegendScene, opts?: Lege
         shapeRendering="crispEdges"
         pointerEvents={scroll ? 'all' : undefined}
       />
+      {legend.items.some(i => i.pole) && (
+        // (`placement: 'x'`: each item's line to its x, under the items)
+        <g className="pltly-legend-poles" pointerEvents="none">
+          {legend.items.map(({ trace, pole, opacity }) => pole && (
+            <line key={trace} className="pltly-legend-pole" data-trace={trace} x1={pole.x} x2={pole.x} y1={pole.y1} y2={pole.y2} stroke={pole.color} strokeWidth={1} opacity={opacity === 1 ? undefined : opacity} shapeRendering="crispEdges" />
+          ))}
+        </g>
+      )}
       {scroll
         ? (
           <>
