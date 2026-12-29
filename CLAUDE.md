@@ -110,7 +110,7 @@ src/
 │   ├── colorscale.ts    # Named colorscales, a trace's color range (`zmin` / `zmax` / `zauto` / `zmid`), value → color
 │   ├── colorbar.ts      # A trace's colorbar: layout (size, place, ticks, title; vertical, or `orientation: 'h'` along the plot) and its margin push, or the margin it adds on the figure (`xref` / `yref: 'container'`)
 │   ├── colorbarHighlight.ts  # `colorbar.highlight`: the cells a value on the bar picks (near it, above, below; z clamped to the color range), their count, pixel ↔ value (along either orientation)
-│   ├── useColorbarHighlight.ts  # The colorbar highlight's hook (the `heatmap` module's; <SvgPlot> reads it when it mounts): the bar as a slider (hover, a touch drag, arrow keys), `onColorbarHover`, the marker's text
+│   ├── useColorbarHighlight.ts  # The colorbar highlight's hook (the `heatmap` module's; <SvgPlot> reads it when it mounts): the bar as a slider (hover, a touch drag along it or a finger held on it (a swipe across it scrolls the page), arrow keys), `onColorbarHover`, the marker's text
 │   ├── stack.ts         # Scatter `stackgroup`s: sums, `groupnorm`, `stackgaps` (plotly scatter cross_trace_calc)
 │   ├── symbols.ts       # `marker.symbol` paths (plotly's symbol_defs, by name)
 │   ├── pattern.ts       # `marker.pattern`: tile geometry and colors

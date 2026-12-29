@@ -202,8 +202,31 @@ test.describe('touch', () => {
     expect([await kept(page), await scroll()]).toEqual([[38, 39, 40, 41, 42], s0])
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await expect.poll(() => last(page)).toEqual(null)
+    // (from its first move along the bar, not where it landed)
     const zs = (await logs(page)).filter(e => e !== null).map(e => +/^0: ([\d.]+)/.exec(e!)![1])
-    expect([zs[0], zs.every((z, i) => i === 0 || z > zs[i - 1]), zs.length]).toEqual([10, true, 7])
+    expect([zs[0], zs.every((z, i) => i === 0 || z > zs[i - 1]), zs.length]).toEqual([15, true, 6])
+  })
+
+  test('a swipe up that lands on the bar scrolls the page; nothing highlights', async ({ page }) => {
+    await open(page)
+    await page.addStyleTag({ content: 'body { height: 3000px }' })
+    const cdp = await page.context().newCDPSession(page)
+    const a = await barAt(page, 25)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y }] })
+    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a.x, y: a.y - 15 * i }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(400)
+    expect([await page.evaluate(() => window.scrollY > 0), await last(page)]).toEqual([true, 'none'])
+  })
+
+  test('a finger held still on the bar shows the value under it, until it lifts', async ({ page }) => {
+    await open(page)
+    const cdp = await page.context().newCDPSession(page)
+    const a = await barAt(page, 25)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y }] })
+    await expect.poll(() => last(page)).toEqual({ z: 25, range: [22.5, 27.5], cells: 5 })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(() => last(page)).toEqual(null)
   })
 })
 
