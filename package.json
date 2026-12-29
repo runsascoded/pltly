@@ -59,6 +59,7 @@
     "check-dist": "node scripts/check-dist.mjs",
     "check-no-plotly": "node scripts/check-no-plotly.mjs",
     "check-consumer": "node scripts/check-consumer.mjs",
+    "consumer-size": "node scripts/consumer-size.mjs",
     "clean": "rm -rf node_modules/.vite dist",
     "test": "vitest",
     "demo": "pnpm -C demo dev",

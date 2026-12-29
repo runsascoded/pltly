@@ -8,11 +8,10 @@
  *
  *  usage: check-consumer <app dir> <scratch dir> [tsconfig, default tsconfig.json] [--no-unit] */
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { copyBuild } from './consumer-copy.mjs'
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
 const unit = !args.includes('--no-unit')
 const [appArg, scratchArg, tsconfig = 'tsconfig.json'] = args.filter(a => a !== '--no-unit')
@@ -22,21 +21,7 @@ const scratch = resolve(scratchArg)
 const tsc = join(app, 'node_modules/.bin/tsc')
 if (!existsSync(tsc)) throw new Error(`${tsc} not found: install the app's dependencies first`)
 
-rmSync(scratch, { recursive: true, force: true })
-const pkg = join(scratch, 'node_modules/pltly')
-mkdirSync(pkg, { recursive: true })
-cpSync(join(root, 'package.json'), join(pkg, 'package.json'))
-cpSync(join(root, 'dist'), join(pkg, 'dist'), { recursive: true })
-for (const dep of readdirSync(join(app, 'node_modules'))) {
-  if (dep === 'pltly' || dep.startsWith('.')) continue
-  symlinkSync(join(app, 'node_modules', dep), join(scratch, 'node_modules', dep))
-}
-// pltly's own dependencies (the app's peers, `react` …, resolve to the app's, above)
-const ownPkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-for (const dep of Object.keys(ownPkg.dependencies ?? {})) {
-  mkdirSync(dirname(join(pkg, 'node_modules', dep)), { recursive: true })
-  symlinkSync(realpathSync(join(root, 'node_modules', dep)), join(pkg, 'node_modules', dep))
-}
+const { pkg, ownPkg } = copyBuild(app, scratch)
 
 /** The app's own `paths`, which ours replace rather than merge with: kept relative to an inherited `baseUrl`, else
  *  made absolute (they're relative to the config that sets them). */
