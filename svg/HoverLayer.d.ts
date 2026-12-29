@@ -2,6 +2,7 @@ import { type Scene } from './scene.js';
 import type { MeasureText } from './legend.js';
 import type { Trace } from './schema.js';
 import { type PlacedEventPoint } from './hover.js';
+import type { TouchClaim } from './pan.js';
 import { type CellRef } from '../interaction/cells.js';
 /** plotly `plotly_hover` / `plotly_unhover` event data (the fields consumers read). */
 export interface HoverEvent {
@@ -29,10 +30,25 @@ export interface HoverLayerProps {
     paused?: boolean;
     /** One finger dragged sideways moves the hover (`touch: 'scrub'`). */
     scrub?: boolean;
+    /** A long press, then a drag, moves the hover (`touch: 'pan'`): which gesture a finger is, shared with the pan */
+    longPress?: {
+        current: TouchClaim | null;
+    };
+    /** While a long press scrubs: what's under the finger, magnified, above it. `marksId`: the marks' group's id */
+    loupe?: LoupeOptions | null;
     /** The pinned heatmap cell, when the caller keeps it (the hover dock): drawn, and a click on a cell only emits
      *  `onClick`. Without it, the layer keeps its own. */
     pinnedCell?: CellRef | null;
     /** A click on a heatmap cell pins it (default; not with `clickmode: 'none'`) */
     pinCells?: boolean;
 }
-export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss, unifiedHoverY, paused, scrub, pinnedCell, pinCells }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;
+/** ms a finger held still takes to become a scrub (`touch: 'pan'`) */
+export declare const LONG_PRESS_MS = 350;
+/** The loupe: the marks' group to draw (`<SceneSvg marksId>`), its diameter (px; default 96) and magnification
+ *  (default 2.5) */
+export interface LoupeOptions {
+    marksId: string;
+    size?: number;
+    zoom?: number;
+}
+export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss, unifiedHoverY, paused, scrub, longPress, loupe, pinnedCell, pinCells }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;

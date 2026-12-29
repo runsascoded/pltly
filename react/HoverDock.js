@@ -10,7 +10,7 @@ import { jsx as _jsx } from "react/jsx-runtime";
  *   stack. `dock.render` replaces them and their head.
  * - **Hover shows, click pins**: a pinned x stays while the pointer moves elsewhere (as a pinned legend item does),
  *   until a click on it again, its ×, Escape, or a click outside the chart and dock.
- * - **Touch**: hover is ignored; a tap pins, and a scrub (`touch: 'scrub'`) moves the pin.
+ * - **Touch**: hover is ignored; a tap pins, and a scrub (`touch: 'scrub'`, or `'pan'`'s long press) moves the pin.
  * - **Heatmaps**: a cell, not an x: its x, y, z and text (`DockCell`), the hovered one's and the pinned one's
  *   (`readout.cells`, to compare; by default the pinned one shows over the hovered one). A tap pins, and a scrub moves
  *   the hovered cell, not the pin, so a phone can compare too. On the SVG backend the plot outlines both

@@ -13,6 +13,9 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * - touch, `scrub` (`touch: 'scrub'`): one finger dragged mostly sideways from the plot area moves
  *   the hover with it (with `onHover` events), and the hover stays when it lifts. A swipe the
  *   browser takes as a scroll (`pointercancel`), or a second finger, clears it.
+ * - touch, a long press (`touch: 'pan'`, `longPress`): a finger held still `LONG_PRESS_MS` (a pan hasn't taken it) scrubs
+ *   from there, as `scrub`'s, in any direction (the page stays put), and it's no tap or click when it lifts. `loupe`
+ *   draws what's under the finger, magnified, above it meanwhile.
  * - a click or tap on the plot area emits `onClick` with the points it hovers (a drag doesn't).
  *
  * Heatmap cells: the hovered one has an outline (a ring in the font color, cased in the background's, just outside
@@ -20,7 +23,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * on a cell pins it (again unpins); Escape or a click elsewhere unpins. A tab stop over the panel takes the keyboard:
  * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { subplotAt } from './scene.js';
 import { defaultMeasureText } from '../core/measure.js';
 import { cellBox, cellsPanel, hoverChanged, hoverPoints, middleCell, placedEventPoint, stepCell } from './hover.js';
@@ -32,10 +35,17 @@ import { movedBeyondTap, pointOf, touchSequence } from '../interaction/tap.js';
 import { sameCell } from '../interaction/cells.js';
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
 const STEPS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
-const { abs, max } = Math;
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false, pinnedCell, pinCells = true }) {
+const { abs, max, min } = Math;
+/** ms a finger held still takes to become a scrub (`touch: 'pan'`) */
+export const LONG_PRESS_MS = 350;
+/** px between the finger and the loupe's edge (a fingertip covers ~40) */
+const LOUPE_GAP = 36;
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false, longPress, loupe, pinnedCell, pinCells = true }) {
     const gRef = useRef(null);
     const [pointer, setPointer] = useState(null);
+    // a long press's scrub under way (the loupe shows)
+    const [pressing, setPressing] = useState(false);
+    const loupeClip = `pltly-loupe-${useId().replace(/:/g, '')}`;
     const model = scene.hover;
     const measure = useMemo(() => measureText ?? defaultMeasureText(), [measureText]);
     const result = useMemo(() => pointer && !paused ? hoverPoints(model, pointer) : null, [model, pointer, paused]);
@@ -111,11 +121,21 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         // two fingers, wherever one lifts
         const touches = touchSequence();
         const onTouchStart = (e) => {
+            if (e.touches.length === 1)
+                pressed = false;
             const p = pointOf(e);
             touches.down(e, onPlotArea(e.target, p) ? p : null);
         };
+        // (a long press's scrub, ended: no tap, nor the click a browser may send after it)
+        let pressed = false;
+        let noClickUntil = 0;
         const onTouchEnd = (e) => {
             const seq = touches.up(e);
+            if (pressed) {
+                if (!e.touches.length)
+                    pressed = false;
+                return;
+            }
             if (seq?.start && !seq.multi && !movedBeyondTap(seq.start, seq.end))
                 setPointer({ ...local(seq.start), silent: true, event: e });
         };
@@ -124,7 +144,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         const onMouseDown = (e) => { mouseDown = pointOf(e); scrubbed = false; };
         const onPlotClick = (e) => {
             const p = { x: e.clientX, y: e.clientY };
-            if (!onPlotArea(e.target, p) || movedBeyondTap(mouseDown, p))
+            if (!onPlotArea(e.target, p) || movedBeyondTap(mouseDown, p) || performance.now() < noClickUntil)
                 return;
             const r = hoverPoints(sceneRef.current.hover, local(p));
             if (r?.points.length)
@@ -135,6 +155,14 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         let fingers = 0;
         let scrubbing = false;
         let scrubbed = false;
+        // a long press: its timer, until it scrubs or the finger moves past a tap's reach (a pan, or a scroll)
+        let hold;
+        const claim = longPress;
+        const endPress = () => {
+            clearTimeout(hold);
+            hold = undefined;
+            setPressing(false);
+        };
         const onFingerDown = (e) => {
             if (e.pointerType !== 'touch')
                 return;
@@ -144,19 +172,48 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
                 if (finger)
                     setPointer(null);
                 finger = null;
+                endPress();
                 scrubbing = scrubbed = false;
                 return;
             }
             scrubbed = false;
             const p = { x: e.clientX, y: e.clientY };
             finger = onPlotArea(e.target, p) ? { id: e.pointerId, start: p } : null;
+            if (!finger || !claim)
+                return;
+            if (claim.current?.id !== e.pointerId)
+                claim.current = { id: e.pointerId, by: null };
+            const f = finger;
+            clearTimeout(hold);
+            hold = setTimeout(() => {
+                hold = undefined;
+                const c = claim.current;
+                // (a pan has it)
+                if (finger !== f || (c?.id === f.id && c.by))
+                    return;
+                if (c?.id === f.id)
+                    c.by = 'scrub';
+                scrubbing = scrubbed = pressed = true;
+                setPressing(true);
+                setPointer({ ...local(f.start), silent: false, event: e });
+            }, LONG_PRESS_MS);
         };
         const onFingerMove = (e) => {
             if (!finger || e.pointerId !== finger.id)
                 return;
             const p = { x: e.clientX, y: e.clientY };
-            // (mostly vertical is the browser's: a scroll, then `pointercancel`)
-            if (!scrubbing && abs(p.x - finger.start.x) < abs(p.y - finger.start.y))
+            if (claim) {
+                // (before the long press: past a tap's reach, it's a pan or a scroll)
+                if (!scrubbing) {
+                    if (movedBeyondTap(finger.start, p)) {
+                        endPress();
+                        finger = null;
+                    }
+                    return;
+                }
+                // (mostly vertical is the browser's: a scroll, then `pointercancel`)
+            }
+            else if (!scrubbing && abs(p.x - finger.start.x) < abs(p.y - finger.start.y))
                 return;
             scrubbing = scrubbed = true;
             setPointer({ ...local(p), silent: false, event: e });
@@ -167,6 +224,9 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             fingers = max(0, fingers - 1);
             if (!finger || e.pointerId !== finger.id)
                 return;
+            if (claim && scrubbing)
+                noClickUntil = performance.now() + 500;
+            endPress();
             if (e.type === 'pointercancel' && scrubbing) {
                 setPointer(null);
                 scrubbed = false;
@@ -174,7 +234,21 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             finger = null;
             scrubbing = false;
         };
-        if (scrub) {
+        // a long press's scrub: the page doesn't scroll under it (a non-passive `touchmove`; `touch-action` is `pan-y`),
+        // and no menu opens
+        const onPressMove = (e) => { if (scrubbing && e.cancelable)
+            e.preventDefault(); };
+        const onContextMenu = (e) => { if (finger)
+            e.preventDefault(); };
+        const style = svg.style;
+        const [callout, select] = [style.getPropertyValue('-webkit-touch-callout'), style.getPropertyValue('user-select')];
+        if (claim) {
+            style.setProperty('-webkit-touch-callout', 'none');
+            style.setProperty('user-select', 'none');
+            svg.addEventListener('touchmove', onPressMove, { passive: false });
+            svg.addEventListener('contextmenu', onContextMenu);
+        }
+        if (scrub || claim) {
             svg.addEventListener('pointerdown', onFingerDown);
             document.addEventListener('pointermove', onFingerMove);
             document.addEventListener('pointerup', onFingerUp);
@@ -206,9 +280,16 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             document.removeEventListener('pointermove', onFingerMove);
             document.removeEventListener('pointerup', onFingerUp);
             document.removeEventListener('pointercancel', onFingerUp);
+            svg.removeEventListener('touchmove', onPressMove);
+            svg.removeEventListener('contextmenu', onContextMenu);
+            if (claim) {
+                style.setProperty('-webkit-touch-callout', callout);
+                style.setProperty('user-select', select);
+            }
+            endPress();
             stopDismiss?.();
         };
-    }, [disableDismiss, scrub]);
+    }, [disableDismiss, scrub, longPress]);
     // Events (plotly `_hover`'s tail + `unhover.raw`)
     const emitted = useRef(null);
     useEffect(() => {
@@ -286,7 +367,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         },
     };
     const parts = [];
-    const ring = (b, key, state, opacity) => (_jsxs("g", { className: `pltly-heatmap-cell pltly-heatmap-cell--${state}`, opacity: opacity, children: [_jsx("rect", { x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4, fill: "none", stroke: model.bgColor, strokeWidth: 4 }), _jsx("rect", { x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4, fill: "none", stroke: scene.font.color, strokeWidth: 2 })] }, key));
+    // (`k`: drawn magnified by it, as in the loupe, at the same px)
+    const ring = (b, key, state, opacity, k = 1) => (_jsxs("g", { className: `pltly-heatmap-cell pltly-heatmap-cell--${state}`, opacity: opacity, children: [_jsx("rect", { x: b.x - 2 / k, y: b.y - 2 / k, width: b.width + 4 / k, height: b.height + 4 / k, fill: "none", stroke: model.bgColor, strokeWidth: 4 / k }), _jsx("rect", { x: b.x - 2 / k, y: b.y - 2 / k, width: b.width + 4 / k, height: b.height + 4 / k, fill: "none", stroke: scene.font.color, strokeWidth: 2 / k })] }, key));
     const pinBox = pin ? cellBox(model, pin) : null;
     // (not a tap's: its cell is the click's, pinned or unpinned)
     if (!pointer?.silent)
@@ -311,5 +393,19 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             parts.push(_jsxs("g", { className: "pltly-hover-unified", transform: `translate(${u.x},${u.y})`, children: [_jsx("rect", { className: "bg", x: u.bg.x, y: u.bg.y, width: u.bg.width, height: u.bg.height, fill: u.bg.fill, stroke: u.bg.stroke, strokeWidth: u.bg.strokeWidth, shapeRendering: "crispEdges" }), u.title && _jsx(TextAt, { t: u.title, className: "title" }), u.items.map(it => (_jsxs("g", { className: "pltly-hover-item", "data-trace": it.trace, transform: `translate(${it.x},${it.y})`, children: [_jsx("g", { className: "symbol", opacity: it.symbolOpacity === 1 ? undefined : it.symbolOpacity, children: _jsx(SymbolShapes, { symbol: it.symbol }) }), _jsx(TextAt, { t: it.text })] }, it.trace)))] }, "unified"));
         }
     }
-    return (_jsxs("g", { ref: gRef, className: "pltly-hover", pointerEvents: "none", children: [keys && panel && (_jsx("rect", { ref: focusRef, className: "pltly-cells-focus", ...keys, x: panel.x - 2, y: panel.y - 2, width: panel.width + 4, height: panel.height + 4, rx: 3, fill: "none", stroke: ringed ? scene.font.color : 'none', strokeWidth: 1.5, strokeOpacity: 0.8 })), parts] }));
+    return (_jsxs("g", { ref: gRef, className: "pltly-hover", pointerEvents: "none", children: [keys && panel && (_jsx("rect", { ref: focusRef, className: "pltly-cells-focus", ...keys, x: panel.x - 2, y: panel.y - 2, width: panel.width + 4, height: panel.height + 4, rx: 3, fill: "none", stroke: ringed ? scene.font.color : 'none', strokeWidth: 1.5, strokeOpacity: 0.8 })), parts, pressing && loupe && pointer && !pointer.silent && (_jsx(Loupe, { at: pointer, opts: loupe, clipId: loupeClip, scene: scene, bg: model.bgColor, children: k => hovered.flatMap(ref => {
+                    const b = cellBox(model, ref);
+                    return b ? [ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', undefined, k)] : [];
+                }) }))] }));
+}
+/** The loupe: the marks around `at`, magnified, in a circle above it (beside it, without room above), on the plot's
+ *  background; `children` (drawn at its magnification `k`) over them: the hovered cell's ring */
+function Loupe({ at, opts, clipId, scene, bg, children }) {
+    const { size = 96, zoom: k = 2.5, marksId } = opts;
+    const r = size / 2;
+    const { x, y } = at;
+    let [cx, cy] = [min(max(x, r), scene.width - r), y - LOUPE_GAP - r];
+    if (cy < r)
+        [cx, cy] = [x + (x > scene.width / 2 ? -1 : 1) * (LOUPE_GAP + r), min(max(y, r), scene.height - r)];
+    return (_jsxs("g", { className: "pltly-loupe", transform: `translate(${cx},${cy})`, children: [_jsx("clipPath", { id: clipId, children: _jsx("circle", { r: r }) }), _jsxs("g", { clipPath: `url(#${clipId})`, children: [_jsx("circle", { r: r, fill: scene.plotBg }), _jsxs("g", { transform: `scale(${k}) translate(${-x},${-y})`, children: [_jsx("use", { href: `#${marksId}` }), children(k)] })] }), _jsx("circle", { r: r, fill: "none", stroke: bg, strokeWidth: 4 }), _jsx("circle", { r: r, fill: "none", stroke: scene.font.color, strokeWidth: 1.5 })] }));
 }

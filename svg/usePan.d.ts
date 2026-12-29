@@ -9,7 +9,7 @@
  * `x.range`, which has no range of its own to reset to (a double-click asks for `null`).
  */
 import { type RefObject } from 'react';
-import { type DoubleClick, type TouchMode, type ZoomBox } from './pan.js';
+import { type DoubleClick, type TouchClaim, type TouchMode, type ZoomBox } from './pan.js';
 import { type Layout } from './schema.js';
 import { type Scene } from './scene.js';
 import { type XRange, type XRangeInput } from '../core/x-range.js';
@@ -32,6 +32,10 @@ export interface PanOptions {
     scrollZoom?: boolean;
     /** A controlled x range. */
     x?: XControl;
+    /** `touch: 'pan'`: which gesture a finger is, shared with the long press's scrub (`HoverLayer`) */
+    claim?: {
+        current: TouchClaim | null;
+    };
 }
 /** A zoom drag under way: its box, and where it began (px in `area`, the plot area it's in: stacked panels each have
  *  their own). */
@@ -48,8 +52,9 @@ export interface ZoomDrag {
 /** The layout to draw (`layout`, with any pan's, zoom's, wheel zoom's or pinch's ranges), whether a drag (or wheel
  *  zoom, or pinch) is under way, and a zoom drag's box. `sceneRef` holds the last scene drawn: drags start from its
  *  ranges and plot area. Touch follows `touch`: one finger pans or zooms only with `'drag'`; with `'scrub'`, two
- *  fingers pan and pinch x, and a double tap is a double-click. */
-export declare function usePan(ref: RefObject<HTMLDivElement | null>, layout: Layout, sceneRef: RefObject<Scene | null>, { onRelayout, doubleClick, touch, scrollZoom, x }?: PanOptions): {
+ *  fingers pan and pinch x, and a double tap is a double-click; with `'pan'`, one finger dragged sideways pans x (unless a
+ *  long press has made it a scrub: `claim`), two zoom it, and a double tap is a double-click. */
+export declare function usePan(ref: RefObject<HTMLDivElement | null>, layout: Layout, sceneRef: RefObject<Scene | null>, { onRelayout, doubleClick, touch, scrollZoom, x, claim }?: PanOptions): {
     layout: Layout;
     dragging: boolean;
     zoom: ZoomDrag | null;

@@ -17,8 +17,18 @@ export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize';
  *  - `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does, and the page doesn't scroll.
  *  - `'scrub'`: one finger dragged sideways moves the hover with it (no pan, no scroll), and the hover stays when it
  *    lifts; a vertical swipe scrolls the page (`touch-action: pan-y`); two fingers pan and pinch x; a double tap is a
- *    double-click. */
-export type TouchMode = 'scroll' | 'drag' | 'scrub';
+ *    double-click.
+ *  - `'pan'`: one finger dragged sideways pans x, and a vertical swipe scrolls the page; two fingers zoom x about
+ *    where they began (no pan); a tap shows the hover (pins a heatmap cell); a long press (`LONG_PRESS_MS`), then a
+ *    drag, moves the hover with the finger (`'scrub'`'s, which stays when it lifts; `loupe` magnifies what's under
+ *    it); a double tap is a double-click. */
+export type TouchMode = 'scroll' | 'drag' | 'scrub' | 'pan';
+/** A finger on the plot area with `touch: 'pan'`, and which gesture has it: a pan (`usePan`) or a long press's scrub
+ *  (`HoverLayer`). The first to claim it keeps it (`<SvgPlot>` shares one between them). */
+export interface TouchClaim {
+    id: number;
+    by: 'pan' | 'scrub' | null;
+}
 /**
  * Per axis, what a pan of it is kept under (plotly `applyUIRevisions`, scoped per axis): its `uirevision` (default
  * the layout's) and its `range` / `autorange` input. Unlike plotly, pans are kept without any `uirevision` too.
@@ -40,6 +50,10 @@ export declare const MIN_PINCH = 24;
  *  long), now at `now`. The midpoint pans, and the change in their spacing zooms about it, so the values under the
  *  fingers stay under them. Fingers that start under `MIN_PINCH` apart only pan. */
 export declare function pinchRange(range: readonly [number, number], start: readonly [number, number], now: readonly [number, number], length: number): [number, number];
+/** x's range during a two-finger pinch with `touch: 'pan'`: `range` when the fingers were at `start` (px along an
+ *  axis `length` px long), zoomed by the change in their spacing about the value between them then. They don't pan
+ *  it (one finger does). Fingers under `MIN_PINCH` apart don't zoom it. */
+export declare function pinchZoom(range: readonly [number, number], start: readonly [number, number], now: readonly [number, number], length: number): [number, number];
 /** `range` after a drag of `px` along an axis `length` px long: the data moves with the pointer, so dragging right
  *  (x) shows lower values, and dragging down (y) higher ones. */
 export declare function panRange(range: readonly [number, number], id: AxisId, px: number, length: number): [number, number];

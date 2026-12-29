@@ -49,6 +49,15 @@ export function pinchRange(range, start, now, length) {
     const lo = v - span * zoom * (now[0] + now[1]) / 2 / length;
     return [lo, lo + span * zoom];
 }
+/** x's range during a two-finger pinch with `touch: 'pan'`: `range` when the fingers were at `start` (px along an
+ *  axis `length` px long), zoomed by the change in their spacing about the value between them then. They don't pan
+ *  it (one finger does). Fingers under `MIN_PINCH` apart don't zoom it. */
+export function pinchZoom(range, start, now, length) {
+    const s0 = Math.abs(start[1] - start[0]);
+    if (s0 < MIN_PINCH)
+        return [range[0], range[1]];
+    return zoomAbout(range, (start[0] + start[1]) / 2 / length, s0 / Math.max(Math.abs(now[1] - now[0]), MIN_PINCH));
+}
 /** `range` after a drag of `px` along an axis `length` px long: the data moves with the pointer, so dragging right
  *  (x) shows lower values, and dragging down (y) higher ones. */
 export function panRange(range, id, px, length) {

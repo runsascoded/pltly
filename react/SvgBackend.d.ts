@@ -10,12 +10,17 @@ export declare const SVG_UNSUPPORTED_PROPS: readonly ["brush", "onBrushChange", 
 export interface SvgConfig {
     /** On the plot area, after a pan or zoom: see `DoubleClick`. */
     doubleClick?: DoubleClick;
-    /** Not plotly's: what touch does on the plot area (default `'scroll'`); see `<SvgPlot touch>`. With `'drag'` or
-     *  `'scrub'`, `<Plot>`'s mobile layout (`dragmode: false`, `fixedrange` axes on touch-primary devices) is left
+    /** Not plotly's: what touch does on the plot area (default `'scroll'`); see `<SvgPlot touch>`. With `'drag'`,
+     *  `'scrub'` or `'pan'`, `<Plot>`'s mobile layout (`dragmode: false`, `fixedrange` axes on touch-primary devices) is left
      *  out: the app has opted into touch gestures, and that layout exists to keep touch scrolling. */
     touch?: TouchMode;
     /** @deprecated `touch: 'drag'` (`true`) or `'scroll'`. */
     touchDrag?: boolean;
+    /** Not plotly's: with `touch: 'pan'`, what's under a long press's finger, magnified, above it; see `<SvgPlot loupe>` */
+    loupe?: boolean | {
+        size?: number;
+        zoom?: number;
+    };
     displayModeBar?: boolean | 'hover';
     displaylogo?: boolean;
     responsive?: boolean;

@@ -17,5 +17,5 @@ export declare function dragAxes(layout: Layout): AxisId[];
  *  whatever the `dragmode` (plotly attaches its wheel handler to every drag cover). */
 export declare function zoomAxes(layout: Layout): AxisId[];
 /** The gestures a plot asks for, on an axis they could move: an explicit `dragmode`, `scrollZoom`, `touch: 'drag'`
- *  (what needs the `pan` module). plotly's default `'zoom'` asks for nothing. */
+ *  or `'pan'` (what needs the `pan` module). plotly's default `'zoom'` asks for nothing. */
 export declare function gestureAsks(layout: Layout, scrollZoom: boolean | undefined, touch: string): string[];
