@@ -38,3 +38,11 @@ Candidates:
   - A dynamic `import()` needs nothing from the app, but the feature shows up a moment after the plot.
 - The hover dock is a hook (`useHoverDock`) whose state `SvgBackend` and `<Plot>` read during render, so lazy-loading it means restructuring: e.g. a lazy component that owns the dock's state and hands its handlers back.
 - Measure before and after: path's first-load gzipped size, from its build.
+
+## Progress
+
+Measured with `pnpm consumer-size ~/c/hccs/path/www <scratch>` (new: builds path twice, on its pin and on this checkout's build, into a scratch dir, and compares first loads as path's test counts them). On path's pin (`2edec41`): 305.6 KB.
+
+1. Before this work (with `legendButtons` and the horizontal colorbar since `2edec41`): 309.3 KB.
+2. **The colorbar highlight and the heatmap's drawing are the `heatmap` module's**: 306.3 KB (−3.0). `HeatmapLayers.tsx` (the cells, on a canvas or as rects; the colorbar; a highlight's mark and fade) and `useColorbarHighlight` (with `colorbarHighlight.ts`) moved out of `SvgPlot.tsx`'s graph; `check-dist` keeps them out (13 optional files). `<SvgPlot>` reads the hook from the module when it mounts, as it reads `usePan`, and passes the drawing to `<SceneSvg heatmap>`. `sceneToSvg` takes `modules`, as `toImage` does (a scene with heatmaps and no `heatmap` throws, naming the import).
+

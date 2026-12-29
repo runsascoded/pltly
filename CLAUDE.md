@@ -106,7 +106,7 @@ src/
 │   ├── colorscale.ts    # Named colorscales, a trace's color range (`zmin` / `zmax` / `zauto` / `zmid`), value → color
 │   ├── colorbar.ts      # A trace's colorbar: layout (size, place, ticks, title; vertical, or `orientation: 'h'` along the plot) and its margin push, or the margin it adds on the figure (`xref` / `yref: 'container'`)
 │   ├── colorbarHighlight.ts  # `colorbar.highlight`: the cells a value on the bar picks (near it, above, below; z clamped to the color range), their count, pixel ↔ value (along either orientation)
-│   ├── useColorbarHighlight.ts  # <SvgPlot>'s colorbar highlight: the bar as a slider (hover, a touch drag, arrow keys), `onColorbarHover`, the marker's text
+│   ├── useColorbarHighlight.ts  # The colorbar highlight's hook (the `heatmap` module's; <SvgPlot> reads it when it mounts): the bar as a slider (hover, a touch drag, arrow keys), `onColorbarHover`, the marker's text
 │   ├── stack.ts         # Scatter `stackgroup`s: sums, `groupnorm`, `stackgaps` (plotly scatter cross_trace_calc)
 │   ├── symbols.ts       # `marker.symbol` paths (plotly's symbol_defs, by name)
 │   ├── pattern.ts       # `marker.pattern`: tile geometry and colors
@@ -119,7 +119,7 @@ src/
 │   ├── annotations.ts   # `layout.annotations`: text boxes, lines to points, `hovertext` labels; `annotationoverlap: 'hide'` (stack totals, and bar labels with `bartextpriority`)
 │   ├── AnnotationLayer.tsx  # Renders annotations; click / hover events
 │   ├── dash.ts          # line.dash → stroke-dasharray (plotly dashStyle)
-│   ├── modules.ts       # `pltly/svg/modules`: histogram, heatmap, scattergl, scaleanchor, images, pan (gestures); passed in `modules`, so apps that don't use them don't bundle them
+│   ├── modules.ts       # `pltly/svg/modules`: histogram, heatmap (its drawing and colorbar highlight too), scattergl, scaleanchor, images, pan (gestures); passed in `modules`, so apps that don't use them don't bundle them
 │   ├── colorscale-check.ts  # Colorscale names and stop arrays the schema accepts (no colors)
 │   ├── schema.ts        # Supported plotly-subset attributes, as TS types and the runtime spec strict mode checks (`schema-parity.test.ts` keeps them in step); UnsupportedFeatureError
 │   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port); `legend.showall`'s "Hide all" / "Show all" item; shapes' items (`shapes[].showlegend`); `legend.placement: 'x'`: a strip over the plot, each item over its `legendx` (a pole down to it), in tiers, flipped where that saves one, no pole across an item (`stripTiers`), the last layout's tiers kept while they work (`scene.legend.strip` → `legendStrip`); zoomed, items off the range left out, and the unzoomed height kept (`legendStripTiers`); `legendButtons` in the symbol's slot (`LegendButtonsLayout`; mirrored on a flipped strip item, the first on the pole)
@@ -128,10 +128,12 @@ src/
 │   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes (and reserved margins; added ones, past the requested margin: colorbars on the figure) → plot area
 │   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge
 │   ├── text.ts          # `<br>` / `<b>` / `<sup>` / `<sub>` / `<span style>` line runs, text boxes, `%{…}` templates
+│   ├── HeatmapLayers.tsx  # The `heatmap` module's drawing: cells (on a canvas, live while highlighted, or rects), the colorbar, a highlight's mark and fade (`activeHighlight`); `<SceneSvg heatmap>`
+│   ├── AxisMarks.tsx    # An axis's lines and tick labels (axes, grids, colorbars)
 │   ├── TextLines.tsx    # Renders `text.ts` lines (bold and styled runs) inside a `<text>`
 │   ├── fontMeasure.ts   # fontMeasureText: the same from TTF / OTF files, outside a browser
 │   ├── sfnt.ts          # Reads a font file's glyph widths, kerning, ascent / descent, outline bounds
-│   ├── static.ts        # `pltly/svg/static`: sceneToSvg, a Scene as an SVG document (react-dom/server); toImage, a figure as an image in a browser
+│   ├── static.ts        # `pltly/svg/static`: sceneToSvg, a Scene as an SVG document (react-dom/server; `modules`: a heatmap's needs `heatmap`); toImage, a figure as an image in a browser
 │   ├── figure.ts        # figureOf: what an <SvgPlot> last drew (plotly's gd.data / gd.layout), for toImage
 │   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / x2 / y / y2 axes, a panel per axis pair, each axis along its anchor, categories, automargin passes, title); layoutRange
 │   ├── constraints.ts   # `scaleanchor` / `scaleratio`: constraint groups, `enforce` (ranges widen to match scales), what a drag carries along (`dragLinks`, `linkedZoom`)
@@ -143,7 +145,7 @@ src/
 │   ├── pan.ts           # `dragmode` `'pan'` / `'zoom'`: which axes move, pan and zoom-box math (aspect-locked when constrained), wheel zoom and pinch math, plotly's `onRelayout` update
 │   ├── usePan.ts        # The drag: pan previews, the zoom box, wheel zoom (`scrollZoom`), two-finger pinch (stacked fingers pan, then pinch once spread), keeps the ranges, double-click / double-tap reset
 │   ├── GlCanvas.tsx     # `scattergl` traces on a canvas over the plot (plotly's WebGL layer); `sceneToSvg` draws them as SVG
-│   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG (bar labels over shapes with `bartextlayer: 'above'`; a highlighted heatmap on a live canvas, its colorbar's fade and marker), legend + hover interactions; gestures asked for without `pan` (and, in development builds, a note for a drag that would zoom)
+│   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG (bar labels over shapes with `bartextlayer: 'above'`; heatmaps and colorbars with the `heatmap` module's drawing), legend + hover interactions; gestures asked for without `pan` (and, in development builds, a note for a drag that would zoom)
 │   ├── PlotErrorBoundary.tsx  # A plot that fails to draw: caught (by default; `onError`), and a box its size says so (`errorFallback`)
 │   └── index.ts
 ├── pie/               # `pltly/pie`: pies and donuts, our own design (not plotly's `pie`; specs/pie.md); no plotly.js, no SVG-backend code

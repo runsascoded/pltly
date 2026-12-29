@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { MeasureText } from './legend'
 import type { LegendItemRenderer } from './LegendLayer'
 import { canvasMeasureText } from '../core/measure'
-import { layoutScene, type Scene, type ThemeColors } from './scene'
+import { layoutScene, moduleOf, type Scene, type ThemeColors } from './scene'
 import type { SvgModule } from './modules'
 import type { Layout, Trace } from './schema'
 import { SceneSvg } from './SvgPlot'
@@ -17,6 +17,8 @@ export interface SceneToSvgOpts {
   /** Draws the scene's custom legend items (laid out with `legendItemSize`), each as when nothing is hovered or
    *  pinned. */
   legendItem?: Pick<LegendItemRenderer, 'render'>
+  /** The modules the scene was laid out with (`pltly/svg/modules`): a heatmap's needs `heatmap` to draw */
+  modules?: readonly SvgModule[]
 }
 
 /**
@@ -24,9 +26,9 @@ export interface SceneToSvgOpts {
  * plotly's colors), since few renderers outside browsers have CSS variables, and with a `measureText` of the fonts
  * it will be drawn in (`fontMeasureText`).
  */
-export function sceneToSvg(scene: Scene, { idPrefix, legendItem }: SceneToSvgOpts = {}): string {
+export function sceneToSvg(scene: Scene, { idPrefix, legendItem, modules }: SceneToSvgOpts = {}): string {
   const legend = legendItem && { renderItem: legendItem.render }
-  return renderToStaticMarkup(createElement(SceneSvg, { scene, standalone: true, legend }), { identifierPrefix: idPrefix })
+  return renderToStaticMarkup(createElement(SceneSvg, { scene, standalone: true, legend, heatmap: moduleOf(modules, 'heatmap') }), { identifierPrefix: idPrefix })
 }
 
 export interface ToImageOpts {
@@ -59,7 +61,7 @@ export async function toImage(figure: { data: readonly Trace[], layout?: Layout,
     width, height, strict, measureText: opts.measureText ?? canvasMeasureText, themeColors: figure.themeColors ?? {},
     legendItemSize: figure.legendItem?.size, modules: figure.modules,
   })
-  const svg = `data:image/svg+xml,${encodeURIComponent(sceneToSvg(scene, { legendItem: figure.legendItem }))}`
+  const svg = `data:image/svg+xml,${encodeURIComponent(sceneToSvg(scene, { legendItem: figure.legendItem, modules: figure.modules }))}`
   if (format === 'svg') return svg
   const img = new Image()
   img.src = svg

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { scattergl } from './modules'
+import { heatmap, scattergl } from './modules'
 import { fileURLToPath } from 'node:url'
 import { Resvg } from '@resvg/resvg-js'
 import { createElement } from 'react'
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { fontMeasureText } from './fontMeasure'
 import type { LegendEntry } from './legend'
 import { layoutScene, type LayoutSceneOpts } from './scene'
-import type { Layout, Trace } from './schema'
+import { UnsupportedFeatureError, type Layout, type Trace } from './schema'
 import { sceneToSvg, toImage } from './static'
 import { SceneSvg } from './SvgPlot'
 
@@ -96,6 +96,21 @@ describe('sceneToSvg', () => {
       '</g>',
     ].join('')]])
     expect(glLayer(renderToStaticMarkup(createElement(SceneSvg, { scene, glCanvas: scattergl.GlCanvas })))).toEqual([['foreignObject', '<canvas data-traces="0" style="display:block;width:500px;height:300px;pointer-events:none"></canvas>']])
+  })
+
+  it("a heatmap: drawn with the `heatmap` module the scene was laid out with (`modules`); without it, an error naming the import", () => {
+    const heat: Trace[] = [{ type: 'heatmap', z: [[1, 2], [3, 4]], colorscale: [[0, '#000000'], [1, '#ffffff']] }]
+    const scene = layoutScene(heat, { margin: { l: 50, r: 50, t: 50, b: 50 } }, { width: 500, height: 300, measureText, modules: [heatmap] })
+    /** The heatmap's cells (`[x, y, fill]`) and the colorbar's classes */
+    const drawn = (svg: string) => ({
+      cells: Array.from(svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="[\d.]+" height="[\d.]+" fill="(rgba\([\d,]+\))"><\/rect>/g), m => [+m[1], +m[2], m[3]]),
+      colorbar: Array.from(svg.matchAll(/<(?:g|rect|text) class="(pltly-c[\w-]*)"/g), m => m[1]),
+    })
+    expect(drawn(sceneToSvg(scene, { modules: [heatmap] }))).toEqual({
+      cells: [[50, 150, 'rgba(0,0,0,1)'], [236, 150, 'rgba(85,85,85,1)'], [50, 50, 'rgba(170,170,170,1)'], [236, 50, 'rgba(255,255,255,1)']],
+      colorbar: ['pltly-colorbar', 'pltly-cbbg', 'pltly-cbfill', 'pltly-cbaxis', 'pltly-cboutline'],
+    })
+    expect(() => sceneToSvg(scene)).toThrow(new UnsupportedFeatureError('heatmap', "needs `heatmap` from 'pltly/svg/modules', in `modules`"))
   })
 })
 

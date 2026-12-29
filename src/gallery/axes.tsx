@@ -1,7 +1,7 @@
 /** Axes and lines for the gallery (`gallery.test.tsx` draws them to `svg/`): the SVG backend's figures, laid out with
  *  `layoutScene` and drawn as `<SceneSvg>`, after the apps that draw them. */
 import { SceneSvg } from '../svg/SvgPlot'
-import { layoutScene } from '../svg/scene'
+import { layoutScene, moduleOf } from '../svg/scene'
 import type { ColorBar, Layout, Trace, Y2AxisLayout } from '../svg/schema'
 import type { GalleryEnv, GalleryItem } from './pie'
 import { interestPriority } from '../core/interest'
@@ -18,7 +18,7 @@ const W = 560
 const H = 320
 
 const figure = ({ font, measureText }: GalleryEnv, data: Trace[], layout: Layout, { width = W, height = H, modules, colorbar }: { width?: number, height?: number, modules?: SvgModule[], colorbar?: ColorbarRenderOpts } = {}) => (
-  <SceneSvg standalone scene={layoutScene(data, { width, height, font, ...layout }, { width, height, measureText, modules })} colorbar={colorbar} />
+  <SceneSvg standalone scene={layoutScene(data, { width, height, font, ...layout }, { width, height, measureText, modules })} colorbar={colorbar} heatmap={moduleOf(modules, 'heatmap')} />
 )
 
 // crashes' "Car Crash Deaths": deaths by year (stacked bars), and the state's population (a line on a right y2)
