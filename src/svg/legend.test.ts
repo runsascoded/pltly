@@ -480,6 +480,18 @@ describe("`legend.placement: 'x'`: items over their x, in tiers", () => {
     expect([r2(legend.y + legend.height), y > 10, legend.tiers]).toEqual([r2(y), true, 2])
   })
 
+  it('items over one x keep the legend\'s order, whatever tiers they had last (the keys step through them so)', () => {
+    const shapes: Layout['shapes'] = ['a', 'b'].map((name, i) => ({ type: 'line' as const, xref: 'x' as const, x0: 5, x1: 5, y0: 0, y1: 1, yref: 'paper' as const, name, showlegend: true, legendx: 5, line: { color: ['#e6550d', '#31a354'][i], width: 2 } }))
+    const layout: Layout = { margin: { t: 10, b: 30, l: 40, r: 20 }, xaxis: { range: [0, 10] }, shapes, legend: { placement: 'x' } }
+    const fresh = scene([line('a', { x: [0, 10], showlegend: false })], layout).legend!
+    const swapped = fresh.strip!.map(t => ({ ...t, tier: 1 - t.tier }))
+    const kept = scene([line('a', { x: [0, 10], showlegend: false })], layout, { legendStrip: swapped }).legend!
+    expect([fresh, kept].map(l => [l.items.map(i => i.name), l.strip!.map(t => [t.name, t.tier])])).toEqual([
+      [['a', 'b'], fresh.strip!.map(t => [t.name, t.tier])],
+      [['a', 'b'], swapped.map(t => [t.name, t.tier])],
+    ])
+  })
+
   it('zoomed: items off the range are left out, and `legendStripTiers` keeps the strip as tall (the plot stays put)', () => {
     const shapes: Layout['shapes'] = [2, 2.2, 8].map((v, i) => ({ type: 'line' as const, xref: 'x' as const, x0: v, x1: v, y0: 0, y1: 1, yref: 'paper' as const, name: `at ${v}`, showlegend: true, legendx: v, line: { color: ['#e6550d', '#31a354', '#756bb1'][i], width: 2 } }))
     const layout: Layout = { margin: { t: 10, b: 30, l: 40, r: 20 }, shapes, legend: { placement: 'x', showall: true, swatch: { click: 'toggle' } } }
