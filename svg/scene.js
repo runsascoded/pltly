@@ -1427,7 +1427,35 @@ function autorangeOf({ input: { range, autorange } }) {
     const partial = range && range.filter(v => v === null).length === 1 ? range[0] === null ? 'min' : 'max' : undefined;
     return autorange ?? partial ?? !isValidRange(range);
 }
+/** An axis's `minallowed` / `maxallowed`, in its range's units (`null` for a missing one; `null` for neither). */
+function boundsOf(ax) {
+    const { minallowed, maxallowed } = ax.input;
+    if (minallowed === undefined && maxallowed === undefined)
+        return null;
+    const at = (v) => v === undefined ? null : axisPosition(ax)(v) ?? null;
+    return [at(minallowed), at(maxallowed)];
+}
+/** plotly `limitRange`: `range` cut at `minallowed` / `maxallowed` (an end past one moves to it). */
+function limitRange(ax, range) {
+    const bounds = boundsOf(ax);
+    if (!bounds)
+        return range;
+    const [lo, hi] = bounds;
+    const rev = range[1] < range[0];
+    let [a, b] = rev ? [range[1], range[0]] : range;
+    if (lo !== null && a < lo)
+        a = lo;
+    if (hi !== null && b > hi)
+        b = hi;
+    // (plotly: an empty range opens a unit past the bound)
+    if (a >= b)
+        [a, b] = lo !== null ? [lo, hi === null ? lo + 1 : min(lo + 1, hi)] : [hi - 1, hi];
+    return rev ? [b, a] : [a, b];
+}
 function resolveRange(ax, ext, length) {
+    return limitRange(ax, resolveRangeUnbounded(ax, ext, length));
+}
+function resolveRangeUnbounded(ax, ext, length) {
     const { input, type } = ax;
     const range = input.range;
     const ar = autorangeOf(ax);
@@ -1665,7 +1693,8 @@ function axisScene(A, { anchor: C, counters, edges, forcing, hasBarsAlong, measu
             title: ax.title && { text: ax.title.text, fontSize: ax.title.font.size, standoff: ax.title.standoff },
         });
     }
-    const base = { id: ax.id, letter: ax.letter, side, type: ax.type, range: A.range, categories: ax.categories, tickAngle: placed.angle };
+    const bounds = boundsOf(ax);
+    const base = { id: ax.id, letter: ax.letter, side, type: ax.type, range: A.range, ...bounds && { bounds }, categories: ax.categories, tickAngle: placed.angle };
     const scene = drawn
         ? { ...base, ticks: sceneTicks, font: ax.showticklabels ? ax.tickfont : null, tickMarks, minorTickMarks, grid, minorGrid, zeroline, line, title }
         : { ...base, ticks: [], font: null, tickMarks: null, minorTickMarks: null, grid: null, minorGrid: null, zeroline: null, line: null, title: null };

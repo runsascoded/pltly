@@ -502,6 +502,12 @@ export interface AxisLayout {
     range?: [AxisInput | null, AxisInput | null];
     /** A drag (`layout.dragmode` `'pan'` / `'zoom'`) doesn't move this axis. */
     fixedrange?: boolean;
+    /** plotly's: the axis shows nothing below this (in `range`'s units: a date axis's, dates). A range past it, given or
+     *  autoranged, is cut there; a pan stops at it (plotly's narrows), and a zoom out goes no further (pltly's drags
+     *  keep their span, shifted back in). */
+    minallowed?: AxisInput;
+    /** As `minallowed`, above */
+    maxallowed?: AxisInput;
     /** A pan's or zoom's ranges stay until this (or `layout.uirevision`) or the axis's `range` changes. */
     uirevision?: unknown;
     /** `'max'` / `'min'`: only that end autoranges, the other is `range`'s (when its other end is `null`: plotly

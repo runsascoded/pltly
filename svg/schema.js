@@ -276,6 +276,8 @@ const AXIS_SPEC = {
     // its partial autorange)
     range: (v) => Array.isArray(v) && v.length === 2 && v.every(x => x === null || isAxisInput(x) || typeof x === 'number'),
     autorange: [true, false, 'min', 'max'],
+    minallowed: (v) => isAxisInput(v) || typeof v === 'number',
+    maxallowed: (v) => isAxisInput(v) || typeof v === 'number',
     rangemode: ['normal', 'tozero', 'nonnegative'],
     tickmode: ['auto', 'linear', 'array', 'sync'],
     nticks: isNonNegNumber,

@@ -43,6 +43,12 @@ export declare function pinchRange(range: readonly [number, number], start: read
 /** `range` after a drag of `px` along an axis `length` px long: the data moves with the pointer, so dragging right
  *  (x) shows lower values, and dragging down (y) higher ones. */
 export declare function panRange(range: readonly [number, number], id: AxisId, px: number, length: number): [number, number];
+/** An axis's `minallowed` / `maxallowed`, in its range's units (`null`: that end has none) */
+export type AxisBounds = readonly [number | null, number | null];
+/** `range` within `bounds`, at its span: shifted back in, and no wider than they are. So a pan stops at an edge, a
+ *  zoom out stops at the bounds, and a zoom about a point that would cross an edge keeps the edge in place, on every
+ *  move of a drag (plotly's `limitRange` cuts a range at the end: its pans narrow, then snap). */
+export declare function withinBounds(range: readonly [number, number], bounds: AxisBounds | undefined): [number, number];
 /** plotly's `plotly_relayout` update for panned `ranges`: `{ 'xaxis.range[0]': …, 'xaxis.range[1]': … }` per axis. */
 export declare function relayoutUpdate(ranges: Partial<Record<AxisId, readonly [number, number]>>, types: Partial<Record<AxisId, AxisType>>): Record<string, number | string>;
 /** plotly `cartesian/constants`: a zoom box narrower than `MINDRAG` px in a direction doesn't zoom it; past `MINZOOM`

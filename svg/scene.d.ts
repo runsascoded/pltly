@@ -119,6 +119,8 @@ export interface AxisScene {
     side: AxisSide;
     type: AxisType;
     range: [number, number];
+    /** `minallowed` / `maxallowed`, in `range`'s units (`null`: none): what a pan or zoom stays within */
+    bounds?: [number | null, number | null];
     /** Category axes: category names by index (plotly `ax._categories`). */
     categories: string[] | null;
     /** Tick label angle as drawn (plotly `ax._tickAngles`; 0 when unrotated). */
