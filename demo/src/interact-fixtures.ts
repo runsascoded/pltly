@@ -882,6 +882,21 @@ function legendTargetFixtures(): InteractFixture[] {
       next: (_, n) => [daysFigure(() => 0), daysFigure(y => 330 - thanksgiving.day(y)), daysFigure(() => 0, NUDGE)][n % 3],
     },
     (() => {
+      const days = daysFigure(() => 0)
+      return {
+        id: 'heatmap-cells',
+        title: "A heatmap's cells on a phone: crashes' /days, box zoom, `touch: 'scrub'` (two fingers pinch x)",
+        note: 'the mouse box-zooms x (y is fixed); on a touch device, one finger scrubs the hover, two pinch x, and a double tap resets',
+        svgOnly: true,
+        width: 760,
+        props: {
+          ...days,
+          layout: { ...days.layout, dragmode: 'zoom', yaxis: { ...days.layout!.yaxis, fixedrange: true } },
+          config: { ...days.config, touch: 'scrub', doubleClick: 'reset' } as PlotProps['config'],
+        },
+      } satisfies InteractFixture
+    })(),
+    (() => {
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
       const modes = ['near', 'above', 'below', false] as const
       // z: 0–59, a row at a time; `zmax` 50, so the last 9 are colored (and match) as 50

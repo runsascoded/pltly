@@ -22,6 +22,13 @@ Today the hovered cell isn't marked, so on a phone you can't tell which cell the
 - Two fingers spreading in Pixel 7 emulation, sent through CDP `Input.dispatchTouchEvent` as in `e2e/svg-touch-scroll.spec.ts`, don't zoom. The events: both points down, 10 moves a frame apart, then up.
 - It may be the harness. Repro: `node ~/c/hccs/crashes/wt/svg/www/tmp/days-zoombox.mjs out.png "" phone` against `http://m3:4017/days`.
 
+**Found:** it was the harness, though the fingers' start exposed a gap. The script puts the fingers 20px apart, under `MIN_PINCH` (24px). Fingers that close along x count as stacked, and a stacked gesture only pans, for its whole length. Real fingers side by side start farther apart, so /days zooms with them; the demo's `heatmap-cells` fixture zooms under Pixel 7 emulation with fingers 60px apart.
+
+**Fixed anyway:** fingers that start stacked and then spread now pinch from the moment they're 24px apart. The pinch rebases there, from the panned range and the fingers as they are then, and stacked fingers still only pan.
+- e2e:
+  - `svg-touch-scroll.spec.ts`: fingers 20px apart, spread, zoom about their midpoint;
+  - `heatmap-cells.spec.ts`: a pinch on the heatmap under Pixel 7 zooms x, and y stays.
+
 ## 4. `legend.placement: 'x'` while zoomed
 
 - **Off-range items:** items whose `legendx` is outside the visible x get packed into the strip at misleading places. Zoomed to Oct 15 – Nov 30, Labor Day sits right beside DST ends, and DST begins and Memorial Day sit at the left edge, looking in range. Either pin them to the nearer edge with an arrow ("← Labor Day"), or leave them out of the strip while they're off the range.

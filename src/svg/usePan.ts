@@ -9,13 +9,15 @@
  * `x.range`, which has no range of its own to reset to (a double-click asks for `null`).
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { keptRanges, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, zoomAbout, zoomBox, zoomRanges, type DoubleClick, type TouchMode, type ZoomBox } from './pan'
+import { keptRanges, MIN_PINCH, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, zoomAbout, zoomBox, zoomRanges, type DoubleClick, type TouchMode, type ZoomBox } from './pan'
 import { AXIS_KEYS, dragAxes, dragMode, zoomAxes } from './movable'
 import { movedBeyondTap, type Point } from '../interaction/tap'
 import { dragLinks, fixedAxes, linkedZoom, type DragLinks } from './constraints'
 import { letterOf, type AxisId, type AxisInput, type AxisLayout, type Layout, type XAxisId } from './schema'
 import { isValidRange, layoutRange, subplotAt, type Scene, type Subplot } from './scene'
 import { sameXRange, xRangeOf, type XRange, type XRangeInput } from '../core/x-range'
+
+const { abs } = Math
 
 /** Per axis: the range to show, as `layout` input (`layoutRange`: date axes' as date strings), or `'auto'` to
  *  autorange (after a double-click on an axis the layout gives a range). */
@@ -361,6 +363,13 @@ export function usePan(
       t.x = e.clientX
       if (!pinch || !pinch.ids.includes(e.pointerId)) return
       const [a, b] = pinch.ids.map(id => touches.get(id)!.x - pinch!.left)
+      // (fingers that start closer than `MIN_PINCH`, stacked, only pan; once they spread that far, it's a pinch from
+      // there: the panned range, the fingers as they are)
+      if (abs(pinch.start[1] - pinch.start[0]) < MIN_PINCH && abs(b - a) >= MIN_PINCH) {
+        const panned = pinchRange(pinch.base[pinch.panel.xaxis]!, pinch.start, [a, b], pinch.panel.width)
+        pinch.base = { ...pinch.base, ...pinched(pinch, panned) }
+        pinch.start = [a, b]
+      }
       pinch.range = pinchRange(pinch.base[pinch.panel.xaxis]!, pinch.start, [a, b], pinch.panel.width)
       setDragged(asLayout(pinched(pinch, pinch.range), pinch.types))
     }

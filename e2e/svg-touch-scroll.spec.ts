@@ -134,6 +134,26 @@ test.describe("`touch: 'scrub'` (awair)", () => {
     })
   }
 
+  test('two fingers that start stacked (under 24px apart along x) pan; spread, they pinch from where they reached 24px', async ({ page }) => {
+    await open(page, id)
+    const { at } = await area(page)
+    const f = await fingers(page)
+    const m = at(0.5)
+    // (20px apart, spreading about their midpoint)
+    const a = [{ ...m, x: m.x - 10 }, { ...m, x: m.x + 10 }]
+    const b = [at(0.2), at(0.8)]
+    const moves = path(a, b)
+    await f.down(a)
+    for (const pts of moves) { await f.move(pts); await frames(page) }
+    await f.up()
+    await page.waitForTimeout(300)
+    const { xRanges } = await seen(page)
+    // (each finger's move comes on its own: the pinch starts at the first that puts them 24px apart, so where isn't
+    // fixed; zoomed in about their midpoint, 5, at least as far as from 58px apart to 328)
+    const [lo, hi] = xRanges[0] as number[]
+    expect([xRanges.length, Math.round((lo + hi) / 2 * 100) / 100, hi - lo < 6 * 58 / 328 + 1e-9, hi - lo > 6 * 24 / 328]).toEqual([1, 5, true, true])
+  })
+
   test('no hover after two fingers, even when one lifts where the other landed (awair)', async ({ page }) => {
     await open(page, id)
     const { at } = await area(page)
