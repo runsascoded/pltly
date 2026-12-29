@@ -36,7 +36,7 @@ import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMo
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from '../core/color'
 import { AXIS_IDS, defaultXRef, defaultYRef, letterOf, usedAxes, validate, xAxisIdOf, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Dash, type Datum, type GroupMeansLayout, type HeatmapTrace, type HistogramTrace, type Layout, type LineSegment, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type XAxisLayout, type XAxisId, type Y2AxisLayout, type YAxisId, type YAxisLayout } from './schema'
 import { dashStyle } from './dash'
-import { layoutLegend, legendInput, legendTraceorder, resolveLegend, shapeLegendInputs, showsLegend, traceName, type LegendItemSize, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
+import { layoutLegend, legendInput, legendTraceorder, resolveLegend, shapeLegendInputs, showsLegend, traceName, type LegendItemSize, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend, type StripTier } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type Margins, type PlotSize } from './margins'
 import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot, type AxisSide, type Box, type LabelRotation } from './axisLabels'
 import { defaultMeasureText } from '../core/measure'
@@ -351,6 +351,10 @@ export interface LayoutSceneOpts {
    *  of this one's bars: `<SvgPlot>` passes the unstyled layout's, so restyling or hiding traces for a hovered or
    *  pinned legend item leaves them alone. */
   groupMeans?: FigureGroupMeans
+  /** `legend.placement: 'x'`: the last layout's tiers and flips (`scene.legend.strip`), which stand while they still
+   *  give a layout with no more crossings or tiers than a fresh one: `<SvgPlot>` passes its last scene's, so items
+   *  don't swap tiers when their x's move a little. */
+  legendStrip?: readonly StripTier[]
 }
 
 /** The module named `name`, if `modules` has it. */
@@ -1125,6 +1129,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     axes: axisIds.map(id => axes[id]),
     measure,
     itemSize: opts.legendItemSize,
+    legendStrip: opts.legendStrip,
     legendAt: (mapped, gs) => t => {
       if (!t.at) return null
       if (t.at.axis === 'paper') {
@@ -1375,6 +1380,7 @@ function layoutPasses(args: {
   axes: ResolvedAxis[]
   measure: MeasureText
   itemSize?: LegendItemSize
+  legendStrip?: readonly StripTier[]
   /** `legend.placement: 'x'`: an item's x, in px, by the axes as drawn */
   legendAt: (mapped: Record<AxisId, Mapped>, gs: PlotSize) => (t: LegendTraceInput) => number | null
   report: Report
@@ -1421,7 +1427,7 @@ function layoutPasses(args: {
     const drawn = args.drawAxes(gs, prev)
     if (autoexpand) axisPushes = axes.map(ax => drawn.results[ax.id].push)
     if (L && strip) {
-      const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs))
+      const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip)
       legend = r.scene
       if (autoexpand) legendPush = r.push
     }

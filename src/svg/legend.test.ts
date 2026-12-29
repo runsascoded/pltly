@@ -395,6 +395,42 @@ describe("`legend.placement: 'x'`: items over their x, in tiers", () => {
     expect(placed(stripTiers([{ x: 980, width: 50, pole: flag }], { ...bounds, hi: 1000 }))).toEqual([[0, 935, 980, 'flip']])
   })
 
+  it("`prior`: the last layout's tiers and flips stand while they still work, with no more crossings or tiers", () => {
+    const at = (h: number, d: number) => days.map(([name, x, width]) => ({ x: name === 'Halloween' ? h : name === 'DST ends' ? d : x, width, pole: flag }))
+    const last = stripTiers(at(830, 839), bounds).map(({ tier, flip }) => ({ tier, flip }))
+    // (Halloween to 820, DST ends to 850: afresh, Labor Day unflips and Halloween goes up a tier; kept, as they were,
+    // and with an empty tier between (an item gone), closed up)
+    const kept = [[0, 184, 189], [0, 397, 402], [0, 577, 670, 'flip'], [0, 723, 820, 'flip'], [1, 845, 850], [0, 894, 899], [0, 50, null]]
+    expect([
+      placed(stripTiers(at(820, 850), bounds)),
+      placed(stripTiers(at(820, 850), bounds, last)),
+      placed(stripTiers(at(820, 850), bounds, last.map(p => ({ ...p, tier: 2 * p.tier })))),
+    ]).toEqual([
+      [[0, 184, 189], [0, 397, 402], [0, 665, 670], [1, 723, 820, 'flip'], [1, 845, 850], [0, 894, 899], [0, 50, null]],
+      kept,
+      kept,
+    ])
+    const fresh = placed(stripTiers(at(830, 839), bounds))
+    expect([
+      // (swapped: DST ends' pole would pass through Halloween's text, a crossing the search avoids)
+      placed(stripTiers(at(836, 833), bounds, last)),
+      // (each in its own tier)
+      placed(stripTiers(at(830, 839), bounds, last.map((p, i) => ({ ...p, tier: i })))),
+      // (all in one: overlapping)
+      placed(stripTiers(at(830, 839), bounds, last.map(p => ({ ...p, tier: 0 })))),
+      // (one without: new)
+      placed(stripTiers(at(830, 839), bounds, last.map((p, i) => i === 4 ? undefined : p))),
+    ]).toEqual([
+      placed(stripTiers(at(836, 833), bounds)),
+      fresh,
+      fresh,
+      fresh,
+    ])
+    // (two apart, one over the other: valid, but a tier more than needed, as after a phone turns)
+    const apart = [{ x: 100, width: 50, pole: flag }, { x: 500, width: 50, pole: flag }]
+    expect(placed(stripTiers(apart, bounds, [{ tier: 0, flip: false }, { tier: 1, flip: false }]))).toEqual([[0, 95, 100], [0, 495, 500]])
+  })
+
   it('one that has to move in from an end crosses its own pole, the last resort', () => {
     // (too wide to stand on either side of its x)
     expect(placed(stripTiers([{ x: 500, width: 900, pole: flag }], { ...bounds, hi: 1000 }))).toEqual([[0, 100, 500]])

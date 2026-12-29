@@ -8,8 +8,8 @@ import { test, expect, type Page } from '@playwright/test'
 const id = 'legend-at-x'
 const root = `[data-plot="${id}"][data-backend="svg"]`
 
-async function open(page: Page) {
-  await page.goto(`/svg-interact.html?fixture=${id}&backend=svg`)
+async function open(page: Page, n = 0) {
+  await page.goto(`/svg-interact.html?fixture=${id}&backend=svg${n ? `&n=${n}` : ''}`)
   await page.locator(`${root} .pltly-legend-item`).first().waitFor()
 }
 
@@ -133,6 +133,58 @@ test('lined up on Thanksgiving ("next"), the items follow their new x, and still
   // (each row's Thanksgiving at column 330: every mark of it there)
   const t = s.items.find(i => i.name === 'Thanksgiving')!
   expect([...new Set(s.marks.filter(([i]) => i >= dayOf(t.trace) && i < dayOf(t.trace) + 10).map(([, x]) => x))]).toEqual([t.pole!.x])
+})
+
+test("an item's x moving a little keeps the tiers (\"next\" twice: Halloween's and DST ends' marks 4 columns apart); afresh, two would swap", async ({ page }) => {
+  const rows = async () => Object.fromEntries((await strip(page)).items.map(i => [i.name, i.row]))
+  const next = () => page.locator(`${root}`).locator('xpath=ancestor::*[contains(@class, "panel")]').locator('button.next').click()
+  await open(page, 2)
+  const fresh = await rows()
+  await open(page, 1)
+  const before = await rows()
+  const pole = async () => (await strip(page)).items.find(i => i.name === 'Halloween')!.pole!.x
+  const at = await pole()
+  await next()
+  await expect.poll(pole).not.toEqual(at)
+  const s = await strip(page)
+  expect([await rows(), problems(s)]).toEqual([before, []])
+  // (opened there: Labor Day down a tier, Halloween up one)
+  const [top, low] = [Math.min(...Object.values(before)), Math.max(...Object.values(before))]
+  expect([before['Labor Day'], before['Halloween'], fresh['Labor Day'], fresh['Halloween']]).toEqual([top, low, low, top])
+})
+
+test("hovered, the swatch (a click hides the day) is tinted, the label (a click does nothing) isn't; a tip goes over the whole strip, covering no item", async ({ page }) => {
+  await open(page)
+  const item = page.locator(`${root} .pltly-legend-item[data-name="Halloween"]`)
+  const tint = () => page.locator(`${root} .pltly-legend-hit--hover`).evaluateAll(es => es.map(e => [e.getAttribute('class')!.split(' ')[1], e.getAttribute('fill-opacity')]))
+  await item.locator('.pltly-legend-swatch-hit').hover()
+  const tip = await page.locator('.pltly-legend-tip').boundingBox()
+  const swatch = await tint()
+  await item.locator('.pltly-legend-label-hit').hover()
+  const label = await tint()
+  await page.mouse.move(2, 2)
+  const away = await tint()
+  const legendTop = (await page.locator(`${root} .pltly-legend-bg`).boundingBox())!.y
+  const boxes = await page.locator(`${root} .pltly-legend-item`).evaluateAll(es => es.map(e => { const b = e.getBoundingClientRect(); return { name: e.getAttribute('data-name'), top: b.top, bottom: b.bottom, left: b.left, right: b.right } }))
+  const covered = boxes.filter(b => tip!.y < b.bottom && tip!.y + tip!.height > b.top && tip!.x < b.right && tip!.x + tip!.width > b.left).map(b => b.name)
+  expect([swatch, label, away, tip!.y + tip!.height <= legendTop, covered]).toEqual([[['pltly-legend-swatch-hit', '0.14']], [['pltly-legend-label-hit', null]], [], true, []])
+})
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true })
+
+  test("a tap on the swatch hides the day's marks, and leaves no tint (the finger's gone)", async ({ page }) => {
+    await open(page)
+    const marks = async () => {
+      const s = await strip(page)
+      const first = dayOf(s.items.find(i => i.name === 'Halloween')!.trace)
+      return s.marks.filter(([i]) => i >= first && i < first + 10).length
+    }
+    const before = await marks()
+    await page.locator(`${root} .pltly-legend-item[data-name="Halloween"] .pltly-legend-swatch-hit`).tap()
+    await expect.poll(marks).toEqual(0)
+    expect([before, await page.locator(`${root} .pltly-legend-hit--hover`).count()]).toEqual([10, 0])
+  })
 })
 
 test.describe('on a phone', () => {

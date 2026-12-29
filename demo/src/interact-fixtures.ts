@@ -799,7 +799,8 @@ function legendTargetFixtures(): InteractFixture[] {
     { key: 'thanksgiving', name: 'Thanksgiving', color: '#6a4ce2', day: y => nth(y, 10, 4, 4) },
   ]
   const median = (vs: number[]) => [...vs].sort((a, b) => a - b)[vs.length >> 1]
-  const daysFigure = (shift: (y: number) => number): InteractFixture['props'] => ({
+  // (`nudge`: some days' marks moved, by columns)
+  const daysFigure = (shift: (y: number) => number, nudge: Record<string, number> = {}): InteractFixture['props'] => ({
     data: [{
       type: 'heatmap', x: Array.from({ length: 366 }, (_, i) => i), y: YEARS, ygap: 1, colorscale: 'Blues', hoverongaps: false,
       z: YEARS.map(y => Array.from({ length: 366 }, (_, c) => {
@@ -818,15 +819,17 @@ function legendTargetFixtures(): InteractFixture[] {
       xaxis: { range: [-0.5, 365.5], showgrid: false, zeroline: false, tickmode: 'array', tickvals: [15, 105, 196, 288], ticktext: ['Jan', 'Apr', 'Jul', 'Oct'] },
       yaxis: { range: [2014.5, 2024.5], dtick: 2, showgrid: false, zeroline: false },
       shapes: MOVING.flatMap(md => YEARS.map((y, i) => ({
-        type: 'line' as const, xref: 'x' as const, yref: 'y' as const, x0: md.day(y) + shift(y), x1: md.day(y) + shift(y), y0: y + 0.5, y1: y + 0.25,
+        type: 'line' as const, xref: 'x' as const, yref: 'y' as const, x0: md.day(y) + shift(y) + (nudge[md.key] ?? 0), x1: md.day(y) + shift(y) + (nudge[md.key] ?? 0), y0: y + 0.5, y1: y + 0.25,
         line: { color: md.color, width: 2 }, legendgroup: md.key,
-        ...i === 0 && { name: md.name, showlegend: true, legendx: median(YEARS.map(yy => md.day(yy) + shift(yy))) },
+        ...i === 0 && { name: md.name, showlegend: true, legendx: median(YEARS.map(yy => md.day(yy) + shift(yy))) + (nudge[md.key] ?? 0) },
       }))),
     },
     config,
     legendTip: (item, target) => target === 'swatch' ? item.hidden ? `Mark ${item.trace} on each row` : `Hide ${item.trace}'s marks` : null,
   })
   const thanksgiving = MOVING.find(m => m.key === 'thanksgiving')!
+  // (Halloween's marks 4 columns earlier, DST ends' 4 later: afresh, Labor Day and Halloween would swap tiers)
+  const NUDGE = { halloween: -4, 'dst-end': 4 }
   const lines = ['Crashes', 'Injuries', 'Deaths'].map((name, i) => ({
     type: 'scatter' as const, mode: 'lines' as const, name, x, y: x.map(v => 10 * (i + 1) + ((v * (7 + 3 * i)) % 9)),
   }))
@@ -870,13 +873,13 @@ function legendTargetFixtures(): InteractFixture[] {
     {
       id: 'legend-at-x',
       title: "Legend items over their x (`legend.placement: 'x'`, `legendx`): crashes' /days",
-      note: "each moving day's item stands over its median column, a line down to the rows; where they'd overlap they stack (Halloween, DST ends, Thanksgiving), and no line crosses an item. \"Hide all\" (no x) goes at the left. The swatch shows or hides a day's marks; \"next\" lines the rows up on Thanksgiving, and the items follow",
+      note: "each moving day's item stands over its median column, a line down to the rows; where they'd overlap they stack (Halloween, DST ends, Thanksgiving), and no line crosses an item. \"Hide all\" (no x) goes at the left. The swatch shows or hides a day's marks; \"next\" lines the rows up on Thanksgiving, and the items follow; again, by date with Halloween's and DST ends' marks 4 columns further apart, the items keep their tiers (a fresh layout, `&n=2`, would swap Labor Day's and Halloween's)",
       svgOnly: true,
       width: 760,
       legendEvents: true,
       colorbarEvents: true,
       props: daysFigure(() => 0),
-      next: (_, n) => daysFigure(n % 2 ? y => 330 - thanksgiving.day(y) : () => 0),
+      next: (_, n) => [daysFigure(() => 0), daysFigure(y => 330 - thanksgiving.day(y)), daysFigure(() => 0, NUDGE)][n % 3],
     },
     (() => {
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

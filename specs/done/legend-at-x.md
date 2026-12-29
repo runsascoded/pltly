@@ -76,3 +76,18 @@ Landed as specified, with these changes from the first draft:
 - **16px slot** by default for this placement (`legend.itemwidth` overrides it).
 - e2e lives in its own file, `e2e/legend-at-x.spec.ts`, on the demo's `legend-at-x` fixture (`svg-interact.html?fixture=legend-at-x&backend=svg`), whose "next" lines the rows up on Thanksgiving. The gallery has the figure by week, at 560px and 340px.
 - Negative controls (`tmp/nc/run-legend.py`, `atx …`): the push, the post-axes layout, the range check, drawn poles, rules (b) and (c), the flip search and splits, the missed-symbol crossing (and that a move alone isn't one), the order, the flipped build, its swatch region, the 16px slot. Each fails its test.
+
+## Follow-ups (from crashes, adopting it)
+
+- **Stable tiers.** On /days, lining the rows up on Thanksgiving moved Halloween's and DST ends' columns by one or two, and the two swapped tiers, so the item just clicked jumped. `stripTiers` now takes each item's last tier and flip (`prior`, by name), and keeps them when every item with an x has one and they still give a layout with no overlap, in tiers from 0 up with none empty, and no more crossings or tiers than a fresh search. Otherwise it searches again. The tier cap is so a phone turning sideways doesn't keep its 6 tiers when 2 would do.
+  - `scene.legend.strip` records each item's tier and flip, and `LayoutSceneOpts.legendStrip` passes them in. `<SvgPlot>` passes its last scene's. A static render has none, so it searches as before.
+  - It's the default for `placement: 'x'`, with no option.
+  - A tier an item left empty closes up.
+  - The demo's third view nudges Halloween's and DST ends' marks 4 columns apart. A fresh layout (`&n=2`) would swap Labor Day's and Halloween's tiers; reached by "next", they stay. (`?n=` opens any fixture on a "next" view.)
+- **Hover tint.** While the pointer is over it, the hit region a click would act on is tinted with the legend's text color at 0.14, rx 3: the swatch, the label, or the whole item. A part whose click does nothing built in isn't tinted. A finger tints it only while it's down: pointer events leave as it lifts, so unlike CSS `:hover` on a phone, the tint doesn't stick. Any hovered region has `pltly-legend-hit--hover`, for an app's own style. Custom items show their own state.
+- **Tips over the strip.** A strip item's tip goes over the whole strip, centered over its part, so it doesn't cover an item in a tier above.
+- Not changed: on a Pixel 7 with the rows on Thanksgiving, the 6 items stand in 6 tiers. At that density, that's the layout without crossings.
+- Tests:
+  - unit: `prior` kept (and with an empty tier, closed up), swapped x's, extra tiers, overlapping, a new item;
+  - e2e: the nudged view (kept vs. fresh), the tint (swatch yes, label no), the tip's place, no tint after a tap.
+- Negative controls (`stable …`, `tint …`, `tip over strip`) each fail their test.

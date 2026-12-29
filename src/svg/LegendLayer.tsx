@@ -63,9 +63,16 @@ export interface LegendRenderOpts {
   aria?: (trace: number) => { pressed?: boolean, hidden?: boolean }
   /** An item's `aria-description` (its parts' tips) */
   description?: (trace: number) => string | undefined
+  /** Whether a click on a part does something (built in): with the pointer over it (a finger: while it's down), its
+   *  hit region is tinted, the legend's text color at 0.14, so it shows which part a click would hit. Custom items
+   *  show their own. Any hovered region has `pltly-legend-hit--hover`, for an app's own style. */
+  clickable?: (trace: number, target: LegendTarget) => boolean
 }
 
 const IDLE: LegendItemState = { hovered: false, pinned: false, active: false, dimmed: false }
+
+/** A hovered hit region's tint (the legend's text color), when a click on it does something */
+const HOVER_TINT = 0.14
 
 /** A hit region's least height on a touch screen (a coarse pointer), px */
 export const TOUCH_HIT = 24
@@ -163,7 +170,20 @@ function LegendItem({ item, font, opts, focus, minHit }: {
   const [swatchX, swatchW, labelX, labelW] = item.flipped
     ? [edge, hit.x + hit.width - edge, hit.x, edge - hit.x]
     : [hit.x, edge - hit.x, edge, hit.x + hit.width - edge]
-  const hitProps = { fill: 'transparent', pointerEvents: 'all', style: { cursor: 'pointer' } } as const
+  // the part a click would hit, tinted while the pointer's over it (a finger: while it's down; it leaves as it lifts)
+  const [hot, setHot] = useState<LegendTarget | null>(null)
+  const hitClass = (target: LegendTarget) => `pltly-legend-hit${split ? ` pltly-legend-${target}-hit` : ''}${hot === target ? ' pltly-legend-hit--hover' : ''}`
+  const hitProps = (target: LegendTarget) => {
+    const lit = hot === target && !custom && !!opts?.clickable?.(item.trace, target)
+    return {
+      fill: lit ? font.color : 'transparent',
+      ...lit && { fillOpacity: HOVER_TINT, rx: 3 },
+      pointerEvents: 'all',
+      style: { cursor: 'pointer' },
+      onPointerEnter: () => setHot(target),
+      onPointerLeave: () => setHot(null),
+    } as const
+  }
   // The keyboard: focus hovers the label (keyboard focus only: a click focuses the item too, and the pointer has
   // hovered its part), Enter / Space click it, Shift+Enter / Space the swatch; arrows, Home and End step; Escape
   // leaves
@@ -233,11 +253,11 @@ function LegendItem({ item, font, opts, focus, minHit }: {
       {split
         ? (
           <>
-            <rect className="pltly-legend-hit pltly-legend-swatch-hit" x={swatchX} y={hit.y} width={swatchW} height={hit.height} {...hitProps} {...on('swatch')} />
-            <rect className="pltly-legend-hit pltly-legend-label-hit" x={labelX} y={hit.y} width={labelW} height={hit.height} {...hitProps} {...on('label')} />
+            <rect className={hitClass('swatch')} x={swatchX} y={hit.y} width={swatchW} height={hit.height} {...hitProps('swatch')} {...on('swatch')} />
+            <rect className={hitClass('label')} x={labelX} y={hit.y} width={labelW} height={hit.height} {...hitProps('label')} {...on('label')} />
           </>
         )
-        : <rect className="pltly-legend-hit" x={hit.x} y={hit.y} width={hit.width} height={hit.height} {...hitProps} />}
+        : <rect className={hitClass('label')} x={hit.x} y={hit.y} width={hit.width} height={hit.height} {...hitProps('label')} />}
     </g>
   )
 }

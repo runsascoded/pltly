@@ -200,7 +200,8 @@ class AppBoundary extends Component<{ children: ReactNode }, { error: Error | nu
 
 function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
   const key = `${fx.id}:${backend}`
-  const [n, setN] = useState(0)
+  // (`?n=`: start at a "next" view)
+  const [n, setN] = useState(() => Number(new URLSearchParams(location.search).get('n') ?? 0))
   const props = useMemo(() => fx.next && n ? fx.next(fx.props, n) : fx.props, [fx, n])
   const [log, setLog] = useState<(string | null)[]>([])
   const onActiveTraceChange = useCallback((name: string | null) => {

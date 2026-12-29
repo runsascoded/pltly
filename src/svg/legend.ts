@@ -192,6 +192,8 @@ export interface LegendScene {
   items: LegendItemScene[]
   /** When the items don't all fit (`maxheight`). */
   scroll: LegendScroll | null
+  /** `placement: 'x'`: each item's tier and flip, for the next layout (`LayoutSceneOpts.legendStrip`) */
+  strip?: StripTier[]
 }
 
 interface Rect { x: number, y: number, width: number, height: number }
@@ -413,6 +415,8 @@ export function layoutLegend(
   itemSize?: LegendItemSize,
   /** `placement: 'x'`: an item's x, in px (absolute), or `null` (none, or off its axis's range) */
   at?: (t: LegendTraceInput) => number | null,
+  /** `placement: 'x'`: the last layout's tiers and flips (`scene.legend.strip`), kept while they still work */
+  prior?: readonly StripTier[],
 ): LegendLayoutResult {
   const isVertical = L.orientation !== 'h'
   const isFraction = L.entrywidthmode === 'fraction'
@@ -527,6 +531,12 @@ export function layoutLegend(
 
   if (L.placement === 'x') {
     const all = rows.flat()
+    // (by name; items of one name in order)
+    const unused = [...prior ?? []]
+    const priorOf = all.map(r => {
+      const k = unused.findIndex(p => p.name === r.t.name)
+      return k < 0 ? undefined : unused.splice(k, 1)[0]
+    })
     const placed = stripTiers(all.map(r => ({
       width: traceWidth(r),
       x: r.t.index === SHOW_ALL_TRACE ? null : at?.(r.t) ?? null,
@@ -537,7 +547,7 @@ export function layoutLegend(
       gap: 2 * itemGap,
       start: L.xref === 'paper' ? gs.l + gs.w * L.x : size.width * L.x,
       fromRight: L.xanchor === 'right',
-    })
+    }, prior && priorOf)
     const tiers = max(...placed.map(s => s.tier)) + 1
     const rowH = max(...all.map(r => r.height))
     const height = ceil(tiers * rowH + 2 * bw + itemGap + POLE_PAD)
@@ -562,6 +572,7 @@ export function layoutLegend(
       font,
       items,
       scroll: null,
+      strip: placed.flatMap((s, i) => s.pole === null ? [] : [{ name: all[i].t.name, tier: s.tier, flip: s.flip }]),
     }
     return { scene, push: autoexpand ? { x: 0.5, y: 1, l: 0, r: 0, t: height, b: 0 } : null, reserved: null }
   }
@@ -812,6 +823,8 @@ const STRIP_SEARCH = 8
 
 type StripItem = { width: number, x: number | null, pole: PoleGeometry }
 type StripBounds = { lo: number, hi: number, gap: number, start: number, fromRight: boolean }
+/** An item's tier and flip in the strip, by its name: `LegendScene.strip`, for the next layout */
+export interface StripTier { name: string, tier: number, flip: boolean }
 
 /**
  * `legend.placement: 'x'`: each item's tier and box, in `items`' order.
@@ -829,8 +842,12 @@ type StripBounds = { lo: number, hi: number, gap: number, start: number, fromRig
  * Which items flip: with up to `STRIP_SEARCH` items, every choice; with more, each split, those left of it unflipped
  * and the rest flipped. The layout kept has the fewest crossings, then tiers, then flips. Items without an x then go
  * from `start` (or, `fromRight`, up to it), each in the lowest tier where (a) and (b) leave room.
+ *
+ * `prior`: each item's tier and flip in the last layout. Where every item with an x has one, and they still give a
+ * layout with (a) (an empty tier closed up), with no more crossings or tiers than the search's, it stands: an x that
+ * moves a little doesn't swap items' tiers.
  */
-export function stripTiers(items: readonly StripItem[], b: StripBounds): StripSlot[] {
+export function stripTiers(items: readonly StripItem[], b: StripBounds, prior?: readonly ({ tier: number, flip: boolean } | undefined)[]): StripSlot[] {
   const placed = items.map((it, i) => ({ it, i })).filter(({ it }) => it.x !== null)
   const n = placed.length
   const rank = placed.map(({ it }) => it.x!).sort((p, q) => p - q)
@@ -845,7 +862,8 @@ export function stripTiers(items: readonly StripItem[], b: StripBounds): StripSl
       best = { slots: r.slots, score }
     }
   }
-  const slots = best?.slots ?? []
+  const kept = best && prior && stripKept(placed, placed.map(({ i }) => prior[i]), b)
+  const slots = kept && kept.crossings <= best!.score[0] && max(0, ...kept.slots.map(s => s.tier + 1)) <= best!.score[1] ? kept.slots : best?.slots ?? []
   const free = stripFree(slots, b.gap)
   items.forEach((it, i) => {
     if (it.x !== null) return
@@ -881,6 +899,43 @@ function stripFree(slots: readonly StripSlot[], gap: number) {
   }
 }
 
+/** An item standing over its x (flipped or not): its box, what's drawn of it, and whether its pole misses its symbol
+ *  (moved in from an end: a crossing) */
+function stripBox(it: StripItem, flip: boolean, b: StripBounds) {
+  const x = it.x!
+  const w = it.width
+  const g = it.pole
+  // (unflipped, the pole `at` from the left; flipped, as far from the right)
+  const left = max(b.lo, min(flip ? x + g.at - w : x - g.at, b.hi - w))
+  const right = left + w
+  const drawn: [number, number] = flip ? [left, right - g.drawn] : [left + g.drawn, right]
+  const [s0, s1] = flip ? [right - g.end, right - g.drawn] : [left + g.drawn, left + g.end]
+  return { left, right, drawn, miss: x < s0 - 0.5 || x > s1 + 0.5 }
+}
+
+/** The items with an x at the tiers and flips they had (`prior`; empty tiers closed up), if every one has them and
+ *  they give a layout with (a); and its crossings, as the search counts them (each item whose pole misses its symbol,
+ *  and each whose pole passes through an item below: (b) and (c)) */
+function stripKept(placed: readonly { it: StripItem, i: number }[], prior: readonly ({ tier: number, flip: boolean } | undefined)[], b: StripBounds) {
+  if (prior.some(p => p === undefined)) return null
+  // (a tier left empty, by an item gone, closes up)
+  const used = [...new Set(prior.map(p => p!.tier))].sort((p, q) => p - q)
+  const slots = placed.map(({ it, i }, k): StripSlot & { i: number, miss: boolean } => {
+    const { tier, flip } = prior[k]!
+    return { i, ...stripBox(it, flip, b), pole: it.x!, poleTop: it.pole.top, poleColor: it.pole.color, tier: used.indexOf(tier), flip }
+  })
+  const through = (s: StripSlot, o: StripSlot) => o.pole! >= s.drawn[0] - POLE_CLEAR && o.pole! <= s.drawn[1] + POLE_CLEAR
+  let crossings = 0
+  for (const s of slots) {
+    // (a)
+    if (slots.some(o => o !== s && o.tier === s.tier && s.left < o.right + b.gap && s.right > o.left - b.gap)) return null
+    if (s.miss) crossings++
+    // ((b) and (c): its pole through an item below it)
+    if (slots.some(o => o.tier < s.tier && through(o, s))) crossings++
+  }
+  return { slots: slots.map(({ miss: _, ...s }) => s), crossings }
+}
+
 /** The items with an x, flipped as `flips` says: unflipped right to left, then flipped left to right, each in the
  *  lowest tier with (a), (b) and (c), else (a crossing) with (a) and (b) */
 function stripGreedy(placed: readonly { it: StripItem, i: number }[], flips: readonly boolean[], b: StripBounds) {
@@ -891,15 +946,9 @@ function stripGreedy(placed: readonly { it: StripItem, i: number }[], flips: rea
     .sort((p, q) => Number(p.flip) - Number(q.flip) || (p.flip ? p.it.x! - q.it.x! : q.it.x! - p.it.x!) || p.i - q.i)
   for (const { it, i, flip } of order) {
     const x = it.x!
-    const w = it.width
-    // (unflipped, the pole `at` from the left; flipped, as far from the right)
-    const left = max(b.lo, min(flip ? x + it.pole.at - w : x - it.pole.at, b.hi - w))
-    const right = left + w
-    const g = it.pole
-    const drawn: [number, number] = flip ? [left, right - g.drawn] : [left + g.drawn, right]
     // (moved in from an end, its pole may miss its symbol)
-    const [s0, s1] = flip ? [right - g.end, right - g.drawn] : [left + g.drawn, left + g.end]
-    if (x < s0 - 0.5 || x > s1 + 0.5) crossings++
+    const { left, right, drawn, miss } = stripBox(it, flip, b)
+    if (miss) crossings++
     const ks = Array.from({ length: max(0, ...slots.map(s => s.tier + 1)) + 1 }, (_, k) => k)
     const fits = (k: number) => !free.overlaps(left, right, k) && !free.poleThrough(drawn, k)
     let tier = ks.find(k => fits(k) && free.clearBelow(x, k))

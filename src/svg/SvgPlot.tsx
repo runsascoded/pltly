@@ -21,7 +21,7 @@ import type { HeatmapCell, HeatmapImage } from './heatmap'
 import { defaultColorbarLabel, useColorbarHighlight, type ColorbarRenderOpts } from './useColorbarHighlight'
 import type { ImageScene } from './images'
 import type { ClipAxes } from './shapes'
-import { SHOW_ALL_TRACE, itemShape, type MeasureText } from './legend'
+import { SHOW_ALL_TRACE, itemShape, type MeasureText, type StripTier } from './legend'
 import { applyStyle, DEFAULT_FADE_OPACITY, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity, type ActiveSelection, type StyleFn } from '../interaction/fade'
 import { hasTips, legendNames, legendTargets, partTip, shapeItemName, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendItemEvent, type LegendTarget, type LegendTipFn, type LegendTipItem, type OnLegendItem } from '../interaction/legend-targets'
 import { canHover, LegendTip, tipAnchor, type TipAnchor } from '../react/LegendTip'
@@ -434,9 +434,12 @@ function SvgPlotView({
   useGesturesReport(usePan !== NO_PAN.usePan, ranged, dataIn, scrollZoom, touch, strict, ref)
   const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl })
 
+  // `legend.placement: 'x'`: the last layout's tiers, kept while they work (an item's x moving a little doesn't swap
+  // it with its neighbor's tier)
+  const stripRef = useRef<StripTier[] | undefined>(undefined)
   const scene = useMemo(() => {
     if (!w) return null
-    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, modules }
+    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, modules, legendStrip: stripRef.current }
     // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
     const hide = soloMode === 'hide' && !!activeTrace
     const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all
@@ -463,6 +466,7 @@ function SvgPlotView({
   }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
 
   sceneRef.current = scene
+  if (scene?.legend?.strip) stripRef.current = scene.legend.strip
   const colorbarOpts = useColorbarHighlight(scene, ref, { fadeOpacity: fadeOpacity ?? DEFAULT_FADE_OPACITY, colorbarLabel, onColorbarHover })
 
   useEffect(() => { if (ref.current && w) recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h }, legendItem, modules }) }, [all, view, w, h, legendItem, modules])
@@ -503,7 +507,10 @@ function SvgPlotView({
       const item = canHover() ? ref.current?.querySelector(`.pltly-legend-item[data-trace="${i}"]`) : null
       if (!item) return
       const part = item.querySelector(`.pltly-legend-${target}-hit`) ?? item
-      setTip({ i, target, anchor: tipAnchor(part.getBoundingClientRect(), item.querySelector('text')) })
+      const box = part.getBoundingClientRect()
+      // (`placement: 'x'`: over the whole strip, so it covers none of the items in the tiers above)
+      const top = sceneRef.current?.legend?.strip ? ref.current?.querySelector('.pltly-legend-bg')?.getBoundingClientRect().top : undefined
+      setTip({ i, target, anchor: tipAnchor(top === undefined ? box : { left: box.left, right: box.right, top, bottom: box.bottom }, item.querySelector('text')) })
     }
     /** `onLegendItem`: whether the built-in action goes ahead */
     const report = (i: number, target: LegendTarget, kind: LegendItemEvent['kind']) => {
@@ -564,6 +571,12 @@ function SvgPlotView({
     return {
       handlers,
       split: splitTargets(itemTargets) || !!onLegendItem || !!legendTip,
+      // (what `onClick` does with it, built in; an app acting on a part in `onLegendItem` can style it by its class)
+      clickable: (i: number, target: LegendTarget) => {
+        if (i === SHOW_ALL_TRACE) return true
+        const action = itemTargets[target].click
+        return action === 'toggle' || (action === 'pin' && pinEnabled && itemShape(i) === null)
+      },
       hollow: (i: number) => { const n = nameOf(i); return !!n && hidden.has(n) },
       fontWeight: (i: number) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
       pinned: (i: number) => soloTrace !== null && nameOf(i) === soloTrace,
