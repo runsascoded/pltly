@@ -40,7 +40,7 @@ async function last(page: Page) {
  *  heatmap isn't highlighted */
 const kept = (page: Page) => page.evaluate(root => {
   const r = document.querySelector(root)!
-  const fo = r.querySelector('foreignObject.pltly-heatmap') as SVGForeignObjectElement | null
+  const fo = r.querySelector('foreignObject.pltly-heatmap-live') as SVGForeignObjectElement | null
   if (!fo) return null
   const canvas = fo.querySelector('canvas')!
   const ctx = canvas.getContext('2d')!
@@ -203,7 +203,10 @@ test.describe('touch', () => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await expect.poll(() => last(page)).toEqual(null)
     // (from its first move along the bar, not where it landed)
-    const zs = (await logs(page)).filter(e => e !== null).map(e => +/^0: ([\d.]+)/.exec(e!)![1])
+    const logged = (await logs(page)).filter(e => e !== null).map(e => +/^0: ([\d.]+)/.exec(e!)![1])
+    // (a 10 first: the finger's start, from the hold (`COLORBAR_HOLD_MS`), when the first move came later than that,
+    // as it can under load)
+    const zs = logged[0] === 10 ? logged.slice(1) : logged
     expect([zs[0], zs.every((z, i) => i === 0 || z > zs[i - 1]), zs.length]).toEqual([15, true, 6])
   })
 

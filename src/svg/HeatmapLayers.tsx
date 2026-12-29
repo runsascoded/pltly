@@ -57,8 +57,9 @@ const hasCanvas = () => canvasOk ??= typeof document !== 'undefined' && !!docume
 
 /** A heatmap's cells as an image (`heatmapPlacement`): painted on a canvas, encoded off the main thread (`toBlob`; a
  *  PNG of a big, noisy grid takes `toDataURL` ~200ms) and decoded before it shows, so a redraw keeps the last image
- *  until the next is ready. `null` until the first is; `'empty'` when none of the heatmap shows. Each URL is revoked
- *  once its image is replaced. */
+ *  until the next is ready. `null` until the first is (`<HeatmapNode>` draws a live canvas meanwhile); `'empty'` when
+ *  none of the heatmap shows. Each URL is revoked once its image is replaced. Chrome encodes in idle time: an app
+ *  animating meanwhile (a `requestAnimationFrame` loop) holds the image back. */
 function useHeatmapImage(mark: HeatmapMark, area: Box, dpr: number, enabled: boolean): { href: string, box: Box } | 'empty' | null {
   const [image, setImage] = useState<{ href: string, box: Box } | null>(null)
   const { x, y, width, height } = area
@@ -92,8 +93,9 @@ function useHeatmapImage(mark: HeatmapMark, area: Box, dpr: number, enabled: boo
 }
 
 /** A highlighted heatmap (`colorbar.highlight`), its cells repainted as the value moves: a live canvas (in a
- *  `<foreignObject>`), not an image to encode each time */
-function HeatmapLive({ mark, area, clip, alpha }: { mark: HeatmapMark, area: Box, clip?: string, alpha: (c: HeatmapCell) => number }) {
+ *  `<foreignObject>`), not an image to encode each time. Also (`pending`, no `alpha`) a heatmap whose first image
+ *  is still encoding, so a heatmap that mounts shows at once. */
+function HeatmapLive({ mark, area, clip, alpha, pending }: { mark: HeatmapMark, area: Box, clip?: string, alpha?: (c: HeatmapCell) => number, pending?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const dpr = window.devicePixelRatio || 1
   const placed = heatmapPlacement(mark.image, area, dpr)
@@ -106,7 +108,7 @@ function HeatmapLive({ mark, area, clip, alpha }: { mark: HeatmapMark, area: Box
   if (!placed) return null
   const { box } = placed
   return (
-    <foreignObject className="pltly-heatmap pltly-heatmap-live" data-trace={mark.trace} x={box.x} y={box.y} width={box.width} height={box.height} opacity={mark.opacity === 1 ? undefined : mark.opacity} clipPath={clip} pointerEvents="none">
+    <foreignObject className={`pltly-heatmap pltly-heatmap-${pending ? 'pending' : 'live'}`} data-trace={mark.trace} x={box.x} y={box.y} width={box.width} height={box.height} opacity={mark.opacity === 1 ? undefined : mark.opacity} clipPath={clip} pointerEvents="none">
       <canvas ref={ref} width={placed.width} height={placed.height} style={{ display: 'block', width: box.width, height: box.height }} />
     </foreignObject>
   )
@@ -115,8 +117,9 @@ function HeatmapLive({ mark, area, clip, alpha }: { mark: HeatmapMark, area: Box
 /** A colorbar highlight's fade on a heatmap: the matching range, and what the rest fade to */
 type HeatmapFade = { range: [number, number], opacity: number }
 
-/** A heatmap (plotly `g.hm`): on a canvas, in an `<image>`; as rects (`crispEdges`) where there's no canvas, and in a
- *  document of its own (`standalone`). Highlighted (`fade`), on a live canvas, or rects. */
+/** A heatmap (plotly `g.hm`): on a canvas, in an `<image>` (a live canvas until the first is encoded); as rects
+ *  (`crispEdges`) where there's no canvas, and in a document of its own (`standalone`). Highlighted (`fade`), on a
+ *  live canvas, or rects. */
 export const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standalone, fade }: { mark: HeatmapMark, area: Box, clip?: string, standalone?: boolean, fade?: HeatmapFade }) {
   const { image } = mark
   const canvas = !standalone && hasCanvas()
@@ -127,7 +130,7 @@ export const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standal
   if (canvas && alpha) return <HeatmapLive mark={mark} area={area} clip={clip} alpha={alpha} />
   if (drawn === 'empty') return null
   if (canvas) {
-    if (!drawn) return null
+    if (!drawn) return <HeatmapLive mark={mark} area={area} clip={clip} pending />
     const { box } = drawn
     return <image className="pltly-heatmap" data-trace={mark.trace} href={drawn.href} x={box.x} y={box.y} width={box.width} height={box.height} preserveAspectRatio="none" opacity={opacity} clipPath={clip} />
   }
