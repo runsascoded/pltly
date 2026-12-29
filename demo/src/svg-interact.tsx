@@ -231,8 +231,9 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     setXRangeLog(l => [...l, JSON.stringify(entry)])
     setXRange(fx.xRange!.snap ? fx.xRange!.snap(range) : range)
   }), [fx, key])
-  const onHover = useMemo(() => fx.id.startsWith('touch-') ? (e: { points: { x: unknown }[] }) => {
-    ;(window.touchHoverLogs[key] ??= []).push(e.points[0]?.x)
+  const onHover = useMemo(() => fx.id.startsWith('touch-') || fx.id.startsWith('heatmap-') ? (e: { points: { x: unknown, y: unknown }[] }) => {
+    const p = e.points[0]
+    ;(window.touchHoverLogs[key] ??= []).push(fx.id.startsWith('heatmap-') ? [p?.x, p?.y] : p?.x)
   } : undefined, [fx, key])
   const [errorLog, setErrorLog] = useState<string[]>([])
   const onError = useCallback((e: Error) => {

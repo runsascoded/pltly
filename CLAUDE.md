@@ -61,7 +61,7 @@ src/
 │   ├── useNotes.ts          # Which plot notes are open: hovered (marker, covered point, row) or pinned; handlers for either backend's <Plot>
 │   ├── PlotNotes.tsx        # <PlotNotes>: the open notes' text below the plot
 │   ├── HoverBox.tsx         # <HoverBox>: `useCustomHover`'s box by the pointer, on the page's colors (`useTheme`; `--pltly-hover-bg` / `-color` / `-border` override them)
-│   ├── HoverDock.tsx        # useHoverDock: `hover: 'dock'` / `'auto'` (both backends' <Plot>): the numbers at the hovered x (`figureTable`'s row, the legend's order) in a fixed-height panel under the chart; a click / tap pins, a scrub moves the pin, ×, Escape or a click outside unpins
+│   ├── HoverDock.tsx        # useHoverDock: `hover: 'dock'` / `'auto'` (both backends' <Plot>): the numbers at the hovered x (`figureTable`'s row, the legend's order) in a fixed-height panel under the chart; a click / tap pins, a scrub moves the pin, ×, Escape or a click outside unpins. A heatmap's cells: the hovered one and the pinned one (`readout.cells`; a scrub moves the hover), the pin passed to `<SvgPlot pinnedCell>`
 │   ├── PlotDataTable.tsx    # <PlotDataTable>: a "Table" toggle (the numbers plotted, `figureTable`) and a "CSV" download under a chart; both backends' `datatable` prop renders it. useDataTable: the buttons (icons, with tooltips) for a row the page has, the table apart
 │   └── index.ts
 ├── plotly/            # Plotly layout/trace helpers
@@ -95,6 +95,7 @@ src/
 │   ├── useActiveTrace.ts   # pinned ?? hovered, external active, change callbacks
 │   ├── useOutsideDismiss.ts  # outside tap/click dismiss (tap threshold, keep-pin)
 │   ├── hoverDismiss.ts  # listenHoverDismiss: drag clears hover, tap keeps it (both backends)
+│   ├── cells.ts         # CellRef: a heatmap cell (trace, `[row, column]`), as hover events name it; sameCell, eventCell (the SVG backend's cell pin, the hover dock's cells)
 │   └── tap.ts           # Tap vs. drag: the tap threshold, pointOf, touchSequence (two fingers are never a tap)
 ├── svg/               # SVG backend (experimental; specs/svg-backend.md)
 │   ├── ticks.ts         # Axis ticks (linear, log, date, category): plotly-parity values/labels via d3-format/d3-time-format, minor ticks, `tickmode: 'sync'` labels and `syncround` ranges
@@ -133,13 +134,13 @@ src/
 │   ├── figure.ts        # figureOf: what an <SvgPlot> last drew (plotly's gd.data / gd.layout), for toImage
 │   ├── scene.ts         # layoutScene: data + layout → Scene (pure; x / x2 / y / y2 axes, a panel per axis pair, each axis along its anchor, categories, automargin passes, title); layoutRange
 │   ├── constraints.ts   # `scaleanchor` / `scaleratio`: constraint groups, `enforce` (ranges widen to match scales), what a drag carries along (`dragLinks`, `linkedZoom`)
-│   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search; `scattergl`'s WebGL rules, heatmap cells); per-point `hovertemplate`s
+│   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search; `scattergl`'s WebGL rules, heatmap cells); per-point `hovertemplate`s; a heatmap cell's box (`cellBox`, clipped to its panel) and arrow-key steps (`stepCell`: on screen, in view, past gaps; `middleCell`)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
-│   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene; touch scrub (`touch: 'scrub'`)
+│   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene; touch scrub (`touch: 'scrub'`); heatmap cells: outlines (hovered, pinned), the pin (a click / tap, or the caller's `pinnedCell`), a tab stop (arrows step, Enter pins, Escape clears)
 │   ├── movable.ts       # Which axes a drag, the wheel or a pinch could move (`dragmode`, `fixedrange`); outside the `pan` module, so `<SvgPlot>` can tell a plot asks for gestures
 │   ├── ZoomLayer.tsx    # The zoom box a `'zoom'` drag draws (`pan` module)
 │   ├── pan.ts           # `dragmode` `'pan'` / `'zoom'`: which axes move, pan and zoom-box math (aspect-locked when constrained), wheel zoom and pinch math, plotly's `onRelayout` update
-│   ├── usePan.ts        # The drag: pan previews, the zoom box, wheel zoom (`scrollZoom`), two-finger pinch, keeps the ranges, double-click / double-tap reset
+│   ├── usePan.ts        # The drag: pan previews, the zoom box, wheel zoom (`scrollZoom`), two-finger pinch (stacked fingers pan, then pinch once spread), keeps the ranges, double-click / double-tap reset
 │   ├── GlCanvas.tsx     # `scattergl` traces on a canvas over the plot (plotly's WebGL layer); `sceneToSvg` draws them as SVG
 │   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG (bar labels over shapes with `bartextlayer: 'above'`; a highlighted heatmap on a live canvas, its colorbar's fade and marker), legend + hover interactions; gestures asked for without `pan` (and, in development builds, a note for a drag that would zoom)
 │   ├── PlotErrorBoundary.tsx  # A plot that fails to draw: caught (by default; `onError`), and a box its size says so (`errorFallback`)

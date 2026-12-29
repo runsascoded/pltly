@@ -10,6 +10,10 @@
  * - **Hover shows, click pins**: a pinned x stays while the pointer moves elsewhere (as a pinned legend item does),
  *   until a click on it again, its ×, Escape, or a click outside the chart and dock.
  * - **Touch**: hover is ignored; a tap pins, and a scrub (`touch: 'scrub'`) moves the pin.
+ * - **Heatmaps**: a cell, not an x: its x, y, z and text (`DockCell`), the hovered one's and the pinned one's
+ *   (`readout.cells`, to compare; by default the pinned one shows over the hovered one). A tap pins, and a scrub moves
+ *   the hovered cell, not the pin, so a phone can compare too. On the SVG backend the plot outlines both
+ *   (`pinnedCell`).
  * - **A fixed height** (`--pltly-dock-height`, about 4 lines), scrolling inside, so the page under it doesn't move.
  *   With nothing hovered or pinned it shows `dock.rest` (the latest numbers, a summary), else a hint.
  *
@@ -19,6 +23,7 @@
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { cellKey, figureTable, formatCell, pointX, type TableCell, type TableLayout, type TableTrace } from '../core/table'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
+import { eventCell, sameCell, type CellRef } from '../interaction/cells'
 import { traceColors } from '../plotly/hover-defaults'
 import { stackTraceorder, type StackOrderTrace } from '../plotly/stack-order'
 import type { CustomHoverHandlers } from './plot-props'
@@ -45,6 +50,23 @@ export interface DockReadout {
   /** Each series with a value at `x`, then the Total over a stack */
   rows: DockRow[]
   pinned: boolean
+  /** A heatmap's: the hovered cell and the pinned one (`x`, `label` and `rows` are the pinned one's, else the hovered
+   *  one's), to compare */
+  cells?: { hovered: DockCell | null, pinned: DockCell | null }
+}
+
+/** A heatmap's cell, as the dock reads it from `data` */
+export interface DockCell extends CellRef {
+  /** Its trace's `name` */
+  name: string
+  x: TableCell
+  y: TableCell
+  /** `null` in a gap */
+  z: number | null
+  /** Its `hovertext`, else `text` */
+  text?: string
+  /** As the dock's head shows it: `text` (its lines joined by " · "), else "x, y" (x by `formatX`) */
+  label: string
 }
 
 export interface HoverDockOptions {
@@ -82,7 +104,50 @@ export interface HoverDock {
   hovermode: 'x' | 'closest'
   /** The dock, for under the chart; `null` when not docked */
   node: ReactNode
+  /** Docked: the pinned heatmap cell, for the plot's outline (`<SvgPlot pinnedCell>`) */
+  pinnedCell?: CellRef | null
 }
+
+type HeatTrace = TableTrace & { z?: unknown, hovertext?: unknown, text?: unknown, x0?: unknown, dx?: unknown, y0?: unknown, dy?: unknown, transpose?: boolean }
+
+/** A cell's x (y): `x[column]` (`y[row]`), else from `x0` / `dx` */
+function along(vals: unknown, v0: unknown, d: unknown, i: number): TableCell {
+  if (Array.isArray(vals)) {
+    const v = vals[i]
+    return typeof v === 'number' || typeof v === 'string' ? v : v instanceof Date ? v.toISOString() : null
+  }
+  return (typeof v0 === 'number' ? v0 : 0) + (typeof d === 'number' ? d : 1) * i
+}
+
+/** Text as the dock's head shows it: lines (`<br>`) joined by " · ", tags dropped */
+const plain = (s: string) => s.replace(/<br\s*\/?>/gi, ' · ').replace(/<[^>]*>/g, '')
+
+/** A heatmap cell's numbers and text, from `data` (so a changed figure re-reads them) */
+function dockCell(data: readonly TableTrace[], ref: CellRef, formatX?: (x: TableCell) => string): DockCell | null {
+  const t = data[ref.trace] as HeatTrace | undefined
+  if (t?.type !== 'heatmap') return null
+  const [row, col] = ref.cell
+  const grid = (v: unknown) => {
+    if (!Array.isArray(v)) return undefined
+    const [i, j] = t.transpose ? [col, row] : [row, col]
+    return Array.isArray(v[i]) ? v[i][j] : undefined
+  }
+  const zv = grid(t.z)
+  const z = typeof zv === 'number' && Number.isFinite(zv) ? zv : null
+  const x = along(t.x, t.x0, t.dx, col)
+  const y = along(t.y, t.y0, t.dy, row)
+  const raw = [grid(t.hovertext), grid(t.text)].find(v => v !== undefined && v !== null && v !== '')
+  const text = raw === undefined ? undefined : String(raw)
+  return { ...ref, name: typeof t.name === 'string' ? t.name : 'z', x, y, z, text, label: text ? plain(text) : `${formatX ? formatX(x) : x}, ${y}` }
+}
+
+/** A cell as the dock's rows show it: its z, as its trace's */
+const cellReadout = (c: DockCell, pinned: boolean): DockReadout => ({
+  x: c.x,
+  label: c.label,
+  rows: c.z === null ? [] : [{ name: c.name, value: c.z, text: formatCell(c.z, 1), color: null }],
+  pinned,
+})
 
 /** A row's key, from a hover event's first point */
 function eventKey(data: readonly TableTrace[], event: { points?: { curveNumber?: number, pointIndex?: number, pointNumber?: number }[] }): string | null {
@@ -97,7 +162,9 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
   const noHover = useMatchMedia('(hover: none)')
   const docked = !customHover && (hover === 'dock' || (hover === 'auto' && noHover))
   const horizontal = useMemo(() => data.length > 0 && data.every(t => t.type === 'bar' && t.orientation === 'h'), [data])
-  const table = useMemo(() => docked ? figureTable(data, layout) : null, [docked, data, layout])
+  // a heatmap's cells: the hovered one and the pinned one, not an x
+  const cells = useMemo(() => data.some(t => t.type === 'heatmap'), [data])
+  const table = useMemo(() => docked && !cells ? figureTable(data, layout) : null, [docked, cells, data, layout])
   const colors = useMemo(() => docked ? traceColors(data, (layout as { colorway?: string[] } | undefined)?.colorway) : [], [docked, data, layout])
   // the legend's order: a stack top-first (`stackTraceorder`), or the layout's `traceorder`
   const reversed = useMemo(() => {
@@ -106,33 +173,48 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
   }, [data, layout])
   const [hovered, setHovered] = useState<string | null>(null)
   const [pinned, setPinned] = useState<string | null>(null)
-  const unpin = useCallback(() => setPinned(null), [])
+  const [hoveredCell, setHoveredCell] = useState<CellRef | null>(null)
+  const [pinnedCell, setPinnedCell] = useState<CellRef | null>(null)
+  const unpin = useCallback(() => { setPinned(null); setPinnedCell(null) }, [])
   const lastClick = useRef<{ k: string, at: number } | null>(null)
   // (a click on plotly's chart ends on its drag cover, on `<body>`; a click outside clears the hover too, which a
   // pointer that left from over plotly's drag cover may not have)
-  const dismiss = useCallback(() => { setPinned(null); setHovered(null) }, [])
-  useOutsideDismiss(docked && pinned !== null, dismiss, target => !!container.current?.contains(target) || !!target.closest('.dragcover'))
+  const dismiss = useCallback(() => { setPinned(null); setHovered(null); setPinnedCell(null); setHoveredCell(null) }, [])
+  useOutsideDismiss(docked && (pinned !== null || pinnedCell !== null), dismiss, target => !!container.current?.contains(target) || !!target.closest('.dragcover'))
 
   const handlers = useMemo<CustomHoverHandlers>(() => ({
     handleHover: event => {
+      const c = eventCell(event)
+      if (c) {
+        // a mouse, or a scrub (a touch device's other hovers are noise)
+        if (event.event?.pointerType === 'touch' || !noHover) setHoveredCell(c)
+        return
+      }
       const k = eventKey(data, event)
       if (k === null) return
       // a scrub (touch: 'scrub') moves the pin; a mouse hovers; a touch device's other hovers (after a tap) are noise
       if (event.event?.pointerType === 'touch') setPinned(k)
       else if (!noHover) setHovered(k)
     },
-    handleUnhover: () => { if (!noHover) setHovered(null) },
+    handleUnhover: () => { setHoveredCell(null); if (!noHover) setHovered(null) },
     handleClick: event => {
-      const k = eventKey(data, event)
+      const c = eventCell(event)
+      const k = c ? `${c.trace}:${c.cell.join(',')}` : eventKey(data, event)
       if (k === null) return
       // stock plotly (2.x) clicks twice per tap: from the touch, then from the browser's emulated mouse events
       const now = Date.now()
       const last = lastClick.current
       lastClick.current = { k, at: now }
       if (last?.k === k && now - last.at < REPEAT_MS) return
+      if (c) {
+        setPinnedCell(p => sameCell(p, c) ? null : c)
+        // (a tap's cell is the pinned one: no other hovered)
+        if (event.event?.pointerType === 'touch' || noHover) setHoveredCell(null)
+        return
+      }
       setPinned(p => p === k ? null : k)
     },
-    dismiss: () => setHovered(null),
+    dismiss: () => { setHovered(null); setHoveredCell(null) },
     // (not where the pointer is still over the chart: plotly's drag cover, over it from a click's mousedown to its
     // mouseup, leaves it, and plotly doesn't hover the same point again after)
     handleMouseLeave: (e?: { clientX?: number, clientY?: number }) => {
@@ -140,15 +222,18 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
       const { clientX: x, clientY: y } = e ?? {}
       if (r && x !== undefined && y !== undefined && x > r.left && x < r.right && y > r.top && y < r.bottom) return
       setHovered(null)
+      setHoveredCell(null)
     },
   }), [data, noHover, container])
 
-  if (!docked || !table) return { hovermode: horizontal ? 'closest' : 'x', node: null }
+  const hovermode = horizontal ? 'closest' : 'x'
+  if (!docked || !(table || cells)) return { hovermode, node: null }
 
   const key = pinned ?? hovered
-  const row = key === null ? undefined : table.rows.find(r => r[0] !== null && cellKey(r[0]) === key)
-  const format = table.format ?? formatCell
-  const readout: DockReadout | null = row ? {
+  const row = key === null || !table ? undefined : table.rows.find(r => r[0] !== null && cellKey(r[0]) === key)
+  const format = table?.format ?? formatCell
+  const [hc, pc] = [hoveredCell, pinnedCell].map(c => c && dockCell(data, c, dock.formatX))
+  const readout: DockReadout | null = hc || pc ? { ...cellReadout((pc ?? hc)!, !!pc), cells: { hovered: hc, pinned: pc } } : row && table ? {
     x: row[0],
     label: dock.formatX ? dock.formatX(row[0]) : format(row[0], 0),
     rows: legendOrder(table.columns.slice(1), table.columnTraces ?? [], reversed).flatMap(i => {
@@ -174,7 +259,7 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
       }}
     >
       {readout
-        ? dock.render ? dock.render(readout) : <DockRows readout={readout} />
+        ? dock.render ? dock.render(readout) : readout.cells ? <DockCells cells={readout.cells} /> : <DockRows readout={readout} />
         : <div className="pltly-dock-rest" style={dock.rest ? undefined : { opacity: 0.6 }}>{dock.rest ?? hint}</div>}
       {readout?.pinned && (
         <button
@@ -186,7 +271,7 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
       )}
     </div>
   )
-  return { customHover: handlers, hovermode: horizontal ? 'closest' : 'x', node }
+  return { customHover: handlers, hovermode, node, pinnedCell }
 }
 
 /** The table's columns (after x) in the legend's order: reversed, a series' parts still after it, a Total last */
@@ -202,6 +287,20 @@ function legendOrder(columns: string[], traces: number[][], reversed: boolean): 
   const last = groups[groups.length - 1]
   const total = last && !(traces[last[0]] ?? []).length ? groups.pop()! : []
   return [...(reversed ? groups.reverse() : groups).flat(), ...total]
+}
+
+/** A heatmap's cells: the pinned one, then the hovered one (fainter) */
+function DockCells({ cells: { hovered, pinned } }: { cells: NonNullable<DockReadout['cells']> }) {
+  return (
+    <>
+      {pinned && <DockRows readout={cellReadout(pinned, true)} />}
+      {hovered && !sameCell(hovered, pinned) && (
+        <div className="pltly-dock-hovered" style={pinned ? { opacity: 0.75, marginTop: '0.2em' } : undefined}>
+          <DockRows readout={cellReadout(hovered, false)} />
+        </div>
+      )}
+    </>
+  )
 }
 
 function DockRows({ readout: { label, rows, pinned } }: { readout: DockReadout }) {

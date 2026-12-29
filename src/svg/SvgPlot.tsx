@@ -26,6 +26,7 @@ import { applyStyle, DEFAULT_FADE_OPACITY, fadeTargets, soloEmptiedYAxes, soloVi
 import { hasTips, legendNames, legendTargets, partTip, shapeItemName, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendItemEvent, type LegendTarget, type LegendTipFn, type LegendTipItem, type OnLegendItem } from '../interaction/legend-targets'
 import { canHover, LegendTip, tipAnchor, type TipAnchor } from '../react/LegendTip'
 import { useActiveTrace } from '../interaction/useActiveTrace'
+import type { CellRef } from '../interaction/cells'
 import { useHoverTrace } from '../interaction/useHoverTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import type { LegendClickEvent } from '../react/useSoloTrace'
@@ -131,6 +132,10 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   onUnhover?: (e: HoverEvent) => void
   /** plotly `plotly_click`: a click/tap on the plot area that hits at least one point. */
   onClick?: (e: HoverEvent) => void
+  /** The pinned heatmap cell, when the app keeps it (`<SvgBackend>`'s hover dock does): drawn, and a click on a cell
+   *  only emits `onClick`. Without it, the plot keeps its own: a click or tap on a cell pins it (again unpins), as
+   *  Enter does the keyboard's; Escape or a click elsewhere unpins. `clickmode: 'none'`: no pin */
+  pinnedCell?: CellRef | null
   /** A heatmap's colorbar highlight (`colorbar.highlight`): the value hovered on its bar (or dragged to, or stepped to
    *  with its arrow keys), the values it picks, and how many cells match; `null` when it ends. */
   onColorbarHover?: (e: ColorbarHoverEvent | null) => void
@@ -321,6 +326,7 @@ function SvgPlotView({
   onHover,
   onUnhover,
   onClick,
+  pinnedCell,
   onColorbarHover,
   colorbarLabel,
   onClickAnnotation,
@@ -620,7 +626,7 @@ function SvgPlotView({
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
           overlay={<>
             {zoom && <ZoomLayer scene={scene} zoom={zoom} />}
-            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={layout.clickmode === 'none' ? undefined : onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} scrub={touch === 'scrub'} />
+            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={layout.clickmode === 'none' ? undefined : onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} scrub={touch === 'scrub'} pinnedCell={pinnedCell} pinCells={layout.clickmode !== 'none'} />
           </>}
         />
       )}

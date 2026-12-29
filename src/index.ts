@@ -358,6 +358,7 @@ export {
 
 export {
   useHoverDock,
+  type DockCell,
   type DockReadout,
   type DockRow,
   type HoverDock,

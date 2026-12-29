@@ -33,6 +33,7 @@ import type { AxisSide } from './axisLabels'
 import type { AxisId, Datum, Trace, XAxisId, YAxisId } from './schema'
 import type { LegendTraceInput } from './legend'
 import type { HeatmapCalc } from './heatmap'
+import type { CellRef } from '../interaction/cells'
 
 const { abs, max, min, sqrt } = Math
 
@@ -680,12 +681,7 @@ function heatmapHover(t: HoverHeatmapTrace, xa: HoverAxis, ya: HoverAxis, xval: 
   const cell = t.cell(t.calc, l2c(xa, xval), l2c(ya, yval))
   if (!cell) return null
   const [ny, nx] = cell
-  const c2l = (ax: HoverAxis, v: number) => ax.type === 'log' ? (v > 0 ? Math.log10(v) : NaN) : v
-  const c2p = (ax: HoverAxis, v: number) => l2p(ax, c2l(ax, v))
-  let x0 = c2p(xa, x[nx])
-  let x1 = c2p(xa, x[nx + 1])
-  let y0 = c2p(ya, y[ny])
-  let y1 = c2p(ya, y[ny + 1])
+  let { x0, x1, y0, y1 } = cellPx(t, xa, ya, cell)
   let xl = xc ? xc[nx] : (x[nx] + x[nx + 1]) / 2
   let yl = yc ? yc[ny] : (y[ny] + y[ny + 1]) / 2
   if (xa.type === 'category') xl = x[nx]
@@ -723,6 +719,97 @@ function heatmapHover(t: HoverHeatmapTrace, xa: HoverAxis, ya: HoverAxis, xval: 
     zLabelVal: zVal,
     zLabel: hoverLabelText(zAxis, zVal ?? NaN, t.zhoverformat),
   }
+}
+
+/** Calcdata → px along an axis (log axes: calcdata is the data) */
+const c2l = (ax: HoverAxis, v: number) => ax.type === 'log' ? (v > 0 ? Math.log10(v) : NaN) : v
+const c2p = (ax: HoverAxis, v: number) => l2p(ax, c2l(ax, v))
+
+/** A heatmap cell's bounds, px from its axes' starts */
+function cellPx(t: HoverHeatmapTrace, xa: HoverAxis, ya: HoverAxis, [ny, nx]: readonly [number, number]) {
+  const { x, y } = t.calc
+  return { x0: c2p(xa, x[nx]), x1: c2p(xa, x[nx + 1]), y0: c2p(ya, y[ny]), y1: c2p(ya, y[ny + 1]) }
+}
+
+// ---------------------------------------------------------------------------
+// Heatmap cells: the outlines' boxes, and the keyboard's steps
+
+export interface CellBox { x: number, y: number, width: number, height: number }
+
+/** A cell's trace, when it's a heatmap's (with cells: not `zsmooth`) and has that cell */
+function cellTrace(model: HoverModel, ref: CellRef): HoverHeatmapTrace | null {
+  const t = model.traces.find(t => t.index === ref.trace)
+  if (t?.kind !== 'heatmap' || t.zsmooth) return null
+  const [ny, nx] = ref.cell
+  return ny >= 0 && nx >= 0 && ny < t.calc.y.length - 1 && nx < t.calc.x.length - 1 ? t : null
+}
+
+/** A heatmap cell's box on the figure (px), clipped to its panel; `null` out of view, or for a cell the trace doesn't
+ *  have (`zsmooth`: none) */
+export function cellBox(model: HoverModel, ref: CellRef): CellBox | null {
+  const t = cellTrace(model, ref)
+  if (!t) return null
+  const xa = xAxisOf(model, t)
+  const ya = yAxisOf(model, t)
+  const b = cellPx(t, xa, ya, ref.cell)
+  const [x0, x1] = [max(min(b.x0, b.x1), 0), min(max(b.x0, b.x1), xa.length)]
+  const [y0, y1] = [max(min(b.y0, b.y1), 0), min(max(b.y0, b.y1), ya.length)]
+  if (!(x1 > x0 && y1 > y0)) return null
+  return { x: xa.offset + x0, y: ya.offset + y0, width: x1 - x0, height: y1 - y0 }
+}
+
+/** The panel of the first heatmap with cells: where the keyboard's tab stop goes */
+export function cellsPanel(model: HoverModel): CellBox | null {
+  const t = model.traces.find(t => t.kind === 'heatmap' && !t.zsmooth)
+  if (!t) return null
+  const xa = xAxisOf(model, t)
+  const ya = yAxisOf(model, t)
+  return { x: xa.offset, y: ya.offset, width: xa.length, height: ya.length }
+}
+
+export type CellStep = 'left' | 'right' | 'up' | 'down'
+
+/** Whether a hover there finds the cell: one with a value, or any with `hoverongaps` */
+const hoverable = (t: HoverHeatmapTrace, [ny, nx]: readonly [number, number]) => t.hoverongaps || t.calc.z[ny]?.[nx] !== undefined
+
+/** The cell an arrow key steps to from one in view: the next that hovers, that way on screen; `null` past the last in
+ *  view */
+export function stepCell(model: HoverModel, from: CellRef, step: CellStep): CellRef | null {
+  const t = cellTrace(model, from)
+  if (!t) return null
+  const { x, y } = t.calc
+  const horizontal = step === 'left' || step === 'right'
+  // (which way the index runs on screen: right along x, down along y)
+  const ax = horizontal ? xAxisOf(model, t) : yAxisOf(model, t)
+  const bounds = horizontal ? x : y
+  const runs = c2p(ax, bounds[bounds.length - 1]) - c2p(ax, bounds[0])
+  const d = (step === 'right' || step === 'down') === runs > 0 ? 1 : -1
+  let [ny, nx] = from.cell
+  for (;;) {
+    if (horizontal) nx += d
+    else ny += d
+    const ref: CellRef = { trace: from.trace, cell: [ny, nx] }
+    // (out of view, or past the trace's last: so is every cell after it)
+    if (!cellBox(model, ref)) return null
+    if (hoverable(t, ref.cell)) return ref
+  }
+}
+
+/** Where the keyboard starts with nothing hovered or pinned: the cell in the middle of the first heatmap's panel (or
+ *  the next one that hovers) */
+export function middleCell(model: HoverModel): CellRef | null {
+  const t = model.traces.find((t): t is HoverHeatmapTrace => t.kind === 'heatmap' && !t.zsmooth)
+  if (!t) return null
+  const mid = (ax: HoverAxis) => l2c(ax, p2l(ax, ax.length / 2))
+  const cell = t.cell(t.calc, mid(xAxisOf(model, t)), mid(yAxisOf(model, t)))
+  if (!cell) return null
+  const ref: CellRef = { trace: t.index, cell }
+  if (hoverable(t, cell)) return ref
+  for (const s of ['right', 'left', 'up', 'down'] as const) {
+    const next = stepCell(model, ref, s)
+    if (next) return next
+  }
+  return null
 }
 
 // ---------------------------------------------------------------------------

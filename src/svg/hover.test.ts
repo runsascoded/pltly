@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { heatmap, histogram, images, scaleanchor, scattergl } from './modules'
 import { layoutScene } from './scene'
-import { hoverPoints, type HoverModel, type HoverResult } from './hover'
+import { cellBox, hoverPoints, middleCell, stepCell, type CellBox, type CellStep, type HoverModel, type HoverResult } from './hover'
 import { hoverLabels } from './hoverLabels'
 import { plainText, templateString } from './text'
 import type { MeasureText } from './legend'
@@ -328,5 +328,60 @@ describe('hover labels', () => {
     expect(plainText('A very long trace name', 15)).toEqual('A very long ...')
     expect(plainText('Short', 15)).toEqual('Short')
     expect(plainText('No limit at all here', -1)).toEqual('No limit at all here')
+  })
+})
+
+describe('heatmap cells: `cellBox`, `stepCell`, `middleCell`', () => {
+  // 3 rows × 5 columns: x -0.5..4.5 over 400px (80 a column), y -0.5..2.5 over 200px, row 0 at the bottom (no colorbar)
+  const z = [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10], [11, 12, 13, 14, 15]]
+  const grid = (layout: Layout = {}, own: Partial<Trace> = {}) => model([{ type: 'heatmap', z, showscale: false, ...own } as Trace], layout)
+  const r2 = (b: CellBox | null) => b && { x: round(b.x * 100) / 100, y: round(b.y * 100) / 100, width: round(b.width * 100) / 100, height: round(b.height * 100) / 100 }
+  const box = (m: HoverModel, cell: [number, number]) => r2(cellBox(m, { trace: 0, cell }))
+  const step = (m: HoverModel, cell: [number, number], s: CellStep) => stepCell(m, { trace: 0, cell }, s)?.cell ?? null
+  const STEPS = ['left', 'right', 'up', 'down'] as const
+
+  it("a cell's box on the figure, clipped to its panel; none out of view, or past the trace's cells", () => {
+    expect([box(grid(), [0, 0]), box(grid(), [2, 4]), box(grid(), [3, 0]), box(grid(), [0, 5])]).toEqual([
+      { x: 50, y: 183.33, width: 80, height: 66.67 },
+      { x: 370, y: 50, width: 80, height: 66.67 },
+      null,
+      null,
+    ])
+    // x 1..3: column 0 out of view, 1 and 3 halved
+    const zoomed = grid({ xaxis: { range: [1, 3] } })
+    expect([box(zoomed, [0, 0]), box(zoomed, [0, 1]), box(zoomed, [0, 3])]).toEqual([
+      null,
+      { x: 50, y: 183.33, width: 100, height: 66.67 },
+      { x: 350, y: 183.33, width: 100, height: 66.67 },
+    ])
+    // (`zsmooth`: no cells)
+    expect(box(grid({}, { zsmooth: 'fast' }), [0, 0])).toBe(null)
+  })
+
+  it('arrows step on screen: right along x, up along y (down when y is reversed); none past the edge', () => {
+    expect(STEPS.map(s => step(grid(), [1, 2], s))).toEqual([[1, 1], [1, 3], [2, 2], [0, 2]])
+    expect(STEPS.map(s => step(grid({ yaxis: { range: [2.5, -0.5] } }), [1, 2], s))).toEqual([[1, 1], [1, 3], [0, 2], [2, 2]])
+    expect(STEPS.map(s => step(grid({ xaxis: { range: [4.5, -0.5] } }), [1, 2], s))).toEqual([[1, 3], [1, 1], [2, 2], [0, 2]])
+    expect([step(grid(), [1, 4], 'right'), step(grid(), [1, 0], 'left'), step(grid(), [2, 2], 'up'), step(grid(), [0, 2], 'down')]).toEqual([null, null, null, null])
+  })
+
+  it('steps skip gaps without `hoverongaps`, and stop at the edge of the view', () => {
+    const gaps = z.map((row, i) => row.map((v, j) => i === 1 && (j === 3 || j === 4) ? null : v))
+    expect([
+      step(grid({}, { z: gaps, hoverongaps: false }), [1, 2], 'right'),
+      step(grid({}, { z: gaps, hoverongaps: false }), [0, 3], 'up'),
+      step(grid({}, { z: gaps }), [1, 2], 'right'),
+      step(grid({ xaxis: { range: [0.5, 2.5] } }), [1, 2], 'right'),
+      step(grid({ xaxis: { range: [0.5, 2.5] } }), [1, 2], 'left'),
+    ]).toEqual([null, [2, 3], [1, 3], null, [1, 1]])
+  })
+
+  it("the keyboard's start: the middle cell, else the next one that hovers", () => {
+    const gap = z.map((row, i) => row.map((v, j) => i === 1 && j === 2 ? null : v))
+    expect([
+      middleCell(grid())?.cell,
+      middleCell(grid({}, { z: gap, hoverongaps: false }))?.cell,
+      middleCell(model([{ name: 'A', mode: 'lines', x, y: x }])),
+    ]).toEqual([[1, 2], [1, 3], null])
   })
 })

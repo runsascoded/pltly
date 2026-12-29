@@ -10,9 +10,41 @@ Today the hovered cell isn't marked, so on a phone you can't tell which cell the
 - **Pin:** a click or tap pins a cell. Its outline stays (`pltly-heatmap-cell--pinned`), and hovering elsewhere shows a second, lighter outline.
 - **Keys:** with the plot focused, arrow keys step the hovered (or pinned) cell: ←→ along x, ↑↓ along y. Enter pins, Escape clears, and each step fires `onHover`.
 
+**Done** (as planned, with two changes):
+- A tap's hover gets no ring: its cell is the click's. Otherwise un-pinning with a tap would leave a ring on a cell the dock doesn't show.
+- A click's focus gets no ring around the panel. Chrome takes a script's `focus()` as `:focus-visible` when nothing had focus before.
+- Tests: `hover.test.ts` (`cellBox`, `stepCell`, `middleCell`); `e2e/heatmap-cells.spec.ts` (mouse, keyboard). The demo's `heatmap-cells` fixture is /days with a date per cell (`hovertext`) and `hover: 'auto'`.
+
+**Plan:**
+- **Where:** `HoverLayer` draws the outlines, over the marks and under the hover labels. It draws one for each hovered heatmap point, and one for the pinned cell; both are clipped to the panel.
+- **Look:** a 2px ring in the font color, just outside the cell, with 1px of the plot's background on each side. Cells on /days are about 1px wide on a phone, so the ring must not cover the cell. While a cell is pinned, the hovered one's ring is at half opacity.
+- **Pin:**
+  - `HoverLayer` owns it unless `SvgPlot`'s `pinnedCell` is given. A given pin is only shown: clicks still emit `onClick`, and the dock decides.
+  - A click or tap on a cell toggles it: the same cell unpins, another moves the pin.
+  - Escape, or a click outside the plot, unpins.
+  - `clickmode: 'none'` turns pinning off.
+  - It's a `{ trace, cell: [row, column] }`, as hover events give it: `curveNumber` and `pointNumber`.
+- **Keys:**
+  - A tab stop over the heatmap's panel. Keyboard focus hovers the pinned cell, else the last one, else the middle one.
+  - Arrows step in screen directions, within the visible range, skipping cells that don't hover (gaps, with `hoverongaps: false`). Each step is a hover at the cell's center, so it fires `onHover`.
+  - Enter or Space clicks the hovered cell: it pins, and emits `onClick`. Escape clears.
+  - A click on a cell focuses the tab stop, without a ring, so arrows work after it.
+  - The stepping (`stepCell`) and boxes (`cellBox`) are pure, in `hover.ts`.
+
 ## 2. The hover dock for heatmaps
 
 `hover: 'auto'` / `'dock'` is built around one x. For a heatmap, it should read out the cell (x, y, z, `hovertext`): the hovered one and the pinned one. Both go to `dock.render`, so an app can show a comparison ("Sat Oct 31 2015: 913 vs. Fri Oct 30: 802, +14%"). With `touch: 'scrub'` moving the pin, that's the "scrub a cell around and compare" mechanic.
+
+**Done** (as planned). On a phone, as e2e: a tap pins a cell in the dock, a scrub hovers another under it, and the dock's ×, or a tap on the pinned cell, unpins.
+
+**Plan:**
+- **Cells:** when a hover's point is a heatmap cell, the dock keeps the hovered cell and the pinned cell, not x keys. Their values are re-read from `data` on each render.
+- **`DockReadout`:**
+  - `x`, `label` and `rows` describe the pinned cell, else the hovered one: one row, its trace's name and z.
+  - `cells: { hovered, pinned }` gives both, as `DockCell`s: `{ trace, cell, x, y, z, text, label }`, where `text` is `hovertext`, else `text`.
+  - The default render shows the pinned cell, then the hovered one when it differs. An app's `dock.render` can compare them.
+- **Pin:** the dock owns it, and `SvgBackend` passes it to `SvgPlot` as `pinnedCell`, so the outline and the dock agree.
+- **Touch:** a tap pins. A scrub (`touch: 'scrub'`) moves the **hover**, not the pin: on a phone, that's the only way to compare a scrubbed cell with a pinned one. (For an x, the dock's scrub still moves the pin.)
 
 ## 3. Pinch zoom on a heatmap (maybe a bug)
 

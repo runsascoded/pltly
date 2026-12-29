@@ -883,14 +883,19 @@ function legendTargetFixtures(): InteractFixture[] {
     },
     (() => {
       const days = daysFigure(() => 0)
+      const [heat] = days.data
+      const z = (heat as { z: (number | null)[][] }).z
+      const date = (y: number, c: number) => new Date(Date.UTC(y, 0, 1 + c)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
       return {
         id: 'heatmap-cells',
-        title: "A heatmap's cells on a phone: crashes' /days, box zoom, `touch: 'scrub'` (two fingers pinch x)",
-        note: 'the mouse box-zooms x (y is fixed); on a touch device, one finger scrubs the hover, two pinch x, and a double tap resets',
+        title: "A heatmap's cells: outlined, pinned, stepped with the keys; on a phone, docked (crashes' /days)",
+        note: "hover a cell (outlined), click to pin it, then hover others (fainter); Tab here, then arrows step, Enter pins, Escape clears. The mouse box-zooms x (y is fixed). On a phone (`hover: 'auto'`): a tap pins a cell in the dock under the chart, one finger scrubs another to compare, two pinch x, and a double tap resets",
         svgOnly: true,
         width: 760,
         props: {
           ...days,
+          data: [{ ...heat, hovertext: z.map((row, i) => row.map((v, c) => v === null ? '' : date(YEARS[i], c))) } as unknown as PlotProps['data'][number]],
+          hover: 'auto',
           layout: { ...days.layout, dragmode: 'zoom', yaxis: { ...days.layout!.yaxis, fixedrange: true } },
           config: { ...days.config, touch: 'scrub', doubleClick: 'reset' } as PlotProps['config'],
         },
