@@ -25,6 +25,10 @@ export interface InteractFixture {
   next?: (props: InteractFixture['props'], n: number) => InteractFixture['props']
   /** Each render passes `data` as a new array, as an app writing it inline does. */
   inlineData?: true
+  /** Logs `onLegendItem` and `onHiddenTracesChange` (`window.legendItemLogs`, and under the plot) */
+  legendEvents?: true
+  /** A part whose clicks are the app's: `onLegendItem` returns `false` for them (with `legendEvents`) */
+  legendVeto?: 'swatch' | 'label'
   /** `onError` as `props` has it (pltly's default, or `false`), not the panel's logger. */
   ownOnError?: true
   /** A controlled x range (`xRange` / `onXRangeChange`): the panel keeps it in its state, from `initial`, and sets it to
@@ -422,6 +426,7 @@ const FIXTURE_LIST: InteractFixture[] = [
   datatable(),
   ...dock(),
   ...hoverDefaults(),
+  ...legendTargetFixtures(),
   byMonthMeans(),
   byMonthTrailing(),
   hoverTitleTotal(),
@@ -718,6 +723,44 @@ function hoverDefaults(): InteractFixture[] {
       title: "`hoverlabel.bgcolor: 'trace'`: boxes in their trace's color, with text that reads on them",
       note: "black on the orange and the cyan, where plotly's #444 falls short of 4.5:1",
       props: { data: lines, layout: { ...layout, hovermode: 'x', hoverlabel: { bgcolor: 'trace' } } },
+    },
+  ]
+}
+
+/** `legend.swatch` / `legend.label` (`specs/done/legend-targets.md`): each part of a legend item with its own click and
+ *  hover; `onLegendItem` logs them. */
+function legendTargetFixtures(): InteractFixture[] {
+  const x = [1, 2, 3, 4, 5, 6]
+  const lines = ['Crashes', 'Injuries', 'Deaths'].map((name, i) => ({
+    type: 'scatter' as const, mode: 'lines' as const, name, x, y: x.map(v => 10 * (i + 1) + ((v * (7 + 3 * i)) % 9)),
+  }))
+  // awair's: a device's metrics share its `legendgroup`
+  const devices = ['Office', 'Bedroom'].flatMap((device, d) => ['PM2.5', 'CO₂'].map((metric, m) => ({
+    type: 'scatter' as const, mode: 'lines' as const, name: `${device} ${metric}`, legendgroup: device, x,
+    y: x.map(v => 10 + 20 * m + 5 * d + ((v * (3 + d + m)) % 7)),
+    line: { color: ['#1f77b4', '#ff7f0e'][d], dash: m ? 'dot' as const : 'solid' as const },
+  })))
+  return [
+    {
+      id: 'legend-toggle',
+      title: "`legend.swatch.click: 'toggle'`, `showall`: the swatch hides or shows its line, the label pins it",
+      note: 'a hidden line\'s swatch is hollow; "Hide all" / "Show all" last; the log shows each part\'s events',
+      legendEvents: true,
+      props: { data: lines, layout: { ...baseLayout, legend: { swatch: { click: 'toggle' }, showall: true } }, config },
+    },
+    {
+      id: 'legend-toggle-all',
+      title: "`legend.itemclick: 'toggle'`: plotly's default, both parts toggle",
+      note: 'one hit region per item (the parts act the same)',
+      props: { data: lines, layout: { ...baseLayout, legend: { itemclick: 'toggle' } }, config },
+    },
+    {
+      id: 'legend-group-hover',
+      title: "`legend.label.hover: 'group'`: a label lights up its device (`legendgroup`), the swatch its own line",
+      note: "awair's legend: a device's PM2.5 and CO₂ share its group. A swatch's click is the app's (`onLegendItem` returns false): it doesn't pin",
+      legendEvents: true,
+      legendVeto: 'swatch',
+      props: { data: devices, layout: { ...baseLayout, legend: { label: { hover: 'group' } } }, config },
     },
   ]
 }

@@ -29,3 +29,17 @@ From crashes (2026-12-28). The user: "awaire distinguishes actions on the swatch
 
 - Both legends: swatch and label respond separately per the config, and `onLegendItem` reports the target. Unit tests on the event routing, an e2e test of swatch-toggle + label-solo on a line chart and on `shape` legend items.
 - crashes `/days` replaces `HolidayLegend` with the pltly legend.
+
+## Progress
+
+Phases, a commit each: (1) the SVG legend and (2) the plotly backend, (3) shapes as legend items, (4) the HTML `<LegendItem>` and keyboard.
+
+### 1–2: both backends' legends
+
+- `layout.legend.swatch` / `legend.label`: `{ click?: 'pin' | 'toggle' | false, hover?: 'trace' | 'group' | false }`. Unset, each takes `itemclick` (`false` → nothing, `'toggle'` → toggle, else pin) and hovers its trace, so legends without them act as before. `itemclick: 'toggle'` is new (plotly's default, which pltly's legends left out). There's no separate `'solo'` action: pltly's click pins (and `soloMode` decides whether the others fade or hide), so `'pin'` covers it. (`src/interaction/legend-targets.ts`)
+- **Toggle**: the trace goes `legendonly` (its shadows, `showlegend: false` traces of its `legendgroup`, with it), and its swatch is drawn hollow: fills and markers outlined, a line dotted. Hiding the pinned trace unpins it, and a hidden trace isn't hovered. Clicking a hidden trace's label (with `click: 'pin'`) shows and pins it. The axes refit what's shown, as with plotly's own toggle (on the plotly backend a toggle rebuilds the layout, which drops the ranges plotly pins after the fade's restyles). `hiddenTraces` / `onHiddenTracesChange` control the set (by name); without them `<Plot>` keeps its own.
+- **Group hover**: `hover: 'group'` lights up every trace of the item's `legendgroup` (through `fadeTargets` / `traceActivity`, which take `{ group }`), while nothing is pinned.
+- **`onLegendItem`**: `{ trace, curveNumber, legendgroup, target: 'swatch' | 'label', kind: 'hover' | 'unhover' | 'click' }`, before pltly's own action; `false` skips it. With `onLegendItem` (or parts that differ), each item has two hit regions.
+- **`legend.showall`** (with a part that toggles): a last item, "Hide all" while any trace shows, else "Show all". No symbol, no hover, no `onLegendItem` events, never faded. On plotly it's a trace of no data (`meta: 'pltly-legend-showall'`), last by `legendrank`.
+- **Plotly backend**: plotly's toggle rect covers the item, so the part is the pointer's x against the text's left edge (`legendTargetAt`), on `plotly_legendclick` and on `mousemove` (`useLegendHover`, whose hovered item is kept across plotly's legend redraws). pltly answers every legend click it handles with `false`, so plotly's own toggle never runs. Hollow swatches are restyled after each render.
+- Tests: `src/interaction/legend-targets.test.ts`, `schema-parity.test.ts`; `e2e/legend-targets.spec.ts` (both backends: swatch toggle with hollow swatch, label pin, swatch → label hover events, pinning a hidden trace, hiding the pinned one, Hide / Show all, `itemclick: 'toggle'`, group hover, an `onLegendItem` veto); demo fixtures `legend-toggle`, `legend-toggle-all`, `legend-group-hover`, which `svg-interaction-parity.spec.ts` also runs (its "glide" step now dispatches at each item's center, on the element there, so split items get it).

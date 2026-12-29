@@ -4,6 +4,7 @@
  * outside-click dismiss, hover dismissal.
  */
 export * from './fade'
+export * from './legend-targets'
 export * from './tap'
 export * from './useHoverTrace'
 export * from './useActiveTrace'

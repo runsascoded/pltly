@@ -38,10 +38,14 @@ export interface FadeTrace {
 /** Per-trace role while `active` is set: `null` when nothing is active. */
 export type TraceActivity = 'active' | 'inactive' | 'exempt'
 
+/** What's highlighted: a trace (by name, with its shadows), every trace in a `legendgroup` (a legend item's group
+ *  hover, `legend.swatch.hover: 'group'`), or nothing */
+export type ActiveSelection = string | { group: string } | null
+
 const traceColor = (t: FadeTrace): unknown => t.line?.color ?? t.marker?.color ?? null
 
 /**
- * Whether each trace counts as active for `active` (a trace name).
+ * Whether each trace counts as active for `active` (a trace name, or a `legendgroup`: its traces, shadows included).
  *
  * `showlegend:false` "shadow" traces (restart-segment lines, dashed gap bridges, faded "future"
  * segments, lightened rolling-avg overlays, etc.) follow their visible sibling instead of being
@@ -56,7 +60,10 @@ const traceColor = (t: FadeTrace): unknown => t.line?.color ?? t.marker?.color ?
  * convention for ±σ band edges, where the app drives its own restyles. (`hoverinfo: 'none'` is
  * NOT exempt.)
  */
-export function traceActivity(traces: readonly FadeTrace[], active: string | null): (TraceActivity | null)[] {
+export function traceActivity(traces: readonly FadeTrace[], active: ActiveSelection): (TraceActivity | null)[] {
+  if (active !== null && typeof active === 'object') {
+    return traces.map(t => t.showlegend === false && t.hoverinfo === 'skip' ? 'exempt' : t.legendgroup === active.group ? 'active' : 'inactive')
+  }
   type VisibleMember = { active: boolean, color: unknown }
   const visibleByGroup = new Map<string, VisibleMember[]>()
   if (active) {
@@ -97,7 +104,7 @@ export function traceActivity(traces: readonly FadeTrace[], active: string | nul
  * `{ opacity: fadeOpacity ?? 0.3 }`. Nothing is styled when no trace is active, for exempt
  * traces, or in `'hide'` mode.
  */
-export function fadeTargets(traces: readonly FadeTrace[], active: string | null, opts: FadeOptions = {}): StyleOverride[] {
+export function fadeTargets(traces: readonly FadeTrace[], active: ActiveSelection, opts: FadeOptions = {}): StyleOverride[] {
   if (opts.soloMode === 'hide') return traces.map(() => null)
   const { activeStyle, inactiveStyle, fadeOpacity } = opts
   return traceActivity(traces, active).map((role, i) => {

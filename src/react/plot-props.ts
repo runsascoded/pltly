@@ -8,6 +8,7 @@ import type { StyleFn } from '../interaction/fade'
 import type { XRange, XRangeInput } from '../core/x-range'
 import type { DataTableOptions } from './PlotDataTable'
 import type { HoverDockOptions, HoverPlacement } from './HoverDock'
+import type { OnLegendItem } from '../interaction/legend-targets'
 
 /** What `customHover` (`useCustomHover`'s return) wires into the plot. */
 export interface CustomHoverHandlers {
@@ -127,6 +128,14 @@ export interface PlotBaseProps {
   /** Called when solo/pin is reset (background click, double-click). For consumers
    *  with external solo state (custom legends). */
   onResetSolo?: () => void
+  /** Every legend item event: a click or hover, on its swatch or its label (`layout.legend.swatch` / `label` set
+   *  what each does: pin, toggle, highlight the trace or its group). Return `false` to skip the built-in action. */
+  onLegendItem?: OnLegendItem
+  /** Controlled hidden traces (toggled off in the legend: `legend.itemclick: 'toggle'`, or a target's
+   *  `click: 'toggle'`); pair with `onHiddenTracesChange` */
+  hiddenTraces?: readonly string[]
+  /** Traces toggled off or on in the legend: every hidden trace's name */
+  onHiddenTracesChange?: (names: string[]) => void
   /** Opacity for faded (non-active) traces. 0–1. When set, overrides fadeColor's
    *  default HSL desaturation with a flat opacity. */
   fadeOpacity?: number

@@ -1,6 +1,7 @@
 /** Renders the legend, and scrolls it when it's taller than `maxheight`. */
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import type { LegendEntry, LegendItemScene, LegendItemSize, LegendScene } from './legend'
+import { SHOW_ALL_TRACE, type LegendEntry, type LegendItemScene, type LegendItemSize, type LegendScene } from './legend'
+import type { LegendTarget } from '../interaction/legend-targets'
 import { BarSwatch } from './PatternFill'
 import { TextAt, TextLines } from './TextLines'
 import { symbolPath, type MarkerSymbol } from './symbols'
@@ -10,11 +11,12 @@ const { max, min } = Math
 // plotly: components/legend/constants.ts
 const SCROLLBAR_COLOR = '#808BA4'
 
-/** Legend item event hooks (interaction lives in `<SvgPlot>`; `SceneSvg` only forwards). */
+/** Legend item event hooks (interaction lives in `<SvgPlot>`; `SceneSvg` only forwards). `target`: the part under
+ *  the pointer, with `split` (else `'label'`, for the whole item); "Hide all" (`SHOW_ALL_TRACE`) is a label. */
 export interface LegendItemHandlers {
-  onMouseOver?: (trace: number) => void
-  onMouseOut?: (trace: number) => void
-  onClick?: (trace: number) => void
+  onMouseOver?: (trace: number, target: LegendTarget) => void
+  onMouseOut?: (trace: number, target: LegendTarget) => void
+  onClick?: (trace: number, target: LegendTarget) => void
   onDoubleClick?: (trace: number) => void
 }
 
@@ -50,9 +52,17 @@ export interface LegendRenderOpts {
   renderItem?: LegendItemRenderer['render']
   /** Each custom item's state, by trace index. */
   itemState?: (trace: number) => LegendItemState
+  /** A hit region for the swatch and one for the label (`.pltly-legend-swatch-hit`, `.pltly-legend-label-hit`), in
+   *  place of the item's one, so handlers get the part (`legend.swatch` / `legend.label`). Custom items keep one. */
+  split?: boolean
+  /** Whether a trace's swatch is drawn hollow (toggled off, `legend.swatch.click: 'toggle'`) */
+  hollow?: (trace: number) => boolean
 }
 
 const IDLE: LegendItemState = { hovered: false, pinned: false, active: false, dimmed: false }
+
+/** A hollow swatch's outline, px */
+const HOLLOW_STROKE = 1.5
 
 /** A marker: a `<circle>`, or the symbol's path (`symbolPath`) at the point. */
 export function MarkerShape({ symbol, x, y, r, fill, opacity, stroke, strokeWidth, className }: {
@@ -77,8 +87,22 @@ export function MarkerShape({ symbol, x, y, r, fill, opacity, stroke, strokeWidt
   return d === null ? <circle cx={x} cy={y} r={r} {...style} /> : <path transform={`translate(${x},${y})`} d={d} {...style} />
 }
 
-/** A legend item's symbol, drawn as plotly layers it: fill, line, bar, marker, "Aa" (also in the unified hover box). */
-export function SymbolShapes({ symbol: { fill, line, marker, bar, sample } }: { symbol: Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'> }) {
+/** A legend item's symbol, drawn as plotly layers it: fill, line, bar, marker, "Aa" (also in the unified hover box).
+ *  `hollow` (a trace toggled off): outlines in its colors, a line dotted. */
+export function SymbolShapes({ symbol, hollow }: { symbol: Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'>, hollow?: boolean }) {
+  const { fill, line, marker, bar, sample } = symbol
+  if (hollow) {
+    const w = HOLLOW_STROKE
+    return (
+      <g className="pltly-legend-hollow">
+        {fill && <rect x={fill.x + w / 2} y={fill.y + w / 2} width={max(fill.width - w, 0)} height={max(fill.height - w, 0)} fill="none" stroke={fill.color} strokeWidth={w} />}
+        {line && <line x1={line.x1} y1={line.y} x2={line.x2} y2={line.y} stroke={line.color} strokeWidth={max(min(line.width, 2), 1)} strokeDasharray="1 3" strokeLinecap="round" />}
+        {bar && <rect x={bar.x + w / 2} y={bar.y + w / 2} width={max(bar.width - w, 0)} height={max(bar.height - w, 0)} fill="none" stroke={bar.fill} strokeWidth={w} />}
+        {marker && <MarkerShape symbol={marker.symbol} x={marker.x} y={marker.y} r={max(marker.r - w / 2, 1)} fill="none" opacity={1} stroke={marker.color} strokeWidth={w} />}
+        {sample && <TextAt t={sample} className="pltly-text-sample" />}
+      </g>
+    )
+  }
   return (
     <>
       {fill && <rect className="pltly-fill-swatch" x={fill.x} y={fill.y} width={fill.width} height={fill.height} fill={fill.color} />}
@@ -95,17 +119,30 @@ function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendS
   const h = opts?.handlers
   const weight = opts?.fontWeight?.(item.trace)
   const pinned = !!opts?.pinned?.(item.trace)
+  const all = item.trace === SHOW_ALL_TRACE
+  const split = !!opts?.split && !custom && !all
+  /** A hit region's events, for its part */
+  const on = (target: LegendTarget) => ({
+    onMouseOver: h?.onMouseOver && (() => h.onMouseOver!(item.trace, target)),
+    onMouseOut: h?.onMouseOut && (() => h.onMouseOut!(item.trace, target)),
+    onClick: h?.onClick && (() => h.onClick!(item.trace, target)),
+  })
+  // the swatch's region runs to just before the text
+  const edge = min(max(text.x - 2, hit.x), hit.x + hit.width)
+  const hitProps = { fill: 'transparent', pointerEvents: 'all', style: { cursor: 'pointer' } } as const
   return (
     <g
-      className={pinned ? 'pltly-legend-item pltly-legend-item--pinned' : 'pltly-legend-item'}
+      className={[
+        'pltly-legend-item',
+        pinned && 'pltly-legend-item--pinned',
+        all && 'pltly-legend-all',
+      ].filter(Boolean).join(' ')}
       data-trace={item.trace}
       // (legend drag reads names here: a custom item may show none, or another)
       data-name={item.name}
       opacity={item.opacity === 1 ? undefined : item.opacity}
-      onMouseOver={h?.onMouseOver && (() => h.onMouseOver!(item.trace))}
-      onMouseOut={h?.onMouseOut && (() => h.onMouseOut!(item.trace))}
-      onClick={h?.onClick && (() => h.onClick!(item.trace))}
-      onDoubleClick={h?.onDoubleClick && (() => h.onDoubleClick!(item.trace))}
+      {...!split && on('label')}
+      onDoubleClick={h?.onDoubleClick && !all ? () => h.onDoubleClick!(item.trace) : undefined}
     >
       {pinned && opts?.pinBox && !custom && (
         <rect className="pltly-legend-pin" x={hit.x} y={hit.y} width={hit.width} height={hit.height} rx={3} fill={font.color} fillOpacity={0.1} stroke={font.color} strokeOpacity={0.4} pointerEvents="none" />
@@ -119,14 +156,21 @@ function LegendItem({ item, font, opts }: { item: LegendItemScene, font: LegendS
         : (
           <>
             <g className="pltly-legend-symbol" opacity={item.symbolOpacity === 1 ? undefined : item.symbolOpacity}>
-              <SymbolShapes symbol={item} />
+              <SymbolShapes symbol={item} hollow={opts?.hollow?.(item.trace)} />
             </g>
             <text x={text.x} y={text.y} textAnchor="start" fontSize={font.size} fill={font.color} fontFamily={font.family} fontWeight={weight} style={{ whiteSpace: 'pre' }}>
               <TextLines lines={text.lines} x={text.x} y={text.y} />
             </text>
           </>
         )}
-      <rect className="pltly-legend-hit" x={hit.x} y={hit.y} width={hit.width} height={hit.height} fill="transparent" pointerEvents="all" style={{ cursor: 'pointer' }} />
+      {split
+        ? (
+          <>
+            <rect className="pltly-legend-hit pltly-legend-swatch-hit" x={hit.x} y={hit.y} width={edge - hit.x} height={hit.height} {...hitProps} {...on('swatch')} />
+            <rect className="pltly-legend-hit pltly-legend-label-hit" x={edge} y={hit.y} width={hit.x + hit.width - edge} height={hit.height} {...hitProps} {...on('label')} />
+          </>
+        )
+        : <rect className="pltly-legend-hit" x={hit.x} y={hit.y} width={hit.width} height={hit.height} {...hitProps} />}
     </g>
   )
 }

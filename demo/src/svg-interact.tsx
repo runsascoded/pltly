@@ -7,7 +7,7 @@
 import './page-theme'
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Plot, PlotlyProvider, useTraceHighlight, type XRange } from 'pltly/react'
+import { Plot, PlotlyProvider, useTraceHighlight, type PlotProps, type XRange } from 'pltly/react'
 import { FIXTURES, type InteractFixture } from './interact-fixtures'
 import { normColor } from './svg-compare'
 
@@ -30,6 +30,8 @@ declare global {
     xRangeLogs: Record<string, ((number | string)[] | null)[]>
     /** `touch-*` fixtures' `onHover` calls per `<id>:<backend>`: the first point's x. */
     touchHoverLogs: Record<string, unknown[]>
+    /** `onLegendItem` events (`<kind> <target> <trace>`) and `onHiddenTracesChange` calls (`hidden: <names>`) */
+    legendItemLogs: Record<string, string[]>
     interactState: (id: string, backend: Backend) => InteractState
     /** JSON of a fixture's `data` prop, including `_`-prefixed keys (to catch in-place mutation). */
     interactDataJson: (id: string) => string
@@ -44,6 +46,7 @@ window.relayoutLogs = {}
 window.errorLogs = {}
 window.xRangeLogs = {}
 window.touchHoverLogs = {}
+window.legendItemLogs = {}
 
 /** A `Date`'s local wall clock, as plotly's date strings write it (with ms). */
 const wallClock = (d: Date) => {
@@ -96,7 +99,9 @@ function plotlyState(root: Element, n: number): InteractState {
   const traces: TraceState[] = []
   root.querySelectorAll('.scatterlayer .trace, .barlayer .trace.bars').forEach(el => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const i = (el as any).__data__[0].trace.index as number
+    const { index: i, meta } = (el as any).__data__[0].trace as { index: number, meta?: unknown }
+    // (`legend.showall`'s "Hide all" is a trace of no data on plotly, for its legend item)
+    if (meta === 'pltly-legend-showall') return
     const line = el.querySelector('path.js-line') as SVGPathElement | null
     const bar = el.querySelector('g.point > path') as SVGPathElement | null
     const m = bar && /^M([-\d.]+),[-\d.]+V[-\d.]+H([-\d.]+)V/.exec(bar.getAttribute('d') ?? '')
@@ -231,6 +236,21 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     ;(window.errorLogs[key] ??= []).push(entry)
     setErrorLog(l => [...l, entry])
   }, [key])
+  const [legendLog, setLegendLog] = useState<string[]>([])
+  const legendHandlers = useMemo(() => {
+    if (!fx.legendEvents) return undefined
+    const push = (entry: string) => {
+      ;(window.legendItemLogs[key] ??= []).push(entry)
+      setLegendLog(l => [...l.slice(-5), entry])
+    }
+    return {
+      onLegendItem: (e: Parameters<NonNullable<PlotProps['onLegendItem']>>[0]) => {
+        push(`${e.kind} ${e.target} ${e.trace}`)
+        if (e.kind === 'click' && e.target === fx.legendVeto) return false
+      },
+      onHiddenTracesChange: (names: string[]) => push(`hidden: ${names.join(', ')}`),
+    }
+  }, [fx, key])
   const names = useMemo(() => props.data.map(t => (t as { name?: string }).name ?? ''), [props.data])
   const highlight = useTraceHighlight(names)
   return (
@@ -238,7 +258,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600, maxWidth: '100%' }}>
         <AppBoundary>
-          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...fx.xRange && { xRange, onXRangeChange }} />
+          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} />
         </AppBoundary>
       </div>
       {fx.customLegend && (
@@ -251,6 +271,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       {onXRangeChange && <div className="log">onXRangeChange: {xRangeLog.join(' → ')} (xRange: {JSON.stringify(xRange)})</div>}
       {annotationHandlers && <div className="log">annotations: {annotationLog.join(' → ')}</div>}
       {errorLog.length > 0 && <div className="log">onError: {errorLog.join(' → ')}</div>}
+      {legendHandlers && <div className="log legend-log">onLegendItem: {legendLog.join(' → ')}</div>}
       <div className="log">onActiveTraceChange: {log.map(v => v ?? 'null').join(' → ')}</div>
     </div>
   )

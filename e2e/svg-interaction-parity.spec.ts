@@ -118,13 +118,21 @@ async function run(page: Page, id: string, backend: Backend, steps: Step[]): Pro
         lastTapByPage.set(page, Date.now()) // not before: on a busy machine `tap` can take most of the gap
       }
       else {
+        // at each item's center, on what's there (a legend with a swatch and a label region has its events on
+        // those)
         const from = await items.nth(s.from % names.length).elementHandle()
         const to = await items.nth(k).elementHandle()
         await page.evaluate(async ([a, b]) => {
-          const ev = (type: string) => new MouseEvent(type, { bubbles: true, cancelable: true, view: window })
-          a!.dispatchEvent(ev('mouseout'))
+          const at = (item: Element) => {
+            const r = item.getBoundingClientRect()
+            const [x, y] = [r.left + r.width / 2, r.top + r.height / 2]
+            return { el: document.elementFromPoint(x, y)!, x, y }
+          }
+          const ev = (type: string, { x, y }: { x: number, y: number }) => new MouseEvent(type, { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y })
+          const [p, q] = [at(a!), at(b!)]
+          p.el.dispatchEvent(ev('mouseout', p))
           await new Promise(r => setTimeout(r, 5))
-          b!.dispatchEvent(ev('mouseover'))
+          q.el.dispatchEvent(ev('mouseover', q))
         }, [from, to] as const)
       }
     } else if (s.kind === 'out') {

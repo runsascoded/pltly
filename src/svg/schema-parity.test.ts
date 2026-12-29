@@ -207,16 +207,22 @@ describe('schema', () => {
     ]).toEqual(['layout.xaxis.overlaying', 'layout.xaxis.side', 'layout.xaxis.anchor', 'layout.yaxis.overlaying', 'layout.yaxis2.side', null])
   })
 
-  it("`legend.itemclick`: `'toggleothers'` (pltly's solo) or `false`, not `'toggle'`; `itemdoubleclick`: only `false`", () => {
+  it("`legend.itemclick`: `'toggleothers'` (pltly's solo), `'toggle'` or `false`; `swatch` / `label`'s actions; `itemdoubleclick`: only `false`", () => {
     expect([
       rejected({ legend: { itemclick: 'toggleothers' } }),
       rejected({ legend: { itemclick: false } }),
-      // @ts-expect-error pltly's legend clicks solo, they don't hide
       rejected({ legend: { itemclick: 'toggle' } }),
+      // @ts-expect-error plotly's other value: pltly has no double-click isolate
+      rejected({ legend: { itemclick: 'toggleothers+toggle' } }),
+      rejected({ legend: { swatch: { click: 'toggle', hover: false }, label: { click: 'pin', hover: 'group' }, showall: true } }),
+      // @ts-expect-error a target pins, toggles, or does nothing
+      rejected({ legend: { swatch: { click: 'solo' } } }),
+      // @ts-expect-error hover highlights a trace or its group
+      rejected({ legend: { label: { hover: 'axis' } } }),
       rejected({ legend: { itemdoubleclick: false } }),
       // @ts-expect-error a double-click un-solos, or (`false`) does nothing
       rejected({ legend: { itemdoubleclick: 'toggleothers' } }),
-    ]).toEqual([null, null, 'layout.legend.itemclick', null, 'layout.legend.itemdoubleclick'])
+    ]).toEqual([null, null, null, 'layout.legend.itemclick', null, 'layout.legend.swatch.click', 'layout.legend.label.hover', null, 'layout.legend.itemdoubleclick'])
   })
 
   it("every trace type has a `marker` and a `text`, so apps' `Partial<Trace>` code reading them typechecks", () => {

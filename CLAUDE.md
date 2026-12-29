@@ -44,7 +44,7 @@ src/
 │   ├── useContainerWidth.ts
 │   ├── useBreakpoints.ts
 │   ├── useTheme.ts
-│   ├── useLegendHover.ts
+│   ├── useLegendHover.ts    # Plotly's legend hover, by part (swatch / label, by the pointer's x), for `legend.swatch` / `label`
 │   ├── useSoloTrace.ts
 │   ├── useTraceHighlight.ts  # Decoupled highlight/solo for custom legends
 │   ├── usePlotlyBrush.ts     # Selection brushing via Plotly events
@@ -86,7 +86,8 @@ src/
 │   ├── touch.ts         # dragmode:false + fixedrange for touch scroll
 │   └── index.ts
 ├── interaction/       # Headless interaction core shared by both backends
-│   ├── fade.ts          # fadeTargets / traceActivity (shadow-trace contract), soloVisibility
+│   ├── fade.ts          # fadeTargets / traceActivity (shadow-trace contract; a trace, or a `{ group }`), soloVisibility
+│   ├── legend-targets.ts  # `legend.swatch` / `legend.label` (both backends): each part's click (pin, toggle) and hover (trace, group); `onLegendItem`'s event; traces toggled off (`withHidden`: `legendonly`, with their shadows)
 │   ├── useHoverTrace.ts # legend hover state (16ms mouseout debounce)
 │   ├── useActiveTrace.ts   # pinned ?? hovered, external active, change callbacks
 │   ├── useOutsideDismiss.ts  # outside tap/click dismiss (tap threshold, keep-pin)
@@ -115,8 +116,8 @@ src/
 │   ├── modules.ts       # `pltly/svg/modules`: histogram, heatmap, scattergl, scaleanchor, images, pan (gestures); passed in `modules`, so apps that don't use them don't bundle them
 │   ├── colorscale-check.ts  # Colorscale names and stop arrays the schema accepts (no colors)
 │   ├── schema.ts        # Supported plotly-subset attributes, as TS types and the runtime spec strict mode checks (`schema-parity.test.ts` keeps them in step); UnsupportedFeatureError
-│   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port)
-│   ├── LegendLayer.tsx  # Renders the legend (and custom items, `legendItem`); a box behind the pinned item (`legendPinStyle`); scrolls it when taller than `maxheight`
+│   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port); `legend.showall`'s "Hide all" / "Show all" item
+│   ├── LegendLayer.tsx  # Renders the legend (and custom items, `legendItem`); a box behind the pinned item (`legendPinStyle`); a swatch and a label hit region when their actions differ; hollow swatches (traces toggled off); scrolls it when taller than `maxheight`
 │   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes (and reserved margins) → plot area
 │   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge
 │   ├── text.ts          # `<br>` / `<b>` / `<sup>` / `<sub>` / `<span style>` line runs, text boxes, `%{…}` templates

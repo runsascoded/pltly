@@ -307,3 +307,22 @@ describe('layoutScene legend', () => {
     expect(scene([{ x: [1], y: [1] }, { x: [1], y: [2] }], { margin }).legend!.items.map(i => i.name)).toEqual(['trace 0', 'trace 1'])
   })
 })
+
+describe('`legend.showall`', () => {
+  const toggle = { swatch: { click: 'toggle' as const }, showall: true }
+  /** Each item: name, trace index (the show-all item's is `SHOW_ALL_TRACE`, -1), y */
+  const rows = (data: Trace[], legend: Layout['legend']) => scene(data, { legend }).legend?.items.map(i => [i.name, i.trace, i.y]) ?? null
+  it('"Hide all" last while any trace shows, "Show all" when none do; only with a part that toggles', () => {
+    expect(rows([line('a'), line('b')], toggle)).toEqual([['a', 0, 114.5], ['b', 1, 133.5], ['Hide all', -1, 152.5]])
+    const last = (data: Trace[]) => rows(data, toggle)!.slice(-1)[0].slice(0, 2)
+    expect(last([line('a', { visible: 'legendonly' }), line('b', { visible: 'legendonly' })])).toEqual(['Show all', -1])
+    expect(last([line('a', { visible: 'legendonly' }), line('b')])).toEqual(['Hide all', -1])
+    expect(rows([line('a'), line('b')], { itemclick: 'toggle', showall: true })?.map(r => r[0])).toEqual(['a', 'b', 'Hide all'])
+    expect(rows([line('a'), line('b')], { showall: true })?.map(r => r[0])).toEqual(['a', 'b'])
+  })
+  it('a group of its own in a grouped legend (after the group gap)', () => {
+    const data = [line('a', { legendgroup: 'g' }), line('b', { legendgroup: 'g' }), line('c', { legendgroup: 'h' })]
+    // (19px rows; 10px between groups)
+    expect(rows(data, toggle)).toEqual([['a', 0, 114.5], ['b', 1, 133.5], ['c', 2, 162.5], ['Hide all', -1, 191.5]])
+  })
+})

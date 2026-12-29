@@ -18,6 +18,7 @@ import { MARKER_SYMBOLS, type MarkerSymbol } from './symbols'
 import type { AxisTickMode, AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks'
 import type { RangeMode } from './autorange'
 import type { PatternLayout } from './pattern'
+import type { LegendTargetConfig } from '../interaction/legend-targets'
 import { parseColor } from '../core/color'
 import { isColorScale } from './colorscale-check'
 import { spanStyle } from './text'
@@ -640,9 +641,19 @@ export interface LegendLayout {
    *  `bordercolor`). */
   visible?: boolean
   /** What clicking an entry does: `'toggleothers'` (pltly's default) solos its trace, which a second click (or
-   *  clicking outside) undoes; `false`, nothing (as `disableSoloTrace`). plotly's default, `'toggle'` (hiding the
-   *  clicked trace), isn't supported. */
-  itemclick?: 'toggleothers' | false
+   *  clicking outside) undoes; `'toggle'` (plotly's default) hides or shows it; `false`, nothing (as
+   *  `disableSoloTrace`). The default for `swatch.click` and `label.click`. */
+  itemclick?: 'toggleothers' | 'toggle' | false
+  /** pltly's (plotly ignores it): what the swatch does, apart from the label. `click`: `'pin'` (as `'toggleothers'`),
+   *  `'toggle'` (the swatch hollow while its trace is hidden) or `false`; `hover`: highlight the `'trace'` (default),
+   *  its `'group'` (every trace in its `legendgroup`), or nothing. When they differ from the label's, each has its own
+   *  hit region. */
+  swatch?: LegendTargetConfig
+  /** pltly's (plotly ignores it): what the label (the entry's text) does; as `swatch` */
+  label?: LegendTargetConfig
+  /** pltly's (plotly ignores it): when the swatch or the label toggles, a last entry, "Hide all" (or "Show all" when
+   *  every trace is hidden) */
+  showall?: boolean
   /** `false`: double-clicking an entry doesn't un-solo. */
   itemdoubleclick?: false
   /** @deprecated No effect in pltly: clicks solo a trace (with the traces of its `legendgroup` that aren't in the
@@ -1246,7 +1257,8 @@ const TITLE_SPEC: SpecNode = {
 export const MIN_LEGEND_ITEM_WIDTH = 8
 
 /** Legend titles, `itemgap`, `valign`, `indentation` and `itemsizing` are not modeled. Legend clicks are pltly's
- *  (hover / pin / solo): `itemclick` takes plotly's `'toggleothers'` (the same) or `false`. */
+ *  (hover / pin / solo, or toggle): `itemclick` takes plotly's `'toggleothers'` (pin), `'toggle'` or `false`, and
+ *  `swatch` / `label` set each target's apart. */
 const LEGEND_SPEC: SpecNode = {
   orientation: ['v', 'h'],
   x: isNumber,
@@ -1270,7 +1282,10 @@ const LEGEND_SPEC: SpecNode = {
   overflow: ['scroll', 'shrink'],
   scrollstart: ['start', 'end'],
   visible: [true, false],
-  itemclick: ['toggleothers', false],
+  itemclick: ['toggleothers', 'toggle', false],
+  swatch: { click: ['pin', 'toggle', false], hover: ['trace', 'group', false] },
+  label: { click: ['pin', 'toggle', false], hover: ['trace', 'group', false] },
+  showall: [true, false],
   itemdoubleclick: [false],
   groupclick: IGNORED,
   uirevision: IGNORED,

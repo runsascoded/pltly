@@ -18,15 +18,16 @@ import { layoutRange, layoutScene, marksInOrder, moduleOf, needsModule, reporter
 import type { ColorbarScene } from './colorbar'
 import type { ImageScene } from './images'
 import type { ClipAxes } from './shapes'
-import type { MeasureText } from './legend'
-import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity, type StyleFn } from '../interaction/fade'
+import { SHOW_ALL_TRACE, type MeasureText } from './legend'
+import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity, type ActiveSelection, type StyleFn } from '../interaction/fade'
+import { legendNames, legendTargets, splitTargets, toggleHidden, togglesTraces, withHidden, type LegendItemEvent, type LegendTarget, type OnLegendItem } from '../interaction/legend-targets'
 import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useHoverTrace } from '../interaction/useHoverTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import type { LegendClickEvent } from '../react/useSoloTrace'
 import { AnnotationLayer, type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer'
 import { HoverLayer, type HoverEvent } from './HoverLayer'
-import { LegendLayer, MarkerShape, type LegendItemRenderer, type LegendItemState, type LegendRenderOpts } from './LegendLayer'
+import { LegendLayer, MarkerShape, type LegendItemHandlers, type LegendItemRenderer, type LegendItemState, type LegendRenderOpts } from './LegendLayer'
 import { PatternDef } from './PatternFill'
 import type { PanModule, ScatterglModule, SvgModule } from './modules'
 import { TextAt, TextLines } from './TextLines'
@@ -65,6 +66,14 @@ export interface SvgInteractionProps {
   onHoverTraceChange?: (name: string | null) => void
   /** Pin reset by outside click / legend double-click. */
   onResetSolo?: () => void
+  /** Every legend item event: a click or hover, on its swatch or label (`layout.legend.swatch` / `label` set what
+   *  each does). Return `false` to skip the built-in action. */
+  onLegendItem?: OnLegendItem
+  /** Controlled hidden traces (`legend.swatch.click: 'toggle'`, or `itemclick: 'toggle'`); pair with
+   *  `onHiddenTracesChange` */
+  hiddenTraces?: readonly string[]
+  /** Traces toggled off or on in the legend: every hidden trace's name */
+  onHiddenTracesChange?: (names: string[]) => void
   /** Inactive-trace opacity when `inactiveStyle` is absent (default 0.3). */
   fadeOpacity?: number
   /** Overrides for the active trace (nested plotly attrs, e.g. `{ line: { width: 5 } }`). */
@@ -184,6 +193,7 @@ function useContainerSize(enabled: boolean) {
 
 const EMPTY_LAYOUT: Layout = {}
 const NO_TRACES: Trace[] = []
+const NO_NAMES: ReadonlySet<string> = new Set()
 
 /** What `<SvgPlot>` uses of the `pan` module. */
 type Gestures = { usePan: PanModule['usePan'], ZoomLayer: (props: Parameters<PanModule['ZoomLayer']>[0]) => ReactNode }
@@ -241,7 +251,7 @@ export function SvgPlot(props: SvgPlotProps) {
 }
 
 function SvgPlotView({
-  data,
+  data: dataIn,
   layout = EMPTY_LAYOUT,
   width,
   height,
@@ -271,6 +281,9 @@ function SvgPlotView({
   onActiveTraceChange,
   onHoverTraceChange,
   onResetSolo,
+  onLegendItem,
+  hiddenTraces,
+  onHiddenTracesChange,
   fadeOpacity,
   activeStyle,
   inactiveStyle,
@@ -292,6 +305,15 @@ function SvgPlotView({
   const w = fixedW ?? size?.width
   const h = fixedH ?? (size?.height || DEFAULT_HEIGHT)
 
+  // traces toggled off in the legend (`legend.swatch.click: 'toggle'`), with their shadows: `legendonly`
+  const [ownHidden, setOwnHidden] = useState<ReadonlySet<string>>(NO_NAMES)
+  const hidden = useMemo(() => hiddenTraces ? new Set(hiddenTraces) : ownHidden, [hiddenTraces, ownHidden])
+  const setHidden = useCallback((next: ReadonlySet<string>) => {
+    if (!hiddenTraces) setOwnHidden(next)
+    onHiddenTracesChange?.([...next])
+  }, [hiddenTraces, onHiddenTracesChange])
+  const data = useMemo(() => withHidden(dataIn, hidden), [dataIn, hidden])
+
   // Interaction state (shared core; same flags/semantics as `<Plot>`)
   const names = useMemo(
     () => traceNames ?? data.map(d => d.name).filter((n): n is string => !!n),
@@ -306,9 +328,17 @@ function SvgPlotView({
     onHoverTraceChange,
   })
   const hoverEnabled = !disableLegendHover || !!onActiveTraceChange || !!onHoverTraceChange
-  // `legend.itemclick: false`: clicks do nothing; `itemdoubleclick: false`, double-clicks
-  const clickEnabled = layout.legend?.itemclick !== false && (!disableSoloTrace || !!onActiveTraceChange)
+  // what the swatch and the label do (`legend.swatch` / `label`, else `itemclick`: `false`, nothing)
+  const itemTargets = useMemo(() => legendTargets(layout.legend), [layout.legend])
+  const pinEnabled = !disableSoloTrace || !!onActiveTraceChange
+  const clickEnabled = (itemTargets.swatch.click === 'pin' || itemTargets.label.click === 'pin') && pinEnabled
   const doubleClickEnabled = layout.legend?.itemdoubleclick !== false
+  // hovering an item whose target highlights its `legendgroup`: the group (unless a trace is pinned)
+  const [hoverGroup, setHoverGroup] = useState<string | null>(null)
+  const fadeActive = useMemo<ActiveSelection>(
+    () => soloTrace === null && hoverGroup !== null && hoverTrace !== null ? { group: hoverGroup } : activeTrace,
+    [soloTrace, hoverGroup, hoverTrace, activeTrace],
+  )
   const fadeEnabled = !(disableLegendHover && disableSoloTrace)
   const boldEnabled = !(disableLegendHover && disableSoloTrace && !onActiveTraceChange && !onHoverTraceChange)
   // as on the plotly backend, clicking an annotation isn't a click outside (`KEEP_PIN_SELECTOR`)
@@ -363,10 +393,10 @@ function SvgPlotView({
     const means = (s: Scene) => s.groupMeans ? { ...opts, groupMeans: s.groupMeans.calc } : opts
     const base = layoutScene(baseData, baseLayout, hide && view.groupmeans ? means(fullScene()) : opts)
     if (!fadeEnabled || soloMode === 'hide') return base
-    const targets = fadeTargets(all, activeTrace, { fadeOpacity, activeStyle, inactiveStyle })
+    const targets = fadeTargets(all, fadeActive, { fadeOpacity, activeStyle, inactiveStyle })
     if (!targets.some(Boolean)) return base
     return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), means(base))
-  }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
+  }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
 
   sceneRef.current = scene
 
@@ -378,35 +408,80 @@ function SvgPlotView({
   const fadedAxis = activeInput ? (yAxisIdOf(activeInput) === 'y' ? 'y2' : 'y') : null
 
   const nameOf = useCallback((i: number) => all[i]?.name, [all])
-  const activity = useMemo(() => legendItem ? traceActivity(all, activeTrace) : [], [legendItem, all, activeTrace])
-  const legendOpts = useMemo(() => ({
-    handlers: {
-      onMouseOver: hoverEnabled ? (i: number) => { const n = nameOf(i); if (n) over(n) } : undefined,
-      onMouseOut: hoverEnabled ? () => out() : undefined,
+  const activity = useMemo(() => legendItem ? traceActivity(all, fadeActive) : [], [legendItem, all, fadeActive])
+  const toggles = togglesTraces(itemTargets)
+  const legendOpts = useMemo(() => {
+    /** `onLegendItem`: whether the built-in action goes ahead */
+    const report = (i: number, target: LegendTarget, kind: LegendItemEvent['kind']) => {
+      const n = nameOf(i)
+      return !n || !onLegendItem || onLegendItem({ trace: n, curveNumber: i, legendgroup: all[i]?.legendgroup, target, kind }) !== false
+    }
+    /** Hover's highlight, as the target asks: its trace, or its group (not a hidden trace's) */
+    const highlight = (i: number, target: LegendTarget) => {
+      const n = nameOf(i)
+      const how = itemTargets[target].hover
+      if (!n || !how || !hoverEnabled || hidden.has(n)) return
+      over(n)
+      const group = all[i]?.legendgroup
+      setHoverGroup(how === 'group' && group ? group : null)
+    }
+    const handlers: LegendItemHandlers = {
+      onMouseOver: hoverEnabled || onLegendItem ? (i, target) => {
+        if (i !== SHOW_ALL_TRACE && report(i, target, 'hover')) highlight(i, target)
+      } : undefined,
+      onMouseOut: hoverEnabled || onLegendItem ? (i, target) => {
+        if (i === SHOW_ALL_TRACE) return
+        report(i, target, 'unhover')
+        if (hoverEnabled) { out(); setHoverGroup(null) }
+      } : undefined,
       // (an item clicked is hovered: in the click's render, not after it, when React has yet to render its mouseover)
-      onClick: clickEnabled ? (i: number) => {
+      onClick: clickEnabled || toggles || onLegendItem ? (i, target) => {
+        if (i === SHOW_ALL_TRACE) {
+          const shown = legendNames(dataIn).filter(n => !hidden.has(n))
+          setHidden(shown.length ? new Set(legendNames(dataIn)) : NO_NAMES)
+          return
+        }
         const n = nameOf(i)
-        if (hoverEnabled && n) over(n)
-        onLegendClick({ data: all as LegendClickEvent['data'], curveNumber: i })
+        if (!n || !report(i, target, 'click')) return
+        const action = itemTargets[target].click
+        if (action === 'toggle') {
+          const next = toggleHidden(hidden, n)
+          setHidden(next)
+          if (next.has(n)) {
+            // a hidden trace is neither hovered nor pinned
+            if (hoverEnabled) { out(); setHoverGroup(null) }
+            if (soloTrace === n) { resetSolo(); onResetSolo?.() }
+          }
+        } else if (action === 'pin' && pinEnabled) {
+          // (pinning a hidden trace shows it)
+          if (hidden.has(n) && soloTrace !== n) setHidden(toggleHidden(hidden, n))
+          else highlight(i, target)
+          onLegendClick({ data: all as LegendClickEvent['data'], curveNumber: i })
+        }
       } : undefined,
       onDoubleClick: doubleClickEnabled ? () => { onResetSolo?.(); if (clickEnabled) onLegendDoubleClick() } : undefined,
-    },
-    fontWeight: (i: number) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
-    pinned: (i: number) => soloTrace !== null && nameOf(i) === soloTrace,
-    pinBox: legendPinStyle === 'box',
-    ...legendItem && {
-      renderItem: legendItem.render,
-      itemState: (i: number): LegendItemState => {
-        const name = nameOf(i)
-        return {
-          hovered: !!name && name === hoverTrace,
-          pinned: !!name && name === soloTrace,
-          active: !!name && name === activeTrace,
-          dimmed: fadeEnabled && activity[i] === 'inactive',
-        }
+    }
+    return {
+      handlers,
+      split: splitTargets(itemTargets) || !!onLegendItem,
+      hollow: (i: number) => { const n = nameOf(i); return !!n && hidden.has(n) },
+      fontWeight: (i: number) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
+      pinned: (i: number) => soloTrace !== null && nameOf(i) === soloTrace,
+      pinBox: legendPinStyle === 'box',
+      ...legendItem && {
+        renderItem: legendItem.render,
+        itemState: (i: number): LegendItemState => {
+          const name = nameOf(i)
+          return {
+            hovered: !!name && name === hoverTrace,
+            pinned: !!name && name === soloTrace,
+            active: !!name && name === activeTrace,
+            dimmed: fadeEnabled && activity[i] === 'inactive',
+          }
+        },
       },
-    },
-  }), [hoverEnabled, clickEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity])
+    }
+  }, [hoverEnabled, clickEnabled, toggles, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn])
 
   return (
     <div ref={ref} className={className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS} style={{ width: fixedW ?? '100%', ...style }}>
