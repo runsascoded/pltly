@@ -1,0 +1,40 @@
+# Optional features out of the first load
+
+From path, on adopting dist `2edec41`: path's first-load JS grew from 292 to 306 KB gzipped (`b912be1` → `2edec41`), past its 300 KB budget. path raised the budget to 310 KB for now.
+
+## The growth
+
+The biggest gzipped additions between the two dist trees:
+
+| file | KB |
+|---|---|
+| `svg/legend` | +5.1 |
+| `SvgPlot` | +4.2 |
+| `react/HoverDock` | +3.5 |
+| `react/Plot` | +3.2 |
+| `LegendLayer` | +2.3 |
+| `useColorbarHighlight` | +2.3 |
+| `colorbarHighlight` | +0.9 |
+| `plotly/hover-defaults` | +1.8 |
+| `legend-targets` | +1.7 |
+
+path uses neither `hover: 'dock'` nor heatmap colorbars, yet both load up front: about 6.7 KB gzipped together.
+
+## The ask
+
+Load optional, rarely used features only when a plot uses them. Ryan prefers dynamic `import()` for these, so the first load stays small. A chunk that never loads doesn't count against path's first-load budget. path's total-JS test does count it, but has room (1911 of 2000 KB).
+
+Candidates:
+- the hover dock (`hover: 'dock'` / `'auto'`);
+- the colorbar highlight (`colorbar.highlight`: the hook, its helpers, the colorbar's drawing);
+- the pinch (already in the `pan` module);
+- legend `placement: 'x'` (the strip: `stripTiers` and the poles).
+
+## Notes
+
+- The colorbar layout (`layoutColorbar`) is already in the `heatmap` module (`pltly/svg/modules`). The highlight hook, its helpers and `ColorbarLayer` could go there too: a colorbar needs a heatmap, so every app that draws one passes `heatmap` already. `<SvgPlot>` would then read the hook from the module once, when it mounts, as it reads `usePan` from `pan`.
+- `modules` is a static import by the app. path asks for dynamic imports inside pltly. Each fits different cases:
+  - A module (an app imports it, and a figure that needs it but wasn't given it throws, naming the import) keeps pltly free of runtime loading, and works in Workers and in `sceneToSvg`.
+  - A dynamic `import()` needs nothing from the app, but the feature shows up a moment after the plot.
+- The hover dock is a hook (`useHoverDock`) whose state `SvgBackend` and `<Plot>` read during render, so lazy-loading it means restructuring: e.g. a lazy component that owns the dock's state and hands its handlers back.
+- Measure before and after: path's first-load gzipped size, from its build.
