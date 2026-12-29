@@ -30,7 +30,7 @@ const partEvents = (onTarget, target) => ({
  * label each take their own hover and click; from the keyboard, focus hovers the label, Enter / Space click it, and
  * Shift+Enter / Space click the swatch.
  */
-export function LegendItem({ type = 'box', color, label, active = false, faded = false, pinned = false, hidden = false, icon, onTarget, onClick, onMouseEnter, onMouseLeave, onPointerEnter, onPointerLeave, tabIndex, className, style: userStyle, }) {
+export function LegendItem({ type = 'box', color, label, active = false, faded = false, pinned, hidden, icon, onTarget, onClick, onMouseEnter, onMouseLeave, onPointerEnter, onPointerLeave, tabIndex, className, style: userStyle, }) {
     const opacity = faded ? 0.3 : 1;
     const fontWeight = pinned ? 600 : 'normal';
     const itemStyle = {
@@ -93,7 +93,7 @@ export function LegendItem({ type = 'box', color, label, active = false, faded =
             'pltly-legend-item',
             hidden && 'pltly-legend-item--hidden',
             className,
-        ].filter(Boolean).join(' '), style: itemStyle, role: focusable ? 'button' : undefined, "aria-pressed": focusable ? pinned : undefined, tabIndex: focusable ? tabIndex ?? 0 : tabIndex, onClick: onClick, onKeyDown: onKeyDown, onFocus: onFocus, onBlur: onBlur, onMouseEnter: onMouseEnter, onMouseLeave: onMouseLeave, onPointerEnter: onPointerEnter, onPointerLeave: onPointerLeave, children: onTarget
+        ].filter(Boolean).join(' '), style: itemStyle, role: focusable ? 'button' : undefined, "aria-pressed": focusable ? pinned ?? (hidden === undefined ? undefined : !hidden) : undefined, "aria-label": focusable && hidden && pinned !== undefined ? `${label}, hidden` : undefined, tabIndex: focusable ? tabIndex ?? 0 : tabIndex, onClick: onClick, onKeyDown: onKeyDown, onFocus: onFocus, onBlur: onBlur, onMouseEnter: onMouseEnter, onMouseLeave: onMouseLeave, onPointerEnter: onPointerEnter, onPointerLeave: onPointerLeave, children: onTarget
             ? (_jsxs(_Fragment, { children: [_jsx("span", { className: "pltly-legend-swatch", style: { display: 'inline-flex' }, ...partEvents(onTarget, 'swatch'), children: swatch }), _jsx("span", { className: "pltly-legend-label", ...partEvents(onTarget, 'label'), children: label })] }))
             : (_jsxs(_Fragment, { children: [swatch, _jsx("span", { children: label })] })) }));
 }

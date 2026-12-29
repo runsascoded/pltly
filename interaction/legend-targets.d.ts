@@ -13,6 +13,9 @@ export type LegendHoverAction = 'trace' | 'group' | false;
 export interface LegendTargetConfig {
     click?: LegendClickAction;
     hover?: LegendHoverAction;
+    /** A tooltip over the part while the mouse is on it (the label's while the item has keyboard focus; none on touch
+     *  screens): `%{name}` is the item's name, e.g. `'Mark %{name} on each row'` */
+    tip?: string;
 }
 /** `layout.legend`'s keys for the targets */
 export interface LegendTargetsLayout {
@@ -25,11 +28,19 @@ export interface LegendTargetsLayout {
     /** pltly's: a last item, "Hide all" (or "Show all" when every trace is hidden), when a target toggles */
     showall?: boolean;
 }
-export type LegendTargets = Record<LegendTarget, Required<LegendTargetConfig>>;
+export type LegendTargets = Record<LegendTarget, {
+    click: LegendClickAction;
+    hover: LegendHoverAction;
+    tip: string | null;
+}>;
 /** Each target's actions: its own, else `itemclick`'s (`'toggleothers'` is pin), and hover highlights the trace */
 export declare function legendTargets(legend?: LegendTargetsLayout | null): LegendTargets;
-/** Whether the swatch and the label act differently, so a legend needs a hit region for each */
+/** Whether the swatch and the label act (or tip) differently, so a legend needs a hit region for each */
 export declare const splitTargets: (t: LegendTargets) => boolean;
+/** A part's tip for an item (`%{name}`: its name), if it has one */
+export declare const legendTip: (t: LegendTargets, target: LegendTarget, name: string) => string | null;
+/** Whether either part has a tip */
+export declare const hasTips: (t: LegendTargets) => boolean;
 /** Whether either target toggles, so the legend can offer "Hide all" / "Show all" */
 export declare const togglesTraces: (t: LegendTargets) => boolean;
 /** A legend item event, as `onLegendItem` gets it */

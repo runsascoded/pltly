@@ -10,11 +10,16 @@ export function legendTargets(legend) {
     const target = (own) => ({
         click: own?.click !== undefined ? own.click : click,
         hover: own?.hover !== undefined ? own.hover : 'trace',
+        tip: own?.tip ?? null,
     });
     return { swatch: target(legend?.swatch), label: target(legend?.label) };
 }
-/** Whether the swatch and the label act differently, so a legend needs a hit region for each */
-export const splitTargets = (t) => t.swatch.click !== t.label.click || t.swatch.hover !== t.label.hover;
+/** Whether the swatch and the label act (or tip) differently, so a legend needs a hit region for each */
+export const splitTargets = (t) => t.swatch.click !== t.label.click || t.swatch.hover !== t.label.hover || t.swatch.tip !== t.label.tip;
+/** A part's tip for an item (`%{name}`: its name), if it has one */
+export const legendTip = (t, target, name) => t[target].tip === null ? null : t[target].tip.split('%{name}').join(name);
+/** Whether either part has a tip */
+export const hasTips = (t) => t.swatch.tip !== null || t.label.tip !== null;
 /** Whether either target toggles, so the legend can offer "Hide all" / "Show all" */
 export const togglesTraces = (t) => t.swatch.click === 'toggle' || t.label.click === 'toggle';
 /** `hidden` with `name` toggled */

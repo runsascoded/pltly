@@ -46,6 +46,14 @@ export interface LegendRenderOpts {
     split?: boolean;
     /** Whether a trace's swatch is drawn hollow (toggled off, `legend.swatch.click: 'toggle'`) */
     hollow?: (trace: number) => boolean;
+    /** What an item's button says (the keyboard's): `pressed` (`aria-pressed`), and `hidden` when that doesn't say so
+     *  (its name then ends ", hidden"). Default: pressed when pinned */
+    aria?: (trace: number) => {
+        pressed?: boolean;
+        hidden?: boolean;
+    };
+    /** An item's `aria-description` (its parts' tips) */
+    description?: (trace: number) => string | undefined;
 }
 /** A hit region's least height on a touch screen (a coarse pointer), px */
 export declare const TOUCH_HIT = 24;

@@ -8,6 +8,16 @@ export function legendTargetAt(item, clientX) {
         return 'label';
     return clientX < text.getBoundingClientRect().left - 2 ? 'swatch' : 'label';
 }
+/** A legend item's part's box (viewport px), as `legendTargetAt` splits it: the swatch's left of its text, the
+ *  label's from there on */
+export function legendPartBox(item, target) {
+    const { left, right, top, bottom } = item.getBoundingClientRect();
+    const text = item.querySelector('.legendtext');
+    if (!text)
+        return { left, right, top, bottom };
+    const edge = text.getBoundingClientRect().left - 2;
+    return target === 'swatch' ? { left, right: edge, top, bottom } : { left: edge, right, top, bottom };
+}
 /**
  * Attach mouseover/mouseout to Plotly's `.legend .traces` DOM elements.
  * Extracts trace name from `.legendtext`. Hover state (incl. the 16ms
@@ -62,7 +72,7 @@ export function useLegendHover(plotRef, traceNames, route) {
                 currentRef.current = { name, target };
                 const r = routeRef.current;
                 if (r)
-                    r.enter(name, target);
+                    r.enter(name, target, traceEl);
                 else
                     overName(name);
             };

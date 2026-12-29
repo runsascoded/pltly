@@ -18,7 +18,8 @@ import { yAxisIdOf } from './schema.js';
 import { layoutRange, layoutScene, marksInOrder, moduleOf, needsModule, reporter } from './scene.js';
 import { SHOW_ALL_TRACE, itemShape } from './legend.js';
 import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity } from '../interaction/fade.js';
-import { legendNames, legendTargets, shapeItemName, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes } from '../interaction/legend-targets.js';
+import { hasTips, legendNames, legendTargets, legendTip, shapeItemName, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes } from '../interaction/legend-targets.js';
+import { canHover, LegendTip, tipAnchor } from '../react/LegendTip.js';
 import { useActiveTrace } from '../interaction/useActiveTrace.js';
 import { useHoverTrace } from '../interaction/useHoverTrace.js';
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
@@ -220,7 +221,20 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
     }, [all, layoutIn.shapes]);
     const activity = useMemo(() => legendItem ? traceActivity(all, fadeActive) : [], [legendItem, all, fadeActive]);
     const toggles = togglesTraces(itemTargets);
+    const tips = hasTips(itemTargets);
+    // the hovered part's tip (`legend.swatch.tip` / `label.tip`)
+    const [tip, setTip] = useState(null);
     const legendOpts = useMemo(() => {
+        /** Shows a part's tip, if it has one (and the screen hovers) */
+        const showTip = (i, target) => {
+            const n = nameOf(i);
+            const text = n && legendTip(itemTargets, target, n);
+            const item = text && canHover() ? ref.current?.querySelector(`.pltly-legend-item[data-trace="${i}"]`) : null;
+            if (!text || !item)
+                return;
+            const part = item.querySelector(`.pltly-legend-${target}-hit`) ?? item;
+            setTip({ text, anchor: tipAnchor(part.getBoundingClientRect(), item.querySelector('text')) });
+        };
         /** `onLegendItem`: whether the built-in action goes ahead */
         const report = (i, target, kind) => {
             const n = nameOf(i);
@@ -241,13 +255,18 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
             setHoverGroup(how === 'group' && group ? group : null);
         };
         const handlers = {
-            onMouseOver: hoverEnabled || onLegendItem ? (i, target) => {
-                if (i !== SHOW_ALL_TRACE && report(i, target, 'hover'))
-                    highlight(i, target);
-            } : undefined,
-            onMouseOut: hoverEnabled || onLegendItem ? (i, target) => {
+            onMouseOver: hoverEnabled || onLegendItem || tips ? (i, target) => {
                 if (i === SHOW_ALL_TRACE)
                     return;
+                if (tips)
+                    showTip(i, target);
+                if (report(i, target, 'hover'))
+                    highlight(i, target);
+            } : undefined,
+            onMouseOut: hoverEnabled || onLegendItem || tips ? (i, target) => {
+                if (i === SHOW_ALL_TRACE)
+                    return;
+                setTip(null);
                 report(i, target, 'unhover');
                 if (hoverEnabled) {
                     out();
@@ -304,6 +323,22 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
             hollow: (i) => { const n = nameOf(i); return !!n && hidden.has(n); },
             fontWeight: (i) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
             pinned: (i) => soloTrace !== null && nameOf(i) === soloTrace,
+            // pinned, when a part pins (a shape's item never does); else shown, when a part toggles
+            aria: (i) => {
+                const n = nameOf(i);
+                if (!n)
+                    return {};
+                if (clickEnabled && itemShape(i) === null)
+                    return { pressed: n === soloTrace, hidden: hidden.has(n) };
+                return toggles ? { pressed: !hidden.has(n) } : {};
+            },
+            // the tips, for the keyboard: the label's (Enter), and the swatch's (Shift+Enter)
+            description: tips ? (i) => {
+                const n = nameOf(i);
+                const label = n && legendTip(itemTargets, 'label', n);
+                const swatch = n && legendTip(itemTargets, 'swatch', n);
+                return [label, swatch && swatch !== label && `Shift+Enter: ${swatch}`].filter(Boolean).join('. ') || undefined;
+            } : undefined,
             pinBox: legendPinStyle === 'box',
             ...legendItem && {
                 renderItem: legendItem.render,
@@ -318,8 +353,8 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
                 },
             },
         };
-    }, [hoverEnabled, clickEnabled, toggles, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn, layoutIn.shapes]);
-    return (_jsx("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, glCanvas: moduleOf(modules, 'scattergl')?.GlCanvas, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging, scrub: touch === 'scrub' })] }) })) }));
+    }, [hoverEnabled, clickEnabled, toggles, tips, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn, layoutIn.shapes]);
+    return (_jsxs("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: [scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, glCanvas: moduleOf(modules, 'scattergl')?.GlCanvas, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging, scrub: touch === 'scrub' })] }) })), tip && _jsx(LegendTip, { text: tip.text, anchor: tip.anchor })] }));
 }
 const crisp = { shapeRendering: 'crispEdges' };
 function SegmentLine({ s, stroke, width, dasharray }) {

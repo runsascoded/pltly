@@ -59,11 +59,13 @@ function LegendItem({ item, font, opts, focus, minHit }) {
     // The keyboard: focus hovers the label (keyboard focus only: a click focuses the item too, and the pointer has
     // hovered its part), Enter / Space click it, Shift+Enter / Space the swatch; arrows, Home and End step; Escape
     // leaves
+    const aria = all ? {} : opts?.aria ? opts.aria(item.trace) : { pressed: pinned };
     const keys = focus && {
         role: 'button',
         tabIndex: focus.tabStop ? 0 : -1,
-        'aria-pressed': all ? undefined : pinned,
-        'aria-label': item.name,
+        'aria-pressed': aria.pressed,
+        'aria-label': aria.hidden ? `${item.name}, hidden` : item.name,
+        'aria-description': all ? undefined : opts?.description?.(item.trace),
         style: { outline: 'none' },
         onFocus: (e) => { if (e.currentTarget.matches(':focus-visible'))
             focus.onFocus(item.trace); },

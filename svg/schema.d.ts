@@ -682,8 +682,8 @@ export interface LegendLayout {
     itemclick?: 'toggleothers' | 'toggle' | false;
     /** pltly's (plotly ignores it): what the swatch does, apart from the label. `click`: `'pin'` (as `'toggleothers'`),
      *  `'toggle'` (the swatch hollow while its trace is hidden) or `false`; `hover`: highlight the `'trace'` (default),
-     *  its `'group'` (every trace in its `legendgroup`), or nothing. When they differ from the label's, each has its own
-     *  hit region. */
+     *  its `'group'` (every trace in its `legendgroup`), or nothing; `tip`: a tooltip while the mouse is on it
+     *  (`%{name}`: the item's name). When they differ from the label's, each has its own hit region. */
     swatch?: LegendTargetConfig;
     /** pltly's (plotly ignores it): what the label (the entry's text) does; as `swatch` */
     label?: LegendTargetConfig;

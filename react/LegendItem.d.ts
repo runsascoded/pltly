@@ -16,9 +16,10 @@ export interface LegendItemProps {
     active?: boolean;
     /** Whether this item should appear faded (non-active when another is active) */
     faded?: boolean;
-    /** Whether this item is pinned */
+    /** Whether this item is pinned (its `aria-pressed`); leave it unset for an item that can't be */
     pinned?: boolean;
-    /** Toggled off: the swatch hollow (a box outlined, a line dotted), as the plot legends draw it */
+    /** Toggled off: the swatch hollow (a box outlined, a line dotted), as the plot legends draw it. With no `pinned`, its
+     *  `aria-pressed` is whether it's shown; with one, its accessible name ends ", hidden" */
     hidden?: boolean;
     /** Custom icon (used when type='icon') */
     icon?: ReactNode;
