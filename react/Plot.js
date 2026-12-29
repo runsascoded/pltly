@@ -4,7 +4,8 @@ import { useContainerWidth } from './useContainerWidth.js';
 import { useFittedTicks } from './useFittedTicks.js';
 import { usePlotlyAutosize } from './usePlotlyAutosize.js';
 import { useTheme } from './useTheme.js';
-import { dataTableOptions, PlotDataTable } from './PlotDataTable.js';
+import { dataTableOptions } from './data-table-options.js';
+import { LazyDataTable } from './lazy.js';
 import { useHoverDock } from './HoverDock.js';
 import { useMatchMedia } from './useMatchMedia.js';
 import { legendPartBox, legendTargetAt, useLegendHover } from './useLegendHover.js';
@@ -1008,5 +1009,5 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
                 ? _jsx("div", { ref: plotDivRef, style: { width: '100%', height: '100%' } })
                 : (fallback ?? _jsx("div", { style: { width: '100%', height: '100%' } })), legendRow, legendTipAt && legendTipText && _jsx(LegendTip, { text: legendTipText, anchor: legendTipAt.anchor })] }));
     const table = dataTableOptions(datatable);
-    return table || dock.node ? _jsxs(_Fragment, { children: [plot, dock.node, table && _jsx(PlotDataTable, { data: data, layout: userLayout, ...table })] }) : plot;
+    return table || dock.node ? _jsxs(_Fragment, { children: [plot, dock.node, table && _jsx(LazyDataTable, { data: data, layout: userLayout, ...table })] }) : plot;
 }

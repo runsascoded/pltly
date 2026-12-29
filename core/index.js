@@ -15,5 +15,7 @@ export * from './colorway.js';
 export * from './interest.js';
 export * from './notes.js';
 export * from './x-range.js';
-export * from './table.js';
+// (`figureTable`, `toCsv`, `csvFileName`, `formatCell`: `pltly/core/table`, which charts load only when they show a
+// table or a hover dock)
+export { cellKey, pointX } from './table-row.js';
 export * from './means.js';

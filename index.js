@@ -31,7 +31,6 @@ export { aggregateDate, aggregateLinear, rollingDate, rollingLinear, getDefaultW
 export { modeParam, resolveMode, valueParam, labelParam, labelModes, labelOptions, LABEL_MODES, resolveLabels, legendModeParam, FADE_OPACITY, } from './core/plot-modes.js';
 export { iconShapes, iconSvg, } from './core/series-icons.js';
 export { fmtNum, fmtPct, } from './core/fmt.js';
-export { figureTable, formatCell, roundCell, toCsv, csvFileName, } from './core/table.js';
 export { MEAN_MODES, meanParam, resolveMeanMode, meanLabel, meanWindow, seriesMeans, meanLine, } from './core/means.js';
 // React hooks and components
 export { useAggregation, useDateAggregation, useLinearAggregation, } from './react/useAggregation.js';
@@ -72,6 +71,6 @@ export { useLegendDragReorder, } from './react/useLegendDragReorder.js';
 export { SeriesIcon, LabelIcon, } from './react/SeriesIcon.js';
 export { PlotlyProvider, } from './react/PlotlyProvider.js';
 export { Plot, } from './react/Plot.js';
-export { PlotDataTable, useDataTable, } from './react/PlotDataTable.js';
+export { dataTableOptions, } from './react/data-table-options.js';
 // Mobile utilities
 export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch.js';

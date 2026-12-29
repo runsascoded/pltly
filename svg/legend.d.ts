@@ -22,6 +22,7 @@ import type { MeasureText } from '../core/measure.js';
 import type { MarginPush, Margins, PlotSize } from './margins.js';
 import { type PatternLayout, type PatternScene } from './pattern.js';
 import type { Layout, LegendLayout, ShapeLayout, Trace, XAxisId } from './schema.js';
+import type { StripModule } from './modules.js';
 import type { MarkerSymbol } from './symbols.js';
 export type { MeasureText };
 /** px between an item's buttons (`legendButtons`) */
@@ -352,7 +353,9 @@ at?: (t: LegendTraceInput) => number | null | 'off',
 /** `placement: 'x'`: the last layout's tiers and flips (`scene.legend.strip`), kept while they still work */
 prior?: readonly StripTier[], 
 /** `placement: 'x'`: at least this many tiers tall (the unzoomed strip's, while zoomed: the plot doesn't move) */
-minTiers?: number): LegendLayoutResult;
+minTiers?: number, 
+/** `placement: 'x'`: the `strip` module's tiers; without it, a row */
+strip?: StripModule): LegendLayoutResult;
 /** Where an item's pole meets it, from its origin: `at` (x), `drawn` and `end` (where its symbol starts and ends:
  *  nothing left of it is drawn, and a pole moved along it still meets it), `top` (y, from its row's middle), and its
  *  color (the symbol's) */
@@ -367,62 +370,12 @@ export declare function poleGeometry(t: LegendTraceInput, custom: {
     width: number;
     height: number;
 } | null, iw: number): PoleGeometry;
-/** An item in the strip: its box (`left`–`right`), what's drawn of it (`drawn`: nothing outside), its pole's x (`null`:
- *  none), its tier (0: nearest the plot), and whether it's `flip`ped (its text first, its symbol after, the pole at the
- *  symbol's right end) */
-export interface StripSlot {
-    left: number;
-    right: number;
-    drawn: [number, number];
-    pole: number | null;
-    poleTop: number;
-    poleColor: string;
-    tier: number;
-    flip: boolean;
-}
-type StripItem = {
-    width: number;
-    x: number | null;
-    pole: PoleGeometry;
-};
-type StripBounds = {
-    lo: number;
-    hi: number;
-    gap: number;
-    start: number;
-    fromRight: boolean;
-};
 /** An item's tier and flip in the strip, by its name: `LegendScene.strip`, for the next layout */
 export interface StripTier {
     name: string;
     tier: number;
     flip: boolean;
 }
-/**
- * `legend.placement: 'x'`: each item's tier and box, in `items`' order.
- *
- * An item with an x stands over it, its symbol's left end at it (or, flipped, its right end), its pole down from
- * there. Each goes in the lowest tier where (a) it overlaps no item (within `gap`), (b) no pole from a higher tier
- * passes through what's drawn of it, and (c) its own pole passes through nothing drawn below it; where no tier has
- * all three (a crossing), the lowest with (a) and (b). Unflipped items go right to left, then flipped ones left to
- * right: each drawn from its pole away from those placed, the poles placed later clear them, so crossings come only
- * where items meet head on, or where one doesn't fit and moves to.
- *
- * An item that doesn't fit on its side of its x moves in from the end; where its pole then misses its symbol (through
- * its text, or off its end), that's a crossing too.
- *
- * Which items flip: with up to `STRIP_SEARCH` items, every choice; with more, each split, those left of it unflipped
- * and the rest flipped. The layout kept has the fewest crossings, then tiers, then flips. Items without an x then go
- * from `start` (or, `fromRight`, up to it), each in the lowest tier where (a) and (b) leave room.
- *
- * `prior`: each item's tier and flip in the last layout. Where every item with an x has one, and they still give a
- * layout with (a) (an empty tier closed up), with no more crossings or tiers than the search's, it stands: an x that
- * moves a little doesn't swap items' tiers.
- */
-export declare function stripTiers(items: readonly StripItem[], b: StripBounds, prior?: readonly ({
-    tier: number;
-    flip: boolean;
-} | undefined)[]): StripSlot[];
 export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string, iw?: number): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'>;
 /** The `trace` of the legend's "Hide all" / "Show all" entry (`legend.showall`) */
 export declare const SHOW_ALL_TRACE = -1;

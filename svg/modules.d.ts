@@ -24,6 +24,7 @@ import { constraintGroups, enforce } from './constraints.js';
 import { layoutImages, resolveImages } from './images.js';
 import { usePan } from './usePan.js';
 import { ZoomLayer } from './ZoomLayer.js';
+import { stripTiers } from './strip.js';
 /** `histogram` traces: their bins (shared bins, `histfunc` / `histnorm` / `cumulative`), drawn as bars. */
 export declare const histogram: {
     readonly name: "histogram";
@@ -85,11 +86,17 @@ export declare const pan: {
     readonly usePan: typeof usePan;
     readonly ZoomLayer: typeof ZoomLayer;
 };
+/** `legend.placement: 'x'`: the legend as a strip over the plot, each item over its x (`legendx`), in tiers. */
+export declare const strip: {
+    readonly name: "strip";
+    readonly stripTiers: typeof stripTiers;
+};
 export type HistogramModule = typeof histogram;
 export type HeatmapModule = typeof heatmap;
 export type ScatterglModule = typeof scattergl;
 export type ScaleanchorModule = typeof scaleanchor;
 export type ImagesModule = typeof images;
 export type PanModule = typeof pan;
-export type SvgModule = HistogramModule | HeatmapModule | ScatterglModule | ScaleanchorModule | ImagesModule | PanModule;
+export type StripModule = typeof strip;
+export type SvgModule = HistogramModule | HeatmapModule | ScatterglModule | ScaleanchorModule | ImagesModule | PanModule | StripModule;
 export type SvgModuleName = SvgModule['name'];

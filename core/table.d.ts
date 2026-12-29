@@ -1,4 +1,5 @@
-export type TableCell = string | number | null;
+import { type TableCell, type TableLayout, type TableTrace } from './table-row.js';
+export { cellKey, pointX, type TableCell, type TableLayout, type TableTrace } from './table-row.js';
 export interface DataTable {
     columns: string[];
     /** Raw values: numbers as plotted, x values as given (a `Date` as its local date string) */
@@ -11,13 +12,6 @@ export interface DataTable {
     /** Each column's traces after the first (indices in the figure's `data`), a Total's none: their colors, say */
     columnTraces?: number[][];
 }
-type Fields<K extends string> = {
-    [k in K]?: unknown;
-};
-/** What `figureTable` reads of a trace */
-export type TableTrace = Fields<'type' | 'name' | 'x' | 'y' | 'orientation' | 'legendgroup' | 'showlegend' | 'visible' | 'xaxis' | 'yaxis' | 'fill' | 'meta' | 'xhoverformat' | 'yhoverformat' | 'hovertemplate'>;
-/** What `figureTable` reads of a layout */
-export type TableLayout = Fields<'barmode' | 'xaxis' | 'xaxis2' | 'yaxis' | 'yaxis2'>;
 export interface FigureTableOpts {
     /** The first column's header. Default: the category axis' title; else, from the values, `'Year'` (whole numbers
      *  1800–2200, or `'2024'`), `'Month'` (`'2024-05'` / `'2024-05-01'`, or month names), `'Date'` (other dates); else
@@ -31,10 +25,6 @@ export interface FigureTableOpts {
      *  `'stack'` or `'relative'` and more than one bar column */
     total?: boolean;
 }
-/** A row's identity, from its x value as plotted (`rows[i][0]`) */
-export declare const cellKey: (x: TableCell) => string;
-/** The x value (a horizontal bar's y) of a trace's point, as its row in `figureTable` has it; `null` for none */
-export declare function pointX(trace: TableTrace, index: number): TableCell;
 /** A number with thousands separators, to 2 decimals unless whole; `null` as nothing */
 export declare function formatCell(cell: TableCell, col: number): string;
 /** A cell in a rounded CSV, as `formatCell` shows it without thousands separators: whole numbers as they are, others
@@ -70,4 +60,3 @@ export declare function toCsv(table: Pick<DataTable, 'columns' | 'rows' | 'csvFo
 /** A CSV's file name for a chart's name: "NJ Crash Data: People, by Victim Type" →
  *  "nj-crash-data-people-by-victim-type.csv"; `"data.csv"` for no name */
 export declare function csvFileName(name?: string): string;
-export {};

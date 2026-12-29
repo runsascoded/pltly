@@ -527,6 +527,7 @@ export function layoutScene(data, layout, opts) {
         if (!legendResolved.groups.length)
             legendResolved = null;
     }
+    const stripModule = legendResolved?.placement === 'x' ? need('strip', "legend.placement: 'x'") : undefined;
     // Axis defaults (plotly: cartesian/layout_defaults.ts)
     const paperRgba = parseColor(paperIn ?? themeColors?.paper ?? BACKGROUND);
     const plotRgba = parseColor(plotIn ?? themeColors?.plot ?? BACKGROUND);
@@ -702,6 +703,7 @@ export function layoutScene(data, layout, opts) {
         itemSize: opts.legendItemSize,
         legendStrip: opts.legendStrip,
         legendStripTiers: opts.legendStripTiers,
+        strip: stripModule,
         legendAt: (mapped, gs) => t => {
             if (!t.at)
                 return null;
@@ -960,7 +962,8 @@ function layoutPasses(args) {
         let legend = null;
         let colorbars = [];
         // (a strip over the plot: laid out by the axes' x, after them; its push is the top margin, which doesn't move x)
-        const strip = L?.placement === 'x';
+        // (without the `strip` module, a row)
+        const strip = L?.placement === 'x' && !!args.strip;
         const marginPushers = () => {
             if (L && !strip) {
                 const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize);
@@ -985,7 +988,7 @@ function layoutPasses(args) {
         if (autoexpand)
             axisPushes = axes.map(ax => drawn.results[ax.id].push);
         if (L && strip) {
-            const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip, args.legendStripTiers);
+            const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip, args.legendStripTiers, args.strip);
             legend = r.scene;
             if (autoexpand)
                 legendPush = r.push;

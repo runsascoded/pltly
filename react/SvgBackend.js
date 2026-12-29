@@ -12,7 +12,8 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mergePlotLayouts } from './mergePlotLayouts.js';
-import { dataTableOptions, PlotDataTable } from './PlotDataTable.js';
+import { dataTableOptions } from './data-table-options.js';
+import { LazyDataTable } from './lazy.js';
 import { useHoverDock } from './HoverDock.js';
 import { useTheme } from './useTheme.js';
 import { useFittedTicks } from './useFittedTicks.js';
@@ -85,7 +86,7 @@ export function SvgBackend(props) {
     const plot = onError === false ? _jsx(SvgBackendView, { ...props }) : (
     // (catches an unsupported prop, here; `<SvgPlot>` catches its own failures, which keeps `legendRow`)
     _jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, xRangeKey(props.xRange), config, strict], fallback: error => _jsx(ErrorFrame, { error: error, fallback: errorFallback, font: layout?.font, height: layout?.height, style: style }), children: _jsx(SvgBackendView, { ...props, onDrawn: errors.clear }) }));
-    return table ? _jsxs(_Fragment, { children: [plot, _jsx(PlotDataTable, { data: data, layout: layout, ...table })] }) : plot;
+    return table ? _jsxs(_Fragment, { children: [plot, _jsx(LazyDataTable, { data: data, layout: layout, ...table })] }) : plot;
 }
 function SvgBackendView({ onDrawn, ...props }) {
     const providerConfig = usePlotlyConfig();

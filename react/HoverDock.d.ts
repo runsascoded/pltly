@@ -21,11 +21,9 @@
  * properties to theme it: `--pltly-dock-height`, `--pltly-dock-border`.
  */
 import { type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { type TableCell, type TableLayout, type TableTrace } from '../core/table.js';
+import { type TableCell, type TableLayout, type TableTrace } from '../core/table-row.js';
 import { type CellRef } from '../interaction/cells.js';
 import type { CustomHoverHandlers } from './plot-props.js';
-/** Where a chart's hover readout goes: a box over it (plotly's), a dock under it, or the box with a mouse and the dock
- *  without one */
 export type HoverPlacement = 'box' | 'dock' | 'auto';
 export interface DockRow {
     name: string;

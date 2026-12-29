@@ -15,8 +15,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { csvFileName, figureTable, formatCell, toCsv } from '../core/table.js';
 import { useTheme } from './useTheme.js';
-/** `datatable` (`<Plot>`'s, `<SvgBackend>`'s) as `<PlotDataTable>`'s options, or `undefined` for none */
-export const dataTableOptions = (datatable) => datatable === true ? {} : datatable || undefined;
+export { dataTableOptions } from './data-table-options.js';
 const BORDER = 'var(--pltly-datatable-border, color-mix(in srgb, currentColor 25%, transparent))';
 const BUTTON = {
     alignItems: 'center',

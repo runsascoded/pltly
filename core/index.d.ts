@@ -15,5 +15,6 @@ export * from './colorway.js';
 export * from './interest.js';
 export * from './notes.js';
 export * from './x-range.js';
-export * from './table.js';
+export { cellKey, pointX, type TableCell, type TableLayout, type TableTrace } from './table-row.js';
+export type { CsvOpts, DataTable, FigureTableOpts } from './table.js';
 export * from './means.js';

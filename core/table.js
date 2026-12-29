@@ -1,10 +1,12 @@
 /**
  * A chart's plotted numbers as a table (`figureTable`): one row per x value (a horizontal bar's y), one column per
  * series, and a "Total" over stacked bars; `toCsv` writes it. Pure, and typed by what it reads, so plotly's traces
- * and the SVG backend's both fit. `<PlotDataTable>` (`pltly/react`, `pltly/react/svg`) shows it under a chart.
+ * and the SVG backend's both fit. `<PlotDataTable>` (`pltly/react/datatable`) shows it under a chart. Its own entry,
+ * `pltly/core/table`, which the backends load when a chart has a table or a hover dock.
  */
 import { formatLocale, formatSpecifier } from 'd3-format';
-import { dateInputToMs, ms2DateTime } from './dates.js';
+import { arr, category, cellKey } from './table-row.js';
+export { cellKey, pointX } from './table-row.js';
 const ISO_DATE = /^\d{4}(-\d\d(-\d\d([ T].*)?)?)?$/;
 const MONTH = /^\d{4}-\d\d(-01([ T]0?0(:00)*(\.0+)?)?)?$/;
 const MONTH_NAMES = /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?$/i;
@@ -13,7 +15,6 @@ const { format: d3Format } = formatLocale({ decimal: '.', thousands: ',', groupi
 const SERIES_TYPES = new Set(['scatter', 'scattergl', 'bar']);
 const obj = (v) => (v !== null && typeof v === 'object' ? v : {});
 const str = (v) => (v === undefined || v === null ? '' : String(v));
-const arr = (v) => (Array.isArray(v) || ArrayBuffer.isView(v) ? v : null);
 /** Float noise from sums (0.1 + 0.2) */
 const clean = (v) => Number(v.toPrecision(15));
 const axisKey = (id, letter) => `${letter}axis${str(id).slice(1)}`;
@@ -25,22 +26,6 @@ function num(v) {
     if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v))
         return +v;
     return null;
-}
-/** A row's identity, from its x value as plotted (`rows[i][0]`) */
-export const cellKey = (x) => typeof x === 'number' ? `n${x}` : `s${x}`;
-/** The x value (a horizontal bar's y) of a trace's point, as its row in `figureTable` has it; `null` for none */
-export function pointX(trace, index) {
-    const horizontal = trace.type === 'bar' && trace.orientation === 'h';
-    const cats = arr(horizontal ? trace.y : trace.x);
-    return cats ? category(cats[index]) : index;
-}
-/** An x value as a cell: a `Date` as its local date (plotly's reading of it), others as given */
-function category(v) {
-    if (v === undefined || v === null || v === '')
-        return null;
-    if (v instanceof Date)
-        return Number.isNaN(v.getTime()) ? null : ms2DateTime(dateInputToMs(v));
-    return typeof v === 'number' || typeof v === 'string' ? v : String(v);
 }
 function titleOf(axis) {
     const t = axis.title;

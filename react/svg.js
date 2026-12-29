@@ -27,5 +27,6 @@ export * from './SeriesIcon.js';
 export * from './plot-toggles.js';
 export * from './useNotes.js';
 export * from './PlotNotes.js';
-export * from './PlotDataTable.js';
+// (`<PlotDataTable>`, `useDataTable`: `pltly/react/datatable`, which charts load only when they show a table)
+export * from './data-table-options.js';
 export { mergePlotLayouts } from './mergePlotLayouts.js';
