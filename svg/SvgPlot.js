@@ -130,7 +130,7 @@ export function SvgPlot(props) {
         return _jsx(SvgPlotView, { ...props });
     return (_jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, xRangeKey(props.xRange), width, height, strict, measureText, legendItem, modules], fallback: error => (_jsx(ErrorFrame, { error: error, fallback: errorFallback, font: layout.font, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, width: width ?? layout.width, height: height ?? layout.height, style: style })), children: _jsx(SvgPlotView, { ...props, onScene: drew }) }));
 }
-function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, modules, onScene, onHover, onUnhover, onClick, onColorbarHover, colorbarLabel, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, onLegendItem, legendTip, hiddenTraces, onHiddenTracesChange, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, legendPinStyle = 'box', fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touch: touchMode, touchDrag, scrollZoom, xRange, onXRangeChange, }) {
+function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, modules, onScene, onHover, onUnhover, onClick, pinnedCell, onColorbarHover, colorbarLabel, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, onLegendItem, legendTip, hiddenTraces, onHiddenTracesChange, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, legendPinStyle = 'box', fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touch: touchMode, touchDrag, scrollZoom, xRange, onXRangeChange, }) {
     const fixedW = width ?? layoutIn.width;
     const fixedH = height ?? layoutIn.height;
     const { ref, size } = useContainerSize(fixedW === undefined || fixedH === undefined);
@@ -194,10 +194,13 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
     // `legend.placement: 'x'`: the last layout's tiers, kept while they work (an item's x moving a little doesn't swap
     // it with its neighbor's tier)
     const stripRef = useRef(undefined);
+    // (and, zoomed or panned, as many tiers as unzoomed: the plot doesn't move as items leave the range)
+    const tiersRef = useRef(undefined);
+    const zoomed = view !== ranged;
     const scene = useMemo(() => {
         if (!w)
             return null;
-        const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, modules, legendStrip: stripRef.current };
+        const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, modules, legendStrip: stripRef.current, legendStripTiers: zoomed ? tiersRef.current : undefined };
         // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
         const hide = soloMode === 'hide' && !!activeTrace;
         const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all;
@@ -225,10 +228,12 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
         if (!targets.some(Boolean))
             return base;
         return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), means(base));
-    }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle]);
+    }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle, zoomed]);
     sceneRef.current = scene;
     if (scene?.legend?.strip)
         stripRef.current = scene.legend.strip;
+    if (!zoomed)
+        tiersRef.current = scene?.legend?.tiers;
     const colorbarOpts = useColorbarHighlight(scene, ref, { fadeOpacity: fadeOpacity ?? DEFAULT_FADE_OPACITY, colorbarLabel, onColorbarHover });
     useEffect(() => { if (ref.current && w)
         recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h }, legendItem, modules }); }, [all, view, w, h, legendItem, modules]);
@@ -394,7 +399,7 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
             },
         };
     }, [hoverEnabled, clickEnabled, toggles, tips, tipOf, itemOf, legendTip, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn, layoutIn.shapes]);
-    return (_jsxs("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: [scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, glCanvas: moduleOf(modules, 'scattergl')?.GlCanvas, colorbar: colorbarOpts, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging, scrub: touch === 'scrub' })] }) })), tip && tipText && _jsx(LegendTip, { text: tipText, anchor: tip.anchor })] }));
+    return (_jsxs("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: [scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, glCanvas: moduleOf(modules, 'scattergl')?.GlCanvas, colorbar: colorbarOpts, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging, scrub: touch === 'scrub', pinnedCell: pinnedCell, pinCells: layout.clickmode !== 'none' })] }) })), tip && tipText && _jsx(LegendTip, { text: tipText, anchor: tip.anchor })] }));
 }
 const crisp = { shapeRendering: 'crispEdges' };
 function SegmentLine({ s, stroke, width, dasharray }) {

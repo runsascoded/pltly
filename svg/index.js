@@ -12,6 +12,7 @@ export { colorbarHighlight, highlightCount, highlightMatch, highlightRange, yOfZ
 export * from './schema.js';
 export * from './scene.js';
 export * from './SvgPlot.js';
+export { sameCell } from '../interaction/cells.js';
 export { figureOf, SVG_PLOT_CLASS } from './figure.js';
 export { stackOpts, stackTraces } from './stack.js';
 export { MARKER_SYMBOLS, symbolPath } from './symbols.js';

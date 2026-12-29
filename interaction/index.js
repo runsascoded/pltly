@@ -10,3 +10,4 @@ export * from './useHoverTrace.js';
 export * from './useActiveTrace.js';
 export * from './useOutsideDismiss.js';
 export * from './hoverDismiss.js';
+export * from './cells.js';

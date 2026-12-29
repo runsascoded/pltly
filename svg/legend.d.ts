@@ -227,6 +227,8 @@ export interface LegendScene {
     scroll: LegendScroll | null;
     /** `placement: 'x'`: each item's tier and flip, for the next layout (`LayoutSceneOpts.legendStrip`) */
     strip?: StripTier[];
+    /** `placement: 'x'`: how many tiers it's tall (`LayoutSceneOpts.legendStripTiers`, zoomed) */
+    tiers?: number;
 }
 interface Rect {
     x: number;
@@ -325,10 +327,12 @@ export declare function layoutLegend(L: ResolvedLegend, gs: PlotSize, size: {
     width: number;
     height: number;
 }, autoexpand: boolean, measure: MeasureText, itemSize?: LegendItemSize, 
-/** `placement: 'x'`: an item's x, in px (absolute), or `null` (none, or off its axis's range) */
-at?: (t: LegendTraceInput) => number | null, 
+/** `placement: 'x'`: an item's x, in px (absolute); `null`, none; `'off'`, off its axis's range (it's left out) */
+at?: (t: LegendTraceInput) => number | null | 'off', 
 /** `placement: 'x'`: the last layout's tiers and flips (`scene.legend.strip`), kept while they still work */
-prior?: readonly StripTier[]): LegendLayoutResult;
+prior?: readonly StripTier[], 
+/** `placement: 'x'`: at least this many tiers tall (the unzoomed strip's, while zoomed: the plot doesn't move) */
+minTiers?: number): LegendLayoutResult;
 /** Where an item's pole meets it, from its origin: `at` (x), `drawn` and `end` (where its symbol starts and ends:
  *  nothing left of it is drawn, and a pole moved along it still meets it), `top` (y, from its row's middle), and its
  *  color (the symbol's) */

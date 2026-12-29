@@ -62,7 +62,7 @@ export { useTheme, type UseThemeOptions, } from './react/useTheme.js';
 export { usePlotlyHoverDismiss, } from './react/usePlotlyHoverDismiss.js';
 export { useCustomHover, type HoverPoint, type HoverGroup, type CustomHoverState, type UseCustomHoverOptions, type UseCustomHoverReturn, } from './react/useCustomHover.js';
 export { HoverBox, type HoverBoxProps, } from './react/HoverBox.js';
-export { useHoverDock, type DockReadout, type DockRow, type HoverDock, type HoverDockOptions, type HoverDockProps, type HoverPlacement, } from './react/HoverDock.js';
+export { useHoverDock, type DockCell, type DockReadout, type DockRow, type HoverDock, type HoverDockOptions, type HoverDockProps, type HoverPlacement, } from './react/HoverDock.js';
 export { useRepelLabels, } from './react/useRepelLabels.js';
 export { useLegendDragReorder, } from './react/useLegendDragReorder.js';
 export { SeriesIcon, LabelIcon, type SeriesIconProps, } from './react/SeriesIcon.js';

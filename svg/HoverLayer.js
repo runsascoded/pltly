@@ -14,27 +14,63 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  *   the hover with it (with `onHover` events), and the hover stays when it lifts. A swipe the
  *   browser takes as a scroll (`pointercancel`), or a second finger, clears it.
  * - a click or tap on the plot area emits `onClick` with the points it hovers (a drag doesn't).
+ *
+ * Heatmap cells: the hovered one has an outline (a ring in the font color, cased in the background's, just outside
+ * the cell; not a tap's), as has the pinned one (`pltly-heatmap-cell--pinned`; the hovered one's is fainter then). A click or tap
+ * on a cell pins it (again unpins); Escape or a click elsewhere unpins. A tab stop over the panel takes the keyboard:
+ * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { subplotAt } from './scene.js';
 import { defaultMeasureText } from '../core/measure.js';
-import { hoverChanged, hoverPoints, placedEventPoint } from './hover.js';
+import { cellBox, cellsPanel, hoverChanged, hoverPoints, middleCell, placedEventPoint, stepCell } from './hover.js';
 import { hoverLabels } from './hoverLabels.js';
 import { SymbolShapes } from './LegendLayer.js';
 import { TextAt } from './TextLines.js';
 import { listenHoverDismiss } from '../interaction/hoverDismiss.js';
 import { movedBeyondTap, pointOf, touchSequence } from '../interaction/tap.js';
+import { sameCell } from '../interaction/cells.js';
+import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
+const STEPS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 const { abs, max } = Math;
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false }) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false, pinnedCell, pinCells = true }) {
     const gRef = useRef(null);
     const [pointer, setPointer] = useState(null);
     const model = scene.hover;
     const measure = useMemo(() => measureText ?? defaultMeasureText(), [measureText]);
     const result = useMemo(() => pointer && !paused ? hoverPoints(model, pointer) : null, [model, pointer, paused]);
     const labels = useMemo(() => result ? hoverLabels(result, model, measure, { unifiedHoverY }) : null, [result, model, measure, unifiedHoverY]);
+    // Heatmap cells: the pinned one (the caller's, else the layer's own), the hovered ones, and the keyboard's last
+    const [ownPin, setOwnPin] = useState(null);
+    const controlled = pinnedCell !== undefined;
+    const pin = controlled ? pinnedCell : ownPin;
+    useOutsideDismiss(!controlled && ownPin !== null, () => setOwnPin(null), target => !!gRef.current?.ownerSVGElement?.contains(target));
+    const hovered = result?.points.flatMap(p => p.cell && p.trace.kind === 'heatmap' ? [{ trace: p.trace.index, cell: p.cell }] : []) ?? [];
+    const panel = useMemo(() => cellsPanel(model), [model]);
+    const focusRef = useRef(null);
+    const kb = useRef(null);
+    const [ringed, setRinged] = useState(false);
+    // (a click's focus: Chrome takes a script's `focus()` with nothing focused before as `:focus-visible`)
+    const clickFocus = useRef(false);
     const toEvent = (r) => r.points.map(p => ({ ...placedEventPoint(p, model), data: data[p.trace.index] ?? p.trace.input }));
-    const handlers = useRef({ onHover, onUnhover, onClick, toEvent });
-    handlers.current = { onHover, onUnhover, onClick, toEvent };
+    // a click (or Enter) on the plot area: a heatmap cell's pins it (and the keyboard steps from it), and `onClick`
+    const click = (r, event) => {
+        const p = r.points.find(p => p.cell && p.trace.kind === 'heatmap');
+        if (p?.cell && pinCells) {
+            const ref = { trace: p.trace.index, cell: p.cell };
+            if (!controlled)
+                setOwnPin(prev => sameCell(prev, ref) ? null : ref);
+            kb.current = ref;
+            if (event.type === 'click' && focusRef.current && document.activeElement !== focusRef.current) {
+                clickFocus.current = true;
+                focusRef.current.focus({ preventScroll: true });
+                clickFocus.current = false;
+            }
+        }
+        onClick?.({ points: toEvent(r), event, xvals: [r.xval], yvals: [r.yval] });
+    };
+    const handlers = useRef({ onHover, onUnhover, click, toEvent });
+    handlers.current = { onHover, onUnhover, click, toEvent };
     // Pointer tracking + touch taps + clicks + dismissal
     const sceneRef = useRef(scene);
     sceneRef.current = scene;
@@ -88,12 +124,11 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         const onMouseDown = (e) => { mouseDown = pointOf(e); scrubbed = false; };
         const onPlotClick = (e) => {
             const p = { x: e.clientX, y: e.clientY };
-            const { onClick, toEvent } = handlers.current;
-            if (!onClick || !onPlotArea(e.target, p) || movedBeyondTap(mouseDown, p))
+            if (!onPlotArea(e.target, p) || movedBeyondTap(mouseDown, p))
                 return;
             const r = hoverPoints(sceneRef.current.hover, local(p));
             if (r?.points.length)
-                onClick({ points: toEvent(r), event: e, xvals: [r.xval], yvals: [r.yval] });
+                handlers.current.click(r, e);
         };
         // scrub: the first finger's sideways drag moves the hover; it stays on lift, and the dismissal (a drag) keeps it
         let finger = null;
@@ -194,7 +229,74 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             onUnhover?.({ points: toEvent(prev), event: pointer?.event });
         onHover?.({ points: toEvent(next), event: pointer?.event, xvals: [next.xval], yvals: [next.yval] });
     }, [result, pointer]);
+    // The keyboard: focus hovers the hovered cell, the pinned one, the last, or the middle one (keyboard focus only: a
+    // click on a cell focuses the tab stop too, so arrows step from it)
+    const center = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    const inView = (ref) => ref && cellBox(model, ref) ? ref : null;
+    const start = () => inView(hovered[0]) ?? inView(pin) ?? inView(kb.current) ?? middleCell(model);
+    const go = (ref, event) => {
+        const b = cellBox(model, ref);
+        if (!b)
+            return;
+        kb.current = ref;
+        setPointer({ ...center(b), silent: false, event, keyboard: true });
+    };
+    const keys = panel && {
+        tabIndex: 0,
+        role: 'group',
+        'aria-roledescription': 'heatmap',
+        'aria-label': 'Heatmap cells: arrow keys move between them, Enter pins one, Escape clears',
+        style: { outline: 'none' },
+        onFocus: (e) => {
+            if (clickFocus.current || !e.currentTarget.matches(':focus-visible'))
+                return;
+            setRinged(true);
+            const s = start();
+            if (s)
+                go(s, e.nativeEvent);
+        },
+        onBlur: () => {
+            setRinged(false);
+            setPointer(p => p?.keyboard ? null : p);
+        },
+        onKeyDown: (e) => {
+            const step = STEPS[e.key];
+            const cur = inView(hovered[0]);
+            if (step) {
+                e.preventDefault();
+                // (the first key hovers where the keyboard starts)
+                const next = cur ? stepCell(model, cur, step) : start();
+                if (next)
+                    go(next, e.nativeEvent);
+            }
+            else if (e.key === 'Enter' || e.key === ' ') {
+                const b = cur && cellBox(model, cur);
+                const r = b && hoverPoints(model, center(b));
+                if (!r?.points.length)
+                    return;
+                e.preventDefault();
+                click(r, e.nativeEvent);
+            }
+            else if (e.key === 'Escape') {
+                // (not `preventDefault`: the hover dock's Escape unpins too)
+                setPointer(null);
+                if (!controlled)
+                    setOwnPin(null);
+            }
+        },
+    };
     const parts = [];
+    const ring = (b, key, state, opacity) => (_jsxs("g", { className: `pltly-heatmap-cell pltly-heatmap-cell--${state}`, opacity: opacity, children: [_jsx("rect", { x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4, fill: "none", stroke: model.bgColor, strokeWidth: 4 }), _jsx("rect", { x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4, fill: "none", stroke: scene.font.color, strokeWidth: 2 })] }, key));
+    const pinBox = pin ? cellBox(model, pin) : null;
+    // (not a tap's: its cell is the click's, pinned or unpinned)
+    if (!pointer?.silent)
+        hovered.forEach(ref => {
+            const b = sameCell(ref, pin) ? null : cellBox(model, ref);
+            if (b)
+                parts.push(ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', pinBox ? 0.5 : undefined));
+        });
+    if (pinBox)
+        parts.push(ring(pinBox, 'pin', 'pinned'));
     if (labels) {
         labels.spikes.forEach((s, i) => parts.push(s.kind === 'line'
             ? _jsx("line", { className: "pltly-spikeline", x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, stroke: s.stroke, strokeWidth: s.width, strokeDasharray: s.dasharray ?? undefined, shapeRendering: "crispEdges" }, `s${i}`)
@@ -209,5 +311,5 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             parts.push(_jsxs("g", { className: "pltly-hover-unified", transform: `translate(${u.x},${u.y})`, children: [_jsx("rect", { className: "bg", x: u.bg.x, y: u.bg.y, width: u.bg.width, height: u.bg.height, fill: u.bg.fill, stroke: u.bg.stroke, strokeWidth: u.bg.strokeWidth, shapeRendering: "crispEdges" }), u.title && _jsx(TextAt, { t: u.title, className: "title" }), u.items.map(it => (_jsxs("g", { className: "pltly-hover-item", "data-trace": it.trace, transform: `translate(${it.x},${it.y})`, children: [_jsx("g", { className: "symbol", opacity: it.symbolOpacity === 1 ? undefined : it.symbolOpacity, children: _jsx(SymbolShapes, { symbol: it.symbol }) }), _jsx(TextAt, { t: it.text })] }, it.trace)))] }, "unified"));
         }
     }
-    return _jsx("g", { ref: gRef, className: "pltly-hover", pointerEvents: "none", children: parts });
+    return (_jsxs("g", { ref: gRef, className: "pltly-hover", pointerEvents: "none", children: [keys && panel && (_jsx("rect", { ref: focusRef, className: "pltly-cells-focus", ...keys, x: panel.x - 2, y: panel.y - 2, width: panel.width + 4, height: panel.height + 4, rx: 3, fill: "none", stroke: ringed ? scene.font.color : 'none', strokeWidth: 1.5, strokeOpacity: 0.8 })), parts] }));
 }

@@ -33,6 +33,7 @@ import type { AxisSide } from './axisLabels.js';
 import type { AxisId, Datum, Trace, XAxisId, YAxisId } from './schema.js';
 import type { LegendTraceInput } from './legend.js';
 import type { HeatmapCalc } from './heatmap.js';
+import type { CellRef } from '../interaction/cells.js';
 export type HoverMode = 'x' | 'closest' | 'x unified' | 'y unified';
 export interface SpikeSettings {
     /** `toaxis`, `across`, `marker`, `+`-joined. */
@@ -326,6 +327,24 @@ export declare function l2p(ax: HoverAxis, v: number): number;
 /** plotly `ax.c2d`: linear values as numbers, dates as date strings, category indices as names (on log axes,
  *  events report the data itself: `xData` / `yData`). */
 export declare function c2d(ax: HoverAxis, v: number): number | string;
+export interface CellBox {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+/** A heatmap cell's box on the figure (px), clipped to its panel; `null` out of view, or for a cell the trace doesn't
+ *  have (`zsmooth`: none) */
+export declare function cellBox(model: HoverModel, ref: CellRef): CellBox | null;
+/** The panel of the first heatmap with cells: where the keyboard's tab stop goes */
+export declare function cellsPanel(model: HoverModel): CellBox | null;
+export type CellStep = 'left' | 'right' | 'up' | 'down';
+/** The cell an arrow key steps to from one in view: the next that hovers, that way on screen; `null` past the last in
+ *  view */
+export declare function stepCell(model: HoverModel, from: CellRef, step: CellStep): CellRef | null;
+/** Where the keyboard starts with nothing hovered or pinned: the cell in the middle of the first heatmap's panel (or
+ *  the next one that hovers) */
+export declare function middleCell(model: HoverModel): CellRef | null;
 /**
  * Hover at `pointer` (absolute SVG pixels). `null` when the pointer is off the plot area or hover
  * is disabled (plotly unhovers). Otherwise the hovered points (possibly none) and spike points.

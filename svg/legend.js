@@ -202,10 +202,12 @@ function constrain(v, lo, hi) {
  * see `layoutWithLegend`).
  */
 export function layoutLegend(L, gs, size, autoexpand, measure, itemSize, 
-/** `placement: 'x'`: an item's x, in px (absolute), or `null` (none, or off its axis's range) */
+/** `placement: 'x'`: an item's x, in px (absolute); `null`, none; `'off'`, off its axis's range (it's left out) */
 at, 
 /** `placement: 'x'`: the last layout's tiers and flips (`scene.legend.strip`), kept while they still work */
-prior) {
+prior, 
+/** `placement: 'x'`: at least this many tiers tall (the unzoomed strip's, while zoomed: the plot doesn't move) */
+minTiers = 1) {
     const isVertical = L.orientation !== 'h';
     const isFraction = L.entrywidthmode === 'fraction';
     const bw = L.borderwidth;
@@ -311,7 +313,10 @@ prior) {
         return { ...item, ...legendSymbol(t, sx, oy, undefined, iw), text: { ...item.text, x: ox }, flipped: { edge: (ox + r.width + sx + g.drawn) / 2 } };
     };
     if (L.placement === 'x') {
-        const all = rows.flat();
+        // (an item whose x is off the range, zoomed in, is left out: anywhere else, it would seem to stand over an x it
+        // doesn't)
+        const xOf = new Map(rows.flat().map(r => [r, r.t.index === SHOW_ALL_TRACE ? null : at?.(r.t) ?? null]));
+        const all = rows.flat().filter(r => xOf.get(r) !== 'off');
         // (by name; items of one name in order)
         const unused = [...prior ?? []];
         const priorOf = all.map(r => {
@@ -320,7 +325,7 @@ prior) {
         });
         const placed = stripTiers(all.map(r => ({
             width: traceWidth(r),
-            x: r.t.index === SHOW_ALL_TRACE ? null : at?.(r.t) ?? null,
+            x: xOf.get(r),
             pole: poleGeometry(r.t, r.entry ? { width: r.width, height: r.height } : null, iw),
         })), {
             lo: bw,
@@ -329,8 +334,8 @@ prior) {
             start: L.xref === 'paper' ? gs.l + gs.w * L.x : size.width * L.x,
             fromRight: L.xanchor === 'right',
         }, prior && priorOf);
-        const tiers = max(...placed.map(s => s.tier)) + 1;
-        const rowH = max(...all.map(r => r.height));
+        const tiers = max(minTiers, ...placed.map(s => s.tier + 1));
+        const rowH = max(0, ...rows.flat().map(r => r.height));
         const height = ceil(tiers * rowH + 2 * bw + itemGap + POLE_PAD);
         const ly = gs.t - height;
         // (in the order of the x's they stand over, however they flip: the keys step through them so; one with none, by
@@ -342,8 +347,8 @@ prior) {
             const item = (s.flip ? flippedAt : itemAt)(r, s.left, oy, s.right - s.left);
             return s.pole === null ? item : { ...item, pole: { x: s.pole, y1: oy + s.poleTop, y2: gs.t, color: s.poleColor } };
         });
-        const lx = min(...placed.map(s => s.left)) - bw - itemGap;
-        const width = max(...placed.map(s => s.right)) + bw + itemGap - lx;
+        const lx = placed.length ? min(...placed.map(s => s.left)) - bw - itemGap : gs.l;
+        const width = placed.length ? max(...placed.map(s => s.right)) + bw + itemGap - lx : 0;
         const scene = {
             x: lx,
             y: ly,
@@ -354,6 +359,7 @@ prior) {
             items,
             scroll: null,
             strip: placed.flatMap((s, i) => s.pole === null ? [] : [{ name: all[i].t.name, tier: s.tier, flip: s.flip }]),
+            tiers,
         };
         return { scene, push: autoexpand ? { x: 0.5, y: 1, l: 0, r: 0, t: height, b: 0 } : null, reserved: null };
     }

@@ -401,6 +401,9 @@ export interface LayoutSceneOpts {
      *  give a layout with no more crossings or tiers than a fresh one: `<SvgPlot>` passes its last scene's, so items
      *  don't swap tiers when their x's move a little. */
     legendStrip?: readonly StripTier[];
+    /** `legend.placement: 'x'`: the strip's least height, in tiers: `<SvgPlot>` passes the unzoomed strip's
+     *  (`scene.legend.tiers`) while zoomed or panned, so the plot doesn't move as items leave the range */
+    legendStripTiers?: number;
 }
 /** The module named `name`, if `modules` has it. */
 export declare function moduleOf<N extends SvgModuleName>(modules: readonly SvgModule[] | undefined, name: N): Extract<SvgModule, {

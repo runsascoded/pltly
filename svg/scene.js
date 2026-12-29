@@ -700,6 +700,7 @@ export function layoutScene(data, layout, opts) {
         measure,
         itemSize: opts.legendItemSize,
         legendStrip: opts.legendStrip,
+        legendStripTiers: opts.legendStripTiers,
         legendAt: (mapped, gs) => t => {
             if (!t.at)
                 return null;
@@ -713,7 +714,7 @@ export function layoutScene(data, layout, opts) {
                 return null;
             const [a, b] = m.range.map(m.abs);
             const px = m.abs(l);
-            return px >= min(a, b) - 0.5 && px <= max(a, b) + 0.5 ? px : null;
+            return px >= min(a, b) - 0.5 && px <= max(a, b) + 0.5 ? px : 'off';
         },
         report,
         drawAxes: (gs, prev) => {
@@ -979,7 +980,7 @@ function layoutPasses(args) {
         if (autoexpand)
             axisPushes = axes.map(ax => drawn.results[ax.id].push);
         if (L && strip) {
-            const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip);
+            const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip, args.legendStripTiers);
             legend = r.scene;
             if (autoexpand)
                 legendPush = r.push;

@@ -2,6 +2,7 @@ import { type Scene } from './scene.js';
 import type { MeasureText } from './legend.js';
 import type { Trace } from './schema.js';
 import { type PlacedEventPoint } from './hover.js';
+import { type CellRef } from '../interaction/cells.js';
 /** plotly `plotly_hover` / `plotly_unhover` event data (the fields consumers read). */
 export interface HoverEvent {
     points: PlacedEventPoint[];
@@ -28,5 +29,10 @@ export interface HoverLayerProps {
     paused?: boolean;
     /** One finger dragged sideways moves the hover (`touch: 'scrub'`). */
     scrub?: boolean;
+    /** The pinned heatmap cell, when the caller keeps it (the hover dock): drawn, and a click on a cell only emits
+     *  `onClick`. Without it, the layer keeps its own. */
+    pinnedCell?: CellRef | null;
+    /** A click on a heatmap cell pins it (default; not with `clickmode: 'none'`) */
+    pinCells?: boolean;
 }
-export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss, unifiedHoverY, paused, scrub }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;
+export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss, unifiedHoverY, paused, scrub, pinnedCell, pinCells }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;

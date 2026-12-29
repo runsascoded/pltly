@@ -10,6 +10,10 @@
  * - **Hover shows, click pins**: a pinned x stays while the pointer moves elsewhere (as a pinned legend item does),
  *   until a click on it again, its ×, Escape, or a click outside the chart and dock.
  * - **Touch**: hover is ignored; a tap pins, and a scrub (`touch: 'scrub'`) moves the pin.
+ * - **Heatmaps**: a cell, not an x: its x, y, z and text (`DockCell`), the hovered one's and the pinned one's
+ *   (`readout.cells`, to compare; by default the pinned one shows over the hovered one). A tap pins, and a scrub moves
+ *   the hovered cell, not the pin, so a phone can compare too. On the SVG backend the plot outlines both
+ *   (`pinnedCell`).
  * - **A fixed height** (`--pltly-dock-height`, about 4 lines), scrolling inside, so the page under it doesn't move.
  *   With nothing hovered or pinned it shows `dock.rest` (the latest numbers, a summary), else a hint.
  *
@@ -18,6 +22,7 @@
  */
 import { type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { type TableCell, type TableLayout, type TableTrace } from '../core/table.js';
+import { type CellRef } from '../interaction/cells.js';
 import type { CustomHoverHandlers } from './plot-props.js';
 /** Where a chart's hover readout goes: a box over it (plotly's), a dock under it, or the box with a mouse and the dock
  *  without one */
@@ -38,6 +43,25 @@ export interface DockReadout {
     /** Each series with a value at `x`, then the Total over a stack */
     rows: DockRow[];
     pinned: boolean;
+    /** A heatmap's: the hovered cell and the pinned one (`x`, `label` and `rows` are the pinned one's, else the hovered
+     *  one's), to compare */
+    cells?: {
+        hovered: DockCell | null;
+        pinned: DockCell | null;
+    };
+}
+/** A heatmap's cell, as the dock reads it from `data` */
+export interface DockCell extends CellRef {
+    /** Its trace's `name` */
+    name: string;
+    x: TableCell;
+    y: TableCell;
+    /** `null` in a gap */
+    z: number | null;
+    /** Its `hovertext`, else `text` */
+    text?: string;
+    /** As the dock's head shows it: `text` (its lines joined by " · "), else "x, y" (x by `formatX`) */
+    label: string;
 }
 export interface HoverDockOptions {
     /** What the dock shows with nothing hovered or pinned, e.g. the latest numbers or the view's totals. Default: a hint
@@ -67,5 +91,7 @@ export interface HoverDock {
     hovermode: 'x' | 'closest';
     /** The dock, for under the chart; `null` when not docked */
     node: ReactNode;
+    /** Docked: the pinned heatmap cell, for the plot's outline (`<SvgPlot pinnedCell>`) */
+    pinnedCell?: CellRef | null;
 }
 export declare function useHoverDock({ data, layout, hover, dock, customHover }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock;
