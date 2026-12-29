@@ -43,7 +43,11 @@ export declare function roundCell(cell: TableCell, col: number): string;
  *   part of it, e.g. a stacked bar's second segment.
  * - **Columns:** one per name (and `legendgroup`, where names repeat across groups). Bars of one column sum (a
  *   stack's parts); scatters give their first value at each x (a line's outline or shadow doesn't count twice). A
- *   header carries its value axis' `tickprefix` / `ticksuffix` (`Ratio (×)`).
+ *   header carries its value axis' `tickprefix` / `ticksuffix` (`Ratio (×)`). A cell with no number from any of its
+ *   column's traces (each `null`, or no point at that x) is blank, not 0.
+ * - **Parts:** a trace with `meta: { table: { part: 'estimated' } }` still counts toward its series' column, and its
+ *   own values follow it in a column of their own, "Homicides (estimated)" (`meta.table.column` names it otherwise).
+ *   A Total leaves parts out (their series has them).
  * - **Rows:** sorted when every x is a number, or every x a date string (`2024`, `2024-05`, `2024-05-01 …`) on an
  *   axis that isn't `type: 'category'`; otherwise in the order the traces give them.
  * - **`format`:** each column's numbers as its hover shows them (`yhoverformat`, a `%{y:…}` in `hovertemplate`,

@@ -17,6 +17,7 @@ const arr = (v) => (Array.isArray(v) || ArrayBuffer.isView(v) ? v : null);
 /** Float noise from sums (0.1 + 0.2) */
 const clean = (v) => Number(v.toPrecision(15));
 const axisKey = (id, letter) => `${letter}axis${str(id).slice(1)}`;
+const nonEmpty = (v) => typeof v === 'string' && v !== '' ? v : undefined;
 /** A plotted value: a number, or a string plotly reads as one; else `null` */
 function num(v) {
     if (typeof v === 'number')
@@ -97,7 +98,11 @@ export function roundCell(cell, col) {
  *   part of it, e.g. a stacked bar's second segment.
  * - **Columns:** one per name (and `legendgroup`, where names repeat across groups). Bars of one column sum (a
  *   stack's parts); scatters give their first value at each x (a line's outline or shadow doesn't count twice). A
- *   header carries its value axis' `tickprefix` / `ticksuffix` (`Ratio (×)`).
+ *   header carries its value axis' `tickprefix` / `ticksuffix` (`Ratio (×)`). A cell with no number from any of its
+ *   column's traces (each `null`, or no point at that x) is blank, not 0.
+ * - **Parts:** a trace with `meta: { table: { part: 'estimated' } }` still counts toward its series' column, and its
+ *   own values follow it in a column of their own, "Homicides (estimated)" (`meta.table.column` names it otherwise).
+ *   A Total leaves parts out (their series has them).
  * - **Rows:** sorted when every x is a number, or every x a date string (`2024`, `2024-05`, `2024-05-01 …`) on an
  *   axis that isn't `type: 'category'`; otherwise in the order the traces give them.
  * - **`format`:** each column's numbers as its hover shows them (`yhoverformat`, a `%{y:…}` in `hovertemplate`,
@@ -119,6 +124,8 @@ export function figureTable(data, layout = {}, opts = {}) {
     const xs = [];
     const seen = new Set();
     const columns = new Map();
+    /** A series' part columns (`meta.table.part`), by its column's key */
+    const parts = new Map();
     let catAxis;
     let horizontalFirst = false;
     for (const t of series) {
@@ -131,15 +138,29 @@ export function figureTable(data, layout = {}, opts = {}) {
             horizontalFirst = horizontal;
         }
         const valAxis = obj(lay[axisKey(valId, horizontal ? 'x' : 'y')]);
-        const key = keyOf(t);
-        const col = columns.get(key) ?? { key, name: str(t.name), group: str(t.legendgroup), bar, values: new Map(), units: new Set() };
-        columns.set(key, col);
-        col.bar || (col.bar = bar);
         const letter = horizontal ? 'x' : 'y';
         const template = Array.isArray(t.hovertemplate) ? t.hovertemplate[0] : t.hovertemplate;
         const fromTemplate = typeof template === 'string' ? new RegExp(`%\\{${letter}:([^}]+)\\}`).exec(template)?.[1] : undefined;
-        col.spec ?? (col.spec = numberSpec(horizontal ? t.xhoverformat : t.yhoverformat) ?? numberSpec(fromTemplate) ?? numberSpec(valAxis.hoverformat));
-        col.units.add([valAxis.tickprefix, valAxis.ticksuffix].map(s => str(s).trim()).filter(Boolean).join(', '));
+        const spec = numberSpec(horizontal ? t.xhoverformat : t.yhoverformat) ?? numberSpec(fromTemplate) ?? numberSpec(valAxis.hoverformat);
+        const units = [valAxis.tickprefix, valAxis.ticksuffix].map(s => str(s).trim()).filter(Boolean).join(', ');
+        const column = (key, name, group) => {
+            const col = columns.get(key) ?? { key, name, group, bar, values: new Map(), units: new Set() };
+            columns.set(key, col);
+            col.bar || (col.bar = bar);
+            col.spec ?? (col.spec = spec);
+            col.units.add(units);
+            return col;
+        };
+        const key = keyOf(t);
+        const cols = [column(key, str(t.name), str(t.legendgroup))];
+        const meta = obj(obj(t.meta).table);
+        const partName = nonEmpty(meta.column) ?? (nonEmpty(meta.part) && `${str(t.name)} (${meta.part})`);
+        if (partName) {
+            const partKey = `${key}\u0000${partName}`;
+            if (!columns.has(partKey))
+                (parts.get(key) ?? parts.set(key, []).get(key)).push(partKey);
+            cols.push(column(partKey, partName, ''));
+        }
         const cats = arr(horizontal ? t.y : t.x);
         const vals = arr(horizontal ? t.x : t.y) ?? [];
         for (let i = 0; i < vals.length; i++) {
@@ -152,11 +173,13 @@ export function figureTable(data, layout = {}, opts = {}) {
                 xs.push(x);
             }
             const v = num(vals[i]);
-            const had = col.values.get(k);
-            if (bar)
-                col.values.set(k, v === null ? had ?? null : clean((had ?? 0) + v));
-            else if (had === undefined || had === null)
-                col.values.set(k, v);
+            for (const col of cols) {
+                const had = col.values.get(k);
+                if (bar)
+                    col.values.set(k, v === null ? had ?? null : clean((had ?? 0) + v));
+                else if (had === undefined || had === null)
+                    col.values.set(k, v);
+            }
         }
     }
     const order = arr(catAxis?.categoryarray);
@@ -171,7 +194,9 @@ export function figureTable(data, layout = {}, opts = {}) {
         else if (xs.every(x => typeof x === 'string' && ISO_DATE.test(x)))
             xs.sort();
     }
-    const cols = [...columns.values()];
+    const partKeys = new Set([...parts.values()].flat());
+    const seriesCols = [...columns.values()].filter(c => !partKeys.has(c.key));
+    const cols = seriesCols.flatMap(c => [c, ...(parts.get(c.key) ?? []).map(k => columns.get(k))]);
     const names = new Map();
     for (const c of cols)
         names.set(c.name, (names.get(c.name) ?? 0) + 1);
@@ -180,10 +205,10 @@ export function figureTable(data, layout = {}, opts = {}) {
         const units = c.units.size === 1 ? [...c.units][0] : '';
         return units ? `${name} (${units})` : name;
     };
-    const bars = cols.filter(c => c.bar);
+    const bars = seriesCols.filter(c => c.bar);
     const barmode = lay.barmode;
     const total = opts.total ?? ((barmode === 'stack' || barmode === 'relative') && bars.length > 1);
-    const summed = bars.length ? bars : cols;
+    const summed = bars.length ? bars : seriesCols;
     const rows = xs.map(x => {
         const k = typeof x === 'number' ? `n${x}` : `s${x}`;
         const vals = cols.map(c => c.values.get(k) ?? null);

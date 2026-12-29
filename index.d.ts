@@ -66,5 +66,5 @@ export { useLegendDragReorder, } from './react/useLegendDragReorder.js';
 export { SeriesIcon, LabelIcon, type SeriesIconProps, } from './react/SeriesIcon.js';
 export { PlotlyProvider, type PlotlyProviderProps, } from './react/PlotlyProvider.js';
 export { Plot, type PlotProps, } from './react/Plot.js';
-export { PlotDataTable, type PlotDataTableProps, type DataTableOptions, } from './react/PlotDataTable.js';
+export { PlotDataTable, useDataTable, type PlotDataTableProps, type DataTableOptions, type DataTableLabels, type DataTableParts, } from './react/PlotDataTable.js';
 export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch.js';

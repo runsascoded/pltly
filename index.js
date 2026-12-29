@@ -70,6 +70,6 @@ export { useLegendDragReorder, } from './react/useLegendDragReorder.js';
 export { SeriesIcon, LabelIcon, } from './react/SeriesIcon.js';
 export { PlotlyProvider, } from './react/PlotlyProvider.js';
 export { Plot, } from './react/Plot.js';
-export { PlotDataTable, } from './react/PlotDataTable.js';
+export { PlotDataTable, useDataTable, } from './react/PlotDataTable.js';
 // Mobile utilities
 export { mobileSafeConfig, mobileSafeLayout, isTouchDevice, autoMobileLayout, autoMobileConfig, } from './mobile/touch.js';
