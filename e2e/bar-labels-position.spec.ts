@@ -70,7 +70,7 @@ test.describe('on a phone', () => {
     await open(page, 2)
     const s = await summary(page)
     const { width, texts } = await labels(page)
-    expect([texts[0].text, s.sizes.length, Math.round(width - texts[11].right), s.gap >= 2.8, s.inside]).toEqual(['280k', 1, 0, true, true])
+    expect([texts[0].text, s.sizes.length, Math.abs(width - texts[11].right) < 0.5, s.gap >= 2.8, s.inside]).toEqual(['280k', 1, true, true, true])
   })
 })
 
