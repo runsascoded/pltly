@@ -13,7 +13,7 @@ import { FIXTURES, type InteractFixture } from './interact-fixtures'
 import { normColor } from './svg-compare'
 
 import { BACKENDS, type Backend } from './backends'
-import { figureOf, type Figure, type Layout } from 'pltly/svg'
+import { figureOf, type ColorbarHoverEvent, type Figure, type Layout } from 'pltly/svg'
 import type { ToImageOpts } from 'pltly/svg/static'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,6 +33,7 @@ declare global {
     touchHoverLogs: Record<string, unknown[]>
     /** `onLegendItem` events (`<kind> <target> <trace>`) and `onHiddenTracesChange` calls (`hidden: <names>`) */
     legendItemLogs: Record<string, string[]>
+    colorbarLogs: Record<string, (string | null)[]>
     interactState: (id: string, backend: Backend) => InteractState
     /** JSON of a fixture's `data` prop, including `_`-prefixed keys (to catch in-place mutation). */
     interactDataJson: (id: string) => string
@@ -48,6 +49,7 @@ window.errorLogs = {}
 window.xRangeLogs = {}
 window.touchHoverLogs = {}
 window.legendItemLogs = {}
+window.colorbarLogs = {}
 
 /** A `Date`'s local wall clock, as plotly's date strings write it (with ms). */
 const wallClock = (d: Date) => {
@@ -253,6 +255,14 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       onHiddenTracesChange: (names: string[]) => push(`hidden: ${names.join(', ')}`),
     }
   }, [fx, pushLegend])
+  // `onColorbarHover`: each value, its range and count (rounded), or `null`
+  const [colorbarLog, setColorbarLog] = useState<(string | null)[]>([])
+  const onColorbarHover = useMemo(() => fx.colorbarEvents && ((e: ColorbarHoverEvent | null) => {
+    const r2 = (v: number) => Math.round(v * 100) / 100
+    const entry = e && `${e.curveNumber}: ${r2(e.z)} [${e.range.map(r2).join(', ')}] ${e.cells} cells`
+    ;(window.colorbarLogs[key] ??= []).push(entry)
+    setColorbarLog(l => [...l.slice(-5), entry])
+  }), [fx, key])
   const names = useMemo(() => props.data.map(t => (t as { name?: string }).name ?? ''), [props.data])
   const highlight = useTraceHighlight(names)
   // `customLegend: 'targets'`: the swatch toggles (`hiddenTraces`), the label pins
@@ -271,7 +281,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600, maxWidth: '100%' }}>
         <AppBoundary>
-          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} {...fx.customLegend === 'targets' && { hiddenTraces: hidden }} />
+          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} {...fx.customLegend === 'targets' && { hiddenTraces: hidden }} {...onColorbarHover && { onColorbarHover }} />
         </AppBoundary>
       </div>
       {fx.customLegend === true && (
@@ -297,6 +307,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       )}
       {fx.next && <button className="next" onClick={() => setN(n => n + 1)}>next ({n})</button>}
       {onRelayout && <div className="log">onRelayout: {relayoutLog.join(' → ')}</div>}
+      {onColorbarHover && <div className="log colorbar-log">onColorbarHover: {colorbarLog.map(e => e ?? 'null').join(' → ')}</div>}
       {onXRangeChange && <div className="log">onXRangeChange: {xRangeLog.join(' → ')} (xRange: {JSON.stringify(xRange)})</div>}
       {annotationHandlers && <div className="log">annotations: {annotationLog.join(' → ')}</div>}
       {errorLog.length > 0 && <div className="log">onError: {errorLog.join(' → ')}</div>}

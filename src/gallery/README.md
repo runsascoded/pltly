@@ -168,6 +168,18 @@ The same at 340px: more of the items overlap, so more tiers, each still over its
 
 ![…on a phone][legend-at-x-narrow]
 
+### `colorbar.highlight`: the cells near a value
+
+pltly: hovering the colorbar at 450 (or dragging along it, or its arrow keys) keeps the months within 5% of the range of it (430–470), and fades the rest, and the bar outside that range.
+
+![`colorbar.highlight`: the cells near a value][colorbar-highlight-near]
+
+### `highlight: 'above'`: at or above it
+
+The months of 520 or more, including those past `zmax` (600), which are colored, and match, as 600.
+
+![`highlight: 'above'`: at or above it][colorbar-highlight-above]
+
 [pie-expenses]: svg/pie-expenses.svg
 [pie-expenses-legend]: svg/pie-expenses-legend.svg
 [pie-donut]: svg/pie-donut.svg
@@ -195,3 +207,5 @@ The same at 340px: more of the items overlap, so more tiers, each still over its
 [bars-stack-totals]: svg/bars-stack-totals.svg
 [legend-at-x]: svg/legend-at-x.svg
 [legend-at-x-narrow]: svg/legend-at-x-narrow.svg
+[colorbar-highlight-near]: svg/colorbar-highlight-near.svg
+[colorbar-highlight-above]: svg/colorbar-highlight-above.svg

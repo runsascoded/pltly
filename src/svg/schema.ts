@@ -320,6 +320,12 @@ export interface ScatterGlTrace extends Omit<TraceBase, 'zorder'> {
  * below the bar. Its ticks and labels take an axis's tick attributes.
  */
 export interface ColorBar {
+  /** pltly's: hovering the bar (or dragging along it, or its arrow keys) at a value picks out the cells near it
+   *  (`'near'`, the default: within `highlightband`), at or above it (`'above'`) or at or below it (`'below'`), and
+   *  fades the rest; `false`: off. Cells match by their color's value (z clamped to the color range). */
+  highlight?: 'near' | 'above' | 'below' | false
+  /** pltly's: `'near'`'s half-width, a fraction of the color range (default 0.05: the value ± 5%). */
+  highlightband?: number
   /** Default 30 (px), or a fraction of the plot's width with `thicknessmode: 'fraction'`. */
   thickness?: number
   thicknessmode?: 'pixels' | 'fraction'
@@ -1113,6 +1119,8 @@ export const HISTOGRAM_SPEC: SpecNode = {
 const isGrid = (v: unknown) => Array.isArray(v) && v.every(isDataArray)
 
 const COLORBAR_SPEC: SpecNode = {
+  highlight: ['near', 'above', 'below', false],
+  highlightband: isFraction,
   thickness: isNonNegNumber,
   thicknessmode: ['pixels', 'fraction'],
   len: isNonNegNumber,

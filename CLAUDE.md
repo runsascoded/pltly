@@ -104,6 +104,8 @@ src/
 │   ├── heatmap.ts       # `heatmap` cells (plotly clean2dArray, cell bounds), the image (`'fast'` or per cell, gaps), hover cells
 │   ├── colorscale.ts    # Named colorscales, a trace's color range (`zmin` / `zmax` / `zauto` / `zmid`), value → color
 │   ├── colorbar.ts      # A trace's colorbar: layout (size, place, ticks, title) and its margin push
+│   ├── colorbarHighlight.ts  # `colorbar.highlight`: the cells a value on the bar picks (near it, above, below; z clamped to the color range), their count, pixel ↔ value
+│   ├── useColorbarHighlight.ts  # <SvgPlot>'s colorbar highlight: the bar as a slider (hover, a touch drag, arrow keys), `onColorbarHover`, the marker's text
 │   ├── stack.ts         # Scatter `stackgroup`s: sums, `groupnorm`, `stackgaps` (plotly scatter cross_trace_calc)
 │   ├── symbols.ts       # `marker.symbol` paths (plotly's symbol_defs, by name)
 │   ├── pattern.ts       # `marker.pattern`: tile geometry and colors
@@ -139,7 +141,7 @@ src/
 │   ├── pan.ts           # `dragmode` `'pan'` / `'zoom'`: which axes move, pan and zoom-box math (aspect-locked when constrained), wheel zoom and pinch math, plotly's `onRelayout` update
 │   ├── usePan.ts        # The drag: pan previews, the zoom box, wheel zoom (`scrollZoom`), two-finger pinch, keeps the ranges, double-click / double-tap reset
 │   ├── GlCanvas.tsx     # `scattergl` traces on a canvas over the plot (plotly's WebGL layer); `sceneToSvg` draws them as SVG
-│   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG (bar labels over shapes with `bartextlayer: 'above'`), legend + hover interactions; gestures asked for without `pan` (and, in development builds, a note for a drag that would zoom)
+│   ├── SvgPlot.tsx      # <SvgPlot>: renders a Scene as SVG (bar labels over shapes with `bartextlayer: 'above'`; a highlighted heatmap on a live canvas, its colorbar's fade and marker), legend + hover interactions; gestures asked for without `pan` (and, in development builds, a note for a drag that would zoom)
 │   ├── PlotErrorBoundary.tsx  # A plot that fails to draw: caught (by default; `onError`), and a box its size says so (`errorFallback`)
 │   └── index.ts
 ├── pie/               # `pltly/pie`: pies and donuts, our own design (not plotly's `pie`; specs/pie.md); no plotly.js, no SVG-backend code
@@ -148,7 +150,7 @@ src/
 │   └── index.ts
 ├── gallery/           # Charts drawn in Node (Inter fixtures) and compared with `gallery/svg/*.svg`; `README.md` shows them all. Not built
 │   ├── pie.tsx          # The pie configs (also the demo's `pie.html`)
-│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`), over each month's mean (`groupmeans`); `uniformtext.scope`; totals over stacks (`stacktotals`); 5-year means, as bars and lines (`withMeans`)
+│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`), over each month's mean (`groupmeans`); `uniformtext.scope`; totals over stacks (`stacktotals`); 5-year means, as bars and lines (`withMeans`); a colorbar highlight (`'near'`, `'above'`)
 │   └── gallery.test.tsx
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)

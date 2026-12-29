@@ -11,7 +11,8 @@ import type { MarginPush, PlotSize } from './margins'
 import type { ColorBar } from './schema'
 import type { Segment, Stroke, TickLabel } from './scene'
 import { LINE_SPACING, splitLines } from './text'
-import { computeTicks } from './ticks'
+import { computeTicksWithState, type TickState } from './ticks'
+import { colorbarHighlight, type ColorbarHighlight } from './colorbarHighlight'
 
 const { max, min, round } = Math
 
@@ -46,6 +47,12 @@ export interface ColorbarScene {
   labels: TickLabel[]
   font: Font
   title: { x: number, y: number, lines: string[], font: Font } | null
+  /** The color range: `zrange[0]` at the fill's bottom, `zrange[1]` at its top. */
+  zrange: [number, number]
+  /** `colorbar.highlight` (`null`: off). */
+  highlight: ColorbarHighlight | null
+  /** The bar's axis, for a value's label (`hoverLabelText`). */
+  axis: TickState
 }
 
 /** plotly: drawing/index.ts#crispRound */
@@ -139,7 +146,7 @@ export function layoutColorbar(
   const fillY = min(...zb)
   const fillH = max(max(...zb) - fillY, 2)
 
-  const t = computeTicks({
+  const { ticks: t, state: axis } = computeTicksWithState({
     type: 'linear',
     letter: 'y',
     length: axLength,
@@ -239,6 +246,9 @@ export function layoutColorbar(
     })),
     font: tickfont,
     title: title && { x: moveX(title.x), y: title.y, lines: title.lines, font: titleFont },
+    zrange: [z0, z1],
+    highlight: colorbarHighlight(o),
+    axis,
   }
 
   const lFrac = FROM_TL[xanchor], rFrac = FROM_BR[xanchor]

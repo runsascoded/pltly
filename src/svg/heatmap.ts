@@ -172,6 +172,8 @@ export interface HeatmapCell {
   y0: number
   x1: number
   y1: number
+  /** Its value (not clamped to the color range). */
+  z: number
   /** `rgba(r, g, b, a)`. */
   color: string
 }
@@ -240,7 +242,7 @@ export function heatmapImage(
         const v = row[i]
         if (v === undefined) continue
         const px = xrev ? n - 1 - i : i
-        cells.push({ x0: px, y0: py, x1: px + 1, y1: py + 1, color: rgba(v) })
+        cells.push({ x0: px, y0: py, x1: px + 1, y1: py + 1, z: v, color: rgba(v) })
       }
     }
     return { x: left, y: top, width: imageWidth, height: imageHeight, pxWidth: n, pxHeight: m, fast, smooth: zsmooth === 'fast', cells }
@@ -267,7 +269,7 @@ export function heatmapImage(
       if (v === undefined) continue
       const x0 = xb[0] + xGapLeft
       const y0 = yb[0] + yGapTop
-      cells.push({ x0, y0, x1: x0 + xb[1] - xb[0] - xgap, y1: y0 + yb[1] - yb[0] - ygap, color: rgba(v) })
+      cells.push({ x0, y0, x1: x0 + xb[1] - xb[0] - xgap, y1: y0 + yb[1] - yb[0] - ygap, z: v, color: rgba(v) })
     }
   }
   return { x: left, y: top, width: imageWidth, height: imageHeight, pxWidth: imageWidth, pxHeight: imageHeight, fast, smooth: false, cells }

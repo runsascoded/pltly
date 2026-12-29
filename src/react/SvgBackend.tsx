@@ -115,6 +115,11 @@ export interface SvgBackendProps extends PlotBaseProps {
   /** How the pinned trace's legend item shows it's pinned, beyond the bold: `'box'` (default) or `'none'`; see
    *  `<SvgPlot legendPinStyle>`. */
   legendPinStyle?: SvgPlotProps['legendPinStyle']
+  /** A heatmap's colorbar highlight (`colorbar.highlight`): the value on its bar, the values it picks, and how many
+   *  cells match; `null` when it ends. See `<SvgPlot onColorbarHover>`. */
+  onColorbarHover?: SvgPlotProps['onColorbarHover']
+  /** The colorbar highlight marker's text for a value; see `<SvgPlot colorbarLabel>`. */
+  colorbarLabel?: SvgPlotProps['colorbarLabel']
 }
 
 /** What `checkSvgProps` reads: `SvgBackendProps`, or `<Plot>`'s props on their way to it. */
@@ -289,6 +294,8 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         onHover={customHover?.handleHover ?? props.onHover}
         onUnhover={customHover?.handleUnhover ?? props.onUnhover}
         onClick={customHover?.handleClick}
+        onColorbarHover={props.onColorbarHover}
+        colorbarLabel={props.colorbarLabel}
         onClickAnnotation={props.onClickAnnotation}
         onHoverAnnotation={props.onHoverAnnotation}
         onUnhoverAnnotation={props.onUnhoverAnnotation}

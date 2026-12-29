@@ -9,14 +9,15 @@ import type { LabelCoverage } from '../core/plot-modes'
 import { barLabels } from '../plotly/bar-labels'
 import { withMeans } from '../plotly/means'
 import { heatmap, type SvgModule } from '../svg/modules'
+import type { ColorbarRenderOpts } from '../svg/useColorbarHighlight'
 
-const { floor, max } = Math
+const { floor, max, round } = Math
 
 const W = 560
 const H = 320
 
-const figure = ({ font, measureText }: GalleryEnv, data: Trace[], layout: Layout, { width = W, height = H, modules }: { width?: number, height?: number, modules?: SvgModule[] } = {}) => (
-  <SceneSvg standalone scene={layoutScene(data, { width, height, font, ...layout }, { width, height, measureText, modules })} />
+const figure = ({ font, measureText }: GalleryEnv, data: Trace[], layout: Layout, { width = W, height = H, modules, colorbar }: { width?: number, height?: number, modules?: SvgModule[], colorbar?: ColorbarRenderOpts } = {}) => (
+  <SceneSvg standalone scene={layoutScene(data, { width, height, font, ...layout }, { width, height, measureText, modules })} colorbar={colorbar} />
 )
 
 // crashes' "Car Crash Deaths": deaths by year (stacked bars), and the state's population (a line on a right y2)
@@ -202,6 +203,18 @@ const daysByWeek = (width: number, font: number) => (env: GalleryEnv) => figure(
   }))),
 }, { width, height: 300, modules: [heatmap] })
 
+// crashes by month, a row per year; `zmax` under the worst months, which are colored (and match) as it
+const CB_YEARS = Array.from({ length: 8 }, (_, i) => 2017 + i)
+const monthCrashes = (env: GalleryEnv, highlight: 'near' | 'above', z: number) => figure(env, [{
+  type: 'heatmap', x: MONTHS, y: CB_YEARS, ygap: 2, colorscale: 'Blues', reversescale: true, zmin: 200, zmax: 600,
+  z: CB_YEARS.map(y => MONTHS.map((_, m) => round(380 + 140 * Math.sin((m - 3) * Math.PI / 6) + ((y * 31 + m * 17) % 90) - (y === 2020 && m > 2 && m < 6 ? 160 : 0)))),
+  colorbar: { title: { text: 'Crashes' }, highlight },
+}], {
+  margin: { t: 10, r: 10, b: 30, l: 44 },
+  yaxis: { dtick: 1, showgrid: false },
+  xaxis: { showgrid: false },
+}, { height: 300, modules: [heatmap], colorbar: { active: { trace: 0, z } } })
+
 export const AXES_GALLERY: GalleryItem[] = [
   {
     name: 'axes-y2-own-ticks',
@@ -304,5 +317,17 @@ export const AXES_GALLERY: GalleryItem[] = [
     title: '…on a phone',
     desc: 'The same at 340px: more of the items overlap, so more tiers, each still over its week.',
     render: daysByWeek(340, 11),
+  },
+  {
+    name: 'colorbar-highlight-near',
+    title: "`colorbar.highlight`: the cells near a value",
+    desc: 'pltly: hovering the colorbar at 450 (or dragging along it, or its arrow keys) keeps the months within 5% of the range of it (430–470), and fades the rest, and the bar outside that range.',
+    render: env => monthCrashes(env, 'near', 450),
+  },
+  {
+    name: 'colorbar-highlight-above',
+    title: "`highlight: 'above'`: at or above it",
+    desc: "The months of 520 or more, including those past `zmax` (600), which are colored, and match, as 600.",
+    render: env => monthCrashes(env, 'above', 520),
   },
 ]

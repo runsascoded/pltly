@@ -12,14 +12,17 @@
  * `THEME_VARS`), so e.g. `.dark { --pltly-text: #ddd; --pltly-grid: #333 }` re-themes without a
  * relayout.
  */
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject, type SVGProps } from 'react'
 import { yAxisIdOf, type AxisId, type Layout, type ShapeLayout, type Trace, type YAxisId } from './schema'
 import { layoutRange, layoutScene, marksInOrder, moduleOf, needsModule, reporter, type AxisScene, type BarMark, type GridScene, type HeatmapMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
 import type { ColorbarScene } from './colorbar'
+import { highlightMatch, highlightRange, yOfZ, type ColorbarHoverEvent } from './colorbarHighlight'
+import type { HeatmapCell, HeatmapImage } from './heatmap'
+import { defaultColorbarLabel, useColorbarHighlight, type ColorbarRenderOpts } from './useColorbarHighlight'
 import type { ImageScene } from './images'
 import type { ClipAxes } from './shapes'
 import { SHOW_ALL_TRACE, itemShape, type MeasureText } from './legend'
-import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity, type ActiveSelection, type StyleFn } from '../interaction/fade'
+import { applyStyle, DEFAULT_FADE_OPACITY, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity, type ActiveSelection, type StyleFn } from '../interaction/fade'
 import { hasTips, legendNames, legendTargets, partTip, shapeItemName, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendItemEvent, type LegendTarget, type LegendTipFn, type LegendTipItem, type OnLegendItem } from '../interaction/legend-targets'
 import { canHover, LegendTip, tipAnchor, type TipAnchor } from '../react/LegendTip'
 import { useActiveTrace } from '../interaction/useActiveTrace'
@@ -128,6 +131,12 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   onUnhover?: (e: HoverEvent) => void
   /** plotly `plotly_click`: a click/tap on the plot area that hits at least one point. */
   onClick?: (e: HoverEvent) => void
+  /** A heatmap's colorbar highlight (`colorbar.highlight`): the value hovered on its bar (or dragged to, or stepped to
+   *  with its arrow keys), the values it picks, and how many cells match; `null` when it ends. */
+  onColorbarHover?: (e: ColorbarHoverEvent | null) => void
+  /** The highlight marker's text, for value `z` on trace `curveNumber`'s colorbar (default: the bar's tick format,
+   *  with hover's extra digits), and the bar's `aria-valuetext`. */
+  colorbarLabel?: (z: number, curveNumber: number) => string
   /** Keep hover labels through outside taps/clicks and drags. */
   disableHoverDismiss?: boolean
   /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
@@ -312,6 +321,8 @@ function SvgPlotView({
   onHover,
   onUnhover,
   onClick,
+  onColorbarHover,
+  colorbarLabel,
   onClickAnnotation,
   onHoverAnnotation,
   onUnhoverAnnotation,
@@ -452,6 +463,7 @@ function SvgPlotView({
   }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
 
   sceneRef.current = scene
+  const colorbarOpts = useColorbarHighlight(scene, ref, { fadeOpacity: fadeOpacity ?? DEFAULT_FADE_OPACITY, colorbarLabel, onColorbarHover })
 
   useEffect(() => { if (ref.current && w) recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h }, legendItem, modules }) }, [all, view, w, h, legendItem, modules])
 
@@ -591,6 +603,7 @@ function SvgPlotView({
           legend={legendOpts}
           fadedAxis={fadedAxis}
           glCanvas={moduleOf(modules, 'scattergl')?.GlCanvas}
+          colorbar={colorbarOpts}
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
           overlay={<>
             {zoom && <ZoomLayer scene={scene} zoom={zoom} />}
@@ -673,56 +686,94 @@ function BarLabel({ t }: { t: BarText }) {
 
 type Box = { x: number, y: number, width: number, height: number }
 
-/** A heatmap's cells on a canvas the size of what shows of it (in `area`) at `dpr` device pixels a pixel, as an image
- *  `href`: cells' edges on whole device pixels, with no seams, and no stretching (no `image-rendering: pixelated`, which
- *  Safari lacks for SVG images). Smooth ones (`zsmooth: 'fast'`) a pixel a cell, for the browser to stretch, as plotly's
- *  are. `null` where there's no canvas (SSR, jsdom); `'empty'` when none of it shows. */
-function heatmapCanvas({ image }: HeatmapMark, area: Box, dpr: number): { href: string, box: Box } | 'empty' | null {
-  if (typeof document === 'undefined') return null
+/** Where a heatmap's canvas goes: what shows of it (in `area`), at `dpr` device pixels a pixel, so cells' edges fall
+ *  on whole device pixels, with no seams and no stretching (no `image-rendering: pixelated`, which Safari lacks for SVG
+ *  images); smooth ones (`zsmooth: 'fast'`), a pixel a cell, for the browser to stretch, as plotly's are. `null` when
+ *  none of it shows. */
+function heatmapPlacement(image: HeatmapImage, area: Box, dpr: number): { box: Box, width: number, height: number } | null {
   const { floor, ceil, max, min, round } = Math
+  if (image.smooth) return { box: { x: image.x, y: image.y, width: image.width, height: image.height }, width: image.pxWidth, height: image.pxHeight }
   const x0 = max(image.x, area.x), x1 = min(image.x + image.width, area.x + area.width)
   const y0 = max(image.y, area.y), y1 = min(image.y + image.height, area.y + area.height)
-  if (x1 <= x0 || y1 <= y0) return 'empty'
-  const canvas = document.createElement('canvas')
-  if (image.smooth) {
-    canvas.width = image.pxWidth
-    canvas.height = image.pxHeight
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return null
-    for (const c of image.cells) {
-      ctx.fillStyle = c.color
-      ctx.fillRect(c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0)
-    }
-    return { href: canvas.toDataURL('image/png'), box: { x: image.x, y: image.y, width: image.width, height: image.height } }
-  }
+  if (x1 <= x0 || y1 <= y0) return null
   const box = { x: floor(x0), y: floor(y0), width: ceil(x1) - floor(x0), height: ceil(y1) - floor(y0) }
-  canvas.width = round(box.width * dpr)
-  canvas.height = round(box.height * dpr)
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
+  return { box, width: round(box.width * dpr), height: round(box.height * dpr) }
+}
+
+/** Paints a heatmap's cells on a canvas placed by `heatmapPlacement`; `alpha`: each cell's (a highlight's fade) */
+function paintHeatmap(ctx: CanvasRenderingContext2D, image: HeatmapImage, { box, width, height }: { box: Box, width: number, height: number }, dpr: number, alpha?: (c: HeatmapCell) => number) {
+  const { round } = Math
+  const fill = (c: HeatmapCell, x: number, y: number, w: number, h: number) => {
+    ctx.globalAlpha = alpha ? alpha(c) : 1
+    ctx.fillStyle = c.color
+    ctx.fillRect(x, y, w, h)
+  }
+  if (image.smooth) {
+    for (const c of image.cells) fill(c, c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0)
+    return
+  }
   const sx = image.width / image.pxWidth * dpr, sy = image.height / image.pxHeight * dpr
   const ox = (image.x - box.x) * dpr, oy = (image.y - box.y) * dpr
   for (const c of image.cells) {
     const cx0 = round(ox + c.x0 * sx), cx1 = round(ox + c.x1 * sx)
     const cy0 = round(oy + c.y0 * sy), cy1 = round(oy + c.y1 * sy)
-    if (cx1 <= 0 || cy1 <= 0 || cx0 >= canvas.width || cy0 >= canvas.height || cx1 === cx0 || cy1 === cy0) continue
-    ctx.fillStyle = c.color
-    ctx.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0)
+    if (cx1 <= 0 || cy1 <= 0 || cx0 >= width || cy0 >= height || cx1 === cx0 || cy1 === cy0) continue
+    fill(c, cx0, cy0, cx1 - cx0, cy1 - cy0)
   }
-  return { href: canvas.toDataURL('image/png'), box }
 }
 
+/** A heatmap's cells on a canvas, as an image `href` (`heatmapPlacement`). `null` where there's no canvas (SSR,
+ *  jsdom); `'empty'` when none of it shows. */
+function heatmapCanvas({ image }: HeatmapMark, area: Box, dpr: number): { href: string, box: Box } | 'empty' | null {
+  if (typeof document === 'undefined') return null
+  const placed = heatmapPlacement(image, area, dpr)
+  if (!placed) return 'empty'
+  const canvas = document.createElement('canvas')
+  canvas.width = placed.width
+  canvas.height = placed.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  paintHeatmap(ctx, image, placed, dpr)
+  return { href: canvas.toDataURL('image/png'), box: placed.box }
+}
+
+/** A highlighted heatmap (`colorbar.highlight`), its cells repainted as the value moves: a live canvas (in a
+ *  `<foreignObject>`), not an image to encode each time */
+function HeatmapLive({ mark, area, clip, alpha }: { mark: HeatmapMark, area: Box, clip?: string, alpha: (c: HeatmapCell) => number }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const dpr = window.devicePixelRatio || 1
+  const placed = heatmapPlacement(mark.image, area, dpr)
+  useLayoutEffect(() => {
+    const ctx = ref.current?.getContext('2d')
+    if (!ctx || !placed) return
+    ctx.clearRect(0, 0, placed.width, placed.height)
+    paintHeatmap(ctx, mark.image, placed, dpr, alpha)
+  })
+  if (!placed) return null
+  const { box } = placed
+  return (
+    <foreignObject className="pltly-heatmap pltly-heatmap-live" data-trace={mark.trace} x={box.x} y={box.y} width={box.width} height={box.height} opacity={mark.opacity === 1 ? undefined : mark.opacity} clipPath={clip} pointerEvents="none">
+      <canvas ref={ref} width={placed.width} height={placed.height} style={{ display: 'block', width: box.width, height: box.height }} />
+    </foreignObject>
+  )
+}
+
+/** A colorbar highlight's fade on a heatmap: the matching range, and what the rest fade to */
+type HeatmapFade = { range: [number, number], opacity: number }
+
 /** A heatmap (plotly `g.hm`): on a canvas, in an `<image>`; as rects (`crispEdges`) where there's no canvas, and in a
- *  document of its own (`standalone`). */
-const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standalone }: { mark: HeatmapMark, area: Box, clip?: string, standalone?: boolean }) {
+ *  document of its own (`standalone`). Highlighted (`fade`), on a live canvas, or rects. */
+const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standalone, fade }: { mark: HeatmapMark, area: Box, clip?: string, standalone?: boolean, fade?: HeatmapFade }) {
   const { image } = mark
   const { x, y, width, height } = area
   const drawn = useMemo(
     () => standalone ? null : heatmapCanvas(mark, { x, y, width, height }, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1),
     [mark, x, y, width, height, standalone],
   )
+  const alpha = useMemo(() => fade && ((c: HeatmapCell) => highlightMatch(c.z, fade.range, mark.zrange) ? 1 : fade.opacity), [fade, mark.zrange])
   const opacity = mark.opacity === 1 ? undefined : mark.opacity
   if (drawn === 'empty') return null
+  if (drawn && alpha) return <HeatmapLive mark={mark} area={area} clip={clip} alpha={alpha} />
   if (drawn) {
     const { box } = drawn
     return <image className="pltly-heatmap" data-trace={mark.trace} href={drawn.href} x={box.x} y={box.y} width={box.width} height={box.height} preserveAspectRatio="none" opacity={opacity} clipPath={clip} />
@@ -730,23 +781,38 @@ const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standalone }: 
   const sx = image.width / image.pxWidth, sy = image.height / image.pxHeight
   return (
     <g className="pltly-heatmap" data-trace={mark.trace} opacity={opacity} clipPath={clip} shapeRendering="crispEdges">
-      {image.cells.map((c, i) => <rect key={i} x={image.x + c.x0 * sx} y={image.y + c.y0 * sy} width={(c.x1 - c.x0) * sx} height={(c.y1 - c.y0) * sy} fill={c.color} />)}
+      {image.cells.map((c, i) => {
+        const a = alpha?.(c) ?? 1
+        return <rect key={i} x={image.x + c.x0 * sx} y={image.y + c.y0 * sy} width={(c.x1 - c.x0) * sx} height={(c.y1 - c.y0) * sy} fill={c.color} fillOpacity={a === 1 ? undefined : a} />
+      })}
     </g>
   )
 })
 
-/** plotly: colorbar/draw.ts — background, the scale as a vertical gradient, ticks and labels, title, outline. */
-function ColorbarLayer({ cb, id }: { cb: ColorbarScene, id: string }) {
+/** A colorbar's highlight, as drawn: its value, the range it picks, the marker's text, what the rest fade to, which
+ *  side of the bar the plot is on */
+type ColorbarMark = { z: number, range: [number, number], label: string, fadeOpacity: number, plotSide: 'left' | 'right', halo: string }
+
+/** plotly: colorbar/draw.ts — background, the scale as a vertical gradient, ticks and labels, title, outline. With a
+ *  highlight (`colorbar.highlight`), the bar faded outside its range, a line at its value and its label on the plot's
+ *  side; `props`: an interactive bar's handlers. */
+function ColorbarLayer({ cb, id, mark, focused, props }: { cb: ColorbarScene, id: string, mark?: ColorbarMark | null, focused?: boolean, props?: SVGProps<SVGGElement> }) {
   const { bg, fill, outline, tickMarks, labels, font, title } = cb
+  const yOf = (z: number) => yOfZ(fill, cb.zrange, z)
+  const rangeY = mark && [yOf(mark.range[0]), yOf(mark.range[1])].sort((a, b) => a - b)
+  const markY = mark && yOf(mark.z)
   return (
-    <g className="pltly-colorbar" data-trace={cb.trace}>
+    <g className="pltly-colorbar" data-trace={cb.trace} {...props}>
+      {focused && <rect className="pltly-colorbar-focus" x={bg.x - 2} y={bg.y - 2} width={bg.width + 4} height={bg.height + 4} rx={4} fill="none" stroke={font.color} strokeWidth={1.5} strokeOpacity={0.8} pointerEvents="none" />}
       <rect className="pltly-cbbg" x={bg.x} y={bg.y} width={bg.width} height={bg.height} fill={bg.fill} stroke={bg.stroke} strokeWidth={bg.strokeWidth} />
       <defs>
         <linearGradient id={id} x1={0} y1={1} x2={0} y2={0}>
           {fill.stops.map((s, i) => <stop key={i} offset={`${s.offset * 100}%`} stopColor={s.color} stopOpacity={s.opacity} />)}
         </linearGradient>
+        {rangeY && <clipPath id={`${id}-range`}><rect x={fill.x} y={rangeY[0]} width={fill.width} height={rangeY[1] - rangeY[0]} /></clipPath>}
       </defs>
-      <rect className="pltly-cbfill" x={fill.x} y={fill.y} width={fill.width} height={fill.height} fill={`url(#${id})`} />
+      <rect className="pltly-cbfill" x={fill.x} y={fill.y} width={fill.width} height={fill.height} fill={`url(#${id})`} opacity={mark ? mark.fadeOpacity : undefined} />
+      {rangeY && <rect className="pltly-cbfill-range" x={fill.x} y={fill.y} width={fill.width} height={fill.height} fill={`url(#${id})`} clipPath={`url(#${id}-range)`} />}
       <g className="pltly-cbaxis">
         {tickMarks && tickMarks.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={tickMarks.color} width={tickMarks.width} />)}
         {labels.map((l, i) => <Label key={i} label={l} font={font} />)}
@@ -757,6 +823,28 @@ function ColorbarLayer({ cb, id }: { cb: ColorbarScene, id: string }) {
         </text>
       )}
       <rect className="pltly-cboutline" x={outline.x} y={outline.y} width={outline.width} height={outline.height} fill="none" stroke={outline.stroke} strokeWidth={outline.strokeWidth} />
+      {mark && markY !== null && (
+        <g className="pltly-colorbar-mark" pointerEvents="none">
+          <line x1={fill.x - 4} x2={fill.x + fill.width + 4} y1={markY} y2={markY} stroke={mark.halo} strokeWidth={4} />
+          <line className="pltly-colorbar-line" x1={fill.x - 4} x2={fill.x + fill.width + 4} y1={markY} y2={markY} stroke={font.color} strokeWidth={2} />
+          <text
+            className="pltly-colorbar-label"
+            x={mark.plotSide === 'left' ? fill.x - 8 : fill.x + fill.width + 8}
+            y={markY}
+            dy="0.35em"
+            textAnchor={mark.plotSide === 'left' ? 'end' : 'start'}
+            fontSize={font.size}
+            fontFamily={font.family}
+            fill={font.color}
+            stroke={mark.halo}
+            strokeWidth={4}
+            strokeLinejoin="round"
+            paintOrder="stroke"
+          >
+            {mark.label}
+          </text>
+        </g>
+      )}
     </g>
   )
 }
@@ -786,8 +874,24 @@ function clipRectOf(scene: Scene, c: ClipAxes): { x: number, y: number, width: n
  * the marks). `standalone` makes it an SVG document of its own, for a file or a rasterizer (see `sceneToSvg`),
  * or to put inside another `<svg>`.
  */
-export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone, glCanvas: GlCanvas }: { scene: Scene, legend?: LegendRenderOpts, fadedAxis?: AxisId | null, annotations?: Omit<AnnotationLayerProps, 'annotations'>, overlay?: ReactNode, standalone?: boolean, glCanvas?: ScatterglModule['GlCanvas'] }) {
+export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone, glCanvas: GlCanvas, colorbar }: { scene: Scene, legend?: LegendRenderOpts, fadedAxis?: AxisId | null, annotations?: Omit<AnnotationLayerProps, 'annotations'>, overlay?: ReactNode, standalone?: boolean, glCanvas?: ScatterglModule['GlCanvas'], colorbar?: ColorbarRenderOpts }) {
   const clipId = `pltly-clip-${useId().replace(/:/g, '')}`
+  // a colorbar highlight: its heatmap's fade, and its bar's mark
+  const active = colorbar?.active
+  const highlight = useMemo(() => {
+    const cb = active && scene.colorbars.find(c => c.trace === active.trace && c.highlight)
+    if (!active || !cb) return null
+    const range = highlightRange(active.z, cb.highlight!, cb.zrange)
+    const fadeOpacity = colorbar?.fadeOpacity ?? DEFAULT_FADE_OPACITY
+    const label = colorbar?.label ? colorbar.label(active.z, active.trace) : defaultColorbarLabel(cb, active.z)
+    const { plot } = scene
+    const mark: ColorbarMark = {
+      z: active.z, range, label, fadeOpacity,
+      plotSide: cb.fill.x + cb.fill.width / 2 > plot.x + plot.width / 2 ? 'left' : 'right',
+      halo: scene.paperBg,
+    }
+    return { trace: active.trace, fade: { range, opacity: fadeOpacity }, mark }
+  }, [active, scene, colorbar?.fadeOpacity, colorbar?.label])
   const axes = [scene.xaxis, ...(scene.xaxis2 ? [scene.xaxis2] : []), scene.yaxis, ...(scene.yaxis2 ? [scene.yaxis2] : [])]
   const axisOpacity = (axis: AxisScene) => axis.id === fadedAxis ? FADED_AXIS_OPACITY : undefined
   const clipRect = (c: ClipAxes) => clipRectOf(scene, c)
@@ -860,7 +964,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       </g>
     )
   }
-  const heatmapNode = (h: HeatmapMark) => <HeatmapNode key={`h${h.trace}`} mark={h} area={clipRect(`${h.xaxis}${h.yaxis}`)} clip={clipOf(`${h.xaxis}${h.yaxis}`)} standalone={standalone} />
+  const heatmapNode = (h: HeatmapMark) => <HeatmapNode key={`h${h.trace}`} mark={h} area={clipRect(`${h.xaxis}${h.yaxis}`)} clip={clipOf(`${h.xaxis}${h.yaxis}`)} standalone={standalone} fade={h.trace === highlight?.trace ? highlight.fade : undefined} />
   const marks = marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.kind === 'bar' ? barNode(m) : m.kind === 'heatmap' ? heatmapNode(m) : scatterNode(m))
   // `bartextlayer: 'above'`: each bar trace's labels, faded and clipped as its bars
   const barTexts = barTextAbove && (
@@ -973,7 +1077,16 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       {standalone ? glMarks : glTraces.length > 0 && GlCanvas && <GlCanvas traces={glTraces} width={scene.width} height={scene.height} />}
       {scene.title && <MainTitle title={scene.title} />}
       {scene.legend && <LegendLayer legend={scene.legend} opts={legendOpts} />}
-      {scene.colorbars.map(cb => <ColorbarLayer key={cb.trace} cb={cb} id={`${clipId}-cb${cb.trace}`} />)}
+      {scene.colorbars.map(cb => (
+        <ColorbarLayer
+          key={cb.trace}
+          cb={cb}
+          id={`${clipId}-cb${cb.trace}`}
+          mark={highlight?.trace === cb.trace ? highlight.mark : null}
+          focused={colorbar?.focused === cb.trace}
+          props={colorbar?.props?.(cb)}
+        />
+      ))}
       {scene.annotations.length > 0 && <AnnotationLayer annotations={scene.annotations} {...annotationOpts} />}
       {overlay}
     </svg>

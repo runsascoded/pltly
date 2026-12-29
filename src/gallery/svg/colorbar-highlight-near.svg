@@ -1,0 +1,321 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pltly-svg" width="560" height="300" viewBox="0 0 560 300" font-family="Inter" overflow="visible">
+<defs>
+<clipPath id="pltly-clip-R0-xy">
+<rect x="44" y="10" width="423" height="260">
+</rect>
+</clipPath>
+</defs>
+<rect class="pltly-paper" width="560" height="300" fill="var(--pltly-paper-bg, #fff)">
+</rect>
+<rect class="pltly-plot-bg" data-subplot="xy" x="44" y="10" width="423" height="260" fill="var(--pltly-plot-bg, #fff)">
+</rect>
+<g class="pltly-marks">
+<g class="pltly-heatmap" data-trace="0" clip-path="url(#pltly-clip-R0-xy)" shape-rendering="crispEdges">
+<rect x="44" y="239" width="35" height="30" fill="rgba(118,146,244,1)" fill-opacity="0.3">
+</rect>
+<rect x="79" y="239" width="36" height="30" fill="rgba(97,127,246,1)" fill-opacity="0.3">
+</rect>
+<rect x="115" y="239" width="35" height="30" fill="rgba(106,137,247,1)" fill-opacity="0.3">
+</rect>
+<rect x="150" y="239" width="35" height="30" fill="rgba(66,95,238,1)" fill-opacity="0.3">
+</rect>
+<rect x="185" y="239" width="35" height="30" fill="rgba(31,48,186,1)" fill-opacity="0.3">
+</rect>
+<rect x="220" y="239" width="36" height="30" fill="rgba(14,23,177,1)" fill-opacity="0.3">
+</rect>
+<rect x="256" y="239" width="35" height="30" fill="rgba(5,10,172,1)" fill-opacity="0.3">
+</rect>
+<rect x="291" y="239" width="35" height="30" fill="rgba(28,43,184,1)" fill-opacity="0.3">
+</rect>
+<rect x="326" y="239" width="35" height="30" fill="rgba(37,55,188,1)" fill-opacity="0.3">
+</rect>
+<rect x="361" y="239" width="36" height="30" fill="rgba(60,87,227,1)" fill-opacity="0.3">
+</rect>
+<rect x="397" y="239" width="35" height="30" fill="rgba(87,117,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="432" y="239" width="35" height="30" fill="rgba(101,131,246,1)" fill-opacity="0.3">
+</rect>
+<rect x="44" y="206" width="35" height="31" fill="rgba(174,187,231,1)" fill-opacity="0.3">
+</rect>
+<rect x="79" y="206" width="36" height="31" fill="rgba(140,162,239,1)" fill-opacity="0.3">
+</rect>
+<rect x="115" y="206" width="35" height="31" fill="rgba(93,123,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="150" y="206" width="35" height="31" fill="rgba(51,74,209,1)">
+</rect>
+<rect x="185" y="206" width="35" height="31" fill="rgba(24,36,182,1)" fill-opacity="0.3">
+</rect>
+<rect x="220" y="206" width="36" height="31" fill="rgba(29,44,184,1)" fill-opacity="0.3">
+</rect>
+<rect x="256" y="206" width="35" height="31" fill="rgba(20,31,180,1)" fill-opacity="0.3">
+</rect>
+<rect x="291" y="206" width="35" height="31" fill="rgba(21,32,180,1)" fill-opacity="0.3">
+</rect>
+<rect x="326" y="206" width="35" height="31" fill="rgba(29,44,184,1)" fill-opacity="0.3">
+</rect>
+<rect x="361" y="206" width="36" height="31" fill="rgba(45,66,198,1)">
+</rect>
+<rect x="397" y="206" width="35" height="31" fill="rgba(71,101,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="432" y="206" width="35" height="31" fill="rgba(150,169,237,1)" fill-opacity="0.3">
+</rect>
+<rect x="44" y="174" width="35" height="30" fill="rgba(145,165,238,1)" fill-opacity="0.3">
+</rect>
+<rect x="79" y="174" width="36" height="30" fill="rgba(111,140,246,1)" fill-opacity="0.3">
+</rect>
+<rect x="115" y="174" width="35" height="30" fill="rgba(79,109,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="150" y="174" width="35" height="30" fill="rgba(80,110,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="185" y="174" width="35" height="30" fill="rgba(38,58,189,1)">
+</rect>
+<rect x="220" y="174" width="36" height="30" fill="rgba(21,33,180,1)" fill-opacity="0.3">
+</rect>
+<rect x="256" y="174" width="35" height="30" fill="rgba(12,20,176,1)" fill-opacity="0.3">
+</rect>
+<rect x="291" y="174" width="35" height="30" fill="rgba(13,21,176,1)" fill-opacity="0.3">
+</rect>
+<rect x="326" y="174" width="35" height="30" fill="rgba(21,33,180,1)" fill-opacity="0.3">
+</rect>
+<rect x="361" y="174" width="36" height="30" fill="rgba(74,104,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="397" y="174" width="35" height="30" fill="rgba(98,129,246,1)" fill-opacity="0.3">
+</rect>
+<rect x="432" y="174" width="35" height="30" fill="rgba(120,147,244,1)" fill-opacity="0.3">
+</rect>
+<rect x="44" y="141" width="35" height="31" fill="rgba(116,144,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="79" y="141" width="36" height="31" fill="rgba(96,126,246,1)" fill-opacity="0.3">
+</rect>
+<rect x="115" y="141" width="35" height="31" fill="rgba(104,135,247,1)" fill-opacity="0.3">
+</rect>
+<rect x="150" y="141" width="35" height="31" fill="rgba(172,185,231,1)" fill-opacity="0.3">
+</rect>
+<rect x="185" y="141" width="35" height="31" fill="rgba(99,129,246,1)" fill-opacity="0.3">
+</rect>
+<rect x="220" y="141" width="36" height="31" fill="rgba(67,96,240,1)" fill-opacity="0.3">
+</rect>
+<rect x="256" y="141" width="35" height="31" fill="rgba(5,10,172,1)" fill-opacity="0.3">
+</rect>
+<rect x="291" y="141" width="35" height="31" fill="rgba(27,42,184,1)" fill-opacity="0.3">
+</rect>
+<rect x="326" y="141" width="35" height="31" fill="rgba(36,54,188,1)" fill-opacity="0.3">
+</rect>
+<rect x="361" y="141" width="36" height="31" fill="rgba(59,85,224,1)" fill-opacity="0.3">
+</rect>
+<rect x="397" y="141" width="35" height="31" fill="rgba(85,115,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="432" y="141" width="35" height="31" fill="rgba(100,130,246,1)" fill-opacity="0.3">
+</rect>
+<rect x="44" y="109" width="35" height="30" fill="rgba(172,185,231,1)" fill-opacity="0.3">
+</rect>
+<rect x="79" y="109" width="36" height="30" fill="rgba(137,160,240,1)" fill-opacity="0.3">
+</rect>
+<rect x="115" y="109" width="35" height="30" fill="rgba(92,122,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="150" y="109" width="35" height="30" fill="rgba(49,72,207,1)">
+</rect>
+<rect x="185" y="109" width="35" height="30" fill="rgba(23,35,181,1)" fill-opacity="0.3">
+</rect>
+<rect x="220" y="109" width="36" height="30" fill="rgba(28,43,184,1)" fill-opacity="0.3">
+</rect>
+<rect x="256" y="109" width="35" height="30" fill="rgba(19,30,179,1)" fill-opacity="0.3">
+</rect>
+<rect x="291" y="109" width="35" height="30" fill="rgba(20,31,180,1)" fill-opacity="0.3">
+</rect>
+<rect x="326" y="109" width="35" height="30" fill="rgba(28,43,184,1)" fill-opacity="0.3">
+</rect>
+<rect x="361" y="109" width="36" height="30" fill="rgba(43,64,196,1)">
+</rect>
+<rect x="397" y="109" width="35" height="30" fill="rgba(115,143,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="432" y="109" width="35" height="30" fill="rgba(147,167,237,1)" fill-opacity="0.3">
+</rect>
+<rect x="44" y="76" width="35" height="31" fill="rgba(142,163,238,1)" fill-opacity="0.3">
+</rect>
+<rect x="79" y="76" width="36" height="31" fill="rgba(108,138,247,1)" fill-opacity="0.3">
+</rect>
+<rect x="115" y="76" width="35" height="31" fill="rgba(77,107,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="150" y="76" width="35" height="31" fill="rgba(79,109,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="185" y="76" width="35" height="31" fill="rgba(38,56,189,1)">
+</rect>
+<rect x="220" y="76" width="36" height="31" fill="rgba(21,32,180,1)" fill-opacity="0.3">
+</rect>
+<rect x="256" y="76" width="35" height="31" fill="rgba(12,19,175,1)" fill-opacity="0.3">
+</rect>
+<rect x="291" y="76" width="35" height="31" fill="rgba(12,20,176,1)" fill-opacity="0.3">
+</rect>
+<rect x="326" y="76" width="35" height="31" fill="rgba(21,32,180,1)" fill-opacity="0.3">
+</rect>
+<rect x="361" y="76" width="36" height="31" fill="rgba(73,103,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="397" y="76" width="35" height="31" fill="rgba(97,128,246,1)" fill-opacity="0.3">
+</rect>
+<rect x="432" y="76" width="35" height="31" fill="rgba(117,145,244,1)" fill-opacity="0.3">
+</rect>
+<rect x="44" y="44" width="35" height="30" fill="rgba(113,142,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="79" y="44" width="36" height="30" fill="rgba(164,179,233,1)" fill-opacity="0.3">
+</rect>
+<rect x="115" y="44" width="35" height="30" fill="rgba(103,134,247,1)" fill-opacity="0.3">
+</rect>
+<rect x="150" y="44" width="35" height="30" fill="rgba(63,91,232,1)" fill-opacity="0.3">
+</rect>
+<rect x="185" y="44" width="35" height="30" fill="rgba(30,45,185,1)" fill-opacity="0.3">
+</rect>
+<rect x="220" y="44" width="36" height="30" fill="rgba(13,21,176,1)" fill-opacity="0.3">
+</rect>
+<rect x="256" y="44" width="35" height="30" fill="rgba(5,10,172,1)" fill-opacity="0.3">
+</rect>
+<rect x="291" y="44" width="35" height="30" fill="rgba(27,41,183,1)" fill-opacity="0.3">
+</rect>
+<rect x="326" y="44" width="35" height="30" fill="rgba(35,53,188,1)" fill-opacity="0.3">
+</rect>
+<rect x="361" y="44" width="36" height="30" fill="rgba(57,83,221,1)" fill-opacity="0.3">
+</rect>
+<rect x="397" y="44" width="35" height="30" fill="rgba(84,114,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="432" y="44" width="35" height="30" fill="rgba(98,129,246,1)" fill-opacity="0.3">
+</rect>
+<rect x="44" y="11" width="35" height="31" fill="rgba(169,183,232,1)" fill-opacity="0.3">
+</rect>
+<rect x="79" y="11" width="36" height="31" fill="rgba(135,158,240,1)" fill-opacity="0.3">
+</rect>
+<rect x="115" y="11" width="35" height="31" fill="rgba(91,121,245,1)" fill-opacity="0.3">
+</rect>
+<rect x="150" y="11" width="35" height="31" fill="rgba(48,70,204,1)">
+</rect>
+<rect x="185" y="11" width="35" height="31" fill="rgba(22,34,181,1)" fill-opacity="0.3">
+</rect>
+<rect x="220" y="11" width="36" height="31" fill="rgba(27,42,184,1)" fill-opacity="0.3">
+</rect>
+<rect x="256" y="11" width="35" height="31" fill="rgba(19,29,179,1)" fill-opacity="0.3">
+</rect>
+<rect x="291" y="11" width="35" height="31" fill="rgba(19,30,179,1)" fill-opacity="0.3">
+</rect>
+<rect x="326" y="11" width="35" height="31" fill="rgba(27,42,184,1)" fill-opacity="0.3">
+</rect>
+<rect x="361" y="11" width="36" height="31" fill="rgba(42,62,193,1)">
+</rect>
+<rect x="397" y="11" width="35" height="31" fill="rgba(112,141,246,1)" fill-opacity="0.3">
+</rect>
+<rect x="432" y="11" width="35" height="31" fill="rgba(144,165,238,1)" fill-opacity="0.3">
+</rect>
+</g>
+</g>
+<g class="pltly-xaxis" data-range="-0.5,11.5">
+<g class="pltly-axis-labels">
+<line x1="61.629999999999995" y1="271" x2="61.629999999999995" y2="276" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="96.88" y1="271" x2="96.88" y2="276" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="132.13" y1="271" x2="132.13" y2="276" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="167.38" y1="271" x2="167.38" y2="276" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="202.63" y1="271" x2="202.63" y2="276" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="237.88" y1="271" x2="237.88" y2="276" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="273.13" y1="271" x2="273.13" y2="276" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="308.38" y1="271" x2="308.38" y2="276" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="343.63" y1="271" x2="343.63" y2="276" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="378.88" y1="271" x2="378.88" y2="276" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="414.13" y1="271" x2="414.13" y2="276" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="449.38" y1="271" x2="449.38" y2="276" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<text x="61.629999999999995" y="290.4" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Jan</text>
+<text x="96.88" y="290.4" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Feb</text>
+<text x="132.13" y="290.4" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Mar</text>
+<text x="167.38" y="290.4" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Apr</text>
+<text x="202.63" y="290.4" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">May</text>
+<text x="237.88" y="290.4" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Jun</text>
+<text x="273.13" y="290.4" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Jul</text>
+<text x="308.38" y="290.4" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Aug</text>
+<text x="343.63" y="290.4" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Sep</text>
+<text x="378.88" y="290.4" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Oct</text>
+<text x="414.13" y="290.4" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Nov</text>
+<text x="449.38" y="290.4" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Dec</text>
+</g>
+</g>
+<g class="pltly-yaxis" data-range="2016.5,2024.5">
+<g class="pltly-axis-labels">
+<line x1="43" y1="253.75" x2="38" y2="253.75" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="43" y1="221.25" x2="38" y2="221.25" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="43" y1="188.75" x2="38" y2="188.75" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="43" y1="156.25" x2="38" y2="156.25" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="43" y1="123.75" x2="38" y2="123.75" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="43" y1="91.25" x2="38" y2="91.25" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="43" y1="58.75" x2="38" y2="58.75" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="43" y1="26.25" x2="38" y2="26.25" stroke="var(--pltly-line, #444)" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<text x="35.6" y="257.95" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2017</text>
+<text x="35.6" y="225.45" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2018</text>
+<text x="35.6" y="192.95" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2019</text>
+<text x="35.6" y="160.45" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2020</text>
+<text x="35.6" y="127.95" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2021</text>
+<text x="35.6" y="95.45" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2022</text>
+<text x="35.6" y="62.95" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2023</text>
+<text x="35.6" y="30.45" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">2024</text>
+</g>
+</g>
+<g class="pltly-colorbar" data-trace="0">
+<rect class="pltly-cbbg" x="474.5" y="10" width="75.03812500000004" height="261" fill="rgba(0,0,0,0)" stroke="#444" stroke-width="0">
+</rect>
+<defs>
+<linearGradient id="pltly-clip-R0-cb0" x1="0" y1="1" x2="0" y2="0">
+<stop offset="0%" stop-color="rgb(220, 220, 220)" stop-opacity="1">
+</stop>
+<stop offset="30%" stop-color="rgb(106, 137, 247)" stop-opacity="1">
+</stop>
+<stop offset="40%" stop-color="rgb(90, 120, 245)" stop-opacity="1">
+</stop>
+<stop offset="50%" stop-color="rgb(70, 100, 245)" stop-opacity="1">
+</stop>
+<stop offset="65%" stop-color="rgb(40, 60, 190)" stop-opacity="1">
+</stop>
+<stop offset="100%" stop-color="rgb(5, 10, 172)" stop-opacity="1">
+</stop>
+</linearGradient>
+<clipPath id="pltly-clip-R0-cb0-range">
+<rect x="485" y="112.85" width="30" height="21.80000000000001">
+</rect>
+</clipPath>
+</defs>
+<rect class="pltly-cbfill" x="485" y="42" width="30" height="218" fill="url(#pltly-clip-R0-cb0)" opacity="0.3">
+</rect>
+<rect class="pltly-cbfill-range" x="485" y="42" width="30" height="218" fill="url(#pltly-clip-R0-cb0)" clip-path="url(#pltly-clip-R0-cb0-range)">
+</rect>
+<g class="pltly-cbaxis">
+<text x="518.4" y="264.199453125" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">200</text>
+<text x="518.4" y="209.689453125" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">300</text>
+<text x="518.4" y="155.16945312499996" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">400</text>
+<text x="518.4" y="100.65945312499998" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">500</text>
+<text x="518.4" y="46.13945312499999" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">600</text>
+</g>
+<text class="pltly-cbtitle" x="484.96" y="33" text-anchor="start" font-size="14" fill="var(--pltly-text, #444)" font-family="Inter" style="white-space:pre">Crashes</text>
+<rect class="pltly-cboutline" x="485" y="41.939453125" width="30" height="218.060546875" fill="none" stroke="#444" stroke-width="1">
+</rect>
+<g class="pltly-colorbar-mark" pointer-events="none">
+<line x1="481" x2="519" y1="123.75" y2="123.75" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4">
+</line>
+<line class="pltly-colorbar-line" x1="481" x2="519" y1="123.75" y2="123.75" stroke="var(--pltly-text, #444)" stroke-width="2">
+</line>
+<text class="pltly-colorbar-label" x="477" y="123.75" dy="0.35em" text-anchor="end" font-size="12" font-family="Inter" fill="var(--pltly-text, #444)" stroke="var(--pltly-paper-bg, #fff)" stroke-width="4" stroke-linejoin="round" paint-order="stroke">450</text>
+</g>
+</g>
+</svg>

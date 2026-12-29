@@ -178,6 +178,11 @@ export interface PlotProps extends PlotBaseProps {
   /** SVG backend only: how the pinned trace's legend item shows it's pinned, beyond the bold (`'box'`, the default,
    *  or `'none'`). See `SvgBackendProps.legendPinStyle`. */
   legendPinStyle?: SvgBackendProps['legendPinStyle']
+  /** SVG backend only: a heatmap's colorbar hovered (`colorbar.highlight`), at a value, and how many cells match; `null`
+   *  when it ends. See `SvgBackendProps.onColorbarHover`. */
+  onColorbarHover?: SvgBackendProps['onColorbarHover']
+  /** SVG backend only: the colorbar highlight marker's text. See `SvgBackendProps.colorbarLabel`. */
+  colorbarLabel?: SvgBackendProps['colorbarLabel']
 }
 
 export type { StyleOverride, StyleFn }

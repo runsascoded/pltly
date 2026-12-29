@@ -245,6 +245,8 @@ export interface HeatmapMark {
   zorder: number
   xaxis: XAxisId
   yaxis: YAxisId
+  /** Its color range (`zmin`, `zmax`): a cell's color's value is its z clamped to it. */
+  zrange: [number, number]
 }
 
 /** A scatter label (plotly `g.textpoint`): a `<text>` at `(x, y)`, its first line's baseline. */
@@ -2245,7 +2247,7 @@ function heatmapMark(t: ResolvedHeatmap, trace: HeatmapTrace, X: Mapped, Y: Mapp
   }
   const image = heatmapImage(t.calc, { color: t.color, xgap: trace.xgap, ygap: trace.ygap, zsmooth: trace.zsmooth }, { c2p: c2p(X), length: X.length }, { c2p: c2p(Y), length: Y.length })
   if (!image) return null
-  return { kind: 'heatmap', trace: t.index, image: { ...image, x: X.offset + image.x, y: Y.offset + image.y }, opacity: t.opacity, zorder: zorderOf(trace), xaxis: t.xaxis, yaxis: t.yaxis }
+  return { kind: 'heatmap', trace: t.index, image: { ...image, x: X.offset + image.x, y: Y.offset + image.y }, opacity: t.opacity, zorder: zorderOf(trace), xaxis: t.xaxis, yaxis: t.yaxis, zrange: t.zrange }
 }
 
 /**

@@ -29,6 +29,8 @@ export interface InteractFixture {
   inlineData?: true
   /** Logs `onLegendItem` and `onHiddenTracesChange` (`window.legendItemLogs`, and under the plot) */
   legendEvents?: true
+  /** Logs `onColorbarHover` (`window.colorbarLogs`, and under the plot) */
+  colorbarEvents?: true
   /** A part whose clicks are the app's: `onLegendItem` returns `false` for them (with `legendEvents`) */
   legendVeto?: 'swatch' | 'label'
   /** `onError` as `props` has it (pltly's default, or `false`), not the panel's logger. */
@@ -871,9 +873,35 @@ function legendTargetFixtures(): InteractFixture[] {
       svgOnly: true,
       width: 760,
       legendEvents: true,
+      colorbarEvents: true,
       props: daysFigure(() => 0),
       next: (_, n) => daysFigure(n % 2 ? y => 330 - thanksgiving.day(y) : () => 0),
     },
+    (() => {
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      const modes = ['near', 'above', 'below', false] as const
+      // z: 0–59, a row at a time; `zmax` 50, so the last 9 are colored (and match) as 50
+      const figure = (highlight: typeof modes[number], label?: true): InteractFixture['props'] => ({
+        data: [{
+          type: 'heatmap', x: months, y: [2020, 2021, 2022, 2023, 2024], ygap: 2, colorscale: 'Viridis', zmin: 0, zmax: 50,
+          z: [0, 1, 2, 3, 4].map(r => months.map((_, c) => r * 12 + c)),
+          colorbar: { title: { text: 'Count' }, ...{ highlight } as object },
+        }],
+        layout: { ...baseLayout, height: 300, margin: { t: 20, r: 10, b: 30, l: 50 }, hovermode: 'closest', yaxis: { dtick: 1 } },
+        config,
+        ...label && { colorbarLabel: (z: number) => `${Math.round(z)} crashes` },
+      })
+      return {
+        id: 'colorbar-highlight',
+        title: 'Colorbar highlight (`colorbar.highlight`): hover the bar to pick out cells by value',
+        note: "hover (or drag along, or tab to and arrow) the colorbar: the cells near that value stay, the rest fade; values past `zmax` (50) match as 50. \"next\" cycles `'near'` → `'above'` → `'below'` → off, then again with `colorbarLabel`",
+        svgOnly: true,
+        width: 600,
+        colorbarEvents: true,
+        props: figure('near'),
+        next: (_, n) => figure(modes[n % 4], n >= 4 || undefined),
+      } satisfies InteractFixture
+    })(),
     legendShapes('legend-shapes', 'Shapes as legend items (`shapes[].showlegend`)', "a swatch hides or shows its holiday's marks; the label is the app's (`label.click: false`)", { click: false }),
     legendShapes('legend-shapes-pin', 'Shapes as legend items, the label pinning (the default)', "a shape's item isn't pinned"),
     (fx => ({
