@@ -109,13 +109,18 @@ function HeatmapLive({ mark, area, clip, alpha, pending }: { mark: HeatmapMark, 
   const { box } = placed
   return (
     <foreignObject className={`pltly-heatmap pltly-heatmap-${pending ? 'pending' : 'live'}`} data-trace={mark.trace} x={box.x} y={box.y} width={box.width} height={box.height} opacity={mark.opacity === 1 ? undefined : mark.opacity} clipPath={clip} pointerEvents="none">
-      <canvas ref={ref} width={placed.width} height={placed.height} style={{ display: 'block', width: box.width, height: box.height }} />
+      <canvas ref={ref} width={placed.width} height={placed.height} style={{ display: 'block', width: box.width, height: box.height, imageRendering: cellsRendering(mark.image) }} />
     </foreignObject>
   )
 }
 
 /** A colorbar highlight's fade on a heatmap: the matching range, and what the rest fade to */
 type HeatmapFade = { range: [number, number], opacity: number }
+
+/** How a heatmap's bitmap scales: its cells (drawn 1:1 to device pixels) nearest-neighbor, so magnified (the loupe's
+ *  `<use>`, or a browser's zoom) their edges stay sharp; a smooth heatmap's (`zsmooth`, a pixel a cell) blended, as it
+ *  means to be */
+const cellsRendering = (image: HeatmapImage) => image.smooth ? undefined : 'pixelated'
 
 /** A heatmap (plotly `g.hm`): on a canvas, in an `<image>` (a live canvas until the first is encoded); as rects
  *  (`crispEdges`) where there's no canvas, and in a document of its own (`standalone`). Highlighted (`fade`), on a
@@ -132,7 +137,7 @@ export const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standal
   if (canvas) {
     if (!drawn) return <HeatmapLive mark={mark} area={area} clip={clip} pending />
     const { box } = drawn
-    return <image className="pltly-heatmap" data-trace={mark.trace} href={drawn.href} x={box.x} y={box.y} width={box.width} height={box.height} preserveAspectRatio="none" opacity={opacity} clipPath={clip} />
+    return <image className="pltly-heatmap" data-trace={mark.trace} href={drawn.href} x={box.x} y={box.y} width={box.width} height={box.height} preserveAspectRatio="none" imageRendering={cellsRendering(image)} opacity={opacity} clipPath={clip} />
   }
   const sx = image.width / image.pxWidth, sy = image.height / image.pxHeight
   return (

@@ -151,6 +151,32 @@ test.describe('lines (`touch-pan`: x shows 3–6 of 1–10, a controlled range)'
   })
 })
 
+/**
+ * In the page: a screenshot of the loupe (`shot`, a PNG, base64) down a line through it (a third of its radius right of
+ * its center, clear of the hovered cell's ring; its middle 3/4), as runs of one color: how many, and the colors of
+ * those a device pixel long. A pixel of the heatmap's bitmap (a device pixel) shows 2.5 long in the loupe, so drawn
+ * nearest-neighbor no run is shorter than 2; smoothed, the edges between cells are runs of blends, 1 long
+ */
+async function loupeRuns(shot: string) {
+  const img = new Image()
+  img.src = `data:image/png;base64,${shot}`
+  await img.decode()
+  const c = document.createElement('canvas')
+  Object.assign(c, { width: img.naturalWidth, height: img.naturalHeight })
+  const ctx = c.getContext('2d')!
+  ctx.drawImage(img, 0, 0)
+  const r = c.width / 2
+  const { data } = ctx.getImageData(Math.round(r + r / 3), 0, 1, c.height)
+  const runs: { color: string, n: number }[] = []
+  for (let y = Math.round(r / 4); y < Math.round(r * 7 / 4); y++) {
+    const color = [data[4 * y], data[4 * y + 1], data[4 * y + 2]].map(v => v.toString(16).padStart(2, '0')).join('')
+    const last = runs[runs.length - 1]
+    if (last?.color === color) last.n++
+    else runs.push({ color, n: 1 })
+  }
+  return { crossed: runs.length, blends: runs.filter(r => r.n === 1).map(r => r.color) }
+}
+
 test.describe('a heatmap, with `loupe` (`heatmap-touch-pan`)', () => {
   const id = 'heatmap-touch-pan'
   const plot = `[data-plot="${id}"][data-backend="svg"]`
@@ -209,5 +235,22 @@ test.describe('a heatmap, with `loupe` (`heatmap-touch-pan`)', () => {
       hovers: window.touchHoverLogs[`${plot.split('"')[1]}:svg`]?.length ?? 0,
     }), plot)
     expect(await state()).toEqual({ hovered: 1, pinned: 0, hovers: 1 })
+  })
+
+  test.describe('on a phone (2.625 device px a px, as a Pixel 7)', () => {
+    test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true })
+
+    test("the loupe's cells stay sharp: magnified, no edge between them blends", async ({ page }) => {
+      await open(page, id)
+      const { at } = await area(page, id)
+      const f = await fingers(page)
+      await f.down([at(0.5, 0.5)])
+      await page.waitForTimeout(500)
+      const ring = (await page.locator(`${plot} .pltly-loupe > circle`).last().boundingBox())!
+      const shot = (await page.screenshot({ clip: ring })).toString('base64')
+      await f.up()
+      // (3 rows' cells, none blended into the next)
+      expect(await page.evaluate(loupeRuns, shot)).toEqual({ crossed: 3, blends: [] })
+    })
   })
 })

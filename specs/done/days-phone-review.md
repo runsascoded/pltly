@@ -86,3 +86,5 @@ All six items are in, each with e2e tests (and gallery figures where it draws so
 4. `touch: 'pan'`, the long press, and `loupe` (`65223f0`).
 5. `legend.poles: 'bent'` (`99b2622`). "About 2 rows" holds where the items fit in 2 rows with their poles clear of the row below. Elsewhere it takes the least height without crossings, and it is never taller than straight poles.
 6. `hover: 'float'`.
+
+Follow-up from crashes' adoption of item 4: the loupe magnified a heatmap's bitmap smoothed, so its cells looked soft and the edges between rows smeared. The bitmap is drawn 1:1 to device pixels, so it now scales nearest-neighbor (`image-rendering: pixelated`, also on the live canvas). The loupe's `<use>` carries that, and its cells stay sharp. Smooth heatmaps (`zsmooth`) still blend. e2e (`svg-touch-pan.spec.ts`, at Pixel 7's 2.625 device pixel ratio): down a line through the loupe, the runs of one color, with none a device pixel long (blends). Without the fix there are five. Negative control: 1, failing.
