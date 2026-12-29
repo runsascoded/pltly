@@ -1735,7 +1735,7 @@ function heatmapMark(t, trace, X, Y, { heatmapImage }) {
     const image = heatmapImage(t.calc, { color: t.color, xgap: trace.xgap, ygap: trace.ygap, zsmooth: trace.zsmooth }, { c2p: c2p(X), length: X.length }, { c2p: c2p(Y), length: Y.length });
     if (!image)
         return null;
-    return { kind: 'heatmap', trace: t.index, image: { ...image, x: X.offset + image.x, y: Y.offset + image.y }, opacity: t.opacity, zorder: zorderOf(trace), xaxis: t.xaxis, yaxis: t.yaxis };
+    return { kind: 'heatmap', trace: t.index, image: { ...image, x: X.offset + image.x, y: Y.offset + image.y }, opacity: t.opacity, zorder: zorderOf(trace), xaxis: t.xaxis, yaxis: t.yaxis, zrange: t.zrange };
 }
 /**
  * plotly: bar/plot.ts — bars are snapped to whole pixels: `roundWithLine` when translucent or

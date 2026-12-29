@@ -196,6 +196,8 @@ export const HISTOGRAM_SPEC = {
 };
 const isGrid = (v) => Array.isArray(v) && v.every(isDataArray);
 const COLORBAR_SPEC = {
+    highlight: ['near', 'above', 'below', false],
+    highlightband: isFraction,
     thickness: isNonNegNumber,
     thicknessmode: ['pixels', 'fraction'],
     len: isNonNegNumber,

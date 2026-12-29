@@ -278,6 +278,8 @@ export interface HeatmapMark {
     zorder: number;
     xaxis: XAxisId;
     yaxis: YAxisId;
+    /** Its color range (`zmin`, `zmax`): a cell's color's value is its z clamped to it. */
+    zrange: [number, number];
 }
 /** A scatter label (plotly `g.textpoint`): a `<text>` at `(x, y)`, its first line's baseline. */
 export interface ScatterText {

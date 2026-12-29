@@ -1,0 +1,152 @@
+/**
+ * `<SvgPlot>`'s colorbar highlight (`colorbar.highlight`): the state (a trace's bar, at a value), its handlers (the
+ * mouse over the bar, a touch drag along it, its arrow keys), and `onColorbarHover`.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { highlightCount, highlightRange, zAtY } from './colorbarHighlight.js';
+import { hoverLabelText } from './ticks.js';
+const { abs, floor, log10, max, min, round } = Math;
+/** The default marker text: the value to the digits a pixel of the bar tells apart, in the bar's tick format */
+export function defaultColorbarLabel(cb, z) {
+    const step = abs(cb.zrange[1] - cb.zrange[0]) / max(cb.fill.height, 1);
+    const e = step > 0 ? floor(log10(step)) : 0;
+    // (by integers: `round(z / 0.1) * 0.1` can come out 0.30000000000000004)
+    return hoverLabelText(cb.axis, e < 0 ? round(z * 10 ** -e) / 10 ** -e : round(z / 10 ** e) * 10 ** e);
+}
+/** A pointer's y in the `<svg>`'s units */
+function svgY(e) {
+    const svg = e.currentTarget.ownerSVGElement;
+    const m = svg?.getScreenCTM();
+    if (!svg || !m)
+        return e.clientY;
+    return new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()).y;
+}
+export function useColorbarHighlight(scene, container, { fadeOpacity, colorbarLabel, onColorbarHover }) {
+    const [active, setActive] = useState(null);
+    // a touch dragging along a bar: the page doesn't scroll (`touch-action` on an SVG element doesn't stop it; a
+    // non-passive `touchmove` does)
+    const touching = useRef(false);
+    useEffect(() => {
+        const el = container.current;
+        if (!el)
+            return;
+        const onTouchMove = (e) => { if (touching.current && e.cancelable)
+            e.preventDefault(); };
+        el.addEventListener('touchmove', onTouchMove, { passive: false });
+        return () => el.removeEventListener('touchmove', onTouchMove);
+    }, [container]);
+    const [focused, setFocused] = useState(null);
+    // each bar's last value: focus resumes there
+    const last = useRef(new Map());
+    const bars = scene?.colorbars;
+    const barOf = useCallback((trace) => bars?.find(cb => cb.trace === trace && cb.highlight), [bars]);
+    // (a bar that's gone, or no longer highlights, ends it)
+    const live = active && barOf(active.trace) ? active : null;
+    const label = useCallback((z, trace) => {
+        if (colorbarLabel)
+            return colorbarLabel(z, trace);
+        const cb = barOf(trace);
+        return cb ? defaultColorbarLabel(cb, z) : `${z}`;
+    }, [colorbarLabel, barOf]);
+    // the event: as the value (or the cells) change, and `null` when it ends
+    const fired = useRef(null);
+    const onHoverRef = useRef(onColorbarHover);
+    onHoverRef.current = onColorbarHover;
+    useEffect(() => {
+        const cb = live && barOf(live.trace);
+        const mark = live && scene?.heatmaps.find(h => h.trace === live.trace);
+        const e = live && cb ? (() => {
+            const range = highlightRange(live.z, cb.highlight, cb.zrange);
+            return { curveNumber: live.trace, z: live.z, range, cells: mark ? highlightCount(mark.image.cells, range, mark.zrange) : 0 };
+        })() : null;
+        const key = e && JSON.stringify(e);
+        if (key === fired.current)
+            return;
+        fired.current = key;
+        onHoverRef.current?.(e);
+    }, [live, barOf, scene]);
+    const props = useCallback((cb) => {
+        if (!cb.highlight)
+            return undefined;
+        const { trace, zrange: [z0, z1] } = cb;
+        const [lo, hi] = [min(z0, z1), max(z0, z1)];
+        const now = live?.trace === trace ? live.z : last.current.get(trace) ?? (lo + hi) / 2;
+        const set = (z) => {
+            const v = min(max(z, lo), hi);
+            last.current.set(trace, v);
+            setActive({ trace, z: v });
+        };
+        const end = () => setActive(a => a?.trace === trace ? null : a);
+        const at = (e) => set(zAtY(cb.fill, cb.zrange, svgY(e)));
+        // (up, toward the bar's top: `zrange[1]`)
+        const up = z1 >= z0 ? 1 : -1;
+        return {
+            tabIndex: 0,
+            role: 'slider',
+            'aria-label': cb.title?.lines.join(' ') || 'Color scale',
+            'aria-orientation': 'vertical',
+            'aria-valuemin': lo,
+            'aria-valuemax': hi,
+            'aria-valuenow': now,
+            'aria-valuetext': label(now, trace),
+            style: { outline: 'none' },
+            // the mouse: over the bar; touch: a drag along it (captured), ending when it lifts. (A mouse press doesn't
+            // focus it: focus starts the keyboard's)
+            onPointerDown: e => {
+                if (e.pointerType === 'mouse') {
+                    e.preventDefault();
+                    return;
+                }
+                touching.current = true;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                at(e);
+            },
+            onPointerMove: e => { if (e.pointerType === 'mouse' || e.currentTarget.hasPointerCapture(e.pointerId))
+                at(e); },
+            onPointerLeave: e => { if (e.pointerType === 'mouse')
+                end(); },
+            onPointerUp: e => {
+                if (e.pointerType === 'mouse')
+                    return;
+                touching.current = false;
+                end();
+            },
+            onPointerCancel: () => {
+                touching.current = false;
+                end();
+            },
+            // the keyboard: focus picks the last value (or the middle); arrows step 5% (Shift: 1%), Home / End go to the
+            // ends; Escape or leaving ends it
+            onFocus: (e) => {
+                if (!e.currentTarget.matches(':focus-visible'))
+                    return;
+                setFocused(trace);
+                set(now);
+            },
+            onBlur: () => {
+                setFocused(f => f === trace ? null : f);
+                end();
+            },
+            onKeyDown: (e) => {
+                const step = (e.shiftKey ? 0.01 : 0.05) * (hi - lo) * up;
+                const z = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? now + step
+                    : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? now - step
+                        : e.key === 'Home' ? lo
+                            : e.key === 'End' ? hi
+                                : null;
+                if (e.key === 'Escape') {
+                    if (live?.trace !== trace)
+                        return;
+                    e.preventDefault();
+                    end();
+                    return;
+                }
+                if (z === null)
+                    return;
+                e.preventDefault();
+                set(z);
+            },
+        };
+    }, [live, label]);
+    return useMemo(() => ({ active: live, fadeOpacity, label, focused, props }), [live, fadeOpacity, label, focused, props]);
+}

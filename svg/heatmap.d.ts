@@ -56,6 +56,8 @@ export interface HeatmapCell {
     y0: number;
     x1: number;
     y1: number;
+    /** Its value (not clamped to the color range). */
+    z: number;
     /** `rgba(r, g, b, a)`. */
     color: string;
 }

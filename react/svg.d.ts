@@ -9,6 +9,7 @@ export type { SvgBackendProps, SvgCheckedProps, SvgConfig } from './SvgBackend.j
 export type { CustomHoverHandlers, PlotBaseProps } from './plot-props.js';
 export type { XRange, XRangeInput } from '../core/x-range.js';
 export type { PlotTheme } from '../core/theme.js';
+export type { ColorbarHoverEvent } from '../svg/colorbarHighlight.js';
 export * from './useAggregation.js';
 export * from './useMultiSeriesAggregation.js';
 export * from './AggregationControl.js';

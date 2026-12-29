@@ -56,6 +56,11 @@ export interface SvgBackendProps extends PlotBaseProps {
     /** How the pinned trace's legend item shows it's pinned, beyond the bold: `'box'` (default) or `'none'`; see
      *  `<SvgPlot legendPinStyle>`. */
     legendPinStyle?: SvgPlotProps['legendPinStyle'];
+    /** A heatmap's colorbar highlight (`colorbar.highlight`): the value on its bar, the values it picks, and how many
+     *  cells match; `null` when it ends. See `<SvgPlot onColorbarHover>`. */
+    onColorbarHover?: SvgPlotProps['onColorbarHover'];
+    /** The colorbar highlight marker's text for a value; see `<SvgPlot colorbarLabel>`. */
+    colorbarLabel?: SvgPlotProps['colorbarLabel'];
 }
 /** What `checkSvgProps` reads: `SvgBackendProps`, or `<Plot>`'s props on their way to it. */
 export type SvgCheckedProps = Partial<Record<(typeof SVG_UNSUPPORTED_PROPS)[number], unknown>> & {

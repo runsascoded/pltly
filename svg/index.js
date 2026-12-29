@@ -8,6 +8,7 @@ export { barText } from './barText.js';
 export { barCrossTraceCalc } from './bars.js';
 export { groupMeanCalc, groupMeans, positionMeans, trailingGroupMeans, trailingMeans } from './groupMeans.js';
 export { barStacks, stackTotalBox } from './stackTotals.js';
+export { colorbarHighlight, highlightCount, highlightMatch, highlightRange, yOfZ, zAtY, DEFAULT_HIGHLIGHT_BAND } from './colorbarHighlight.js';
 export * from './schema.js';
 export * from './scene.js';
 export * from './SvgPlot.js';

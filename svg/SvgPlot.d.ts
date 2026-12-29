@@ -15,6 +15,8 @@
 import { type CSSProperties, type ReactNode } from 'react';
 import { type AxisId, type Layout, type Trace } from './schema.js';
 import { type Scene } from './scene.js';
+import { type ColorbarHoverEvent } from './colorbarHighlight.js';
+import { type ColorbarRenderOpts } from './useColorbarHighlight.js';
 import { type MeasureText } from './legend.js';
 import { type StyleFn } from '../interaction/fade.js';
 import { type LegendTipFn, type OnLegendItem } from '../interaction/legend-targets.js';
@@ -108,6 +110,12 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     onUnhover?: (e: HoverEvent) => void;
     /** plotly `plotly_click`: a click/tap on the plot area that hits at least one point. */
     onClick?: (e: HoverEvent) => void;
+    /** A heatmap's colorbar highlight (`colorbar.highlight`): the value hovered on its bar (or dragged to, or stepped to
+     *  with its arrow keys), the values it picks, and how many cells match; `null` when it ends. */
+    onColorbarHover?: (e: ColorbarHoverEvent | null) => void;
+    /** The highlight marker's text, for value `z` on trace `curveNumber`'s colorbar (default: the bar's tick format,
+     *  with hover's extra digits), and the bar's `aria-valuetext`. */
+    colorbarLabel?: (z: number, curveNumber: number) => string;
     /** Keep hover labels through outside taps/clicks and drags. */
     disableHoverDismiss?: boolean;
     /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
@@ -168,4 +176,5 @@ export declare const SceneSvg: import("react").NamedExoticComponent<{
     overlay?: ReactNode;
     standalone?: boolean;
     glCanvas?: ScatterglModule["GlCanvas"];
+    colorbar?: ColorbarRenderOpts;
 }>;

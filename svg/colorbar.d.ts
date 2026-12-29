@@ -3,6 +3,8 @@ import type { MeasureText } from './legend.js';
 import type { MarginPush, PlotSize } from './margins.js';
 import type { ColorBar } from './schema.js';
 import type { Segment, Stroke, TickLabel } from './scene.js';
+import { type TickState } from './ticks.js';
+import { type ColorbarHighlight } from './colorbarHighlight.js';
 /** A trace's colorbar, before layout. */
 export interface ColorbarInput {
     trace: number;
@@ -62,6 +64,12 @@ export interface ColorbarScene {
         lines: string[];
         font: Font;
     } | null;
+    /** The color range: `zrange[0]` at the fill's bottom, `zrange[1]` at its top. */
+    zrange: [number, number];
+    /** `colorbar.highlight` (`null`: off). */
+    highlight: ColorbarHighlight | null;
+    /** The bar's axis, for a value's label (`hoverLabelText`). */
+    axis: TickState;
 }
 /**
  * plotly: colorbar/defaults.ts + draw.ts#drawColorBar (vertical, `xref` / `yref` `'paper'`; titles `'top'` or

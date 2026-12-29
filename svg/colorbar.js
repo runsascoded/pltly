@@ -6,7 +6,8 @@
 import { placeTickLabels, textBox } from './axisLabels.js';
 import { parseColor } from '../core/color.js';
 import { LINE_SPACING, splitLines } from './text.js';
-import { computeTicks } from './ticks.js';
+import { computeTicksWithState } from './ticks.js';
+import { colorbarHighlight } from './colorbarHighlight.js';
 const { max, min, round } = Math;
 // plotly: constants/alignment.ts
 const FROM_TL = { left: 0, center: 0.5, right: 1, bottom: 1, middle: 0.5, top: 0 };
@@ -95,7 +96,7 @@ export function layoutColorbar(cb, gs, { base, paper, font, measure }) {
     zb[1] = min(max((zb[1] + (zb[1] > zb[0] ? 1 : 0)) ? 1 : -1, zlo), zhi);
     const fillY = min(...zb);
     const fillH = max(max(...zb) - fillY, 2);
-    const t = computeTicks({
+    const { ticks: t, state: axis } = computeTicksWithState({
         type: 'linear',
         letter: 'y',
         length: axLength,
@@ -194,6 +195,9 @@ export function layoutColorbar(cb, gs, { base, paper, font, measure }) {
         })),
         font: tickfont,
         title: title && { x: moveX(title.x), y: title.y, lines: title.lines, font: titleFont },
+        zrange: [z0, z1],
+        highlight: colorbarHighlight(o),
+        axis,
     };
     const lFrac = FROM_TL[xanchor], rFrac = FROM_BR[xanchor];
     const tFrac = FROM_TL[yanchor], bFrac = FROM_BR[yanchor];
