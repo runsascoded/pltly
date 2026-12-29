@@ -355,6 +355,9 @@ export interface LayoutSceneOpts {
    *  give a layout with no more crossings or tiers than a fresh one: `<SvgPlot>` passes its last scene's, so items
    *  don't swap tiers when their x's move a little. */
   legendStrip?: readonly StripTier[]
+  /** `legend.placement: 'x'`: the strip's least height, in tiers: `<SvgPlot>` passes the unzoomed strip's
+   *  (`scene.legend.tiers`) while zoomed or panned, so the plot doesn't move as items leave the range */
+  legendStripTiers?: number
 }
 
 /** The module named `name`, if `modules` has it. */
@@ -1130,6 +1133,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     measure,
     itemSize: opts.legendItemSize,
     legendStrip: opts.legendStrip,
+    legendStripTiers: opts.legendStripTiers,
     legendAt: (mapped, gs) => t => {
       if (!t.at) return null
       if (t.at.axis === 'paper') {
@@ -1141,7 +1145,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
       if (l === undefined || !isFinite(l)) return null
       const [a, b] = m.range.map(m.abs)
       const px = m.abs(l)
-      return px >= min(a, b) - 0.5 && px <= max(a, b) + 0.5 ? px : null
+      return px >= min(a, b) - 0.5 && px <= max(a, b) + 0.5 ? px : 'off'
     },
     report,
     drawAxes: (gs, prev) => {
@@ -1381,8 +1385,9 @@ function layoutPasses(args: {
   measure: MeasureText
   itemSize?: LegendItemSize
   legendStrip?: readonly StripTier[]
-  /** `legend.placement: 'x'`: an item's x, in px, by the axes as drawn */
-  legendAt: (mapped: Record<AxisId, Mapped>, gs: PlotSize) => (t: LegendTraceInput) => number | null
+  legendStripTiers?: number
+  /** `legend.placement: 'x'`: an item's x, in px, by the axes as drawn (`'off'`: off its axis's range) */
+  legendAt: (mapped: Record<AxisId, Mapped>, gs: PlotSize) => (t: LegendTraceInput) => number | null | 'off'
   report: Report
   drawAxes: (gs: PlotSize, prev: Record<AxisId, AxisPrev>) => DrawnAxes
 }): { gs: PlotSize, legend: LegendScene | null, colorbars: ColorbarScene[], axes: DrawnAxes } {
@@ -1427,7 +1432,7 @@ function layoutPasses(args: {
     const drawn = args.drawAxes(gs, prev)
     if (autoexpand) axisPushes = axes.map(ax => drawn.results[ax.id].push)
     if (L && strip) {
-      const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip)
+      const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip, args.legendStripTiers)
       legend = r.scene
       if (autoexpand) legendPush = r.push
     }

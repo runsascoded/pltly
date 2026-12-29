@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { showsLegend, stripTiers, type LegendEntry, type LegendItemSize, type LegendScene, type MeasureText, type StripSlot } from './legend'
 import { autoMargins } from './margins'
-import { layoutScene } from './scene'
+import { layoutScene, type LayoutSceneOpts } from './scene'
 import type { Layout, Trace } from './schema'
 
 /** Deterministic stub: every character is half an em wide. */
 const { floor, max, min } = Math
 
 const measureText: MeasureText = (text, font) => ({ width: text.length * font.size / 2, height: font.size })
-const scene = (data: Trace[], layout: Layout) => layoutScene(data, { width: 500, height: 300, ...layout }, { width: 500, height: 300, measureText })
+const scene = (data: Trace[], layout: Layout, opts: Partial<LayoutSceneOpts> = {}) => layoutScene(data, { width: 500, height: 300, ...layout }, { width: 500, height: 300, measureText, ...opts })
 const line = (name: string, extra: Partial<Trace> = {}): Trace => ({ type: 'scatter', mode: 'lines', name, x: [0, 1], y: [0, 1], ...extra } as Trace)
 
 const r2 = (v: number) => Math.round(v * 100) / 100
@@ -454,7 +454,7 @@ describe("`legend.placement: 'x'`: items over their x, in tiers", () => {
     }
   })
 
-  it('in a figure: each pole at its x on the axis, down to the plot; the strip above pushes the top margin; an x off the range has none', () => {
+  it('in a figure: each pole at its x on the axis, down to the plot; the strip above pushes the top margin; an x off the range is left out', () => {
     const shapes: Layout['shapes'] = [
       { type: 'line', xref: 'x', x0: 2, x1: 2, y0: 0, y1: 1, yref: 'paper', name: 'two', showlegend: true, legendx: 2, line: { color: '#e6550d', width: 2 } },
       { type: 'line', xref: 'x', x0: 2.2, x1: 2.2, y0: 0, y1: 1, yref: 'paper', name: 'near two', showlegend: true, legendx: 2.2, line: { color: '#31a354', width: 2 } },
@@ -468,16 +468,29 @@ describe("`legend.placement: 'x'`: items over their x, in tiers", () => {
     const px = (v: number) => r2(x + width * v / 10)
     const legend = s.legend!
     expect(legend.items.map(i => [i.name, i.pole && r2(i.pole.x), i.pole && r2(i.pole.y2), i.pole?.color ?? null])).toEqual([
-      ['off', null, null, null],
       ['two', px(2), r2(y), '#e6550d'],
       ['near two', px(2.2), r2(y), '#31a354'],
       ['eight', px(8), r2(y), '#756bb1'],
     ])
-    // (two tiers: "near two" over its x, "two" a tier above it; "off", with no pole, at the left in the lower)
+    // (two tiers: "near two" over its x, "two" a tier above it)
     const rows = [...new Set(legend.items.map(i => r2(i.y)))]
     const [upper, lower] = [min(...rows), max(...rows)]
-    expect([rows.length, legend.items.map(i => [i.name, r2(i.y)])]).toEqual([2, [['off', lower], ['two', upper], ['near two', lower], ['eight', lower]]])
+    expect([rows.length, legend.items.map(i => [i.name, r2(i.y)])]).toEqual([2, [['two', upper], ['near two', lower], ['eight', lower]]])
     // (the strip sits right over the plot, which it pushed down)
-    expect([r2(legend.y + legend.height), y > 10]).toEqual([r2(y), true])
+    expect([r2(legend.y + legend.height), y > 10, legend.tiers]).toEqual([r2(y), true, 2])
+  })
+
+  it('zoomed: items off the range are left out, and `legendStripTiers` keeps the strip as tall (the plot stays put)', () => {
+    const shapes: Layout['shapes'] = [2, 2.2, 8].map((v, i) => ({ type: 'line' as const, xref: 'x' as const, x0: v, x1: v, y0: 0, y1: 1, yref: 'paper' as const, name: `at ${v}`, showlegend: true, legendx: v, line: { color: ['#e6550d', '#31a354', '#756bb1'][i], width: 2 } }))
+    const layout: Layout = { margin: { t: 10, b: 30, l: 40, r: 20 }, shapes, legend: { placement: 'x', showall: true, swatch: { click: 'toggle' } } }
+    const full = scene([line('a', { x: [0, 10], showlegend: false })], { ...layout, xaxis: { range: [0, 10] } })
+    const zoomed = (opts: Partial<LayoutSceneOpts>) => scene([line('a', { x: [0, 10], showlegend: false })], { ...layout, xaxis: { range: [5, 10] } }, opts)
+    const [fresh, kept] = [zoomed({}), zoomed({ legendStripTiers: full.legend!.tiers })]
+    expect([full, fresh, kept].map(s => [s.legend!.items.map(i => i.name), s.legend!.tiers, r2(s.plot.y)])).toEqual([
+      [['Hide all', 'at 2', 'at 2.2', 'at 8'], 2, r2(full.plot.y)],
+      [['Hide all', 'at 8'], 1, r2(fresh.plot.y)],
+      [['Hide all', 'at 8'], 2, r2(full.plot.y)],
+    ])
+    expect(fresh.plot.y < full.plot.y).toBe(true)
   })
 })

@@ -66,6 +66,13 @@ Today the hovered cell isn't marked, so on a phone you can't tell which cell the
 - **Off-range items:** items whose `legendx` is outside the visible x get packed into the strip at misleading places. Zoomed to Oct 15 – Nov 30, Labor Day sits right beside DST ends, and DST begins and Memorial Day sit at the left edge, looking in range. Either pin them to the nearer edge with an arrow ("← Labor Day"), or leave them out of the strip while they're off the range.
 - **Height:** the strip's tier count changes with the zoom (2 → 1), so the plot jumps up. Keep the strip's unzoomed height while zoomed.
 
+**Done:**
+- Off-range items are left out of the strip while they're off the range: `layoutLegend`'s `at` says `'off'` for them, versus `null` for items with no x, like "Hide all", which stay. An edge arrow would still read as standing over an x.
+- Height: zoomed or panned, `<SvgPlot>` passes the unzoomed strip's tier count (`scene.legend.tiers`) as `legendStripTiers`, the strip's least height, so the plot stays put. It can still grow taller, if the zoom makes items crowd. Unzoomed, it's whatever the layout needs. A controlled `xRange` counts as unzoomed: the app owns that range.
+- Tests:
+  - unit: `legend.test.ts`;
+  - e2e: `heatmap-cells.spec.ts`, where a zoom box over days 160–290 leaves "Hide all" and Labor Day, at the same plot top, and a double-click brings them all back.
+
 ## 5. The staircase on a phone
 
 /days?a=memorial&hc=middle on a Pixel 7 gives 6 tiers (3 in the usual view), so the plot drops 57px. Every fall item flips left of its pole and each takes its own tier, and "Hide all" takes the middle of tier 1, which blocks Labor Day there. Per-tier flips, and x-less items put where they fit, look like they could reach about 4 tiers. /days's e2e expects exactly that one move on a phone, so it'll catch the fix.

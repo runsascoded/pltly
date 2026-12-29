@@ -443,9 +443,12 @@ function SvgPlotView({
   // `legend.placement: 'x'`: the last layout's tiers, kept while they work (an item's x moving a little doesn't swap
   // it with its neighbor's tier)
   const stripRef = useRef<StripTier[] | undefined>(undefined)
+  // (and, zoomed or panned, as many tiers as unzoomed: the plot doesn't move as items leave the range)
+  const tiersRef = useRef<number | undefined>(undefined)
+  const zoomed = view !== ranged
   const scene = useMemo(() => {
     if (!w) return null
-    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, modules, legendStrip: stripRef.current }
+    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, modules, legendStrip: stripRef.current, legendStripTiers: zoomed ? tiersRef.current : undefined }
     // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
     const hide = soloMode === 'hide' && !!activeTrace
     const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all
@@ -469,10 +472,11 @@ function SvgPlotView({
     const targets = fadeTargets(all, fadeActive, { fadeOpacity, activeStyle, inactiveStyle })
     if (!targets.some(Boolean)) return base
     return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), means(base))
-  }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle])
+  }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle, zoomed])
 
   sceneRef.current = scene
   if (scene?.legend?.strip) stripRef.current = scene.legend.strip
+  if (!zoomed) tiersRef.current = scene?.legend?.tiers
   const colorbarOpts = useColorbarHighlight(scene, ref, { fadeOpacity: fadeOpacity ?? DEFAULT_FADE_OPACITY, colorbarLabel, onColorbarHover })
 
   useEffect(() => { if (ref.current && w) recordFigure(ref.current, { data: all, layout: { ...view, width: w, height: h }, legendItem, modules }) }, [all, view, w, h, legendItem, modules])

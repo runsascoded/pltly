@@ -198,3 +198,31 @@ test.describe('on a phone (Pixel 7)', () => {
     ])
   })
 })
+
+test("zoomed in, the strip leaves out the days off the range and stays as tall (the plot doesn't move); a double-click brings them back", async ({ page }) => {
+  await open(page)
+  const { at } = await cells(page)
+  const state = () => page.locator(root).evaluate(r => ({
+    items: [...r.querySelectorAll('g.pltly-legend-item')].map(g => g.getAttribute('data-name')),
+    poles: r.querySelectorAll('.pltly-legend-pole').length,
+    top: Math.round(r.querySelector('.pltly-plot-bg')!.getBoundingClientRect().top),
+  }))
+  const steps = [await state()]
+  // a zoom box from day 160 to day 290 (y is fixed: x only): Labor Day's the only one in it
+  const [a, b] = [at(160, 2020), at(290, 2020)]
+  await page.mouse.move(a.x, a.y)
+  await page.mouse.down()
+  await page.mouse.move(b.x, b.y, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(async () => (await state()).items.length).toBeLessThan(steps[0].items.length)
+  steps.push(await state())
+  await page.mouse.dblclick(a.x, a.y)
+  await expect.poll(async () => (await state()).items.length).toBe(steps[0].items.length)
+  steps.push(await state())
+  const top = steps[0].top
+  expect(steps).toEqual([
+    { items: ['Hide all', 'DST starts', 'Memorial Day', 'Labor Day', 'Halloween', 'DST ends', 'Thanksgiving'], poles: 6, top },
+    { items: ['Hide all', 'Labor Day'], poles: 1, top },
+    { items: ['Hide all', 'DST starts', 'Memorial Day', 'Labor Day', 'Halloween', 'DST ends', 'Thanksgiving'], poles: 6, top },
+  ])
+})
