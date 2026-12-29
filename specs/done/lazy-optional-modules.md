@@ -54,3 +54,27 @@ Measured with `pnpm consumer-size ~/c/hccs/path/www <scratch>` (new: builds path
    - **Adopting:** an app that imports `useDataTable` / `PlotDataTable` (crashes: 5 plots) imports them from `pltly/react/datatable`; `figureTable` etc. from `pltly/core/table`.
 4. **The strip's tiers are a module** (`strip`, `pltly/svg/modules`): 300.4 KB (−1.1; −5.2 under the pin). `stripTiers` and its helpers move to `svg/strip.ts`; `layoutScene` asks for the module when `legend.placement` is `'x'` (strict: an error naming the import; `strict: false`, a warning and a row). The placing (poles, flips, the strip's box) stays in `layoutLegend`, which takes the module as it takes the items' x's.
    - **Adopting:** a plot with `legend.placement: 'x'` (crashes' /days) passes `strip` in `modules`, beside `heatmap`.
+
+## Done
+
+path's first load, as its test counts it: **300.4 KB** gzipped, from 309.3 before this work and 305.6 on its pin (`2edec41`). Every candidate is out of it:
+
+| Candidate | Now | How |
+|---|---|---|
+| The hover dock | its readout, `DockPanel` (1.9 KB), loads with `import()` when a chart first docks | `react/lazy.tsx` |
+| The data table | `PlotDataTable` (2.3 KB) and `core/table` (2.4 KB) load with `import()` when a chart first shows one | `react/lazy.tsx`; entries `pltly/react/datatable`, `pltly/core/table` |
+| The colorbar highlight, and the heatmap's drawing | in the `heatmap` module, which every app that draws a colorbar passes already | `pltly/svg/modules` |
+| The pinch | in the `pan` module already | `pltly/svg/modules` |
+| The strip (`legend.placement: 'x'`) | its tiers in the `strip` module | `pltly/svg/modules` |
+
+`check-dist` keeps each out: 14 files only `pltly/svg/modules` reaches, and 3 that only their own entries reach.
+
+Left in: `legendButtons` (0.5 KB gzipped, its rendering woven through `LegendLayer`), and the hover defaults and legend targets that every plot uses.
+
+A module fits where an app names what a figure needs (a trace type, a legend placement): a Worker or `sceneToSvg` then draws the same plot, with no runtime loading. `import()` fits a component a chart shows on demand (the dock, the table), which the app doesn't name.
+
+**Adopting:**
+- path: nothing to change.
+- crashes:
+  - `useDataTable` comes from `pltly/react/datatable` (5 plots);
+  - `/days` (`DaysHeatmap`, `placement: "x"`) passes `strip` beside `heatmap` and `pan`. Without it, the plot fails, naming the import.
