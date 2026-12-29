@@ -126,6 +126,59 @@ describe('layoutScene: heatmaps', () => {
     ])
   })
 
+  /** `grid` with its colorbar shown */
+  const shown = (colorbar: ColorBar): HeatmapTrace => ({ ...grid, showscale: undefined, colorbar })
+
+  it("`orientation: 'h'` under the plot, on the figure (`yref: 'container'`, `y: 0`): along its foot, the plot's bottom margin the requested one plus the bar's height; its labels under it, `xpad` in from the plot's ends", () => {
+    const s = scene([shown({ orientation: 'h', yref: 'container', y: 0, yanchor: 'bottom', thickness: 10 })])
+    const cb = s.colorbars[0]
+    const { x, y, width, height } = s.plot
+    expect({
+      orientation: cb.orientation,
+      foot: cb.bg.y + cb.bg.height,
+      bottomMargin: 300 - (y + height),
+      fill: [cb.fill.x, cb.fill.x + cb.fill.width, cb.fill.height],
+      labels: cb.labels.map(l => l.lines[0]),
+      under: cb.labels.every(l => l.box.top >= cb.fill.y + cb.fill.height),
+      // (the stops run left to right, as up a vertical bar)
+      stops: [cb.fill.stops[0].color, cb.fill.stops[cb.fill.stops.length - 1].color],
+      plot: [x, width],
+    }).toEqual({
+      orientation: 'h',
+      foot: 300,
+      bottomMargin: 50 + cb.bg.height,
+      fill: [x + 10, x + width - 10, 10],
+      labels: ['2', '4', '6', '8'],
+      under: true,
+      stops: ['rgb(5, 10, 172)', 'rgb(178, 10, 28)'],
+      // (no bar beside it: the plot keeps the requested margins' width)
+      plot: [50, 400],
+    })
+  })
+
+  it("`orientation: 'h'` over the plot (plotly's default place: `y` 1.02, anchored at its bottom), pushing the top margin; its title past its right end", () => {
+    const s = scene([shown({ orientation: 'h', title: { text: 'Count' } })])
+    const cb = s.colorbars[0]
+    const { x, y, width } = s.plot
+    expect({
+      over: cb.bg.y + cb.bg.height <= y,
+      pushed: y > 50,
+      inside: cb.bg.y >= 0,
+      fill: [cb.fill.x, cb.fill.height],
+      // (the title, 'Count': 30px at the mock's 6 a character, 5px clear of the bar's end and of the background's, which
+      // is 10px in from the plot's)
+      title: cb.title && [cb.title.x, cb.title.lines],
+      barEnd: cb.fill.x + cb.fill.width,
+    }).toEqual({ over: true, pushed: true, inside: true, fill: [x + 10, 30], title: [x + width - 10 - 5 - 30, ['Count']], barEnd: x + width - 10 - 5 - 30 - 5 })
+  })
+
+  it("a vertical colorbar on the figure (`xref: 'container'`, `x: 1`, anchored at its right): at the figure's right edge, the plot's right margin the requested one plus its background's reach", () => {
+    const s = scene([shown({ xref: 'container', x: 1 })])
+    const cb = s.colorbars[0]
+    const { x, width } = s.plot
+    expect([round(cb.bg.x + cb.bg.width), 500 - (x + width)]).toEqual([500, 50 + 500 - cb.bg.x])
+  })
+
   it("rejects a colorbar off plotly's range (-2 to 3 of the plot)", () => {
     const error = (colorbar: ColorBar) => {
       try { scene([{ ...grid, colorbar }]); return null } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }

@@ -16,7 +16,7 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import { yAxisIdOf, type AxisId, type Layout, type ShapeLayout, type Trace, type YAxisId } from './schema'
 import { layoutRange, layoutScene, marksInOrder, moduleOf, needsModule, reporter, type AxisScene, type BarMark, type GridScene, type HeatmapMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
 import type { ColorbarScene } from './colorbar'
-import { highlightMatch, highlightRange, yOfZ, type ColorbarHoverEvent } from './colorbarHighlight'
+import { highlightMatch, highlightRange, posOfZ, type ColorbarHoverEvent } from './colorbarHighlight'
 import type { HeatmapCell, HeatmapImage } from './heatmap'
 import { defaultColorbarLabel, useColorbarHighlight, type ColorbarRenderOpts } from './useColorbarHighlight'
 import type { ImageScene } from './images'
@@ -814,28 +814,43 @@ const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standalone, fa
 
 /** A colorbar's highlight, as drawn: its value, the range it picks, the marker's text, what the rest fade to, which
  *  side of the bar the plot is on */
-type ColorbarMark = { z: number, range: [number, number], label: string, fadeOpacity: number, plotSide: 'left' | 'right', halo: string }
+type ColorbarMark = { z: number, range: [number, number], label: string, fadeOpacity: number, plotSide: 'left' | 'right' | 'top' | 'bottom', halo: string }
 
-/** plotly: colorbar/draw.ts — background, the scale as a vertical gradient, ticks and labels, title, outline. With a
- *  highlight (`colorbar.highlight`), the bar faded outside its range, a line at its value and its label on the plot's
- *  side; `props`: an interactive bar's handlers. */
+/** plotly: colorbar/draw.ts — background, the scale as a gradient (up the bar, or along a horizontal one), ticks and
+ *  labels, title, outline. With a highlight (`colorbar.highlight`), the bar faded outside its range, a line across it
+ *  at its value and its label on the plot's side; `props`: an interactive bar's handlers. */
 function ColorbarLayer({ cb, id, mark, focused, props }: { cb: ColorbarScene, id: string, mark?: ColorbarMark | null, focused?: boolean, props?: SVGProps<SVGGElement> }) {
   const { bg, fill, outline, tickMarks, labels, font, title } = cb
-  const yOf = (z: number) => yOfZ(fill, cb.zrange, z)
-  const rangeY = mark && [yOf(mark.range[0]), yOf(mark.range[1])].sort((a, b) => a - b)
-  const markY = mark && yOf(mark.z)
+  const h = cb.orientation === 'h'
+  const range = mark && [posOfZ(cb, mark.range[0]), posOfZ(cb, mark.range[1])].sort((a, b) => a - b)
+  const at = mark && posOfZ(cb, mark.z)
+  // the line across the bar at the value, 4px past each side
+  const line = at === null || at === undefined ? null
+    : h ? { x1: at, x2: at, y1: fill.y - 4, y2: fill.y + fill.height + 4 }
+    : { x1: fill.x - 4, x2: fill.x + fill.width + 4, y1: at, y2: at }
+  const text = mark && at !== null && at !== undefined && (
+    mark.plotSide === 'top' ? { x: at, y: fill.y - 8, dy: undefined, anchor: 'middle' as const }
+    : mark.plotSide === 'bottom' ? { x: at, y: fill.y + fill.height + 8, dy: '0.75em', anchor: 'middle' as const }
+    : mark.plotSide === 'left' ? { x: fill.x - 8, y: at, dy: '0.35em', anchor: 'end' as const }
+    : { x: fill.x + fill.width + 8, y: at, dy: '0.35em', anchor: 'start' as const })
   return (
     <g className="pltly-colorbar" data-trace={cb.trace} {...props}>
       {focused && <rect className="pltly-colorbar-focus" x={bg.x - 2} y={bg.y - 2} width={bg.width + 4} height={bg.height + 4} rx={4} fill="none" stroke={font.color} strokeWidth={1.5} strokeOpacity={0.8} pointerEvents="none" />}
       <rect className="pltly-cbbg" x={bg.x} y={bg.y} width={bg.width} height={bg.height} fill={bg.fill} stroke={bg.stroke} strokeWidth={bg.strokeWidth} />
       <defs>
-        <linearGradient id={id} x1={0} y1={1} x2={0} y2={0}>
+        <linearGradient id={id} x1={0} y1={h ? 0 : 1} x2={h ? 1 : 0} y2={0}>
           {fill.stops.map((s, i) => <stop key={i} offset={`${s.offset * 100}%`} stopColor={s.color} stopOpacity={s.opacity} />)}
         </linearGradient>
-        {rangeY && <clipPath id={`${id}-range`}><rect x={fill.x} y={rangeY[0]} width={fill.width} height={rangeY[1] - rangeY[0]} /></clipPath>}
+        {range && (
+          <clipPath id={`${id}-range`}>
+            {h
+              ? <rect x={range[0]} y={fill.y} width={range[1] - range[0]} height={fill.height} />
+              : <rect x={fill.x} y={range[0]} width={fill.width} height={range[1] - range[0]} />}
+          </clipPath>
+        )}
       </defs>
       <rect className="pltly-cbfill" x={fill.x} y={fill.y} width={fill.width} height={fill.height} fill={`url(#${id})`} opacity={mark ? mark.fadeOpacity : undefined} />
-      {rangeY && <rect className="pltly-cbfill-range" x={fill.x} y={fill.y} width={fill.width} height={fill.height} fill={`url(#${id})`} clipPath={`url(#${id}-range)`} />}
+      {range && <rect className="pltly-cbfill-range" x={fill.x} y={fill.y} width={fill.width} height={fill.height} fill={`url(#${id})`} clipPath={`url(#${id}-range)`} />}
       <g className="pltly-cbaxis">
         {tickMarks && tickMarks.segments.map((s, i) => <SegmentLine key={i} s={s} stroke={tickMarks.color} width={tickMarks.width} />)}
         {labels.map((l, i) => <Label key={i} label={l} font={font} />)}
@@ -846,16 +861,16 @@ function ColorbarLayer({ cb, id, mark, focused, props }: { cb: ColorbarScene, id
         </text>
       )}
       <rect className="pltly-cboutline" x={outline.x} y={outline.y} width={outline.width} height={outline.height} fill="none" stroke={outline.stroke} strokeWidth={outline.strokeWidth} />
-      {mark && markY !== null && (
+      {mark && line && text && (
         <g className="pltly-colorbar-mark" pointerEvents="none">
-          <line x1={fill.x - 4} x2={fill.x + fill.width + 4} y1={markY} y2={markY} stroke={mark.halo} strokeWidth={4} />
-          <line className="pltly-colorbar-line" x1={fill.x - 4} x2={fill.x + fill.width + 4} y1={markY} y2={markY} stroke={font.color} strokeWidth={2} />
+          <line {...line} stroke={mark.halo} strokeWidth={4} />
+          <line className="pltly-colorbar-line" {...line} stroke={font.color} strokeWidth={2} />
           <text
             className="pltly-colorbar-label"
-            x={mark.plotSide === 'left' ? fill.x - 8 : fill.x + fill.width + 8}
-            y={markY}
-            dy="0.35em"
-            textAnchor={mark.plotSide === 'left' ? 'end' : 'start'}
+            x={text.x}
+            y={text.y}
+            dy={text.dy}
+            textAnchor={text.anchor}
             fontSize={font.size}
             fontFamily={font.family}
             fill={font.color}
@@ -910,7 +925,9 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
     const { plot } = scene
     const mark: ColorbarMark = {
       z: active.z, range, label, fadeOpacity,
-      plotSide: cb.fill.x + cb.fill.width / 2 > plot.x + plot.width / 2 ? 'left' : 'right',
+      plotSide: cb.orientation === 'h'
+        ? cb.fill.y + cb.fill.height / 2 > plot.y + plot.height / 2 ? 'top' : 'bottom'
+        : cb.fill.x + cb.fill.width / 2 > plot.x + plot.width / 2 ? 'left' : 'right',
       halo: scene.paperBg,
     }
     return { trace: active.trace, fade: { range, opacity: fadeOpacity }, mark }

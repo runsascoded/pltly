@@ -331,15 +331,25 @@ export interface ColorBar {
   highlight?: 'near' | 'above' | 'below' | false
   /** pltly's: `'near'`'s half-width, a fraction of the color range (default 0.05: the value ± 5%). */
   highlightband?: number
-  /** Default 30 (px), or a fraction of the plot's width with `thicknessmode: 'fraction'`. */
+  /** `'v'` (default): the bar stands beside the plot, its scale running up; `'h'`: it lies along the plot (over it by
+   *  default; under it with `yref: 'container'`, `y: 0`), its scale running left to right, its ticks under it. */
+  orientation?: 'v' | 'h'
+  /** Default 30 (px), or a fraction of the plot's width (`'h'`: height) with `thicknessmode: 'fraction'`. */
   thickness?: number
   thicknessmode?: 'pixels' | 'fraction'
-  /** Default 1 (the plot's height), or px with `lenmode: 'pixels'`. */
+  /** Default 1 (the plot's height; `'h'`: width), or px with `lenmode: 'pixels'`. */
   len?: number
   lenmode?: 'fraction' | 'pixels'
-  /** Default 1.02, anchored `'left'`. */
+  /** `'paper'` (default): `x` is a fraction of the plot area's width; `'container'`: of the figure's, and the bar
+   *  reserves its side's margin (as a container-referenced legend does), so the plot and its axes keep clear of it. */
+  xref?: 'paper' | 'container'
+  /** As `xref`, for `y`: e.g. `orientation: 'h'`, `yref: 'container'`, `y: 0` puts the bar along the figure's foot,
+   *  under the x axis. */
+  yref?: 'paper' | 'container'
+  /** Default 1.02 (`'container'`: 1), anchored `'left'` (`'container'`: `'right'`); `'h'`: 0.5, `'center'`. */
   x?: number
-  /** Default 0.5, anchored `'middle'`. */
+  /** Default 0.5, anchored `'middle'`; `'h'`: 1.02 anchored `'bottom'` (over the plot), or with `yref: 'container'`
+   *  1 anchored `'top'`. */
   y?: number
   xanchor?: 'left' | 'center' | 'right'
   yanchor?: 'top' | 'middle' | 'bottom'
@@ -353,8 +363,10 @@ export interface ColorBar {
   borderwidth?: number
   bordercolor?: string
   bgcolor?: string
-  /** Its font defaults to the tick font's family, 1.2× its size. */
-  title?: { text?: string, font?: { size?: number, color?: string, family?: string }, side?: 'top' | 'bottom' }
+  /** Its font defaults to the tick font's family, 1.2× its size. `side`: `'top'` (the default) or `'bottom'` of a
+   *  vertical bar; over a horizontal one (`'top'`), under its labels (`'bottom'`), or past its right end (`'right'`, the
+   *  default) */
+  title?: { text?: string, font?: { size?: number, color?: string, family?: string }, side?: 'top' | 'bottom' | 'right' }
   tickmode?: TickMode
   nticks?: number
   dtick?: number | string
@@ -1127,10 +1139,13 @@ const isGrid = (v: unknown) => Array.isArray(v) && v.every(isDataArray)
 const COLORBAR_SPEC: SpecNode = {
   highlight: ['near', 'above', 'below', false],
   highlightband: isFraction,
+  orientation: ['v', 'h'],
   thickness: isNonNegNumber,
   thicknessmode: ['pixels', 'fraction'],
   len: isNonNegNumber,
   lenmode: ['fraction', 'pixels'],
+  xref: ['paper', 'container'],
+  yref: ['paper', 'container'],
   x: isPaperPosition,
   y: isPaperPosition,
   xanchor: ['left', 'center', 'right'],
@@ -1142,7 +1157,7 @@ const COLORBAR_SPEC: SpecNode = {
   borderwidth: isNonNegNumber,
   bordercolor: isString,
   bgcolor: isString,
-  title: { text: isString, font: isFont, side: ['top', 'bottom'] },
+  title: { text: isString, font: isFont, side: ['top', 'bottom', 'right'] },
   tickmode: ['auto', 'linear', 'array'],
   nticks: isNonNegNumber,
   dtick: (v: unknown) => isNumber(v) || isString(v),

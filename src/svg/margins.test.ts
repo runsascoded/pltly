@@ -33,6 +33,16 @@ describe('autoMargins (plotly autoMargin + doAutoMargin)', () => {
     expect(autoMargins(margin, size, [], [{ b: 100 }])).toEqual({ l: 60, r: 10, t: 40, b: 110, w: 830, h: 390 })
   })
 
+  it("added margins (pltly's container-referenced colorbars) go past the requested margin and the pushes, not in them", () => {
+    // (a reserved 60 fits in the requested 110: plotly's rule; an added 60 goes past it, and past an axis's push)
+    expect([
+      autoMargins(margin, size, [], [{ b: 60 }]).b,
+      autoMargins(margin, size, [], [], [{ b: 60 }]).b,
+      autoMargins(margin, size, [{ x: 0, y: 0, l: 0, r: 0, t: 0, b: 150 }], [], [{ b: 60 }]).b,
+      autoMargins(margin, size, [], [{ b: 200 }], [{ b: 60 }]).b,
+    ]).toEqual([110, 170, 220, 110 + 90 + 60])
+  })
+
   it('base size is the requested margins, rounded; changes within 1px don\'t count', () => {
     const gs = baseSize({ l: 60.4, r: 10, t: 40, b: 109.6 }, size)
     expect(gs).toEqual({ l: 60, r: 10, t: 40, b: 110, w: 830, h: 390 })

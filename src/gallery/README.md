@@ -204,6 +204,18 @@ The months of 520 or more, including those past `zmax` (600), which are colored,
 
 ![`highlight: 'above'`: at or above it][colorbar-highlight-above]
 
+### `colorbar.orientation: 'h'`, under the plot, on a phone
+
+pltly: the bar along the figure's foot (`yref: 'container'`, `y: 0`, `yanchor: 'bottom'`), its height added to the bottom margin under the x axis's labels, so the heatmap takes the width. Hovered at 450, as above: the marker's label goes over the bar, the plot's side.
+
+![`colorbar.orientation: 'h'`, under the plot, on a phone][colorbar-h-under]
+
+### …over the plot: plotly's default place
+
+`orientation: 'h'` alone: `y` 1.02, anchored at the bar's bottom, pushing the top margin; the title past the bar's right end (plotly's default `side` for a horizontal bar).
+
+![…over the plot: plotly's default place][colorbar-h-over]
+
 [pie-expenses]: svg/pie-expenses.svg
 [pie-expenses-legend]: svg/pie-expenses-legend.svg
 [pie-donut]: svg/pie-donut.svg
@@ -237,3 +249,5 @@ The months of 520 or more, including those past `zmax` (600), which are colored,
 [bars-position-room-end]: svg/bars-position-room-end.svg
 [colorbar-highlight-near]: svg/colorbar-highlight-near.svg
 [colorbar-highlight-above]: svg/colorbar-highlight-above.svg
+[colorbar-h-under]: svg/colorbar-h-under.svg
+[colorbar-h-over]: svg/colorbar-h-over.svg

@@ -104,8 +104,8 @@ src/
 │   ├── histogram.ts     # `histogram` bins (plotly autoBin, shared bins, histfunc / histnorm / cumulative, hover spans), drawn as bars
 │   ├── heatmap.ts       # `heatmap` cells (plotly clean2dArray, cell bounds), the image (`'fast'` or per cell, gaps), hover cells
 │   ├── colorscale.ts    # Named colorscales, a trace's color range (`zmin` / `zmax` / `zauto` / `zmid`), value → color
-│   ├── colorbar.ts      # A trace's colorbar: layout (size, place, ticks, title) and its margin push
-│   ├── colorbarHighlight.ts  # `colorbar.highlight`: the cells a value on the bar picks (near it, above, below; z clamped to the color range), their count, pixel ↔ value
+│   ├── colorbar.ts      # A trace's colorbar: layout (size, place, ticks, title; vertical, or `orientation: 'h'` along the plot) and its margin push, or the margin it adds on the figure (`xref` / `yref: 'container'`)
+│   ├── colorbarHighlight.ts  # `colorbar.highlight`: the cells a value on the bar picks (near it, above, below; z clamped to the color range), their count, pixel ↔ value (along either orientation)
 │   ├── useColorbarHighlight.ts  # <SvgPlot>'s colorbar highlight: the bar as a slider (hover, a touch drag, arrow keys), `onColorbarHover`, the marker's text
 │   ├── stack.ts         # Scatter `stackgroup`s: sums, `groupnorm`, `stackgaps` (plotly scatter cross_trace_calc)
 │   ├── symbols.ts       # `marker.symbol` paths (plotly's symbol_defs, by name)
@@ -124,7 +124,7 @@ src/
 │   ├── schema.ts        # Supported plotly-subset attributes, as TS types and the runtime spec strict mode checks (`schema-parity.test.ts` keeps them in step); UnsupportedFeatureError
 │   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port); `legend.showall`'s "Hide all" / "Show all" item; shapes' items (`shapes[].showlegend`); `legend.placement: 'x'`: a strip over the plot, each item over its `legendx` (a pole down to it), in tiers, flipped where that saves one, no pole across an item (`stripTiers`), the last layout's tiers kept while they work (`scene.legend.strip` → `legendStrip`); zoomed, items off the range left out, and the unzoomed height kept (`legendStripTiers`)
 │   ├── LegendLayer.tsx  # Renders the legend (and custom items, `legendItem`; the strip's poles); a box behind the pinned item (`legendPinStyle`); a swatch and a label hit region when their actions differ, 24px tall on touch; hollow swatches (traces toggled off); a mouse-hovered part a click acts on, tinted (`pltly-legend-hit--hover`); scrolls it when taller than `maxheight`; the keyboard (one tab stop, arrows step, Enter / Space the label, Shift the swatch; a focus ring, scrolled into view)
-│   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes (and reserved margins) → plot area
+│   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes (and reserved margins; added ones, past the requested margin: colorbars on the figure) → plot area
 │   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge
 │   ├── text.ts          # `<br>` / `<b>` / `<sup>` / `<sub>` / `<span style>` line runs, text boxes, `%{…}` templates
 │   ├── TextLines.tsx    # Renders `text.ts` lines (bold and styled runs) inside a `<text>`
@@ -151,7 +151,7 @@ src/
 │   └── index.ts
 ├── gallery/           # Charts drawn in Node (Inter fixtures) and compared with `gallery/svg/*.svg`; `README.md` shows them all. Not built
 │   ├── pie.tsx          # The pie configs (also the demo's `pie.html`)
-│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`), over each month's mean (`groupmeans`); `uniformtext.scope`; totals over stacks (`stacktotals`); 5-year means, as bars and lines (`withMeans`); labels as wide as their month (`constraintextto: 'position'`), on a phone, and plotly's; a colorbar highlight (`'near'`, `'above'`)
+│   ├── axes.tsx         # SVG-backend figures (`layoutScene` → `<SceneSvg>`): y2 on its own ticks, `tickmode: 'sync'`, `syncround`; `line.segments`; crowded bar labels (`bartextpriority`); label coverage (`barLabels`), over each month's mean (`groupmeans`); `uniformtext.scope`; totals over stacks (`stacktotals`); 5-year means, as bars and lines (`withMeans`); labels as wide as their month (`constraintextto: 'position'`), on a phone, and plotly's; a colorbar highlight (`'near'`, `'above'`); a horizontal colorbar, under the plot on a phone and over it
 │   └── gallery.test.tsx
 └── index.ts           # Main exports
 test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-plotly` (installed without plotly.js)

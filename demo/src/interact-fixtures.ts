@@ -926,6 +926,43 @@ function legendTargetFixtures(): InteractFixture[] {
         next: (_, n) => figure(modes[n % 4], n >= 4 || undefined),
       } satisfies InteractFixture
     })(),
+    (() => {
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      // a bar along the plot (`orientation: 'h'`): under it, on the figure (`yref: 'container'`, its margin reserved
+      // under the x axis); over it (plotly's default place); short, at the left, with ratio ticks; crashes' /days
+      const UNDER = { orientation: 'h', yref: 'container', y: 0, yanchor: 'bottom' } as const
+      const bars = [
+        { ...UNDER, title: { text: 'Count' }, highlight: 'near' },
+        { orientation: 'h', title: { text: 'Count', side: 'top' }, highlight: 'above' },
+        { ...UNDER, len: 0.5, x: 0, xanchor: 'left', thickness: 10, ticks: 'outside', tickvals: [12.5, 25, 37.5, 50], ticktext: ['½×', '1×', '1.5×', '2×'], title: { text: 'vs. average', side: 'bottom' }, highlight: 'below' },
+      ] as const
+      const figure = (n: number): InteractFixture['props'] => {
+        if (n === 3) {
+          const days = daysFigure(() => 0)
+          const [heat] = days.data as { colorbar?: object }[]
+          return { ...days, data: [{ ...heat, colorbar: { ...UNDER, thickness: 10, outlinewidth: 0, highlight: 'near' } }] as unknown as PlotProps['data'] }
+        }
+        return {
+          data: [{
+            type: 'heatmap', x: months, y: [2020, 2021, 2022, 2023, 2024], ygap: 2, colorscale: 'Viridis', zmin: 0, zmax: 50,
+            z: [0, 1, 2, 3, 4].map(r => months.map((_, c) => r * 12 + c)),
+            colorbar: bars[n] as object,
+          }],
+          layout: { ...baseLayout, height: 320, margin: { t: 20, r: 10, b: 30, l: 50 }, hovermode: 'closest', yaxis: { dtick: 1 } },
+          config,
+        }
+      }
+      return {
+        id: 'colorbar-h',
+        title: "A horizontal colorbar (`colorbar.orientation: 'h'`): under the plot, the whole width to the heatmap",
+        note: "under the plot on the figure (`yref: 'container'`, `y: 0`: the x axis's labels stay over it), its title past its right end; \"next\": over the plot (plotly's default place) with `'above'`, a short one with ratio ticks and `'below'`, then crashes' /days. Hover, drag along or tab to and arrow it, as the vertical one",
+        svgOnly: true,
+        width: 600,
+        colorbarEvents: true,
+        props: figure(0),
+        next: (_, n) => figure(n % 4),
+      } satisfies InteractFixture
+    })(),
     legendShapes('legend-shapes', 'Shapes as legend items (`shapes[].showlegend`)', "a swatch hides or shows its holiday's marks; the label is the app's (`label.click: false`)", { click: false }),
     legendShapes('legend-shapes-pin', 'Shapes as legend items, the label pinning (the default)', "a shape's item isn't pinned"),
     (fx => ({

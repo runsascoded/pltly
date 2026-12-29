@@ -1394,10 +1394,12 @@ function layoutPasses(args: {
   const { margin, autoexpand, size, legend: L, axes, measure, report } = args
   let legendPush: MarginPush | null = null
   let legendReserved: Partial<Margins> | null = null
-  let colorbarPushes: MarginPush[] = []
+  let colorbarPushes: (MarginPush | null)[] = []
+  // (container-referenced colorbars take a side's margin, past the requested one and the pushes)
+  let colorbarAdded: Partial<Margins>[] = []
   let axisPushes: (MarginPush | null)[] = []
   const doAutoMargin = () => autoexpand
-    ? autoMargins(margin, size, [legendPush, ...colorbarPushes, ...axisPushes].filter((p): p is MarginPush => !!p), legendReserved ? [legendReserved] : [])
+    ? autoMargins(margin, size, [legendPush, ...colorbarPushes, ...axisPushes].filter((p): p is MarginPush => !!p), legendReserved ? [legendReserved] : [], colorbarAdded)
     : autoMargins(margin, size, [])
   // plotly `_pushmarginIds`: the legend (registered when it pushes), each colorbar, and every `automargin` axis
   const nIds = (L && autoexpand ? 1 : 0) + (autoexpand ? args.colorbars.length : 0) + axes.filter(ax => ax.automargin).length
@@ -1424,7 +1426,10 @@ function layoutPasses(args: {
       }
       const cbs = args.colorbars.map(cb => args.layoutColorbar!(cb, gs, { base, paper: size, font: args.font, measure }))
       colorbars = cbs.map(c => c.scene)
-      if (autoexpand) colorbarPushes = cbs.map(c => c.push)
+      if (autoexpand) {
+        colorbarPushes = cbs.map(c => c.push)
+        colorbarAdded = cbs.flatMap(c => c.added ? [c.added] : [])
+      }
       gs = doAutoMargin()
     }
     marginPushers()

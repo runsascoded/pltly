@@ -2,7 +2,7 @@
  *  `layoutScene` and drawn as `<SceneSvg>`, after the apps that draw them. */
 import { SceneSvg } from '../svg/SvgPlot'
 import { layoutScene } from '../svg/scene'
-import type { Layout, Trace, Y2AxisLayout } from '../svg/schema'
+import type { ColorBar, Layout, Trace, Y2AxisLayout } from '../svg/schema'
 import type { GalleryEnv, GalleryItem } from './pie'
 import { interestPriority } from '../core/interest'
 import type { LabelCoverage } from '../core/plot-modes'
@@ -224,15 +224,15 @@ const daysByWeek = (width: number, font: number) => (env: GalleryEnv) => figure(
 
 // crashes by month, a row per year; `zmax` under the worst months, which are colored (and match) as it
 const CB_YEARS = Array.from({ length: 8 }, (_, i) => 2017 + i)
-const monthCrashes = (env: GalleryEnv, highlight: 'near' | 'above', z: number) => figure(env, [{
+const monthCrashes = (env: GalleryEnv, highlight: 'near' | 'above', z: number | null, { width, colorbar }: { width?: number, colorbar?: ColorBar } = {}) => figure(env, [{
   type: 'heatmap', x: MONTHS, y: CB_YEARS, ygap: 2, colorscale: 'Blues', reversescale: true, zmin: 200, zmax: 600,
   z: CB_YEARS.map(y => MONTHS.map((_, m) => round(380 + 140 * Math.sin((m - 3) * Math.PI / 6) + ((y * 31 + m * 17) % 90) - (y === 2020 && m > 2 && m < 6 ? 160 : 0)))),
-  colorbar: { title: { text: 'Crashes' }, highlight },
+  colorbar: { title: { text: 'Crashes' }, highlight, ...colorbar },
 }], {
   margin: { t: 10, r: 10, b: 30, l: 44 },
   yaxis: { dtick: 1, showgrid: false },
   xaxis: { showgrid: false },
-}, { height: 300, modules: [heatmap], colorbar: { active: { trace: 0, z } } })
+}, { width, height: 300, modules: [heatmap], colorbar: z === null ? undefined : { active: { trace: 0, z } } })
 
 export const AXES_GALLERY: GalleryItem[] = [
   {
@@ -372,5 +372,17 @@ export const AXES_GALLERY: GalleryItem[] = [
     title: "`highlight: 'above'`: at or above it",
     desc: "The months of 520 or more, including those past `zmax` (600), which are colored, and match, as 600.",
     render: env => monthCrashes(env, 'above', 520),
+  },
+  {
+    name: 'colorbar-h-under',
+    title: "`colorbar.orientation: 'h'`, under the plot, on a phone",
+    desc: "pltly: the bar along the figure's foot (`yref: 'container'`, `y: 0`, `yanchor: 'bottom'`), its height added to the bottom margin under the x axis's labels, so the heatmap takes the width. Hovered at 450, as above: the marker's label goes over the bar, the plot's side.",
+    render: env => monthCrashes(env, 'near', 450, { width: 360, colorbar: { orientation: 'h', yref: 'container', y: 0, yanchor: 'bottom', thickness: 12 } }),
+  },
+  {
+    name: 'colorbar-h-over',
+    title: "…over the plot: plotly's default place",
+    desc: "`orientation: 'h'` alone: `y` 1.02, anchored at the bar's bottom, pushing the top margin; the title past the bar's right end (plotly's default `side` for a horizontal bar).",
+    render: env => monthCrashes(env, 'near', null, { colorbar: { orientation: 'h' } }),
   },
 ]

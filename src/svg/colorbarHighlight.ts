@@ -64,3 +64,23 @@ export function yOfZ({ y: top, height }: { y: number, height: number }, [z0, z1]
   const f = z1 === z0 ? 0 : (z - z0) / (z1 - z0)
   return top + height - f * height
 }
+
+/** A horizontal bar's value at pixel `x` (clamped to the bar): `zrange[0]` at its left end, `zrange[1]` at its right */
+export function zAtX({ x: left, width }: { x: number, width: number }, [z0, z1]: readonly [number, number], x: number): number {
+  const f = width > 0 ? min(max((x - left) / width, 0), 1) : 0
+  return z0 + f * (z1 - z0)
+}
+
+/** A horizontal bar's pixel x of value `z` */
+export function xOfZ({ x: left, width }: { x: number, width: number }, [z0, z1]: readonly [number, number], z: number): number {
+  const f = z1 === z0 ? 0 : (z - z0) / (z1 - z0)
+  return left + f * width
+}
+
+type Bar = { orientation: 'v' | 'h', fill: { x: number, y: number, width: number, height: number }, zrange: readonly [number, number] }
+
+/** A bar's value at a point (its x along a horizontal bar, its y up a vertical one) */
+export const zAtPoint = (cb: Bar, x: number, y: number) => cb.orientation === 'h' ? zAtX(cb.fill, cb.zrange, x) : zAtY(cb.fill, cb.zrange, y)
+
+/** Where value `z` is along a bar: its x (horizontal) or y (vertical) */
+export const posOfZ = (cb: Bar, z: number) => cb.orientation === 'h' ? xOfZ(cb.fill, cb.zrange, z) : yOfZ(cb.fill, cb.zrange, z)
