@@ -155,4 +155,9 @@ describe('fitXTicks / fittedXTicks', () => {
     expect(zoom).toEqual([utc(2024), utc(2025) - 1])
     expect(fitXTicks(dates, 330, zoom)?.ticktext.join(' ')).toBe("Jan '24 Mar May Jul Sep Nov")
   })
+  it('zoomed to under two months: none (the dates\' own ticks, by day or week), as unzoomed', () => {
+    const dates = xAxisFit([{ type: 'bar', x: months([2016, 1], 120) }], undefined)!
+    const [mar10, apr14, may9] = [Date.UTC(2024, 2, 10), Date.UTC(2024, 3, 14), Date.UTC(2024, 4, 9)]
+    expect([fitXTicks(dates, 600, [mar10, apr14]), fitXTicks(dates, 600, [mar10, may9])?.ticktext]).toEqual([null, ["Apr '24", 'May']])
+  })
 })

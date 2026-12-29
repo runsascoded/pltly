@@ -31,6 +31,8 @@ async function drag(page: Page, b: Backend, from: number, to: number) {
   await page.mouse.up()
 }
 
+const frames = (page: Page) => page.evaluate(() => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+
 const EVERY_2ND = "'02 '04 '06 '08 '10 '12 '14 '16 '18 '20 '22 '24 '26"
 
 for (const backend of ['plotly', 'svg'] as const) {
@@ -82,3 +84,38 @@ test('plotly: a zoom re-fits them, and keeps its range as they redraw', async ({
   await expect.poll(() => ticks(page, 'plotly')).toBe(EVERY_2ND)
   expect(await range()).toEqual([2000.5, 2026.5])
 })
+
+for (const backend of ['plotly', 'svg'] as const) {
+  test(`${backend}: zoomed under two months, the dates' own ticks (days, weeks), and the range stays`, async ({ page }) => {
+    await open(page, backend, 'x=days&w=600&drag=zoom')
+    await expect.poll(() => ticks(page, backend)).toBe("Jan '24 Feb Mar Apr")
+    // about 5 weeks of the 4 months: a tick a week, the year under the first
+    await drag(page, backend, 0.3, 0.6)
+    await expect.poll(() => ticks(page, backend)).toBe('Feb 112024 Feb 18 Feb 25 Mar 3 Mar 10')
+    if (backend === 'plotly') {
+      const range = await page.evaluate(() => {
+        const gd = document.querySelector('[data-plot="plotly"] .js-plotly-plot') as unknown as { _fullLayout: { xaxis: { range: string[] } } }
+        return gd._fullLayout.xaxis.range.map(v => v.slice(0, 10))
+      })
+      expect(range).toEqual(['2024-02-05', '2024-03-12'])
+    }
+    await frames(page)
+    expect(await ticks(page, backend)).toBe('Feb 112024 Feb 18 Feb 25 Mar 3 Mar 10')
+  })
+
+  test(`${backend}: zoomed under two months, the hover keeps the data's format (a month's, not a day's)`, async ({ page }) => {
+    await open(page, backend, 'x=months&w=600&drag=zoom')
+    const MONTHS = "Jan '24 Mar May Jul Sep Nov Jan '25 Mar May Jul Sep Nov"
+    await expect.poll(() => ticks(page, backend)).toBe(MONTHS)
+    // about a month and a half of the 2 years
+    await drag(page, backend, 0.48, 0.54)
+    // (the SVG backend follows the fork, plotly 3.3.1: no step finer than stacked bars' spacing, 28 days from the first;
+    // stock 2.35.3 forces that for grouped bars only)
+    await expect.poll(() => ticks(page, backend)).toBe(backend === 'svg' ? 'Dec 22024 Dec 30' : 'Dec 82024 Dec 15 Dec 22 Dec 29 Jan 52025 Jan 12')
+    const { x, y, width, height } = await plotArea(page, backend)
+    await page.mouse.move(x + width / 2, y + height / 2)
+    const unified = page.locator(`[data-plot="${backend}"] ${backend === 'svg' ? '.pltly-hover-unified' : '.hoverlayer .legend'}`)
+    await expect(unified).toHaveCount(1)
+    expect((await unified.locator('text').allTextContents()).map(s => s.trim()).filter(Boolean)[0]).toBe('Jan 2025')
+  })
+}

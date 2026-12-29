@@ -54,7 +54,7 @@ src/
 │   ├── usePlotlyHoverDismiss.ts
 │   ├── usePlotlyAutosize.ts # Keeps plotly's figure the size of its container
 │   ├── usePlotAreaWidth.ts  # Width between the axes, either backend
-│   ├── useFittedTicks.ts    # <Plot>'s default year / date x ticks (`fitTicks` prop), both backends; re-fit on zoom / pan
+│   ├── useFittedTicks.ts    # <Plot>'s default year / date x ticks (`fitTicks` prop), both backends; re-fit on zoom / pan (under two months, the dates' own ticks)
 │   ├── SeriesIcon.tsx       # SeriesIcon, LabelIcon
 │   ├── plot-toggles.tsx     # The plot kit's toggles as options for `tk-toggle`'s `Toggle`: modeToggleOptions, valueToggleOptions, labelToggleOptions, labelCoverageToggleOptions, legendModeToggleOptions, meanToggleOptions
 │   ├── useUnifiedHoverY.ts  # Plotly side of `unifiedHoverY` (fixed unified hover box)

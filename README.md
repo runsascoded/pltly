@@ -172,7 +172,7 @@ A chart loads the table's code (`pltly/core/table`, `pltly/react/datatable`) wit
 
 ### Ticks that fit
 
-On a year axis (integer x values in 1800–2200) or a date axis spanning two months or more, `<Plot>` labels as many ticks as fit the plot area, unrotated, on both backends: every year ('14 '15 …), every 2nd, 5th, 10th …, or on dates every 1, 2, 3 or 6 months (Jan '24 Apr Jul …) before years. They re-fit when the plot resizes, and after a zoom or pan. It applies to x axes whose `tickvals`, `tickmode`, `dtick` and `nticks` the app hasn't set; `<Plot fitTicks={false}>` turns it off.
+On a year axis (integer x values in 1800–2200) or a date axis spanning two months or more, `<Plot>` labels as many ticks as fit the plot area, unrotated, on both backends: every year ('14 '15 …), every 2nd, 5th, 10th …, or on dates every 1, 2, 3 or 6 months (Jan '24 Apr Jul …) before years. They re-fit when the plot resizes, and after a zoom or pan; zoomed in to under two months, a date axis gets plotly's own ticks (by day or week), the zoom and the hover format kept. It applies to x axes whose `tickvals`, `tickmode`, `dtick` and `nticks` the app hasn't set; `<Plot fitTicks={false}>` turns it off.
 
 Hover labels keep the full value (2014, Feb 2024), in every hover mode: each tick sits a hair (`TICK_NUDGE`, 1/5000 of the range) after the value it labels, past where plotly would label a hovered value with the tick's text. On date axes it sets a `hoverformat` as coarse as the data (`%Y`, `%b %Y`, `%b %-d, %Y`), unless the app set one. A `tickangle` the app set stays.
 

@@ -29,8 +29,8 @@ export interface UseFittedTicksReturn {
  * months or more whose ticks the app hasn't set, as many labels as fit the plot area, unrotated, and dates' hover
  * format (`xAxisFit`, `fitXTicks`). Fields the app set on the axis (`tickangle`, `hoverformat`) stay. The width is the
  * plot area inside `container`, guessed from the container's width less the margins before the plot first draws. A
- * zoom or pan re-fits them to the range shown: the axis gets a `uirevision` (unless the app set one) so plotly keeps
- * the range when the new ticks redraw it.
+ * zoom or pan re-fits them to the range shown (zoomed to under two months, the dates' own ticks, by day or week): the
+ * axis gets a `uirevision` (unless the app set one) so plotly keeps the range when the new ticks redraw it.
  */
 export function useFittedTicks(
   enabled: boolean,
@@ -66,14 +66,17 @@ export function useFittedTicks(
   const key = fit?.key
   const appRevision = layout?.uirevision !== undefined || xaxis?.uirevision !== undefined
 
+  const hoverformat = fit?.hoverformat
   const apply = useCallback(<L extends { xaxis?: object }>(l: L): L => {
-    if (!stable) return l
+    if (key === undefined) return l
     const axis: Record<string, unknown> = { ...l.xaxis }
     const set = (k: string, v: unknown) => { if (axis[k] === undefined) axis[k] = v }
-    for (const [k, v] of Object.entries(stable)) set(k, v)
+    // (without fitted ticks too, zoomed under two months: the hover format and the zoom stay)
+    for (const [k, v] of Object.entries(stable ?? {})) set(k, v)
+    if (hoverformat) set('hoverformat', hoverformat)
     if (!appRevision) set('uirevision', key)
     return { ...l, xaxis: axis }
-  }, [stable, appRevision, key])
+  }, [stable, hoverformat, appRevision, key])
 
   const onRelayout = useCallback((u: Readonly<Record<string, unknown>>) => {
     if (!fit) return

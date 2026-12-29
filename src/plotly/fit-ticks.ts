@@ -296,6 +296,8 @@ export function fitXTicks(fit: XAxisFit, width: number, range?: readonly [number
   if (width <= 0) return null
   const [lo, hi] = range ? [min(...range), max(...range)] : [fit.lo, fit.hi]
   if (!isFinite(lo) || !isFinite(hi) || hi <= lo) return null
+  // (zoomed to under two months, as unzoomed: the dates' own ticks, by day or week)
+  if (fit.kind === 'date' && hi - lo < MIN_DATE_SPAN) return null
   const { tickvals, ticktext } = fit.kind === 'date'
     ? monthTicks(lo, hi, width, opts)
     : yearTicks(ceil(lo - 1e-9), floor(hi + 1e-9), width, hi - lo, opts)
