@@ -8,7 +8,7 @@ import { interestPriority } from '../core/interest'
 import type { LabelCoverage } from '../core/plot-modes'
 import { barLabels } from '../plotly/bar-labels'
 import { withMeans } from '../plotly/means'
-import { heatmap, type SvgModule } from '../svg/modules'
+import { heatmap, strip, type SvgModule } from '../svg/modules'
 import type { ColorbarRenderOpts } from '../svg/useColorbarHighlight'
 import { alignIcon, eyeIcon } from '../svg/legendButtons'
 
@@ -221,7 +221,7 @@ const daysByWeek = (width: number, font: number) => (env: GalleryEnv) => figure(
     type: 'line' as const, x0: floor(week(y)), x1: floor(week(y)), y0: y + 0.5, y1: y + 0.2, line: { color, width: 3 },
     legendgroup: name, ...i === 0 && { name, showlegend: true, legendx: floor([...DAY_YEARS.map(week)].sort((a, b) => a - b)[5]) },
   }))),
-}, { width, height: 300, modules: [heatmap] })
+}, { width, height: 300, modules: [heatmap, strip] })
 
 // crashes by month, a row per year; `zmax` under the worst months, which are colored (and match) as it
 const CB_YEARS = Array.from({ length: 8 }, (_, i) => 2017 + i)

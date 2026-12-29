@@ -2,12 +2,12 @@
 import { createElement } from 'react'
 import type { PlotBackend } from 'pltly/react'
 import { SvgBackend, type SvgBackendProps } from 'pltly/react/svg'
-import { heatmap, histogram, images, pan, scaleanchor, scattergl } from 'pltly/svg/modules'
+import { heatmap, histogram, images, pan, scaleanchor, scattergl, strip } from 'pltly/svg/modules'
 
 export type Backend = 'plotly' | 'svg'
 
 /** Every module (the demo's figures use them all), or those `?modules=` names (comma-separated; empty: none). */
-const ALL_MODULES = [heatmap, histogram, images, pan, scaleanchor, scattergl]
+const ALL_MODULES = [heatmap, histogram, images, pan, scaleanchor, scattergl, strip]
 const params = new URLSearchParams(location.search)
 const only = params.get('modules')
 export const SVG_MODULES = only === null ? ALL_MODULES : ALL_MODULES.filter(m => only.split(',').includes(m.name))

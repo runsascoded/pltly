@@ -77,7 +77,7 @@ console.log('entries stay out of the other backend, and all but `pltly/react` an
 /** What only `pltly/svg/modules` may import: an app that doesn't pass a module mustn't bundle it. */
 const OPTIONAL = [
   'svg/histogram.js', 'svg/heatmap.js', 'svg/colorscale.js', 'svg/colorbar.js', 'svg/GlCanvas.js', 'svg/images.js', 'svg/constraints.js',
-  'svg/usePan.js', 'svg/pan.js', 'svg/ZoomLayer.js', 'svg/HeatmapLayers.js', 'svg/useColorbarHighlight.js', 'svg/colorbarHighlight.js',
+  'svg/usePan.js', 'svg/pan.js', 'svg/ZoomLayer.js', 'svg/HeatmapLayers.js', 'svg/useColorbarHighlight.js', 'svg/colorbarHighlight.js', 'svg/strip.js',
 ]
 for (const file of ['react/SvgBackend.js', 'svg/SvgPlot.js', 'svg/scene.js', 'svg/static.js']) {
   const { parent } = reach(file)

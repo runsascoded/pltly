@@ -1,14 +1,16 @@
 import { describe, it, expect } from 'vitest'
-import { showsLegend, stripTiers, type LegendEntry, type LegendItemSize, type LegendScene, type MeasureText, type StripSlot } from './legend'
+import { showsLegend, type LegendEntry, type LegendItemSize, type LegendScene, type MeasureText } from './legend'
+import { strip } from './modules'
+import { stripTiers, type StripSlot } from './strip'
 import { autoMargins } from './margins'
 import { layoutScene, type LayoutSceneOpts } from './scene'
-import type { Layout, Trace } from './schema'
+import { UnsupportedFeatureError, type Layout, type Trace } from './schema'
 
 /** Deterministic stub: every character is half an em wide. */
 const { floor, max, min } = Math
 
 const measureText: MeasureText = (text, font) => ({ width: text.length * font.size / 2, height: font.size })
-const scene = (data: Trace[], layout: Layout, opts: Partial<LayoutSceneOpts> = {}) => layoutScene(data, { width: 500, height: 300, ...layout }, { width: 500, height: 300, measureText, ...opts })
+const scene = (data: Trace[], layout: Layout, opts: Partial<LayoutSceneOpts> = {}) => layoutScene(data, { width: 500, height: 300, ...layout }, { width: 500, height: 300, measureText, modules: [strip], ...opts })
 const line = (name: string, extra: Partial<Trace> = {}): Trace => ({ type: 'scatter', mode: 'lines', name, x: [0, 1], y: [0, 1], ...extra } as Trace)
 
 const r2 = (v: number) => Math.round(v * 100) / 100
@@ -490,6 +492,20 @@ describe("`legend.placement: 'x'`: items over their x, in tiers", () => {
       [['a', 'b'], fresh.strip!.map(t => [t.name, t.tier])],
       [['a', 'b'], swapped.map(t => [t.name, t.tier])],
     ])
+  })
+
+  it("without the `strip` module: an error naming the import; with `strict: false`, a warning and a row (no poles)", () => {
+    const shapes: Layout['shapes'] = [2, 8].map(v => ({ type: 'line' as const, xref: 'x' as const, x0: v, x1: v, y0: 0, y1: 1, yref: 'paper' as const, name: `at ${v}`, showlegend: true, legendx: v }))
+    const layout: Layout = { margin: { t: 10, b: 30, l: 40, r: 20 }, xaxis: { range: [0, 10] }, shapes, legend: { placement: 'x' } }
+    const data = [line('a', { x: [0, 10], showlegend: false })]
+    expect(() => scene(data, layout, { modules: [] })).toThrow(new UnsupportedFeatureError("legend.placement: 'x'", "needs `strip` from 'pltly/svg/modules', in `modules`"))
+    const warned: string[] = []
+    const s = scene(data, layout, { modules: [], strict: false, warn: m => warned.push(m) })
+    expect({ items: s.legend!.items.map(i => [i.name, i.pole]), tiers: s.legend!.tiers, warned }).toEqual({
+      items: [['at 2', null], ['at 8', null]],
+      tiers: undefined,
+      warned: ["pltly/svg: ignoring unsupported legend.placement: 'x' (needs `strip` from 'pltly/svg/modules', in `modules`)"],
+    })
   })
 
   it('zoomed: items off the range are left out, and `legendStripTiers` keeps the strip as tall (the plot stays put)', () => {

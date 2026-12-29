@@ -52,3 +52,5 @@ Measured with `pnpm consumer-size ~/c/hccs/path/www <scratch>` (new: builds path
      - `pltly/react/datatable`: `<PlotDataTable>`, `useDataTable` (`pltly/react`, `pltly/react/svg` keep `dataTableOptions` and the types, in `data-table-options.ts`).
    - The dock's hook (state, handlers) stays in `HoverDock.tsx`; its readout is `DockPanel.tsx`, loaded into the dock's box (its height fixed, so nothing moves while it loads).
    - **Adopting:** an app that imports `useDataTable` / `PlotDataTable` (crashes: 5 plots) imports them from `pltly/react/datatable`; `figureTable` etc. from `pltly/core/table`.
+4. **The strip's tiers are a module** (`strip`, `pltly/svg/modules`): 300.4 KB (−1.1; −5.2 under the pin). `stripTiers` and its helpers move to `svg/strip.ts`; `layoutScene` asks for the module when `legend.placement` is `'x'` (strict: an error naming the import; `strict: false`, a warning and a row). The placing (poles, flips, the strip's box) stays in `layoutLegend`, which takes the module as it takes the items' x's.
+   - **Adopting:** a plot with `legend.placement: 'x'` (crashes' /days) passes `strip` in `modules`, beside `heatmap`.

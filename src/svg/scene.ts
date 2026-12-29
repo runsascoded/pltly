@@ -55,7 +55,7 @@ import type { HeatmapAxis, HeatmapCalc, HeatmapImage } from './heatmap'
 import type { ColorArray, ColorScale } from './colorscale'
 import type { ColorbarInput, ColorbarScene } from './colorbar'
 import type { ConstraintGroup } from './constraints'
-import type { HeatmapModule, SvgModule, SvgModuleName } from './modules'
+import type { HeatmapModule, StripModule, SvgModule, SvgModuleName } from './modules'
 import type { MarkerSymbol } from './symbols'
 import type { HoverAxis, HoverBarTrace, HoverHeatmapTrace, HoverMode, HoverModel, HoverScatterTrace, HoverTrace, SpikeSettings, TraceHoverLabel } from './hover'
 
@@ -970,6 +970,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     })
     if (!legendResolved.groups.length) legendResolved = null
   }
+  const stripModule = legendResolved?.placement === 'x' ? need('strip', "legend.placement: 'x'") : undefined
 
   // Axis defaults (plotly: cartesian/layout_defaults.ts)
   const paperRgba = parseColor(paperIn ?? themeColors?.paper ?? BACKGROUND)
@@ -1138,6 +1139,7 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
     itemSize: opts.legendItemSize,
     legendStrip: opts.legendStrip,
     legendStripTiers: opts.legendStripTiers,
+    strip: stripModule,
     legendAt: (mapped, gs) => t => {
       if (!t.at) return null
       if (t.at.axis === 'paper') {
@@ -1390,6 +1392,7 @@ function layoutPasses(args: {
   itemSize?: LegendItemSize
   legendStrip?: readonly StripTier[]
   legendStripTiers?: number
+  strip?: StripModule
   /** `legend.placement: 'x'`: an item's x, in px, by the axes as drawn (`'off'`: off its axis's range) */
   legendAt: (mapped: Record<AxisId, Mapped>, gs: PlotSize) => (t: LegendTraceInput) => number | null | 'off'
   report: Report
@@ -1418,7 +1421,8 @@ function layoutPasses(args: {
     let legend: LegendScene | null = null
     let colorbars: ColorbarScene[] = []
     // (a strip over the plot: laid out by the axes' x, after them; its push is the top margin, which doesn't move x)
-    const strip = L?.placement === 'x'
+    // (without the `strip` module, a row)
+    const strip = L?.placement === 'x' && !!args.strip
     const marginPushers = () => {
       if (L && !strip) {
         const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize)
@@ -1441,7 +1445,7 @@ function layoutPasses(args: {
     const drawn = args.drawAxes(gs, prev)
     if (autoexpand) axisPushes = axes.map(ax => drawn.results[ax.id].push)
     if (L && strip) {
-      const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip, args.legendStripTiers)
+      const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip, args.legendStripTiers, args.strip)
       legend = r.scene
       if (autoexpand) legendPush = r.push
     }
