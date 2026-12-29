@@ -133,7 +133,7 @@ src/
 │   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes (and reserved margins; added ones, past the requested margin: colorbars on the figure) → plot area
 │   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge
 │   ├── text.ts          # `<br>` / `<b>` / `<sup>` / `<sub>` / `<span style>` line runs, text boxes, `%{…}` templates
-│   ├── HeatmapLayers.tsx  # The `heatmap` module's drawing: cells (on a canvas, live while highlighted, or rects), the colorbar, a highlight's mark and fade (`activeHighlight`); `<SceneSvg heatmap>`
+│   ├── HeatmapLayers.tsx  # The `heatmap` module's drawing: cells (on a canvas, as an image encoded off the main thread (`toBlob`); live while highlighted; or rects), the colorbar, a highlight's mark and fade (`activeHighlight`); `<SceneSvg heatmap>`
 │   ├── AxisMarks.tsx    # An axis's lines and tick labels (axes, grids, colorbars)
 │   ├── TextLines.tsx    # Renders `text.ts` lines (bold and styled runs) inside a `<text>`
 │   ├── fontMeasure.ts   # fontMeasureText: the same from TTF / OTF files, outside a browser

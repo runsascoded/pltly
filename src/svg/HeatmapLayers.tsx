@@ -3,7 +3,7 @@
  * and a colorbar highlight (`colorbar.highlight`: the bar's mark, the cells' fade). `<SvgPlot>` passes it to
  * `<SceneSvg heatmap>` when it's given the module, so apps without heatmaps don't bundle it.
  */
-import { memo, useLayoutEffect, useMemo, useRef, type SVGProps } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type SVGProps } from 'react'
 import { DEFAULT_FADE_OPACITY } from '../interaction/fade'
 import { Label, SegmentLine } from './AxisMarks'
 import type { ColorbarScene } from './colorbar'
@@ -51,19 +51,44 @@ function paintHeatmap(ctx: CanvasRenderingContext2D, image: HeatmapImage, { box,
   }
 }
 
-/** A heatmap's cells on a canvas, as an image `href` (`heatmapPlacement`). `null` where there's no canvas (SSR,
- *  jsdom); `'empty'` when none of it shows. */
-function heatmapCanvas({ image }: HeatmapMark, area: Box, dpr: number): { href: string, box: Box } | 'empty' | null {
-  if (typeof document === 'undefined') return null
-  const placed = heatmapPlacement(image, area, dpr)
-  if (!placed) return 'empty'
-  const canvas = document.createElement('canvas')
-  canvas.width = placed.width
-  canvas.height = placed.height
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-  paintHeatmap(ctx, image, placed, dpr)
-  return { href: canvas.toDataURL('image/png'), box: placed.box }
+let canvasOk: boolean | undefined
+/** Whether there's a 2D canvas to paint on (none in SSR, nor in jsdom) */
+const hasCanvas = () => canvasOk ??= typeof document !== 'undefined' && !!document.createElement('canvas').getContext('2d')
+
+/** A heatmap's cells as an image (`heatmapPlacement`): painted on a canvas, encoded off the main thread (`toBlob`; a
+ *  PNG of a big, noisy grid takes `toDataURL` ~200ms) and decoded before it shows, so a redraw keeps the last image
+ *  until the next is ready. `null` until the first is; `'empty'` when none of the heatmap shows. Each URL is revoked
+ *  once its image is replaced. */
+function useHeatmapImage(mark: HeatmapMark, area: Box, dpr: number, enabled: boolean): { href: string, box: Box } | 'empty' | null {
+  const [image, setImage] = useState<{ href: string, box: Box } | null>(null)
+  const { x, y, width, height } = area
+  const placed = useMemo(() => enabled ? heatmapPlacement(mark.image, { x, y, width, height }, dpr) : null, [enabled, mark, x, y, width, height, dpr])
+  useEffect(() => {
+    if (!placed) return
+    const canvas = document.createElement('canvas')
+    canvas.width = placed.width
+    canvas.height = placed.height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    paintHeatmap(ctx, mark.image, placed, dpr)
+    let current = true
+    canvas.toBlob(async blob => {
+      if (!blob || !current) return
+      const href = URL.createObjectURL(blob)
+      const img = new Image()
+      img.src = href
+      await img.decode().catch(() => {})
+      if (current) setImage({ href, box: placed.box })
+      else URL.revokeObjectURL(href)
+    }, 'image/png')
+    return () => { current = false }
+  }, [placed, mark, dpr])
+  useEffect(() => {
+    if (!image) return
+    const { href } = image
+    return () => URL.revokeObjectURL(href)
+  }, [image])
+  return enabled && !placed ? 'empty' : image
 }
 
 /** A highlighted heatmap (`colorbar.highlight`), its cells repainted as the value moves: a live canvas (in a
@@ -94,16 +119,15 @@ type HeatmapFade = { range: [number, number], opacity: number }
  *  document of its own (`standalone`). Highlighted (`fade`), on a live canvas, or rects. */
 export const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standalone, fade }: { mark: HeatmapMark, area: Box, clip?: string, standalone?: boolean, fade?: HeatmapFade }) {
   const { image } = mark
-  const { x, y, width, height } = area
-  const drawn = useMemo(
-    () => standalone ? null : heatmapCanvas(mark, { x, y, width, height }, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1),
-    [mark, x, y, width, height, standalone],
-  )
+  const canvas = !standalone && hasCanvas()
   const alpha = useMemo(() => fade && ((c: HeatmapCell) => highlightMatch(c.z, fade.range, mark.zrange) ? 1 : fade.opacity), [fade, mark.zrange])
+  // (encoded while highlighted too, so it's ready when the highlight ends)
+  const drawn = useHeatmapImage(mark, area, canvas ? window.devicePixelRatio || 1 : 1, canvas)
   const opacity = mark.opacity === 1 ? undefined : mark.opacity
+  if (canvas && alpha) return <HeatmapLive mark={mark} area={area} clip={clip} alpha={alpha} />
   if (drawn === 'empty') return null
-  if (drawn && alpha) return <HeatmapLive mark={mark} area={area} clip={clip} alpha={alpha} />
-  if (drawn) {
+  if (canvas) {
+    if (!drawn) return null
     const { box } = drawn
     return <image className="pltly-heatmap" data-trace={mark.trace} href={drawn.href} x={box.x} y={box.y} width={box.width} height={box.height} preserveAspectRatio="none" opacity={opacity} clipPath={clip} />
   }

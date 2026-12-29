@@ -29,3 +29,7 @@ Ryan's intuition: one finger sideways pans x, a pinch zooms x, a vertical swipe 
 ## 6. A floating panel, besides the dock
 
 Ryan's instinct was a panel floating over the plot rather than a dock under it. On /days the dock is fine (the whole y range fits on a phone), but for plots taller than the screen pltly could offer both: e.g. `hover: 'float'`, a panel over the plot's top or bottom edge, on the side away from the finger.
+
+## Progress
+
+2. **Done:** the heatmap's image is encoded with `canvas.toBlob` (an object URL, revoked once replaced) and decoded before it shows, so a redraw keeps the last image until the next is ready. Measured in Chrome on a 2200×900 canvas of noisy cells, over 4 runs: `toDataURL` held the main thread 20–47 ms; `toBlob`, 4–8 ms (its longest gap between 4 ms timers), 16–47 ms in all. A worker encoding an `OffscreenCanvas` did no better (5 ms, 16–20 ms in all), so not that. Painting is the rest: ~1 ms for /days' cells. The image now shows a moment after the plot's first draw; while a colorbar highlight is on, the live canvas draws as before.
