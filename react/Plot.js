@@ -25,7 +25,7 @@ import { autoMobileLayout, autoMobileConfig } from '../mobile/touch.js';
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider.js';
 import { useAnnotationEvents } from './useAnnotationEvents.js';
 import { fadeTargets, flattenStyle, soloEmptiedYAxes, soloVisibility } from '../interaction/fade.js';
-import { hasTips, legendItemOf, legendNames, legendTargets, legendTip, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes } from '../interaction/legend-targets.js';
+import { hasTips, legendItemOf, legendNames, legendTargets, partTip, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes } from '../interaction/legend-targets.js';
 const NO_NAMES = new Set();
 /** The `meta` of `legend.showall`'s trace */
 const SHOW_ALL_META = 'pltly-legend-showall';
@@ -143,7 +143,7 @@ export function Plot(props) {
  *
  * All features can be individually disabled.
  */
-export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, layout: userLayout, config: userConfig, style, datatable, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, fitTicks = true, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, unifiedHoverY, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover: ownCustomHover, hover, dock: dockOpts, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, onLegendItem, hiddenTraces, onHiddenTracesChange, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, onError, xRange, onXRangeChange, }) {
+export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, layout: userLayout, config: userConfig, style, datatable, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, fitTicks = true, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, unifiedHoverY, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover: ownCustomHover, hover, dock: dockOpts, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, onLegendItem, legendTip, hiddenTraces, onHiddenTracesChange, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, onError, xRange, onXRangeChange, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     // traces toggled off in the legend (`legend.swatch.click: 'toggle'`), with their shadows: `legendonly`
@@ -216,15 +216,15 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
         const group = data.find(t => t.name === name)?.legendgroup;
         setHoverGroup(how === 'group' && group ? group : null);
     }, [itemTargets, legendHoverOn, data, hidden, names]);
-    // the hovered part's tip (`legend.swatch.tip` / `label.tip`)
+    // the hovered part, whose tip shows (`legend.swatch.tip` / `label.tip`, `legendTip`: its text asked for each render)
+    const tips = hasTips(itemTargets) || !!legendTip;
     const [legendTipAt, setLegendTipAt] = useState(null);
     const legendRoute = useMemo(() => ({
         items: [...names, ...legendNames([], userShapes)],
-        split: splitTargets(itemTargets) || !!onLegendItem,
+        split: splitTargets(itemTargets) || !!onLegendItem || !!legendTip,
         enter: (name, target, item) => {
-            const text = legendTip(itemTargets, target, name);
-            if (text && canHover())
-                setLegendTipAt({ text, anchor: tipAnchor(legendPartBox(item, target), item.querySelector('.legendtext')) });
+            if (tips && canHover())
+                setLegendTipAt({ name, target, anchor: tipAnchor(legendPartBox(item, target), item.querySelector('.legendtext')) });
             if (legendItemEvent(name, target, 'hover'))
                 highlightItem(name, target);
         },
@@ -236,7 +236,7 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
                 setHoverGroup(null);
             }
         },
-    }), [names, userShapes, itemTargets, onLegendItem, legendItemEvent, highlightItem, legendHoverOn]);
+    }), [names, userShapes, itemTargets, onLegendItem, legendTip, tips, legendItemEvent, highlightItem, legendHoverOn]);
     const { hoverTrace, over: legendOver, out: legendOut, handlers: legendHandlers } = useLegendHover(ref, names, legendRoute);
     legendHoverRef.current = { over: legendOver, out: legendOut };
     // Effective active trace for visuals: local `pinned ?? hovered`, else the
@@ -999,9 +999,14 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
         ...style,
     };
     const onMouseLeave = customHover?.handleMouseLeave;
+    // the hovered part's tip, from its item's state now
+    const legendTipText = legendTipAt && tips ? partTip(legendTip, itemTargets, legendTipAt.target, ((name) => {
+        const own = legendItemOf(data, userShapes, name) ?? { curveNumber: -1 };
+        return { trace: name, ...own, hidden: hidden.has(name), pinned: name === soloTrace && own.shape === undefined };
+    })(legendTipAt.name)) : null;
     const plot = (_jsxs("div", { ref: ref, style: containerStyle, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), onMouseLeave: onMouseLeave, children: [width > 0
                 ? _jsx("div", { ref: plotDivRef, style: { width: '100%', height: '100%' } })
-                : (fallback ?? _jsx("div", { style: { width: '100%', height: '100%' } })), legendRow, legendTipAt && hasTips(itemTargets) && _jsx(LegendTip, { text: legendTipAt.text, anchor: legendTipAt.anchor })] }));
+                : (fallback ?? _jsx("div", { style: { width: '100%', height: '100%' } })), legendRow, legendTipAt && legendTipText && _jsx(LegendTip, { text: legendTipText, anchor: legendTipAt.anchor })] }));
     const table = dataTableOptions(datatable);
     return table || dock.node ? _jsxs(_Fragment, { children: [plot, dock.node, table && _jsx(PlotDataTable, { data: data, layout: userLayout, ...table })] }) : plot;
 }

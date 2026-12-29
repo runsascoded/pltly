@@ -17,7 +17,7 @@ import { type AxisId, type Layout, type Trace } from './schema.js';
 import { type Scene } from './scene.js';
 import { type MeasureText } from './legend.js';
 import { type StyleFn } from '../interaction/fade.js';
-import { type OnLegendItem } from '../interaction/legend-targets.js';
+import { type LegendTipFn, type OnLegendItem } from '../interaction/legend-targets.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
 import { type HoverEvent } from './HoverLayer.js';
 import { type LegendItemRenderer, type LegendRenderOpts } from './LegendLayer.js';
@@ -51,6 +51,10 @@ export interface SvgInteractionProps {
     /** Every legend item event: a click or hover, on its swatch or label (`layout.legend.swatch` / `label` set what
      *  each does). Return `false` to skip the built-in action. */
     onLegendItem?: OnLegendItem;
+    /** Each legend part's tip, from its item and its state (e.g. "Mark %s" while hidden, "Hide %s" while shown): its
+     *  text, or `null` for none. Over `layout.legend.swatch.tip` / `label.tip`; with it, every item has a hit region
+     *  per part */
+    legendTip?: LegendTipFn;
     /** Controlled hidden traces (`legend.swatch.click: 'toggle'`, or `itemclick: 'toggle'`); pair with
      *  `onHiddenTracesChange` */
     hiddenTraces?: readonly string[];

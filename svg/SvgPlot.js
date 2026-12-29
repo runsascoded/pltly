@@ -18,7 +18,7 @@ import { yAxisIdOf } from './schema.js';
 import { layoutRange, layoutScene, marksInOrder, moduleOf, needsModule, reporter } from './scene.js';
 import { SHOW_ALL_TRACE, itemShape } from './legend.js';
 import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity } from '../interaction/fade.js';
-import { hasTips, legendNames, legendTargets, legendTip, shapeItemName, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes } from '../interaction/legend-targets.js';
+import { hasTips, legendNames, legendTargets, partTip, shapeItemName, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes } from '../interaction/legend-targets.js';
 import { canHover, LegendTip, tipAnchor } from '../react/LegendTip.js';
 import { useActiveTrace } from '../interaction/useActiveTrace.js';
 import { useHoverTrace } from '../interaction/useHoverTrace.js';
@@ -114,7 +114,7 @@ export function SvgPlot(props) {
         return _jsx(SvgPlotView, { ...props });
     return (_jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, xRangeKey(props.xRange), width, height, strict, measureText, legendItem, modules], fallback: error => (_jsx(ErrorFrame, { error: error, fallback: errorFallback, font: layout.font, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, width: width ?? layout.width, height: height ?? layout.height, style: style })), children: _jsx(SvgPlotView, { ...props, onScene: drew }) }));
 }
-function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, modules, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, onLegendItem, hiddenTraces, onHiddenTracesChange, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, legendPinStyle = 'box', fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touch: touchMode, touchDrag, scrollZoom, xRange, onXRangeChange, }) {
+function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, modules, onScene, onHover, onUnhover, onClick, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, onLegendItem, legendTip, hiddenTraces, onHiddenTracesChange, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, legendPinStyle = 'box', fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touch: touchMode, touchDrag, scrollZoom, xRange, onXRangeChange, }) {
     const fixedW = width ?? layoutIn.width;
     const fixedH = height ?? layoutIn.height;
     const { ref, size } = useContainerSize(fixedW === undefined || fixedH === undefined);
@@ -221,28 +221,38 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
     }, [all, layoutIn.shapes]);
     const activity = useMemo(() => legendItem ? traceActivity(all, fadeActive) : [], [legendItem, all, fadeActive]);
     const toggles = togglesTraces(itemTargets);
-    const tips = hasTips(itemTargets);
-    // the hovered part's tip (`legend.swatch.tip` / `label.tip`)
+    const tips = hasTips(itemTargets) || !!legendTip;
+    /** An item's trace or shape, as `onLegendItem` gets it */
+    const itemOf = useCallback((i) => {
+        const k = itemShape(i);
+        return k === null
+            ? { curveNumber: i, legendgroup: all[i]?.legendgroup }
+            : { curveNumber: -1, shape: k, legendgroup: layoutIn.shapes?.[k]?.legendgroup };
+    }, [all, layoutIn.shapes]);
+    /** A part's tip, from its item's state now (`legendTip`, else the layout's) */
+    const tipOf = useCallback((i, target) => {
+        const n = nameOf(i);
+        if (!n)
+            return null;
+        const item = { trace: n, ...itemOf(i), hidden: hidden.has(n), pinned: n === soloTrace && itemShape(i) === null };
+        return partTip(legendTip, itemTargets, target, item);
+    }, [nameOf, itemOf, hidden, soloTrace, legendTip, itemTargets]);
+    // the hovered part, whose tip shows (its text asked for each render, so a click that changes the item changes it)
     const [tip, setTip] = useState(null);
+    const tipText = tip && tipOf(tip.i, tip.target);
     const legendOpts = useMemo(() => {
-        /** Shows a part's tip, if it has one (and the screen hovers) */
+        /** Where a part's tip goes (on a screen that hovers) */
         const showTip = (i, target) => {
-            const n = nameOf(i);
-            const text = n && legendTip(itemTargets, target, n);
-            const item = text && canHover() ? ref.current?.querySelector(`.pltly-legend-item[data-trace="${i}"]`) : null;
-            if (!text || !item)
+            const item = canHover() ? ref.current?.querySelector(`.pltly-legend-item[data-trace="${i}"]`) : null;
+            if (!item)
                 return;
             const part = item.querySelector(`.pltly-legend-${target}-hit`) ?? item;
-            setTip({ text, anchor: tipAnchor(part.getBoundingClientRect(), item.querySelector('text')) });
+            setTip({ i, target, anchor: tipAnchor(part.getBoundingClientRect(), item.querySelector('text')) });
         };
         /** `onLegendItem`: whether the built-in action goes ahead */
         const report = (i, target, kind) => {
             const n = nameOf(i);
-            const k = itemShape(i);
-            const item = k === null
-                ? { curveNumber: i, legendgroup: all[i]?.legendgroup }
-                : { curveNumber: -1, shape: k, legendgroup: layoutIn.shapes?.[k]?.legendgroup };
-            return !n || !onLegendItem || onLegendItem({ trace: n, ...item, target, kind }) !== false;
+            return !n || !onLegendItem || onLegendItem({ trace: n, ...itemOf(i), target, kind }) !== false;
         };
         /** Hover's highlight, as the target asks: its trace, or its group (not a hidden trace's, nor a shape's) */
         const highlight = (i, target) => {
@@ -319,7 +329,7 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
         };
         return {
             handlers,
-            split: splitTargets(itemTargets) || !!onLegendItem,
+            split: splitTargets(itemTargets) || !!onLegendItem || !!legendTip,
             hollow: (i) => { const n = nameOf(i); return !!n && hidden.has(n); },
             fontWeight: (i) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
             pinned: (i) => soloTrace !== null && nameOf(i) === soloTrace,
@@ -334,9 +344,7 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
             },
             // the tips, for the keyboard: the label's (Enter), and the swatch's (Shift+Enter)
             description: tips ? (i) => {
-                const n = nameOf(i);
-                const label = n && legendTip(itemTargets, 'label', n);
-                const swatch = n && legendTip(itemTargets, 'swatch', n);
+                const [label, swatch] = [tipOf(i, 'label'), tipOf(i, 'swatch')];
                 return [label, swatch && swatch !== label && `Shift+Enter: ${swatch}`].filter(Boolean).join('. ') || undefined;
             } : undefined,
             pinBox: legendPinStyle === 'box',
@@ -353,8 +361,8 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
                 },
             },
         };
-    }, [hoverEnabled, clickEnabled, toggles, tips, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn, layoutIn.shapes]);
-    return (_jsxs("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: [scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, glCanvas: moduleOf(modules, 'scattergl')?.GlCanvas, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging, scrub: touch === 'scrub' })] }) })), tip && _jsx(LegendTip, { text: tip.text, anchor: tip.anchor })] }));
+    }, [hoverEnabled, clickEnabled, toggles, tips, tipOf, itemOf, legendTip, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn, layoutIn.shapes]);
+    return (_jsxs("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: [scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, glCanvas: moduleOf(modules, 'scattergl')?.GlCanvas, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging, scrub: touch === 'scrub' })] }) })), tip && tipText && _jsx(LegendTip, { text: tipText, anchor: tip.anchor })] }));
 }
 const crisp = { shapeRendering: 'crispEdges' };
 function SegmentLine({ s, stroke, width, dasharray }) {

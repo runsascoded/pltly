@@ -41,6 +41,18 @@ export declare const splitTargets: (t: LegendTargets) => boolean;
 export declare const legendTip: (t: LegendTargets, target: LegendTarget, name: string) => string | null;
 /** Whether either part has a tip */
 export declare const hasTips: (t: LegendTargets) => boolean;
+/** A legend item, as `legendTip` gets it: `onLegendItem`'s, and its state */
+export interface LegendTipItem extends Omit<LegendItemEvent, 'target' | 'kind'> {
+    /** Toggled off (`hiddenTraces`) */
+    hidden: boolean;
+    /** Pinned (a shape's item never is) */
+    pinned: boolean;
+}
+/** A part's tip from its item and its state (asked again as that changes): its text, or none (`null` / `undefined`).
+ *  Over `legend.swatch.tip` / `label.tip` */
+export type LegendTipFn = (item: LegendTipItem, target: LegendTarget) => string | null | undefined;
+/** A part's tip: `fn`'s (`legendTip`), else the layout's */
+export declare const partTip: (fn: LegendTipFn | undefined, t: LegendTargets, target: LegendTarget, item: LegendTipItem) => string | null;
 /** Whether either target toggles, so the legend can offer "Hide all" / "Show all" */
 export declare const togglesTraces: (t: LegendTargets) => boolean;
 /** A legend item event, as `onLegendItem` gets it */

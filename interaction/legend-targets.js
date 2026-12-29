@@ -20,6 +20,8 @@ export const splitTargets = (t) => t.swatch.click !== t.label.click || t.swatch.
 export const legendTip = (t, target, name) => t[target].tip === null ? null : t[target].tip.split('%{name}').join(name);
 /** Whether either part has a tip */
 export const hasTips = (t) => t.swatch.tip !== null || t.label.tip !== null;
+/** A part's tip: `fn`'s (`legendTip`), else the layout's */
+export const partTip = (fn, t, target, item) => fn ? fn(item, target) ?? null : legendTip(t, target, item.trace);
 /** Whether either target toggles, so the legend can offer "Hide all" / "Show all" */
 export const togglesTraces = (t) => t.swatch.click === 'toggle' || t.label.click === 'toggle';
 /** `hidden` with `name` toggled */

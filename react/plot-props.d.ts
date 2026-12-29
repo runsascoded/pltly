@@ -8,7 +8,7 @@ import type { StyleFn } from '../interaction/fade.js';
 import type { XRange, XRangeInput } from '../core/x-range.js';
 import type { DataTableOptions } from './PlotDataTable.js';
 import type { HoverDockOptions, HoverPlacement } from './HoverDock.js';
-import type { OnLegendItem } from '../interaction/legend-targets.js';
+import type { LegendTipFn, OnLegendItem } from '../interaction/legend-targets.js';
 /** What `customHover` (`useCustomHover`'s return) wires into the plot. */
 export interface CustomHoverHandlers {
     /** Call from plotly_hover event handler */
@@ -129,6 +129,10 @@ export interface PlotBaseProps {
     /** Every legend item event: a click or hover, on its swatch or its label (`layout.legend.swatch` / `label` set
      *  what each does: pin, toggle, highlight the trace or its group). Return `false` to skip the built-in action. */
     onLegendItem?: OnLegendItem;
+    /** Each legend part's tip, from its item and its state (e.g. "Mark %s" while hidden, "Hide %s" while shown): its
+     *  text, or `null` for none. Over `layout.legend.swatch.tip` / `label.tip`; with it, every item has a hit region
+     *  per part */
+    legendTip?: LegendTipFn;
     /** Controlled hidden traces (toggled off in the legend: `legend.itemclick: 'toggle'`, or a target's
      *  `click: 'toggle'`); pair with `onHiddenTracesChange` */
     hiddenTraces?: readonly string[];
