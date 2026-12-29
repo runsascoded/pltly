@@ -4,6 +4,15 @@
  * down; no pole through an item, no two poles crossing.
  */
 import { test, expect, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+/** The figures' font (plotly's `"Open Sans", verdana, …`) drawn as Inter (the repo's font fixtures, 400 and 600), so
+ *  the text, and so the layouts and the counts below, are the same on every platform: a Mac has Verdana, CI's Linux
+ *  neither (a `FontFace` from bytes is ready at once, before the page's first layout) */
+const INTER = [400, 600].map(weight => ({ weight, data: readFileSync(new URL(`../src/svg/fixtures/Inter-${weight}.ttf`, import.meta.url)).toString('base64') }))
+test.beforeEach(({ page }) => page.addInitScript(fonts => {
+  for (const { weight, data } of fonts) document.fonts.add(new FontFace('Open Sans', Uint8Array.from(atob(data), c => c.charCodeAt(0)), { weight: String(weight) }))
+}, INTER))
 
 const id = 'legend-at-x-bent'
 const root = `[data-plot="${id}"][data-backend="svg"]`
@@ -98,7 +107,7 @@ test("wide: one row, the crowd at the right end bent apart; nothing crosses", as
   await open(page)
   const s = await strip(page)
   expect(problems(s)).toEqual([])
-  expect(shape(s)).toEqual({ rows: 1, bent: 6 })
+  expect(shape(s)).toEqual({ rows: 1, bent: 4 })
 })
 
 test('lined up on Thanksgiving ("next"), the poles follow their new days; nothing crosses', async ({ page }) => {
@@ -109,15 +118,15 @@ test('lined up on Thanksgiving ("next"), the poles follow their new days; nothin
 })
 
 test.describe('on a phone', () => {
-  test.use({ viewport: { width: 360, height: 800 } })
+  test.use({ viewport: { width: 340, height: 800 } })
 
-  test('half the rows straight poles take, and nothing crosses', async ({ page }) => {
+  test('fewer rows than straight poles take, and nothing crosses', async ({ page }) => {
     await open(page, 'legend-at-x')
     const straight = shape(await strip(page, 'legend-at-x'))
     await open(page)
     const s = await strip(page)
     expect(problems(s)).toEqual([])
-    expect({ straight, bent: shape(s) }).toEqual({ straight: { rows: 6, bent: 0 }, bent: { rows: 3, bent: 3 } })
+    expect({ straight, bent: shape(s) }).toEqual({ straight: { rows: 6, bent: 0 }, bent: { rows: 4, bent: 5 } })
   })
 })
 

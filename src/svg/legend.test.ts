@@ -572,6 +572,12 @@ describe("`legend.poles: 'bent'`: items in rows, poles bent across to their x", 
     ])
   })
 
+  it("a pole pushed under half a px from its x (here, by the strip's left bound) goes straight down at its x, not beside it", () => {
+    const { items, bounds } = scaled(1)
+    const { slots } = stripBent([{ x: 5.2, width: 50, pole: flag }, ...items], { ...bounds, lo: 0.5 }, 20)
+    expect(placed(slots).slice(0, 2)).toEqual([[0, 0.5, 5.2], [0, 184, 189]])
+  })
+
   it("`prior`: the last layout's rows and flips stand while they still work, so a pan (every x moved) doesn't rearrange them", () => {
     const { items, bounds } = scaled(0.5)
     const last = stripBent(items, bounds, 20).slots.map(({ tier, flip }) => ({ tier, flip }))
