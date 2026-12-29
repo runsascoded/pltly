@@ -506,3 +506,44 @@ describe("`legend.placement: 'x'`: items over their x, in tiers", () => {
     expect(fresh.plot.y < full.plot.y).toBe(true)
   })
 })
+
+describe('`legendButtons`: buttons in place of the symbol', () => {
+  const B = { count: 2, size: 16, toggles: true }
+
+  it('a box legend: the buttons where the symbol was (4px apart), the text 5px past them; "Hide all" has none', () => {
+    const s = scene([line('a'), line('b')], { showlegend: true, legend: { showall: true } }, { legendButtons: B })
+    const [a] = s.legend!.items
+    expect({
+      a: { xs: a.buttons!.xs.map(x => x - a.x), y: a.buttons!.y - a.y, size: a.buttons!.size, color: a.buttons!.color, text: a.text.x - a.x, line: a.line },
+      items: s.legend!.items.map(i => [i.name, i.buttons === null]),
+    }).toEqual({
+      a: { xs: [5, 25], y: -8, size: 16, color: '#1f77b4', text: 5 + 36 + 5, line: null },
+      items: [['a', false], ['b', false], ['Hide all', true]],
+    })
+  })
+
+  it('"Hide all" only when a button toggles (or the layout does); rows as tall as the buttons, plus 3px', () => {
+    const names = (opts: Partial<LayoutSceneOpts>) => scene([line('a')], { showlegend: true, legend: { showall: true } }, opts).legend!.items.map(i => i.name)
+    expect([names({ legendButtons: { ...B, toggles: false } }), names({ legendButtons: B })]).toEqual([['a'], ['a', 'Hide all']])
+    const [a] = scene([line('a')], { showlegend: true }, { legendButtons: { count: 1, size: 24, toggles: false } }).legend!.items
+    expect(a.height).toEqual(27)
+  })
+
+  it("the strip: each pole down from the first button's middle; flipped (near the right end), the buttons mirrored, the first on the pole", () => {
+    const shapes: Layout['shapes'] = [2, 9.8].map((v, i) => ({ type: 'line' as const, xref: 'x' as const, x0: v, x1: v, y0: 0, y1: 1, yref: 'paper' as const, name: `at ${v}`, showlegend: true, legendx: v, line: { color: ['#e6550d', '#31a354'][i], width: 2 } }))
+    const s = scene([line('a', { x: [0, 10], showlegend: false })], { margin: { t: 10, b: 30, l: 40, r: 20 }, xaxis: { range: [0, 10] }, shapes, legend: { placement: 'x' } }, { legendButtons: B })
+    expect(s.legend!.items.map(i => ({
+      name: i.name,
+      flipped: i.flipped !== null,
+      // (each button's left edge from the pole, and the text's left / right from it)
+      xs: i.buttons!.xs.map(x => r2(x - i.pole!.x)),
+      text: r2(i.text.x - i.pole!.x),
+      color: [i.buttons!.color, i.pole!.color],
+      poleTop: r2(i.pole!.y1 - i.buttons!.y),
+    }))).toEqual([
+      { name: 'at 2', flipped: false, xs: [-8, 12], text: 33, color: ['#e6550d', '#e6550d'], poleTop: 16 },
+      // ('at 9.8': 6 characters at 6px, then 5px to the second button, then 4 to the first, on the pole)
+      { name: 'at 9.8', flipped: true, xs: [-8, -28], text: -28 - 5 - 36, color: ['#31a354', '#31a354'], poleTop: 16 },
+    ])
+  })
+})

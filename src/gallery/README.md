@@ -216,6 +216,12 @@ pltly: the bar along the figure's foot (`yref: 'container'`, `y: 0`, `yanchor: '
 
 ![…over the plot: plotly's default place][colorbar-h-over]
 
+### `legendButtons`: buttons on each legend item, in place of its swatch
+
+pltly: an eye (`eyeIcon`, `click: 'toggle'`) that shows or hides its line, struck through while it's hidden (Injuries), and an app's own button (`alignIcon`), pressed for Deaths. Each is its own hit region, with its own tip, click and `aria-pressed`; a button that toggles makes `showall`'s "Hide all".
+
+![`legendButtons`: buttons on each legend item, in place of its swatch][legend-buttons]
+
 [pie-expenses]: svg/pie-expenses.svg
 [pie-expenses-legend]: svg/pie-expenses-legend.svg
 [pie-donut]: svg/pie-donut.svg
@@ -251,3 +257,4 @@ pltly: the bar along the figure's foot (`yref: 'container'`, `y: 0`, `yanchor: '
 [colorbar-highlight-above]: svg/colorbar-highlight-above.svg
 [colorbar-h-under]: svg/colorbar-h-under.svg
 [colorbar-h-over]: svg/colorbar-h-over.svg
+[legend-buttons]: svg/legend-buttons.svg

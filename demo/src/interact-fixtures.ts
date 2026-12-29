@@ -23,6 +23,9 @@ export interface InteractFixture {
   customLegend?: true | 'targets'
   /** Custom legend items (`SvgBackend`'s `legendItem`; SVG only). */
   legendItem?: LegendItemRenderer
+  /** `legendButtons` (SVG only): an eye that shows or hides each item, and an "align" button that's the page's (its
+   *  state the panel's: one item at a time, pressed); the label acts as it */
+  legendButtons?: true
   /** The props after the panel's "next" button is pressed `n` times (an app changing them after mount). */
   next?: (props: InteractFixture['props'], n: number) => InteractFixture['props']
   /** Each render passes `data` as a new array, as an app writing it inline does. */
@@ -880,6 +883,17 @@ function legendTargetFixtures(): InteractFixture[] {
       colorbarEvents: true,
       props: daysFigure(() => 0),
       next: (_, n) => [daysFigure(() => 0), daysFigure(y => 330 - thanksgiving.day(y)), daysFigure(() => 0, NUDGE)][n % 3],
+    },
+    {
+      id: 'legend-buttons',
+      title: "Buttons on each legend item (`legendButtons`): an eye, and the app's \"line up\" (crashes' /days)",
+      note: "the eye shows or hides a day's marks (struck through while they're hidden); the align button is the page's, pressed while the rows line up on its day, and the label does the same. Each has its own tip, tint and `aria-pressed`; Tab here, then the arrows step through the buttons. \"next\": the buttons on an ordinary legend",
+      svgOnly: true,
+      width: 760,
+      legendEvents: true,
+      legendButtons: true,
+      props: daysFigure(() => 0),
+      next: (_, n) => n % 2 ? { data: lines, layout: { ...baseLayout, legend: { showall: true } }, config } : daysFigure(() => 0),
     },
     (() => {
       const days = daysFigure(() => 0)

@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pltly-svg" width="560" height="240" viewBox="0 0 560 240" font-family="Inter" overflow="visible">
+<defs>
+<clipPath id="pltly-clip-R0-xy">
+<rect x="40" y="10" width="404" height="200">
+</rect>
+</clipPath>
+</defs>
+<rect class="pltly-paper" width="560" height="240" fill="var(--pltly-paper-bg, #fff)">
+</rect>
+<rect class="pltly-plot-bg" data-subplot="xy" x="40" y="10" width="404" height="200" fill="var(--pltly-plot-bg, #fff)">
+</rect>
+<g class="pltly-ygrid">
+<line x1="40" y1="174.29" x2="444" y2="174.29" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="40" y1="110" x2="444" y2="110" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+<line x1="40" y1="45.71" x2="444" y2="45.71" stroke="var(--pltly-grid, rgb(238, 238, 238))" stroke-width="1" style="shape-rendering:crispEdges">
+</line>
+</g>
+<g class="pltly-marks">
+<g class="pltly-scatter" data-trace="0" clip-path="url(#pltly-clip-R0-xy)">
+<polyline points="40,174.29 76.72999999999999,161.43 113.45,151.79 150.18,148.57 186.91,151.79 223.64,158.21 260.36,171.07 297.09,183.93 333.82,193.57 370.55,200 407.27,200 444,193.57" fill="none" stroke="#1f77b4" stroke-width="2" stroke-linejoin="round">
+</polyline>
+</g>
+<g class="pltly-scatter" data-trace="2" clip-path="url(#pltly-clip-R0-xy)">
+<polyline points="40,42.5 76.72999999999999,55.36 113.45,65 150.18,71.43 186.91,71.43 223.64,65 260.36,52.14 297.09,39.29 333.82,29.64 370.55,20 407.27,20 444,26.43" fill="none" stroke="#2ca02c" stroke-width="2" stroke-linejoin="round">
+</polyline>
+</g>
+</g>
+<g class="pltly-xaxis" data-range="0,11">
+<g class="pltly-axis-labels">
+<text x="40" y="223" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Jan</text>
+<text x="76.72999999999999" y="223" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Feb</text>
+<text x="113.45" y="223" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Mar</text>
+<text x="150.18" y="223" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Apr</text>
+<text x="186.91" y="223" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">May</text>
+<text x="223.64" y="223" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Jun</text>
+<text x="260.36" y="223" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Jul</text>
+<text x="297.09" y="223" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Aug</text>
+<text x="333.82" y="223" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Sep</text>
+<text x="370.55" y="223" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Oct</text>
+<text x="407.27" y="223" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Nov</text>
+<text x="444" y="223" text-anchor="middle" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">Dec</text>
+</g>
+</g>
+<g class="pltly-yaxis" data-range="8.88888888888889,71.11111111111111">
+<g class="pltly-axis-labels">
+<text x="39" y="178.48999999999998" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">20</text>
+<text x="39" y="114.2" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">40</text>
+<text x="39" y="49.91" text-anchor="end" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter">60</text>
+</g>
+</g>
+<g class="pltly-legend">
+<rect class="pltly-legend-bg" x="452.08" y="10" width="98" height="86" fill="var(--pltly-paper-bg, #fff)" shape-rendering="crispEdges">
+</rect>
+<g class="pltly-legend-item" data-trace="0" data-name="Crashes" role="group" aria-label="Crashes">
+<text x="498.08" y="29.18" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter" style="white-space:pre">Crashes</text>
+<g class="pltly-legend-button" data-button="marks">
+<g class="pltly-legend-icon" transform="translate(457.08,16.5)" pointer-events="none">
+<g fill="none" stroke="#1f77b4" stroke-width="1.5" stroke-linecap="round">
+<path d="M1.28,8 Q8,1.92 14.72,8 Q8,14.08 1.28,8 Z">
+</path>
+<circle cx="8" cy="8" r="2.24" fill="#1f77b4" stroke="none">
+</circle>
+</g>
+</g>
+<rect class="pltly-legend-hit pltly-legend-button-hit" data-k="0" x="452.08" y="15" width="23" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+<g class="pltly-legend-button" data-button="align">
+<g class="pltly-legend-icon" transform="translate(477.08,16.5)" pointer-events="none">
+<g fill="none" stroke="var(--pltly-text, #444)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<line x1="8" y1="1.92" x2="8" y2="14.08">
+</line>
+<path d="M1.6,8 H5.5 M2.94,5.4399999999999995 L5.5,8 L2.94,10.56">
+</path>
+<path d="M14.4,8 H10.5 M13.06,5.4399999999999995 L10.5,8 L13.06,10.56">
+</path>
+</g>
+</g>
+<rect class="pltly-legend-hit pltly-legend-button-hit" data-k="1" x="475.08" y="15" width="21" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+<rect class="pltly-legend-hit pltly-legend-label-hit" x="496.08" y="15" width="48.78124999999994" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+<g class="pltly-legend-item" data-trace="1" data-name="Injuries" opacity="0.5" role="group" aria-label="Injuries">
+<text x="498.08" y="48.18" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter" style="white-space:pre">Injuries</text>
+<g class="pltly-legend-button" data-button="marks">
+<g class="pltly-legend-icon" transform="translate(457.08,35.5)" pointer-events="none">
+<g fill="none" stroke="#ff7f0e" stroke-width="1.5" stroke-linecap="round" opacity="0.6">
+<path d="M1.28,8 Q8,1.92 14.72,8 Q8,14.08 1.28,8 Z">
+</path>
+<circle cx="8" cy="8" r="2.24" fill="#ff7f0e" stroke="none">
+</circle>
+<line x1="2.4" y1="13.6" x2="13.6" y2="2.4">
+</line>
+</g>
+</g>
+<rect class="pltly-legend-hit pltly-legend-button-hit" data-k="0" x="452.08" y="34" width="23" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+<g class="pltly-legend-button" data-button="align">
+<g class="pltly-legend-icon" transform="translate(477.08,35.5)" pointer-events="none">
+<g fill="none" stroke="var(--pltly-text, #444)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<line x1="8" y1="1.92" x2="8" y2="14.08">
+</line>
+<path d="M1.6,8 H5.5 M2.94,5.4399999999999995 L5.5,8 L2.94,10.56">
+</path>
+<path d="M14.4,8 H10.5 M13.06,5.4399999999999995 L10.5,8 L13.06,10.56">
+</path>
+</g>
+</g>
+<rect class="pltly-legend-hit pltly-legend-button-hit" data-k="1" x="475.08" y="34" width="21" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+<rect class="pltly-legend-hit pltly-legend-label-hit" x="496.08" y="34" width="48.78124999999994" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+<g class="pltly-legend-item" data-trace="2" data-name="Deaths" role="group" aria-label="Deaths">
+<text x="498.08" y="67.18" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter" style="white-space:pre">Deaths</text>
+<g class="pltly-legend-button" data-button="marks">
+<g class="pltly-legend-icon" transform="translate(457.08,54.5)" pointer-events="none">
+<g fill="none" stroke="#2ca02c" stroke-width="1.5" stroke-linecap="round">
+<path d="M1.28,8 Q8,1.92 14.72,8 Q8,14.08 1.28,8 Z">
+</path>
+<circle cx="8" cy="8" r="2.24" fill="#2ca02c" stroke="none">
+</circle>
+</g>
+</g>
+<rect class="pltly-legend-hit pltly-legend-button-hit" data-k="0" x="452.08" y="53" width="23" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+<g class="pltly-legend-button" data-button="align">
+<g class="pltly-legend-icon" transform="translate(477.08,54.5)" pointer-events="none">
+<g fill="none" stroke="var(--pltly-text, #444)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+<rect x="0.5" y="0.5" width="15" height="15" rx="3" fill="var(--pltly-text, #444)" fill-opacity="0.22" stroke="none">
+</rect>
+<line x1="8" y1="1.92" x2="8" y2="14.08">
+</line>
+<path d="M1.6,8 H5.5 M2.94,5.4399999999999995 L5.5,8 L2.94,10.56">
+</path>
+<path d="M14.4,8 H10.5 M13.06,5.4399999999999995 L10.5,8 L13.06,10.56">
+</path>
+</g>
+</g>
+<rect class="pltly-legend-hit pltly-legend-button-hit" data-k="1" x="475.08" y="53" width="21" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+<rect class="pltly-legend-hit pltly-legend-label-hit" x="496.08" y="53" width="48.78124999999994" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+<g class="pltly-legend-item pltly-legend-all" data-trace="-1" data-name="Hide all">
+<g class="pltly-legend-symbol">
+</g>
+<text x="498.08" y="86.18" text-anchor="start" font-size="12" fill="var(--pltly-text, #444)" font-family="Inter" style="white-space:pre">Hide all</text>
+<rect class="pltly-legend-hit" x="452.08" y="72" width="92.78125" height="19" fill="transparent" pointer-events="all" style="cursor:pointer">
+</rect>
+</g>
+</g>
+</svg>

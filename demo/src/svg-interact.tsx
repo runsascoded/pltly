@@ -13,7 +13,7 @@ import { FIXTURES, type InteractFixture } from './interact-fixtures'
 import { normColor } from './svg-compare'
 
 import { BACKENDS, type Backend } from './backends'
-import { figureOf, type ColorbarHoverEvent, type Figure, type Layout } from 'pltly/svg'
+import { alignIcon, eyeIcon, figureOf, type ColorbarHoverEvent, type Figure, type Layout, type LegendButtons } from 'pltly/svg'
 import type { ToImageOpts } from 'pltly/svg/static'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -251,7 +251,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     const push = pushLegend
     return {
       onLegendItem: (e: Parameters<NonNullable<PlotProps['onLegendItem']>>[0]) => {
-        push(`${e.kind} ${e.target} ${e.trace}${e.shape === undefined ? '' : ` (shape ${e.shape}, curve ${e.curveNumber})`}`)
+        push(`${e.kind} ${e.target}${e.button === undefined ? '' : `:${e.button}`} ${e.trace}${e.shape === undefined ? '' : ` (shape ${e.shape}, curve ${e.curveNumber})`}`)
         if (e.kind === 'click' && e.target === fx.legendVeto) return false
       },
       onHiddenTracesChange: (names: string[]) => push(`hidden: ${names.join(', ')}`),
@@ -265,6 +265,26 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     ;(window.colorbarLogs[key] ??= []).push(entry)
     setColorbarLog(l => [...l.slice(-5), entry])
   }), [fx, key])
+  // `legendButtons`: the eye toggles (built in); "align" is the page's (one item at a time), and the label's
+  const [aligned, setAligned] = useState<string | null>(null)
+  const legendButtons = useMemo((): LegendButtons | undefined => fx.legendButtons && {
+    buttons: [
+      { key: 'marks', label: 'marks', icon: eyeIcon, click: 'toggle', tip: i => i.hidden ? `Mark ${i.trace} on each row` : `Hide ${i.trace}'s marks` },
+      {
+        key: 'align',
+        label: 'line up',
+        icon: alignIcon,
+        pressed: i => i.trace === aligned,
+        onClick: i => {
+          const next = aligned === i.trace ? null : i.trace
+          setAligned(next)
+          pushLegend(`aligned: ${next ?? 'by date'}`)
+        },
+        tip: i => i.trace === aligned ? 'Back to columns by date' : `Line the rows up on ${i.trace}`,
+      },
+    ],
+    label: 'align',
+  }, [fx, aligned, pushLegend])
   const names = useMemo(() => props.data.map(t => (t as { name?: string }).name ?? ''), [props.data])
   const highlight = useTraceHighlight(names)
   // `customLegend: 'targets'`: the swatch toggles (`hiddenTraces`), the label pins
@@ -283,7 +303,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600, maxWidth: '100%' }}>
         <AppBoundary>
-          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} {...fx.customLegend === 'targets' && { hiddenTraces: hidden }} {...onColorbarHover && { onColorbarHover }} />
+          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...legendButtons && { legendButtons } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} {...fx.customLegend === 'targets' && { hiddenTraces: hidden }} {...onColorbarHover && { onColorbarHover }} />
         </AppBoundary>
       </div>
       {fx.customLegend === true && (

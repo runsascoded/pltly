@@ -10,6 +10,7 @@ import { barLabels } from '../plotly/bar-labels'
 import { withMeans } from '../plotly/means'
 import { heatmap, type SvgModule } from '../svg/modules'
 import type { ColorbarRenderOpts } from '../svg/useColorbarHighlight'
+import { alignIcon, eyeIcon } from '../svg/legendButtons'
 
 const { floor, max, round } = Math
 
@@ -234,6 +235,29 @@ const monthCrashes = (env: GalleryEnv, highlight: 'near' | 'above', z: number | 
   xaxis: { showgrid: false },
 }, { width, height: 300, modules: [heatmap], colorbar: z === null ? undefined : { active: { trace: 0, z } } })
 
+// three series; on each legend item an eye (Injuries' off: not drawn) and an "align" button (Deaths', pressed)
+const buttonsFigure = ({ font, measureText }: GalleryEnv) => {
+  const names = ['Crashes', 'Injuries', 'Deaths']
+  const data: Trace[] = names.map((name, i) => ({
+    type: 'scatter', mode: 'lines', name, x: MONTHS, y: MONTHS.map((_, m) => round(20 * (i + 1) + 8 * Math.sin((m + 3 * i) / 2))),
+    ...name === 'Injuries' && { visible: 'legendonly' as const },
+  }))
+  const layout: Layout = { width: W, height: 240, font, margin: { t: 10, r: 10, b: 30, l: 40 }, showlegend: true, legend: { showall: true }, xaxis: { showgrid: false } }
+  const scene = layoutScene(data, layout, { width: W, height: 240, measureText, legendButtons: { count: 2, size: 16, toggles: true } })
+  const icons = [eyeIcon, alignIcon]
+  return (
+    <SceneSvg standalone scene={scene} legend={{
+      buttons: {
+        key: k => ['marks', 'align'][k],
+        icon: (_, k, state) => icons[k](state),
+        pressed: (i, k) => k === 0 ? i !== 1 : i === 2,
+        label: (i, k) => `${names[i]}: ${['marks', 'line up'][k]}`,
+      },
+      hollow: i => i === 1,
+    }} />
+  )
+}
+
 export const AXES_GALLERY: GalleryItem[] = [
   {
     name: 'axes-y2-own-ticks',
@@ -384,5 +408,11 @@ export const AXES_GALLERY: GalleryItem[] = [
     title: "…over the plot: plotly's default place",
     desc: "`orientation: 'h'` alone: `y` 1.02, anchored at the bar's bottom, pushing the top margin; the title past the bar's right end (plotly's default `side` for a horizontal bar).",
     render: env => monthCrashes(env, 'near', null, { colorbar: { orientation: 'h' } }),
+  },
+  {
+    name: 'legend-buttons',
+    title: '`legendButtons`: buttons on each legend item, in place of its swatch',
+    desc: "pltly: an eye (`eyeIcon`, `click: 'toggle'`) that shows or hides its line, struck through while it's hidden (Injuries), and an app's own button (`alignIcon`), pressed for Deaths. Each is its own hit region, with its own tip, click and `aria-pressed`; a button that toggles makes `showall`'s \"Hide all\".",
+    render: buttonsFigure,
   },
 ]

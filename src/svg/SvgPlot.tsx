@@ -33,6 +33,7 @@ import type { LegendClickEvent } from '../react/useSoloTrace'
 import { AnnotationLayer, type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer'
 import { HoverLayer, type HoverEvent } from './HoverLayer'
 import { LegendLayer, MarkerShape, type LegendItemHandlers, type LegendItemRenderer, type LegendItemState, type LegendRenderOpts } from './LegendLayer'
+import { LEGEND_BUTTON_SIZE, type LegendButton, type LegendButtons } from './legendButtons'
 import { PatternDef } from './PatternFill'
 import type { PanModule, ScatterglModule, SvgModule } from './modules'
 import { TextAt, TextLines } from './TextLines'
@@ -78,6 +79,10 @@ export interface SvgInteractionProps {
    *  text, or `null` for none. Over `layout.legend.swatch.tip` / `label.tip`; with it, every item has a hit region
    *  per part */
   legendTip?: LegendTipFn
+  /** pltly's: buttons on each legend item (but "Hide all"), in place of its swatch, e.g. an eye that shows or hides it
+   *  and an app's own action on it. Each has its own hit region, tip, click and `aria-pressed`, and is a keyboard stop
+   *  (arrows step through them); `onLegendItem`'s events name it (`button`). See `LegendButtons` */
+  legendButtons?: LegendButtons
   /** Controlled hidden traces (`legend.swatch.click: 'toggle'`, or `itemclick: 'toggle'`); pair with
    *  `onHiddenTracesChange` */
   hiddenTraces?: readonly string[]
@@ -347,6 +352,7 @@ function SvgPlotView({
   onResetSolo,
   onLegendItem,
   legendTip,
+  legendButtons,
   hiddenTraces,
   onHiddenTracesChange,
   fadeOpacity,
@@ -446,9 +452,14 @@ function SvgPlotView({
   // (and, zoomed or panned, as many tiers as unzoomed: the plot doesn't move as items leave the range)
   const tiersRef = useRef<number | undefined>(undefined)
   const zoomed = view !== ranged
+  // (`legendButtons`, as the layout sees them: by value, so an app's inline object doesn't lay the plot out again)
+  const buttonCount = legendButtons?.buttons.length ?? 0
+  const buttonSize = legendButtons?.size ?? LEGEND_BUTTON_SIZE
+  const buttonToggles = !!legendButtons?.buttons.some(b => b.click === 'toggle')
+  const buttonsLayout = useMemo(() => buttonCount ? { count: buttonCount, size: buttonSize, toggles: buttonToggles } : undefined, [buttonCount, buttonSize, buttonToggles])
   const scene = useMemo(() => {
     if (!w) return null
-    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, modules, legendStrip: stripRef.current, legendStripTiers: zoomed ? tiersRef.current : undefined }
+    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, legendButtons: buttonsLayout, modules, legendStrip: stripRef.current, legendStripTiers: zoomed ? tiersRef.current : undefined }
     // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
     const hide = soloMode === 'hide' && !!activeTrace
     const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all
@@ -472,7 +483,7 @@ function SvgPlotView({
     const targets = fadeTargets(all, fadeActive, { fadeOpacity, activeStyle, inactiveStyle })
     if (!targets.some(Boolean)) return base
     return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), means(base))
-  }, [data, linked, all, view, w, h, strict, measureText, legendItem, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle, zoomed])
+  }, [data, linked, all, view, w, h, strict, measureText, legendItem, buttonsLayout, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle, zoomed])
 
   sceneRef.current = scene
   if (scene?.legend?.strip) stripRef.current = scene.legend.strip
@@ -492,8 +503,13 @@ function SvgPlotView({
     return k === null ? all[i]?.name : layoutIn.shapes?.[k] && shapeItemName(layoutIn.shapes[k], k)
   }, [all, layoutIn.shapes])
   const activity = useMemo(() => legendItem ? traceActivity(all, fadeActive) : [], [legendItem, all, fadeActive])
-  const toggles = togglesTraces(itemTargets)
-  const tips = hasTips(itemTargets) || !!legendTip
+  const buttons = buttonCount ? legendButtons!.buttons : null
+  const toggles = togglesTraces(itemTargets) || buttonToggles
+  const tips = hasTips(itemTargets) || !!legendTip || !!buttons?.some(b => b.tip)
+  /** The button a part is (`k`, a `'swatch'`), or that the label acts as (`legendButtons.label`) */
+  const buttonOf = useCallback((target: LegendTarget, k?: number): LegendButton | undefined =>
+    k !== undefined ? buttons?.[k] : target === 'label' && legendButtons?.label !== undefined ? buttons?.find(b => b.key === legendButtons.label) : undefined,
+  [buttons, legendButtons?.label])
   /** An item's trace or shape, as `onLegendItem` gets it */
   const itemOf = useCallback((i: number) => {
     const k = itemShape(i)
@@ -501,31 +517,38 @@ function SvgPlotView({
       ? { curveNumber: i, legendgroup: all[i]?.legendgroup }
       : { curveNumber: -1, shape: k, legendgroup: layoutIn.shapes?.[k]?.legendgroup }
   }, [all, layoutIn.shapes])
-  /** A part's tip, from its item's state now (`legendTip`, else the layout's) */
-  const tipOf = useCallback((i: number, target: LegendTarget): string | null => {
+  /** An item and its state now, as `legendTip` and the buttons' functions get it */
+  const itemInfo = useCallback((i: number): LegendTipItem | null => {
     const n = nameOf(i)
-    if (!n) return null
-    const item: LegendTipItem = { trace: n, ...itemOf(i), hidden: hidden.has(n), pinned: n === soloTrace && itemShape(i) === null }
+    return n ? { trace: n, ...itemOf(i), hidden: hidden.has(n), pinned: n === soloTrace && itemShape(i) === null } : null
+  }, [nameOf, itemOf, hidden, soloTrace])
+  /** A part's tip, from its item's state now (a button's, else `legendTip`'s, else the layout's) */
+  const tipOf = useCallback((i: number, target: LegendTarget, k?: number): string | null => {
+    const item = itemInfo(i)
+    if (!item) return null
+    const b = buttonOf(target, k)
+    if (b) return b.tip?.(item) ?? null
     return partTip(legendTip, itemTargets, target, item)
-  }, [nameOf, itemOf, hidden, soloTrace, legendTip, itemTargets])
+  }, [itemInfo, buttonOf, legendTip, itemTargets])
   // the hovered part, whose tip shows (its text asked for each render, so a click that changes the item changes it)
-  const [tip, setTip] = useState<{ i: number, target: LegendTarget, anchor: TipAnchor } | null>(null)
-  const tipText = tip && tipOf(tip.i, tip.target)
+  const [tip, setTip] = useState<{ i: number, target: LegendTarget, k?: number, anchor: TipAnchor } | null>(null)
+  const tipText = tip && tipOf(tip.i, tip.target, tip.k)
   const legendOpts = useMemo(() => {
     /** Where a part's tip goes (on a screen that hovers) */
-    const showTip = (i: number, target: LegendTarget) => {
+    const showTip = (i: number, target: LegendTarget, k?: number) => {
       const item = canHover() ? ref.current?.querySelector(`.pltly-legend-item[data-trace="${i}"]`) : null
       if (!item) return
-      const part = item.querySelector(`.pltly-legend-${target}-hit`) ?? item
+      const part = item.querySelector(k === undefined ? `.pltly-legend-${target}-hit` : `.pltly-legend-button-hit[data-k="${k}"]`) ?? item
       const box = part.getBoundingClientRect()
       // (`placement: 'x'`: over the whole strip, so it covers none of the items in the tiers above)
       const top = sceneRef.current?.legend?.strip ? ref.current?.querySelector('.pltly-legend-bg')?.getBoundingClientRect().top : undefined
-      setTip({ i, target, anchor: tipAnchor(top === undefined ? box : { left: box.left, right: box.right, top, bottom: box.bottom }, item.querySelector('text')) })
+      setTip({ i, target, k, anchor: tipAnchor(top === undefined ? box : { left: box.left, right: box.right, top, bottom: box.bottom }, item.querySelector('text')) })
     }
     /** `onLegendItem`: whether the built-in action goes ahead */
-    const report = (i: number, target: LegendTarget, kind: LegendItemEvent['kind']) => {
+    const report = (i: number, target: LegendTarget, kind: LegendItemEvent['kind'], k?: number) => {
       const n = nameOf(i)
-      return !n || !onLegendItem || onLegendItem({ trace: n, ...itemOf(i), target, kind }) !== false
+      const b = buttonOf(target, k)
+      return !n || !onLegendItem || onLegendItem({ trace: n, ...itemOf(i), target, kind, ...b && { button: b.key } }) !== false
     }
     /** Hover's highlight, as the target asks: its trace, or its group (not a hidden trace's, nor a shape's) */
     const highlight = (i: number, target: LegendTarget) => {
@@ -537,19 +560,19 @@ function SvgPlotView({
       setHoverGroup(how === 'group' && group ? group : null)
     }
     const handlers: LegendItemHandlers = {
-      onMouseOver: hoverEnabled || onLegendItem || tips ? (i, target) => {
+      onMouseOver: hoverEnabled || onLegendItem || tips ? (i, target, k) => {
         if (i === SHOW_ALL_TRACE) return
-        if (tips) showTip(i, target)
-        if (report(i, target, 'hover')) highlight(i, target)
+        if (tips) showTip(i, target, k)
+        if (report(i, target, 'hover', k)) highlight(i, target)
       } : undefined,
-      onMouseOut: hoverEnabled || onLegendItem || tips ? (i, target) => {
+      onMouseOut: hoverEnabled || onLegendItem || tips ? (i, target, k) => {
         if (i === SHOW_ALL_TRACE) return
         setTip(null)
-        report(i, target, 'unhover')
+        report(i, target, 'unhover', k)
         if (hoverEnabled) { out(); setHoverGroup(null) }
       } : undefined,
       // (an item clicked is hovered: in the click's render, not after it, when React has yet to render its mouseover)
-      onClick: clickEnabled || toggles || onLegendItem ? (i, target) => {
+      onClick: clickEnabled || toggles || onLegendItem || buttons ? (i, target, k) => {
         if (i === SHOW_ALL_TRACE) {
           const names = legendNames(dataIn, layoutIn.shapes)
           const hide = names.some(n => !hidden.has(n))
@@ -559,8 +582,13 @@ function SvgPlotView({
           return
         }
         const n = nameOf(i)
-        if (!n || !report(i, target, 'click')) return
-        const action = itemTargets[target].click
+        if (!n) return
+        // (a button: its own action, then its built-in one, unless `onLegendItem` says no)
+        const b = buttonOf(target, k)
+        const go = report(i, target, 'click', k)
+        if (b?.onClick) b.onClick(itemInfo(i)!)
+        if (!go) return
+        const action = b ? b.click ?? false : itemTargets[target].click
         if (action === 'toggle') {
           const next = toggleHidden(hidden, n)
           setHidden(next)
@@ -581,9 +609,10 @@ function SvgPlotView({
     return {
       handlers,
       split: splitTargets(itemTargets) || !!onLegendItem || !!legendTip,
-      // (what `onClick` does with it, built in; an app acting on a part in `onLegendItem` can style it by its class)
-      clickable: (i: number, target: LegendTarget) => {
-        if (i === SHOW_ALL_TRACE) return true
+      // (what `onClick` does with it, built in, or a button's; an app acting on a part in `onLegendItem` can style it by
+      // its class)
+      clickable: (i: number, target: LegendTarget, k?: number) => {
+        if (i === SHOW_ALL_TRACE || buttonOf(target, k)) return true
         const action = itemTargets[target].click
         return action === 'toggle' || (action === 'pin' && pinEnabled && itemShape(i) === null)
       },
@@ -603,6 +632,21 @@ function SvgPlotView({
         return [label, swatch && swatch !== label && `Shift+Enter: ${swatch}`].filter(Boolean).join('. ') || undefined
       } : undefined,
       pinBox: legendPinStyle === 'box',
+      ...buttons && {
+        buttons: {
+          key: (k: number) => buttons[k].key,
+          icon: (_: number, k: number, state: Parameters<LegendButton['icon']>[0]) => buttons[k].icon(state),
+          // a built-in click's state (shown; pinned), else the app's
+          pressed: (i: number, k: number) => {
+            const item = itemInfo(i)
+            const b = buttons[k]
+            if (!item) return false
+            return b.click === 'toggle' ? !item.hidden : b.click === 'pin' ? item.pinned : !!b.pressed?.(item)
+          },
+          label: (i: number, k: number) => `${nameOf(i) ?? ''}: ${buttons[k].label}`,
+          description: (i: number, k: number) => tipOf(i, 'swatch', k) ?? undefined,
+        },
+      },
       ...legendItem && {
         renderItem: legendItem.render,
         itemState: (i: number): LegendItemState => {
@@ -616,7 +660,7 @@ function SvgPlotView({
         },
       },
     }
-  }, [hoverEnabled, clickEnabled, toggles, tips, tipOf, itemOf, legendTip, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn, layoutIn.shapes])
+  }, [hoverEnabled, clickEnabled, toggles, tips, tipOf, itemOf, itemInfo, buttons, buttonOf, legendTip, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn, layoutIn.shapes])
 
   return (
     <div ref={ref} className={className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS} style={{ width: fixedW ?? '100%', ...style }}>

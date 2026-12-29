@@ -38,3 +38,26 @@ Possible shapes:
 Either way:
 - It works for shapes, not just traces.
 - Each part is a button (`aria-pressed`).
+
+**Done.** `legendButtons` (`<SvgPlot>` / `<SvgBackend>`; the SVG backend's), the first of the possible shapes: buttons on each item but "Hide all", in place of its swatch.
+- Each button (`LegendButton`) has a `key`, a `label` (its accessible name, after its item's: "Labor Day: marks"), an `icon(state)` (`pressed`, `hovered`, `hidden`, the item's `color`, the legend's `textColor`, `size`), a built-in `click` (`'toggle'`, `'pin'`) or the app's `onClick(item)` / `pressed(item)`, and a `tip(item)`. Stock icons: `eyeIcon` (open while its item shows, struck through and faint while hidden) and `alignIcon` (on a tinted square while pressed).
+- Each is its own hit region (the swatch's, split halfway between them), tinted under the pointer, with its tip; `aria-pressed`; a keyboard stop (the arrows step through the buttons, Enter / Space press one, and its tip shows).
+- `LegendButtons.label: '<key>'`: the label acts as that button (its click, tip and tint); without it, the label does as `legend.label` says. A button that toggles makes `legend.showall`'s "Hide all".
+- `onLegendItem`'s events name the button (`button: 'align'`, `target: 'swatch'`; the label acting as one: `target: 'label'`).
+- In the strip (`placement: 'x'`) each pole comes down from the first button's middle; a flipped item (its label first) has the buttons mirrored, so the first (the eye) stays on the pole.
+- Shapes' items too: works the same for a trace's item and a shape's.
+- `toImage` / `recordFigure` lay the figure out without them (swatches).
+
+crashes' /days, in place of `swatch: { click: 'toggle' }` and the label's `onLegendItem` handling:
+
+```tsx
+legendButtons={{
+  buttons: [
+    { key: 'marks', label: 'marks', icon: eyeIcon, click: 'toggle', tip: ({ trace, hidden }) => hidden ? `Mark ${trace} on each row` : `Unmark ${trace}` },
+    { key: 'align', label: 'line up', icon: alignIcon, pressed: ({ legendgroup }) => anchor?.key === legendgroup, onClick: ({ legendgroup }) => setAlign(anchor?.key === legendgroup ? 'date' : legendgroup!), tip: … },
+  ],
+  label: 'align',
+}}
+```
+
+Tests: `e2e/legend-buttons.spec.ts` (the demo's `legend-buttons` fixture: /days' strip, an ordinary legend, a Pixel 7), `legend.test.ts`, gallery `legend-buttons`.

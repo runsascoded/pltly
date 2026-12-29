@@ -98,6 +98,8 @@ export interface SvgBackendProps extends PlotBaseProps {
   linkedTraces?: SvgPlotProps['linkedTraces']
   /** Custom legend items (`size` + `render`), in place of plotly's symbol and text; see `<SvgPlot legendItem>`. */
   legendItem?: SvgPlotProps['legendItem']
+  /** Buttons on each legend item, in place of its swatch; see `<SvgPlot legendButtons>`. */
+  legendButtons?: SvgPlotProps['legendButtons']
   /** Called after a pan, with plotly's `plotly_relayout` update (`'xaxis.range[0]'`, …). */
   onRelayout?: SvgPlotProps['onRelayout']
   /** A custom legend's state (`useTraceHighlight`), as on `<Plot>`: the plot's own legend no longer hovers, pins or
@@ -304,6 +306,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         unifiedHoverY={props.unifiedHoverY}
         linkedTraces={props.linkedTraces}
         legendItem={props.legendItem}
+        legendButtons={props.legendButtons}
         onScene={onScene}
         onRelayout={onRelayout}
         doubleClick={props.config?.doubleClick}

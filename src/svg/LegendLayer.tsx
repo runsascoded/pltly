@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { SHOW_ALL_TRACE, type LegendEntry, type LegendItemScene, type LegendItemSize, type LegendScene } from './legend'
 import type { LegendTarget } from '../interaction/legend-targets'
+import type { LegendButtonState } from './legendButtons'
 import { useMatchMedia } from '../react/useMatchMedia'
 import { BarSwatch } from './PatternFill'
 import { TextAt, TextLines } from './TextLines'
@@ -13,12 +14,26 @@ const { max, min } = Math
 const SCROLLBAR_COLOR = '#808BA4'
 
 /** Legend item event hooks (interaction lives in `<SvgPlot>`; `SceneSvg` only forwards). `target`: the part under
- *  the pointer, with `split` (else `'label'`, for the whole item); "Hide all" (`SHOW_ALL_TRACE`) is a label. */
+ *  the pointer, with `split` (else `'label'`, for the whole item); "Hide all" (`SHOW_ALL_TRACE`) is a label. A
+ *  button (`legendButtons`) is a `'swatch'`, and `button` its index. */
 export interface LegendItemHandlers {
-  onMouseOver?: (trace: number, target: LegendTarget) => void
-  onMouseOut?: (trace: number, target: LegendTarget) => void
-  onClick?: (trace: number, target: LegendTarget) => void
+  onMouseOver?: (trace: number, target: LegendTarget, button?: number) => void
+  onMouseOut?: (trace: number, target: LegendTarget, button?: number) => void
+  onClick?: (trace: number, target: LegendTarget, button?: number) => void
   onDoubleClick?: (trace: number) => void
+}
+
+/** `legendButtons`, drawn: each item's buttons (`LegendItemScene.buttons`), by their index */
+export interface LegendButtonsRender {
+  /** Its key (`data-button`) */
+  key: (k: number) => string
+  icon: (trace: number, k: number, state: LegendButtonState) => ReactNode
+  /** `aria-pressed`, and the icon's state */
+  pressed: (trace: number, k: number) => boolean
+  /** `aria-label` */
+  label: (trace: number, k: number) => string
+  /** `aria-description` (its tip) */
+  description?: (trace: number, k: number) => string | undefined
 }
 
 /** A custom legend item's interaction state. */
@@ -63,10 +78,13 @@ export interface LegendRenderOpts {
   aria?: (trace: number) => { pressed?: boolean, hidden?: boolean }
   /** An item's `aria-description` (its parts' tips) */
   description?: (trace: number) => string | undefined
-  /** Whether a click on a part does something (built in): with the pointer over it (a finger: while it's down), its
-   *  hit region is tinted, the legend's text color at 0.14, so it shows which part a click would hit. Custom items
-   *  show their own. Any hovered region has `pltly-legend-hit--hover`, for an app's own style. */
-  clickable?: (trace: number, target: LegendTarget) => boolean
+  /** Whether a click on a part does something (built in, or a button's): with the pointer over it (a finger: while it's
+   *  down), its hit region is tinted, the legend's text color at 0.14, so it shows which part a click would hit.
+   *  Custom items show their own. Any hovered region has `pltly-legend-hit--hover`, for an app's own style. */
+  clickable?: (trace: number, target: LegendTarget, button?: number) => boolean
+  /** `legendButtons`: each a part with its own hit region (`.pltly-legend-button-hit`), and focus stop, in place of the
+   *  swatch's; the item a group of them */
+  buttons?: LegendButtonsRender
 }
 
 const IDLE: LegendItemState = { hovered: false, pinned: false, active: false, dimmed: false }
@@ -80,13 +98,16 @@ export const TOUCH_HIT = 24
 /** Arrow keys (and Home / End): how far they step through the items */
 const STEPS: Record<string, number | 'first' | 'last'> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: 'first', End: 'last' }
 
-/** An item's keyboard focus: whether it's the legend's one tab stop, and has the focus ring */
+/** A focus stop's key: an item's, or its button's */
+const focusKey = (trace: number, k?: number) => k === undefined ? `${trace}` : `${trace}:${k}`
+
+/** The legend's keyboard focus: its one tab stop, and the stop with the focus ring (`focusKey`s) */
 interface ItemFocus {
-  tabStop: boolean
-  ring: boolean
-  /** Keyboard focus came, or went */
-  onFocus: (trace: number) => void
-  onBlur: (trace: number) => void
+  tabStop: string
+  ring: string | null
+  /** Keyboard focus came to an item, or its button `k`, or went */
+  onFocus: (trace: number, k?: number) => void
+  onBlur: (trace: number, k?: number) => void
 }
 
 /** A hollow swatch's outline, px */
@@ -158,61 +179,83 @@ function LegendItem({ item, font, opts, focus, minHit }: {
   const weight = opts?.fontWeight?.(item.trace)
   const pinned = !!opts?.pinned?.(item.trace)
   const all = item.trace === SHOW_ALL_TRACE
-  const split = !!opts?.split && !custom && !all
-  /** A hit region's events, for its part */
-  const on = (target: LegendTarget) => ({
-    onMouseOver: h?.onMouseOver && (() => h.onMouseOver!(item.trace, target)),
-    onMouseOut: h?.onMouseOut && (() => h.onMouseOut!(item.trace, target)),
-    onClick: h?.onClick && (() => h.onClick!(item.trace, target)),
+  // (`legendButtons`: each a part, and a focus stop, of its own; the item a group of them)
+  const B = item.buttons && opts?.buttons ? { ...item.buttons, ...opts.buttons } : null
+  const split = (!!opts?.split || !!B) && !custom && !all
+  /** A hit region's events, for its part (a button: `'swatch'`, and its index) */
+  const on = (target: LegendTarget, k?: number) => ({
+    onMouseOver: h?.onMouseOver && (() => h.onMouseOver!(item.trace, target, k)),
+    onMouseOut: h?.onMouseOut && (() => h.onMouseOut!(item.trace, target, k)),
+    onClick: h?.onClick && (() => h.onClick!(item.trace, target, k)),
   })
   // the swatch's region runs to just before the text (flipped, from just after it)
   const edge = item.flipped?.edge ?? min(max(text.x - 2, hit.x), hit.x + hit.width)
   const [swatchX, swatchW, labelX, labelW] = item.flipped
     ? [edge, hit.x + hit.width - edge, hit.x, edge - hit.x]
     : [hit.x, edge - hit.x, edge, hit.x + hit.width - edge]
-  // the part a click would hit, tinted while the pointer's over it (a finger: while it's down; it leaves as it lifts)
-  const [hot, setHot] = useState<LegendTarget | null>(null)
-  const hitClass = (target: LegendTarget) => `pltly-legend-hit${split ? ` pltly-legend-${target}-hit` : ''}${hot === target ? ' pltly-legend-hit--hover' : ''}`
-  const hitProps = (target: LegendTarget) => {
-    const lit = hot === target && !custom && !!opts?.clickable?.(item.trace, target)
+  // the part a click would hit (a button: its index), tinted while the pointer's over it (a finger: while it's down;
+  // it leaves as it lifts)
+  const [hot, setHot] = useState<LegendTarget | number | null>(null)
+  const hitClass = (p: LegendTarget | number) =>
+    `pltly-legend-hit${split ? ` pltly-legend-${typeof p === 'number' ? 'button' : p}-hit` : ''}${hot === p ? ' pltly-legend-hit--hover' : ''}`
+  const hitProps = (p: LegendTarget | number) => {
+    const lit = hot === p && !custom && (typeof p === 'number' ? !!opts?.clickable?.(item.trace, 'swatch', p) : !!opts?.clickable?.(item.trace, p))
     return {
       fill: lit ? font.color : 'transparent',
       ...lit && { fillOpacity: HOVER_TINT, rx: 3 },
       pointerEvents: 'all',
       style: { cursor: 'pointer' },
-      onPointerEnter: () => setHot(target),
+      onPointerEnter: () => setHot(p),
       onPointerLeave: () => setHot(null),
     } as const
   }
-  // The keyboard: focus hovers the label (keyboard focus only: a click focuses the item too, and the pointer has
-  // hovered its part), Enter / Space click it, Shift+Enter / Space the swatch; arrows, Home and End step; Escape
-  // leaves
-  const aria = all ? {} : opts?.aria ? opts.aria(item.trace) : { pressed: pinned }
-  const keys = focus && {
+  // The keyboard: focus hovers the part (keyboard focus only: a click focuses it too, and the pointer has hovered
+  // it), Enter / Space click it (an item's: its label, Shift its swatch); arrows, Home and End step through the
+  // legend's stops (items, or their buttons); Escape leaves
+  const stop = (k: number | undefined, press: (shift: boolean) => void) => focus && {
+    'data-pltly-focus': '',
     role: 'button',
-    tabIndex: focus.tabStop ? 0 : -1,
-    'aria-pressed': aria.pressed,
-    'aria-label': aria.hidden ? `${item.name}, hidden` : item.name,
-    'aria-description': all ? undefined : opts?.description?.(item.trace),
+    tabIndex: focus.tabStop === focusKey(item.trace, k) ? 0 : -1,
     style: { outline: 'none' },
-    onFocus: (e: FocusEvent<SVGGElement>) => { if (e.currentTarget.matches(':focus-visible')) focus.onFocus(item.trace) },
-    onBlur: () => { if (focus.ring) focus.onBlur(item.trace) },
+    onFocus: (e: FocusEvent<SVGGElement>) => {
+      if (e.target === e.currentTarget && e.currentTarget.matches(':focus-visible')) focus.onFocus(item.trace, k)
+    },
+    onBlur: (e: FocusEvent<SVGGElement>) => { if (e.target === e.currentTarget && focus.ring === focusKey(item.trace, k)) focus.onBlur(item.trace, k) },
     onKeyDown: (e: KeyboardEvent<SVGGElement>) => {
+      if (e.target !== e.currentTarget) return
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
-        h?.onClick?.(item.trace, e.shiftKey ? 'swatch' : 'label')
+        press(e.shiftKey)
         return
       }
       if (e.key === 'Escape') { e.currentTarget.blur(); return }
       const step = STEPS[e.key]
       if (step === undefined) return
       e.preventDefault()
-      const items = Array.from(e.currentTarget.parentElement!.querySelectorAll<SVGGElement>(':scope > .pltly-legend-item[tabindex]'))
-      const n = items.length
-      const i = items.indexOf(e.currentTarget)
-      items[step === 'first' ? 0 : step === 'last' ? n - 1 : (i + step + n) % n].focus()
+      const stops = Array.from(e.currentTarget.closest('.pltly-legend-item')!.parentElement!.querySelectorAll<SVGGElement>('[data-pltly-focus]'))
+      const n = stops.length
+      const i = stops.indexOf(e.currentTarget)
+      stops[step === 'first' ? 0 : step === 'last' ? n - 1 : (i + step + n) % n].focus()
     },
   }
+  const aria = all || B ? {} : opts?.aria ? opts.aria(item.trace) : { pressed: pinned }
+  const itemStop = !B && stop(undefined, shift => h?.onClick?.(item.trace, shift ? 'swatch' : 'label'))
+  const keys = itemStop && {
+    ...itemStop,
+    'aria-pressed': aria.pressed,
+    'aria-label': aria.hidden ? `${item.name}, hidden` : item.name,
+    'aria-description': all ? undefined : opts?.description?.(item.trace),
+  }
+  const ring = (key: string, box: { x: number, y: number, width: number, height: number }) => focus?.ring === key && (
+    <rect className="pltly-legend-focus" x={box.x - 1} y={box.y - 1} width={box.width + 2} height={box.height + 2} rx={4} fill="none" stroke={font.color} strokeWidth={1.5} strokeOpacity={0.8} pointerEvents="none" />
+  )
+  /** The buttons left to right (a flipped item's are mirrored), each with its hit region: the swatch's, split halfway
+   *  between them. In that order in the DOM, so the keys step through them as they read */
+  const buttonHits = B && B.xs.map((x, k) => ({ x, k })).sort((a, b) => a.x - b.x).map(({ x, k }, j, all) => {
+    const l = j === 0 ? swatchX : (all[j - 1].x + B.size + x) / 2
+    const r = j === all.length - 1 ? swatchX + swatchW : (x + B.size + all[j + 1].x) / 2
+    return { k, box: { x: l, y: hit.y, width: r - l, height: hit.height } }
+  })
   return (
     <g
       className={[
@@ -227,13 +270,12 @@ function LegendItem({ item, font, opts, focus, minHit }: {
       {...!split && on('label')}
       onDoubleClick={h?.onDoubleClick && !all ? () => h.onDoubleClick!(item.trace) : undefined}
       {...keys}
+      {...B && { role: 'group', 'aria-label': item.name }}
     >
       {pinned && opts?.pinBox && !custom && (
         <rect className="pltly-legend-pin" x={item.hit.x} y={item.hit.y} width={item.hit.width} height={item.hit.height} rx={3} fill={font.color} fillOpacity={0.1} stroke={font.color} strokeOpacity={0.4} pointerEvents="none" />
       )}
-      {focus?.ring && (
-        <rect className="pltly-legend-focus" x={item.hit.x - 1} y={item.hit.y - 1} width={item.hit.width + 2} height={item.hit.height + 2} rx={4} fill="none" stroke={font.color} strokeWidth={1.5} strokeOpacity={0.8} pointerEvents="none" />
-      )}
+      {ring(focusKey(item.trace), item.hit)}
       {custom
         ? (
           <g className="pltly-legend-custom" transform={`translate(${custom.x},${custom.y})`}>
@@ -242,18 +284,38 @@ function LegendItem({ item, font, opts, focus, minHit }: {
         )
         : (
           <>
-            <g className="pltly-legend-symbol" opacity={item.symbolOpacity === 1 ? undefined : item.symbolOpacity}>
-              <SymbolShapes symbol={item} hollow={opts?.hollow?.(item.trace)} />
-            </g>
+            {!B && (
+              <g className="pltly-legend-symbol" opacity={item.symbolOpacity === 1 ? undefined : item.symbolOpacity}>
+                <SymbolShapes symbol={item} hollow={opts?.hollow?.(item.trace)} />
+              </g>
+            )}
             <text x={text.x} y={text.y} textAnchor="start" fontSize={font.size} fill={font.color} fontFamily={font.family} fontWeight={weight} style={{ whiteSpace: 'pre' }}>
               <TextLines lines={text.lines} x={text.x} y={text.y} />
             </text>
           </>
         )}
+      {B && buttonHits!.map(({ k, box }) => {
+        const pressed = B.pressed(item.trace, k)
+        const s = stop(k, () => h?.onClick?.(item.trace, 'swatch', k))
+        return (
+          <g
+            key={k}
+            className="pltly-legend-button"
+            data-button={B.key(k)}
+            {...s && { ...s, 'aria-pressed': pressed, 'aria-label': B.label(item.trace, k), 'aria-description': B.description?.(item.trace, k) }}
+          >
+            {ring(focusKey(item.trace, k), box)}
+            <g className="pltly-legend-icon" transform={`translate(${B.xs[k]},${B.y})`} pointerEvents="none">
+              {B.icon(item.trace, k, { pressed, hovered: hot === k, hidden: !!opts?.hollow?.(item.trace), color: B.color, textColor: font.color, size: B.size })}
+            </g>
+            <rect className={hitClass(k)} data-k={k} x={box.x} y={box.y} width={box.width} height={box.height} {...hitProps(k)} {...on('swatch', k)} />
+          </g>
+        )
+      })}
       {split
         ? (
           <>
-            <rect className={hitClass('swatch')} x={swatchX} y={hit.y} width={swatchW} height={hit.height} {...hitProps('swatch')} {...on('swatch')} />
+            {!B && <rect className={hitClass('swatch')} x={swatchX} y={hit.y} width={swatchW} height={hit.height} {...hitProps('swatch')} {...on('swatch')} />}
             <rect className={hitClass('label')} x={labelX} y={hit.y} width={labelW} height={hit.height} {...hitProps('label')} {...on('label')} />
           </>
         )
@@ -343,23 +405,26 @@ export function LegendLayer({ legend, opts }: { legend: LegendScene, opts?: Lege
   const h = opts?.handlers
   const interactive = !!(h?.onClick || h?.onMouseOver)
   const minHit = useMatchMedia('(pointer: coarse)') && interactive ? TOUCH_HIT : 0
-  // One tab stop: the pinned item's, else the last focused, else the first. `ring`: the item keyboard focus is on
-  const [focused, setFocused] = useState<number | null>(null)
-  const [ring, setRing] = useState<number | null>(null)
-  const traces = legend.items.map(i => i.trace)
-  const tabStop = [traces.find(t => opts?.pinned?.(t)), focused].find(t => t !== undefined && t !== null && traces.includes(t)) ?? traces[0]
-  const onFocus = (trace: number) => {
-    setFocused(trace)
-    setRing(trace)
-    const k = legend.items.findIndex(i => i.trace === trace)
-    const item = legend.items[k]
-    const end = k === 0 ? 'first' : k === legend.items.length - 1 ? 'last' : undefined
+  // One tab stop: the pinned item's, else the last focused, else the first (`legendButtons`: the stops are the
+  // buttons). `ring`: the stop keyboard focus is on
+  const [focused, setFocused] = useState<string | null>(null)
+  const [ring, setRing] = useState<string | null>(null)
+  const stops = legend.items.flatMap(i => i.buttons && opts?.buttons ? i.buttons.xs.map((_, k) => focusKey(i.trace, k)) : [focusKey(i.trace)])
+  const pinnedItem = legend.items.find(i => opts?.pinned?.(i.trace))
+  const tabStop = [pinnedItem && focusKey(pinnedItem.trace), focused].find(k => !!k && stops.includes(k)) ?? stops[0]
+  /** Keyboard focus on an item, or its button `k`: hovers it (a button: as its swatch), scrolled into view */
+  const onFocus = (trace: number, k?: number) => {
+    setFocused(focusKey(trace, k))
+    setRing(focusKey(trace, k))
+    const i = legend.items.findIndex(it => it.trace === trace)
+    const item = legend.items[i]
+    const end = i === 0 ? 'first' : i === legend.items.length - 1 ? 'last' : undefined
     if (scroll && item) reveal(item.hit.y, item.hit.y + item.hit.height, scroll.clip.y, scroll.clip.y + scroll.clip.height, end)
-    h?.onMouseOver?.(trace, 'label')
+    h?.onMouseOver?.(trace, k === undefined ? 'label' : 'swatch', k)
   }
-  const onBlur = (trace: number) => {
-    setRing(r => r === trace ? null : r)
-    h?.onMouseOut?.(trace, 'label')
+  const onBlur = (trace: number, k?: number) => {
+    setRing(r => r === focusKey(trace, k) ? null : r)
+    h?.onMouseOut?.(trace, k === undefined ? 'label' : 'swatch', k)
   }
   const items = legend.items.map(item => (
     <LegendItem
@@ -368,7 +433,7 @@ export function LegendLayer({ legend, opts }: { legend: LegendScene, opts?: Lege
       font={legend.font}
       opts={opts}
       minHit={minHit}
-      focus={interactive ? { tabStop: item.trace === tabStop, ring: ring === item.trace, onFocus, onBlur } : undefined}
+      focus={interactive ? { tabStop, ring, onFocus, onBlur } : undefined}
     />
   ))
   return (
