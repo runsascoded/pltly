@@ -441,6 +441,7 @@ On touch screens, a swipe over an SVG plot scrolls the page, and a tap shows the
 
 - `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does (`touchDrag: true` is the same).
 - `'scrub'`: one finger dragged sideways moves the hover (`onHover`; it stays when the finger lifts), and a vertical swipe still scrolls the page; two fingers pan and pinch x; a double tap is a double-click.
+- `'pan'`: one finger dragged sideways pans x, and a vertical swipe scrolls the page; two fingers zoom x about where they began, without panning; a tap shows the hover (or pins a heatmap cell); a long press (350ms), then a drag, moves the hover in any direction, which stays when the finger lifts; a double tap is a double-click. `config.loupe` shows what's under a long press's finger, magnified, in a circle above it, with a heatmap's hovered cell outlined.
 
 With either, `<Plot>`'s mobile layout (which turns dragging off on touch devices) steps aside. `config.scrollZoom: true` zooms with the wheel, as plotly's.
 

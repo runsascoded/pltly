@@ -21,8 +21,16 @@ export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize'
  *  - `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does, and the page doesn't scroll.
  *  - `'scrub'`: one finger dragged sideways moves the hover with it (no pan, no scroll), and the hover stays when it
  *    lifts; a vertical swipe scrolls the page (`touch-action: pan-y`); two fingers pan and pinch x; a double tap is a
- *    double-click. */
-export type TouchMode = 'scroll' | 'drag' | 'scrub'
+ *    double-click.
+ *  - `'pan'`: one finger dragged sideways pans x, and a vertical swipe scrolls the page; two fingers zoom x about
+ *    where they began (no pan); a tap shows the hover (pins a heatmap cell); a long press (`LONG_PRESS_MS`), then a
+ *    drag, moves the hover with the finger (`'scrub'`'s, which stays when it lifts; `loupe` magnifies what's under
+ *    it); a double tap is a double-click. */
+export type TouchMode = 'scroll' | 'drag' | 'scrub' | 'pan'
+
+/** A finger on the plot area with `touch: 'pan'`, and which gesture has it: a pan (`usePan`) or a long press's scrub
+ *  (`HoverLayer`). The first to claim it keeps it (`<SvgPlot>` shares one between them). */
+export interface TouchClaim { id: number, by: 'pan' | 'scrub' | null }
 
 /**
  * Per axis, what a pan of it is kept under (plotly `applyUIRevisions`, scoped per axis): its `uirevision` (default
@@ -71,6 +79,15 @@ export function pinchRange(range: readonly [number, number], start: readonly [nu
   const v = range[0] + span * (start[0] + start[1]) / 2 / length
   const lo = v - span * zoom * (now[0] + now[1]) / 2 / length
   return [lo, lo + span * zoom]
+}
+
+/** x's range during a two-finger pinch with `touch: 'pan'`: `range` when the fingers were at `start` (px along an
+ *  axis `length` px long), zoomed by the change in their spacing about the value between them then. They don't pan
+ *  it (one finger does). Fingers under `MIN_PINCH` apart don't zoom it. */
+export function pinchZoom(range: readonly [number, number], start: readonly [number, number], now: readonly [number, number], length: number): [number, number] {
+  const s0 = Math.abs(start[1] - start[0])
+  if (s0 < MIN_PINCH) return [range[0], range[1]]
+  return zoomAbout(range, (start[0] + start[1]) / 2 / length, s0 / Math.max(Math.abs(now[1] - now[0]), MIN_PINCH))
 }
 
 /** `range` after a drag of `px` along an axis `length` px long: the data moves with the pointer, so dragging right

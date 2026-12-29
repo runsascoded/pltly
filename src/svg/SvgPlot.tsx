@@ -36,7 +36,7 @@ import { LEGEND_BUTTON_SIZE, type LegendButton, type LegendButtons } from './leg
 import { PatternDef } from './PatternFill'
 import type { HeatmapModule, PanModule, ScatterglModule, SvgModule } from './modules'
 import { TextAt, TextLines } from './TextLines'
-import type { DoubleClick, TouchMode } from './pan'
+import type { DoubleClick, TouchClaim, TouchMode } from './pan'
 import type { RelayoutUpdate } from './usePan'
 import { dragAxes, gestureAsks } from './movable'
 import { recordFigure, SVG_PLOT_CLASS } from './figure'
@@ -169,15 +169,21 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
   /** What touch does on the plot area (default `'scroll'`: a swipe scrolls the page, a tap shows the hover there).
    *  `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does. `'scrub'`: one finger dragged sideways
    *  moves the hover (`onHover` fires; the hover stays when it lifts), a vertical swipe scrolls the page, two fingers
-   *  pan and pinch x (unless `fixedrange`, whatever the `dragmode`), and a double tap is a double-click. See
-   *  `TouchMode`. plotly's touch drags pan or zoom wherever `dragmode` allows. */
+   *  pan and pinch x (unless `fixedrange`, whatever the `dragmode`), and a double tap is a double-click. `'pan'`: one
+   *  finger dragged sideways pans x, a vertical swipe scrolls the page, two fingers zoom x about where they began, a
+   *  tap shows the hover (pins a heatmap cell), and a long press (350ms), then a drag, moves the hover as `'scrub'`'s
+   *  one finger does (`loupe` magnifies what's under it). See `TouchMode`. plotly's touch drags pan or zoom wherever
+   *  `dragmode` allows. */
   touch?: TouchMode
+  /** With `touch: 'pan'`: while a long press moves the hover, what's under the finger, magnified, in a circle above it
+   *  (a heatmap's hovered cell outlined), as it would otherwise hide it. `true`: 96px across, at 2.5×. Default off */
+  loupe?: boolean | { size?: number, zoom?: number }
   /** @deprecated `touch: 'drag'` (`true`) or `'scroll'`. */
   touchDrag?: boolean
   /** plotly's `config.scrollZoom`: the wheel zooms the hovered panel's axes without `fixedrange`, about the pointer,
    *  whatever the `dragmode` (plotly's factor, `exp(deltaY / 200)` with `deltaY` clamped to ±20). Each step shows at
    *  once; `onRelayout` / `onXRangeChange` get the range 50ms after the last wheel event. Default `false`. Needs the
-   *  `pan` module, as do drags (`layout.dragmode`), `touch: 'drag'` and `'scrub'`'s two fingers. */
+   *  `pan` module, as do drags (`layout.dragmode`), `touch: 'drag'`, `'pan'`, and `'scrub'`'s two fingers. */
   scrollZoom?: boolean
   /** The plot failed to draw (e.g. `strict`'s `UnsupportedFeatureError`). Whether or not this is passed, the error
    *  doesn't throw: a box the plot's size (`data-pltly-error`) says so (`errorFallback`) until `data`, `layout`,
@@ -372,6 +378,7 @@ function SvgPlotView({
   doubleClick,
   touch: touchMode,
   touchDrag,
+  loupe: loupeIn,
   scrollZoom,
   xRange,
   onXRangeChange,
@@ -450,7 +457,12 @@ function SvgPlotView({
   // (a hook: read when the plot mounts, so later renders call the same hooks)
   const [{ usePan, ZoomLayer }] = useState<Gestures>(() => moduleOf(modules, 'pan') ?? NO_PAN)
   useGesturesReport(usePan !== NO_PAN.usePan, ranged, dataIn, scrollZoom, touch, strict, ref)
-  const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl })
+  // `touch: 'pan'`: which gesture a finger is, a pan's or a long press's (shared by `usePan` and `HoverLayer`)
+  const claim = useRef<TouchClaim | null>(null)
+  const longPress = touch === 'pan' ? claim : undefined
+  const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl, claim: longPress })
+  const marksId = `pltly-marks-${useId().replace(/:/g, '')}`
+  const loupeOpts = useMemo(() => touch === 'pan' && loupeIn ? { marksId, ...loupeIn === true ? {} : loupeIn } : null, [touch, loupeIn, marksId])
 
   // `legend.placement: 'x'`: the last layout's tiers, kept while they work (an item's x moving a little doesn't swap
   // it with its neighbor's tier)
@@ -680,10 +692,11 @@ function SvgPlotView({
           glCanvas={moduleOf(modules, 'scattergl')?.GlCanvas}
           colorbar={colorbarOpts}
           heatmap={moduleOf(modules, 'heatmap')}
+          marksId={loupeOpts ? marksId : undefined}
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
           overlay={<>
             {zoom && <ZoomLayer scene={scene} zoom={zoom} />}
-            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={layout.clickmode === 'none' ? undefined : onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} scrub={touch === 'scrub'} pinnedCell={pinnedCell} pinCells={layout.clickmode !== 'none'} />
+            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={layout.clickmode === 'none' ? undefined : onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} scrub={touch === 'scrub'} longPress={longPress} loupe={loupeOpts} pinnedCell={pinnedCell} pinCells={layout.clickmode !== 'none'} />
           </>}
         />
       )}
@@ -762,7 +775,7 @@ function clipRectOf(scene: Scene, c: ClipAxes): { x: number, y: number, width: n
  * the marks). `standalone` makes it an SVG document of its own, for a file or a rasterizer (see `sceneToSvg`),
  * or to put inside another `<svg>`.
  */
-export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone, glCanvas: GlCanvas, colorbar, heatmap }: { scene: Scene, legend?: LegendRenderOpts, fadedAxis?: AxisId | null, annotations?: Omit<AnnotationLayerProps, 'annotations'>, overlay?: ReactNode, standalone?: boolean, glCanvas?: ScatterglModule['GlCanvas'], colorbar?: ColorbarRenderOpts, heatmap?: HeatmapDrawing }) {
+export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fadedAxis, annotations: annotationOpts, overlay, standalone, glCanvas: GlCanvas, colorbar, heatmap, marksId }: { scene: Scene, legend?: LegendRenderOpts, fadedAxis?: AxisId | null, annotations?: Omit<AnnotationLayerProps, 'annotations'>, overlay?: ReactNode, standalone?: boolean, glCanvas?: ScatterglModule['GlCanvas'], colorbar?: ColorbarRenderOpts, heatmap?: HeatmapDrawing, /** The marks' group's id (the loupe draws it) */ marksId?: string }) {
   // (a scene has heatmaps and colorbars only when laid out with the module, whose drawing it needs too)
   if (!heatmap && (scene.heatmaps.length > 0 || scene.colorbars.length > 0)) throw new UnsupportedFeatureError('heatmap', needsModule('heatmap'))
   const clipId = `pltly-clip-${useId().replace(/:/g, '')}`
@@ -944,7 +957,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       {axes.map(axis => gridLayer(axis, axis.minorGrid, `pltly-${axis.id}minorgrid`))}
       {axes.map(axis => gridLayer(axis, axis.grid, `pltly-${axis.id}grid`))}
       {axes.map(zeroLayer)}
-      <g className="pltly-marks">{marks}</g>
+      <g className="pltly-marks" id={marksId}>{marks}</g>
       {axes.map(axis => <AxisLayer key={axis.id} axis={axis} opacity={axisOpacity(axis)} />)}
       {layers.imagesAbove}
       {layers.shapesAbove}

@@ -264,6 +264,14 @@ const FIXTURE_LIST: InteractFixture[] = [
     xRange: { initial: [3, 6] },
   },
   {
+    id: 'touch-pan',
+    title: "touch pan: `config.touch: 'pan'` (SVG only; crashes' /days)",
+    note: "on a touch device: one finger sideways pans x (stopping at the data's 1 or 10); swipe up / down to scroll the page; two fingers zoom x about where they began, without panning; a long press, then a drag, moves the hover (it stays when you lift); double-tap to autorange. A controlled x range (3–6 to start)",
+    svgOnly: true,
+    props: { data: lineData, layout: { ...baseLayout, hovermode: 'x unified', xaxis: { minallowed: 1, maxallowed: 10 }, yaxis: { fixedrange: true } }, config: { touch: 'pan' } as PlotProps['config'] },
+    xRange: { initial: [3, 6] },
+  },
+  {
     id: 'zoom-date',
     title: 'box zoom on a date axis',
     note: "`onRelayout` gets the x range as date strings, as plotly's does",
@@ -927,6 +935,21 @@ function legendTargetFixtures(): InteractFixture[] {
           hover: 'auto',
           layout: { ...days.layout, dragmode: 'zoom', yaxis: { ...days.layout!.yaxis, fixedrange: true } },
           config: { ...days.config, touch: 'scrub', doubleClick: 'reset' } as PlotProps['config'],
+        },
+      } satisfies InteractFixture
+    })(),
+    (() => {
+      const days = daysFigure(() => 0)
+      return {
+        id: 'heatmap-touch-pan',
+        title: "A heatmap on a phone: `touch: 'pan'` and `loupe` (crashes' /days)",
+        note: "on a touch device: one finger sideways pans the days (stopping at the year's ends), two zoom them, a tap pins a cell, and a long press, then a drag, moves the hover, with the cells under your finger magnified above it (`loupe`)",
+        svgOnly: true,
+        width: 760,
+        props: {
+          ...days,
+          layout: { ...days.layout, xaxis: { ...days.layout!.xaxis, range: [100, 160], minallowed: -0.5, maxallowed: 365.5 }, yaxis: { ...days.layout!.yaxis, fixedrange: true } },
+          config: { ...days.config, touch: 'pan', loupe: true } as PlotProps['config'],
         },
       } satisfies InteractFixture
     })(),

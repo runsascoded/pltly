@@ -62,19 +62,21 @@ export const SVG_UNSUPPORTED_PROPS = [
 const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', 'showTips', 'doubleClickDelay', 'deferAutoMargin'])
 
 const DOUBLE_CLICKS: unknown[] = [false, 'reset', 'autosize', 'reset+autosize']
-const TOUCH_MODES: unknown[] = ['scroll', 'drag', 'scrub']
+const TOUCH_MODES: unknown[] = ['scroll', 'drag', 'scrub', 'pan']
 
 /** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive), `doubleClick`,
  *  `scrollZoom`, and `touch` (pltly's). */
 export interface SvgConfig {
   /** On the plot area, after a pan or zoom: see `DoubleClick`. */
   doubleClick?: DoubleClick
-  /** Not plotly's: what touch does on the plot area (default `'scroll'`); see `<SvgPlot touch>`. With `'drag'` or
-   *  `'scrub'`, `<Plot>`'s mobile layout (`dragmode: false`, `fixedrange` axes on touch-primary devices) is left
+  /** Not plotly's: what touch does on the plot area (default `'scroll'`); see `<SvgPlot touch>`. With `'drag'`,
+   *  `'scrub'` or `'pan'`, `<Plot>`'s mobile layout (`dragmode: false`, `fixedrange` axes on touch-primary devices) is left
    *  out: the app has opted into touch gestures, and that layout exists to keep touch scrolling. */
   touch?: TouchMode
   /** @deprecated `touch: 'drag'` (`true`) or `'scroll'`. */
   touchDrag?: boolean
+  /** Not plotly's: with `touch: 'pan'`, what's under a long press's finger, magnified, above it; see `<SvgPlot loupe>` */
+  loupe?: boolean | { size?: number, zoom?: number }
   displayModeBar?: boolean | 'hover'
   displaylogo?: boolean
   responsive?: boolean
@@ -146,6 +148,7 @@ export function checkSvgProps(props: SvgCheckedProps, provider: { legendLetterSp
     if (k === 'doubleClick' && DOUBLE_CLICKS.includes(v)) continue
     if (k === 'touchDrag' && typeof v === 'boolean') continue
     if (k === 'touch' && TOUCH_MODES.includes(v)) continue
+    if (k === 'loupe' && (typeof v === 'boolean' || (typeof v === 'object' && v !== null))) continue
     throw new UnsupportedFeatureError(`<SvgBackend> config.${k}`)
   }
 }
@@ -312,6 +315,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         onRelayout={onRelayout}
         doubleClick={props.config?.doubleClick}
         touch={touch}
+        loupe={props.config?.loupe}
         scrollZoom={props.config?.scrollZoom}
         xRange={xRange}
         onXRangeChange={props.onXRangeChange}
