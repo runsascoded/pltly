@@ -14,7 +14,8 @@ import type { CSSProperties } from 'react'
 import type { PlotProps } from './Plot'
 import type { PlotBaseProps } from './plot-props'
 import { mergePlotLayouts } from './mergePlotLayouts'
-import { dataTableOptions, PlotDataTable } from './PlotDataTable'
+import { dataTableOptions } from './data-table-options'
+import { LazyDataTable } from './lazy'
 import { useHoverDock } from './HoverDock'
 import { useTheme } from './useTheme'
 import { useFittedTicks } from './useFittedTicks'
@@ -165,7 +166,7 @@ export function SvgBackend(props: SvgBackendProps) {
       <SvgBackendView {...props} onDrawn={errors.clear} />
     </PlotErrorBoundary>
   )
-  return table ? <>{plot}<PlotDataTable data={data} layout={layout} {...table} /></> : plot
+  return table ? <>{plot}<LazyDataTable data={data} layout={layout} {...table} /></> : plot
 }
 
 function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () => void }) {

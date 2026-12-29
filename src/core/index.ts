@@ -16,5 +16,8 @@ export * from './colorway'
 export * from './interest'
 export * from './notes'
 export * from './x-range'
-export * from './table'
+// (`figureTable`, `toCsv`, `csvFileName`, `formatCell`: `pltly/core/table`, which charts load only when they show a
+// table or a hover dock)
+export { cellKey, pointX, type TableCell, type TableLayout, type TableTrace } from './table-row'
+export type { CsvOpts, DataTable, FigureTableOpts } from './table'
 export * from './means'

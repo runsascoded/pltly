@@ -1,12 +1,13 @@
 /**
  * A chart's plotted numbers as a table (`figureTable`): one row per x value (a horizontal bar's y), one column per
  * series, and a "Total" over stacked bars; `toCsv` writes it. Pure, and typed by what it reads, so plotly's traces
- * and the SVG backend's both fit. `<PlotDataTable>` (`pltly/react`, `pltly/react/svg`) shows it under a chart.
+ * and the SVG backend's both fit. `<PlotDataTable>` (`pltly/react/datatable`) shows it under a chart. Its own entry,
+ * `pltly/core/table`, which the backends load when a chart has a table or a hover dock.
  */
 import { formatLocale, formatSpecifier } from 'd3-format'
-import { dateInputToMs, ms2DateTime } from './dates'
+import { arr, category, cellKey, type TableCell, type TableLayout, type TableTrace } from './table-row'
 
-export type TableCell = string | number | null
+export { cellKey, pointX, type TableCell, type TableLayout, type TableTrace } from './table-row'
 
 export interface DataTable {
   columns: string[]
@@ -20,12 +21,6 @@ export interface DataTable {
   /** Each column's traces after the first (indices in the figure's `data`), a Total's none: their colors, say */
   columnTraces?: number[][]
 }
-
-type Fields<K extends string> = { [k in K]?: unknown }
-/** What `figureTable` reads of a trace */
-export type TableTrace = Fields<'type' | 'name' | 'x' | 'y' | 'orientation' | 'legendgroup' | 'showlegend' | 'visible' | 'xaxis' | 'yaxis' | 'fill' | 'meta' | 'xhoverformat' | 'yhoverformat' | 'hovertemplate'>
-/** What `figureTable` reads of a layout */
-export type TableLayout = Fields<'barmode' | 'xaxis' | 'xaxis2' | 'yaxis' | 'yaxis2'>
 
 export interface FigureTableOpts {
   /** The first column's header. Default: the category axis' title; else, from the values, `'Year'` (whole numbers
@@ -50,7 +45,6 @@ const SERIES_TYPES = new Set(['scatter', 'scattergl', 'bar'])
 
 const obj = (v: unknown): Record<string, unknown> => (v !== null && typeof v === 'object' ? v as Record<string, unknown> : {})
 const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v))
-const arr = (v: unknown): ArrayLike<unknown> | null => (Array.isArray(v) || ArrayBuffer.isView(v) ? v as unknown as ArrayLike<unknown> : null)
 /** Float noise from sums (0.1 + 0.2) */
 const clean = (v: number) => Number(v.toPrecision(15))
 const axisKey = (id: unknown, letter: 'x' | 'y') => `${letter}axis${str(id).slice(1)}`
@@ -61,23 +55,6 @@ function num(v: unknown): number | null {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null
   if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v)) return +v
   return null
-}
-
-/** A row's identity, from its x value as plotted (`rows[i][0]`) */
-export const cellKey = (x: TableCell): string => typeof x === 'number' ? `n${x}` : `s${x}`
-
-/** The x value (a horizontal bar's y) of a trace's point, as its row in `figureTable` has it; `null` for none */
-export function pointX(trace: TableTrace, index: number): TableCell {
-  const horizontal = trace.type === 'bar' && trace.orientation === 'h'
-  const cats = arr(horizontal ? trace.y : trace.x)
-  return cats ? category(cats[index]) : index
-}
-
-/** An x value as a cell: a `Date` as its local date (plotly's reading of it), others as given */
-function category(v: unknown): TableCell {
-  if (v === undefined || v === null || v === '') return null
-  if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : ms2DateTime(dateInputToMs(v))
-  return typeof v === 'number' || typeof v === 'string' ? v : String(v)
 }
 
 function titleOf(axis: Record<string, unknown>): string | undefined {

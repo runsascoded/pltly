@@ -30,8 +30,10 @@ export default defineConfig({
   resolve: {
     alias: {
       'pltly/react/svg': path.resolve(__dirname, '../src/react/svg.ts'),
+      'pltly/react/datatable': path.resolve(__dirname, '../src/react/PlotDataTable.tsx'),
       'pltly/react': path.resolve(__dirname, '../src/react/index.ts'),
       'pltly/plotly': path.resolve(__dirname, '../src/plotly/index.ts'),
+      'pltly/core/table': path.resolve(__dirname, '../src/core/table.ts'),
       'pltly/core': path.resolve(__dirname, '../src/core/index.ts'),
       'pltly/mobile': path.resolve(__dirname, '../src/mobile/index.ts'),
       'pltly/svg/static': path.resolve(__dirname, '../src/svg/static.ts'),

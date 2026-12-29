@@ -27,7 +27,8 @@ src/
 │   ├── errors.ts        # errorReporter: `onError` once per failure, until the plot draws (both backends)
 │   ├── notes.ts         # PlotNote (a shaded x-range or a point, with text): which notes cover an x, their dates, severity colors
 │   ├── means.ts         # MeanMode (all years, a trailing window, off), meanParam, meanLabel; positionMeans / trailingMeans, seriesMeans, meanLine (DOM-free: Workers' cards)
-│   ├── table.ts         # figureTable: a chart's plotted numbers (a row per x value, a column per legend item, a part's own column (`meta.table.part`), a Total over stacked bars, display formats from its hovers, each column's traces); toCsv, csvFileName; pointX / cellKey: a hover point's row
+│   ├── table.ts         # figureTable: a chart's plotted numbers (a row per x value, a column per legend item, a part's own column (`meta.table.part`), a Total over stacked bars, display formats from its hovers, each column's traces); toCsv, csvFileName. `pltly/core/table`, its own entry (charts load it with `import()`; `pltly/core` exports its types)
+│   ├── table-row.ts     # pointX / cellKey: a hovered point's row, apart from figureTable (the dock's hook reads events with it); `pltly/core` exports them
 │   ├── x-range.ts       # A controlled x range (`xRange` / `onXRangeChange`, both backends): read from relayout updates, compared, set on a layout
 │   ├── colorway.ts      # DEFAULT_COLORWAY: plotly's trace colors (both backends, pies)
 │   ├── color.ts         # Color parse/mix/contrast (default grid color, bar opacity, text on a fill), contrastRatio / readableText (WCAG 4.5:1); internal, not exported from `pltly/core`
@@ -61,8 +62,11 @@ src/
 │   ├── useNotes.ts          # Which plot notes are open: hovered (marker, covered point, row) or pinned; handlers for either backend's <Plot>
 │   ├── PlotNotes.tsx        # <PlotNotes>: the open notes' text below the plot
 │   ├── HoverBox.tsx         # <HoverBox>: `useCustomHover`'s box by the pointer, on the page's colors (`useTheme`; `--pltly-hover-bg` / `-color` / `-border` override them)
-│   ├── HoverDock.tsx        # useHoverDock: `hover: 'dock'` / `'auto'` (both backends' <Plot>): the numbers at the hovered x (`figureTable`'s row, the legend's order) in a fixed-height panel under the chart; a click / tap pins, a scrub moves the pin, ×, Escape or a click outside unpins. A heatmap's cells: the hovered one and the pinned one (`readout.cells`; a scrub moves the hover), the pin passed to `<SvgPlot pinnedCell>`
-│   ├── PlotDataTable.tsx    # <PlotDataTable>: a "Table" toggle (the numbers plotted, `figureTable`) and a "CSV" download under a chart; both backends' `datatable` prop renders it. useDataTable: the buttons (icons, with tooltips) for a row the page has, the table apart
+│   ├── HoverDock.tsx        # useHoverDock: `hover: 'dock'` / `'auto'` (both backends' <Plot>), its state and handlers; the readout (`DockPanel.tsx`) loads when a chart first docks: the numbers at the hovered x (`figureTable`'s row, the legend's order) in a fixed-height panel under the chart; a click / tap pins, a scrub moves the pin, ×, Escape or a click outside unpins. A heatmap's cells: the hovered one and the pinned one (`readout.cells`; a scrub moves the hover), the pin passed to `<SvgPlot pinnedCell>`
+│   ├── DockPanel.tsx        # The hover dock's readout: the table at the hovered / pinned x (`figureTable`), or a heatmap's cells, in the dock's box; loaded with `import()` (`lazy.tsx`)
+│   ├── PlotDataTable.tsx    # <PlotDataTable>: a "Table" toggle (the numbers plotted, `figureTable`) and a "CSV" download under a chart; both backends' `datatable` prop renders it. useDataTable: the buttons (icons, with tooltips) for a row the page has, the table apart. `pltly/react/datatable`, its own entry; the backends load it with `import()`
+│   ├── data-table-options.ts  # `datatable`'s options (DataTableOptions, dataTableOptions), apart from <PlotDataTable>; `pltly/react` and `pltly/react/svg` export them
+│   ├── lazy.tsx             # What both backends load with `import()` when a chart uses it: <PlotDataTable>, the dock's readout. Never re-export those from an entry: a bundler keeps whatever an imported entry reaches in the first load (`check-dist` checks)
 │   └── index.ts
 ├── plotly/            # Plotly layout/trace helpers
 │   ├── traces.ts        # Build Plotly traces (line + stddev bands)
@@ -164,6 +168,8 @@ test/no-plotly/        # An app on the plotly-free entries, for `pnpm check-no-p
 
 ```ts
 import { aggregate } from 'pltly/core'
+import { figureTable, toCsv } from 'pltly/core/table'      // its own entry: charts load it when they show a table
+import { useDataTable } from 'pltly/react/datatable'      // the same: `datatable`'s buttons and table
 import { useAggregation } from 'pltly/react'
 import { buildTraces } from 'pltly/plotly'
 import { autoMobileLayout } from 'pltly/mobile'
@@ -183,7 +189,7 @@ import { PieChart, pieLayout } from 'pltly/pie'
 ```bash
 pnpm install
 pnpm build
-pnpm check-dist  # after a build: every entry point loads in plain Node, no tests were built, no entry imports the other backend, and only `pltly/react` and `pltly` import plotly.js, and the SVG backend reaches no optional module (`pltly/svg/modules`) on its own
+pnpm check-dist  # after a build: every entry point loads in plain Node, no tests were built, no entry imports the other backend, and only `pltly/react` and `pltly` import plotly.js, and the SVG backend reaches no optional module (`pltly/svg/modules`) on its own, and no entry reaches what charts load with `import()` (`react/lazy.tsx`) but its own
 pnpm check-no-plotly <dir outside the repo>  # after a build: test/no-plotly installs, typechecks (skipLibCheck: false) and builds without plotly.js
 pnpm check-consumer <app dir> <scratch dir> [tsconfig] [--no-unit]  # after a build: the type errors, and failing unit tests (Vitest), an app (e.g. ~/c/hccs/hbt/www) would get from this build, not on its pinned pltly
 pnpm consumer-size <app dir> <scratch dir>  # after a build: a Vite app's first-load JS (gzipped) and all its JS, built on its pinned pltly and on this build, and the chunks that changed most; the app's files untouched

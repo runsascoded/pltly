@@ -13,9 +13,10 @@ import {
 } from 'pltly/core'
 import { HOUR_LABELS, hourTicks, legendBelow, seriesTraces, yearTicks, type PlotSeries } from 'pltly/plotly'
 import {
-  labelToggleOptions, legendModeToggleOptions, modeToggleOptions, Plot, PlotlyProvider, useDataTable, usePlotAreaWidth,
+  labelToggleOptions, legendModeToggleOptions, modeToggleOptions, Plot, PlotlyProvider, usePlotAreaWidth,
   valueToggleOptions, type ToggleOption,
 } from 'pltly/react'
+import { useDataTable } from 'pltly/react/datatable'
 
 import { BACKENDS, type Backend } from './backends'
 type XKind = 'years' | 'hours'

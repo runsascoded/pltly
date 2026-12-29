@@ -6,7 +6,8 @@ import { useFittedTicks, type FittedTicksLayout } from './useFittedTicks'
 import type { FitTicksTrace } from '../plotly/fit-ticks'
 import { usePlotlyAutosize } from './usePlotlyAutosize'
 import { useTheme } from './useTheme'
-import { dataTableOptions, PlotDataTable } from './PlotDataTable'
+import { dataTableOptions } from './data-table-options'
+import { LazyDataTable } from './lazy'
 import { useHoverDock } from './HoverDock'
 import { useMatchMedia } from './useMatchMedia'
 import { legendPartBox, legendTargetAt, useLegendHover, type LegendHoverRoute } from './useLegendHover'
@@ -1127,5 +1128,5 @@ export function PlotlyPlot({
     </div>
   )
   const table = dataTableOptions(datatable)
-  return table || dock.node ? <>{plot}{dock.node}{table && <PlotDataTable data={data} layout={userLayout} {...table} />}</> : plot
+  return table || dock.node ? <>{plot}{dock.node}{table && <LazyDataTable data={data} layout={userLayout} {...table} />}</> : plot
 }

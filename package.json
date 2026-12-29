@@ -14,6 +14,10 @@
       "import": "./dist/core/index.js",
       "types": "./dist/core/index.d.ts"
     },
+    "./core/table": {
+      "import": "./dist/core/table.js",
+      "types": "./dist/core/table.d.ts"
+    },
     "./react": {
       "import": "./dist/react/index.js",
       "types": "./dist/react/index.d.ts"
@@ -21,6 +25,10 @@
     "./react/svg": {
       "import": "./dist/react/svg.js",
       "types": "./dist/react/svg.d.ts"
+    },
+    "./react/datatable": {
+      "import": "./dist/react/PlotDataTable.js",
+      "types": "./dist/react/PlotDataTable.d.ts"
     },
     "./plotly": {
       "import": "./dist/plotly/index.js",

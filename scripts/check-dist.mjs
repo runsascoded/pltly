@@ -1,7 +1,8 @@
 /** Load every entry point in `package.json`'s `exports` with plain Node, as consumers' vitest does; check that no
  *  tests were built; check that each entry's static imports stay out of the other backend's code; and check that
  *  every entry but `pltly/react` and `pltly`, code and types, never imports plotly.js, so SVG-only apps needn't
- *  install it. */
+ *  install it; and that what charts load only when they use it (`pltly/svg/modules`, `react/lazy.tsx`) stays out of
+ *  the other entries. */
 import { readdirSync, readFileSync } from 'node:fs'
 
 const dist = new URL('../dist/', import.meta.url)
@@ -84,3 +85,16 @@ for (const file of ['react/SvgBackend.js', 'svg/SvgPlot.js', 'svg/scene.js', 'sv
   if (hit) throw new Error(`${file} statically imports ${hit}, which only \`pltly/svg/modules\` may: ${chain(parent, hit)}`)
 }
 console.log(`the SVG backend reaches none of ${OPTIONAL.length} optional files without \`pltly/svg/modules\``)
+
+/** What charts load with `import()` when they use it (`react/lazy.tsx`: a table, a hover dock's readout), and only
+ *  their own entries (`pltly/core/table`, `pltly/react/datatable`) import statically: any other entry that reached
+ *  one would keep it in the first load of every app that imports that entry. */
+const LAZY = ['core/table.js', 'react/PlotDataTable.js', 'react/DockPanel.js']
+for (const { import: path } of Object.values(exports)) {
+  const file = path.replace(/^\.\/dist\//, '')
+  if (LAZY.includes(file)) continue
+  const { parent } = reach(file)
+  const hit = LAZY.find(f => parent.has(f))
+  if (hit) throw new Error(`${file} statically imports ${hit}, which charts load only when they use it: ${chain(parent, hit)}`)
+}
+console.log(`no entry but their own reaches the ${LAZY.length} files charts load when they use them`)

@@ -32,5 +32,7 @@ export * from './SeriesIcon'
 export * from './plot-toggles'
 export * from './useNotes'
 export * from './PlotNotes'
-export * from './PlotDataTable'
+// (`<PlotDataTable>`, `useDataTable`: `pltly/react/datatable`, which charts load only when they show a table)
+export * from './data-table-options'
+export type { DataTableParts } from './PlotDataTable'
 export { mergePlotLayouts } from './mergePlotLayouts'

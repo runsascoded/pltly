@@ -113,18 +113,18 @@ export {
   fmtPct,
 } from './core/fmt'
 
-export {
-  figureTable,
-  formatCell,
-  roundCell,
-  toCsv,
-  csvFileName,
-  type CsvOpts,
-  type DataTable,
-  type TableCell,
-  type TableTrace,
-  type TableLayout,
-  type FigureTableOpts,
+// (`figureTable`, `toCsv`, …: `pltly/core/table`; `<PlotDataTable>`, `useDataTable`: `pltly/react/datatable`.
+// Charts load them only when they show a table or a hover dock.)
+export type {
+  TableCell,
+  TableTrace,
+  TableLayout,
+} from './core/table-row'
+
+export type {
+  CsvOpts,
+  DataTable,
+  FigureTableOpts,
 } from './core/table'
 
 export {
@@ -392,13 +392,13 @@ export {
 } from './react/Plot'
 
 export {
-  PlotDataTable,
-  useDataTable,
+  dataTableOptions,
   type PlotDataTableProps,
   type DataTableOptions,
   type DataTableLabels,
-  type DataTableParts,
-} from './react/PlotDataTable'
+} from './react/data-table-options'
+
+export type { DataTableParts } from './react/PlotDataTable'
 
 // Mobile utilities
 export {

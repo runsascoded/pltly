@@ -12,8 +12,10 @@
     "noEmit": true,
     "paths": {
       "pltly/react/svg": ["../src/react/svg.ts"],
+      "pltly/react/datatable": ["../src/react/PlotDataTable.tsx"],
       "pltly/react": ["../src/react/index.ts"],
       "pltly/plotly": ["../src/plotly/index.ts"],
+      "pltly/core/table": ["../src/core/table.ts"],
       "pltly/core": ["../src/core/index.ts"],
       "pltly/mobile": ["../src/mobile/index.ts"],
       "pltly/svg/static": ["../src/svg/static.ts"],
