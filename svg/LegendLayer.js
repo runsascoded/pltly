@@ -53,8 +53,11 @@ function LegendItem({ item, font, opts, focus, minHit }) {
         onMouseOut: h?.onMouseOut && (() => h.onMouseOut(item.trace, target)),
         onClick: h?.onClick && (() => h.onClick(item.trace, target)),
     });
-    // the swatch's region runs to just before the text
-    const edge = min(max(text.x - 2, hit.x), hit.x + hit.width);
+    // the swatch's region runs to just before the text (flipped, from just after it)
+    const edge = item.flipped?.edge ?? min(max(text.x - 2, hit.x), hit.x + hit.width);
+    const [swatchX, swatchW, labelX, labelW] = item.flipped
+        ? [edge, hit.x + hit.width - edge, hit.x, edge - hit.x]
+        : [hit.x, edge - hit.x, edge, hit.x + hit.width - edge];
     const hitProps = { fill: 'transparent', pointerEvents: 'all', style: { cursor: 'pointer' } };
     // The keyboard: focus hovers the label (keyboard focus only: a click focuses the item too, and the pointer has
     // hovered its part), Enter / Space click it, Shift+Enter / Space the swatch; arrows, Home and End step; Escape
@@ -98,7 +101,7 @@ function LegendItem({ item, font, opts, focus, minHit }) {
         ].filter(Boolean).join(' '), "data-trace": item.trace, "data-name": item.name, opacity: item.opacity === 1 ? undefined : item.opacity, ...!split && on('label'), onDoubleClick: h?.onDoubleClick && !all ? () => h.onDoubleClick(item.trace) : undefined, ...keys, children: [pinned && opts?.pinBox && !custom && (_jsx("rect", { className: "pltly-legend-pin", x: item.hit.x, y: item.hit.y, width: item.hit.width, height: item.hit.height, rx: 3, fill: font.color, fillOpacity: 0.1, stroke: font.color, strokeOpacity: 0.4, pointerEvents: "none" })), focus?.ring && (_jsx("rect", { className: "pltly-legend-focus", x: item.hit.x - 1, y: item.hit.y - 1, width: item.hit.width + 2, height: item.hit.height + 2, rx: 4, fill: "none", stroke: font.color, strokeWidth: 1.5, strokeOpacity: 0.8, pointerEvents: "none" })), custom
                 ? (_jsx("g", { className: "pltly-legend-custom", transform: `translate(${custom.x},${custom.y})`, children: opts?.renderItem?.(custom.entry, opts.itemState?.(item.trace) ?? IDLE) }))
                 : (_jsxs(_Fragment, { children: [_jsx("g", { className: "pltly-legend-symbol", opacity: item.symbolOpacity === 1 ? undefined : item.symbolOpacity, children: _jsx(SymbolShapes, { symbol: item, hollow: opts?.hollow?.(item.trace) }) }), _jsx("text", { x: text.x, y: text.y, textAnchor: "start", fontSize: font.size, fill: font.color, fontFamily: font.family, fontWeight: weight, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: text.lines, x: text.x, y: text.y }) })] })), split
-                ? (_jsxs(_Fragment, { children: [_jsx("rect", { className: "pltly-legend-hit pltly-legend-swatch-hit", x: hit.x, y: hit.y, width: edge - hit.x, height: hit.height, ...hitProps, ...on('swatch') }), _jsx("rect", { className: "pltly-legend-hit pltly-legend-label-hit", x: edge, y: hit.y, width: hit.x + hit.width - edge, height: hit.height, ...hitProps, ...on('label') })] }))
+                ? (_jsxs(_Fragment, { children: [_jsx("rect", { className: "pltly-legend-hit pltly-legend-swatch-hit", x: swatchX, y: hit.y, width: swatchW, height: hit.height, ...hitProps, ...on('swatch') }), _jsx("rect", { className: "pltly-legend-hit pltly-legend-label-hit", x: labelX, y: hit.y, width: labelW, height: hit.height, ...hitProps, ...on('label') })] }))
                 : _jsx("rect", { className: "pltly-legend-hit", x: hit.x, y: hit.y, width: hit.width, height: hit.height, ...hitProps })] }));
 }
 /**
@@ -207,7 +210,9 @@ export function LegendLayer({ legend, opts }) {
         h?.onMouseOut?.(trace, 'label');
     };
     const items = legend.items.map(item => (_jsx(LegendItem, { item: item, font: legend.font, opts: opts, minHit: minHit, focus: interactive ? { tabStop: item.trace === tabStop, ring: ring === item.trace, onFocus, onBlur } : undefined }, item.trace)));
-    return (_jsxs("g", { ref: ref, className: "pltly-legend", children: [_jsx("rect", { className: "pltly-legend-bg", x: bg.x, y: bg.y, width: bg.width, height: bg.height, fill: bg.fill, stroke: bg.strokeWidth ? bg.stroke : undefined, strokeWidth: bg.strokeWidth || undefined, shapeRendering: "crispEdges", pointerEvents: scroll ? 'all' : undefined }), scroll
+    return (_jsxs("g", { ref: ref, className: "pltly-legend", children: [_jsx("rect", { className: "pltly-legend-bg", x: bg.x, y: bg.y, width: bg.width, height: bg.height, fill: bg.fill, stroke: bg.strokeWidth ? bg.stroke : undefined, strokeWidth: bg.strokeWidth || undefined, shapeRendering: "crispEdges", pointerEvents: scroll ? 'all' : undefined }), legend.items.some(i => i.pole) && (
+            // (`placement: 'x'`: each item's line to its x, under the items)
+            _jsx("g", { className: "pltly-legend-poles", pointerEvents: "none", children: legend.items.map(({ trace, pole, opacity }) => pole && (_jsx("line", { className: "pltly-legend-pole", "data-trace": trace, x1: pole.x, x2: pole.x, y1: pole.y1, y2: pole.y2, stroke: pole.color, strokeWidth: 1, opacity: opacity === 1 ? undefined : opacity, shapeRendering: "crispEdges" }, trace))) })), scroll
                 ? (_jsxs(_Fragment, { children: [_jsx("defs", { children: _jsx("clipPath", { id: clipId, children: _jsx("rect", { x: scroll.clip.x, y: scroll.clip.y, width: scroll.clip.width, height: scroll.clip.height }) }) }), _jsx("g", { clipPath: `url(#${clipId})`, children: _jsx("g", { className: "pltly-legend-items", transform: `translate(0,${-top})`, children: items }) }), _jsx("rect", { className: "pltly-legend-scrollbar", x: scroll.bar.x, y: scroll.bar.y + top * scroll.barMax / scroll.max, width: scroll.bar.width, height: scroll.bar.height, rx: 3, fill: SCROLLBAR_COLOR, "data-pltly-keep-pin": "", ...bar })] }))
                 : items] }));
 }

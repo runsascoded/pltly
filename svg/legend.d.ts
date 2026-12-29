@@ -21,7 +21,7 @@
 import type { MeasureText } from '../core/measure.js';
 import type { MarginPush, Margins, PlotSize } from './margins.js';
 import { type PatternLayout, type PatternScene } from './pattern.js';
-import type { Layout, LegendLayout, ShapeLayout, Trace } from './schema.js';
+import type { Layout, LegendLayout, ShapeLayout, Trace, XAxisId } from './schema.js';
 import type { MarkerSymbol } from './symbols.js';
 export type { MeasureText };
 /** `legend.overflow: 'shrink'` takes the font down to this (or the legend's own size, if smaller). */
@@ -64,6 +64,11 @@ export interface LegendTraceInput {
     barPattern: PatternScene | null;
     barLineColor: string;
     barLineWidth: number;
+    /** `legendx` (with `legend.placement: 'x'`): the x it stands over, on its axis (a trace's `xaxis`, a shape's `xref`) */
+    at: {
+        axis: XAxisId | 'paper';
+        x: unknown;
+    } | null;
 }
 /** What a legend item's symbol shows (plotly's layers): a scatter's `'fill'`, `'line'` and `'marker'`, a bar's
  *  `'bar'` square, or `'text'` (plotly's "Aa", for a scatter with only labels). */
@@ -184,6 +189,18 @@ export interface LegendItemScene {
         width: number;
         height: number;
     } | null;
+    /** `legend.placement: 'x'`: the line from its symbol (`y1`) down to the plot (`y2`), at its x */
+    pole: {
+        x: number;
+        y1: number;
+        y2: number;
+        color: string;
+    } | null;
+    /** `legend.placement: 'x'`, near the right end: its text first, its symbol after; `edge`, the x between them (where
+     *  its label's hit region ends and its swatch's starts) */
+    flipped: {
+        edge: number;
+    } | null;
 }
 export interface LegendScene {
     /** Legend box: plotly `legend` translate + `_width` / `_effHeight`. */
@@ -229,6 +246,8 @@ export interface LegendScroll {
 type XAnchor = 'left' | 'center' | 'right';
 type YAnchor = 'top' | 'middle' | 'bottom';
 export interface ResolvedLegend {
+    /** pltly's `'x'`: a strip over the plot, each item over its x (`legendx`) */
+    placement: 'box' | 'x';
     orientation: 'v' | 'h';
     x: number;
     y: number;
@@ -303,7 +322,66 @@ export interface LegendLayoutResult {
 export declare function layoutLegend(L: ResolvedLegend, gs: PlotSize, size: {
     width: number;
     height: number;
-}, autoexpand: boolean, measure: MeasureText, itemSize?: LegendItemSize): LegendLayoutResult;
+}, autoexpand: boolean, measure: MeasureText, itemSize?: LegendItemSize, 
+/** `placement: 'x'`: an item's x, in px (absolute), or `null` (none, or off its axis's range) */
+at?: (t: LegendTraceInput) => number | null): LegendLayoutResult;
+/** Where an item's pole meets it, from its origin: `at` (x), `drawn` and `end` (where its symbol starts and ends:
+ *  nothing left of it is drawn, and a pole moved along it still meets it), `top` (y, from its row's middle), and its
+ *  color (the symbol's) */
+export interface PoleGeometry {
+    at: number;
+    drawn: number;
+    end: number;
+    top: number;
+    color: string;
+}
+export declare function poleGeometry(t: LegendTraceInput, custom: {
+    width: number;
+    height: number;
+} | null, iw: number): PoleGeometry;
+/** An item in the strip: its box (`left`–`right`), what's drawn of it (`drawn`: nothing outside), its pole's x (`null`:
+ *  none), its tier (0: nearest the plot), and whether it's `flip`ped (its text first, its symbol after, the pole at the
+ *  symbol's right end) */
+export interface StripSlot {
+    left: number;
+    right: number;
+    drawn: [number, number];
+    pole: number | null;
+    poleTop: number;
+    poleColor: string;
+    tier: number;
+    flip: boolean;
+}
+type StripItem = {
+    width: number;
+    x: number | null;
+    pole: PoleGeometry;
+};
+type StripBounds = {
+    lo: number;
+    hi: number;
+    gap: number;
+    start: number;
+    fromRight: boolean;
+};
+/**
+ * `legend.placement: 'x'`: each item's tier and box, in `items`' order.
+ *
+ * An item with an x stands over it, its symbol's left end at it (or, flipped, its right end), its pole down from
+ * there. Each goes in the lowest tier where (a) it overlaps no item (within `gap`), (b) no pole from a higher tier
+ * passes through what's drawn of it, and (c) its own pole passes through nothing drawn below it; where no tier has
+ * all three (a crossing), the lowest with (a) and (b). Unflipped items go right to left, then flipped ones left to
+ * right: each drawn from its pole away from those placed, the poles placed later clear them, so crossings come only
+ * where items meet head on, or where one doesn't fit and moves to.
+ *
+ * An item that doesn't fit on its side of its x moves in from the end; where its pole then misses its symbol (through
+ * its text, or off its end), that's a crossing too.
+ *
+ * Which items flip: with up to `STRIP_SEARCH` items, every choice; with more, each split, those left of it unflipped
+ * and the rest flipped. The layout kept has the fewest crossings, then tiers, then flips. Items without an x then go
+ * from `start` (or, `fromRight`, up to it), each in the lowest tier where (a) and (b) leave room.
+ */
+export declare function stripTiers(items: readonly StripItem[], b: StripBounds): StripSlot[];
 export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string, iw?: number): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'>;
 /** The `trace` of the legend's "Hide all" / "Show all" entry (`legend.showall`) */
 export declare const SHOW_ALL_TRACE = -1;

@@ -1,4 +1,4 @@
-import { textShadow } from '../core/color.js';
+import { parseColor, textShadow } from '../core/color.js';
 import { dashStyle } from './dash.js';
 import { legendTargets, togglesTraces } from '../interaction/legend-targets.js';
 import { patternScene } from './pattern.js';
@@ -7,6 +7,8 @@ const { abs, ceil, floor, max, min } = Math;
 // plotly: components/legend/constants.ts, attributes.ts, style.ts
 const ITEM_GAP = 5;
 const ITEM_WIDTH = 30;
+/** `placement: 'x'`: the symbols' slot (a flag on its pole, not a sample of the trace's line) */
+const STRIP_ITEM_WIDTH = 16;
 /** plotly: legend/style.ts — the bar square's side, and the bound on a marker's size. */
 const BAR_SQUARE = 12;
 const MAX_MARKER_SIZE = 16;
@@ -136,8 +138,10 @@ export function legendGroups(entries, traceorder) {
 /** plotly: defaults.ts#groupDefaults + get_legend_data.ts. */
 export function resolveLegend(inputs, legend, opts) {
     const traceorder = legendTraceorder(inputs, legend, opts.barmode);
-    const grouped = traceorder.includes('grouped');
-    const orientation = legend.orientation ?? 'v';
+    const grouped = traceorder.includes('grouped') && legend.placement !== 'x';
+    const placement = legend.placement ?? 'box';
+    // (a strip: a row's anchors, not a column's)
+    const orientation = placement === 'x' ? 'h' : legend.orientation ?? 'v';
     const isH = orientation === 'h';
     // paper-referenced defaults (xref/yref other than 'paper' are rejected by the schema)
     const x = legend.x ?? (isH ? 0 : 1.02);
@@ -163,6 +167,7 @@ export function resolveLegend(inputs, legend, opts) {
         color: legend.font?.color ?? opts.font.color,
     };
     return {
+        placement,
         orientation,
         x,
         y,
@@ -180,7 +185,7 @@ export function resolveLegend(inputs, legend, opts) {
         scrollstart: legend.scrollstart ?? 'start',
         entrywidth: legend.entrywidth,
         entrywidthmode: legend.entrywidthmode ?? 'pixels',
-        itemwidth: legend.itemwidth ?? ITEM_WIDTH,
+        itemwidth: legend.itemwidth ?? (placement === 'x' ? STRIP_ITEM_WIDTH : ITEM_WIDTH),
         itemtextgap: legend.itemtextgap,
         rows: legend.rows,
         tracegroupgap: legend.tracegroupgap ?? TRACE_GROUP_GAP,
@@ -196,7 +201,9 @@ function constrain(v, lo, hi) {
  * Lay the legend out against plot size `gs` (plotly draws it with the margins current at draw time;
  * see `layoutWithLegend`).
  */
-export function layoutLegend(L, gs, size, autoexpand, measure, itemSize) {
+export function layoutLegend(L, gs, size, autoexpand, measure, itemSize, 
+/** `placement: 'x'`: an item's x, in px (absolute), or `null` (none, or off its axis's range) */
+at) {
     const isVertical = L.orientation !== 'h';
     const isFraction = L.entrywidthmode === 'fraction';
     const bw = L.borderwidth;
@@ -271,6 +278,76 @@ export function layoutLegend(L, gs, size, autoexpand, measure, itemSize) {
         : isLeftOf ? ((isBelow || isAbove) && L.xanchor === 'left' ? gs.l + gs.w : hw)
             : isRightOf ? ((isBelow || isAbove) && L.xanchor === 'right' ? gs.r + gs.w : hw)
                 : gs.w, 2 * textGap);
+    /** An item at origin `(ox, oy)` (its left edge, its row's middle), its hit region `hitW` wide */
+    const itemAt = (r, ox, oy, hitW) => {
+        const t = r.t;
+        return {
+            trace: t.index,
+            name: t.name,
+            x: ox,
+            y: oy,
+            height: r.height,
+            opacity: t.visible === 'legendonly' ? 0.5 : 1,
+            symbolOpacity: t.opacity,
+            text: { x: ox + textX(t), y: oy - lineHeight * ((r.lines.length - 1) / 2 - 0.3), lines: r.lines },
+            ...r.entry ? NO_SYMBOL : legendSymbol(t, ox, oy, undefined, iw),
+            hit: { x: ox, y: oy - r.height / 2, width: hitW, height: r.height },
+            custom: r.entry && { entry: r.entry, x: ox, y: oy - r.height / 2, width: r.width, height: r.height },
+            pole: null,
+            flipped: null,
+        };
+    };
+    /** The same, mirrored: its text from `ox`, its symbol at the right end (drawn where its unflipped one would be,
+     *  mirrored) */
+    const flippedAt = (r, ox, oy, w) => {
+        const item = itemAt(r, ox, oy, w);
+        if (r.entry)
+            return { ...item, flipped: { edge: ox + w / 2 } };
+        const t = r.t;
+        const g = poleGeometry(t, null, iw);
+        const sx = ox + w - (g.drawn + symbolExtent(t, iw));
+        return { ...item, ...legendSymbol(t, sx, oy, undefined, iw), text: { ...item.text, x: ox }, flipped: { edge: (ox + r.width + sx + g.drawn) / 2 } };
+    };
+    if (L.placement === 'x') {
+        const all = rows.flat();
+        const placed = stripTiers(all.map(r => ({
+            width: traceWidth(r),
+            x: r.t.index === SHOW_ALL_TRACE ? null : at?.(r.t) ?? null,
+            pole: poleGeometry(r.t, r.entry ? { width: r.width, height: r.height } : null, iw),
+        })), {
+            lo: bw,
+            hi: size.width - bw,
+            gap: 2 * itemGap,
+            start: L.xref === 'paper' ? gs.l + gs.w * L.x : size.width * L.x,
+            fromRight: L.xanchor === 'right',
+        });
+        const tiers = max(...placed.map(s => s.tier)) + 1;
+        const rowH = max(...all.map(r => r.height));
+        const height = ceil(tiers * rowH + 2 * bw + itemGap + POLE_PAD);
+        const ly = gs.t - height;
+        // (in the order of the x's they stand over, however they flip: the keys step through them so; one with none, by
+        // where it starts)
+        const items = placed.map((s, i) => ({ s, r: all[i] }))
+            .sort((a, b) => (a.s.pole ?? a.s.left) - (b.s.pole ?? b.s.left) || a.s.tier - b.s.tier)
+            .map(({ s, r }) => {
+            const oy = ly + bw + itemGap + (tiers - 1 - s.tier + 0.5) * rowH;
+            const item = (s.flip ? flippedAt : itemAt)(r, s.left, oy, s.right - s.left);
+            return s.pole === null ? item : { ...item, pole: { x: s.pole, y1: oy + s.poleTop, y2: gs.t, color: s.poleColor } };
+        });
+        const lx = min(...placed.map(s => s.left)) - bw - itemGap;
+        const width = max(...placed.map(s => s.right)) + bw + itemGap - lx;
+        const scene = {
+            x: lx,
+            y: ly,
+            width,
+            height,
+            bg: { x: lx + bw / 2, y: ly + bw / 2, width: width - bw, height: height - POLE_PAD - bw, fill: L.bgcolor, stroke: L.bordercolor, strokeWidth: bw },
+            font,
+            items,
+            scroll: null,
+        };
+        return { scene, push: autoexpand ? { x: 0.5, y: 1, l: 0, r: 0, t: height, b: 0 } : null, reserved: null };
+    }
     // Item translates, relative to the legend origin (group translate folded in)
     const pos = new Map();
     let width = 0;
@@ -429,25 +506,11 @@ export function layoutLegend(L, gs, size, autoexpand, measure, itemSize) {
     for (const g of rows) {
         for (const r of g) {
             const [px, py] = pos.get(r);
-            const ox = lx + px;
-            const oy = ly + py;
             const t = r.t;
             let hitW = rowHits.get(r) ?? (toggleRectWidth || (L.grouped && t.legendgroup !== '' && groupWidths.has(t.legendgroup) ? groupWidths.get(t.legendgroup) : traceWidth(r)));
             if (!isVertical && !isFraction && !rowHits.has(r))
                 hitW += itemGap;
-            items.push({
-                trace: t.index,
-                name: t.name,
-                x: ox,
-                y: oy,
-                height: r.height,
-                opacity: t.visible === 'legendonly' ? 0.5 : 1,
-                symbolOpacity: t.opacity,
-                text: { x: ox + textX(t), y: oy - lineHeight * ((r.lines.length - 1) / 2 - 0.3), lines: r.lines },
-                ...r.entry ? NO_SYMBOL : legendSymbol(t, ox, oy, undefined, iw),
-                hit: { x: ox, y: oy - r.height / 2, width: hitW, height: r.height },
-                custom: r.entry && { entry: r.entry, x: ox, y: oy - r.height / 2, width: r.width, height: r.height },
-            });
+            items.push(itemAt(r, lx + px, ly + py, hitW));
         }
     }
     const scene = {
@@ -488,6 +551,136 @@ export function layoutLegend(L, gs, size, autoexpand, measure, itemSize) {
     const sideX = L.x < 0.5 ? 'l' : 'r';
     const side = paperX ? sideY : paperY ? sideX : isVertical ? sideX : sideY;
     return { scene, push: null, reserved: { [side]: reservable[side] } };
+}
+/** `placement: 'x'`: px between an item's pole and an item it passes; below the strip's lowest tier, for the poles;
+ *  a custom item's pole, from its left edge */
+const POLE_CLEAR = 2;
+const POLE_PAD = 6;
+const POLE_INSET = 8;
+export function poleGeometry(t, custom, iw) {
+    const color = t.lineColor || t.markerColor || t.barColor;
+    if (custom) {
+        const at = min(POLE_INSET, custom.width / 2);
+        return { at, drawn: 0, end: at, top: custom.height / 2, color };
+    }
+    const s = legendSymbol(t, 0, 0, undefined, iw);
+    const end = symbolExtent(t, iw);
+    if (s.line)
+        return { at: s.line.x1, drawn: min(s.line.x1, s.fill?.x ?? s.line.x1), end, top: s.line.y, color: s.line.color };
+    if (s.fill)
+        return { at: s.fill.x, drawn: s.fill.x, end, top: s.fill.y + s.fill.height, color: s.fill.color };
+    if (s.marker) {
+        const { x, r, color: fill, lineColor, lineWidth } = s.marker;
+        const clear = (parseColor(fill)?.a ?? 1) === 0;
+        return { at: x, drawn: x - r - lineWidth / 2, end, top: r + lineWidth / 2, color: clear && lineWidth ? lineColor : fill };
+    }
+    if (s.bar)
+        return { at: s.bar.x + s.bar.width / 2, drawn: s.bar.x, end, top: s.bar.y + s.bar.height, color: s.bar.fill };
+    if (s.sample)
+        return { at: s.sample.x, drawn: s.sample.x - TEXT_SAMPLE_SIZE / 2, end, top: TEXT_SAMPLE_SIZE / 2, color: s.sample.font.color };
+    return { at: ITEM_GAP, drawn: ITEM_GAP, end, top: 0, color };
+}
+/** Items with an x up to which every choice of flips is tried (2ⁿ layouts); past it, each split (n + 1): those left of
+ *  it unflipped, the rest flipped */
+const STRIP_SEARCH = 8;
+/**
+ * `legend.placement: 'x'`: each item's tier and box, in `items`' order.
+ *
+ * An item with an x stands over it, its symbol's left end at it (or, flipped, its right end), its pole down from
+ * there. Each goes in the lowest tier where (a) it overlaps no item (within `gap`), (b) no pole from a higher tier
+ * passes through what's drawn of it, and (c) its own pole passes through nothing drawn below it; where no tier has
+ * all three (a crossing), the lowest with (a) and (b). Unflipped items go right to left, then flipped ones left to
+ * right: each drawn from its pole away from those placed, the poles placed later clear them, so crossings come only
+ * where items meet head on, or where one doesn't fit and moves to.
+ *
+ * An item that doesn't fit on its side of its x moves in from the end; where its pole then misses its symbol (through
+ * its text, or off its end), that's a crossing too.
+ *
+ * Which items flip: with up to `STRIP_SEARCH` items, every choice; with more, each split, those left of it unflipped
+ * and the rest flipped. The layout kept has the fewest crossings, then tiers, then flips. Items without an x then go
+ * from `start` (or, `fromRight`, up to it), each in the lowest tier where (a) and (b) leave room.
+ */
+export function stripTiers(items, b) {
+    const placed = items.map((it, i) => ({ it, i })).filter(({ it }) => it.x !== null);
+    const n = placed.length;
+    const rank = placed.map(({ it }) => it.x).sort((p, q) => p - q);
+    const choices = n <= STRIP_SEARCH
+        ? Array.from({ length: 2 ** n }, (_, mask) => placed.map((_, k) => !!(mask >> k & 1)))
+        : Array.from({ length: n + 1 }, (_, split) => placed.map(({ it }) => split < n && it.x >= rank[split]));
+    let best = null;
+    for (const flips of choices) {
+        const r = stripGreedy(placed, flips, b);
+        const score = [r.crossings, max(0, ...r.slots.map(s => s.tier + 1)), flips.filter(Boolean).length];
+        if (!best || score[0] < best.score[0] || (score[0] === best.score[0] && (score[1] < best.score[1] || (score[1] === best.score[1] && score[2] < best.score[2])))) {
+            best = { slots: r.slots, score };
+        }
+    }
+    const slots = best?.slots ?? [];
+    const free = stripFree(slots, b.gap);
+    items.forEach((it, i) => {
+        if (it.x !== null)
+            return;
+        const w = it.width;
+        for (let k = 0;; k++) {
+            let left = max(b.lo, min(b.fromRight ? b.start - w : b.start, b.hi - w));
+            const put = () => slots.push({ i, left, right: left + w, drawn: [left, left + w], pole: null, poleTop: 0, poleColor: '', tier: k, flip: false });
+            // (a tier with nothing in or above it takes it as is)
+            if (k >= max(0, ...slots.map(s => s.tier + 1)))
+                return put();
+            for (let guard = 0; guard <= 2 * slots.length + 1 && left >= b.lo - 0.5 && left + w <= b.hi + 0.5; guard++) {
+                const item = free.overlaps(left, left + w, k);
+                const pole = free.poleThrough([left, left + w], k)?.pole ?? null;
+                if (!item && pole === null)
+                    return put();
+                left = b.fromRight
+                    ? min(item ? item.left - b.gap : Infinity, pole !== null ? pole - POLE_CLEAR - 1 : Infinity) - w
+                    : max(item ? item.right + b.gap : -Infinity, pole !== null ? pole + POLE_CLEAR + 1 : -Infinity);
+            }
+        }
+    });
+    return slots.sort((p, q) => p.i - q.i).map(({ i: _, ...s }) => s);
+}
+/** What a tier has room for, among `slots` */
+function stripFree(slots, gap) {
+    return {
+        /** (a) An item in tier `k` within `gap` of `left`–`right` */
+        overlaps: (left, right, k) => slots.find(s => s.tier === k && left < s.right + gap && right > s.left - gap),
+        /** (b) A pole from above tier `k` through `drawn` */
+        poleThrough: ([d0, d1], k) => slots.find(s => s.tier > k && s.pole !== null && s.pole >= d0 - POLE_CLEAR && s.pole <= d1 + POLE_CLEAR),
+        /** (c) Whether a pole at `x` from tier `k` passes nothing drawn below it */
+        clearBelow: (x, k) => slots.every(s => s.tier >= k || x < s.drawn[0] - POLE_CLEAR || x > s.drawn[1] + POLE_CLEAR),
+    };
+}
+/** The items with an x, flipped as `flips` says: unflipped right to left, then flipped left to right, each in the
+ *  lowest tier with (a), (b) and (c), else (a crossing) with (a) and (b) */
+function stripGreedy(placed, flips, b) {
+    const slots = [];
+    const free = stripFree(slots, b.gap);
+    let crossings = 0;
+    const order = placed.map((p, k) => ({ ...p, flip: flips[k] }))
+        .sort((p, q) => Number(p.flip) - Number(q.flip) || (p.flip ? p.it.x - q.it.x : q.it.x - p.it.x) || p.i - q.i);
+    for (const { it, i, flip } of order) {
+        const x = it.x;
+        const w = it.width;
+        // (unflipped, the pole `at` from the left; flipped, as far from the right)
+        const left = max(b.lo, min(flip ? x + it.pole.at - w : x - it.pole.at, b.hi - w));
+        const right = left + w;
+        const g = it.pole;
+        const drawn = flip ? [left, right - g.drawn] : [left + g.drawn, right];
+        // (moved in from an end, its pole may miss its symbol)
+        const [s0, s1] = flip ? [right - g.end, right - g.drawn] : [left + g.drawn, left + g.end];
+        if (x < s0 - 0.5 || x > s1 + 0.5)
+            crossings++;
+        const ks = Array.from({ length: max(0, ...slots.map(s => s.tier + 1)) + 1 }, (_, k) => k);
+        const fits = (k) => !free.overlaps(left, right, k) && !free.poleThrough(drawn, k);
+        let tier = ks.find(k => fits(k) && free.clearBelow(x, k));
+        if (tier === undefined) {
+            crossings++;
+            tier = ks.find(fits);
+        }
+        slots.push({ i, left, right, drawn, pole: x, poleTop: it.pole.top, poleColor: it.pole.color, tier, flip });
+    }
+    return { slots, crossings };
 }
 /**
  * A legend item's symbol, at item origin `(ox, oy)` (the row's left edge, vertical center).
@@ -554,9 +747,10 @@ export function shapeLegendInput(s, i, dfltLineColor) {
     const color = s.line?.color ?? dfltLineColor;
     const width = s.line?.width ?? 2;
     const own = { name: s.name ?? `shape ${i}`, visible: s.visible, showlegend: true, legendgroup: s.legendgroup, legendrank: s.legendrank, opacity: s.opacity };
-    return legendInput(own, shapeItemTrace(i), (s.type ?? (s.path ? 'path' : 'rect')) === 'line'
+    const input = legendInput(own, shapeItemTrace(i), (s.type ?? (s.path ? 'path' : 'rect')) === 'line'
         ? { kind: 'scatter', hasLines: true, lineColor: color, lineWidth: width, dash: s.line?.dash ?? 'solid' }
         : { kind: 'scatter', hasMarkers: true, markerColor: s.fillcolor ?? 'rgba(0,0,0,0)', markerSize: 12, markerLineColor: color, markerLineWidth: width, markerSymbol: 'square' });
+    return input && { ...input, at: s.legendx === undefined || s.legendx === null ? null : { axis: s.xref ?? 'x', x: s.legendx } };
 }
 /** The legend items of `layout.shapes` */
 export const shapeLegendInputs = (shapes, dfltLineColor) => (shapes ?? []).flatMap((s, i) => shapeLegendInput(s, i, dfltLineColor) ?? []);
@@ -566,7 +760,7 @@ function showAllInput(allHidden) {
         index: SHOW_ALL_TRACE, name: allHidden ? 'Show all' : 'Hide all', visible: true, showlegend: true, legendgroup: '', legendrank: Infinity,
         opacity: 1, kind: 'scatter', hasLines: false, hasMarkers: false, lineColor: '', lineWidth: 0, dash: 'solid', markerColor: '', markerSize: 0,
         markerOpacity: 1, markerLineColor: '', markerLineWidth: 0, markerSymbol: 'circle', textSample: null, fill: null, fillsToNext: false,
-        barColor: '', barPattern: null, barLineColor: '', barLineWidth: 0,
+        barColor: '', barPattern: null, barLineColor: '', barLineWidth: 0, at: null,
     };
 }
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
@@ -601,5 +795,6 @@ export function legendInput(t, index, r) {
         barPattern: patternScene(r.pattern, 0, r.color ?? '', { x: 0, y: 0 }, { legend: true }),
         barLineColor: r.barLineColor ?? '',
         barLineWidth: r.barLineWidth ?? 0,
+        at: t.legendx === undefined || t.legendx === null ? null : { axis: t.xaxis ?? 'x', x: t.legendx },
     };
 }

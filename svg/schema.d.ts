@@ -50,6 +50,8 @@ interface TraceBase {
     showlegend?: boolean;
     legendgroup?: string;
     legendrank?: number;
+    /** pltly's: with `legend.placement: 'x'`, the x its legend item stands over (on its `xaxis`, in its units) */
+    legendx?: Datum;
     /** Whole-trace opacity (marks and legend symbol). */
     opacity?: number;
     /** `'all'`, `'none'`, `'skip'`, or `+`-joined `x`/`y`/`z`/`text`/`name`. */
@@ -690,6 +692,11 @@ export interface LegendLayout {
     /** pltly's (plotly ignores it): when the swatch or the label toggles, a last entry, "Hide all" (or "Show all" when
      *  every trace is hidden) */
     showall?: boolean;
+    /** pltly's (plotly ignores it): `'x'`, a strip right above the plot, where each item with a `legendx` (traces' and
+     *  shapes') stands over its x, a line (its pole) down to the plot; where they'd overlap, items stack in tiers, and
+     *  no pole crosses an item. Items without an x (or off the axis's range) go where they fit, from the side `x` /
+     *  `xanchor` give. `y`, `yanchor`, `orientation` and `maxheight` don't apply. Default `'box'`: plotly's. */
+    placement?: 'box' | 'x';
     /** `false`: double-clicking an entry doesn't un-solo. */
     itemdoubleclick?: false;
     /** @deprecated No effect in pltly: clicks solo a trace (with the traces of its `legendgroup` that aren't in the
@@ -774,6 +781,9 @@ export interface ShapeLayout {
     showlegend?: boolean;
     legendgroup?: string;
     legendrank?: number;
+    /** pltly's: with `legend.placement: 'x'`, the x its legend item stands over (on its `xref` axis; `'paper'`: a
+     *  fraction of the plot's width) */
+    legendx?: Datum;
     /** Only `false`: shapes can't be dragged. */
     editable?: false;
 }

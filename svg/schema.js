@@ -80,6 +80,7 @@ const TRACE_BASE = {
     showlegend: [true, false],
     legendgroup: isString,
     legendrank: isNumber,
+    legendx: isAxisInput,
     opacity: isFraction,
     hoverinfo: isHoverinfo,
     hovertemplate: isHovertemplates,
@@ -380,6 +381,7 @@ const LEGEND_SPEC = {
     swatch: { click: ['pin', 'toggle', false], hover: ['trace', 'group', false], tip: isString },
     label: { click: ['pin', 'toggle', false], hover: ['trace', 'group', false], tip: isString },
     showall: [true, false],
+    placement: ['box', 'x'],
     itemdoubleclick: [false],
     groupclick: IGNORED,
     uirevision: IGNORED,
@@ -407,6 +409,7 @@ const SHAPE_SPEC = {
     showlegend: [true, false],
     legendgroup: isString,
     legendrank: isNumber,
+    legendx: isAxisInput,
     editable: [false],
 };
 const IMAGE_SPEC = {
