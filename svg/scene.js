@@ -703,6 +703,7 @@ export function layoutScene(data, layout, opts) {
         itemSize: opts.legendItemSize,
         legendStrip: opts.legendStrip,
         legendStripTiers: opts.legendStripTiers,
+        legendStripBand: opts.legendStripBand,
         strip: stripModule,
         legendAt: (mapped, gs) => t => {
             if (!t.at)
@@ -988,7 +989,7 @@ function layoutPasses(args) {
         if (autoexpand)
             axisPushes = axes.map(ax => drawn.results[ax.id].push);
         if (L && strip) {
-            const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip, args.legendStripTiers, args.strip);
+            const r = layoutLegend(L, gs, size, autoexpand, measure, args.itemSize, args.legendAt(drawn.mapped, gs), args.legendStrip, args.legendStripTiers, args.legendStripBand, args.strip);
             legend = r.scene;
             if (autoexpand)
                 legendPush = r.push;

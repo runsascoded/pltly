@@ -1,6 +1,7 @@
 /**
  * `legend.placement: 'x'` (the `strip` module, `pltly/svg/modules`): which tier of the strip each item goes in, and
- * whether it flips (`stripTiers`). `layoutLegend` places them.
+ * whether it flips (`stripTiers`); or, with `legend.poles: 'bent'`, which row, where in it, and the lane its pole runs
+ * across to its x in (`stripBent`). `layoutLegend` places them.
  */
 import type { PoleGeometry } from './legend.js';
 /** An item in the strip: its box (`left`–`right`), what's drawn of it (`drawn`: nothing outside), its pole's x (`null`:
@@ -15,6 +16,12 @@ export interface StripSlot {
     poleColor: string;
     tier: number;
     flip: boolean;
+    /** `legend.poles: 'bent'`: the pole, from the item (`pole`), runs down to `y` (px below the top of the band of lanes
+     *  over the plot), across to `to` (its x), then down */
+    bend?: {
+        y: number;
+        to: number;
+    };
 }
 export type StripItem = {
     width: number;
@@ -53,3 +60,36 @@ export declare function stripTiers(items: readonly StripItem[], b: StripBounds, 
     tier: number;
     flip: boolean;
 } | undefined)[]): StripSlot[];
+/**
+ * `legend.poles: 'bent'`: the items in rows, each pole running from its item across a band over the plot, in a lane,
+ * to its x. Slots in `items`' order, how many rows (`tier` 0: nearest the plot), and the band's height (px).
+ *
+ * Rows: with up to `ROW_SEARCH` ways to put the items with an x in rows, each (no row empty); past it, they take
+ * turns, in the order of their x's, the first in the row nearest the plot. Rows are placed from the plot up: each item
+ * as near standing over its x as it goes, in order, apart from the others in its row by `gap`, its pole clear of
+ * what's drawn in the rows below it. Items without an x then go from `start`, as with straight poles.
+ * Where an item below is in the way, the pole drops past its far end from its pole (or, tried too, the nearer end), so
+ * its run back to its x doesn't cross that pole. Items from some x on can flip (their text before their x, their pole
+ * at their right end), as with straight poles.
+ *
+ * Lanes: a pole that doesn't stand over its x runs across the band to it. Its lane is below those of the poles that
+ * drop into the band within its run (so it doesn't cross them), and above those that leave it there; where those ask
+ * for both (a run within another's, a pole straight down through one, or runs that meet going opposite ways), a
+ * crossing. Poles whose runs are apart share a lane.
+ *
+ * Of the row counts, flips and ends tried, where each row fits between `lo` and `hi`, and the straight poles' layout
+ * (`stripTiers`, with no crossings: no runs at all): the fewest crossings, then the least height (`rowH` a row,
+ * `LANE_GAP` a lane), then the shortest runs. With none, an item to a row, past `hi` if need be.
+ *
+ * `prior`: each item's row and flip in the last layout. Where every item with an x has one, and they still give a
+ * layout (an empty row closed up) with no more crossings or height than the search's, it stands: a pan, moving every
+ * x, doesn't rearrange the rows.
+ */
+export declare function stripBent(items: readonly StripItem[], b: StripBounds, rowH: number, prior?: readonly ({
+    tier: number;
+    flip: boolean;
+} | undefined)[]): {
+    slots: StripSlot[];
+    rows: number;
+    band: number;
+};

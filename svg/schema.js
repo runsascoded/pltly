@@ -390,6 +390,7 @@ const LEGEND_SPEC = {
     label: { click: ['pin', 'toggle', false], hover: ['trace', 'group', false], tip: isString },
     showall: [true, false],
     placement: ['box', 'x'],
+    poles: ['straight', 'bent'],
     itemdoubleclick: [false],
     groupclick: IGNORED,
     uirevision: IGNORED,

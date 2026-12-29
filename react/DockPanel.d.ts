@@ -10,6 +10,8 @@ import type { HoverDockOptions } from './HoverDock.js';
 export interface DockPanelProps {
     /** The dock's box (its height fixed), also the placeholder's while this loads */
     box: CSSProperties;
+    /** `hover: 'float'`: over the chart, on the page's background, and nothing at rest */
+    floating?: boolean;
     data: readonly TableTrace[];
     layout?: TableLayout;
     dock: HoverDockOptions;
@@ -24,4 +26,4 @@ export interface DockPanelProps {
     noHover: boolean;
     unpin: () => void;
 }
-export default function DockPanel({ box, data, layout, dock, cells, hovered, pinned, hoveredCell, pinnedCell, noHover, unpin }: DockPanelProps): import("react/jsx-runtime").JSX.Element;
+export default function DockPanel({ box, floating, data, layout, dock, cells, hovered, pinned, hoveredCell, pinnedCell, noHover, unpin }: DockPanelProps): import("react/jsx-runtime").JSX.Element | null;

@@ -726,6 +726,11 @@ export interface LegendLayout {
      *  no pole crosses an item. Items without an x (or off the axis's range) go where they fit, from the side `x` /
      *  `xanchor` give. `y`, `yanchor`, `orientation` and `maxheight` don't apply. Default `'box'`: plotly's. */
     placement?: 'box' | 'x';
+    /** pltly's, with `placement: 'x'`: `'bent'`, items in the fewest rows that hold them, each as near over its x as it
+     *  goes, its pole dropping (through gaps in the rows below) to a band over the plot, across it in a lane of its own
+     *  to its x, then down: fewer rows than `'straight'`'s tiers (the default: each item right over its x) where items
+     *  crowd, as on a phone. */
+    poles?: 'straight' | 'bent';
     /** `false`: double-clicking an entry doesn't un-solo. */
     itemdoubleclick?: false;
     /** @deprecated No effect in pltly: clicks solo a trace (with the traces of its `legendgroup` that aren't in the

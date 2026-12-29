@@ -170,6 +170,7 @@ export function resolveLegend(inputs, legend, opts) {
     };
     return {
         placement,
+        poles: legend.poles ?? 'straight',
         orientation,
         x,
         y,
@@ -209,8 +210,9 @@ export function layoutLegend(L, gs, size, autoexpand, measure, itemSize,
 at, 
 /** `placement: 'x'`: the last layout's tiers and flips (`scene.legend.strip`), kept while they still work */
 prior, 
-/** `placement: 'x'`: at least this many tiers tall (the unzoomed strip's, while zoomed: the plot doesn't move) */
-minTiers = 1, 
+/** `placement: 'x'`: at least this many tiers tall, and (`poles: 'bent'`) its poles' band this tall (the unzoomed
+ *  strip's, while zoomed: the plot doesn't move) */
+minTiers = 1, minBand = 0, 
 /** `placement: 'x'`: the `strip` module's tiers; without it, a row */
 strip) {
     const isVertical = L.orientation !== 'h';
@@ -348,29 +350,36 @@ strip) {
             const k = unused.findIndex(p => p.name === r.t.name);
             return k < 0 ? undefined : unused.splice(k, 1)[0];
         });
-        const placed = strip.stripTiers(all.map(r => ({
+        const stripItems = all.map(r => ({
             width: traceWidth(r),
             x: xOf.get(r),
             pole: poleOf(r.t, r.entry ? { width: r.width, height: r.height } : null),
-        })), {
+        }));
+        const bounds = {
             lo: bw,
             hi: size.width - bw,
             gap: 2 * itemGap,
             start: L.xref === 'paper' ? gs.l + gs.w * L.x : size.width * L.x,
             fromRight: L.xanchor === 'right',
-        }, prior && priorOf);
-        const tiers = max(minTiers, ...placed.map(s => s.tier + 1));
+        };
         const rowH = max(0, ...rows.flat().map(r => r.height));
-        const height = ceil(tiers * rowH + 2 * bw + itemGap + POLE_PAD);
+        const bent = L.poles === 'bent' ? strip.stripBent(stripItems, bounds, rowH, prior && priorOf) : null;
+        const placed = bent?.slots ?? strip.stripTiers(stripItems, bounds, prior && priorOf);
+        const tiers = max(minTiers, ...placed.map(s => s.tier + 1));
+        // (`poles: 'bent'`: the band their runs go across in, between the rows and the plot)
+        const band = bent ? max(minBand, bent.band) : 0;
+        const height = ceil(tiers * rowH + 2 * bw + itemGap + band + POLE_PAD);
         const ly = gs.t - height;
+        const bandTop = gs.t - POLE_PAD - band;
         // (in the order of the x's they stand over, however they flip: the keys step through them so; one with none, by
         // where it starts; over one x, the legend's order, not their tiers, which hold over from earlier layouts)
         const items = placed.map((s, i) => ({ s, r: all[i] }))
-            .sort((a, b) => (a.s.pole ?? a.s.left) - (b.s.pole ?? b.s.left))
+            .sort((a, b) => (a.s.bend?.to ?? a.s.pole ?? a.s.left) - (b.s.bend?.to ?? b.s.pole ?? b.s.left))
             .map(({ s, r }) => {
             const oy = ly + bw + itemGap + (tiers - 1 - s.tier + 0.5) * rowH;
             const item = (s.flip ? flippedAt : itemAt)(r, s.left, oy, s.right - s.left);
-            return s.pole === null ? item : { ...item, pole: { x: s.pole, y1: oy + s.poleTop, y2: gs.t, color: s.poleColor } };
+            const bend = s.bend && { x: s.bend.to, y: bandTop + s.bend.y };
+            return s.pole === null ? item : { ...item, pole: { x: s.pole, y1: oy + s.poleTop, y2: gs.t, color: s.poleColor, ...bend && { bend } } };
         });
         const lx = placed.length ? min(...placed.map(s => s.left)) - bw - itemGap : gs.l;
         const width = placed.length ? max(...placed.map(s => s.right)) + bw + itemGap - lx : 0;
@@ -379,12 +388,13 @@ strip) {
             y: ly,
             width,
             height,
-            bg: { x: lx + bw / 2, y: ly + bw / 2, width: width - bw, height: height - POLE_PAD - bw, fill: L.bgcolor, stroke: L.bordercolor, strokeWidth: bw },
+            bg: { x: lx + bw / 2, y: ly + bw / 2, width: width - bw, height: height - POLE_PAD - band - bw, fill: L.bgcolor, stroke: L.bordercolor, strokeWidth: bw },
             font,
             items,
             scroll: null,
             strip: placed.flatMap((s, i) => s.pole === null ? [] : [{ name: all[i].t.name, tier: s.tier, flip: s.flip }]),
             tiers,
+            ...bent && { band },
         };
         return { scene, push: autoexpand ? { x: 0.5, y: 1, l: 0, r: 0, t: height, b: 0 } : null, reserved: null };
     }

@@ -3,14 +3,14 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  *  keyboard focus) makes it active, a click or tap pins it, and a click or tap anywhere else unpins it; arrow keys
  *  step through them. The active wedge pulls out, the others fade, and a donut's middle shows its details (a pie
  *  with no hole or legend: a tip by the wedge). */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { fmtNum, fmtPct } from '../core/fmt.js';
 import { DEFAULT_FADE_OPACITY } from '../interaction/fade.js';
 import { useHoverTrace } from '../interaction/useHoverTrace.js';
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
 import { useSoloTrace } from '../react/useSoloTrace.js';
 import { contrast } from '../core/color.js';
-import { defaultMeasureText } from '../core/measure.js';
+import { defaultMeasureText, getFontsVersion, serverFontsVersion, subscribeFonts } from '../core/measure.js';
 import { useContainerWidth } from '../react/useContainerWidth.js';
 import { midAngle, PIE_FONT, pieLayout, pieTip, polar, SWATCH, TIP_PAD, wedgePath } from './pie.js';
 const TEXT = 'var(--pltly-text, #444)';
@@ -28,6 +28,8 @@ export function PieChart(props) {
 function PieSvg(props) {
     const { slices, width, height, measureText, pinned: pinnedProp, onPinnedChange, onActiveChange, fadeOpacity = DEFAULT_FADE_OPACITY, pull = 6, color = TEXT, center: centerProp, tip: tipProp, className, style, 'aria-label': ariaLabel, ...opts } = props;
     const font = { ...PIE_FONT, ...props.font };
+    // (a font that loads after the first layout: drawn again, its text measured afresh)
+    useSyncExternalStore(subscribeFonts, getFontsVersion, serverFontsVersion);
     const measure = measureText ?? defaultMeasureText();
     const L = pieLayout(slices, { ...opts, width, height, font, measure });
     const valueOf = (w) => opts.legendValue ? opts.legendValue(w) : fmtNum(w.value);
@@ -96,7 +98,7 @@ function PieSvg(props) {
     const lh = L.lineHeight;
     const lineY = (y, n, i) => y - (n - 1) * lh / 2 + i * lh;
     const transition = 'opacity 0.15s, transform 0.15s';
-    return (_jsxs("svg", { xmlns: "http://www.w3.org/2000/svg", width: L.width, height: L.height, viewBox: `0 0 ${L.width} ${L.height}`, className: ['pltly-pie', className].filter(Boolean).join(' '), role: "group", "aria-label": ariaLabel, fontFamily: font.family, fontSize: font.size, style: style, children: [_jsxs("g", { transform: `translate(${L.cx},${L.cy})`, children: [L.wedges.map(w => {
+    return (_jsxs("svg", { xmlns: "http://www.w3.org/2000/svg", width: L.width, height: L.height, viewBox: `0 0 ${L.width} ${L.height}`, className: ['pltly-pie', className].filter(Boolean).join(' '), role: "group", "aria-label": ariaLabel, fontFamily: font.family, fontSize: font.size, textRendering: "geometricPrecision", style: style, children: [_jsxs("g", { transform: `translate(${L.cx},${L.cy})`, children: [L.wedges.map(w => {
                         const [px, py] = polar(pull, midAngle(w));
                         return (_jsx("path", { className: "pltly-pie-wedge", "data-label": w.label, d: wedgePath(L.r0, L.r, w.a0, w.a1), fill: w.color, stroke: PAPER, strokeWidth: 1, opacity: opacityOf(w, fadeOpacity), transform: active === w.label ? `translate(${round2(px)},${round2(py)})` : undefined, "aria-label": `${w.label}: ${valueOf(w)} (${fmtPct(w.frac)})`, style: { transition, cursor: 'pointer', outline: 'none' }, ...pick(w.label) }, w.label));
                     }), L.labels.map(l => {

@@ -9,6 +9,7 @@ import { cellKey, figureTable, formatCell } from '../core/table.js';
 import { sameCell } from '../interaction/cells.js';
 import { traceColors } from '../plotly/hover-defaults.js';
 import { stackTraceorder } from '../plotly/stack-order.js';
+import { useTheme } from './useTheme.js';
 /** A cell's x (y): `x[column]` (`y[row]`), else from `x0` / `dx` */
 function along(vals, v0, d, i) {
     if (Array.isArray(vals)) {
@@ -46,7 +47,8 @@ const cellReadout = (c, pinned) => ({
     rows: c.z === null ? [] : [{ name: c.name, value: c.z, text: formatCell(c.z, 1), color: null }],
     pinned,
 });
-export default function DockPanel({ box, data, layout, dock, cells, hovered, pinned, hoveredCell, pinnedCell, noHover, unpin }) {
+export default function DockPanel({ box, floating, data, layout, dock, cells, hovered, pinned, hoveredCell, pinnedCell, noHover, unpin }) {
+    const bg = useTheme().theme.bg;
     const table = useMemo(() => cells ? null : figureTable(data, layout), [cells, data, layout]);
     const colors = useMemo(() => traceColors(data, layout?.colorway), [data, layout]);
     // the legend's order: a stack top-first (`stackTraceorder`), or the layout's `traceorder`
@@ -71,9 +73,11 @@ export default function DockPanel({ box, data, layout, dock, cells, hovered, pin
         pinned: pinned !== null && row !== undefined,
     } : null;
     const hint = noHover ? 'Tap the chart for its numbers' : 'Hover over the chart for its numbers; click to pin them';
-    return (_jsxs("div", { className: ['pltly-dock', dock.className].filter(Boolean).join(' '), "data-pltly-keep-pin": "", "data-pinned": readout?.pinned ? '' : undefined, role: "region", "aria-label": "Chart readout", style: box, children: [readout
+    if (floating && !readout)
+        return null;
+    return (_jsxs("div", { className: ['pltly-dock', dock.className].filter(Boolean).join(' '), "data-pltly-keep-pin": "", "data-pinned": readout?.pinned ? '' : undefined, role: "region", "aria-label": "Chart readout", style: floating ? { background: `var(--pltly-dock-bg, ${bg})`, ...box } : box, children: [readout
                 ? dock.render ? dock.render(readout) : readout.cells ? _jsx(DockCells, { cells: readout.cells }) : _jsx(DockRows, { readout: readout })
-                : _jsx("div", { className: "pltly-dock-rest", style: dock.rest ? undefined : { opacity: 0.6 }, children: dock.rest ?? hint }), readout?.pinned && (_jsx("button", { type: "button", className: "pltly-dock-unpin", "aria-label": "Unpin", onClick: unpin, style: { position: 'absolute', top: '0.2em', right: '0.3em', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', font: 'inherit', fontSize: '1.1em', lineHeight: 1, padding: '0.1em 0.3em', opacity: 0.7 }, children: "\u00D7" }))] }));
+                : _jsx("div", { className: "pltly-dock-rest", style: dock.rest ? undefined : { opacity: 0.6 }, children: dock.rest ?? hint }), readout?.pinned && (_jsx("button", { type: "button", className: "pltly-dock-unpin", "aria-label": "Unpin", onClick: unpin, style: { position: 'absolute', top: '0.2em', right: '0.3em', background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', font: 'inherit', fontSize: '1.1em', lineHeight: 1, padding: '0.1em 0.3em', opacity: 0.7, pointerEvents: 'auto' }, children: "\u00D7" }))] }));
 }
 /** The table's columns (after x) in the legend's order: reversed, a series' parts still after it, a Total last */
 function legendOrder(columns, traces, reversed) {

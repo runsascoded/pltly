@@ -53,8 +53,9 @@ let canvasOk;
 const hasCanvas = () => canvasOk ?? (canvasOk = typeof document !== 'undefined' && !!document.createElement('canvas').getContext('2d'));
 /** A heatmap's cells as an image (`heatmapPlacement`): painted on a canvas, encoded off the main thread (`toBlob`; a
  *  PNG of a big, noisy grid takes `toDataURL` ~200ms) and decoded before it shows, so a redraw keeps the last image
- *  until the next is ready. `null` until the first is; `'empty'` when none of the heatmap shows. Each URL is revoked
- *  once its image is replaced. */
+ *  until the next is ready. `null` until the first is (`<HeatmapNode>` draws a live canvas meanwhile); `'empty'` when
+ *  none of the heatmap shows. Each URL is revoked once its image is replaced. Chrome encodes in idle time: an app
+ *  animating meanwhile (a `requestAnimationFrame` loop) holds the image back. */
 function useHeatmapImage(mark, area, dpr, enabled) {
     const [image, setImage] = useState(null);
     const { x, y, width, height } = area;
@@ -93,8 +94,9 @@ function useHeatmapImage(mark, area, dpr, enabled) {
     return enabled && !placed ? 'empty' : image;
 }
 /** A highlighted heatmap (`colorbar.highlight`), its cells repainted as the value moves: a live canvas (in a
- *  `<foreignObject>`), not an image to encode each time */
-function HeatmapLive({ mark, area, clip, alpha }) {
+ *  `<foreignObject>`), not an image to encode each time. Also (`pending`, no `alpha`) a heatmap whose first image
+ *  is still encoding, so a heatmap that mounts shows at once. */
+function HeatmapLive({ mark, area, clip, alpha, pending }) {
     const ref = useRef(null);
     const dpr = window.devicePixelRatio || 1;
     const placed = heatmapPlacement(mark.image, area, dpr);
@@ -108,10 +110,15 @@ function HeatmapLive({ mark, area, clip, alpha }) {
     if (!placed)
         return null;
     const { box } = placed;
-    return (_jsx("foreignObject", { className: "pltly-heatmap pltly-heatmap-live", "data-trace": mark.trace, x: box.x, y: box.y, width: box.width, height: box.height, opacity: mark.opacity === 1 ? undefined : mark.opacity, clipPath: clip, pointerEvents: "none", children: _jsx("canvas", { ref: ref, width: placed.width, height: placed.height, style: { display: 'block', width: box.width, height: box.height } }) }));
+    return (_jsx("foreignObject", { className: `pltly-heatmap pltly-heatmap-${pending ? 'pending' : 'live'}`, "data-trace": mark.trace, x: box.x, y: box.y, width: box.width, height: box.height, opacity: mark.opacity === 1 ? undefined : mark.opacity, clipPath: clip, pointerEvents: "none", children: _jsx("canvas", { ref: ref, width: placed.width, height: placed.height, style: { display: 'block', width: box.width, height: box.height, imageRendering: cellsRendering(mark.image) } }) }));
 }
-/** A heatmap (plotly `g.hm`): on a canvas, in an `<image>`; as rects (`crispEdges`) where there's no canvas, and in a
- *  document of its own (`standalone`). Highlighted (`fade`), on a live canvas, or rects. */
+/** How a heatmap's bitmap scales: its cells (drawn 1:1 to device pixels) nearest-neighbor, so magnified (the loupe's
+ *  `<use>`, or a browser's zoom) their edges stay sharp; a smooth heatmap's (`zsmooth`, a pixel a cell) blended, as it
+ *  means to be */
+const cellsRendering = (image) => image.smooth ? undefined : 'pixelated';
+/** A heatmap (plotly `g.hm`): on a canvas, in an `<image>` (a live canvas until the first is encoded); as rects
+ *  (`crispEdges`) where there's no canvas, and in a document of its own (`standalone`). Highlighted (`fade`), on a
+ *  live canvas, or rects. */
 export const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standalone, fade }) {
     const { image } = mark;
     const canvas = !standalone && hasCanvas();
@@ -125,9 +132,9 @@ export const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standal
         return null;
     if (canvas) {
         if (!drawn)
-            return null;
+            return _jsx(HeatmapLive, { mark: mark, area: area, clip: clip, pending: true });
         const { box } = drawn;
-        return _jsx("image", { className: "pltly-heatmap", "data-trace": mark.trace, href: drawn.href, x: box.x, y: box.y, width: box.width, height: box.height, preserveAspectRatio: "none", opacity: opacity, clipPath: clip });
+        return _jsx("image", { className: "pltly-heatmap", "data-trace": mark.trace, href: drawn.href, x: box.x, y: box.y, width: box.width, height: box.height, preserveAspectRatio: "none", imageRendering: cellsRendering(image), opacity: opacity, clipPath: clip });
     }
     const sx = image.width / image.pxWidth, sy = image.height / image.pxHeight;
     return (_jsx("g", { className: "pltly-heatmap", "data-trace": mark.trace, opacity: opacity, clipPath: clip, shapeRendering: "crispEdges", children: image.cells.map((c, i) => {

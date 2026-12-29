@@ -1009,5 +1009,5 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
                 ? _jsx("div", { ref: plotDivRef, style: { width: '100%', height: '100%' } })
                 : (fallback ?? _jsx("div", { style: { width: '100%', height: '100%' } })), legendRow, legendTipAt && legendTipText && _jsx(LegendTip, { text: legendTipText, anchor: legendTipAt.anchor })] }));
     const table = dataTableOptions(datatable);
-    return table || dock.node ? _jsxs(_Fragment, { children: [plot, dock.node, table && _jsx(LazyDataTable, { data: data, layout: userLayout, ...table })] }) : plot;
+    return table ? _jsxs(_Fragment, { children: [dock.place(plot), _jsx(LazyDataTable, { data: data, layout: userLayout, ...table })] }) : dock.place(plot);
 }

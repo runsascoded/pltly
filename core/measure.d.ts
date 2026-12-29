@@ -22,6 +22,11 @@ export type MeasureText = (text: string, font: {
     inkAscent?: number;
     inkDescent?: number;
 };
+/** For `useSyncExternalStore`: fonts that finish loading (`fontsVersion` after each) */
+export declare function subscribeFonts(listener: () => void): () => void;
+export declare const getFontsVersion: () => number;
+/** On a server: no fonts load */
+export declare const serverFontsVersion: () => number;
 /** Canvas `measureText` (browser only), cached by font + text. `height` is `size` (plotly sizes
  *  legend rows from the font size); `ascent`/`descent` are the font's (`fontBoundingBox*`), which is
  *  what an SVG `<text>`'s bounding box spans per line (plotly measures hover labels that way). */

@@ -1,4 +1,4 @@
-import { jsx as _jsx } from "react/jsx-runtime";
+import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 /**
  * The hover dock (`hover: 'dock'`, both backends' `<Plot>`): the numbers at the hovered or pinned x, in a panel under
  * the chart, in place of the box over it. The box sits nearest the data and hides some of it; the dock hides nothing,
@@ -20,6 +20,11 @@ import { jsx as _jsx } from "react/jsx-runtime";
  *
  * Class names to find the parts by (`pltly-dock`, `-head`, `-rows`, `-row`, `-swatch`, `-unpin`, `-rest`); custom
  * properties to theme it: `--pltly-dock-height`, `--pltly-dock-border`.
+ *
+ * `hover: 'float'`: the same readout in a panel over the chart, not under it: at its top or bottom edge, on the side
+ * away from the pointer (or finger), as tall as its rows (up to `--pltly-dock-height`), on the page's background
+ * (`--pltly-dock-bg`), and only while something's hovered or pinned. It sticks to the screen's edge while the chart
+ * runs past it (`position: sticky`), so a chart taller than the screen shows it too (`.pltly-float`, `[data-side]`).
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { cellKey, pointX } from '../core/table-row.js';
@@ -36,6 +41,11 @@ const dockBoxStyle = (dock) => ({
     margin: '0.25em 0', padding: '0.3em 0.6em', border: `1px solid ${BORDER}`, borderRadius: 4, fontSize: '0.85em',
     lineHeight: 1.4, fontVariantNumeric: 'tabular-nums', ...dock.style,
 });
+/** The floating panel's box (`hover: 'float'`): as tall as its rows, up to the dock's height */
+const floatBoxStyle = (dock) => ({
+    ...dockBoxStyle(dock), height: 'auto', maxHeight: 'var(--pltly-dock-height, 6.6em)', margin: '0.25em',
+    boxShadow: '0 1px 4px rgba(0, 0, 0, 0.25)', ...dock.style,
+});
 /** A row's key, from a hover event's first point */
 function eventKey(data, event) {
     const p = event.points?.[0];
@@ -47,7 +57,15 @@ function eventKey(data, event) {
 }
 export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover }, container) {
     const noHover = useMatchMedia('(hover: none)');
-    const docked = !customHover && (hover === 'dock' || (hover === 'auto' && noHover));
+    const floating = !customHover && hover === 'float';
+    const docked = floating || (!customHover && (hover === 'dock' || (hover === 'auto' && noHover)));
+    // `'float'`: the side of the chart the panel goes on, away from the pointer
+    const [side, setSide] = useState('top');
+    const awayFrom = useCallback((e) => {
+        const r = container.current?.getBoundingClientRect();
+        if (r && e?.clientY !== undefined)
+            setSide(e.clientY < r.top + r.height / 2 ? 'bottom' : 'top');
+    }, [container]);
     const horizontal = useMemo(() => data.length > 0 && data.every(t => t.type === 'bar' && t.orientation === 'h'), [data]);
     // a heatmap's cells: the hovered one and the pinned one, not an x
     const cells = useMemo(() => data.some(t => t.type === 'heatmap'), [data]);
@@ -63,6 +81,8 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
     useOutsideDismiss(docked && (pinned !== null || pinnedCell !== null), dismiss, target => !!container.current?.contains(target) || !!target.closest('.dragcover'));
     const handlers = useMemo(() => ({
         handleHover: event => {
+            if (floating)
+                awayFrom(event.event);
             const c = eventCell(event);
             if (c) {
                 // a mouse, or a scrub (a touch device's other hovers are noise)
@@ -82,6 +102,8 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
         handleUnhover: () => { setHoveredCell(null); if (!noHover)
             setHovered(null); },
         handleClick: event => {
+            if (floating)
+                awayFrom(event.event);
             const c = eventCell(event);
             const k = c ? `${c.trace}:${c.cell.join(',')}` : eventKey(data, event);
             if (k === null)
@@ -112,10 +134,17 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
             setHovered(null);
             setHoveredCell(null);
         },
-    }), [data, noHover, container]);
+    }), [data, noHover, container, floating, awayFrom]);
     const hovermode = horizontal ? 'closest' : 'x';
     if (!docked)
-        return { hovermode, node: null };
-    const node = _jsx(LazyDockPanel, { box: dockBoxStyle(dock), data: data, layout: layout, dock: dock, cells: cells, hovered: hovered, pinned: pinned, hoveredCell: hoveredCell, pinnedCell: pinnedCell, noHover: noHover, unpin: unpin });
-    return { customHover: handlers, hovermode, node, pinnedCell };
+        return { hovermode, node: null, place: plot => plot };
+    const panel = _jsx(LazyDockPanel, { box: floating ? floatBoxStyle(dock) : dockBoxStyle(dock), floating: floating, data: data, layout: layout, dock: dock, cells: cells, hovered: hovered, pinned: pinned, hoveredCell: hoveredCell, pinnedCell: pinnedCell, noHover: noHover, unpin: unpin });
+    if (!floating)
+        return { customHover: handlers, hovermode, node: panel, place: plot => _jsxs(_Fragment, { children: [plot, panel] }), pinnedCell };
+    // (a sticky line at the chart's edge, taking no room, the panel hanging from it over the chart; before the chart for
+    // the top, after it for the bottom, the chart in the same place either way. The pointer passes through it all (but
+    // the ×) to the chart, so moving toward the panel hovers the chart under it, and sends it to the other side)
+    const node = (_jsx("div", { className: "pltly-float", "data-side": side, style: { position: 'sticky', [side]: 0, height: 0, zIndex: 2, pointerEvents: 'none' }, children: _jsx("div", { style: { position: 'absolute', left: 0, right: 0, [side]: 0 }, children: panel }) }));
+    const place = (plot) => (_jsxs("div", { className: "pltly-float-wrap", style: { position: 'relative' }, children: [side === 'top' && node, plot, side === 'bottom' && node] }));
+    return { customHover: handlers, hovermode, node, place, pinnedCell };
 }

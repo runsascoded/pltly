@@ -97,11 +97,13 @@ export interface PlotBaseProps {
      *  suppresses native tooltips and wires plotly_hover/unhover to the hook's handlers. */
     customHover?: CustomHoverHandlers;
     /** Where the hover readout goes: the box over the chart (`'box'`, the default), a dock under it (`'dock'`: the
-     *  numbers at the hovered or pinned x, at a fixed height; see `useHoverDock`), or the box with a mouse and the dock
-     *  on a device without hover (`'auto'`). An app's `customHover` replaces both.
+     *  numbers at the hovered or pinned x, at a fixed height; see `useHoverDock`), the same in a panel over the chart's
+     *  top or bottom edge, away from the pointer (`'float'`), or the box with a mouse and the dock on a device without
+     *  hover (`'auto'`). An app's `customHover` replaces them.
      *
      *  The box sits nearest the data, and hides some of it; the dock hides nothing, keeps its place while pinned (so a
-     *  reader can compare it with other x's), and suits phones, where a box would sit under the thumb. */
+     *  reader can compare it with other x's), and suits phones, where a box would sit under the thumb. `'float'` takes
+     *  no room under the chart, and shows on a chart taller than the screen, where a dock under it would be out of view. */
     hover?: HoverPlacement;
     /** The dock's resting content, rows and style (`hover: 'dock'` / `'auto'`) */
     dock?: HoverDockOptions;

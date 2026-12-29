@@ -199,12 +199,17 @@ export interface LegendItemScene {
         width: number;
         height: number;
     } | null;
-    /** `legend.placement: 'x'`: the line from its symbol (`y1`) down to the plot (`y2`), at its x */
+    /** `legend.placement: 'x'`: the line from its symbol (`y1`) down to the plot (`y2`), at its x; `bend`
+     *  (`legend.poles: 'bent'`): down to `bend.y`, across to `bend.x` (its x), then down */
     pole: {
         x: number;
         y1: number;
         y2: number;
         color: string;
+        bend?: {
+            x: number;
+            y: number;
+        };
     } | null;
     /** `legendButtons`, in place of the symbol (which is then empty): each button's left edge (flipped, mirrored: the first
      *  rightmost), their top (absolute), size, and the item's color (its symbol's) */
@@ -247,6 +252,8 @@ export interface LegendScene {
     strip?: StripTier[];
     /** `placement: 'x'`: how many tiers it's tall (`LayoutSceneOpts.legendStripTiers`, zoomed) */
     tiers?: number;
+    /** `poles: 'bent'`: the height of the band the poles run across in (`LayoutSceneOpts.legendStripBand`, zoomed) */
+    band?: number;
 }
 interface Rect {
     x: number;
@@ -270,6 +277,8 @@ type YAnchor = 'top' | 'middle' | 'bottom';
 export interface ResolvedLegend {
     /** pltly's `'x'`: a strip over the plot, each item over its x (`legendx`) */
     placement: 'box' | 'x';
+    /** pltly's, with `placement: 'x'`: `'bent'`, items in rows, their poles bent across to their x's */
+    poles: 'straight' | 'bent';
     orientation: 'v' | 'h';
     x: number;
     y: number;
@@ -352,8 +361,9 @@ export declare function layoutLegend(L: ResolvedLegend, gs: PlotSize, size: {
 at?: (t: LegendTraceInput) => number | null | 'off', 
 /** `placement: 'x'`: the last layout's tiers and flips (`scene.legend.strip`), kept while they still work */
 prior?: readonly StripTier[], 
-/** `placement: 'x'`: at least this many tiers tall (the unzoomed strip's, while zoomed: the plot doesn't move) */
-minTiers?: number, 
+/** `placement: 'x'`: at least this many tiers tall, and (`poles: 'bent'`) its poles' band this tall (the unzoomed
+ *  strip's, while zoomed: the plot doesn't move) */
+minTiers?: number, minBand?: number, 
 /** `placement: 'x'`: the `strip` module's tiers; without it, a row */
 strip?: StripModule): LegendLayoutResult;
 /** Where an item's pole meets it, from its origin: `at` (x), `drawn` and `end` (where its symbol starts and ends:

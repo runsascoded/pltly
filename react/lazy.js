@@ -8,4 +8,4 @@ const DataTable = lazy(() => import('./PlotDataTable.js').then(m => ({ default: 
 export const LazyDataTable = (props) => _jsx(Suspense, { fallback: null, children: _jsx(DataTable, { ...props }) });
 const DockPanel = lazy(() => import('./DockPanel.js'));
 /** The hover dock's readout, loaded with the first chart that docks; its box (empty) until then */
-export const LazyDockPanel = (props) => (_jsx(Suspense, { fallback: _jsx("div", { className: "pltly-dock-loading", "aria-busy": true, style: props.box }), children: _jsx(DockPanel, { ...props }) }));
+export const LazyDockPanel = (props) => (_jsx(Suspense, { fallback: props.floating ? null : _jsx("div", { className: "pltly-dock-loading", "aria-busy": true, style: props.box }), children: _jsx(DockPanel, { ...props }) }));

@@ -19,12 +19,17 @@
  *
  * Class names to find the parts by (`pltly-dock`, `-head`, `-rows`, `-row`, `-swatch`, `-unpin`, `-rest`); custom
  * properties to theme it: `--pltly-dock-height`, `--pltly-dock-border`.
+ *
+ * `hover: 'float'`: the same readout in a panel over the chart, not under it: at its top or bottom edge, on the side
+ * away from the pointer (or finger), as tall as its rows (up to `--pltly-dock-height`), on the page's background
+ * (`--pltly-dock-bg`), and only while something's hovered or pinned. It sticks to the screen's edge while the chart
+ * runs past it (`position: sticky`), so a chart taller than the screen shows it too (`.pltly-float`, `[data-side]`).
  */
 import { type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { type TableCell, type TableLayout, type TableTrace } from '../core/table-row.js';
 import { type CellRef } from '../interaction/cells.js';
 import type { CustomHoverHandlers } from './plot-props.js';
-export type HoverPlacement = 'box' | 'dock' | 'auto';
+export type HoverPlacement = 'box' | 'dock' | 'float' | 'auto';
 export interface DockRow {
     name: string;
     value: TableCell;
@@ -91,6 +96,8 @@ export interface HoverDock {
     hovermode: 'x' | 'closest';
     /** The dock, for under the chart; `null` when not docked */
     node: ReactNode;
+    /** The chart with its dock: under it, or (`'float'`) over it */
+    place: (plot: ReactNode) => ReactNode;
     /** Docked: the pinned heatmap cell, for the plot's outline (`<SvgPlot pinnedCell>`) */
     pinnedCell?: CellRef | null;
 }

@@ -13,7 +13,8 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
  * `THEME_VARS`), so e.g. `.dark { --pltly-text: #ddd; --pltly-grid: #333 }` re-themes without a
  * relayout.
  */
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { getFontsVersion, serverFontsVersion, subscribeFonts } from '../core/measure.js';
 import { UnsupportedFeatureError, yAxisIdOf } from './schema.js';
 import { layoutRange, layoutScene, marksInOrder, moduleOf, needsModule, reporter } from './scene.js';
 import { Label, SegmentLine } from './AxisMarks.js';
@@ -60,6 +61,10 @@ function useContainerSize(enabled) {
     return { ref, size };
 }
 const EMPTY_LAYOUT = {};
+/** Text drawn as it's measured (`canvasMeasureText`'s): unhinted, its glyphs at fractional positions. Otherwise Chrome
+ *  on Linux at 1× hints SVG text, rounding each glyph's advance, and a label runs up to a few px past the width the
+ *  layout gave it (into a pole beside it, or the next item) */
+const TEXT_RENDERING = 'geometricPrecision';
 const NO_TRACES = [];
 const NO_NAMES = new Set();
 const NO_COLORBAR = { useColorbarHighlight: () => undefined };
@@ -201,17 +206,19 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
     // it with its neighbor's tier)
     const stripRef = useRef(undefined);
     // (and, zoomed or panned, as many tiers as unzoomed: the plot doesn't move as items leave the range)
-    const tiersRef = useRef(undefined);
+    const tiersRef = useRef({});
     const zoomed = view !== ranged;
     // (`legendButtons`, as the layout sees them: by value, so an app's inline object doesn't lay the plot out again)
     const buttonCount = legendButtons?.buttons.length ?? 0;
     const buttonSize = legendButtons?.size ?? LEGEND_BUTTON_SIZE;
     const buttonToggles = !!legendButtons?.buttons.some(b => b.click === 'toggle');
     const buttonsLayout = useMemo(() => buttonCount ? { count: buttonCount, size: buttonSize, toggles: buttonToggles } : undefined, [buttonCount, buttonSize, buttonToggles]);
+    // (a font that loads after the first layout: laid out again, its text measured afresh)
+    const fonts = useSyncExternalStore(subscribeFonts, getFontsVersion, serverFontsVersion);
     const scene = useMemo(() => {
         if (!w)
             return null;
-        const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, legendButtons: buttonsLayout, modules, legendStrip: stripRef.current, legendStripTiers: zoomed ? tiersRef.current : undefined };
+        const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, legendButtons: buttonsLayout, modules, legendStrip: stripRef.current, legendStripTiers: zoomed ? tiersRef.current.tiers : undefined, legendStripBand: zoomed ? tiersRef.current.band : undefined };
         // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
         const hide = soloMode === 'hide' && !!activeTrace;
         const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all;
@@ -239,12 +246,12 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
         if (!targets.some(Boolean))
             return base;
         return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), means(base));
-    }, [data, linked, all, view, w, h, strict, measureText, legendItem, buttonsLayout, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle, zoomed]);
+    }, [data, linked, all, view, w, h, strict, measureText, legendItem, buttonsLayout, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle, zoomed, fonts]);
     sceneRef.current = scene;
     if (scene?.legend?.strip)
         stripRef.current = scene.legend.strip;
     if (!zoomed)
-        tiersRef.current = scene?.legend?.tiers;
+        tiersRef.current = { tiers: scene?.legend?.tiers, band: scene?.legend?.band };
     // (`heatmap`'s, read when it mounts, as `pan` is)
     const [{ useColorbarHighlight }] = useState(() => moduleOf(modules, 'heatmap') ?? NO_COLORBAR);
     const colorbarOpts = useColorbarHighlight(scene, ref, { fadeOpacity: fadeOpacity ?? DEFAULT_FADE_OPACITY, colorbarLabel, onColorbarHover });
@@ -555,7 +562,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
         shapesAbove: shapeLayer('above'),
         groupMeans,
     };
-    return (_jsxs("svg", { xmlns: standalone ? 'http://www.w3.org/2000/svg' : undefined, className: "pltly-svg", width: scene.width, height: scene.height, viewBox: `0 0 ${scene.width} ${scene.height}`, fontFamily: scene.font.family, overflow: standalone ? 'visible' : undefined, style: standalone ? undefined : { display: 'block', overflow: 'visible' }, children: [_jsxs("defs", { children: [[...usedClips].map(c => {
+    return (_jsxs("svg", { xmlns: standalone ? 'http://www.w3.org/2000/svg' : undefined, className: "pltly-svg", width: scene.width, height: scene.height, viewBox: `0 0 ${scene.width} ${scene.height}`, fontFamily: scene.font.family, textRendering: TEXT_RENDERING, overflow: standalone ? 'visible' : undefined, style: standalone ? undefined : { display: 'block', overflow: 'visible' }, children: [_jsxs("defs", { children: [[...usedClips].map(c => {
                         const r = clipRect(c);
                         return _jsx("clipPath", { id: `${clipId}-${c}`, children: _jsx("rect", { x: r.x, y: r.y, width: r.width, height: r.height }) }, c);
                     }), [...patterns].map(([key, p]) => _jsx(PatternDef, { id: patternIds.get(key), pattern: p }, key))] }), _jsx("rect", { className: "pltly-paper", width: scene.width, height: scene.height, fill: scene.paperBg }), scene.subplots.map(s => _jsx("rect", { className: "pltly-plot-bg", "data-subplot": s.id, x: s.x, y: s.y, width: s.width, height: s.height, fill: scene.plotBg }, s.id)), layers.imagesBelowPaper, layers.shapesBelow, layers.imagesBelowAxes, axes.map(axis => gridLayer(axis, axis.minorGrid, `pltly-${axis.id}minorgrid`)), axes.map(axis => gridLayer(axis, axis.grid, `pltly-${axis.id}grid`)), axes.map(zeroLayer), _jsx("g", { className: "pltly-marks", id: marksId, children: marks }), axes.map(axis => _jsx(AxisLayer, { axis: axis, opacity: axisOpacity(axis) }, axis.id)), layers.imagesAbove, layers.shapesAbove, layers.groupMeans, barTexts, scene.stackTotals && scene.stackTotals.length > 0 && (_jsx("g", { className: "pltly-stacktotals", pointerEvents: "none", children: scene.stackTotals.map(t => _jsx(TextAt, { t: t.text, className: "pltly-stacktotal" }, `${t.xaxis}${t.yaxis} ${t.k}`)) })), standalone ? glMarks : glTraces.length > 0 && GlCanvas && _jsx(GlCanvas, { traces: glTraces, width: scene.width, height: scene.height }), scene.title && _jsx(MainTitle, { title: scene.title }), scene.legend && _jsx(LegendLayer, { legend: scene.legend, opts: legendOpts }), heatmap && scene.colorbars.map(cb => (_jsx(heatmap.ColorbarLayer, { cb: cb, id: `${clipId}-cb${cb.trace}`, mark: highlight?.trace === cb.trace ? highlight.mark : null, focused: colorbar?.focused === cb.trace, props: colorbar?.props?.(cb) }, cb.trace))), scene.annotations.length > 0 && _jsx(AnnotationLayer, { annotations: scene.annotations, ...annotationOpts }), overlay] }));

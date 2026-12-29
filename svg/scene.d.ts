@@ -409,6 +409,9 @@ export interface LayoutSceneOpts {
     /** `legend.placement: 'x'`: the strip's least height, in tiers: `<SvgPlot>` passes the unzoomed strip's
      *  (`scene.legend.tiers`) while zoomed or panned, so the plot doesn't move as items leave the range */
     legendStripTiers?: number;
+    /** `legend.poles: 'bent'`: the band the poles run across in, at least this tall (px): `<SvgPlot>` passes the unzoomed
+     *  strip's (`scene.legend.band`) while zoomed or panned, as `legendStripTiers` */
+    legendStripBand?: number;
 }
 /** The module named `name`, if `modules` has it. */
 export declare function moduleOf<N extends SvgModuleName>(modules: readonly SvgModule[] | undefined, name: N): Extract<SvgModule, {
