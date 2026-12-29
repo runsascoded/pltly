@@ -44,7 +44,8 @@ src/
 │   ├── useContainerWidth.ts
 │   ├── useBreakpoints.ts
 │   ├── useTheme.ts
-│   ├── useLegendHover.ts    # Plotly's legend hover, by part (swatch / label, by the pointer's x), for `legend.swatch` / `label`
+│   ├── useLegendHover.ts    # Plotly's legend hover, by part (swatch / label, by the pointer's x), for `legend.swatch` / `label`; legendPartBox
+│   ├── LegendTip.tsx        # <LegendTip>: a legend part's tooltip (`legend.swatch.tip` / `label.tip`, both backends), over the part, on its text color
 │   ├── LegendItem.tsx       # <LegendItem>: an HTML legend's swatch + label (box, line, icon; hollow when `hidden`); `onTarget` splits the parts' hover and click; a tab stop (Enter / Space the label, Shift the swatch; `aria-pressed`: pinned, else shown)
 │   ├── useSoloTrace.ts
 │   ├── useTraceHighlight.ts  # Decoupled highlight/solo for custom legends
@@ -89,7 +90,7 @@ src/
 │   └── index.ts
 ├── interaction/       # Headless interaction core shared by both backends
 │   ├── fade.ts          # fadeTargets / traceActivity (shadow-trace contract; a trace, or a `{ group }`), soloVisibility
-│   ├── legend-targets.ts  # `legend.swatch` / `legend.label` (both backends): each part's click (pin, toggle) and hover (trace, group); `onLegendItem`'s event; traces toggled off (`withHidden`: `legendonly`, with their shadows), and shapes (`withHiddenShapes`: an item's, and its group's)
+│   ├── legend-targets.ts  # `legend.swatch` / `legend.label` (both backends): each part's click (pin, toggle), hover (trace, group) and tip; `onLegendItem`'s event; traces toggled off (`withHidden`: `legendonly`, with their shadows), and shapes (`withHiddenShapes`: an item's, and its group's)
 │   ├── useHoverTrace.ts # legend hover state (16ms mouseout debounce)
 │   ├── useActiveTrace.ts   # pinned ?? hovered, external active, change callbacks
 │   ├── useOutsideDismiss.ts  # outside tap/click dismiss (tap threshold, keep-pin)

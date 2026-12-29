@@ -10,13 +10,24 @@ export function legendTargetAt(item: Element, clientX: number): LegendTarget {
   return clientX < text.getBoundingClientRect().left - 2 ? 'swatch' : 'label'
 }
 
+/** A legend item's part's box (viewport px), as `legendTargetAt` splits it: the swatch's left of its text, the
+ *  label's from there on */
+export function legendPartBox(item: Element, target: LegendTarget): Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'> {
+  const { left, right, top, bottom } = item.getBoundingClientRect()
+  const text = item.querySelector('.legendtext')
+  if (!text) return { left, right, top, bottom }
+  const edge = text.getBoundingClientRect().left - 2
+  return target === 'swatch' ? { left, right: edge, top, bottom } : { left: edge, right, top, bottom }
+}
+
 /** How `useLegendHover` hands an item's hover on: `enter` / `leave` it, by part (with `split`, else always
  *  `'label'`). Without one, hovering an item hovers its trace. */
 export interface LegendHoverRoute {
   /** The items it takes (traces' and shapes'), by name; default the traces' */
   items?: string[]
   split: boolean
-  enter: (name: string, target: LegendTarget) => void
+  /** (`item`: its `.traces` element) */
+  enter: (name: string, target: LegendTarget, item: Element) => void
   leave: (name: string, target: LegendTarget) => void
 }
 
@@ -78,7 +89,7 @@ export function useLegendHover(
         leave()
         currentRef.current = { name, target }
         const r = routeRef.current
-        if (r) r.enter(name, target)
+        if (r) r.enter(name, target, traceEl)
         else overName(name)
       }
       const over: EventListener = e => enter(targetOf(e))

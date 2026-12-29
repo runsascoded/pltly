@@ -9,7 +9,8 @@ import { useTheme } from './useTheme'
 import { dataTableOptions, PlotDataTable } from './PlotDataTable'
 import { useHoverDock } from './HoverDock'
 import { useMatchMedia } from './useMatchMedia'
-import { legendTargetAt, useLegendHover, type LegendHoverRoute } from './useLegendHover'
+import { legendPartBox, legendTargetAt, useLegendHover, type LegendHoverRoute } from './useLegendHover'
+import { canHover, LegendTip, tipAnchor, type TipAnchor } from './LegendTip'
 import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import { mergePlotLayouts } from './mergePlotLayouts'
@@ -31,7 +32,7 @@ import { autoMobileLayout, autoMobileConfig } from '../mobile/touch'
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider'
 import { useAnnotationEvents } from './useAnnotationEvents'
 import { fadeTargets, flattenStyle, soloEmptiedYAxes, soloVisibility, type ActiveSelection, type FadeTrace, type StyleFn, type StyleOverride } from '../interaction/fade'
-import { legendItemOf, legendNames, legendTargets, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendItemEvent, type LegendShape, type LegendTarget, type LegendTargetsLayout } from '../interaction/legend-targets'
+import { hasTips, legendItemOf, legendNames, legendTargets, legendTip, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendItemEvent, type LegendShape, type LegendTarget, type LegendTargetsLayout } from '../interaction/legend-targets'
 
 const NO_NAMES: ReadonlySet<string> = new Set()
 
@@ -346,11 +347,18 @@ export function PlotlyPlot({
     const group = (data.find(t => t.name === name) as { legendgroup?: string } | undefined)?.legendgroup
     setHoverGroup(how === 'group' && group ? group : null)
   }, [itemTargets, legendHoverOn, data, hidden, names])
+  // the hovered part's tip (`legend.swatch.tip` / `label.tip`)
+  const [legendTipAt, setLegendTipAt] = useState<{ text: string, anchor: TipAnchor } | null>(null)
   const legendRoute = useMemo<LegendHoverRoute>(() => ({
     items: [...names, ...legendNames([], userShapes)],
     split: splitTargets(itemTargets) || !!onLegendItem,
-    enter: (name, target) => { if (legendItemEvent(name, target, 'hover')) highlightItem(name, target) },
+    enter: (name, target, item) => {
+      const text = legendTip(itemTargets, target, name)
+      if (text && canHover()) setLegendTipAt({ text, anchor: tipAnchor(legendPartBox(item, target), item.querySelector('.legendtext')) })
+      if (legendItemEvent(name, target, 'hover')) highlightItem(name, target)
+    },
     leave: (name, target) => {
+      setLegendTipAt(null)
       legendItemEvent(name, target, 'unhover')
       if (legendHoverOn) { legendHoverRef.current.out(); setHoverGroup(null) }
     },
@@ -1104,6 +1112,7 @@ export function PlotlyPlot({
         : (fallback ?? <div style={{ width: '100%', height: '100%' }} />)
       }
       {legendRow}
+      {legendTipAt && hasTips(itemTargets) && <LegendTip text={legendTipAt.text} anchor={legendTipAt.anchor} />}
     </div>
   )
   const table = dataTableOptions(datatable)

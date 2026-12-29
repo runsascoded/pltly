@@ -790,6 +790,12 @@ function legendTargetFixtures(): InteractFixture[] {
       note: 'one hit region per item (the parts act the same)',
       props: { data: lines, layout: { ...baseLayout, legend: { itemclick: 'toggle' } }, config },
     },
+    {
+      id: 'legend-tips',
+      title: '`legend.swatch.tip` / `legend.label.tip`: a tooltip over each part (`%{name}`: the item\'s name)',
+      note: "the parts act alike (both pin), so only their tips split them; keyboard focus shows the label's (SVG), and each item's `aria-description` has both",
+      props: { data: lines, layout: { ...baseLayout, legend: { swatch: { tip: "%{name}'s line" }, label: { tip: 'Click to pin %{name}' } } }, config },
+    },
     legendShapes('legend-shapes', 'Shapes as legend items (`shapes[].showlegend`)', "a swatch hides or shows its holiday's marks; the label is the app's (`label.click: false`)", { click: false }),
     legendShapes('legend-shapes-pin', 'Shapes as legend items, the label pinning (the default)', "a shape's item isn't pinned"),
     {

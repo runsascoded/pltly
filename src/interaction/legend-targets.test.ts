@@ -1,22 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import { traceActivity, fadeTargets } from './fade'
-import { legendNames, legendTargets, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendShape } from './legend-targets'
+import { hasTips, legendNames, legendTargets, legendTip, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendShape } from './legend-targets'
 
 describe('legendTargets', () => {
   it('defaults: both targets highlight the trace and pin it', () => {
     const t = legendTargets()
-    expect(t).toEqual({ swatch: { click: 'pin', hover: 'trace' }, label: { click: 'pin', hover: 'trace' } })
+    expect(t).toEqual({ swatch: { click: 'pin', hover: 'trace', tip: null }, label: { click: 'pin', hover: 'trace', tip: null } })
     expect([splitTargets(t), togglesTraces(t)]).toEqual([false, false])
   })
   it("`itemclick` sets both targets' click; each target's own wins", () => {
-    expect(legendTargets({ itemclick: 'toggle' })).toEqual({ swatch: { click: 'toggle', hover: 'trace' }, label: { click: 'toggle', hover: 'trace' } })
-    expect(legendTargets({ itemclick: false, label: { click: 'pin' } })).toEqual({ swatch: { click: false, hover: 'trace' }, label: { click: 'pin', hover: 'trace' } })
+    expect(legendTargets({ itemclick: 'toggle' })).toEqual({ swatch: { click: 'toggle', hover: 'trace', tip: null }, label: { click: 'toggle', hover: 'trace', tip: null } })
+    expect(legendTargets({ itemclick: false, label: { click: 'pin' } })).toEqual({ swatch: { click: false, hover: 'trace', tip: null }, label: { click: 'pin', hover: 'trace', tip: null } })
     const t = legendTargets({ swatch: { click: 'toggle' }, label: { hover: 'group' } })
-    expect(t).toEqual({ swatch: { click: 'toggle', hover: 'trace' }, label: { click: 'pin', hover: 'group' } })
+    expect(t).toEqual({ swatch: { click: 'toggle', hover: 'trace', tip: null }, label: { click: 'pin', hover: 'group', tip: null } })
     expect([splitTargets(t), togglesTraces(t)]).toEqual([true, true])
   })
   it('`false` overrides as a value, not as unset', () => {
-    expect(legendTargets({ swatch: { click: false, hover: false } }).swatch).toEqual({ click: false, hover: false })
+    expect(legendTargets({ swatch: { click: false, hover: false } }).swatch).toEqual({ click: false, hover: false, tip: null })
+  })
+  it("tips: each part's, `%{name}` its item's name; different tips split the parts, alike ones don't", () => {
+    const t = legendTargets({ swatch: { tip: 'Mark %{name} on each row (%{name})' }, label: { tip: 'Line rows up on %{name}' } })
+    expect([legendTip(t, 'swatch', 'Easter'), legendTip(t, 'label', 'Easter')]).toEqual(['Mark Easter on each row (Easter)', 'Line rows up on Easter'])
+    expect([hasTips(t), splitTargets(t), togglesTraces(t)]).toEqual([true, true, false])
+    const same = legendTargets({ swatch: { tip: '%{name}' }, label: { tip: '%{name}' } })
+    expect([hasTips(same), splitTargets(same)]).toEqual([true, false])
+    const one = legendTargets({ label: { tip: 'Pin %{name}' } })
+    expect([legendTip(one, 'swatch', 'A'), legendTip(one, 'label', 'A'), hasTips(one), splitTargets(one)]).toEqual([null, 'Pin A', true, true])
+    expect(hasTips(legendTargets())).toBe(false)
   })
 })
 

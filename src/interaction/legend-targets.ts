@@ -17,6 +17,9 @@ export type LegendHoverAction = 'trace' | 'group' | false
 export interface LegendTargetConfig {
   click?: LegendClickAction
   hover?: LegendHoverAction
+  /** A tooltip over the part while the mouse is on it (the label's while the item has keyboard focus; none on touch
+   *  screens): `%{name}` is the item's name, e.g. `'Mark %{name} on each row'` */
+  tip?: string
 }
 
 /** `layout.legend`'s keys for the targets */
@@ -31,21 +34,30 @@ export interface LegendTargetsLayout {
   showall?: boolean
 }
 
-export type LegendTargets = Record<LegendTarget, Required<LegendTargetConfig>>
+export type LegendTargets = Record<LegendTarget, { click: LegendClickAction, hover: LegendHoverAction, tip: string | null }>
 
 /** Each target's actions: its own, else `itemclick`'s (`'toggleothers'` is pin), and hover highlights the trace */
 export function legendTargets(legend?: LegendTargetsLayout | null): LegendTargets {
   const itemclick = legend?.itemclick
   const click: LegendClickAction = itemclick === false ? false : itemclick === 'toggle' ? 'toggle' : 'pin'
-  const target = (own?: LegendTargetConfig): Required<LegendTargetConfig> => ({
+  const target = (own?: LegendTargetConfig): LegendTargets[LegendTarget] => ({
     click: own?.click !== undefined ? own.click : click,
     hover: own?.hover !== undefined ? own.hover : 'trace',
+    tip: own?.tip ?? null,
   })
   return { swatch: target(legend?.swatch), label: target(legend?.label) }
 }
 
-/** Whether the swatch and the label act differently, so a legend needs a hit region for each */
-export const splitTargets = (t: LegendTargets) => t.swatch.click !== t.label.click || t.swatch.hover !== t.label.hover
+/** Whether the swatch and the label act (or tip) differently, so a legend needs a hit region for each */
+export const splitTargets = (t: LegendTargets) =>
+  t.swatch.click !== t.label.click || t.swatch.hover !== t.label.hover || t.swatch.tip !== t.label.tip
+
+/** A part's tip for an item (`%{name}`: its name), if it has one */
+export const legendTip = (t: LegendTargets, target: LegendTarget, name: string): string | null =>
+  t[target].tip === null ? null : t[target].tip!.split('%{name}').join(name)
+
+/** Whether either part has a tip */
+export const hasTips = (t: LegendTargets) => t.swatch.tip !== null || t.label.tip !== null
 
 /** Whether either target toggles, so the legend can offer "Hide all" / "Show all" */
 export const togglesTraces = (t: LegendTargets) => t.swatch.click === 'toggle' || t.label.click === 'toggle'

@@ -61,6 +61,8 @@ export interface LegendRenderOpts {
   /** What an item's button says (the keyboard's): `pressed` (`aria-pressed`), and `hidden` when that doesn't say so
    *  (its name then ends ", hidden"). Default: pressed when pinned */
   aria?: (trace: number) => { pressed?: boolean, hidden?: boolean }
+  /** An item's `aria-description` (its parts' tips) */
+  description?: (trace: number) => string | undefined
 }
 
 const IDLE: LegendItemState = { hovered: false, pinned: false, active: false, dimmed: false }
@@ -168,6 +170,7 @@ function LegendItem({ item, font, opts, focus, minHit }: {
     tabIndex: focus.tabStop ? 0 : -1,
     'aria-pressed': aria.pressed,
     'aria-label': aria.hidden ? `${item.name}, hidden` : item.name,
+    'aria-description': all ? undefined : opts?.description?.(item.trace),
     style: { outline: 'none' },
     onFocus: (e: FocusEvent<SVGGElement>) => { if (e.currentTarget.matches(':focus-visible')) focus.onFocus(item.trace) },
     onBlur: () => { if (focus.ring) focus.onBlur(item.trace) },

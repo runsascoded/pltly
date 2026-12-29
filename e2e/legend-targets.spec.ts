@@ -209,6 +209,32 @@ for (const backend of BACKENDS) {
       expect(await active(page, key)).toEqual(['Bedroom PM2.5', null, 'Bedroom PM2.5'])
     })
 
+    test('tips: each part its own (split by them alone), over the part, in its text color; leaving hides it', async ({ page }) => {
+      const id = 'legend-tips'
+      await open(page, id, backend)
+      /** The tip: its text, whether it's over the part (its middle within it, its bottom above the item), and in the
+       *  item's text color */
+      const tip = (name: string, target: 'swatch' | 'label') => page.evaluate(([root, item, text, name, target]) => {
+        const t = document.querySelector('.pltly-legend-tip')
+        if (!t) return null
+        const it = [...document.querySelectorAll(`${root} ${item}`)].find(e => e.querySelector(text)!.textContent === name)!
+        const [ib, tb] = [it.getBoundingClientRect(), it.querySelector(text)!.getBoundingClientRect()]
+        const [lo, hi] = target === 'swatch' ? [ib.left, tb.left] : [tb.left, ib.right]
+        const b = t.getBoundingClientRect()
+        const mid = b.left + b.width / 2
+        const color = getComputedStyle(t).backgroundColor === getComputedStyle(it.querySelector(text)!).fill
+        return { text: t.textContent, over: lo <= mid && mid <= hi && b.bottom <= ib.top, color }
+      }, [root(id, backend), ITEM[backend], TEXT[backend], name, target] as const)
+      await hover(page, id, backend, 'Injuries', 'swatch')
+      await expect.poll(() => tip('Injuries', 'swatch')).toEqual({ text: "Injuries's line", over: true, color: true })
+      await hover(page, id, backend, 'Injuries', 'label')
+      await expect.poll(() => tip('Injuries', 'label')).toEqual({ text: 'Click to pin Injuries', over: true, color: true })
+      await hover(page, id, backend, 'Deaths', 'swatch')
+      await expect.poll(() => tip('Deaths', 'swatch')).toEqual({ text: "Deaths's line", over: true, color: true })
+      await away(page)
+      await expect(page.locator('.pltly-legend-tip')).toHaveCount(0)
+    })
+
     test.describe('shapes as legend items', () => {
       const id = 'legend-shapes'
       const key = `${id}:${backend}`
@@ -368,6 +394,20 @@ test.describe('svg: the keyboard', () => {
     await open(page, 'legend-shapes-pin', backend)
     await click(page, 'legend-shapes-pin', backend, 'Thanksgiving', 'swatch')
     await expect.poll(() => aria(page, 'legend-shapes-pin')).toEqual(['Easter: true', 'Thanksgiving: false', 'Hide all: -'])
+  })
+
+  test("tips: keyboard focus shows the label's; each item's `aria-description` has both", async ({ page }) => {
+    const id = 'legend-tips'
+    await open(page, id, backend)
+    expect(await tabTo(page, `${root(id, backend)} .pltly-legend-item`)).toBe('Crashes')
+    await expect.poll(() => page.locator('.pltly-legend-tip').allTextContents()).toEqual(['Click to pin Crashes'])
+    expect(await page.evaluate(r => [...document.querySelectorAll(`${r} .pltly-legend-item`)].map(g => g.getAttribute('aria-description')), root(id, backend))).toEqual([
+      "Click to pin Crashes. Shift+Enter: Crashes's line", "Click to pin Injuries. Shift+Enter: Injuries's line", "Click to pin Deaths. Shift+Enter: Deaths's line",
+    ])
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => page.locator('.pltly-legend-tip').allTextContents()).toEqual(['Click to pin Injuries'])
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.pltly-legend-tip')).toHaveCount(0)
   })
 
   test("a click focuses an item, but isn't a hover of its label", async ({ page }) => {
