@@ -1,5 +1,6 @@
 import React from 'react';
 import type { CSSProperties } from 'react';
+import type { PlotTheme } from '../core/theme.js';
 import type { CustomHoverState, HoverGroup, HoverTrace } from './useCustomHover.js';
 export interface HoverBoxProps<T extends object = HoverTrace> {
     state: CustomHoverState<T>;
@@ -13,14 +14,17 @@ export interface HoverBoxProps<T extends object = HoverTrace> {
     className?: string;
     /** Inline styles for the outer container */
     style?: CSSProperties;
+    /** Its colors' defaults (the plot's `theme`, if it has its own). Default: the page's, light or dark (`useTheme`:
+     *  `<html data-theme>`, else `prefers-color-scheme`), as `<Plot>`'s hover boxes take them */
+    theme?: PlotTheme;
 }
 /**
  * Positioned hover box that renders near the Plotly hover location.
- * Handles viewport-aware flipping and dark/light theme via CSS variables.
+ * Handles viewport-aware flipping; its colors follow the page's light or dark theme (`theme`).
  *
  * Style with CSS variables:
- * - `--pltly-hover-bg` (default: `rgba(26, 26, 46, 0.95)`)
- * - `--pltly-hover-border` (default: `#555`)
- * - `--pltly-hover-color` (default: `#eee`)
+ * - `--pltly-hover-bg` (default: the theme's background)
+ * - `--pltly-hover-border` (default: its text color, at 30%)
+ * - `--pltly-hover-color` (default: the theme's text color)
  */
-export declare function HoverBox<T extends object = HoverTrace>({ state, children, offset, className, style }: HoverBoxProps<T>): import("react/jsx-runtime").JSX.Element | null;
+export declare function HoverBox<T extends object = HoverTrace>({ state, children, offset, className, style, theme: themeProp }: HoverBoxProps<T>): import("react/jsx-runtime").JSX.Element | null;

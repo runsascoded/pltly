@@ -1,15 +1,18 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import { useRef, useEffect, useState } from 'react';
+import { useTheme } from './useTheme.js';
 /**
  * Positioned hover box that renders near the Plotly hover location.
- * Handles viewport-aware flipping and dark/light theme via CSS variables.
+ * Handles viewport-aware flipping; its colors follow the page's light or dark theme (`theme`).
  *
  * Style with CSS variables:
- * - `--pltly-hover-bg` (default: `rgba(26, 26, 46, 0.95)`)
- * - `--pltly-hover-border` (default: `#555`)
- * - `--pltly-hover-color` (default: `#eee`)
+ * - `--pltly-hover-bg` (default: the theme's background)
+ * - `--pltly-hover-border` (default: its text color, at 30%)
+ * - `--pltly-hover-color` (default: the theme's text color)
  */
-export function HoverBox({ state, children, offset, className, style }) {
+export function HoverBox({ state, children, offset, className, style, theme: themeProp }) {
+    const page = useTheme().theme;
+    const theme = themeProp ?? page;
     const { groups, x, position, isActive } = state;
     const boxRef = useRef(null);
     const [flip, setFlip] = useState({ x: false, y: false });
@@ -38,12 +41,12 @@ export function HoverBox({ state, children, offset, className, style }) {
         left,
         top,
         transform: `translate(${flip.x ? '-100%' : '0'}, ${flip.y ? '-100%' : '0'})`,
-        background: 'var(--pltly-hover-bg, rgba(26, 26, 46, 0.95))',
-        border: '1px solid var(--pltly-hover-border, #555)',
+        background: `var(--pltly-hover-bg, ${theme.bg})`,
+        border: '1px solid var(--pltly-hover-border, color-mix(in srgb, currentColor 30%, transparent))',
         borderRadius: 4,
         padding: '6px 10px',
         fontSize: 12,
-        color: 'var(--pltly-hover-color, #eee)',
+        color: `var(--pltly-hover-color, ${theme.font})`,
         pointerEvents: 'none',
         whiteSpace: 'nowrap',
         zIndex: 1000,

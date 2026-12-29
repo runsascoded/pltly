@@ -27,7 +27,7 @@ import { HoverLayer } from './HoverLayer.js';
 import { LegendLayer, MarkerShape } from './LegendLayer.js';
 import { PatternDef } from './PatternFill.js';
 import { TextAt, TextLines } from './TextLines.js';
-import { gestureAsks } from './movable.js';
+import { dragAxes, gestureAsks } from './movable.js';
 import { recordFigure, SVG_PLOT_CLASS } from './figure.js';
 import { ErrorFrame, PlotErrorBoundary } from './PlotErrorBoundary.js';
 import { errorReporter } from '../core/errors.js';
@@ -64,12 +64,35 @@ const NO_PAN = {
     usePan: (_ref, layout) => ({ layout, dragging: false, zoom: null }),
     ZoomLayer: () => null,
 };
+/** What a development build logs (once per page) for a plot whose drag would zoom, with `pan`. */
+const DRAG_NOTE = "[pltly] A plot leaves `dragmode` unset (plotly's default, 'zoom') but has no `pan` module, so dragging " +
+    "over it does nothing. To zoom, pass `pan` from 'pltly/svg/modules' in `modules`; to drop this note, set `dragmode: false`. " +
+    '(Development builds only, once per page.)';
+let dragNoted = false;
+/** A development build: bundlers replace `process.env.NODE_ENV` (as React's own checks need it); a browser with nothing
+ *  to replace it throws, and isn't one. */
+function isDev() {
+    try {
+        return process.env.NODE_ENV !== 'production';
+    }
+    catch {
+        return false;
+    }
+}
 /** A plot that asks for gestures (`gestureAsks`) without the `pan` module: reported once per change (`strict`: thrown,
- *  to the error boundary). */
+ *  to the error boundary). One that leaves `dragmode` unset asks for nothing (a drag just doesn't zoom), but a
+ *  development build notes it, once per page: a plot that zoomed before `pan` was a module doesn't, silently. */
 function useGesturesReport(pan, layout, scrollZoom, touch, strict) {
     const asked = pan ? '' : gestureAsks(layout, scrollZoom, touch).join(', ');
     useMemo(() => { if (asked)
         reporter(strict)(asked, needsModule('pan')); }, [asked, strict]);
+    const wouldZoom = !pan && layout.dragmode === undefined && dragAxes(layout).length > 0;
+    useEffect(() => {
+        if (!wouldZoom || dragNoted || !isDev())
+            return;
+        dragNoted = true;
+        console.info(DRAG_NOTE);
+    }, [wouldZoom]);
 }
 /** Pin `layout`'s axes to `scene`'s resolved ranges (plotly's `applyFadeSolo` pins them after a
  *  fade restyle, so e.g. an active-trace bar `width` doesn't re-autorange). */
