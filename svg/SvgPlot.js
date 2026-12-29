@@ -16,7 +16,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { yAxisIdOf } from './schema.js';
 import { layoutRange, layoutScene, marksInOrder, moduleOf, needsModule, reporter } from './scene.js';
-import { highlightMatch, highlightRange, yOfZ } from './colorbarHighlight.js';
+import { highlightMatch, highlightRange, posOfZ } from './colorbarHighlight.js';
 import { defaultColorbarLabel, useColorbarHighlight } from './useColorbarHighlight.js';
 import { SHOW_ALL_TRACE, itemShape } from './legend.js';
 import { applyStyle, DEFAULT_FADE_OPACITY, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity } from '../interaction/fade.js';
@@ -519,15 +519,25 @@ const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standalone, fa
             return _jsx("rect", { x: image.x + c.x0 * sx, y: image.y + c.y0 * sy, width: (c.x1 - c.x0) * sx, height: (c.y1 - c.y0) * sy, fill: c.color, fillOpacity: a === 1 ? undefined : a }, i);
         }) }));
 });
-/** plotly: colorbar/draw.ts — background, the scale as a vertical gradient, ticks and labels, title, outline. With a
- *  highlight (`colorbar.highlight`), the bar faded outside its range, a line at its value and its label on the plot's
- *  side; `props`: an interactive bar's handlers. */
+/** plotly: colorbar/draw.ts — background, the scale as a gradient (up the bar, or along a horizontal one), ticks and
+ *  labels, title, outline. With a highlight (`colorbar.highlight`), the bar faded outside its range, a line across it
+ *  at its value and its label on the plot's side; `props`: an interactive bar's handlers. */
 function ColorbarLayer({ cb, id, mark, focused, props }) {
     const { bg, fill, outline, tickMarks, labels, font, title } = cb;
-    const yOf = (z) => yOfZ(fill, cb.zrange, z);
-    const rangeY = mark && [yOf(mark.range[0]), yOf(mark.range[1])].sort((a, b) => a - b);
-    const markY = mark && yOf(mark.z);
-    return (_jsxs("g", { className: "pltly-colorbar", "data-trace": cb.trace, ...props, children: [focused && _jsx("rect", { className: "pltly-colorbar-focus", x: bg.x - 2, y: bg.y - 2, width: bg.width + 4, height: bg.height + 4, rx: 4, fill: "none", stroke: font.color, strokeWidth: 1.5, strokeOpacity: 0.8, pointerEvents: "none" }), _jsx("rect", { className: "pltly-cbbg", x: bg.x, y: bg.y, width: bg.width, height: bg.height, fill: bg.fill, stroke: bg.stroke, strokeWidth: bg.strokeWidth }), _jsxs("defs", { children: [_jsx("linearGradient", { id: id, x1: 0, y1: 1, x2: 0, y2: 0, children: fill.stops.map((s, i) => _jsx("stop", { offset: `${s.offset * 100}%`, stopColor: s.color, stopOpacity: s.opacity }, i)) }), rangeY && _jsx("clipPath", { id: `${id}-range`, children: _jsx("rect", { x: fill.x, y: rangeY[0], width: fill.width, height: rangeY[1] - rangeY[0] }) })] }), _jsx("rect", { className: "pltly-cbfill", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: `url(#${id})`, opacity: mark ? mark.fadeOpacity : undefined }), rangeY && _jsx("rect", { className: "pltly-cbfill-range", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: `url(#${id})`, clipPath: `url(#${id}-range)` }), _jsxs("g", { className: "pltly-cbaxis", children: [tickMarks && tickMarks.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: tickMarks.color, width: tickMarks.width }, i)), labels.map((l, i) => _jsx(Label, { label: l, font: font }, i))] }), title && (_jsx("text", { className: "pltly-cbtitle", x: title.x, y: title.y, textAnchor: "start", fontSize: title.font.size, fill: title.font.color, fontFamily: title.font.family, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: title.lines, x: title.x, y: title.y }) })), _jsx("rect", { className: "pltly-cboutline", x: outline.x, y: outline.y, width: outline.width, height: outline.height, fill: "none", stroke: outline.stroke, strokeWidth: outline.strokeWidth }), mark && markY !== null && (_jsxs("g", { className: "pltly-colorbar-mark", pointerEvents: "none", children: [_jsx("line", { x1: fill.x - 4, x2: fill.x + fill.width + 4, y1: markY, y2: markY, stroke: mark.halo, strokeWidth: 4 }), _jsx("line", { className: "pltly-colorbar-line", x1: fill.x - 4, x2: fill.x + fill.width + 4, y1: markY, y2: markY, stroke: font.color, strokeWidth: 2 }), _jsx("text", { className: "pltly-colorbar-label", x: mark.plotSide === 'left' ? fill.x - 8 : fill.x + fill.width + 8, y: markY, dy: "0.35em", textAnchor: mark.plotSide === 'left' ? 'end' : 'start', fontSize: font.size, fontFamily: font.family, fill: font.color, stroke: mark.halo, strokeWidth: 4, strokeLinejoin: "round", paintOrder: "stroke", children: mark.label })] }))] }));
+    const h = cb.orientation === 'h';
+    const range = mark && [posOfZ(cb, mark.range[0]), posOfZ(cb, mark.range[1])].sort((a, b) => a - b);
+    const at = mark && posOfZ(cb, mark.z);
+    // the line across the bar at the value, 4px past each side
+    const line = at === null || at === undefined ? null
+        : h ? { x1: at, x2: at, y1: fill.y - 4, y2: fill.y + fill.height + 4 }
+            : { x1: fill.x - 4, x2: fill.x + fill.width + 4, y1: at, y2: at };
+    const text = mark && at !== null && at !== undefined && (mark.plotSide === 'top' ? { x: at, y: fill.y - 8, dy: undefined, anchor: 'middle' }
+        : mark.plotSide === 'bottom' ? { x: at, y: fill.y + fill.height + 8, dy: '0.75em', anchor: 'middle' }
+            : mark.plotSide === 'left' ? { x: fill.x - 8, y: at, dy: '0.35em', anchor: 'end' }
+                : { x: fill.x + fill.width + 8, y: at, dy: '0.35em', anchor: 'start' });
+    return (_jsxs("g", { className: "pltly-colorbar", "data-trace": cb.trace, ...props, children: [focused && _jsx("rect", { className: "pltly-colorbar-focus", x: bg.x - 2, y: bg.y - 2, width: bg.width + 4, height: bg.height + 4, rx: 4, fill: "none", stroke: font.color, strokeWidth: 1.5, strokeOpacity: 0.8, pointerEvents: "none" }), _jsx("rect", { className: "pltly-cbbg", x: bg.x, y: bg.y, width: bg.width, height: bg.height, fill: bg.fill, stroke: bg.stroke, strokeWidth: bg.strokeWidth }), _jsxs("defs", { children: [_jsx("linearGradient", { id: id, x1: 0, y1: h ? 0 : 1, x2: h ? 1 : 0, y2: 0, children: fill.stops.map((s, i) => _jsx("stop", { offset: `${s.offset * 100}%`, stopColor: s.color, stopOpacity: s.opacity }, i)) }), range && (_jsx("clipPath", { id: `${id}-range`, children: h
+                            ? _jsx("rect", { x: range[0], y: fill.y, width: range[1] - range[0], height: fill.height })
+                            : _jsx("rect", { x: fill.x, y: range[0], width: fill.width, height: range[1] - range[0] }) }))] }), _jsx("rect", { className: "pltly-cbfill", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: `url(#${id})`, opacity: mark ? mark.fadeOpacity : undefined }), range && _jsx("rect", { className: "pltly-cbfill-range", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: `url(#${id})`, clipPath: `url(#${id}-range)` }), _jsxs("g", { className: "pltly-cbaxis", children: [tickMarks && tickMarks.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: tickMarks.color, width: tickMarks.width }, i)), labels.map((l, i) => _jsx(Label, { label: l, font: font }, i))] }), title && (_jsx("text", { className: "pltly-cbtitle", x: title.x, y: title.y, textAnchor: "start", fontSize: title.font.size, fill: title.font.color, fontFamily: title.font.family, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: title.lines, x: title.x, y: title.y }) })), _jsx("rect", { className: "pltly-cboutline", x: outline.x, y: outline.y, width: outline.width, height: outline.height, fill: "none", stroke: outline.stroke, strokeWidth: outline.strokeWidth }), mark && line && text && (_jsxs("g", { className: "pltly-colorbar-mark", pointerEvents: "none", children: [_jsx("line", { ...line, stroke: mark.halo, strokeWidth: 4 }), _jsx("line", { className: "pltly-colorbar-line", ...line, stroke: font.color, strokeWidth: 2 }), _jsx("text", { className: "pltly-colorbar-label", x: text.x, y: text.y, dy: text.dy, textAnchor: text.anchor, fontSize: font.size, fontFamily: font.family, fill: font.color, stroke: mark.halo, strokeWidth: 4, strokeLinejoin: "round", paintOrder: "stroke", children: mark.label })] }))] }));
 }
 /** `layout.title`: plotly's `<text dy>`; multi-line titles as `<tspan>`s (their `dy` wins on line 1). */
 function MainTitle({ title }) {
@@ -562,7 +572,9 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
         const { plot } = scene;
         const mark = {
             z: active.z, range, label, fadeOpacity,
-            plotSide: cb.fill.x + cb.fill.width / 2 > plot.x + plot.width / 2 ? 'left' : 'right',
+            plotSide: cb.orientation === 'h'
+                ? cb.fill.y + cb.fill.height / 2 > plot.y + plot.height / 2 ? 'top' : 'bottom'
+                : cb.fill.x + cb.fill.width / 2 > plot.x + plot.width / 2 ? 'left' : 'right',
             halo: scene.paperBg,
         };
         return { trace: active.trace, fade: { range, opacity: fadeOpacity }, mark };

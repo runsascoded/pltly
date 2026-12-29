@@ -3,23 +3,23 @@
  * mouse over the bar, a touch drag along it, its arrow keys), and `onColorbarHover`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { highlightCount, highlightRange, zAtY } from './colorbarHighlight.js';
+import { highlightCount, highlightRange, zAtPoint } from './colorbarHighlight.js';
 import { hoverLabelText } from './ticks.js';
 const { abs, floor, log10, max, min, round } = Math;
 /** The default marker text: the value to the digits a pixel of the bar tells apart, in the bar's tick format */
 export function defaultColorbarLabel(cb, z) {
-    const step = abs(cb.zrange[1] - cb.zrange[0]) / max(cb.fill.height, 1);
+    const step = abs(cb.zrange[1] - cb.zrange[0]) / max(cb.orientation === 'h' ? cb.fill.width : cb.fill.height, 1);
     const e = step > 0 ? floor(log10(step)) : 0;
     // (by integers: `round(z / 0.1) * 0.1` can come out 0.30000000000000004)
     return hoverLabelText(cb.axis, e < 0 ? round(z * 10 ** -e) / 10 ** -e : round(z / 10 ** e) * 10 ** e);
 }
-/** A pointer's y in the `<svg>`'s units */
-function svgY(e) {
+/** A pointer's point in the `<svg>`'s units */
+function svgPoint(e) {
     const svg = e.currentTarget.ownerSVGElement;
     const m = svg?.getScreenCTM();
     if (!svg || !m)
-        return e.clientY;
-    return new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()).y;
+        return { x: e.clientX, y: e.clientY };
+    return new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
 }
 export function useColorbarHighlight(scene, container, { fadeOpacity, colorbarLabel, onColorbarHover }) {
     const [active, setActive] = useState(null);
@@ -77,14 +77,17 @@ export function useColorbarHighlight(scene, container, { fadeOpacity, colorbarLa
             setActive({ trace, z: v });
         };
         const end = () => setActive(a => a?.trace === trace ? null : a);
-        const at = (e) => set(zAtY(cb.fill, cb.zrange, svgY(e)));
-        // (up, toward the bar's top: `zrange[1]`)
+        const at = (e) => {
+            const { x, y } = svgPoint(e);
+            set(zAtPoint(cb, x, y));
+        };
+        // (up or right, toward the bar's top or right end: `zrange[1]`)
         const up = z1 >= z0 ? 1 : -1;
         return {
             tabIndex: 0,
             role: 'slider',
             'aria-label': cb.title?.lines.join(' ') || 'Color scale',
-            'aria-orientation': 'vertical',
+            'aria-orientation': cb.orientation === 'h' ? 'horizontal' : 'vertical',
             'aria-valuemin': lo,
             'aria-valuemax': hi,
             'aria-valuenow': now,

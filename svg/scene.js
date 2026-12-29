@@ -940,9 +940,11 @@ function layoutPasses(args) {
     let legendPush = null;
     let legendReserved = null;
     let colorbarPushes = [];
+    // (container-referenced colorbars take a side's margin, past the requested one and the pushes)
+    let colorbarAdded = [];
     let axisPushes = [];
     const doAutoMargin = () => autoexpand
-        ? autoMargins(margin, size, [legendPush, ...colorbarPushes, ...axisPushes].filter((p) => !!p), legendReserved ? [legendReserved] : [])
+        ? autoMargins(margin, size, [legendPush, ...colorbarPushes, ...axisPushes].filter((p) => !!p), legendReserved ? [legendReserved] : [], colorbarAdded)
         : autoMargins(margin, size, []);
     // plotly `_pushmarginIds`: the legend (registered when it pushes), each colorbar, and every `automargin` axis
     const nIds = (L && autoexpand ? 1 : 0) + (autoexpand ? args.colorbars.length : 0) + axes.filter(ax => ax.automargin).length;
@@ -969,8 +971,10 @@ function layoutPasses(args) {
             }
             const cbs = args.colorbars.map(cb => args.layoutColorbar(cb, gs, { base, paper: size, font: args.font, measure }));
             colorbars = cbs.map(c => c.scene);
-            if (autoexpand)
+            if (autoexpand) {
                 colorbarPushes = cbs.map(c => c.push);
+                colorbarAdded = cbs.flatMap(c => c.added ? [c.added] : []);
+            }
             gs = doAutoMargin();
         };
         marginPushers();

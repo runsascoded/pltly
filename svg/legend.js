@@ -339,9 +339,9 @@ minTiers = 1) {
         const height = ceil(tiers * rowH + 2 * bw + itemGap + POLE_PAD);
         const ly = gs.t - height;
         // (in the order of the x's they stand over, however they flip: the keys step through them so; one with none, by
-        // where it starts)
+        // where it starts; over one x, the legend's order, not their tiers, which hold over from earlier layouts)
         const items = placed.map((s, i) => ({ s, r: all[i] }))
-            .sort((a, b) => (a.s.pole ?? a.s.left) - (b.s.pole ?? b.s.left) || a.s.tier - b.s.tier)
+            .sort((a, b) => (a.s.pole ?? a.s.left) - (b.s.pole ?? b.s.left))
             .map(({ s, r }) => {
             const oy = ly + bw + itemGap + (tiers - 1 - s.tier + 0.5) * rowH;
             const item = (s.flip ? flippedAt : itemAt)(r, s.left, oy, s.right - s.left);

@@ -41,3 +41,28 @@ export declare function yOfZ({ y: top, height }: {
     y: number;
     height: number;
 }, [z0, z1]: readonly [number, number], z: number): number;
+/** A horizontal bar's value at pixel `x` (clamped to the bar): `zrange[0]` at its left end, `zrange[1]` at its right */
+export declare function zAtX({ x: left, width }: {
+    x: number;
+    width: number;
+}, [z0, z1]: readonly [number, number], x: number): number;
+/** A horizontal bar's pixel x of value `z` */
+export declare function xOfZ({ x: left, width }: {
+    x: number;
+    width: number;
+}, [z0, z1]: readonly [number, number], z: number): number;
+type Bar = {
+    orientation: 'v' | 'h';
+    fill: {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+    };
+    zrange: readonly [number, number];
+};
+/** A bar's value at a point (its x along a horizontal bar, its y up a vertical one) */
+export declare const zAtPoint: (cb: Bar, x: number, y: number) => number;
+/** Where value `z` is along a bar: its x (horizontal) or y (vertical) */
+export declare const posOfZ: (cb: Bar, z: number) => number;
+export {};

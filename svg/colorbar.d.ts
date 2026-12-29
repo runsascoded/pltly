@@ -1,6 +1,6 @@
 import type { ColorScale } from './colorscale.js';
 import type { MeasureText } from './legend.js';
-import type { MarginPush, PlotSize } from './margins.js';
+import type { MarginPush, Margins, PlotSize } from './margins.js';
 import type { ColorBar } from './schema.js';
 import type { Segment, Stroke, TickLabel } from './scene.js';
 import { type TickState } from './ticks.js';
@@ -21,6 +21,8 @@ type Font = {
 };
 export interface ColorbarScene {
     trace: number;
+    /** `'v'`: the scale runs up the bar; `'h'`: left to right. */
+    orientation: 'v' | 'h';
     /** plotly `rect.cbbg`. */
     bg: {
         x: number;
@@ -31,7 +33,7 @@ export interface ColorbarScene {
         stroke: string;
         strokeWidth: number;
     };
-    /** plotly `rect.cbfill`: a gradient through the scale, from the bottom (`offset` 0) up. */
+    /** plotly `rect.cbfill`: a gradient through the scale, from the bottom (`offset` 0) up (`'h'`: from the left). */
     fill: {
         x: number;
         y: number;
@@ -64,19 +66,21 @@ export interface ColorbarScene {
         lines: string[];
         font: Font;
     } | null;
-    /** The color range: `zrange[0]` at the fill's bottom, `zrange[1]` at its top. */
+    /** The color range: `zrange[0]` at the fill's bottom (`'h'`: left), `zrange[1]` at its top (right). */
     zrange: [number, number];
     /** `colorbar.highlight` (`null`: off). */
     highlight: ColorbarHighlight | null;
     /** The bar's axis, for a value's label (`hoverLabelText`). */
     axis: TickState;
 }
-/**
- * plotly: colorbar/defaults.ts + draw.ts#drawColorBar (vertical, `xref` / `yref` `'paper'`; titles `'top'` or
- * `'bottom'`). `gs`: the plot area it's drawn against; `base`: the requested one (plotly sizes a `'fraction'`
- * thickness's default from it).
- */
-export declare function layoutColorbar(cb: ColorbarInput, gs: PlotSize, { base, paper, font, measure }: {
+/** A colorbar's layout: its scene, and its margin push (both refs `'paper'`) or, on the figure (either
+ *  `'container'`), the margin it takes on its side, past the requested one and the pushes (`autoMargins`' `added`) */
+export interface ColorbarLayout {
+    scene: ColorbarScene;
+    push: MarginPush | null;
+    added: Partial<Margins> | null;
+}
+type LayoutArgs = {
     base: {
         w: number;
         h: number;
@@ -87,8 +91,11 @@ export declare function layoutColorbar(cb: ColorbarInput, gs: PlotSize, { base, 
     };
     font: Font;
     measure: MeasureText;
-}): {
-    scene: ColorbarScene;
-    push: MarginPush;
 };
+/**
+ * plotly: colorbar/defaults.ts + draw.ts#drawColorBar (vertical; titles `'top'` or `'bottom'`); `orientation: 'h'`:
+ * `layoutHorizontal`. `gs`: the plot area it's drawn against; `base`: the requested one (plotly sizes a `'fraction'`
+ * thickness's default from it).
+ */
+export declare function layoutColorbar(cb: ColorbarInput, gs: PlotSize, args: LayoutArgs): ColorbarLayout;
 export {};

@@ -14,6 +14,8 @@
  *   automargin and shifted axes, which also reserve, aren't modeled.) plotly doesn't bound them, so a legend
  *   reserving the figure's width leaves no plot area; pltly shrinks them, in proportion, to keep the plot the
  *   pushes' minimum (`minreducedwidth` / `minreducedheight`, 64px).
+ * - pltly's `added` margins: what container-referenced colorbars take on one side, past the requested margin and the
+ *   pushes (not in them: the requested margin holds the axes' labels), shrunk the same way.
  */
 const { abs, max, min, round } = Math;
 // plotly: plots/layout_attributes.ts (`minreducedwidth` / `minreducedheight`), plots.ts
@@ -28,7 +30,7 @@ export function baseSize(margin, size) {
  * plotly: plots.ts#autoMargin (per push) + #doAutoMargin (all pushes). `autoexpand: false` isn't
  * handled here: callers pass no pushes (plotly records none).
  */
-export function autoMargins(margin, size, pushList, reservedList = []) {
+export function autoMargins(margin, size, pushList, reservedList = [], addedList = []) {
     const { width, height } = size;
     const constrain = (v, lo, hi) => min(max(v, lo), hi);
     const maxSpaceW = max(0, width - constrain(width - margin.l - margin.r, MIN_SPECIFIED, MIN_REDUCED));
@@ -69,7 +71,7 @@ export function autoMargins(margin, size, pushList, reservedList = []) {
         reserved[s] = max(0, ...reservedList.map(m => m[s] ?? 0));
         // only what the requested margin doesn't already leave past the largest push
         const pushed = max(0, ...pushes.slice(1).map(p => p[s].size));
-        reserved[s] = max(0, reserved[s] - max(0, margin[s] - pushed));
+        reserved[s] = max(0, reserved[s] - max(0, margin[s] - pushed)) + max(0, ...addedList.map(m => m[s] ?? 0));
     }
     const availW = width - reserved.l - reserved.r;
     const availH = height - reserved.t - reserved.b;

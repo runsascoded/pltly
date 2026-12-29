@@ -40,3 +40,17 @@ export function yOfZ({ y: top, height }, [z0, z1], z) {
     const f = z1 === z0 ? 0 : (z - z0) / (z1 - z0);
     return top + height - f * height;
 }
+/** A horizontal bar's value at pixel `x` (clamped to the bar): `zrange[0]` at its left end, `zrange[1]` at its right */
+export function zAtX({ x: left, width }, [z0, z1], x) {
+    const f = width > 0 ? min(max((x - left) / width, 0), 1) : 0;
+    return z0 + f * (z1 - z0);
+}
+/** A horizontal bar's pixel x of value `z` */
+export function xOfZ({ x: left, width }, [z0, z1], z) {
+    const f = z1 === z0 ? 0 : (z - z0) / (z1 - z0);
+    return left + f * width;
+}
+/** A bar's value at a point (its x along a horizontal bar, its y up a vertical one) */
+export const zAtPoint = (cb, x, y) => cb.orientation === 'h' ? zAtX(cb.fill, cb.zrange, x) : zAtY(cb.fill, cb.zrange, y);
+/** Where value `z` is along a bar: its x (horizontal) or y (vertical) */
+export const posOfZ = (cb, z) => cb.orientation === 'h' ? xOfZ(cb.fill, cb.zrange, z) : yOfZ(cb.fill, cb.zrange, z);
