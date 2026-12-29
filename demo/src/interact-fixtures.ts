@@ -731,6 +731,32 @@ function hoverDefaults(): InteractFixture[] {
  *  hover; `onLegendItem` logs them. */
 function legendTargetFixtures(): InteractFixture[] {
   const x = [1, 2, 3, 4, 5, 6]
+  const DAYS = Array.from({ length: 30 }, (_, i) => i + 1)
+  /** crashes' /days: a holiday's ticks share its `legendgroup`, the first with its item; `onLegendItem` hears it */
+  const legendShapes = (id: string, title: string, note: string, label?: { click: false }): InteractFixture => ({
+    id,
+    title,
+    note,
+    legendEvents: true,
+    props: {
+      data: [{ type: 'scatter', mode: 'lines', name: 'Crashes', showlegend: false, x: DAYS, y: DAYS.map(d => 20 + ((d * 7) % 11)) }],
+      layout: {
+        ...baseLayout,
+        legend: { ...baseLayout.legend, swatch: { click: 'toggle' }, ...label && { label }, showall: true },
+        shapes: [
+          ...[5, 12, 19].map((x, i) => ({
+            type: 'line' as const, x0: x, x1: x, y0: 0, y1: 1, yref: 'paper' as const, line: { color: '#e6550d', width: 2 },
+            legendgroup: 'easter', ...i === 0 && { name: 'Easter', showlegend: true },
+          })),
+          {
+            type: 'rect' as const, x0: 22, x1: 24, y0: 0, y1: 1, yref: 'paper' as const, layer: 'below' as const,
+            fillcolor: 'rgba(148,103,189,0.3)', line: { width: 0 }, name: 'Thanksgiving', showlegend: true,
+          },
+        ],
+      },
+      config,
+    },
+  })
   const lines = ['Crashes', 'Injuries', 'Deaths'].map((name, i) => ({
     type: 'scatter' as const, mode: 'lines' as const, name, x, y: x.map(v => 10 * (i + 1) + ((v * (7 + 3 * i)) % 9)),
   }))
@@ -754,6 +780,8 @@ function legendTargetFixtures(): InteractFixture[] {
       note: 'one hit region per item (the parts act the same)',
       props: { data: lines, layout: { ...baseLayout, legend: { itemclick: 'toggle' } }, config },
     },
+    legendShapes('legend-shapes', 'Shapes as legend items (`shapes[].showlegend`)', "a swatch hides or shows its holiday's marks; the label is the app's (`label.click: false`)", { click: false }),
+    legendShapes('legend-shapes-pin', 'Shapes as legend items, the label pinning (the default)', "a shape's item isn't pinned"),
     {
       id: 'legend-group-hover',
       title: "`legend.label.hover: 'group'`: a label lights up its device (`legendgroup`), the swatch its own line",

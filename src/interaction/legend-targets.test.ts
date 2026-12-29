@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { traceActivity, fadeTargets } from './fade'
-import { legendNames, legendTargets, splitTargets, toggleHidden, togglesTraces, withHidden } from './legend-targets'
+import { legendNames, legendTargets, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendShape } from './legend-targets'
 
 describe('legendTargets', () => {
   it('defaults: both targets highlight the trace and pin it', () => {
@@ -56,5 +56,45 @@ describe('group selection', () => {
     expect(fadeTargets(traces, { group: 'Bedroom' }, { fadeOpacity: 0.2 })).toEqual([
       { opacity: 0.2 }, { opacity: 0.2 }, null, { opacity: 0.2 }, undefined, { opacity: 0.2 },
     ])
+  })
+})
+
+describe('shapes as legend items', () => {
+  // crashes' /days: a holiday's ticks share its group, the first with its legend item; a band of its own; a line's
+  // group with a shape in it
+  const shapes: LegendShape[] = [
+    { name: 'Easter', showlegend: true, legendgroup: 'easter' },
+    { legendgroup: 'easter' },
+    { legendgroup: 'easter', showlegend: false },
+    { name: 'Thanksgiving', showlegend: true },
+    { legendgroup: 'line' },
+    { name: 'today' },
+    { name: 'gone', showlegend: true, visible: false },
+  ]
+  const traces = [{ name: 'Crashes', legendgroup: 'line' }, { name: 'Fatal', showlegend: false, legendgroup: 'line' }]
+  /** Each shape: drawn, or `legendonly` (`-`) */
+  const drawn = (hidden: string[]) => (withHiddenShapes(shapes, new Set(hidden), traces) ?? []).map(s => s.visible === 'legendonly' ? '-' : s.visible === false ? 'x' : 'o').join('')
+  it('legendNames: the traces\' items, then the shapes\'', () => {
+    expect(legendNames(traces, shapes)).toEqual(['Crashes', 'Easter', 'Thanksgiving'])
+  })
+  it("an item hides its shape and its group's shapes without items; a trace's group's shapes go with it", () => {
+    expect(drawn([])).toBe('oooooox')
+    expect(drawn(['Easter'])).toBe('---ooox')
+    expect(drawn(['Thanksgiving'])).toBe('ooo-oox')
+    expect(drawn(['Crashes'])).toBe('oooo-ox')
+    // (a shape without an item isn't one)
+    expect(drawn(['today'])).toBe('oooooox')
+    expect(drawn(['Easter', 'Thanksgiving', 'Crashes'])).toBe('-----ox')
+  })
+  it('a group with two items: its other shapes stay until both are hidden', () => {
+    const two: LegendShape[] = [{ name: 'A', showlegend: true, legendgroup: 'g' }, { name: 'B', showlegend: true, legendgroup: 'g' }, { legendgroup: 'g' }]
+    const off = (hidden: string[]) => withHiddenShapes(two, new Set(hidden))!.map(s => s.visible === 'legendonly')
+    expect(off(['A'])).toEqual([true, false, false])
+    expect(off(['A', 'B'])).toEqual([true, true, true])
+  })
+  it('the same array when nothing changes', () => {
+    expect(withHiddenShapes(shapes, new Set(), traces)).toBe(shapes)
+    expect(withHiddenShapes(shapes, new Set(['today']), traces)).toBe(shapes)
+    expect(withHiddenShapes(undefined, new Set(['Easter']))).toBe(undefined)
   })
 })

@@ -87,7 +87,7 @@ src/
 │   └── index.ts
 ├── interaction/       # Headless interaction core shared by both backends
 │   ├── fade.ts          # fadeTargets / traceActivity (shadow-trace contract; a trace, or a `{ group }`), soloVisibility
-│   ├── legend-targets.ts  # `legend.swatch` / `legend.label` (both backends): each part's click (pin, toggle) and hover (trace, group); `onLegendItem`'s event; traces toggled off (`withHidden`: `legendonly`, with their shadows)
+│   ├── legend-targets.ts  # `legend.swatch` / `legend.label` (both backends): each part's click (pin, toggle) and hover (trace, group); `onLegendItem`'s event; traces toggled off (`withHidden`: `legendonly`, with their shadows), and shapes (`withHiddenShapes`: an item's, and its group's)
 │   ├── useHoverTrace.ts # legend hover state (16ms mouseout debounce)
 │   ├── useActiveTrace.ts   # pinned ?? hovered, external active, change callbacks
 │   ├── useOutsideDismiss.ts  # outside tap/click dismiss (tap threshold, keep-pin)
@@ -106,7 +106,7 @@ src/
 │   ├── pattern.ts       # `marker.pattern`: tile geometry and colors
 │   ├── PatternFill.tsx  # Renders patterns, and bar swatches for legend / unified hover
 │   ├── barText.ts       # Bar labels: inside/outside placement, fit (turn / shrink), fonts; `uniformtext` sizes (per plot, trace or label); barTextBox: where one shows; smaller sizes (`bartextminsize`)
-│   ├── shapes.ts        # `layout.shapes`: lines, rects and paths on axis or paper coordinates, sized in their units or px
+│   ├── shapes.ts        # `layout.shapes`: lines, rects and paths on axis or paper coordinates, sized in their units or px; `showlegend` gives one a legend item
 │   ├── groupMeans.ts    # `layout.groupmeans`: a line at each group of bars' mean (from their layout); groupMeans: the means of a figure's data (the math: `core/means.ts`)
 │   ├── stackTotals.ts   # `layout.stacktotals`: each stack's total past its end (barStacks, stackTotalBox); a lone segment's label goes
 │   ├── images.ts        # `layout.images`: pictures on axis or paper coordinates, by layer
@@ -116,7 +116,7 @@ src/
 │   ├── modules.ts       # `pltly/svg/modules`: histogram, heatmap, scattergl, scaleanchor, images, pan (gestures); passed in `modules`, so apps that don't use them don't bundle them
 │   ├── colorscale-check.ts  # Colorscale names and stop arrays the schema accepts (no colors)
 │   ├── schema.ts        # Supported plotly-subset attributes, as TS types and the runtime spec strict mode checks (`schema-parity.test.ts` keeps them in step); UnsupportedFeatureError
-│   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port); `legend.showall`'s "Hide all" / "Show all" item
+│   ├── legend.ts        # Legend layout + automargin push (plotly legend/draw port); `legend.showall`'s "Hide all" / "Show all" item; shapes' items (`shapes[].showlegend`)
 │   ├── LegendLayer.tsx  # Renders the legend (and custom items, `legendItem`); a box behind the pinned item (`legendPinStyle`); a swatch and a label hit region when their actions differ; hollow swatches (traces toggled off); scrolls it when taller than `maxheight`
 │   ├── margins.ts       # autoMargin / doAutoMargin: margin pushes (and reserved margins) → plot area
 │   ├── axisLabels.ts    # Tick label placement: angles, auto-rotation, overflow, axis automargin push, title nudge

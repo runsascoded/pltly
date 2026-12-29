@@ -326,3 +326,27 @@ describe('`legend.showall`', () => {
     expect(rows(data, toggle)).toEqual([['a', 0, 114.5], ['b', 1, 133.5], ['c', 2, 162.5], ['Hide all', -1, 191.5]])
   })
 })
+
+describe('shapes as legend items (`shapes[].showlegend`)', () => {
+  const shapes: Layout['shapes'] = [
+    { type: 'line', x0: 0.2, x1: 0.2, y0: 0, y1: 1, name: 'Easter', showlegend: true, legendgroup: 'easter', line: { color: '#e6550d', width: 3 } },
+    { type: 'line', x0: 0.6, x1: 0.6, y0: 0, y1: 1, legendgroup: 'easter', line: { color: '#e6550d', width: 3 } },
+    { type: 'rect', x0: 0.4, x1: 0.5, y0: 0, y1: 1, name: 'Thanksgiving', showlegend: true, fillcolor: '#9467bd', line: { width: 0 } },
+    { type: 'rect', x0: 0.7, x1: 0.8, y0: 0, y1: 1, name: 'off', showlegend: true, visible: 'legendonly' },
+  ]
+  it("after the traces' items; a line shape's a line, a rect's a square in its fill; `legendonly` dimmed", () => {
+    const { legend } = scene([line('a', { showlegend: false })], { shapes })
+    expect(legend!.items.map(i => ({ name: i.name, trace: i.trace, opacity: i.opacity, line: i.line && { color: i.line.color, width: i.line.width }, marker: i.marker && { symbol: i.marker.symbol, color: i.marker.color, r: i.marker.r } }))).toEqual([
+      { name: 'Easter', trace: -2, opacity: 1, line: { color: '#e6550d', width: 3 }, marker: null },
+      { name: 'Thanksgiving', trace: -4, opacity: 1, line: null, marker: { symbol: 'square', color: '#9467bd', r: 6 } },
+      { name: 'off', trace: -5, opacity: 0.5, line: null, marker: { symbol: 'square', color: 'rgba(0,0,0,0)', r: 6 } },
+    ])
+  })
+  it('showsLegend: one shape item is enough (its `showlegend` is explicit); `visible: false` ones aren\'t', () => {
+    expect([
+      showsLegend([line('a', { showlegend: false })], { shapes: [shapes[0]] }),
+      showsLegend([], { shapes: [{ ...shapes[0], visible: false }] }),
+      showsLegend([], { shapes: [shapes[1]] }),
+    ]).toEqual([true, false, false])
+  })
+})

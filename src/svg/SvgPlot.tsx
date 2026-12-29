@@ -13,14 +13,14 @@
  * relayout.
  */
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { yAxisIdOf, type AxisId, type Layout, type Trace, type YAxisId } from './schema'
+import { yAxisIdOf, type AxisId, type Layout, type ShapeLayout, type Trace, type YAxisId } from './schema'
 import { layoutRange, layoutScene, marksInOrder, moduleOf, needsModule, reporter, type AxisScene, type BarMark, type GridScene, type HeatmapMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
 import type { ColorbarScene } from './colorbar'
 import type { ImageScene } from './images'
 import type { ClipAxes } from './shapes'
-import { SHOW_ALL_TRACE, type MeasureText } from './legend'
+import { SHOW_ALL_TRACE, itemShape, type MeasureText } from './legend'
 import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity, type ActiveSelection, type StyleFn } from '../interaction/fade'
-import { legendNames, legendTargets, splitTargets, toggleHidden, togglesTraces, withHidden, type LegendItemEvent, type LegendTarget, type OnLegendItem } from '../interaction/legend-targets'
+import { legendNames, legendTargets, shapeItemName, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendItemEvent, type LegendTarget, type OnLegendItem } from '../interaction/legend-targets'
 import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useHoverTrace } from '../interaction/useHoverTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
@@ -252,7 +252,7 @@ export function SvgPlot(props: SvgPlotProps) {
 
 function SvgPlotView({
   data: dataIn,
-  layout = EMPTY_LAYOUT,
+  layout: layoutIn = EMPTY_LAYOUT,
   width,
   height,
   strict = true,
@@ -299,8 +299,8 @@ function SvgPlotView({
   xRange,
   onXRangeChange,
 }: SvgPlotProps) {
-  const fixedW = width ?? layout.width
-  const fixedH = height ?? layout.height
+  const fixedW = width ?? layoutIn.width
+  const fixedH = height ?? layoutIn.height
   const { ref, size } = useContainerSize(fixedW === undefined || fixedH === undefined)
   const w = fixedW ?? size?.width
   const h = fixedH ?? (size?.height || DEFAULT_HEIGHT)
@@ -313,6 +313,11 @@ function SvgPlotView({
     onHiddenTracesChange?.([...next])
   }, [hiddenTraces, onHiddenTracesChange])
   const data = useMemo(() => withHidden(dataIn, hidden), [dataIn, hidden])
+  // shapes too: hidden items', and their groups' (`shapes[].showlegend`)
+  const layout = useMemo(() => {
+    const shapes = withHiddenShapes(layoutIn.shapes, hidden, dataIn)
+    return shapes === layoutIn.shapes ? layoutIn : { ...layoutIn, shapes: shapes as ShapeLayout[] }
+  }, [layoutIn, hidden, dataIn])
 
   // Interaction state (shared core; same flags/semantics as `<Plot>`)
   const names = useMemo(
@@ -407,20 +412,28 @@ function SvgPlotView({
   const activeInput = fadeInactiveAxis && activeTrace ? data.find(t => t.name === activeTrace) : undefined
   const fadedAxis = activeInput ? (yAxisIdOf(activeInput) === 'y' ? 'y2' : 'y') : null
 
-  const nameOf = useCallback((i: number) => all[i]?.name, [all])
+  /** A legend item's name: its trace's, or its shape's (`shapes[].showlegend`) */
+  const nameOf = useCallback((i: number) => {
+    const k = itemShape(i)
+    return k === null ? all[i]?.name : layoutIn.shapes?.[k] && shapeItemName(layoutIn.shapes[k], k)
+  }, [all, layoutIn.shapes])
   const activity = useMemo(() => legendItem ? traceActivity(all, fadeActive) : [], [legendItem, all, fadeActive])
   const toggles = togglesTraces(itemTargets)
   const legendOpts = useMemo(() => {
     /** `onLegendItem`: whether the built-in action goes ahead */
     const report = (i: number, target: LegendTarget, kind: LegendItemEvent['kind']) => {
       const n = nameOf(i)
-      return !n || !onLegendItem || onLegendItem({ trace: n, curveNumber: i, legendgroup: all[i]?.legendgroup, target, kind }) !== false
+      const k = itemShape(i)
+      const item = k === null
+        ? { curveNumber: i, legendgroup: all[i]?.legendgroup }
+        : { curveNumber: -1, shape: k, legendgroup: layoutIn.shapes?.[k]?.legendgroup }
+      return !n || !onLegendItem || onLegendItem({ trace: n, ...item, target, kind }) !== false
     }
-    /** Hover's highlight, as the target asks: its trace, or its group (not a hidden trace's) */
+    /** Hover's highlight, as the target asks: its trace, or its group (not a hidden trace's, nor a shape's) */
     const highlight = (i: number, target: LegendTarget) => {
       const n = nameOf(i)
       const how = itemTargets[target].hover
-      if (!n || !how || !hoverEnabled || hidden.has(n)) return
+      if (!n || !how || !hoverEnabled || hidden.has(n) || itemShape(i) !== null) return
       over(n)
       const group = all[i]?.legendgroup
       setHoverGroup(how === 'group' && group ? group : null)
@@ -437,8 +450,8 @@ function SvgPlotView({
       // (an item clicked is hovered: in the click's render, not after it, when React has yet to render its mouseover)
       onClick: clickEnabled || toggles || onLegendItem ? (i, target) => {
         if (i === SHOW_ALL_TRACE) {
-          const shown = legendNames(dataIn).filter(n => !hidden.has(n))
-          setHidden(shown.length ? new Set(legendNames(dataIn)) : NO_NAMES)
+          const names = legendNames(dataIn, layoutIn.shapes)
+          setHidden(names.some(n => !hidden.has(n)) ? new Set(names) : NO_NAMES)
           return
         }
         const n = nameOf(i)
@@ -452,7 +465,7 @@ function SvgPlotView({
             if (hoverEnabled) { out(); setHoverGroup(null) }
             if (soloTrace === n) { resetSolo(); onResetSolo?.() }
           }
-        } else if (action === 'pin' && pinEnabled) {
+        } else if (action === 'pin' && pinEnabled && itemShape(i) === null) {
           // (pinning a hidden trace shows it)
           if (hidden.has(n) && soloTrace !== n) setHidden(toggleHidden(hidden, n))
           else highlight(i, target)
@@ -481,7 +494,7 @@ function SvgPlotView({
         },
       },
     }
-  }, [hoverEnabled, clickEnabled, toggles, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn])
+  }, [hoverEnabled, clickEnabled, toggles, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn, layoutIn.shapes])
 
   return (
     <div ref={ref} className={className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS} style={{ width: fixedW ?? '100%', ...style }}>
@@ -811,6 +824,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       {scene.shapes[layer].map(s => (
         <path
           key={s.i}
+          data-index={s.i}
           d={s.d}
           fill={s.fill}
           stroke={s.stroke}

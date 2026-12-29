@@ -245,7 +245,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     }
     return {
       onLegendItem: (e: Parameters<NonNullable<PlotProps['onLegendItem']>>[0]) => {
-        push(`${e.kind} ${e.target} ${e.trace}`)
+        push(`${e.kind} ${e.target} ${e.trace}${e.shape === undefined ? '' : ` (shape ${e.shape}, curve ${e.curveNumber})`}`)
         if (e.kind === 'click' && e.target === fx.legendVeto) return false
       },
       onHiddenTracesChange: (names: string[]) => push(`hidden: ${names.join(', ')}`),

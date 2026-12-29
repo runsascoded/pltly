@@ -121,7 +121,7 @@ function pathExtent(path: PathSegment[], dim: 'x' | 'y'): [number, number] | nul
 export function resolveShapes(shapes: readonly ShapeLayout[], toCalc: Record<AxisId, ToCalc>, dfltRefs: { x: XAxisId, y: YAxisId }, dfltLineColor: string): ResolvedShape[] {
   return shapes.flatMap((s, i) => {
     const type = s.type ?? (s.path ? 'path' : 'rect')
-    if (s.visible === false || (type !== 'line' && type !== 'rect' && type !== 'path')) return []
+    if (s.visible === false || s.visible === 'legendonly' || (type !== 'line' && type !== 'rect' && type !== 'path')) return []
     const refs = { x: s.xref ?? dfltRefs.x, y: s.yref ?? dfltRefs.y }
     if ((['x', 'y'] as const).some(l => refs[l] !== 'paper' && refs[l].charAt(0) !== l)) return []
     const pixel = { x: s.xsizemode === 'pixel', y: s.ysizemode === 'pixel' }

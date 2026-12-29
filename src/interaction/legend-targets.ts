@@ -52,10 +52,12 @@ export const togglesTraces = (t: LegendTargets) => t.swatch.click === 'toggle' |
 
 /** A legend item event, as `onLegendItem` gets it */
 export interface LegendItemEvent {
-  /** The trace's name */
+  /** The item's name: its trace's, or its shape's */
   trace: string
-  /** Its index in the data */
+  /** Its trace's index in the data (-1 for a shape's item) */
   curveNumber: number
+  /** A shape's item (`layout.shapes[i].showlegend`): its index in `layout.shapes` */
+  shape?: number
   legendgroup?: string
   target: LegendTarget
   kind: 'click' | 'hover' | 'unhover'
@@ -84,6 +86,65 @@ export function withHidden<T extends FadeTrace & { visible?: unknown }>(traces: 
   return traces.map((t, i) => off[i] && t.visible !== false ? { ...t, visible: 'legendonly' } : t)
 }
 
-/** The legend's traces' names (in the legend, named, not `visible: false`), for "Hide all" */
-export const legendNames = (traces: readonly FadeTrace[]): string[] =>
-  traces.filter(t => t.showlegend !== false && t.visible !== false && t.name).map(t => t.name!)
+/** A shape, as far as the legend goes: `showlegend: true` gives it an item (named `name`), and those with
+ *  `showlegend: false` follow their `legendgroup`'s items */
+export interface LegendShape {
+  name?: string
+  showlegend?: boolean
+  legendgroup?: string
+  visible?: boolean | 'legendonly'
+}
+
+/** A shape with a legend item (not `visible: false`) */
+const shapeItem = (s: LegendShape) => !!s.showlegend && s.visible !== false
+
+/** A shape's item's name (plotly's: its `name`, else `shape <i>`) */
+export const shapeItemName = (s: LegendShape, i: number) => s.name ?? `shape ${i}`
+
+/** The legend's items' names (in the legend, not `visible: false`; traces named): its traces', then its shapes', for
+ *  "Hide all" */
+export const legendNames = (traces: readonly FadeTrace[], shapes: readonly LegendShape[] = []): string[] => [
+  ...traces.filter(t => t.showlegend !== false && t.visible !== false && t.name).map(t => t.name!),
+  ...shapes.flatMap((s, i) => shapeItem(s) ? [shapeItemName(s, i)] : []),
+]
+
+/** The legend item named `name`, as `onLegendItem` reports it: a trace's (the first so named), else a shape's */
+export function legendItemOf(
+  traces: readonly FadeTrace[],
+  shapes: readonly LegendShape[] | undefined,
+  name: string,
+): Pick<LegendItemEvent, 'curveNumber' | 'shape' | 'legendgroup'> | null {
+  const i = traces.findIndex(t => t.name === name)
+  if (i >= 0) return { curveNumber: i, legendgroup: traces[i].legendgroup }
+  const k = shapes?.findIndex((s, k) => !!s.showlegend && shapeItemName(s, k) === name) ?? -1
+  return k >= 0 ? { curveNumber: -1, shape: k, legendgroup: shapes![k].legendgroup } : null
+}
+
+/**
+ * The shapes with the hidden ones at `visible: 'legendonly'`: an item whose name is hidden, and a shape without an
+ * item (`showlegend` unset or `false`) whose `legendgroup`'s items (traces' and shapes') are all hidden. `shapes`
+ * itself when none is.
+ */
+export function withHiddenShapes<S extends LegendShape>(
+  shapes: readonly S[] | undefined,
+  hidden: ReadonlySet<string>,
+  traces: readonly FadeTrace[] = [],
+): readonly S[] | undefined {
+  if (!shapes?.length || !hidden.size) return shapes
+  // each group's items: whether any shows
+  const shown = new Map<string, boolean>()
+  const item = (group: string | undefined, name: string) => {
+    if (group) shown.set(group, (shown.get(group) ?? false) || !hidden.has(name))
+  }
+  for (const t of traces) if (t.showlegend !== false && t.visible !== false && t.name) item(t.legendgroup, t.name)
+  shapes.forEach((s, i) => { if (shapeItem(s)) item(s.legendgroup, shapeItemName(s, i)) })
+  let changed = false
+  const out = shapes.map((s, i) => {
+    if (s.visible === false || s.visible === 'legendonly') return s
+    const off = shapeItem(s) ? hidden.has(shapeItemName(s, i)) : !!s.legendgroup && shown.get(s.legendgroup) === false
+    if (!off) return s
+    changed = true
+    return { ...s, visible: 'legendonly' as const }
+  })
+  return changed ? out : shapes
+}

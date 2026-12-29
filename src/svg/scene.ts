@@ -36,7 +36,7 @@ import { concatExtremes, findExtremes, getAutoRange, type Extremes, type RangeMo
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from '../core/color'
 import { AXIS_IDS, defaultXRef, defaultYRef, letterOf, usedAxes, validate, xAxisIdOf, yAxisIdOf, UnsupportedFeatureError, type AxisId, type AxisInput, type AxisLayout, type BarTrace, type Dash, type Datum, type GroupMeansLayout, type HeatmapTrace, type HistogramTrace, type Layout, type LineSegment, type LineShape, type Report, type ScatterFill, type ScatterTrace, type Trace, type XAxisLayout, type XAxisId, type Y2AxisLayout, type YAxisId, type YAxisLayout } from './schema'
 import { dashStyle } from './dash'
-import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName, type LegendItemSize, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
+import { layoutLegend, legendInput, legendTraceorder, resolveLegend, shapeLegendInputs, showsLegend, traceName, type LegendItemSize, type LegendScene, type LegendTraceInput, type MeasureText, type ResolvedLegend } from './legend'
 import { autoMargins, baseSize, didMarginChange, type MarginPush, type Margins, type PlotSize } from './margins'
 import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot, type AxisSide, type Box, type LabelRotation } from './axisLabels'
 import { defaultMeasureText } from '../core/measure'
@@ -944,7 +944,11 @@ export function layoutScene(data: readonly Trace[], layout: Layout, opts: Layout
   const autoexpand = layout.margin?.autoexpand ?? true
   let legendResolved: ResolvedLegend | null = null
   if (showsLegend(data, layout)) {
-    const inputs = resolved.map(r => legendInputFor(data[r.index], r)).filter((x): x is LegendTraceInput => x !== null)
+    const inputs = [
+      ...resolved.map(r => legendInputFor(data[r.index], r)).filter((x): x is LegendTraceInput => x !== null),
+      // (after the traces', as plotly appends them)
+      ...shapeLegendInputs(layout.shapes, themed('line', SHAPE_LINE)),
+    ]
     legendResolved = resolveLegend(inputs, layout.legend ?? {}, {
       font,
       paperBg,

@@ -2,7 +2,8 @@
  * `legend.swatch` / `legend.label` (`specs/done/legend-targets.md`), on both backends: each part of a legend item with
  * its own click (pin, toggle) and hover (its trace, its `legendgroup`). A swatch's toggle hides its trace and draws the
  * swatch hollow; `showall` adds "Hide all" / "Show all"; `onLegendItem` hears each part's hover, unhover and click, and
- * returning `false` skips pltly's own action.
+ * returning `false` skips pltly's own action. Shapes with `showlegend` are items too: a swatch hides the shape and its
+ * `legendgroup`'s.
  */
 import { test, expect, type Page } from '@playwright/test'
 
@@ -56,8 +57,14 @@ const legend = (page: Page, id: string, backend: Backend) => page.evaluate(([id,
     const marked = plotly ? it.classList.contains('pltly-legend-hollow') : !!it.querySelector('.pltly-legend-hollow')
     const line = it.querySelector(plotly ? '.legendlines path' : '.pltly-legend-hollow line')
     const dash = line ? (plotly ? (line as SVGElement).style.strokeDasharray : line.getAttribute('stroke-dasharray')) : null
-    return marked ? `${name} (hollow, dash ${dash})` : name
+    return marked ? `${name} (hollow${dash ? `, dash ${dash}` : ''})` : name
   })
+}, [id, backend])
+
+/** The shapes drawn: their indices in `layout.shapes` */
+const shapes = (page: Page, id: string, backend: Backend) => page.evaluate(([id, backend]) => {
+  const paths = document.querySelectorAll(`[data-plot="${id}"][data-backend="${backend}"] ${backend === 'plotly' ? '.shapelayer path' : '.pltly-shapes-below path, .pltly-shapes-above path'}`)
+  return [...paths].map(p => Number(p.getAttribute('data-index'))).sort((a, b) => a - b)
 }, [id, backend])
 
 const logs = (page: Page, key: string) => page.evaluate(k => window.legendItemLogs[k] ?? [], key)
@@ -187,6 +194,81 @@ for (const backend of BACKENDS) {
       await away(page)
       await expect.poll(() => looks(page, id, backend)).toEqual(['faded', 'faded', 'on', 'faded'])
       expect(await active(page, key)).toEqual(['Bedroom PM2.5', null, 'Bedroom PM2.5'])
+    })
+
+    test.describe('shapes as legend items', () => {
+      const id = 'legend-shapes'
+      const key = `${id}:${backend}`
+      const dash = backend === 'svg' ? '1 3' : '1, 3'
+
+      test("a swatch hides its shape and its group's; the label is the app's", async ({ page }) => {
+        await open(page, id, backend)
+        expect(await shapes(page, id, backend)).toEqual([0, 1, 2, 3])
+        expect(await legend(page, id, backend)).toEqual(['Easter', 'Thanksgiving', 'Hide all'])
+
+        // (Easter's three ticks: the first has its item, the others share its `legendgroup`)
+        await click(page, id, backend, 'Easter', 'swatch')
+        await away(page)
+        await expect.poll(() => shapes(page, id, backend)).toEqual([3])
+        expect(await legend(page, id, backend)).toEqual([`Easter (hollow, dash ${dash})`, 'Thanksgiving', 'Hide all'])
+        await click(page, id, backend, 'Thanksgiving', 'swatch')
+        await away(page)
+        await expect.poll(() => shapes(page, id, backend)).toEqual([])
+        expect(await legend(page, id, backend)).toEqual([`Easter (hollow, dash ${dash})`, 'Thanksgiving (hollow)', 'Show all'])
+
+        // the label: the app's (`label.click: false`), and a shape's item lights nothing up
+        await hover(page, id, backend, 'Easter', 'label')
+        expect(await looks(page, id, backend)).toEqual(['on'])
+        await click(page, id, backend, 'Easter', 'label')
+        await away(page)
+        expect(await shapes(page, id, backend)).toEqual([])
+        expect(await looks(page, id, backend)).toEqual(['on'])
+        expect(await active(page, key)).toEqual([])
+
+        await click(page, id, backend, 'Easter', 'swatch')
+        await away(page)
+        await expect.poll(() => shapes(page, id, backend)).toEqual([0, 1, 2])
+        const item = (name: string, i: number) => (e: string) => `${e} ${name} (shape ${i}, curve -1)`
+        expect(await logs(page, key)).toEqual([
+          ...['hover swatch', 'click swatch'].map(item('Easter', 0)), 'hidden: Easter', 'unhover swatch Easter (shape 0, curve -1)',
+          ...['hover swatch', 'click swatch'].map(item('Thanksgiving', 3)), 'hidden: Easter, Thanksgiving', 'unhover swatch Thanksgiving (shape 3, curve -1)',
+          ...['hover label', 'click label', 'unhover label'].map(item('Easter', 0)),
+          ...['hover swatch', 'click swatch'].map(item('Easter', 0)), 'hidden: Thanksgiving', 'unhover swatch Easter (shape 0, curve -1)',
+        ])
+      })
+
+      test("a label that pins (the default) doesn't pin a shape", async ({ page }) => {
+        const id = 'legend-shapes-pin'
+        await open(page, id, backend)
+        // (Easter is shape 0: on plotly, its item's `curveNumber` is 0, the line's)
+        for (const name of ['Easter', 'Thanksgiving']) {
+          await click(page, id, backend, name, 'label')
+          await away(page)
+        }
+        await page.waitForTimeout(100)
+        expect(await shapes(page, id, backend)).toEqual([0, 1, 2, 3])
+        expect(await legend(page, id, backend)).toEqual(['Easter', 'Thanksgiving', 'Hide all'])
+        expect(await looks(page, id, backend)).toEqual(['on'])
+        expect(await active(page, `${id}:${backend}`)).toEqual([])
+        expect(await logs(page, `${id}:${backend}`)).toEqual([
+          ...['hover label', 'click label', 'unhover label'].map(e => `${e} Easter (shape 0, curve -1)`),
+          ...['hover label', 'click label', 'unhover label'].map(e => `${e} Thanksgiving (shape 3, curve -1)`),
+        ])
+      })
+
+      test('"Hide all" hides the shapes; "Show all" shows them', async ({ page }) => {
+        await open(page, id, backend)
+        await click(page, id, backend, 'Hide all', 'label')
+        await away(page)
+        await expect.poll(() => shapes(page, id, backend)).toEqual([])
+        expect(await legend(page, id, backend)).toEqual([`Easter (hollow, dash ${dash})`, 'Thanksgiving (hollow)', 'Show all'])
+        // (the line has no item)
+        expect(await looks(page, id, backend)).toEqual(['on'])
+        await click(page, id, backend, 'Show all', 'label')
+        await away(page)
+        await expect.poll(() => shapes(page, id, backend)).toEqual([0, 1, 2, 3])
+        expect(await logs(page, key)).toEqual(['hidden: Easter, Thanksgiving', 'hidden: '])
+      })
     })
   })
 }
