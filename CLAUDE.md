@@ -193,7 +193,7 @@ pnpm build
 pnpm check-dist  # after a build: every entry point loads in plain Node, no tests were built, no entry imports the other backend, and only `pltly/react` and `pltly` import plotly.js, and the SVG backend reaches no optional module (`pltly/svg/modules`) on its own, and no entry reaches what charts load with `import()` (`react/lazy.tsx`) but its own
 pnpm check-no-plotly <dir outside the repo>  # after a build: test/no-plotly installs, typechecks (skipLibCheck: false) and builds without plotly.js
 pnpm check-consumer <app dir> <scratch dir> [tsconfig] [--no-unit]  # after a build: the type errors, and failing unit tests (Vitest), an app (e.g. ~/c/hccs/hbt/www) would get from this build, not on its pinned pltly
-pnpm consumer-size <app dir> <scratch dir>  # after a build: a Vite app's first-load JS (gzipped) and all its JS, built on its pinned pltly and on this build, and the chunks that changed most; the app's files untouched
+pnpm consumer-size <app dir> <scratch dir>  # after a build: a Vite app's first-load JS (gzipped) and all its JS, built on its pinned pltly and on this build, and the chunks that changed most; the app's files untouched. gzip's sizes depend on Node's zlib (it prints which): run it under the Node the app's CI uses
 pnpm typecheck   # tests too (the build leaves them out)
 scripts/test-fonts.py <dir with Inter-{400,600}.ttf>  # rebuild `src/svg/fixtures`
 pnpm test
