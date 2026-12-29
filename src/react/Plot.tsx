@@ -32,7 +32,7 @@ import { autoMobileLayout, autoMobileConfig } from '../mobile/touch'
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider'
 import { useAnnotationEvents } from './useAnnotationEvents'
 import { fadeTargets, flattenStyle, soloEmptiedYAxes, soloVisibility, type ActiveSelection, type FadeTrace, type StyleFn, type StyleOverride } from '../interaction/fade'
-import { hasTips, legendItemOf, legendNames, legendTargets, legendTip, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendItemEvent, type LegendShape, type LegendTarget, type LegendTargetsLayout } from '../interaction/legend-targets'
+import { hasTips, legendItemOf, legendNames, legendTargets, partTip, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendItemEvent, type LegendShape, type LegendTarget, type LegendTargetsLayout, type LegendTipItem } from '../interaction/legend-targets'
 
 const NO_NAMES: ReadonlySet<string> = new Set()
 
@@ -252,6 +252,7 @@ export function PlotlyPlot({
   externalActiveTrace,
   onResetSolo: userOnResetSolo,
   onLegendItem,
+  legendTip,
   hiddenTraces,
   onHiddenTracesChange,
   deferAutoMargin,
@@ -347,14 +348,14 @@ export function PlotlyPlot({
     const group = (data.find(t => t.name === name) as { legendgroup?: string } | undefined)?.legendgroup
     setHoverGroup(how === 'group' && group ? group : null)
   }, [itemTargets, legendHoverOn, data, hidden, names])
-  // the hovered part's tip (`legend.swatch.tip` / `label.tip`)
-  const [legendTipAt, setLegendTipAt] = useState<{ text: string, anchor: TipAnchor } | null>(null)
+  // the hovered part, whose tip shows (`legend.swatch.tip` / `label.tip`, `legendTip`: its text asked for each render)
+  const tips = hasTips(itemTargets) || !!legendTip
+  const [legendTipAt, setLegendTipAt] = useState<{ name: string, target: LegendTarget, anchor: TipAnchor } | null>(null)
   const legendRoute = useMemo<LegendHoverRoute>(() => ({
     items: [...names, ...legendNames([], userShapes)],
-    split: splitTargets(itemTargets) || !!onLegendItem,
+    split: splitTargets(itemTargets) || !!onLegendItem || !!legendTip,
     enter: (name, target, item) => {
-      const text = legendTip(itemTargets, target, name)
-      if (text && canHover()) setLegendTipAt({ text, anchor: tipAnchor(legendPartBox(item, target), item.querySelector('.legendtext')) })
+      if (tips && canHover()) setLegendTipAt({ name, target, anchor: tipAnchor(legendPartBox(item, target), item.querySelector('.legendtext')) })
       if (legendItemEvent(name, target, 'hover')) highlightItem(name, target)
     },
     leave: (name, target) => {
@@ -362,7 +363,7 @@ export function PlotlyPlot({
       legendItemEvent(name, target, 'unhover')
       if (legendHoverOn) { legendHoverRef.current.out(); setHoverGroup(null) }
     },
-  }), [names, userShapes, itemTargets, onLegendItem, legendItemEvent, highlightItem, legendHoverOn])
+  }), [names, userShapes, itemTargets, onLegendItem, legendTip, tips, legendItemEvent, highlightItem, legendHoverOn])
   const { hoverTrace, over: legendOver, out: legendOut, handlers: legendHandlers } = useLegendHover(ref, names, legendRoute)
   legendHoverRef.current = { over: legendOver, out: legendOut }
   // Effective active trace for visuals: local `pinned ?? hovered`, else the
@@ -1104,6 +1105,11 @@ export function PlotlyPlot({
   }
 
   const onMouseLeave = customHover?.handleMouseLeave
+  // the hovered part's tip, from its item's state now
+  const legendTipText = legendTipAt && tips ? partTip(legendTip, itemTargets, legendTipAt.target, ((name): LegendTipItem => {
+    const own = legendItemOf(data as readonly FadeTrace[], userShapes, name) ?? { curveNumber: -1 }
+    return { trace: name, ...own, hidden: hidden.has(name), pinned: name === soloTrace && own.shape === undefined }
+  })(legendTipAt.name)) : null
 
   const plot = (
     <div ref={ref} style={containerStyle} onContextMenu={disableMobileFix ? undefined : e => e.preventDefault()} onMouseLeave={onMouseLeave}>
@@ -1112,7 +1118,7 @@ export function PlotlyPlot({
         : (fallback ?? <div style={{ width: '100%', height: '100%' }} />)
       }
       {legendRow}
-      {legendTipAt && hasTips(itemTargets) && <LegendTip text={legendTipAt.text} anchor={legendTipAt.anchor} />}
+      {legendTipAt && legendTipText && <LegendTip text={legendTipText} anchor={legendTipAt.anchor} />}
     </div>
   )
   const table = dataTableOptions(datatable)

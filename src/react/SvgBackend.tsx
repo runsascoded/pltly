@@ -277,6 +277,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         onHoverTraceChange={highlight ? undefined : props.onHoverTraceChange}
         onResetSolo={props.onResetSolo}
         onLegendItem={props.onLegendItem}
+        legendTip={props.legendTip}
         hiddenTraces={props.hiddenTraces}
         onHiddenTracesChange={props.onHiddenTracesChange}
         fadeOpacity={props.fadeOpacity}

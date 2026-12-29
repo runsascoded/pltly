@@ -796,8 +796,28 @@ function legendTargetFixtures(): InteractFixture[] {
       note: "the parts act alike (both pin), so only their tips split them; keyboard focus shows the label's (SVG), and each item's `aria-description` has both",
       props: { data: lines, layout: { ...baseLayout, legend: { swatch: { tip: "%{name}'s line" }, label: { tip: 'Click to pin %{name}' } } }, config },
     },
+    {
+      id: 'legend-tips-fn-alike',
+      title: "`legendTip` where the parts act alike (`itemclick: 'toggle'`): it splits them",
+      note: "the swatch's tip and the label's differ, so each part has its own region, though both toggle",
+      props: {
+        data: lines,
+        layout: { ...baseLayout, legend: { itemclick: 'toggle' } },
+        config,
+        legendTip: (item, target) => `${target === 'swatch' ? 'The swatch' : 'The label'}: ${item.hidden ? 'show' : 'hide'} ${item.trace}`,
+      },
+    },
     legendShapes('legend-shapes', 'Shapes as legend items (`shapes[].showlegend`)', "a swatch hides or shows its holiday's marks; the label is the app's (`label.click: false`)", { click: false }),
     legendShapes('legend-shapes-pin', 'Shapes as legend items, the label pinning (the default)', "a shape's item isn't pinned"),
+    (fx => ({
+      ...fx,
+      props: {
+        ...fx.props,
+        legendTip: (item, target) => target === 'swatch'
+          ? item.hidden ? `Mark ${item.trace} on each row` : `Hide ${item.trace}'s marks`
+          : `Line the rows up on ${item.trace}`,
+      },
+    }))(legendShapes('legend-tips-fn', "`legendTip`: tips from each item's state (crashes' /days)", "the swatch's tip says what a click will do (mark a holiday while it's hidden, hide its marks while it's shown); the label's is the app's text", { click: false })),
     {
       id: 'legend-group-hover',
       title: "`legend.label.hover: 'group'`: a label lights up its device (`legendgroup`), the swatch its own line",

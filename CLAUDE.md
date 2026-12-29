@@ -90,7 +90,7 @@ src/
 │   └── index.ts
 ├── interaction/       # Headless interaction core shared by both backends
 │   ├── fade.ts          # fadeTargets / traceActivity (shadow-trace contract; a trace, or a `{ group }`), soloVisibility
-│   ├── legend-targets.ts  # `legend.swatch` / `legend.label` (both backends): each part's click (pin, toggle), hover (trace, group) and tip; `onLegendItem`'s event; traces toggled off (`withHidden`: `legendonly`, with their shadows), and shapes (`withHiddenShapes`: an item's, and its group's)
+│   ├── legend-targets.ts  # `legend.swatch` / `legend.label` (both backends): each part's click (pin, toggle), hover (trace, group) and tip (or `legendTip`'s, from the item's state); `onLegendItem`'s event; traces toggled off (`withHidden`: `legendonly`, with their shadows), and shapes (`withHiddenShapes`: an item's, and its group's)
 │   ├── useHoverTrace.ts # legend hover state (16ms mouseout debounce)
 │   ├── useActiveTrace.ts   # pinned ?? hovered, external active, change callbacks
 │   ├── useOutsideDismiss.ts  # outside tap/click dismiss (tap threshold, keep-pin)

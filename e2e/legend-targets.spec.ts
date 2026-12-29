@@ -235,6 +235,40 @@ for (const backend of BACKENDS) {
       await expect(page.locator('.pltly-legend-tip')).toHaveCount(0)
     })
 
+    test("tips from `legendTip`: by each item's state, asked again as it changes", async ({ page }) => {
+      const id = 'legend-tips-fn'
+      await open(page, id, backend)
+      const tips = () => page.locator('.pltly-legend-tip').allTextContents()
+      await hover(page, id, backend, 'Easter', 'swatch')
+      await expect.poll(tips).toEqual(["Hide Easter's marks"])
+      // (the pointer stays on it)
+      await click(page, id, backend, 'Easter', 'swatch')
+      await expect.poll(tips).toEqual(['Mark Easter on each row'])
+      expect(await shapes(page, id, backend)).toEqual([3])
+      await hover(page, id, backend, 'Thanksgiving', 'label')
+      await expect.poll(tips).toEqual(['Line the rows up on Thanksgiving'])
+      await away(page)
+      await expect.poll(tips).toEqual([])
+      if (backend === 'svg') {
+        expect(await page.evaluate(r => [...document.querySelectorAll(`${r} .pltly-legend-item`)].map(g => g.getAttribute('aria-description')), root(id, backend))).toEqual([
+          'Line the rows up on Easter. Shift+Enter: Mark Easter on each row', "Line the rows up on Thanksgiving. Shift+Enter: Hide Thanksgiving's marks", null,
+        ])
+      }
+    })
+
+    test('a `legendTip` splits parts that act alike', async ({ page }) => {
+      const id = 'legend-tips-fn-alike'
+      await open(page, id, backend)
+      const tips = () => page.locator('.pltly-legend-tip').allTextContents()
+      await hover(page, id, backend, 'Injuries', 'swatch')
+      await expect.poll(tips).toEqual(['The swatch: hide Injuries'])
+      await hover(page, id, backend, 'Injuries', 'label')
+      await expect.poll(tips).toEqual(['The label: hide Injuries'])
+      await click(page, id, backend, 'Injuries', 'label')
+      await expect.poll(tips).toEqual(['The label: show Injuries'])
+      await expect.poll(() => looks(page, id, backend)).toEqual(['on', 'hidden', 'on'])
+    })
+
     test.describe('shapes as legend items', () => {
       const id = 'legend-shapes'
       const key = `${id}:${backend}`

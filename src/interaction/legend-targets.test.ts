@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { traceActivity, fadeTargets } from './fade'
-import { hasTips, legendNames, legendTargets, legendTip, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendShape } from './legend-targets'
+import { hasTips, legendNames, legendTargets, legendTip, partTip, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendShape, type LegendTipFn, type LegendTipItem } from './legend-targets'
 
 describe('legendTargets', () => {
   it('defaults: both targets highlight the trace and pin it', () => {
@@ -27,6 +27,13 @@ describe('legendTargets', () => {
     const one = legendTargets({ label: { tip: 'Pin %{name}' } })
     expect([legendTip(one, 'swatch', 'A'), legendTip(one, 'label', 'A'), hasTips(one), splitTargets(one)]).toEqual([null, 'Pin A', true, true])
     expect(hasTips(legendTargets())).toBe(false)
+  })
+  it("partTip: a `legendTip` function's, from the item's state (`null` / `undefined`: none); else the layout's", () => {
+    const t = legendTargets({ swatch: { tip: 'Layout: %{name}' } })
+    const item: LegendTipItem = { trace: 'Easter', curveNumber: -1, shape: 0, legendgroup: 'easter', hidden: true, pinned: false }
+    const fn: LegendTipFn = (it, target) => target === 'label' ? undefined : it.hidden ? `Mark ${it.trace}` : `Hide ${it.trace}`
+    expect([partTip(fn, t, 'swatch', item), partTip(fn, t, 'swatch', { ...item, hidden: false }), partTip(fn, t, 'label', item)]).toEqual(['Mark Easter', 'Hide Easter', null])
+    expect([partTip(undefined, t, 'swatch', item), partTip(undefined, t, 'label', item)]).toEqual(['Layout: Easter', null])
   })
 })
 

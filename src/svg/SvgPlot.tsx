@@ -20,7 +20,7 @@ import type { ImageScene } from './images'
 import type { ClipAxes } from './shapes'
 import { SHOW_ALL_TRACE, itemShape, type MeasureText } from './legend'
 import { applyStyle, fadeTargets, soloEmptiedYAxes, soloVisibility, traceActivity, type ActiveSelection, type StyleFn } from '../interaction/fade'
-import { hasTips, legendNames, legendTargets, legendTip, shapeItemName, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendItemEvent, type LegendTarget, type OnLegendItem } from '../interaction/legend-targets'
+import { hasTips, legendNames, legendTargets, partTip, shapeItemName, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendItemEvent, type LegendTarget, type LegendTipFn, type LegendTipItem, type OnLegendItem } from '../interaction/legend-targets'
 import { canHover, LegendTip, tipAnchor, type TipAnchor } from '../react/LegendTip'
 import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useHoverTrace } from '../interaction/useHoverTrace'
@@ -70,6 +70,10 @@ export interface SvgInteractionProps {
   /** Every legend item event: a click or hover, on its swatch or label (`layout.legend.swatch` / `label` set what
    *  each does). Return `false` to skip the built-in action. */
   onLegendItem?: OnLegendItem
+  /** Each legend part's tip, from its item and its state (e.g. "Mark %s" while hidden, "Hide %s" while shown): its
+   *  text, or `null` for none. Over `layout.legend.swatch.tip` / `label.tip`; with it, every item has a hit region
+   *  per part */
+  legendTip?: LegendTipFn
   /** Controlled hidden traces (`legend.swatch.click: 'toggle'`, or `itemclick: 'toggle'`); pair with
    *  `onHiddenTracesChange` */
   hiddenTraces?: readonly string[]
@@ -305,6 +309,7 @@ function SvgPlotView({
   onHoverTraceChange,
   onResetSolo,
   onLegendItem,
+  legendTip,
   hiddenTraces,
   onHiddenTracesChange,
   fadeOpacity,
@@ -442,27 +447,36 @@ function SvgPlotView({
   }, [all, layoutIn.shapes])
   const activity = useMemo(() => legendItem ? traceActivity(all, fadeActive) : [], [legendItem, all, fadeActive])
   const toggles = togglesTraces(itemTargets)
-  const tips = hasTips(itemTargets)
-  // the hovered part's tip (`legend.swatch.tip` / `label.tip`)
-  const [tip, setTip] = useState<{ text: string, anchor: TipAnchor } | null>(null)
+  const tips = hasTips(itemTargets) || !!legendTip
+  /** An item's trace or shape, as `onLegendItem` gets it */
+  const itemOf = useCallback((i: number) => {
+    const k = itemShape(i)
+    return k === null
+      ? { curveNumber: i, legendgroup: all[i]?.legendgroup }
+      : { curveNumber: -1, shape: k, legendgroup: layoutIn.shapes?.[k]?.legendgroup }
+  }, [all, layoutIn.shapes])
+  /** A part's tip, from its item's state now (`legendTip`, else the layout's) */
+  const tipOf = useCallback((i: number, target: LegendTarget): string | null => {
+    const n = nameOf(i)
+    if (!n) return null
+    const item: LegendTipItem = { trace: n, ...itemOf(i), hidden: hidden.has(n), pinned: n === soloTrace && itemShape(i) === null }
+    return partTip(legendTip, itemTargets, target, item)
+  }, [nameOf, itemOf, hidden, soloTrace, legendTip, itemTargets])
+  // the hovered part, whose tip shows (its text asked for each render, so a click that changes the item changes it)
+  const [tip, setTip] = useState<{ i: number, target: LegendTarget, anchor: TipAnchor } | null>(null)
+  const tipText = tip && tipOf(tip.i, tip.target)
   const legendOpts = useMemo(() => {
-    /** Shows a part's tip, if it has one (and the screen hovers) */
+    /** Where a part's tip goes (on a screen that hovers) */
     const showTip = (i: number, target: LegendTarget) => {
-      const n = nameOf(i)
-      const text = n && legendTip(itemTargets, target, n)
-      const item = text && canHover() ? ref.current?.querySelector(`.pltly-legend-item[data-trace="${i}"]`) : null
-      if (!text || !item) return
+      const item = canHover() ? ref.current?.querySelector(`.pltly-legend-item[data-trace="${i}"]`) : null
+      if (!item) return
       const part = item.querySelector(`.pltly-legend-${target}-hit`) ?? item
-      setTip({ text, anchor: tipAnchor(part.getBoundingClientRect(), item.querySelector('text')) })
+      setTip({ i, target, anchor: tipAnchor(part.getBoundingClientRect(), item.querySelector('text')) })
     }
     /** `onLegendItem`: whether the built-in action goes ahead */
     const report = (i: number, target: LegendTarget, kind: LegendItemEvent['kind']) => {
       const n = nameOf(i)
-      const k = itemShape(i)
-      const item = k === null
-        ? { curveNumber: i, legendgroup: all[i]?.legendgroup }
-        : { curveNumber: -1, shape: k, legendgroup: layoutIn.shapes?.[k]?.legendgroup }
-      return !n || !onLegendItem || onLegendItem({ trace: n, ...item, target, kind }) !== false
+      return !n || !onLegendItem || onLegendItem({ trace: n, ...itemOf(i), target, kind }) !== false
     }
     /** Hover's highlight, as the target asks: its trace, or its group (not a hidden trace's, nor a shape's) */
     const highlight = (i: number, target: LegendTarget) => {
@@ -517,7 +531,7 @@ function SvgPlotView({
     }
     return {
       handlers,
-      split: splitTargets(itemTargets) || !!onLegendItem,
+      split: splitTargets(itemTargets) || !!onLegendItem || !!legendTip,
       hollow: (i: number) => { const n = nameOf(i); return !!n && hidden.has(n) },
       fontWeight: (i: number) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
       pinned: (i: number) => soloTrace !== null && nameOf(i) === soloTrace,
@@ -530,9 +544,7 @@ function SvgPlotView({
       },
       // the tips, for the keyboard: the label's (Enter), and the swatch's (Shift+Enter)
       description: tips ? (i: number) => {
-        const n = nameOf(i)
-        const label = n && legendTip(itemTargets, 'label', n)
-        const swatch = n && legendTip(itemTargets, 'swatch', n)
+        const [label, swatch] = [tipOf(i, 'label'), tipOf(i, 'swatch')]
         return [label, swatch && swatch !== label && `Shift+Enter: ${swatch}`].filter(Boolean).join('. ') || undefined
       } : undefined,
       pinBox: legendPinStyle === 'box',
@@ -549,7 +561,7 @@ function SvgPlotView({
         },
       },
     }
-  }, [hoverEnabled, clickEnabled, toggles, tips, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn, layoutIn.shapes])
+  }, [hoverEnabled, clickEnabled, toggles, tips, tipOf, itemOf, legendTip, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn, layoutIn.shapes])
 
   return (
     <div ref={ref} className={className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS} style={{ width: fixedW ?? '100%', ...style }}>
@@ -566,7 +578,7 @@ function SvgPlotView({
           </>}
         />
       )}
-      {tip && <LegendTip text={tip.text} anchor={tip.anchor} />}
+      {tip && tipText && <LegendTip text={tipText} anchor={tip.anchor} />}
     </div>
   )
 }
