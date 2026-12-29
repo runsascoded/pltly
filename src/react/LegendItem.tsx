@@ -19,9 +19,10 @@ export interface LegendItemProps {
   active?: boolean
   /** Whether this item should appear faded (non-active when another is active) */
   faded?: boolean
-  /** Whether this item is pinned */
+  /** Whether this item is pinned (its `aria-pressed`); leave it unset for an item that can't be */
   pinned?: boolean
-  /** Toggled off: the swatch hollow (a box outlined, a line dotted), as the plot legends draw it */
+  /** Toggled off: the swatch hollow (a box outlined, a line dotted), as the plot legends draw it. With no `pinned`, its
+   *  `aria-pressed` is whether it's shown; with one, its accessible name ends ", hidden" */
   hidden?: boolean
   /** Custom icon (used when type='icon') */
   icon?: ReactNode
@@ -83,8 +84,8 @@ export function LegendItem({
   label,
   active = false,
   faded = false,
-  pinned = false,
-  hidden = false,
+  pinned,
+  hidden,
   icon,
   onTarget,
   onClick,
@@ -164,7 +165,8 @@ export function LegendItem({
       ].filter(Boolean).join(' ')}
       style={itemStyle}
       role={focusable ? 'button' : undefined}
-      aria-pressed={focusable ? pinned : undefined}
+      aria-pressed={focusable ? pinned ?? (hidden === undefined ? undefined : !hidden) : undefined}
+      aria-label={focusable && hidden && pinned !== undefined ? `${label}, hidden` : undefined}
       tabIndex={focusable ? tabIndex ?? 0 : tabIndex}
       onClick={onClick}
       onKeyDown={onKeyDown}

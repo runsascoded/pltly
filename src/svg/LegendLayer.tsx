@@ -58,6 +58,9 @@ export interface LegendRenderOpts {
   split?: boolean
   /** Whether a trace's swatch is drawn hollow (toggled off, `legend.swatch.click: 'toggle'`) */
   hollow?: (trace: number) => boolean
+  /** What an item's button says (the keyboard's): `pressed` (`aria-pressed`), and `hidden` when that doesn't say so
+   *  (its name then ends ", hidden"). Default: pressed when pinned */
+  aria?: (trace: number) => { pressed?: boolean, hidden?: boolean }
 }
 
 const IDLE: LegendItemState = { hovered: false, pinned: false, active: false, dimmed: false }
@@ -159,11 +162,12 @@ function LegendItem({ item, font, opts, focus, minHit }: {
   // The keyboard: focus hovers the label (keyboard focus only: a click focuses the item too, and the pointer has
   // hovered its part), Enter / Space click it, Shift+Enter / Space the swatch; arrows, Home and End step; Escape
   // leaves
+  const aria = all ? {} : opts?.aria ? opts.aria(item.trace) : { pressed: pinned }
   const keys = focus && {
     role: 'button',
     tabIndex: focus.tabStop ? 0 : -1,
-    'aria-pressed': all ? undefined : pinned,
-    'aria-label': item.name,
+    'aria-pressed': aria.pressed,
+    'aria-label': aria.hidden ? `${item.name}, hidden` : item.name,
     style: { outline: 'none' },
     onFocus: (e: FocusEvent<SVGGElement>) => { if (e.currentTarget.matches(':focus-visible')) focus.onFocus(item.trace) },
     onBlur: () => { if (focus.ring) focus.onBlur(item.trace) },

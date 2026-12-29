@@ -345,6 +345,31 @@ test.describe('svg: the keyboard', () => {
     ])
   })
 
+  /** Each item's accessible name, and `aria-pressed` (`-`: none) */
+  const aria = (page: Page, id: string) => page.evaluate(root => [...document.querySelectorAll(`${root} .pltly-legend-item`)].map(g =>
+    `${g.getAttribute('aria-label')}: ${g.getAttribute('aria-pressed') ?? '-'}`,
+  ), root(id, backend))
+
+  test('what each item says: pressed when pinned (where a part pins), else when shown (where one toggles)', async ({ page }) => {
+    await open(page, id, backend)
+    expect(await aria(page, id)).toEqual(['Crashes: false', 'Injuries: false', 'Deaths: false', 'Hide all: -'])
+    // (the pin says pressed; a hidden item's name says so)
+    await click(page, id, backend, 'Injuries', 'swatch')
+    await expect.poll(() => aria(page, id)).toEqual(['Crashes: false', 'Injuries, hidden: false', 'Deaths: false', 'Hide all: -'])
+    await click(page, id, backend, 'Injuries', 'label')
+    await expect.poll(() => aria(page, id)).toEqual(['Crashes: false', 'Injuries: true', 'Deaths: false', 'Hide all: -'])
+
+    // shapes' items, which only toggle (the label: the app's)
+    await open(page, 'legend-shapes', backend)
+    expect(await aria(page, 'legend-shapes')).toEqual(['Easter: true', 'Thanksgiving: true', 'Hide all: -'])
+    await click(page, 'legend-shapes', backend, 'Thanksgiving', 'swatch')
+    await expect.poll(() => aria(page, 'legend-shapes')).toEqual(['Easter: true', 'Thanksgiving: false', 'Hide all: -'])
+    // (and where the label pins a trace's item: a shape's can't be)
+    await open(page, 'legend-shapes-pin', backend)
+    await click(page, 'legend-shapes-pin', backend, 'Thanksgiving', 'swatch')
+    await expect.poll(() => aria(page, 'legend-shapes-pin')).toEqual(['Easter: true', 'Thanksgiving: false', 'Hide all: -'])
+  })
+
   test("a click focuses an item, but isn't a hover of its label", async ({ page }) => {
     await open(page, id, backend)
     await click(page, id, backend, 'Deaths', 'swatch')

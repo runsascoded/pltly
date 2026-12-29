@@ -505,6 +505,13 @@ function SvgPlotView({
       hollow: (i: number) => { const n = nameOf(i); return !!n && hidden.has(n) },
       fontWeight: (i: number) => boldEnabled && boldWeight !== 'normal' && soloTrace !== null && nameOf(i) === soloTrace ? boldWeight : undefined,
       pinned: (i: number) => soloTrace !== null && nameOf(i) === soloTrace,
+      // pinned, when a part pins (a shape's item never does); else shown, when a part toggles
+      aria: (i: number) => {
+        const n = nameOf(i)
+        if (!n) return {}
+        if (clickEnabled && itemShape(i) === null) return { pressed: n === soloTrace, hidden: hidden.has(n) }
+        return toggles ? { pressed: !hidden.has(n) } : {}
+      },
       pinBox: legendPinStyle === 'box',
       ...legendItem && {
         renderItem: legendItem.render,

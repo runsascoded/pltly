@@ -45,7 +45,7 @@ src/
 │   ├── useBreakpoints.ts
 │   ├── useTheme.ts
 │   ├── useLegendHover.ts    # Plotly's legend hover, by part (swatch / label, by the pointer's x), for `legend.swatch` / `label`
-│   ├── LegendItem.tsx       # <LegendItem>: an HTML legend's swatch + label (box, line, icon; hollow when `hidden`); `onTarget` splits the parts' hover and click; a tab stop (Enter / Space the label, Shift the swatch)
+│   ├── LegendItem.tsx       # <LegendItem>: an HTML legend's swatch + label (box, line, icon; hollow when `hidden`); `onTarget` splits the parts' hover and click; a tab stop (Enter / Space the label, Shift the swatch; `aria-pressed`: pinned, else shown)
 │   ├── useSoloTrace.ts
 │   ├── useTraceHighlight.ts  # Decoupled highlight/solo for custom legends
 │   ├── usePlotlyBrush.ts     # Selection brushing via Plotly events
