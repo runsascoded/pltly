@@ -1,0 +1,71 @@
+/**
+ * The hover dock (`hover: 'dock'`, both backends' `<Plot>`): the numbers at the hovered or pinned x, in a panel under
+ * the chart, in place of the box over it. The box sits nearest the data and hides some of it; the dock hides nothing,
+ * keeps its place when pinned, and suits phones, where a box would sit under the thumb. `hover: 'auto'` docks on
+ * devices with no hover (`(hover: none)`) and keeps the box with a mouse.
+ *
+ * - **Rows**: the chart's table (`figureTable`) at that x: a row per series with a value there (a swatch in its color,
+ *   its name, the value as its hover formats it), in the legend's order (a stack top-first), and the Total over a
+ *   stack. `dock.render` replaces them.
+ * - **Hover shows, click pins**: a pinned x stays while the pointer moves elsewhere (as a pinned legend item does),
+ *   until a click on it again, its ×, Escape, or a click outside the chart and dock.
+ * - **Touch**: hover is ignored; a tap pins, and a scrub (`touch: 'scrub'`) moves the pin.
+ * - **A fixed height** (`--pltly-dock-height`, about 4 lines), scrolling inside, so the page under it doesn't move.
+ *   With nothing hovered or pinned it shows `dock.rest` (the latest numbers, a summary), else a hint.
+ *
+ * Class names to find the parts by (`pltly-dock`, `-head`, `-rows`, `-row`, `-swatch`, `-unpin`, `-rest`); custom
+ * properties to theme it: `--pltly-dock-height`, `--pltly-dock-border`.
+ */
+import { type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { type TableCell, type TableLayout, type TableTrace } from '../core/table.js';
+import type { CustomHoverHandlers } from './plot-props.js';
+/** Where a chart's hover readout goes: a box over it (plotly's), a dock under it, or the box with a mouse and the dock
+ *  without one */
+export type HoverPlacement = 'box' | 'dock' | 'auto';
+export interface DockRow {
+    name: string;
+    value: TableCell;
+    /** As the dock shows it (the series' hover format) */
+    text: string;
+    /** Its swatch; `null` for none (a Total, per-point colors) */
+    color: string | null;
+}
+export interface DockReadout {
+    /** The x value (a horizontal bar chart's y), as plotted */
+    x: TableCell;
+    /** As the dock's head shows it (`dock.formatX`) */
+    label: string;
+    /** Each series with a value at `x`, then the Total over a stack */
+    rows: DockRow[];
+    pinned: boolean;
+}
+export interface HoverDockOptions {
+    /** What the dock shows with nothing hovered or pinned, e.g. the latest numbers or the view's totals. Default: a hint
+     *  ("Hover over the chart for its numbers; click to pin them", or "Tap …" without hover) */
+    rest?: ReactNode;
+    /** Its content for a hovered or pinned x, in place of the rows */
+    render?: (readout: DockReadout) => ReactNode;
+    /** The x value in the dock's head. Default: as plotted */
+    formatX?: (x: TableCell) => string;
+    className?: string;
+    style?: CSSProperties;
+}
+/** What `useHoverDock` takes of `<Plot>`'s props */
+export interface HoverDockProps {
+    data: readonly TableTrace[];
+    layout?: TableLayout;
+    hover?: HoverPlacement;
+    dock?: HoverDockOptions;
+    /** An app's own `customHover`: no dock */
+    customHover?: CustomHoverHandlers;
+}
+export interface HoverDock {
+    /** Docked: the handlers both backends take as `customHover` (events only, no box) */
+    customHover?: CustomHoverHandlers;
+    /** The hover mode the dock reads events in: `'closest'` for horizontal bars (the bar under the pointer; the SVG
+     *  backend has no `'y'`) */
+    hovermode: 'x' | 'closest';
+    /** The dock, for under the chart; `null` when not docked */
+    node: ReactNode;
+}
+export declare function useHoverDock({ data, layout, hover, dock, customHover }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock;

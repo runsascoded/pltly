@@ -18,6 +18,7 @@ import { type MarkerSymbol } from './symbols.js';
 import type { AxisTickMode, AxisValue, ExponentFormat, ShowAffix, TickMode } from './ticks.js';
 import type { RangeMode } from './autorange.js';
 import type { PatternLayout } from './pattern.js';
+import type { LegendTargetConfig } from '../interaction/legend-targets.js';
 export declare class UnsupportedFeatureError extends Error {
     readonly attribute: string;
     constructor(attribute: string, detail?: string);
@@ -676,9 +677,19 @@ export interface LegendLayout {
      *  `bordercolor`). */
     visible?: boolean;
     /** What clicking an entry does: `'toggleothers'` (pltly's default) solos its trace, which a second click (or
-     *  clicking outside) undoes; `false`, nothing (as `disableSoloTrace`). plotly's default, `'toggle'` (hiding the
-     *  clicked trace), isn't supported. */
-    itemclick?: 'toggleothers' | false;
+     *  clicking outside) undoes; `'toggle'` (plotly's default) hides or shows it; `false`, nothing (as
+     *  `disableSoloTrace`). The default for `swatch.click` and `label.click`. */
+    itemclick?: 'toggleothers' | 'toggle' | false;
+    /** pltly's (plotly ignores it): what the swatch does, apart from the label. `click`: `'pin'` (as `'toggleothers'`),
+     *  `'toggle'` (the swatch hollow while its trace is hidden) or `false`; `hover`: highlight the `'trace'` (default),
+     *  its `'group'` (every trace in its `legendgroup`), or nothing. When they differ from the label's, each has its own
+     *  hit region. */
+    swatch?: LegendTargetConfig;
+    /** pltly's (plotly ignores it): what the label (the entry's text) does; as `swatch` */
+    label?: LegendTargetConfig;
+    /** pltly's (plotly ignores it): when the swatch or the label toggles, a last entry, "Hide all" (or "Show all" when
+     *  every trace is hidden) */
+    showall?: boolean;
     /** `false`: double-clicking an entry doesn't un-solo. */
     itemdoubleclick?: false;
     /** @deprecated No effect in pltly: clicks solo a trace (with the traces of its `legendgroup` that aren't in the

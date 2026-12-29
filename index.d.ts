@@ -40,6 +40,7 @@ export { getResponsiveTicks, createLayout, type ResponsiveTicksOptions, type Cre
 export { lerp, narrowYearTicks, responsiveMargins, } from './plotly/responsive.js';
 export { fadeColor, lightenColor, type FadeOptions, } from './plotly/fade.js';
 export { themedLayout, themedHoverLabel, DARK_THEME, LIGHT_THEME, type PlotTheme, } from './plotly/theme.js';
+export { defaultHovermode, traceColors, withHoverColors, withHoverLabelDefaults, TRACE_BGCOLOR, type DefaultHovermode, } from './plotly/hover-defaults.js';
 export { stackTraceorder, withStackTraceorder, type StackOrderTrace, type StackOrderLayout, } from './plotly/stack-order.js';
 export { repelLabels, repelToAnnotations, } from './plotly/repel.js';
 export { type RepelPoint, type RepelObstacle, type RepelOptions, type RepelOffset, type RepelPlacement, type RepelLayout, } from './plotly/repel-types.js';
@@ -61,6 +62,7 @@ export { useTheme, type UseThemeOptions, } from './react/useTheme.js';
 export { usePlotlyHoverDismiss, } from './react/usePlotlyHoverDismiss.js';
 export { useCustomHover, type HoverPoint, type HoverGroup, type CustomHoverState, type UseCustomHoverOptions, type UseCustomHoverReturn, } from './react/useCustomHover.js';
 export { HoverBox, type HoverBoxProps, } from './react/HoverBox.js';
+export { useHoverDock, type DockReadout, type DockRow, type HoverDock, type HoverDockOptions, type HoverDockProps, type HoverPlacement, } from './react/HoverDock.js';
 export { useRepelLabels, } from './react/useRepelLabels.js';
 export { useLegendDragReorder, } from './react/useLegendDragReorder.js';
 export { SeriesIcon, LabelIcon, type SeriesIconProps, } from './react/SeriesIcon.js';

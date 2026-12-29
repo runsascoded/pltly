@@ -35,3 +35,8 @@ export declare function contrast(c: string): string;
 /** tinycolor's `getLuminance` (WCAG relative luminance, alpha ignored), as plotly picks its zoom box's shade by.
  *  A CSS hook (`var(--x, fallback)`) reads its fallback; an unreadable color, 0. */
 export declare function luminance(c: string): number;
+/** WCAG contrast ratio (1–21) between two colors, each over white where translucent */
+export declare function contrastRatio(a: string, b: string): number;
+/** Text that reads on a background (WCAG AA, 4.5:1): the first of `prefer` that does, else plotly's `contrast` pick
+ *  (`#444` or white) if it does, else black or white, whichever reads better */
+export declare function readableText(bg: string, prefer?: readonly (string | undefined)[]): string;

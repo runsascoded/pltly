@@ -1,12 +1,14 @@
 /** Renders the legend, and scrolls it when it's taller than `maxheight`. */
 import { type ReactNode } from 'react';
-import type { LegendEntry, LegendItemScene, LegendItemSize, LegendScene } from './legend.js';
+import { type LegendEntry, type LegendItemScene, type LegendItemSize, type LegendScene } from './legend.js';
+import type { LegendTarget } from '../interaction/legend-targets.js';
 import { type MarkerSymbol } from './symbols.js';
-/** Legend item event hooks (interaction lives in `<SvgPlot>`; `SceneSvg` only forwards). */
+/** Legend item event hooks (interaction lives in `<SvgPlot>`; `SceneSvg` only forwards). `target`: the part under
+ *  the pointer, with `split` (else `'label'`, for the whole item); "Hide all" (`SHOW_ALL_TRACE`) is a label. */
 export interface LegendItemHandlers {
-    onMouseOver?: (trace: number) => void;
-    onMouseOut?: (trace: number) => void;
-    onClick?: (trace: number) => void;
+    onMouseOver?: (trace: number, target: LegendTarget) => void;
+    onMouseOut?: (trace: number, target: LegendTarget) => void;
+    onClick?: (trace: number, target: LegendTarget) => void;
     onDoubleClick?: (trace: number) => void;
 }
 /** A custom legend item's interaction state. */
@@ -39,6 +41,11 @@ export interface LegendRenderOpts {
     renderItem?: LegendItemRenderer['render'];
     /** Each custom item's state, by trace index. */
     itemState?: (trace: number) => LegendItemState;
+    /** A hit region for the swatch and one for the label (`.pltly-legend-swatch-hit`, `.pltly-legend-label-hit`), in
+     *  place of the item's one, so handlers get the part (`legend.swatch` / `legend.label`). Custom items keep one. */
+    split?: boolean;
+    /** Whether a trace's swatch is drawn hollow (toggled off, `legend.swatch.click: 'toggle'`) */
+    hollow?: (trace: number) => boolean;
 }
 /** A marker: a `<circle>`, or the symbol's path (`symbolPath`) at the point. */
 export declare function MarkerShape({ symbol, x, y, r, fill, opacity, stroke, strokeWidth, className }: {
@@ -52,9 +59,11 @@ export declare function MarkerShape({ symbol, x, y, r, fill, opacity, stroke, st
     strokeWidth: number;
     className?: string;
 }): import("react/jsx-runtime").JSX.Element;
-/** A legend item's symbol, drawn as plotly layers it: fill, line, bar, marker, "Aa" (also in the unified hover box). */
-export declare function SymbolShapes({ symbol: { fill, line, marker, bar, sample } }: {
+/** A legend item's symbol, drawn as plotly layers it: fill, line, bar, marker, "Aa" (also in the unified hover box).
+ *  `hollow` (a trace toggled off): outlines in its colors, a line dotted. */
+export declare function SymbolShapes({ symbol, hollow }: {
     symbol: Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'>;
+    hollow?: boolean;
 }): import("react/jsx-runtime").JSX.Element;
 export declare function LegendLayer({ legend, opts }: {
     legend: LegendScene;

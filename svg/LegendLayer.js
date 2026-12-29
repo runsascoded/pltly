@@ -1,6 +1,7 @@
-import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 /** Renders the legend, and scrolls it when it's taller than `maxheight`. */
 import { useEffect, useId, useRef, useState } from 'react';
+import { SHOW_ALL_TRACE } from './legend.js';
 import { BarSwatch } from './PatternFill.js';
 import { TextAt, TextLines } from './TextLines.js';
 import { symbolPath } from './symbols.js';
@@ -8,6 +9,8 @@ const { max, min } = Math;
 // plotly: components/legend/constants.ts
 const SCROLLBAR_COLOR = '#808BA4';
 const IDLE = { hovered: false, pinned: false, active: false, dimmed: false };
+/** A hollow swatch's outline, px */
+const HOLLOW_STROKE = 1.5;
 /** A marker: a `<circle>`, or the symbol's path (`symbolPath`) at the point. */
 export function MarkerShape({ symbol, x, y, r, fill, opacity, stroke, strokeWidth, className }) {
     const style = {
@@ -20,8 +23,14 @@ export function MarkerShape({ symbol, x, y, r, fill, opacity, stroke, strokeWidt
     const d = symbolPath(symbol, r);
     return d === null ? _jsx("circle", { cx: x, cy: y, r: r, ...style }) : _jsx("path", { transform: `translate(${x},${y})`, d: d, ...style });
 }
-/** A legend item's symbol, drawn as plotly layers it: fill, line, bar, marker, "Aa" (also in the unified hover box). */
-export function SymbolShapes({ symbol: { fill, line, marker, bar, sample } }) {
+/** A legend item's symbol, drawn as plotly layers it: fill, line, bar, marker, "Aa" (also in the unified hover box).
+ *  `hollow` (a trace toggled off): outlines in its colors, a line dotted. */
+export function SymbolShapes({ symbol, hollow }) {
+    const { fill, line, marker, bar, sample } = symbol;
+    if (hollow) {
+        const w = HOLLOW_STROKE;
+        return (_jsxs("g", { className: "pltly-legend-hollow", children: [fill && _jsx("rect", { x: fill.x + w / 2, y: fill.y + w / 2, width: max(fill.width - w, 0), height: max(fill.height - w, 0), fill: "none", stroke: fill.color, strokeWidth: w }), line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: max(min(line.width, 2), 1), strokeDasharray: "1 3", strokeLinecap: "round" }), bar && _jsx("rect", { x: bar.x + w / 2, y: bar.y + w / 2, width: max(bar.width - w, 0), height: max(bar.height - w, 0), fill: "none", stroke: bar.fill, strokeWidth: w }), marker && _jsx(MarkerShape, { symbol: marker.symbol, x: marker.x, y: marker.y, r: max(marker.r - w / 2, 1), fill: "none", opacity: 1, stroke: marker.color, strokeWidth: w }), sample && _jsx(TextAt, { t: sample, className: "pltly-text-sample" })] }));
+    }
     return (_jsxs(_Fragment, { children: [fill && _jsx("rect", { className: "pltly-fill-swatch", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: fill.color }), line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined }), bar && _jsx(BarSwatch, { bar: bar }), marker && _jsx(MarkerShape, { symbol: marker.symbol, x: marker.x, y: marker.y, r: marker.r, fill: marker.color, opacity: marker.opacity, stroke: marker.lineColor, strokeWidth: marker.lineWidth }), sample && _jsx(TextAt, { t: sample, className: "pltly-text-sample" })] }));
 }
 function LegendItem({ item, font, opts }) {
@@ -29,9 +38,26 @@ function LegendItem({ item, font, opts }) {
     const h = opts?.handlers;
     const weight = opts?.fontWeight?.(item.trace);
     const pinned = !!opts?.pinned?.(item.trace);
-    return (_jsxs("g", { className: pinned ? 'pltly-legend-item pltly-legend-item--pinned' : 'pltly-legend-item', "data-trace": item.trace, "data-name": item.name, opacity: item.opacity === 1 ? undefined : item.opacity, onMouseOver: h?.onMouseOver && (() => h.onMouseOver(item.trace)), onMouseOut: h?.onMouseOut && (() => h.onMouseOut(item.trace)), onClick: h?.onClick && (() => h.onClick(item.trace)), onDoubleClick: h?.onDoubleClick && (() => h.onDoubleClick(item.trace)), children: [pinned && opts?.pinBox && !custom && (_jsx("rect", { className: "pltly-legend-pin", x: hit.x, y: hit.y, width: hit.width, height: hit.height, rx: 3, fill: font.color, fillOpacity: 0.1, stroke: font.color, strokeOpacity: 0.4, pointerEvents: "none" })), custom
+    const all = item.trace === SHOW_ALL_TRACE;
+    const split = !!opts?.split && !custom && !all;
+    /** A hit region's events, for its part */
+    const on = (target) => ({
+        onMouseOver: h?.onMouseOver && (() => h.onMouseOver(item.trace, target)),
+        onMouseOut: h?.onMouseOut && (() => h.onMouseOut(item.trace, target)),
+        onClick: h?.onClick && (() => h.onClick(item.trace, target)),
+    });
+    // the swatch's region runs to just before the text
+    const edge = min(max(text.x - 2, hit.x), hit.x + hit.width);
+    const hitProps = { fill: 'transparent', pointerEvents: 'all', style: { cursor: 'pointer' } };
+    return (_jsxs("g", { className: [
+            'pltly-legend-item',
+            pinned && 'pltly-legend-item--pinned',
+            all && 'pltly-legend-all',
+        ].filter(Boolean).join(' '), "data-trace": item.trace, "data-name": item.name, opacity: item.opacity === 1 ? undefined : item.opacity, ...!split && on('label'), onDoubleClick: h?.onDoubleClick && !all ? () => h.onDoubleClick(item.trace) : undefined, children: [pinned && opts?.pinBox && !custom && (_jsx("rect", { className: "pltly-legend-pin", x: hit.x, y: hit.y, width: hit.width, height: hit.height, rx: 3, fill: font.color, fillOpacity: 0.1, stroke: font.color, strokeOpacity: 0.4, pointerEvents: "none" })), custom
                 ? (_jsx("g", { className: "pltly-legend-custom", transform: `translate(${custom.x},${custom.y})`, children: opts?.renderItem?.(custom.entry, opts.itemState?.(item.trace) ?? IDLE) }))
-                : (_jsxs(_Fragment, { children: [_jsx("g", { className: "pltly-legend-symbol", opacity: item.symbolOpacity === 1 ? undefined : item.symbolOpacity, children: _jsx(SymbolShapes, { symbol: item }) }), _jsx("text", { x: text.x, y: text.y, textAnchor: "start", fontSize: font.size, fill: font.color, fontFamily: font.family, fontWeight: weight, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: text.lines, x: text.x, y: text.y }) })] })), _jsx("rect", { className: "pltly-legend-hit", x: hit.x, y: hit.y, width: hit.width, height: hit.height, fill: "transparent", pointerEvents: "all", style: { cursor: 'pointer' } })] }));
+                : (_jsxs(_Fragment, { children: [_jsx("g", { className: "pltly-legend-symbol", opacity: item.symbolOpacity === 1 ? undefined : item.symbolOpacity, children: _jsx(SymbolShapes, { symbol: item, hollow: opts?.hollow?.(item.trace) }) }), _jsx("text", { x: text.x, y: text.y, textAnchor: "start", fontSize: font.size, fill: font.color, fontFamily: font.family, fontWeight: weight, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: text.lines, x: text.x, y: text.y }) })] })), split
+                ? (_jsxs(_Fragment, { children: [_jsx("rect", { className: "pltly-legend-hit pltly-legend-swatch-hit", x: hit.x, y: hit.y, width: edge - hit.x, height: hit.height, ...hitProps, ...on('swatch') }), _jsx("rect", { className: "pltly-legend-hit pltly-legend-label-hit", x: edge, y: hit.y, width: hit.x + hit.width - edge, height: hit.height, ...hitProps, ...on('label') })] }))
+                : _jsx("rect", { className: "pltly-legend-hit", x: hit.x, y: hit.y, width: hit.width, height: hit.height, ...hitProps })] }));
 }
 /**
  * Wheel, touch drag, and scrollbar drag. Past either end, wheel and touch go on to scroll the page.

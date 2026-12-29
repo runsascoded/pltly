@@ -15,8 +15,9 @@
 import { type CSSProperties, type ReactNode } from 'react';
 import { type AxisId, type Layout, type Trace } from './schema.js';
 import { type Scene } from './scene.js';
-import type { MeasureText } from './legend.js';
+import { type MeasureText } from './legend.js';
 import { type StyleFn } from '../interaction/fade.js';
+import { type OnLegendItem } from '../interaction/legend-targets.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
 import { type HoverEvent } from './HoverLayer.js';
 import { type LegendItemRenderer, type LegendRenderOpts } from './LegendLayer.js';
@@ -47,6 +48,14 @@ export interface SvgInteractionProps {
     onHoverTraceChange?: (name: string | null) => void;
     /** Pin reset by outside click / legend double-click. */
     onResetSolo?: () => void;
+    /** Every legend item event: a click or hover, on its swatch or label (`layout.legend.swatch` / `label` set what
+     *  each does). Return `false` to skip the built-in action. */
+    onLegendItem?: OnLegendItem;
+    /** Controlled hidden traces (`legend.swatch.click: 'toggle'`, or `itemclick: 'toggle'`); pair with
+     *  `onHiddenTracesChange` */
+    hiddenTraces?: readonly string[];
+    /** Traces toggled off or on in the legend: every hidden trace's name */
+    onHiddenTracesChange?: (names: string[]) => void;
     /** Inactive-trace opacity when `inactiveStyle` is absent (default 0.3). */
     fadeOpacity?: number;
     /** Overrides for the active trace (nested plotly attrs, e.g. `{ line: { width: 5 } }`). */

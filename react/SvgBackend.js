@@ -13,12 +13,14 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mergePlotLayouts } from './mergePlotLayouts.js';
 import { dataTableOptions, PlotDataTable } from './PlotDataTable.js';
+import { useHoverDock } from './HoverDock.js';
 import { useTheme } from './useTheme.js';
 import { useFittedTicks } from './useFittedTicks.js';
 import { useMatchMedia } from './useMatchMedia.js';
 import { usePlotlyConfig } from './PlotlyProvider.js';
 import { SVG_LEGEND, useLegendDragReorder } from './useLegendDragReorder.js';
-import { themedHoverLabel, themedLayout } from '../plotly/theme.js';
+import { themedLayout } from '../plotly/theme.js';
+import { defaultHovermode, withHoverColors, withHoverLabelDefaults } from '../plotly/hover-defaults.js';
 import { stackTraceorder, withStackTraceorder } from '../plotly/stack-order.js';
 import { autoMobileLayout } from '../mobile/touch.js';
 import { SvgPlot } from '../svg/SvgPlot.js';
@@ -88,7 +90,7 @@ export function SvgBackend(props) {
 function SvgBackendView({ onDrawn, ...props }) {
     const providerConfig = usePlotlyConfig();
     checkSvgProps(props, providerConfig);
-    const { data, layout: userLayout, style, strict, disableMobileFix = false, disableTheme = false, fitTicks = true, legendRow, boldWeight, customHover, xRange, } = props;
+    const { data, layout: userLayout, style, strict, disableMobileFix = false, disableTheme = false, fitTicks = true, legendRow, boldWeight, customHover: ownCustomHover, xRange, } = props;
     const { theme } = useTheme();
     const isTouch = !useMatchMedia('(hover: hover)');
     const touch = props.config?.touch ?? (props.config?.touchDrag ? 'drag' : 'scroll');
@@ -97,9 +99,12 @@ function SvgBackendView({ onDrawn, ...props }) {
     // needs `pan` on every device)
     const lacksPan = !moduleOf(props.modules, 'pan') && gestureAsks(userLayout ?? {}, props.config?.scrollZoom, touch).length > 0;
     const mobileFix = !disableMobileFix && touch === 'scroll' && !lacksPan;
+    const ref = useRef(null);
+    // `hover: 'dock'`: the numbers under the chart, through the `customHover` events
+    const dock = useHoverDock({ data, layout: userLayout, hover: props.hover, dock: props.dock, customHover: ownCustomHover }, ref);
+    const customHover = ownCustomHover ?? dock.customHover;
     // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
     const hasCustomHover = !!customHover;
-    const ref = useRef(null);
     // a controlled x range: the fitted ticks fit it (and not the drag's relayouts)
     const controlledX = xRange !== undefined;
     const xKey = xRangeKey(xRange);
@@ -109,12 +114,13 @@ function SvgBackendView({ onDrawn, ...props }) {
     const applyTicks = fittedTicks.apply;
     // (a string, so a new `data` array alone doesn't rebuild the layout)
     const stackOrder = useMemo(() => stackTraceorder(data, rangedLayout), [data, rangedLayout]);
+    const autoHovermode = useMemo(() => defaultHovermode(data), [data]);
     const layout = useMemo(() => {
         const merged = withStackTraceorder(applyTicks(mergePlotLayouts(disableTheme ? {} : themedLayout(theme), mobileFix ? autoMobileLayout(isTouch) : {}, rangedLayout)), stackOrder);
         if (hasCustomHover)
-            return { ...merged, hovermode: 'x' };
-        return disableTheme ? merged : themedHoverLabel(merged, theme);
-    }, [disableTheme, mobileFix, theme, isTouch, rangedLayout, hasCustomHover, applyTicks, stackOrder]);
+            return { ...merged, hovermode: ownCustomHover ? 'x' : dock.hovermode };
+        return withHoverLabelDefaults(merged, theme, { hovermode: autoHovermode, themed: !disableTheme });
+    }, [disableTheme, mobileFix, theme, isTouch, rangedLayout, hasCustomHover, ownCustomHover, dock.hovermode, applyTicks, stackOrder, autoHovermode]);
     const userOnRelayout = props.onRelayout;
     const onRelayout = useCallback(update => {
         if (!controlledX)
@@ -123,9 +129,9 @@ function SvgBackendView({ onDrawn, ...props }) {
     }, [fittedTicks, userOnRelayout, controlledX]);
     const highlight = props.highlight;
     const plotData = useMemo(() => {
-        const d = hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none', hovertemplate: undefined })) : data;
+        const d = hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none', hovertemplate: undefined })) : withHoverColors(data, layout);
         return highlight ? highlight.fadeTraces(d) : d;
-    }, [data, hasCustomHover, highlight]);
+    }, [data, hasCustomHover, highlight, layout]);
     // `onTraceReorder`: drag legend items to reorder, re-attached after each render (as on the plotly backend)
     const names = useMemo(() => props.traceNames ?? data.map(t => t.name).filter((n) => !!n), [props.traceNames, data]);
     const { handlers: { onUpdate: attachDrag }, isDragging } = useLegendDragReorder(ref, names, props.onTraceReorder, SVG_LEGEND);
@@ -165,8 +171,9 @@ function SvgBackendView({ onDrawn, ...props }) {
         document.addEventListener('touchstart', onTouchOutside, { passive: true });
         return () => document.removeEventListener('touchstart', onTouchOutside);
     }, [dismissCustomHover]);
-    return (_jsxs("div", { ref: ref, onMouseLeave: customHover?.handleMouseLeave, style: { width: '100%', ...(disableMobileFix ? {} : TOUCH_SAFE_STYLE), ...style }, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), children: [_jsx(SvgPlot, { data: plotData, layout: layout, 
+    const plot = (_jsxs("div", { ref: ref, onMouseLeave: customHover?.handleMouseLeave, style: { width: '100%', ...(disableMobileFix ? {} : TOUCH_SAFE_STYLE), ...style }, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), children: [_jsx(SvgPlot, { data: plotData, layout: layout, 
                 // fill the container, as the plotly backend's graph div does (`style={{ height: 540 }}`
                 // sizes the plot; with no container height, the default 450 applies)
-                style: FILL_HEIGHT, strict: strict, modules: props.modules, disableLegendHover: highlight ? true : props.disableLegendHover, disableSoloTrace: highlight ? true : props.disableSoloTrace, disableSoloDismiss: props.disableSoloDismiss, soloMode: highlight ? undefined : props.soloMode, traceNames: props.traceNames, soloTrace: props.soloTrace, onSoloTraceChange: props.onSoloTraceChange, externalActiveTrace: highlight ? highlight.activeTrace : props.externalActiveTrace, onActiveTraceChange: highlight ? undefined : props.onActiveTraceChange, onHoverTraceChange: highlight ? undefined : props.onHoverTraceChange, onResetSolo: props.onResetSolo, fadeOpacity: props.fadeOpacity, activeStyle: props.activeStyle, inactiveStyle: props.inactiveStyle, fadeInactiveAxis: props.fadeInactiveAxis, boldWeight: boldWeight ?? providerConfig.boldWeight ?? 600, legendPinStyle: props.legendPinStyle, onHover: customHover?.handleHover ?? props.onHover, onUnhover: customHover?.handleUnhover ?? props.onUnhover, onClick: customHover?.handleClick, onClickAnnotation: props.onClickAnnotation, onHoverAnnotation: props.onHoverAnnotation, onUnhoverAnnotation: props.onUnhoverAnnotation, disableHoverDismiss: props.disableHoverDismiss, unifiedHoverY: props.unifiedHoverY, linkedTraces: props.linkedTraces, legendItem: props.legendItem, onScene: onScene, onRelayout: onRelayout, doubleClick: props.config?.doubleClick, touch: touch, scrollZoom: props.config?.scrollZoom, xRange: xRange, onXRangeChange: props.onXRangeChange, onError: props.onError, errorFallback: props.errorFallback }), legendRow] }));
+                style: FILL_HEIGHT, strict: strict, modules: props.modules, disableLegendHover: highlight ? true : props.disableLegendHover, disableSoloTrace: highlight ? true : props.disableSoloTrace, disableSoloDismiss: props.disableSoloDismiss, soloMode: highlight ? undefined : props.soloMode, traceNames: props.traceNames, soloTrace: props.soloTrace, onSoloTraceChange: props.onSoloTraceChange, externalActiveTrace: highlight ? highlight.activeTrace : props.externalActiveTrace, onActiveTraceChange: highlight ? undefined : props.onActiveTraceChange, onHoverTraceChange: highlight ? undefined : props.onHoverTraceChange, onResetSolo: props.onResetSolo, onLegendItem: props.onLegendItem, hiddenTraces: props.hiddenTraces, onHiddenTracesChange: props.onHiddenTracesChange, fadeOpacity: props.fadeOpacity, activeStyle: props.activeStyle, inactiveStyle: props.inactiveStyle, fadeInactiveAxis: props.fadeInactiveAxis, boldWeight: boldWeight ?? providerConfig.boldWeight ?? 600, legendPinStyle: props.legendPinStyle, onHover: customHover?.handleHover ?? props.onHover, onUnhover: customHover?.handleUnhover ?? props.onUnhover, onClick: customHover?.handleClick, onClickAnnotation: props.onClickAnnotation, onHoverAnnotation: props.onHoverAnnotation, onUnhoverAnnotation: props.onUnhoverAnnotation, disableHoverDismiss: props.disableHoverDismiss, unifiedHoverY: props.unifiedHoverY, linkedTraces: props.linkedTraces, legendItem: props.legendItem, onScene: onScene, onRelayout: onRelayout, doubleClick: props.config?.doubleClick, touch: touch, scrollZoom: props.config?.scrollZoom, xRange: xRange, onXRangeChange: props.onXRangeChange, onError: props.onError, errorFallback: props.errorFallback }), legendRow] }));
+    return dock.node ? _jsxs(_Fragment, { children: [plot, dock.node] }) : plot;
 }

@@ -423,6 +423,9 @@ function layoutPointLabels(result, model, measure, t0) {
         return {
             d, removed, htx, hty, anchor, bx, by, ty0: numsBox.ascent, txwidth: numsBox.width, tx2width,
             offset: 0, del: false, pos: hty, crossPos: htx, numsBox, nameBox, fill: numsColor, stroke: contrastColor, numsFont, nameFont,
+            // the name's tag: the plot's background (plotly), or, where the page shows through it (so plotly's is white,
+            // a guess), the box's own background (`hoverlabel.bgcolor`, e.g. the page's: `withHoverLabelDefaults`)
+            nameBg: model.seeThrough && d.bgcolor && opacity(d.bgcolor) === 1 ? d.bgcolor : bgColor,
         };
     });
     avoidOverlaps(states, model, commonRect, mode);
@@ -466,7 +469,7 @@ function layoutPointLabels(result, model, measure, t0) {
                 ? { x: text2ShiftX + alignShift * HOVERTEXTPAD, y: posY, anchor, lines: s.nameBox.lines, font: s.nameFont }
                 : null,
             nameRect: s.nameBox && s.tx2width
-                ? { x: text2ShiftX + (alignShift - 1) * s.tx2width / 2, y: offset - by / 2 - 1, width: s.tx2width, height: by + 2, fill: addOpacity(bgColor, 0.8) }
+                ? { x: text2ShiftX + (alignShift - 1) * s.tx2width / 2, y: offset - by / 2 - 1, width: s.tx2width, height: by + 2, fill: addOpacity(s.nameBg, 0.8) }
                 : null,
         });
     }

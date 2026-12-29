@@ -1,10 +1,25 @@
+import type { LegendTarget } from '../interaction/legend-targets.js';
+/** Where a legend item's pointer is: its swatch (left of its text), or its label. Plotly's toggle rect covers both,
+ *  so it's by position. */
+export declare function legendTargetAt(item: Element, clientX: number): LegendTarget;
+/** How `useLegendHover` hands an item's hover on: `enter` / `leave` it, by part (with `split`, else always
+ *  `'label'`). Without one, hovering an item hovers its trace. */
+export interface LegendHoverRoute {
+    split: boolean;
+    enter: (name: string, target: LegendTarget) => void;
+    leave: (name: string, target: LegendTarget) => void;
+}
 /**
  * Attach mouseover/mouseout to Plotly's `.legend .traces` DOM elements.
  * Extracts trace name from `.legendtext`. Hover state (incl. the 16ms
- * mouseout debounce) is the shared `useHoverTrace`.
+ * mouseout debounce) is the shared `useHoverTrace`. With a `route`, it decides
+ * what an item's hover does (and, with `split`, follows the pointer from the
+ * swatch to the label within an item).
  */
-export declare function useLegendHover(plotRef: React.RefObject<HTMLDivElement>, traceNames: string[]): {
+export declare function useLegendHover(plotRef: React.RefObject<HTMLDivElement>, traceNames: string[], route?: LegendHoverRoute): {
     hoverTrace: string | null;
+    over: (name: string) => void;
+    out: () => void;
     handlers: {
         onInitialized: () => void;
         onUpdate: () => void;

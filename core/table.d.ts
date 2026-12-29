@@ -8,6 +8,8 @@ export interface DataTable {
     /** How a cell reads in a rounded CSV (`toCsv(table, { rounded: true })`): as the table shows it, without thousands
      *  separators, a currency symbol or an SI prefix. Default: `roundCell` */
     csvFormat?: (cell: TableCell, col: number) => string;
+    /** Each column's traces after the first (indices in the figure's `data`), a Total's none: their colors, say */
+    columnTraces?: number[][];
 }
 type Fields<K extends string> = {
     [k in K]?: unknown;
@@ -29,6 +31,10 @@ export interface FigureTableOpts {
      *  `'stack'` or `'relative'` and more than one bar column */
     total?: boolean;
 }
+/** A row's identity, from its x value as plotted (`rows[i][0]`) */
+export declare const cellKey: (x: TableCell) => string;
+/** The x value (a horizontal bar's y) of a trace's point, as its row in `figureTable` has it; `null` for none */
+export declare function pointX(trace: TableTrace, index: number): TableCell;
 /** A number with thousands separators, to 2 decimals unless whole; `null` as nothing */
 export declare function formatCell(cell: TableCell, col: number): string;
 /** A cell in a rounded CSV, as `formatCell` shows it without thousands separators: whole numbers as they are, others

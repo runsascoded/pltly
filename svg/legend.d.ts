@@ -305,6 +305,8 @@ export declare function layoutLegend(L: ResolvedLegend, gs: PlotSize, size: {
     height: number;
 }, autoexpand: boolean, measure: MeasureText, itemSize?: LegendItemSize): LegendLayoutResult;
 export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string, iw?: number): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'>;
+/** The `trace` of the legend's "Hide all" / "Show all" entry (`legend.showall`) */
+export declare const SHOW_ALL_TRACE = -1;
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
 export declare function legendInput(t: Trace, index: number, r: {
     kind: 'scatter' | 'bar';

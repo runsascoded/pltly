@@ -9,7 +9,7 @@
 export const DEFAULT_FADE_OPACITY = 0.3;
 const traceColor = (t) => t.line?.color ?? t.marker?.color ?? null;
 /**
- * Whether each trace counts as active for `active` (a trace name).
+ * Whether each trace counts as active for `active` (a trace name, or a `legendgroup`: its traces, shadows included).
  *
  * `showlegend:false` "shadow" traces (restart-segment lines, dashed gap bridges, faded "future"
  * segments, lightened rolling-avg overlays, etc.) follow their visible sibling instead of being
@@ -25,6 +25,9 @@ const traceColor = (t) => t.line?.color ?? t.marker?.color ?? null;
  * NOT exempt.)
  */
 export function traceActivity(traces, active) {
+    if (active !== null && typeof active === 'object') {
+        return traces.map(t => t.showlegend === false && t.hoverinfo === 'skip' ? 'exempt' : t.legendgroup === active.group ? 'active' : 'inactive');
+    }
     const visibleByGroup = new Map();
     if (active) {
         for (const trace of traces) {

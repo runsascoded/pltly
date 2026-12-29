@@ -1,5 +1,6 @@
 import { textShadow } from '../core/color.js';
 import { dashStyle } from './dash.js';
+import { legendTargets, togglesTraces } from '../interaction/legend-targets.js';
 import { patternScene } from './pattern.js';
 import { LINE_SPACING, measureLine, pointTextOffset, splitLines } from './text.js';
 const { abs, ceil, floor, max, min } = Math;
@@ -139,7 +140,16 @@ export function resolveLegend(inputs, legend, opts) {
     const xanchor = isRightAnchor(xanchorIn, x) ? 'right' : isCenterAnchor(xanchorIn, x) ? 'center' : 'left';
     const yanchor = isBottomAnchor(yanchorIn, y) ? 'bottom' : isMiddleAnchor(yanchorIn, y) ? 'middle' : 'top';
     // get_legend_data.ts: one entry per `showlegend` trace
-    const groups = legendGroups(inputs.filter(t => t.showlegend), traceorder);
+    const entries = inputs.filter(t => t.showlegend);
+    const groups = legendGroups(entries, traceorder);
+    // `showall`: "Hide all" / "Show all", last (a group of its own in a grouped legend)
+    if (legend.showall && togglesTraces(legendTargets(legend)) && groups.length) {
+        const all = showAllInput(entries.every(t => t.visible === 'legendonly'));
+        if (grouped && groups.length > 1)
+            groups.push([all]);
+        else
+            groups[groups.length - 1].push(all);
+    }
     const font = {
         family: legend.font?.family ?? opts.font.family,
         size: legend.font?.size ?? opts.font.size,
@@ -190,7 +200,8 @@ export function layoutLegend(L, gs, size, autoexpand, measure, itemSize) {
     // columns (vertical or grouped legends) at the farthest of them
     const textGap = iw + itemGap * 2;
     // (custom items: their box is the whole item)
-    const ownTextX = (t) => itemSize ? 0 : L.itemtextgap === undefined ? textGap : symbolExtent(t, iw) + L.itemtextgap;
+    // ("Hide all" has no symbol: its text starts where symbols do, except in a column)
+    const ownTextX = (t) => itemSize ? 0 : t.index === SHOW_ALL_TRACE ? itemGap : L.itemtextgap === undefined ? textGap : symbolExtent(t, iw) + L.itemtextgap;
     const columnTextX = max(0, ...L.groups.flat().map(ownTextX));
     const textX = (t) => isVertical || L.grouped ? columnTextX : ownTextX(t);
     const endPad = 2 * (bw + itemGap);
@@ -201,7 +212,8 @@ export function layoutLegend(L, gs, size, autoexpand, measure, itemSize) {
     const maxHeight = max(maxheight > 1 ? maxheight : maxheight * (useFullLayoutHeight ? size.height : gs.h), 30);
     // computeTextDimensions: a row is its text's height, plus the space plotly leaves (to at least 16px, + 3)
     const rowsIn = (font) => L.groups.map(g => g.map(t => {
-        if (itemSize) {
+        // ("Hide all" is text, in custom legends too)
+        if (itemSize && t.index !== SHOW_ALL_TRACE) {
             const entry = legendEntry(t);
             const box = itemSize(entry);
             return { t, entry, lines: [], width: box.width, text: box.height, space: 0 };
@@ -520,6 +532,17 @@ function textSample({ position, color, family, shadow }, x, y) {
     const { dx, dy, anchor } = pointTextOffset(position, TEXT_SAMPLE_SIZE, 0, 1);
     const s = textShadow(shadow, color);
     return { x: x + dx, y: y + dy, anchor, lines: ['Aa'], font: s ? { family, size: TEXT_SAMPLE_SIZE, color, shadow: s } : { family, size: TEXT_SAMPLE_SIZE, color } };
+}
+/** The `trace` of the legend's "Hide all" / "Show all" entry (`legend.showall`) */
+export const SHOW_ALL_TRACE = -1;
+/** "Show all" when every trace is hidden, else "Hide all": text, no symbol */
+function showAllInput(allHidden) {
+    return {
+        index: SHOW_ALL_TRACE, name: allHidden ? 'Show all' : 'Hide all', visible: true, showlegend: true, legendgroup: '', legendrank: Infinity,
+        opacity: 1, kind: 'scatter', hasLines: false, hasMarkers: false, lineColor: '', lineWidth: 0, dash: 'solid', markerColor: '', markerSize: 0,
+        markerOpacity: 1, markerLineColor: '', markerLineWidth: 0, markerSymbol: 'circle', textSample: null, fill: null, fillsToNext: false,
+        barColor: '', barPattern: null, barLineColor: '', barLineWidth: 0,
+    };
 }
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
 export function legendInput(t, index, r) {

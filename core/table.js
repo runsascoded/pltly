@@ -26,6 +26,14 @@ function num(v) {
         return +v;
     return null;
 }
+/** A row's identity, from its x value as plotted (`rows[i][0]`) */
+export const cellKey = (x) => typeof x === 'number' ? `n${x}` : `s${x}`;
+/** The x value (a horizontal bar's y) of a trace's point, as its row in `figureTable` has it; `null` for none */
+export function pointX(trace, index) {
+    const horizontal = trace.type === 'bar' && trace.orientation === 'h';
+    const cats = arr(horizontal ? trace.y : trace.x);
+    return cats ? category(cats[index]) : index;
+}
 /** An x value as a cell: a `Date` as its local date (plotly's reading of it), others as given */
 function category(v) {
     if (v === undefined || v === null || v === '')
@@ -118,6 +126,9 @@ export function figureTable(data, layout = {}, opts = {}) {
             return false;
         return obj(t.meta).table !== false && t.fill !== 'toself';
     });
+    const index = new Map();
+    data.forEach((t, i) => { if (!index.has(t))
+        index.set(t, i); });
     const keyOf = (t) => `${str(t.legendgroup)}\u0000${str(t.name)}`;
     const shown = new Set(drawn.filter(t => t.showlegend !== false).map(keyOf));
     const series = drawn.filter(t => t.showlegend !== false || shown.has(keyOf(t)));
@@ -144,8 +155,9 @@ export function figureTable(data, layout = {}, opts = {}) {
         const spec = numberSpec(horizontal ? t.xhoverformat : t.yhoverformat) ?? numberSpec(fromTemplate) ?? numberSpec(valAxis.hoverformat);
         const units = [valAxis.tickprefix, valAxis.ticksuffix].map(s => str(s).trim()).filter(Boolean).join(', ');
         const column = (key, name, group) => {
-            const col = columns.get(key) ?? { key, name, group, bar, values: new Map(), units: new Set() };
+            const col = columns.get(key) ?? { key, name, group, bar, values: new Map(), traces: [], units: new Set() };
             columns.set(key, col);
+            col.traces.push(index.get(t));
             col.bar || (col.bar = bar);
             col.spec ?? (col.spec = spec);
             col.units.add(units);
@@ -167,7 +179,7 @@ export function figureTable(data, layout = {}, opts = {}) {
             const x = cats ? category(cats[i]) : i;
             if (x === null)
                 continue;
-            const k = typeof x === 'number' ? `n${x}` : `s${x}`;
+            const k = cellKey(x);
             if (!seen.has(k)) {
                 seen.add(k);
                 xs.push(x);
@@ -210,7 +222,7 @@ export function figureTable(data, layout = {}, opts = {}) {
     const total = opts.total ?? ((barmode === 'stack' || barmode === 'relative') && bars.length > 1);
     const summed = bars.length ? bars : seriesCols;
     const rows = xs.map(x => {
-        const k = typeof x === 'number' ? `n${x}` : `s${x}`;
+        const k = cellKey(x);
         const vals = cols.map(c => c.values.get(k) ?? null);
         const row = [opts.formatX ? opts.formatX(x) : x, ...vals];
         if (total) {
@@ -237,6 +249,7 @@ export function figureTable(data, layout = {}, opts = {}) {
             const f = col > 0 ? csvs[col - 1] : undefined;
             return f && typeof cell === 'number' ? f(cell) : roundCell(cell, col);
         },
+        columnTraces: [...cols.map(c => c.traces), ...total ? [[]] : []],
     };
 }
 const csvCell = (v) => {

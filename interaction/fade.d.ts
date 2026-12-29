@@ -36,8 +36,13 @@ export interface FadeTrace {
 }
 /** Per-trace role while `active` is set: `null` when nothing is active. */
 export type TraceActivity = 'active' | 'inactive' | 'exempt';
+/** What's highlighted: a trace (by name, with its shadows), every trace in a `legendgroup` (a legend item's group
+ *  hover, `legend.swatch.hover: 'group'`), or nothing */
+export type ActiveSelection = string | {
+    group: string;
+} | null;
 /**
- * Whether each trace counts as active for `active` (a trace name).
+ * Whether each trace counts as active for `active` (a trace name, or a `legendgroup`: its traces, shadows included).
  *
  * `showlegend:false` "shadow" traces (restart-segment lines, dashed gap bridges, faded "future"
  * segments, lightened rolling-avg overlays, etc.) follow their visible sibling instead of being
@@ -52,14 +57,14 @@ export type TraceActivity = 'active' | 'inactive' | 'exempt';
  * convention for ±σ band edges, where the app drives its own restyles. (`hoverinfo: 'none'` is
  * NOT exempt.)
  */
-export declare function traceActivity(traces: readonly FadeTrace[], active: string | null): (TraceActivity | null)[];
+export declare function traceActivity(traces: readonly FadeTrace[], active: ActiveSelection): (TraceActivity | null)[];
 /**
  * Per-trace style overrides for `active` (index-aligned with `traces`; `null`/`undefined` = no
  * override). Active traces get `activeStyle`; inactive ones `inactiveStyle`, defaulting to
  * `{ opacity: fadeOpacity ?? 0.3 }`. Nothing is styled when no trace is active, for exempt
  * traces, or in `'hide'` mode.
  */
-export declare function fadeTargets(traces: readonly FadeTrace[], active: string | null, opts?: FadeOptions): StyleOverride[];
+export declare function fadeTargets(traces: readonly FadeTrace[], active: ActiveSelection, opts?: FadeOptions): StyleOverride[];
 /**
  * `soloMode: 'hide'`: every legend-visible trace except `active` becomes `visible: 'legendonly'`
  * (`showlegend:false` traces are left alone). Returns `traces` itself when nothing is active.

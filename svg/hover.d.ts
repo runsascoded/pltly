@@ -220,6 +220,8 @@ export interface HoverModel {
     };
     /** `combine(plot_bgcolor, paper_bgcolor)`, concrete (plotly's `bgColor` for labels/spikes). */
     bgColor: string;
+    /** Whether the page shows through the plot and paper (neither is opaque), so `bgColor` (white) is plotly's guess */
+    seeThrough?: boolean;
     /** Paper size (plotly's `outerContainer` box). */
     width: number;
     height: number;

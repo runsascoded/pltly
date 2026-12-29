@@ -19,6 +19,7 @@ export * from './useTheme.js';
 export * from './useTraceHighlight.js';
 export * from './useCustomHover.js';
 export * from './HoverBox.js';
+export * from './HoverDock.js';
 export * from './useAlignedDualAxes.js';
 export * from './useRepelLabels.js';
 export * from './useLegendPin.js';

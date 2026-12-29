@@ -351,7 +351,8 @@ const TITLE_SPEC = {
 /** pltly's floor for `legend.itemwidth` (plotly's is 30). */
 export const MIN_LEGEND_ITEM_WIDTH = 8;
 /** Legend titles, `itemgap`, `valign`, `indentation` and `itemsizing` are not modeled. Legend clicks are pltly's
- *  (hover / pin / solo): `itemclick` takes plotly's `'toggleothers'` (the same) or `false`. */
+ *  (hover / pin / solo, or toggle): `itemclick` takes plotly's `'toggleothers'` (pin), `'toggle'` or `false`, and
+ *  `swatch` / `label` set each target's apart. */
 const LEGEND_SPEC = {
     orientation: ['v', 'h'],
     x: isNumber,
@@ -375,7 +376,10 @@ const LEGEND_SPEC = {
     overflow: ['scroll', 'shrink'],
     scrollstart: ['start', 'end'],
     visible: [true, false],
-    itemclick: ['toggleothers', false],
+    itemclick: ['toggleothers', 'toggle', false],
+    swatch: { click: ['pin', 'toggle', false], hover: ['trace', 'group', false] },
+    label: { click: ['pin', 'toggle', false], hover: ['trace', 'group', false] },
+    showall: [true, false],
     itemdoubleclick: [false],
     groupclick: IGNORED,
     uirevision: IGNORED,

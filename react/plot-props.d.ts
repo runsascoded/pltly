@@ -7,6 +7,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { StyleFn } from '../interaction/fade.js';
 import type { XRange, XRangeInput } from '../core/x-range.js';
 import type { DataTableOptions } from './PlotDataTable.js';
+import type { HoverDockOptions, HoverPlacement } from './HoverDock.js';
+import type { OnLegendItem } from '../interaction/legend-targets.js';
 /** What `customHover` (`useCustomHover`'s return) wires into the plot. */
 export interface CustomHoverHandlers {
     /** Call from plotly_hover event handler */
@@ -94,6 +96,15 @@ export interface PlotBaseProps {
     /** Replace Plotly's native hover with custom React hover. When provided,
      *  suppresses native tooltips and wires plotly_hover/unhover to the hook's handlers. */
     customHover?: CustomHoverHandlers;
+    /** Where the hover readout goes: the box over the chart (`'box'`, the default), a dock under it (`'dock'`: the
+     *  numbers at the hovered or pinned x, at a fixed height; see `useHoverDock`), or the box with a mouse and the dock
+     *  on a device without hover (`'auto'`). An app's `customHover` replaces both.
+     *
+     *  The box sits nearest the data, and hides some of it; the dock hides nothing, keeps its place while pinned (so a
+     *  reader can compare it with other x's), and suits phones, where a box would sit under the thumb. */
+    hover?: HoverPlacement;
+    /** The dock's resting content, rows and style (`hover: 'dock'` / `'auto'`) */
+    dock?: HoverDockOptions;
     /** Enable drag-to-reorder legend items. Callback receives new trace name order. */
     onTraceReorder?: (newOrder: string[]) => void;
     /** Called when the active (highlighted) trace changes. null = no trace active. */
@@ -115,6 +126,14 @@ export interface PlotBaseProps {
     /** Called when solo/pin is reset (background click, double-click). For consumers
      *  with external solo state (custom legends). */
     onResetSolo?: () => void;
+    /** Every legend item event: a click or hover, on its swatch or its label (`layout.legend.swatch` / `label` set
+     *  what each does: pin, toggle, highlight the trace or its group). Return `false` to skip the built-in action. */
+    onLegendItem?: OnLegendItem;
+    /** Controlled hidden traces (toggled off in the legend: `legend.itemclick: 'toggle'`, or a target's
+     *  `click: 'toggle'`); pair with `onHiddenTracesChange` */
+    hiddenTraces?: readonly string[];
+    /** Traces toggled off or on in the legend: every hidden trace's name */
+    onHiddenTracesChange?: (names: string[]) => void;
     /** Opacity for faded (non-active) traces. 0–1. When set, overrides fadeColor's
      *  default HSL desaturation with a flat opacity. */
     fadeOpacity?: number;

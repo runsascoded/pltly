@@ -6,6 +6,7 @@ export * from './layout.js';
 export * from './responsive.js';
 export * from './fade.js';
 export * from './theme.js';
+export * from './hover-defaults.js';
 export * from './repel-types.js';
 export * from './repel.js';
 export * from './series-style.js';
