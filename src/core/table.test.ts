@@ -170,6 +170,37 @@ describe('figureTable', () => {
     expect(shown(table)).toEqual([['1', '1.3', '2.2', '3.5']])
   })
 
+  it("a part (`meta.table.part`): its series' column sums it, a column of its own follows; all-null cells blank", () => {
+    // crashes' homicides chart: counted homicides, the estimated part on them (`base`), no bar in a year with no reports
+    const years = [2021, 2022, 2023]
+    const counted = [10, 8.5, null]
+    const estimated = [0, 1.5, null]
+    const table = figureTable([
+      { type: 'bar', name: 'Car crash deaths', x: years, y: [30, 28, 31] },
+      { type: 'bar', name: 'Homicides', x: years, y: counted },
+      { type: 'bar', name: 'Homicides', x: years, y: estimated, base: counted, meta: { table: { part: 'estimated' } } },
+      { type: 'scatter', name: 'Ratio range', x: [2021, 2022, 2022, 2021], y: [3, 3.3, 2.8, 3], yaxis: 'y2', fill: 'toself' },
+      { type: 'scatter', name: 'Ratio', x: years, y: [3, 2.8, null], yaxis: 'y2' },
+    ], { yaxis2: { ticksuffix: '×' } })
+    expect(plain(table)).toEqual({
+      columns: ['Year', 'Car crash deaths', 'Homicides', 'Homicides (estimated)', 'Ratio (×)'],
+      rows: [[2021, 30, 10, 0, 3], [2022, 28, 10, 1.5, 2.8], [2023, 31, null, null, null]],
+    })
+    expect(shown(table)).toEqual([['2021', '30', '10', '0', '3'], ['2022', '28', '10', '1.50', '2.80'], ['2023', '31', '', '', '']])
+    expect(toCsv(table)).toBe('Year,Car crash deaths,Homicides,Homicides (estimated),Ratio (×)\n2021,30,10,0,3\n2022,28,10,1.5,2.8\n2023,31,,,\n')
+  })
+
+  it('`meta.table.column` names a part; a Total leaves parts out; a part listed first still follows its series', () => {
+    expect(plain(figureTable([
+      { type: 'bar', name: 'Fatal', x: [1, 2], y: [1, 2], meta: { table: { column: 'Fatal, projected' } } },
+      { type: 'bar', name: 'Fatal', x: [1, 2], y: [10, 20] },
+      { type: 'bar', name: 'Injury', x: [1, 2], y: [100, 200] },
+    ], { barmode: 'stack' }))).toEqual({
+      columns: ['x', 'Fatal', 'Fatal, projected', 'Injury', 'Total'],
+      rows: [[1, 11, 1, 100, 111], [2, 22, 2, 200, 222]],
+    })
+  })
+
   it('sums without float noise; numeric strings count; no traces, no rows', () => {
     expect(plain(figureTable([
       { type: 'bar', name: 'a', x: [1], y: [0.1] },

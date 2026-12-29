@@ -373,8 +373,11 @@ export {
 
 export {
   PlotDataTable,
+  useDataTable,
   type PlotDataTableProps,
   type DataTableOptions,
+  type DataTableLabels,
+  type DataTableParts,
 } from './react/PlotDataTable'
 
 // Mobile utilities

@@ -27,7 +27,7 @@ src/
 │   ├── errors.ts        # errorReporter: `onError` once per failure, until the plot draws (both backends)
 │   ├── notes.ts         # PlotNote (a shaded x-range or a point, with text): which notes cover an x, their dates, severity colors
 │   ├── means.ts         # MeanMode (all years, a trailing window, off), meanParam, meanLabel; positionMeans / trailingMeans, seriesMeans, meanLine (DOM-free: Workers' cards)
-│   ├── table.ts         # figureTable: a chart's plotted numbers (a row per x value, a column per legend item, a Total over stacked bars, display formats from its hovers); toCsv, csvFileName
+│   ├── table.ts         # figureTable: a chart's plotted numbers (a row per x value, a column per legend item, a part's own column (`meta.table.part`), a Total over stacked bars, display formats from its hovers); toCsv, csvFileName
 │   ├── x-range.ts       # A controlled x range (`xRange` / `onXRangeChange`, both backends): read from relayout updates, compared, set on a layout
 │   ├── colorway.ts      # DEFAULT_COLORWAY: plotly's trace colors (both backends, pies)
 │   ├── color.ts         # Color parse/mix/contrast (default grid color, bar opacity, text on a fill); internal, not exported from `pltly/core`
@@ -58,7 +58,7 @@ src/
 │   ├── useRepelLabels.ts
 │   ├── useNotes.ts          # Which plot notes are open: hovered (marker, covered point, row) or pinned; handlers for either backend's <Plot>
 │   ├── PlotNotes.tsx        # <PlotNotes>: the open notes' text below the plot
-│   ├── PlotDataTable.tsx    # <PlotDataTable>: a "Table" toggle (the numbers plotted, `figureTable`) and a "CSV" download under a chart; both backends' `datatable` prop renders it
+│   ├── PlotDataTable.tsx    # <PlotDataTable>: a "Table" toggle (the numbers plotted, `figureTable`) and a "CSV" download under a chart; both backends' `datatable` prop renders it. useDataTable: the buttons (icons, with tooltips) for a row the page has, the table apart
 │   └── index.ts
 ├── plotly/            # Plotly layout/trace helpers
 │   ├── traces.ts        # Build Plotly traces (line + stddev bands)

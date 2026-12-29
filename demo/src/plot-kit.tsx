@@ -1,5 +1,6 @@
 // The plot kit on both backends: `seriesTraces`, `legendBelow`, `yearTicks` / `hourTicks` sized by
-// `usePlotAreaWidth`, and the URL codecs and icons behind its controls. URL params: `x` (`years` |
+// `usePlotAreaWidth`, the URL codecs and icons behind its controls, and `useDataTable`'s buttons on each panel's top
+// row. URL params: `x` (`years` |
 // `hours`), `m` / `v` / `t` / `lg` (the kit's codecs), `w` (panel px), `backend` (only that one), `late` (ms
 // to show "Loading…" before mounting the plot, as apps that load data first do).
 import './page-theme'
@@ -12,8 +13,8 @@ import {
 } from 'pltly/core'
 import { HOUR_LABELS, hourTicks, legendBelow, seriesTraces, yearTicks, type PlotSeries } from 'pltly/plotly'
 import {
-  labelToggleOptions, legendModeToggleOptions, modeToggleOptions, Plot, PlotlyProvider, usePlotAreaWidth, valueToggleOptions,
-  type ToggleOption,
+  labelToggleOptions, legendModeToggleOptions, modeToggleOptions, Plot, PlotlyProvider, useDataTable, usePlotAreaWidth,
+  valueToggleOptions, type ToggleOption,
 } from 'pltly/react'
 
 import { BACKENDS, type Backend } from './backends'
@@ -72,9 +73,14 @@ function Panel({ backend, view, onFit }: { backend: Backend, view: View, onFit: 
     margin,
   }
   const loaded = useLoaded(LATE)
+  // The Table / CSV buttons at the right end of the panel's top row (`useDataTable`), the table under the plot
+  const { buttons, panel } = useDataTable({ data: traces, layout, name: `Trips by mode, ${x}` })
   return (
     <div className="panel">
-      <p className="tag">{backend}: plot area <output data-width={backend}>{plotWidth}</output>px</p>
+      <div className="tag-row" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2, fontSize: 13, maxWidth: width }}>
+        <p className="tag">{backend}: plot area <output data-width={backend}>{plotWidth}</output>px</p>
+        {loaded && buttons}
+      </div>
       {loaded
         ? (
           <div ref={ref} data-plot={backend} style={{ width, maxWidth: '100%' }}>
@@ -82,6 +88,7 @@ function Panel({ backend, view, onFit }: { backend: Backend, view: View, onFit: 
           </div>
         )
         : <p>Loading…</p>}
+      {loaded && panel}
     </div>
   )
 }
