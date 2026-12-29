@@ -12,7 +12,7 @@
  * `THEME_VARS`), so e.g. `.dark { --pltly-text: #ddd; --pltly-grid: #333 }` re-themes without a
  * relayout.
  */
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { yAxisIdOf, type AxisId, type Layout, type ShapeLayout, type Trace, type YAxisId } from './schema'
 import { layoutRange, layoutScene, marksInOrder, moduleOf, needsModule, reporter, type AxisScene, type BarMark, type GridScene, type HeatmapMark, type MainTitleScene, type ScatterMark, type Scene, type Segment, type TickLabel } from './scene'
 import type { ColorbarScene } from './colorbar'
@@ -209,11 +209,20 @@ const NO_PAN: Gestures = {
   ZoomLayer: () => null,
 }
 
-/** What a development build logs (once per page) for a plot whose drag would zoom, with `pan`. */
-const DRAG_NOTE = "[pltly] A plot leaves `dragmode` unset (plotly's default, 'zoom') but has no `pan` module, so dragging " +
-  "over it does nothing. To zoom, pass `pan` from 'pltly/svg/modules' in `modules`; to drop this note, set `dragmode: false`. " +
-  '(Development builds only, once per page.)'
+/** What a development build logs (once per page) for a plot whose drag would zoom, with `pan`: which plot (`which`),
+ *  then its element (DevTools highlights it) */
+const dragNote = (which: string) => `[pltly] A plot${which && ` (${which})`} leaves \`dragmode\` unset (plotly's ` +
+  "default, 'zoom') but has no `pan` module, so dragging over it does nothing. To zoom, pass `pan` from " +
+  "'pltly/svg/modules' in `modules`; to drop this note, set `dragmode: false`. (Development builds only, once per page.)"
 let dragNoted = false
+
+/** A plot, for a console note: its title, else its first traces' names */
+function plotLabel(layout: Layout, data: readonly Trace[]): string {
+  const title = typeof layout.title === 'string' ? layout.title : layout.title?.text
+  if (title) return `"${title}"`
+  const names = data.map(t => t.name).filter((n): n is string => !!n)
+  return names.length ? `traces ${names.slice(0, 3).join(', ')}${names.length > 3 ? ', …' : ''}` : ''
+}
 
 /** (Node's, or what a bundler writes in its place; the build has no Node types) */
 declare const process: { env: { NODE_ENV?: string } }
@@ -226,16 +235,27 @@ function isDev(): boolean {
 
 /** A plot that asks for gestures (`gestureAsks`) without the `pan` module: reported once per change (`strict`: thrown,
  *  to the error boundary). One that leaves `dragmode` unset asks for nothing (a drag just doesn't zoom), but a
- *  development build notes it, once per page: a plot that zoomed before `pan` was a module doesn't, silently. */
-function useGesturesReport(pan: boolean, layout: Layout, scrollZoom: boolean | undefined, touch: TouchMode, strict: boolean) {
+ *  development build notes it, once per page, once it has data (not a loading state's empty plot), naming it: a plot
+ *  that zoomed before `pan` was a module doesn't, silently. */
+function useGesturesReport(
+  pan: boolean,
+  layout: Layout,
+  data: readonly Trace[],
+  scrollZoom: boolean | undefined,
+  touch: TouchMode,
+  strict: boolean,
+  el: RefObject<HTMLElement>,
+) {
   const asked = pan ? '' : gestureAsks(layout, scrollZoom, touch).join(', ')
   useMemo(() => { if (asked) reporter(strict)(asked, needsModule('pan')) }, [asked, strict])
-  const wouldZoom = !pan && layout.dragmode === undefined && dragAxes(layout).length > 0
+  const wouldZoom = !pan && layout.dragmode === undefined && dragAxes(layout).length > 0 && data.some(t => t.visible !== false)
+  const label = wouldZoom ? plotLabel(layout, data) : ''
   useEffect(() => {
     if (!wouldZoom || dragNoted || !isDev()) return
     dragNoted = true
-    console.info(DRAG_NOTE)
-  }, [wouldZoom])
+    if (el.current) console.info(dragNote(label), el.current)
+    else console.info(dragNote(label))
+  }, [wouldZoom, label, el])
 }
 
 /** Pin `layout`'s axes to `scene`'s resolved ranges (plotly's `applyFadeSolo` pins them after a
@@ -400,7 +420,7 @@ function SvgPlotView({
   const touch: TouchMode = touchMode ?? (touchDrag ? 'drag' : 'scroll')
   // (a hook: read when the plot mounts, so later renders call the same hooks)
   const [{ usePan, ZoomLayer }] = useState<Gestures>(() => moduleOf(modules, 'pan') ?? NO_PAN)
-  useGesturesReport(usePan !== NO_PAN.usePan, ranged, scrollZoom, touch, strict)
+  useGesturesReport(usePan !== NO_PAN.usePan, ranged, dataIn, scrollZoom, touch, strict, ref)
   const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl })
 
   const scene = useMemo(() => {

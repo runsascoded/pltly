@@ -72,30 +72,51 @@ test('the zoom box shades light over a dark page (`?theme=dark`: the page and it
   expect(await drag(page, 'zoom', [120, 60])).toBe('rgba(255,255,255,0.3)')
 })
 
-test('a development build notes, once per page, a plot whose drag would zoom with `pan`, without it', async ({ page }) => {
-  const infos: string[] = []
-  const warnings: string[] = []
-  // (pltly's; React's dev build logs its own)
+/** pltly's console notes (React's dev build logs its own): each one's text, and the plot whose element it logs after */
+function consoleNotes(page: Page) {
+  const notes: Promise<{ text: string, plot: string | null }>[] = []
   page.on('console', m => {
-    if (m.type() === 'info' && m.text().startsWith('[pltly]')) infos.push(m.text())
-    if (m.type() === 'warning') warnings.push(m.text())
+    if (m.type() !== 'info' || !m.text().startsWith('[pltly]')) return
+    const [text, el] = m.args()
+    notes.push(Promise.all([
+      text.jsonValue() as Promise<string>,
+      el ? el.evaluate(e => (e as Element).closest('[data-plot]')?.getAttribute('data-plot') ?? null) : null,
+    ]).then(([text, plot]) => ({ text, plot })))
   })
-  const NOTE = "[pltly] A plot leaves `dragmode` unset (plotly's default, 'zoom') but has no `pan` module, so dragging over it " +
-    "does nothing. To zoom, pass `pan` from 'pltly/svg/modules' in `modules`; to drop this note, set `dragmode: false`. " +
-    '(Development builds only, once per page.)'
-  // (two such plots)
+  return { all: () => Promise.all(notes), clear: () => { notes.length = 0 } }
+}
+
+/** The note, naming a plot */
+const dragNote = (which: string) => `[pltly] A plot (${which}) leaves \`dragmode\` unset (plotly's default, 'zoom') but ` +
+  "has no `pan` module, so dragging over it does nothing. To zoom, pass `pan` from 'pltly/svg/modules' in `modules`; to " +
+  "drop this note, set `dragmode: false`. (Development builds only, once per page.)"
+
+test('a development build notes, once per page, a plot whose drag would zoom with `pan`, without it, naming it', async ({ page }) => {
+  const notes = consoleNotes(page)
+  const warnings: string[] = []
+  page.on('console', m => { if (m.type() === 'warning') warnings.push(m.text()) })
+  // (two such plots: the first, by its traces, and its element)
   await page.goto('/svg-interact.html?fixture=zoom,legend-shapes&backend=svg&modules=')
   for (const id of ['zoom', 'legend-shapes']) await page.locator(bg(id)).waitFor()
-  expect(infos).toEqual([NOTE])
+  expect(await notes.all()).toEqual([{ text: dragNote('traces A, B, C'), plot: 'zoom' }])
   // (an explicit `dragmode` fails instead; with `pan`, a drag zooms)
   for (const [id, modules] of [['pan-x', ''], ['zoom', 'pan']]) {
-    infos.length = 0
+    notes.clear()
     await open(page, id, modules)
-    expect([id, modules, infos]).toEqual([id, modules, []])
+    expect([id, modules, await notes.all()]).toEqual([id, modules, []])
   }
   // (`strict: false`: an explicit `dragmode` is warned about, and the plot draws; no note besides)
-  infos.length = 0
+  notes.clear()
   await page.goto('/svg-interact.html?fixture=pan-x&backend=svg&modules=&strict=0')
   await page.locator(bg('pan-x')).waitFor()
-  expect({ infos, warnings }).toEqual({ infos: [], warnings: ["pltly/svg: ignoring unsupported layout.dragmode (needs `pan` from 'pltly/svg/modules', in `modules`)"] })
+  expect({ notes: await notes.all(), warnings }).toEqual({ notes: [], warnings: ["pltly/svg: ignoring unsupported layout.dragmode (needs `pan` from 'pltly/svg/modules', in `modules`)"] })
+})
+
+test('the note waits for data (a loading state\'s empty plot is none of the app\'s charts), then names the plot by its title', async ({ page }) => {
+  const notes = consoleNotes(page)
+  await open(page, 'zoom-loading', '')
+  await page.waitForTimeout(200)
+  expect(await notes.all()).toEqual([])
+  await page.locator('[data-plot="zoom-loading"]').locator('xpath=ancestor::*[contains(@class, "panel")]').locator('button.next').click()
+  await expect.poll(() => notes.all()).toEqual([{ text: dragNote('"Loaded"'), plot: 'zoom-loading' }])
 })

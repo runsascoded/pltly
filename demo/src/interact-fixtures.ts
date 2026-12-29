@@ -195,6 +195,14 @@ const FIXTURE_LIST: InteractFixture[] = [
     next: (props, n) => ({ ...props, layout: { ...props.layout, yaxis: { fixedrange: true, uirevision: n, range: [-5, 30] } } }),
   },
   {
+    id: 'zoom-loading',
+    title: 'a loading state, then data (the development `pan` note)',
+    note: "first empty (no data, `layout: {}`), as an app's loading state draws it; \"next\" gives it data and a title. Without `pan`, a development build notes it once it has data, by its title",
+    svgOnly: true,
+    props: { data: [], layout: {} },
+    next: props => ({ ...props, data: lineData, layout: { ...baseLayout, title: { text: 'Loaded' } } }),
+  },
+  {
     id: 'zoom',
     title: "box zoom (plotly's default `dragmode`)",
     note: 'drag a box: both axes zoom to it; a drag mostly along x zooms x only (the box spans the height); double-click autoranges',
