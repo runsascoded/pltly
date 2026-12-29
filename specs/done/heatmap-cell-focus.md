@@ -92,3 +92,11 @@ Fewer tiers need one of:
   - tier 3: Thanksgiving.
 - **Bent poles:** an item doesn't stand right over its x. Its pole drops from its symbol to a band over the plot, runs across the band in its own lane to its x, then down. Items then pack in rows (2 here), and each pole drops through a gap in the rows below. That's about 2 rows plus a band of lanes, ~55px against 6 tiers' ~115px.
 - **Shorter items** (a smaller font, or short names) on a phone: the app's call. Halloween and DST ends are 3px apart, so they'd still need tiers of their own.
+
+**Reopened** as `specs/days-phone-review.md` item 5: Ryan wants the bent poles (option b) after all, about 2 rows over 4 tiers. What follows was crashes' first report.
+
+**Dropped:** /days no longer needs it. In review, Ryan moved marks to one all-or-none eye by the chart title, so the strip has no "Show all" / "Hide all" and its items only align. Its phone strip is 4 tiers in every view, a=memorial&hc=middle included, and crashes' 18-step "stays put" test moves the plot in none of them (crashes, adopting `7800e10`). Bent poles remain the way to fewer tiers if another strip gets this crowded.
+
+## Done
+
+Items 1–4 shipped (`heatmap-cell-focus`'s commits through dist `7800e10`); item 5 moved to `specs/days-phone-review.md`.

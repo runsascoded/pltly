@@ -1,0 +1,31 @@
+# /days on a phone: Ryan's review
+
+From crashes (adopting `7800e10`), relaying Ryan's review of /days on a Pixel-class phone, pltly `faa057e`. crashes' priority: 2, then 1, 3 and 4.
+
+## 1. A horizontal colorbar takes vertical page drags
+
+A finger that lands on the bar and swipes up or down doesn't scroll the page: `useColorbarHighlight`'s `touchmove` handler calls `preventDefault` whenever `touching`. Claim the touch only once it moves along the bar (sideways for `'h'`, up / down for `'v'`), as `touch: 'scrub'` lets a vertical swipe scroll; before that, the page has it.
+
+## 2. Heatmap redraws are slow
+
+`canvas.toDataURL('image/png')` in `HeatmapLayers.heatmapCanvas` takes ~190 ms per redraw on desktop (the /days grid: ~1100×450 CSS px at dpr 2, noisy colors). It's the only significant cost of a Color change now (crashes defers the heatmap's props, so its controls respond in ~30 ms). Options: `canvas.toBlob` → an object URL (encoded off the main thread; revoke the old URL), or a live canvas in a `<foreignObject>`, as `HeatmapLive` does.
+
+## 3. Pan / zoom bounds
+
+Ryan: "Awair tackled this in theory, pltly should make it easy." plotly's `xaxis.minallowed` / `maxallowed`, or something like `bounds: 'data'`: a pan stops at the data's edges, and zooming out past them shows it all. /days clamps in its controlled `onXRangeChange` for now, and drops that when pltly does it.
+
+## 4. Touch gestures
+
+Ryan's intuition: one finger sideways pans x, a pinch zooms x, a vertical swipe scrolls the page, y stays fixed (`fixedrange`), a tap pins a cell. Today a two-finger drag both zooms and pans, which feels wonky.
+- That leaves scrubbing without a gesture, and scrubbing is hard anyway: the finger covers the cell it's on.
+- Ryan's idea: a loupe (xScope's eyedropper, iOS's text magnifier). A long-press, then a drag, scrubs, with a magnified inset above the finger: the cells around it, the hovered one outlined. Release leaves it hovered; a plain drag pans.
+- Or an explicit scrub / pan mode switch.
+- crashes would go with the long-press loupe, perhaps `touch: 'pan'` plus `loupe: true`.
+
+## 5. The strip on a phone: bent poles
+
+(`heatmap-cell-focus` item 5, reopened.) Ryan wants option (b): about 2 rows with bent poles, over today's 4 tiers of straight poles. An item doesn't stand right over its x: its pole drops from its symbol to a band over the plot, runs across the band in its own lane to its x, then down. Items pack in rows, and each pole drops through a gap in the rows below.
+
+## 6. A floating panel, besides the dock
+
+Ryan's instinct was a panel floating over the plot rather than a dock under it. On /days the dock is fine (the whole y range fits on a phone), but for plots taller than the screen pltly could offer both: e.g. `hover: 'float'`, a panel over the plot's top or bottom edge, on the side away from the finger.
