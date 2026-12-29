@@ -212,8 +212,12 @@ type Block = { lo: number, hi: number, poleAt: 'left' | 'right' }
  * Of the row counts, flips and ends tried, where each row fits between `lo` and `hi`, and the straight poles' layout
  * (`stripTiers`, with no crossings: no runs at all): the fewest crossings, then the least height (`rowH` a row,
  * `LANE_GAP` a lane), then the shortest runs. With none, an item to a row, past `hi` if need be.
+ *
+ * `prior`: each item's row and flip in the last layout. Where every item with an x has one, and they still give a
+ * layout (an empty row closed up) with no more crossings or height than the search's, it stands: a pan, moving every
+ * x, doesn't rearrange the rows.
  */
-export function stripBent(items: readonly StripItem[], b: StripBounds, rowH: number): { slots: StripSlot[], rows: number, band: number } {
+export function stripBent(items: readonly StripItem[], b: StripBounds, rowH: number, prior?: readonly ({ tier: number, flip: boolean } | undefined)[]): { slots: StripSlot[], rows: number, band: number } {
   const poled = items.map((it, i) => ({ it, i })).filter(({ it }) => it.x !== null).sort((p, q) => p.it.x! - q.it.x! || p.i - q.i)
   const loose = items.map((it, i) => ({ it, i })).filter(({ it }) => it.x === null)
   const n = poled.length
@@ -236,12 +240,8 @@ export function stripBent(items: readonly StripItem[], b: StripBounds, rowH: num
       for (let split = n; split >= 0; split--) {
         for (const away of [true, false]) {
           const placed = bentRows(poled, poled.map((_, k) => k >= split), rowOf, rows, b, away, false)
-          if (!placed) continue
-          const slots = withLoose(placed)
-          const tall = max(...slots.map(s => s.tier + 1))
-          const { lanes, crossings } = bentLanes(slots, false)
-          const score: Kept['score'] = [crossings, tall * rowH + lanes * LANE_GAP, slots.reduce((t, s) => t + (s.x === null || s.pole === null ? 0 : abs(s.pole - s.x)), 0)]
-          if (!best || better(score, best.score) < 0) best = { slots, rows: tall, score }
+          const r = placed && scored(placed)
+          if (r && (!best || better(r.score, best.score) < 0)) best = r
         }
       }
     }
@@ -250,8 +250,34 @@ export function stripBent(items: readonly StripItem[], b: StripBounds, rowH: num
     const slots = withLoose(bentRows(poled, poled.map(() => false), turns(most), most, b, true, true)!)
     best = { slots, rows: max(...slots.map(s => s.tier + 1)), score: [0, 0, 0] }
   }
+  const kept = prior && bentKept(prior)
+  if (kept && kept.score[0] <= best.score[0] && kept.score[1] <= best.score[1]) best = kept
   const { lanes } = bentLanes(best.slots, true)
   return { slots: best.slots.sort((p, q) => p.i - q.i).map(({ i: _, x: __, ...s }) => s), rows: best.rows, band: lanes * LANE_GAP }
+
+  /** The items with an x in the rows and flips they had (`prior`; empty rows closed up), if each has them and they fit */
+  function bentKept(prior: readonly ({ tier: number, flip: boolean } | undefined)[]): Kept | null {
+    const was = poled.map(({ i }) => prior[i])
+    if (!n || was.some(p => p === undefined)) return null
+    const used = [...new Set(was.map(p => p!.tier))].sort((p, q) => p - q)
+    const rows = used.length
+    let out: Kept | null = null
+    for (const away of [true, false]) {
+      const placed = bentRows(poled, was.map(p => p!.flip), was.map(p => used.indexOf(p!.tier)), rows, b, away, false)
+      const r = placed && scored(placed)
+      if (r && (!out || better(r.score, out.score) < 0)) out = r
+    }
+    return out
+  }
+
+  /** A layout of the items with an x, with the others added, and its score */
+  function scored(placed: BentSlot[]): Kept {
+    const slots = withLoose(placed)
+    const rows = max(...slots.map(s => s.tier + 1))
+    const { lanes, crossings } = bentLanes(slots, false)
+    const runs = slots.reduce((t, s) => t + (s.x === null || s.pole === null ? 0 : abs(s.pole - s.x)), 0)
+    return { slots, rows, score: [crossings, rows * rowH + lanes * LANE_GAP, runs] }
+  }
 
   function withLoose(placed: BentSlot[]): BentSlot[] {
     return loose.length ? stripLoose(placed, items, b).map(s => 'x' in s ? s : { ...s, x: null }) : placed

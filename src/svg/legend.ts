@@ -604,7 +604,7 @@ export function layoutLegend(
       fromRight: L.xanchor === 'right',
     }
     const rowH = max(0, ...rows.flat().map(r => r.height))
-    const bent = L.poles === 'bent' ? strip.stripBent(stripItems, bounds, rowH) : null
+    const bent = L.poles === 'bent' ? strip.stripBent(stripItems, bounds, rowH, prior && priorOf) : null
     const placed = bent?.slots ?? strip.stripTiers(stripItems, bounds, prior && priorOf)
     const tiers = max(minTiers, ...placed.map(s => s.tier + 1))
     // (`poles: 'bent'`: the band their runs go across in, between the rows and the plot)

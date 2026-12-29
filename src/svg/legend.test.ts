@@ -572,6 +572,23 @@ describe("`legend.poles: 'bent'`: items in rows, poles bent across to their x", 
     ])
   })
 
+  it("`prior`: the last layout's rows and flips stand while they still work, so a pan (every x moved) doesn't rearrange them", () => {
+    const { items, bounds } = scaled(0.5)
+    const last = stripBent(items, bounds, 20).slots.map(({ tier, flip }) => ({ tier, flip }))
+    // (panned 32px left: afresh, the rows and flips change; 24px, they're as they were)
+    const panned = (dx: number) => items.map(it => ({ ...it, x: it.x === null ? null : it.x - dx }))
+    const rowsFlips = (r: ReturnType<typeof stripBent>) => r.slots.map(s => [s.tier, s.flip])
+    expect([
+      rowsFlips(stripBent(panned(32), bounds, 20)),
+      rowsFlips(stripBent(panned(32), bounds, 20, last)),
+      rowsFlips(stripBent(panned(24), bounds, 20)),
+    ]).toEqual([
+      [[0, false], [1, false], [1, false], [0, false], [1, false], [0, false], [0, false]],
+      last.map(({ tier, flip }) => [tier, flip]),
+      last.map(({ tier, flip }) => [tier, flip]),
+    ])
+  })
+
   it('in a scene: bent poles drawn down to their lane, across and down; zoomed, `legendStripBand` keeps the band as tall (the plot stays put)', () => {
     const shapes: Layout['shapes'] = [2, 2.2, 2.4, 8].map((v, i) => ({ type: 'line' as const, xref: 'x' as const, x0: v, x1: v, y0: 0, y1: 1, yref: 'paper' as const, name: `at ${v}`, showlegend: true, legendx: v, line: { color: ['#e6550d', '#31a354', '#756bb1', '#636363'][i], width: 2 } }))
     const layout: Layout = { margin: { t: 10, b: 30, l: 40, r: 20 }, shapes, legend: { placement: 'x', poles: 'bent' } }
