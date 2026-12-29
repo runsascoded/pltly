@@ -76,3 +76,19 @@ Today the hovered cell isn't marked, so on a phone you can't tell which cell the
 ## 5. The staircase on a phone
 
 /days?a=memorial&hc=middle on a Pixel 7 gives 6 tiers (3 in the usual view), so the plot drops 57px. Every fall item flips left of its pole and each takes its own tier, and "Hide all" takes the middle of tier 1, which blocks Labor Day there. Per-tier flips, and x-less items put where they fit, look like they could reach about 4 tiers. /days's e2e expects exactly that one move on a phone, so it'll catch the fix.
+
+**Found:** 6 tiers is the fewest with no crossings, so per-tier flips can't help. From crashes' page (393px wide):
+- The poles stand at 110, 175, 256, 304, 307 and 322px. Neighbors are 65, 81, 48, 3 and 15px apart.
+- The items are 84–109px wide, wider than any of those gaps. Every item, flipped or not, covers a neighbor's pole, except the leftmost one flipped (DST begins).
+- A pole may pass only through items above it, not below. So the lowest tier can hold only DST begins (and "Hide all", which has no pole). The next holds only Memorial Day, flipped, and so on: one item per tier. That's the staircase.
+- `stripTiers` on these numbers gives that layout.
+- "Hide all" sits in tier 0, in a gap (178–228px), and blocks nothing: Labor Day can't go in tier 0 anyway.
+
+Fewer tiers need one of:
+- **Crossings:** 4 tiers if Memorial Day's pole may pass through "Labor Day":
+  - tier 0: DST begins, Labor Day;
+  - tier 1: Memorial Day, Halloween;
+  - tier 2: DST ends;
+  - tier 3: Thanksgiving.
+- **Bent poles:** an item doesn't stand right over its x. Its pole drops from its symbol to a band over the plot, runs across the band in its own lane to its x, then down. Items then pack in rows (2 here), and each pole drops through a gap in the rows below. That's about 2 rows plus a band of lanes, ~55px against 6 tiers' ~115px.
+- **Shorter items** (a smaller font, or short names) on a phone: the app's call. Halloween and DST ends are 3px apart, so they'd still need tiers of their own.
