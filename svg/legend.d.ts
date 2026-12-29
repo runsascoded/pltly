@@ -21,7 +21,7 @@
 import type { MeasureText } from '../core/measure.js';
 import type { MarginPush, Margins, PlotSize } from './margins.js';
 import { type PatternLayout, type PatternScene } from './pattern.js';
-import type { Layout, LegendLayout, Trace } from './schema.js';
+import type { Layout, LegendLayout, ShapeLayout, Trace } from './schema.js';
 import type { MarkerSymbol } from './symbols.js';
 export type { MeasureText };
 /** `legend.overflow: 'shrink'` takes the font down to this (or the legend's own size, if smaller). */
@@ -307,6 +307,15 @@ export declare function layoutLegend(L: ResolvedLegend, gs: PlotSize, size: {
 export declare function legendSymbol(t: LegendTraceInput, ox: number, oy: number, barColor?: string, iw?: number): Pick<LegendItemScene, 'fill' | 'line' | 'marker' | 'bar' | 'sample'>;
 /** The `trace` of the legend's "Hide all" / "Show all" entry (`legend.showall`) */
 export declare const SHOW_ALL_TRACE = -1;
+/** A shape's legend item's `trace` (`layout.shapes[i].showlegend`): below `SHOW_ALL_TRACE`, so never a trace's */
+export declare const shapeItemTrace: (i: number) => number;
+/** The shape an item is (its index in `layout.shapes`), if it's a shape's */
+export declare const itemShape: (trace: number) => number | null;
+/** A shape's legend item (plotly's): a line shape's line, else a square in its fill, outlined in its line (plotly
+ *  draws a path's as a hexagon) */
+export declare function shapeLegendInput(s: ShapeLayout, i: number, dfltLineColor: string): LegendTraceInput | null;
+/** The legend items of `layout.shapes` */
+export declare const shapeLegendInputs: (shapes: readonly ShapeLayout[] | undefined, dfltLineColor: string) => LegendTraceInput[];
 /** The legend symbol/visibility inputs for a trace (plotly `supplyDefaults` subset). */
 export declare function legendInput(t: Trace, index: number, r: {
     kind: 'scatter' | 'bar';

@@ -34,10 +34,12 @@ export declare const splitTargets: (t: LegendTargets) => boolean;
 export declare const togglesTraces: (t: LegendTargets) => boolean;
 /** A legend item event, as `onLegendItem` gets it */
 export interface LegendItemEvent {
-    /** The trace's name */
+    /** The item's name: its trace's, or its shape's */
     trace: string;
-    /** Its index in the data */
+    /** Its trace's index in the data (-1 for a shape's item) */
     curveNumber: number;
+    /** A shape's item (`layout.shapes[i].showlegend`): its index in `layout.shapes` */
+    shape?: number;
     legendgroup?: string;
     target: LegendTarget;
     kind: 'click' | 'hover' | 'unhover';
@@ -52,5 +54,24 @@ export declare function toggleHidden(hidden: ReadonlySet<string>, name: string):
 export declare function withHidden<T extends FadeTrace & {
     visible?: unknown;
 }>(traces: readonly T[], hidden: ReadonlySet<string>): readonly T[];
-/** The legend's traces' names (in the legend, named, not `visible: false`), for "Hide all" */
-export declare const legendNames: (traces: readonly FadeTrace[]) => string[];
+/** A shape, as far as the legend goes: `showlegend: true` gives it an item (named `name`), and those with
+ *  `showlegend: false` follow their `legendgroup`'s items */
+export interface LegendShape {
+    name?: string;
+    showlegend?: boolean;
+    legendgroup?: string;
+    visible?: boolean | 'legendonly';
+}
+/** A shape's item's name (plotly's: its `name`, else `shape <i>`) */
+export declare const shapeItemName: (s: LegendShape, i: number) => string;
+/** The legend's items' names (in the legend, not `visible: false`; traces named): its traces', then its shapes', for
+ *  "Hide all" */
+export declare const legendNames: (traces: readonly FadeTrace[], shapes?: readonly LegendShape[]) => string[];
+/** The legend item named `name`, as `onLegendItem` reports it: a trace's (the first so named), else a shape's */
+export declare function legendItemOf(traces: readonly FadeTrace[], shapes: readonly LegendShape[] | undefined, name: string): Pick<LegendItemEvent, 'curveNumber' | 'shape' | 'legendgroup'> | null;
+/**
+ * The shapes with the hidden ones at `visible: 'legendonly'`: an item whose name is hidden, and a shape without an
+ * item (`showlegend` unset or `false`) whose `legendgroup`'s items (traces' and shapes') are all hidden. `shapes`
+ * itself when none is.
+ */
+export declare function withHiddenShapes<S extends LegendShape>(shapes: readonly S[] | undefined, hidden: ReadonlySet<string>, traces?: readonly FadeTrace[]): readonly S[] | undefined;

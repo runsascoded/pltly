@@ -65,7 +65,7 @@ function pathExtent(path, dim) {
 export function resolveShapes(shapes, toCalc, dfltRefs, dfltLineColor) {
     return shapes.flatMap((s, i) => {
         const type = s.type ?? (s.path ? 'path' : 'rect');
-        if (s.visible === false || (type !== 'line' && type !== 'rect' && type !== 'path'))
+        if (s.visible === false || s.visible === 'legendonly' || (type !== 'line' && type !== 'rect' && type !== 'path'))
             return [];
         const refs = { x: s.xref ?? dfltRefs.x, y: s.yref ?? dfltRefs.y };
         if (['x', 'y'].some(l => refs[l] !== 'paper' && refs[l].charAt(0) !== l))

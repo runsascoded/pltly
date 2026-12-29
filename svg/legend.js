@@ -70,6 +70,13 @@ export function showsLegend(data, layout) {
         if (t.showlegend === true)
             count++;
     }
+    // (a shape's item: its `showlegend` is always explicit)
+    for (const s of layout.shapes ?? []) {
+        if (!s.showlegend || s.visible === false)
+            continue;
+        count += 2;
+        reallyHasATrace = true;
+    }
     return reallyHasATrace && count > 1;
 }
 const isRightAnchor = (a, x) => a === 'right' || (a === 'auto' && x >= 2 / 3);
@@ -535,6 +542,24 @@ function textSample({ position, color, family, shadow }, x, y) {
 }
 /** The `trace` of the legend's "Hide all" / "Show all" entry (`legend.showall`) */
 export const SHOW_ALL_TRACE = -1;
+/** A shape's legend item's `trace` (`layout.shapes[i].showlegend`): below `SHOW_ALL_TRACE`, so never a trace's */
+export const shapeItemTrace = (i) => -2 - i;
+/** The shape an item is (its index in `layout.shapes`), if it's a shape's */
+export const itemShape = (trace) => trace <= -2 ? -2 - trace : null;
+/** A shape's legend item (plotly's): a line shape's line, else a square in its fill, outlined in its line (plotly
+ *  draws a path's as a hexagon) */
+export function shapeLegendInput(s, i, dfltLineColor) {
+    if (!s.showlegend || s.visible === false)
+        return null;
+    const color = s.line?.color ?? dfltLineColor;
+    const width = s.line?.width ?? 2;
+    const own = { name: s.name ?? `shape ${i}`, visible: s.visible, showlegend: true, legendgroup: s.legendgroup, legendrank: s.legendrank, opacity: s.opacity };
+    return legendInput(own, shapeItemTrace(i), (s.type ?? (s.path ? 'path' : 'rect')) === 'line'
+        ? { kind: 'scatter', hasLines: true, lineColor: color, lineWidth: width, dash: s.line?.dash ?? 'solid' }
+        : { kind: 'scatter', hasMarkers: true, markerColor: s.fillcolor ?? 'rgba(0,0,0,0)', markerSize: 12, markerLineColor: color, markerLineWidth: width, markerSymbol: 'square' });
+}
+/** The legend items of `layout.shapes` */
+export const shapeLegendInputs = (shapes, dfltLineColor) => (shapes ?? []).flatMap((s, i) => shapeLegendInput(s, i, dfltLineColor) ?? []);
 /** "Show all" when every trace is hidden, else "Hide all": text, no symbol */
 function showAllInput(allHidden) {
     return {

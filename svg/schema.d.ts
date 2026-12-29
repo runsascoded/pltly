@@ -765,9 +765,15 @@ export interface ShapeLayout {
         width?: number;
         dash?: Dash;
     };
-    visible?: boolean;
-    /** Not drawn: the app's own label, e.g. to find its shapes in the layout. */
+    /** `'legendonly'`: not drawn, but in the legend (a shape's item toggled off) */
+    visible?: boolean | 'legendonly';
+    /** The app's own label, e.g. to find its shapes in the layout; with `showlegend`, its legend item's text. */
     name?: string;
+    /** A legend item for the shape (named `name`; a line for a line, else a square in its fill). Its `legendgroup`'s
+     *  shapes without one hide and show with it (`legend.swatch.click: 'toggle'`). */
+    showlegend?: boolean;
+    legendgroup?: string;
+    legendrank?: number;
     /** Only `false`: shapes can't be dragged. */
     editable?: false;
 }

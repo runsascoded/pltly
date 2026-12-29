@@ -40,7 +40,7 @@ export function useLegendHover(plotRef, traceNames, route) {
             if (!textEl)
                 return;
             const name = textEl.textContent?.trim() ?? '';
-            if (!traceNames.includes(name))
+            if (!(routeRef.current?.items ?? traceNames).includes(name))
                 return;
             const targetOf = (e) => routeRef.current?.split ? legendTargetAt(traceEl, e.clientX) : 'label';
             const leave = () => {

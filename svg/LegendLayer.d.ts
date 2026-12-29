@@ -47,6 +47,8 @@ export interface LegendRenderOpts {
     /** Whether a trace's swatch is drawn hollow (toggled off, `legend.swatch.click: 'toggle'`) */
     hollow?: (trace: number) => boolean;
 }
+/** A hit region's least height on a touch screen (a coarse pointer), px */
+export declare const TOUCH_HIT = 24;
 /** A marker: a `<circle>`, or the symbol's path (`symbolPath`) at the point. */
 export declare function MarkerShape({ symbol, x, y, r, fill, opacity, stroke, strokeWidth, className }: {
     symbol: MarkerSymbol;

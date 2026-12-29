@@ -1,7 +1,8 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 /** Renders the legend, and scrolls it when it's taller than `maxheight`. */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { SHOW_ALL_TRACE } from './legend.js';
+import { useMatchMedia } from '../react/useMatchMedia.js';
 import { BarSwatch } from './PatternFill.js';
 import { TextAt, TextLines } from './TextLines.js';
 import { symbolPath } from './symbols.js';
@@ -9,6 +10,10 @@ const { max, min } = Math;
 // plotly: components/legend/constants.ts
 const SCROLLBAR_COLOR = '#808BA4';
 const IDLE = { hovered: false, pinned: false, active: false, dimmed: false };
+/** A hit region's least height on a touch screen (a coarse pointer), px */
+export const TOUCH_HIT = 24;
+/** Arrow keys (and Home / End): how far they step through the items */
+const STEPS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: 'first', End: 'last' };
 /** A hollow swatch's outline, px */
 const HOLLOW_STROKE = 1.5;
 /** A marker: a `<circle>`, or the symbol's path (`symbolPath`) at the point. */
@@ -33,8 +38,10 @@ export function SymbolShapes({ symbol, hollow }) {
     }
     return (_jsxs(_Fragment, { children: [fill && _jsx("rect", { className: "pltly-fill-swatch", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: fill.color }), line && _jsx("line", { x1: line.x1, y1: line.y, x2: line.x2, y2: line.y, stroke: line.color, strokeWidth: line.width, strokeDasharray: line.dasharray || undefined }), bar && _jsx(BarSwatch, { bar: bar }), marker && _jsx(MarkerShape, { symbol: marker.symbol, x: marker.x, y: marker.y, r: marker.r, fill: marker.color, opacity: marker.opacity, stroke: marker.lineColor, strokeWidth: marker.lineWidth }), sample && _jsx(TextAt, { t: sample, className: "pltly-text-sample" })] }));
 }
-function LegendItem({ item, font, opts }) {
-    const { text, hit, custom } = item;
+function LegendItem({ item, font, opts, focus, minHit }) {
+    const { text, custom } = item;
+    const grow = max(0, (minHit - item.hit.height) / 2);
+    const hit = { ...item.hit, y: item.hit.y - grow, height: item.hit.height + 2 * grow };
     const h = opts?.handlers;
     const weight = opts?.fontWeight?.(item.trace);
     const pinned = !!opts?.pinned?.(item.trace);
@@ -49,11 +56,44 @@ function LegendItem({ item, font, opts }) {
     // the swatch's region runs to just before the text
     const edge = min(max(text.x - 2, hit.x), hit.x + hit.width);
     const hitProps = { fill: 'transparent', pointerEvents: 'all', style: { cursor: 'pointer' } };
+    // The keyboard: focus hovers the label (keyboard focus only: a click focuses the item too, and the pointer has
+    // hovered its part), Enter / Space click it, Shift+Enter / Space the swatch; arrows, Home and End step; Escape
+    // leaves
+    const keys = focus && {
+        role: 'button',
+        tabIndex: focus.tabStop ? 0 : -1,
+        'aria-pressed': all ? undefined : pinned,
+        'aria-label': item.name,
+        style: { outline: 'none' },
+        onFocus: (e) => { if (e.currentTarget.matches(':focus-visible'))
+            focus.onFocus(item.trace); },
+        onBlur: () => { if (focus.ring)
+            focus.onBlur(item.trace); },
+        onKeyDown: (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                h?.onClick?.(item.trace, e.shiftKey ? 'swatch' : 'label');
+                return;
+            }
+            if (e.key === 'Escape') {
+                e.currentTarget.blur();
+                return;
+            }
+            const step = STEPS[e.key];
+            if (step === undefined)
+                return;
+            e.preventDefault();
+            const items = Array.from(e.currentTarget.parentElement.querySelectorAll(':scope > .pltly-legend-item[tabindex]'));
+            const n = items.length;
+            const i = items.indexOf(e.currentTarget);
+            items[step === 'first' ? 0 : step === 'last' ? n - 1 : (i + step + n) % n].focus();
+        },
+    };
     return (_jsxs("g", { className: [
             'pltly-legend-item',
             pinned && 'pltly-legend-item--pinned',
             all && 'pltly-legend-all',
-        ].filter(Boolean).join(' '), "data-trace": item.trace, "data-name": item.name, opacity: item.opacity === 1 ? undefined : item.opacity, ...!split && on('label'), onDoubleClick: h?.onDoubleClick && !all ? () => h.onDoubleClick(item.trace) : undefined, children: [pinned && opts?.pinBox && !custom && (_jsx("rect", { className: "pltly-legend-pin", x: hit.x, y: hit.y, width: hit.width, height: hit.height, rx: 3, fill: font.color, fillOpacity: 0.1, stroke: font.color, strokeOpacity: 0.4, pointerEvents: "none" })), custom
+        ].filter(Boolean).join(' '), "data-trace": item.trace, "data-name": item.name, opacity: item.opacity === 1 ? undefined : item.opacity, ...!split && on('label'), onDoubleClick: h?.onDoubleClick && !all ? () => h.onDoubleClick(item.trace) : undefined, ...keys, children: [pinned && opts?.pinBox && !custom && (_jsx("rect", { className: "pltly-legend-pin", x: item.hit.x, y: item.hit.y, width: item.hit.width, height: item.hit.height, rx: 3, fill: font.color, fillOpacity: 0.1, stroke: font.color, strokeOpacity: 0.4, pointerEvents: "none" })), focus?.ring && (_jsx("rect", { className: "pltly-legend-focus", x: item.hit.x - 1, y: item.hit.y - 1, width: item.hit.width + 2, height: item.hit.height + 2, rx: 4, fill: "none", stroke: font.color, strokeWidth: 1.5, strokeOpacity: 0.8, pointerEvents: "none" })), custom
                 ? (_jsx("g", { className: "pltly-legend-custom", transform: `translate(${custom.x},${custom.y})`, children: opts?.renderItem?.(custom.entry, opts.itemState?.(item.trace) ?? IDLE) }))
                 : (_jsxs(_Fragment, { children: [_jsx("g", { className: "pltly-legend-symbol", opacity: item.symbolOpacity === 1 ? undefined : item.symbolOpacity, children: _jsx(SymbolShapes, { symbol: item, hollow: opts?.hollow?.(item.trace) }) }), _jsx("text", { x: text.x, y: text.y, textAnchor: "start", fontSize: font.size, fill: font.color, fontFamily: font.family, fontWeight: weight, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: text.lines, x: text.x, y: text.y }) })] })), split
                 ? (_jsxs(_Fragment, { children: [_jsx("rect", { className: "pltly-legend-hit pltly-legend-swatch-hit", x: hit.x, y: hit.y, width: edge - hit.x, height: hit.height, ...hitProps, ...on('swatch') }), _jsx("rect", { className: "pltly-legend-hit pltly-legend-label-hit", x: edge, y: hit.y, width: hit.x + hit.width - edge, height: hit.height, ...hitProps, ...on('label') })] }))
@@ -112,6 +152,14 @@ function useLegendScroll(maxTop, barMax, startAtEnd) {
             el.removeEventListener('touchmove', onTouchMove);
         };
     }, [maxTop]);
+    /** Scrolls an item (`y0`–`y1`, in the items' coordinates) into the clip (`c0`–`c1`): the least it takes, but the first
+     *  and last items to either end */
+    const reveal = useCallback((y0, y1, c0, c1, end) => {
+        const t = topRef.current;
+        const to = end === 'first' ? 0 : end === 'last' ? maxTop : y0 - t < c0 ? y0 - c0 : y1 - t > c1 ? y1 - c1 : t;
+        if (to !== t)
+            setScrolled(max(0, min(to, maxTop)));
+    }, [maxTop]);
     const drag = useRef(null);
     const bar = {
         onPointerDown: (e) => {
@@ -128,13 +176,35 @@ function useLegendScroll(maxTop, barMax, startAtEnd) {
         onPointerUp: () => { drag.current = null; },
         onPointerCancel: () => { drag.current = null; },
     };
-    return { ref, top, bar };
+    return { ref, top, bar, reveal };
 }
 export function LegendLayer({ legend, opts }) {
     const { bg, scroll } = legend;
     const clipId = `pltly-legend-${useId().replace(/:/g, '')}`;
-    const { ref, top, bar } = useLegendScroll(scroll?.max ?? 0, scroll?.barMax ?? 0, scroll?.startAtEnd ?? false);
-    const items = legend.items.map(item => _jsx(LegendItem, { item: item, font: legend.font, opts: opts }, item.trace));
+    const { ref, top, bar, reveal } = useLegendScroll(scroll?.max ?? 0, scroll?.barMax ?? 0, scroll?.startAtEnd ?? false);
+    const h = opts?.handlers;
+    const interactive = !!(h?.onClick || h?.onMouseOver);
+    const minHit = useMatchMedia('(pointer: coarse)') && interactive ? TOUCH_HIT : 0;
+    // One tab stop: the pinned item's, else the last focused, else the first. `ring`: the item keyboard focus is on
+    const [focused, setFocused] = useState(null);
+    const [ring, setRing] = useState(null);
+    const traces = legend.items.map(i => i.trace);
+    const tabStop = [traces.find(t => opts?.pinned?.(t)), focused].find(t => t !== undefined && t !== null && traces.includes(t)) ?? traces[0];
+    const onFocus = (trace) => {
+        setFocused(trace);
+        setRing(trace);
+        const k = legend.items.findIndex(i => i.trace === trace);
+        const item = legend.items[k];
+        const end = k === 0 ? 'first' : k === legend.items.length - 1 ? 'last' : undefined;
+        if (scroll && item)
+            reveal(item.hit.y, item.hit.y + item.hit.height, scroll.clip.y, scroll.clip.y + scroll.clip.height, end);
+        h?.onMouseOver?.(trace, 'label');
+    };
+    const onBlur = (trace) => {
+        setRing(r => r === trace ? null : r);
+        h?.onMouseOut?.(trace, 'label');
+    };
+    const items = legend.items.map(item => (_jsx(LegendItem, { item: item, font: legend.font, opts: opts, minHit: minHit, focus: interactive ? { tabStop: item.trace === tabStop, ring: ring === item.trace, onFocus, onBlur } : undefined }, item.trace)));
     return (_jsxs("g", { ref: ref, className: "pltly-legend", children: [_jsx("rect", { className: "pltly-legend-bg", x: bg.x, y: bg.y, width: bg.width, height: bg.height, fill: bg.fill, stroke: bg.strokeWidth ? bg.stroke : undefined, strokeWidth: bg.strokeWidth || undefined, shapeRendering: "crispEdges", pointerEvents: scroll ? 'all' : undefined }), scroll
                 ? (_jsxs(_Fragment, { children: [_jsx("defs", { children: _jsx("clipPath", { id: clipId, children: _jsx("rect", { x: scroll.clip.x, y: scroll.clip.y, width: scroll.clip.width, height: scroll.clip.height }) }) }), _jsx("g", { clipPath: `url(#${clipId})`, children: _jsx("g", { className: "pltly-legend-items", transform: `translate(0,${-top})`, children: items }) }), _jsx("rect", { className: "pltly-legend-scrollbar", x: scroll.bar.x, y: scroll.bar.y + top * scroll.barMax / scroll.max, width: scroll.bar.width, height: scroll.bar.height, rx: 3, fill: SCROLLBAR_COLOR, "data-pltly-keep-pin": "", ...bar })] }))
                 : items] }));

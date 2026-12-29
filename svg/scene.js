@@ -35,7 +35,7 @@ import { concatExtremes, findExtremes, getAutoRange } from './autorange.js';
 import { BACKGROUND, DEFAULT_LINE, SHAPE_LINE, LIGHT_FRACTION, addOpacity, combine, mix, opacity, parseColor, textShadow, toRgbString } from '../core/color.js';
 import { AXIS_IDS, defaultXRef, defaultYRef, letterOf, usedAxes, validate, xAxisIdOf, yAxisIdOf, UnsupportedFeatureError } from './schema.js';
 import { dashStyle } from './dash.js';
-import { layoutLegend, legendInput, legendTraceorder, resolveLegend, showsLegend, traceName } from './legend.js';
+import { layoutLegend, legendInput, legendTraceorder, resolveLegend, shapeLegendInputs, showsLegend, traceName } from './legend.js';
 import { autoMargins, baseSize, didMarginChange } from './margins.js';
 import { axisMarginPush, DEFAULT_AUTOTICKANGLES, labelLevelBox, placeTickLabels, rotateBox, textBox, titleOffset, titleScoot } from './axisLabels.js';
 import { defaultMeasureText } from '../core/measure.js';
@@ -512,7 +512,11 @@ export function layoutScene(data, layout, opts) {
     const autoexpand = layout.margin?.autoexpand ?? true;
     let legendResolved = null;
     if (showsLegend(data, layout)) {
-        const inputs = resolved.map(r => legendInputFor(data[r.index], r)).filter((x) => x !== null);
+        const inputs = [
+            ...resolved.map(r => legendInputFor(data[r.index], r)).filter((x) => x !== null),
+            // (after the traces', as plotly appends them)
+            ...shapeLegendInputs(layout.shapes, themed('line', SHAPE_LINE)),
+        ];
         legendResolved = resolveLegend(inputs, layout.legend ?? {}, {
             font,
             paperBg,

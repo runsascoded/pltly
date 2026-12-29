@@ -24,7 +24,7 @@ import { autoMobileLayout, autoMobileConfig } from '../mobile/touch.js';
 import { usePlotlyLoader, usePlotlyConfig } from './PlotlyProvider.js';
 import { useAnnotationEvents } from './useAnnotationEvents.js';
 import { fadeTargets, flattenStyle, soloEmptiedYAxes, soloVisibility } from '../interaction/fade.js';
-import { legendNames, legendTargets, splitTargets, toggleHidden, togglesTraces, withHidden } from '../interaction/legend-targets.js';
+import { legendItemOf, legendNames, legendTargets, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes } from '../interaction/legend-targets.js';
 const NO_NAMES = new Set();
 /** The `meta` of `legend.showall`'s trace */
 const SHOW_ALL_META = 'pltly-legend-showall';
@@ -200,20 +200,23 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
     // legend hover, by part (`legend.swatch` / `label`): `onLegendItem` hears it, then the trace or its group lights up
     const [hoverGroup, setHoverGroup] = useState(null);
     const legendHoverOn = !highlight && (!disableLegendHover || !!onActiveTraceChange || !!onHoverTraceChange);
+    const userShapes = userLayout?.shapes;
     const legendItemEvent = useCallback((name, target, kind) => {
-        const i = data.findIndex(t => t.name === name);
-        return !onLegendItem || onLegendItem({ trace: name, curveNumber: i, legendgroup: data[i]?.legendgroup, target, kind }) !== false;
-    }, [data, onLegendItem]);
+        const item = legendItemOf(data, userShapes, name) ?? { curveNumber: -1 };
+        return !onLegendItem || onLegendItem({ trace: name, ...item, target, kind }) !== false;
+    }, [data, userShapes, onLegendItem]);
     const legendHoverRef = useRef({ over: () => { }, out: () => { } });
+    /** Hover's highlight, as the target asks: its trace, or its group (not a hidden trace's, nor a shape's) */
     const highlightItem = useCallback((name, target) => {
         const how = itemTargets[target].hover;
-        if (!how || !legendHoverOn || hidden.has(name))
+        if (!how || !legendHoverOn || hidden.has(name) || !names.includes(name))
             return;
         legendHoverRef.current.over(name);
         const group = data.find(t => t.name === name)?.legendgroup;
         setHoverGroup(how === 'group' && group ? group : null);
-    }, [itemTargets, legendHoverOn, data, hidden]);
+    }, [itemTargets, legendHoverOn, data, hidden, names]);
     const legendRoute = useMemo(() => ({
+        items: [...names, ...legendNames([], userShapes)],
         split: splitTargets(itemTargets) || !!onLegendItem,
         enter: (name, target) => { if (legendItemEvent(name, target, 'hover'))
             highlightItem(name, target); },
@@ -224,7 +227,7 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
                 setHoverGroup(null);
             }
         },
-    }), [itemTargets, onLegendItem, legendItemEvent, highlightItem, legendHoverOn]);
+    }), [names, userShapes, itemTargets, onLegendItem, legendItemEvent, highlightItem, legendHoverOn]);
     const { hoverTrace, over: legendOver, out: legendOut, handlers: legendHandlers } = useLegendHover(ref, names, legendRoute);
     legendHoverRef.current = { over: legendOver, out: legendOut };
     // Effective active trace for visuals: local `pinned ?? hovered`, else the
@@ -352,14 +355,23 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
     // (a string, so a new `data` array alone doesn't rebuild the layout)
     const autoHovermode = useMemo(() => defaultHovermode(data), [data]);
     // Traces toggled off or on: a new layout, without the ranges plotly pinned after the fade's restyles, so the axes
-    // fit what's shown (as plotly's own legend toggle does)
+    // fit what's shown (as plotly's own legend toggle does). Strings, so a new `data` array alone doesn't rebuild it
     const hiddenKey = useMemo(() => [...hidden].join('\n'), [hidden]);
+    // the shapes hidden with them (`shapes[].showlegend`), by index
+    const hiddenShapes = useMemo(() => {
+        const out = withHiddenShapes(userShapes, hidden, dataIn);
+        return out === userShapes || !out ? '' : out.flatMap((s, i) => s !== userShapes[i] ? [i] : []).join();
+    }, [userShapes, hidden, dataIn]);
     const mergedLayout = useMemo(() => {
         void hiddenKey;
         // Layer order: theme → mobile-safe → user.
         const themed = disableTheme ? {} : themedLayout(theme);
         const mobile = disableMobileFix ? {} : autoMobileLayout(isTouch);
         let merged = withStackTraceorder(applyTicks(mergePlotLayouts(themed, mobile, rangedLayout ?? {})), stackOrder);
+        if (hiddenShapes) {
+            const off = new Set(hiddenShapes.split(',').map(Number));
+            merged.shapes = merged.shapes.map((s, i) => off.has(i) ? { ...s, visible: 'legendonly' } : s);
+        }
         if (customHover)
             merged.hovermode = ownCustomHover ? 'x' : dock.hovermode;
         else
@@ -380,7 +392,7 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
             }
         }
         return merged;
-    }, [disableTheme, disableMobileFix, theme, rangedLayout, customHover, ownCustomHover, dock.hovermode, isTouch, hideActiveTrace, emptiedYAxes, applyTicks, stackOrder, autoHovermode, hiddenKey]);
+    }, [disableTheme, disableMobileFix, theme, rangedLayout, customHover, ownCustomHover, dock.hovermode, isTouch, hideActiveTrace, emptiedYAxes, applyTicks, stackOrder, autoHovermode, hiddenKey, hiddenShapes]);
     const { remeasure, resizes } = usePlotlyAutosize(plotDivRef, mergedLayout, width > 0);
     useUnifiedHoverY(ref, mergedLayout.hovermode === 'x unified' ? unifiedHoverY : undefined);
     const mergedConfig = useMemo(() => {
@@ -637,11 +649,11 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
         const legend = mergedLayout.legend;
         if (highlight || !legend?.showall || !togglesTraces(itemTargets))
             return null;
-        const all = legendNames(dataIn);
+        const all = legendNames(dataIn, userShapes);
         if (!all.length)
             return null;
         return showAllTrace(all.every(n => hidden.has(n)), legend.traceorder ?? 'normal', data.some(t => t.legendgroup));
-    }, [highlight, mergedLayout.legend, itemTargets, dataIn, data, hidden]);
+    }, [highlight, mergedLayout.legend, itemTargets, dataIn, userShapes, data, hidden]);
     // Append linked traces to the visibility-baked data for Plotly.react.
     const plotData = useMemo(() => {
         const tail = showAll ? [...linkedData, showAll] : linkedData;
@@ -744,15 +756,23 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
     // `click: false` leave plotly nothing to do either.
     const legendClickRef = useRef(() => true);
     legendClickRef.current = (event) => {
-        const trace = event.data?.[event.curveNumber];
+        // (a shape's item: plotly's `curveNumber` is its index in `layout.shapes`)
+        const shape = event.node?.__data__?.[0]?.trace?._isShape === true;
+        const trace = shape ? undefined : event.data?.[event.curveNumber];
         if (trace?.meta === SHOW_ALL_META) {
-            const all = legendNames(dataIn);
-            setHidden(all.some(n => !hidden.has(n)) ? new Set(all) : NO_NAMES);
+            const all = legendNames(dataIn, userShapes);
+            const hide = all.some(n => !hidden.has(n));
+            setHidden(hide ? new Set(all) : NO_NAMES);
+            // (a hidden trace isn't pinned)
+            if (hide && soloTrace !== null) {
+                resetSolo();
+                userOnResetSolo?.();
+            }
             return false;
         }
         if (!useInternalLegend)
             return userOnLegendClick?.(event) ?? true;
-        const name = trace?.name;
+        const name = shape ? event.node.__data__[0].trace.name : trace?.name;
         const target = event.node && event.event ? legendTargetAt(event.node, event.event.clientX) : 'label';
         if (name && !legendItemEvent(name, target, 'click'))
             return false;
@@ -773,6 +793,9 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
             }
             return false;
         }
+        // (a shape isn't pinned)
+        if (shape)
+            return false;
         if (action === 'pin' && (!disableSoloTrace || onActiveTraceChange)) {
             // (pinning a hidden trace shows it)
             if (name && hidden.has(name) && soloTrace !== name)

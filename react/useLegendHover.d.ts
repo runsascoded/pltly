@@ -5,6 +5,8 @@ export declare function legendTargetAt(item: Element, clientX: number): LegendTa
 /** How `useLegendHover` hands an item's hover on: `enter` / `leave` it, by part (with `split`, else always
  *  `'label'`). Without one, hovering an item hovers its trace. */
 export interface LegendHoverRoute {
+    /** The items it takes (traces' and shapes'), by name; default the traces' */
+    items?: string[];
     split: boolean;
     enter: (name: string, target: LegendTarget) => void;
     leave: (name: string, target: LegendTarget) => void;

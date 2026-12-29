@@ -402,8 +402,11 @@ const SHAPE_SPEC = {
     opacity: isFraction,
     fillcolor: isString,
     line: { color: isString, width: isNonNegNumber, dash: DASHES },
-    visible: [true, false],
+    visible: [true, false, 'legendonly'],
     name: isString,
+    showlegend: [true, false],
+    legendgroup: isString,
+    legendrank: isNumber,
     editable: [false],
 };
 const IMAGE_SPEC = {
