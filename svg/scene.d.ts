@@ -31,7 +31,7 @@
 import { DEFAULT_COLORWAY } from '../core/colorway.js';
 export { DEFAULT_COLORWAY };
 import { type AxisId, type AxisInput, type Layout, type Report, type Trace, type XAxisId, type YAxisId } from './schema.js';
-import { type LegendItemSize, type LegendScene, type MeasureText, type StripTier } from './legend.js';
+import { type LegendButtonsLayout, type LegendItemSize, type LegendScene, type MeasureText, type StripTier } from './legend.js';
 import { type AxisSide, type Box, type LabelRotation } from './axisLabels.js';
 import { type PatternScene } from './pattern.js';
 import { type BarText } from './barText.js';
@@ -387,6 +387,9 @@ export interface LayoutSceneOpts {
     measureText?: MeasureText;
     /** Custom legend items: each entry's box, in place of plotly's symbol and text (`<SvgPlot legendItem>`). */
     legendItemSize?: LegendItemSize;
+    /** Buttons on each legend item, in place of its symbol (`<SvgPlot legendButtons>`): how many, their size, and
+     *  whether one toggles its item */
+    legendButtons?: LegendButtonsLayout;
     /** Colors the layout leaves unset come from here, else plotly's defaults, instead of the CSS hooks (`THEME_VARS`).
      *  For drawing where there's no CSS, e.g. `{ paper: '#111', plot: '#111', text: '#ddd' }`, or `{}`. */
     themeColors?: ThemeColors;

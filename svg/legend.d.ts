@@ -24,6 +24,15 @@ import { type PatternLayout, type PatternScene } from './pattern.js';
 import type { Layout, LegendLayout, ShapeLayout, Trace, XAxisId } from './schema.js';
 import type { MarkerSymbol } from './symbols.js';
 export type { MeasureText };
+/** px between an item's buttons (`legendButtons`) */
+export declare const LEGEND_BUTTON_GAP = 4;
+/** `<SvgPlot legendButtons>`, as the layout sees it: how many buttons each item has, in place of its symbol, their
+ *  size, and whether one toggles its item (so `legend.showall` offers "Hide all") */
+export interface LegendButtonsLayout {
+    count: number;
+    size: number;
+    toggles: boolean;
+}
 /** `legend.overflow: 'shrink'` takes the font down to this (or the legend's own size, if smaller). */
 export declare const LEGEND_SHRINK_MIN_FONT = 9;
 /** A trace's legend-relevant, already-resolved attributes. */
@@ -196,6 +205,14 @@ export interface LegendItemScene {
         y2: number;
         color: string;
     } | null;
+    /** `legendButtons`, in place of the symbol (which is then empty): each button's left edge (flipped, mirrored: the first
+     *  rightmost), their top (absolute), size, and the item's color (its symbol's) */
+    buttons: {
+        xs: number[];
+        y: number;
+        size: number;
+        color: string;
+    } | null;
     /** `legend.placement: 'x'`, near the right end: its text first, its symbol after; `edge`, the x between them (where
      *  its label's hit region ends and its swatch's starts) */
     flipped: {
@@ -276,6 +293,8 @@ export interface ResolvedLegend {
     entrywidthmode: 'pixels' | 'fraction';
     /** The symbols' slot (plotly's, at least 30; pltly's, down to `MIN_LEGEND_ITEM_WIDTH`). */
     itemwidth: number;
+    /** `legendButtons`, in the symbols' slot (which is then as wide as they are) */
+    buttons: LegendButtonsLayout | null;
     /** pltly's: px from each entry's drawn symbol to its text; `undefined`: plotly's text position. */
     itemtextgap: number | undefined;
     /** pltly's, for horizontal legends: `'balanced'` spreads entries evenly over the rows, `'fill'` also spreads
@@ -311,6 +330,7 @@ export declare function resolveLegend(inputs: readonly LegendTraceInput[], legen
     paperBg: string;
     borderDefault: string;
     barmode: string;
+    buttons?: LegendButtonsLayout;
 }): ResolvedLegend;
 export interface LegendLayoutResult {
     scene: LegendScene;

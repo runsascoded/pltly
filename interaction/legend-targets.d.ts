@@ -65,6 +65,8 @@ export interface LegendItemEvent {
     shape?: number;
     legendgroup?: string;
     target: LegendTarget;
+    /** A button's (`<SvgPlot legendButtons>`, a `'swatch'`), or the one the label acts as: its key */
+    button?: string;
     kind: 'click' | 'hover' | 'unhover';
 }
 /** Called on every legend item event; `false` skips the built-in action (a click's pin or toggle, a hover's

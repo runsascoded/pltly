@@ -2,14 +2,28 @@
 import { type ReactNode } from 'react';
 import { type LegendEntry, type LegendItemScene, type LegendItemSize, type LegendScene } from './legend.js';
 import type { LegendTarget } from '../interaction/legend-targets.js';
+import type { LegendButtonState } from './legendButtons.js';
 import { type MarkerSymbol } from './symbols.js';
 /** Legend item event hooks (interaction lives in `<SvgPlot>`; `SceneSvg` only forwards). `target`: the part under
- *  the pointer, with `split` (else `'label'`, for the whole item); "Hide all" (`SHOW_ALL_TRACE`) is a label. */
+ *  the pointer, with `split` (else `'label'`, for the whole item); "Hide all" (`SHOW_ALL_TRACE`) is a label. A
+ *  button (`legendButtons`) is a `'swatch'`, and `button` its index. */
 export interface LegendItemHandlers {
-    onMouseOver?: (trace: number, target: LegendTarget) => void;
-    onMouseOut?: (trace: number, target: LegendTarget) => void;
-    onClick?: (trace: number, target: LegendTarget) => void;
+    onMouseOver?: (trace: number, target: LegendTarget, button?: number) => void;
+    onMouseOut?: (trace: number, target: LegendTarget, button?: number) => void;
+    onClick?: (trace: number, target: LegendTarget, button?: number) => void;
     onDoubleClick?: (trace: number) => void;
+}
+/** `legendButtons`, drawn: each item's buttons (`LegendItemScene.buttons`), by their index */
+export interface LegendButtonsRender {
+    /** Its key (`data-button`) */
+    key: (k: number) => string;
+    icon: (trace: number, k: number, state: LegendButtonState) => ReactNode;
+    /** `aria-pressed`, and the icon's state */
+    pressed: (trace: number, k: number) => boolean;
+    /** `aria-label` */
+    label: (trace: number, k: number) => string;
+    /** `aria-description` (its tip) */
+    description?: (trace: number, k: number) => string | undefined;
 }
 /** A custom legend item's interaction state. */
 export interface LegendItemState {
@@ -54,10 +68,13 @@ export interface LegendRenderOpts {
     };
     /** An item's `aria-description` (its parts' tips) */
     description?: (trace: number) => string | undefined;
-    /** Whether a click on a part does something (built in): with the pointer over it (a finger: while it's down), its
-     *  hit region is tinted, the legend's text color at 0.14, so it shows which part a click would hit. Custom items
-     *  show their own. Any hovered region has `pltly-legend-hit--hover`, for an app's own style. */
-    clickable?: (trace: number, target: LegendTarget) => boolean;
+    /** Whether a click on a part does something (built in, or a button's): with the pointer over it (a finger: while it's
+     *  down), its hit region is tinted, the legend's text color at 0.14, so it shows which part a click would hit.
+     *  Custom items show their own. Any hovered region has `pltly-legend-hit--hover`, for an app's own style. */
+    clickable?: (trace: number, target: LegendTarget, button?: number) => boolean;
+    /** `legendButtons`: each a part with its own hit region (`.pltly-legend-button-hit`), and focus stop, in place of the
+     *  swatch's; the item a group of them */
+    buttons?: LegendButtonsRender;
 }
 /** A hit region's least height on a touch screen (a coarse pointer), px */
 export declare const TOUCH_HIT = 24;

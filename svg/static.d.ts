@@ -9,13 +9,15 @@ export interface SceneToSvgOpts {
     /** Draws the scene's custom legend items (laid out with `legendItemSize`), each as when nothing is hovered or
      *  pinned. */
     legendItem?: Pick<LegendItemRenderer, 'render'>;
+    /** The modules the scene was laid out with (`pltly/svg/modules`): a heatmap's needs `heatmap` to draw */
+    modules?: readonly SvgModule[];
 }
 /**
  * `scene` as an SVG document, for a file or a rasterizer such as resvg. Lay it out with `themeColors` (`{}` for
  * plotly's colors), since few renderers outside browsers have CSS variables, and with a `measureText` of the fonts
  * it will be drawn in (`fontMeasureText`).
  */
-export declare function sceneToSvg(scene: Scene, { idPrefix, legendItem }?: SceneToSvgOpts): string;
+export declare function sceneToSvg(scene: Scene, { idPrefix, legendItem, modules }?: SceneToSvgOpts): string;
 export interface ToImageOpts {
     /** Default `'png'`. `'svg'` is the document `sceneToSvg` makes. */
     format?: 'png' | 'jpeg' | 'webp' | 'svg';

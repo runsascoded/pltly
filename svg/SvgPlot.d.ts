@@ -15,8 +15,8 @@
 import { type CSSProperties, type ReactNode } from 'react';
 import { type AxisId, type Layout, type Trace } from './schema.js';
 import { type Scene } from './scene.js';
-import { type ColorbarHoverEvent } from './colorbarHighlight.js';
-import { type ColorbarRenderOpts } from './useColorbarHighlight.js';
+import type { ColorbarHoverEvent } from './colorbarHighlight.js';
+import type { ColorbarRenderOpts } from './useColorbarHighlight.js';
 import { type MeasureText } from './legend.js';
 import { type StyleFn } from '../interaction/fade.js';
 import { type LegendTipFn, type OnLegendItem } from '../interaction/legend-targets.js';
@@ -24,7 +24,8 @@ import type { CellRef } from '../interaction/cells.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
 import { type HoverEvent } from './HoverLayer.js';
 import { type LegendItemRenderer, type LegendRenderOpts } from './LegendLayer.js';
-import type { ScatterglModule, SvgModule } from './modules.js';
+import { type LegendButtons } from './legendButtons.js';
+import type { HeatmapModule, ScatterglModule, SvgModule } from './modules.js';
 import type { DoubleClick, TouchMode } from './pan.js';
 import type { RelayoutUpdate } from './usePan.js';
 import { type ErrorFallback } from './PlotErrorBoundary.js';
@@ -58,6 +59,10 @@ export interface SvgInteractionProps {
      *  text, or `null` for none. Over `layout.legend.swatch.tip` / `label.tip`; with it, every item has a hit region
      *  per part */
     legendTip?: LegendTipFn;
+    /** pltly's: buttons on each legend item (but "Hide all"), in place of its swatch, e.g. an eye that shows or hides it
+     *  and an app's own action on it. Each has its own hit region, tip, click and `aria-pressed`, and is a keyboard stop
+     *  (arrows step through them); `onLegendItem`'s events name it (`button`). See `LegendButtons` */
+    legendButtons?: LegendButtons;
     /** Controlled hidden traces (`legend.swatch.click: 'toggle'`, or `itemclick: 'toggle'`); pair with
      *  `onHiddenTracesChange` */
     hiddenTraces?: readonly string[];
@@ -166,6 +171,8 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
      *  nothing. */
     errorFallback?: ErrorFallback;
 }
+/** What `<SceneSvg>` draws heatmaps and colorbars with: the `heatmap` module's */
+export type HeatmapDrawing = Pick<HeatmapModule, 'HeatmapNode' | 'ColorbarLayer' | 'activeHighlight'>;
 export declare function SvgPlot(props: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`
@@ -182,4 +189,5 @@ export declare const SceneSvg: import("react").NamedExoticComponent<{
     standalone?: boolean;
     glCanvas?: ScatterglModule["GlCanvas"];
     colorbar?: ColorbarRenderOpts;
+    heatmap?: HeatmapDrawing;
 }>;

@@ -4,16 +4,16 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { canvasMeasureText } from '../core/measure.js';
-import { layoutScene } from './scene.js';
+import { layoutScene, moduleOf } from './scene.js';
 import { SceneSvg } from './SvgPlot.js';
 /**
  * `scene` as an SVG document, for a file or a rasterizer such as resvg. Lay it out with `themeColors` (`{}` for
  * plotly's colors), since few renderers outside browsers have CSS variables, and with a `measureText` of the fonts
  * it will be drawn in (`fontMeasureText`).
  */
-export function sceneToSvg(scene, { idPrefix, legendItem } = {}) {
+export function sceneToSvg(scene, { idPrefix, legendItem, modules } = {}) {
     const legend = legendItem && { renderItem: legendItem.render };
-    return renderToStaticMarkup(createElement(SceneSvg, { scene, standalone: true, legend }), { identifierPrefix: idPrefix });
+    return renderToStaticMarkup(createElement(SceneSvg, { scene, standalone: true, legend, heatmap: moduleOf(modules, 'heatmap') }), { identifierPrefix: idPrefix });
 }
 /**
  * `figure` as an image's data URL: plotly's `Plotly.toImage`, for the SVG renderer, in a browser. `figureOf(el)` gives
@@ -31,7 +31,7 @@ export async function toImage(figure, opts = {}) {
         width, height, strict, measureText: opts.measureText ?? canvasMeasureText, themeColors: figure.themeColors ?? {},
         legendItemSize: figure.legendItem?.size, modules: figure.modules,
     });
-    const svg = `data:image/svg+xml,${encodeURIComponent(sceneToSvg(scene, { legendItem: figure.legendItem }))}`;
+    const svg = `data:image/svg+xml,${encodeURIComponent(sceneToSvg(scene, { legendItem: figure.legendItem, modules: figure.modules }))}`;
     if (format === 'svg')
         return svg;
     const img = new Image();

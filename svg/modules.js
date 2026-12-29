@@ -17,6 +17,8 @@ import { binHistograms } from './histogram.js';
 import { heatmapCalc, heatmapCell, heatmapImage, isValidZ } from './heatmap.js';
 import { colorRange, colorScaleFunc, colorscaleOf } from './colorscale.js';
 import { layoutColorbar } from './colorbar.js';
+import { activeHighlight, ColorbarLayer, HeatmapNode } from './HeatmapLayers.js';
+import { useColorbarHighlight } from './useColorbarHighlight.js';
 import { GlCanvas } from './GlCanvas.js';
 import { constraintGroups, enforce } from './constraints.js';
 import { layoutImages, resolveImages } from './images.js';
@@ -24,8 +26,9 @@ import { usePan } from './usePan.js';
 import { ZoomLayer } from './ZoomLayer.js';
 /** `histogram` traces: their bins (shared bins, `histfunc` / `histnorm` / `cumulative`), drawn as bars. */
 export const histogram = { name: 'histogram', binHistograms };
-/** `heatmap` traces: the cells, their colors (`colorscale`, `zmin` / `zmax`) and colorbars. */
-export const heatmap = { name: 'heatmap', heatmapCalc, heatmapCell, heatmapImage, isValidZ, colorRange, colorScaleFunc, colorscaleOf, layoutColorbar };
+/** `heatmap` traces: the cells, their colors (`colorscale`, `zmin` / `zmax`) and colorbars, and a colorbar's
+ *  highlight (`colorbar.highlight`; `<SvgPlot>` reads its hook when it mounts). */
+export const heatmap = { name: 'heatmap', heatmapCalc, heatmapCell, heatmapImage, isValidZ, colorRange, colorScaleFunc, colorscaleOf, layoutColorbar, HeatmapNode, ColorbarLayer, activeHighlight, useColorbarHighlight };
 /** `scattergl` traces, on a canvas over the plot (as plotly's WebGL layer); without it, they're drawn as SVG. */
 export const scattergl = { name: 'scattergl', GlCanvas };
 /** Axes whose scales keep a ratio (`scaleanchor` / `scaleratio`), in autorange and when dragged. */

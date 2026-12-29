@@ -9,6 +9,8 @@ const ITEM_GAP = 5;
 const ITEM_WIDTH = 30;
 /** `placement: 'x'`: the symbols' slot (a flag on its pole, not a sample of the trace's line) */
 const STRIP_ITEM_WIDTH = 16;
+/** px between an item's buttons (`legendButtons`) */
+export const LEGEND_BUTTON_GAP = 4;
 /** plotly: legend/style.ts — the bar square's side, and the bound on a marker's size. */
 const BAR_SQUARE = 12;
 const MAX_MARKER_SIZE = 16;
@@ -154,7 +156,7 @@ export function resolveLegend(inputs, legend, opts) {
     const entries = inputs.filter(t => t.showlegend);
     const groups = legendGroups(entries, traceorder);
     // `showall`: "Hide all" / "Show all", last (a group of its own in a grouped legend)
-    if (legend.showall && togglesTraces(legendTargets(legend)) && groups.length) {
+    if (legend.showall && (togglesTraces(legendTargets(legend)) || !!opts.buttons?.toggles) && groups.length) {
         const all = showAllInput(entries.every(t => t.visible === 'legendonly'));
         if (grouped && groups.length > 1)
             groups.push([all]);
@@ -186,6 +188,7 @@ export function resolveLegend(inputs, legend, opts) {
         entrywidth: legend.entrywidth,
         entrywidthmode: legend.entrywidthmode ?? 'pixels',
         itemwidth: legend.itemwidth ?? (placement === 'x' ? STRIP_ITEM_WIDTH : ITEM_WIDTH),
+        buttons: opts.buttons?.count ? opts.buttons : null,
         itemtextgap: legend.itemtextgap,
         rows: legend.rows,
         tracegroupgap: legend.tracegroupgap ?? TRACE_GROUP_GAP,
@@ -213,13 +216,28 @@ minTiers = 1) {
     const bw = L.borderwidth;
     const bw2 = 2 * bw;
     const itemGap = ITEM_GAP;
-    const iw = L.itemwidth;
+    // (`legendButtons`: in the symbol's place, as wide as they are; not on custom items, nor on "Hide all")
+    const B = itemSize ? null : L.buttons;
+    const iw = B ? B.count * B.size + (B.count - 1) * LEGEND_BUTTON_GAP : L.itemwidth;
+    const hasButtons = (t) => !!B && t.index !== SHOW_ALL_TRACE;
+    const extent = (t) => hasButtons(t) ? itemGap + iw : symbolExtent(t, iw);
+    /** An item's buttons, the first's left edge at `x0`, centered on `oy` */
+    const buttonsAt = (t, x0, oy) => B && {
+        xs: Array.from({ length: B.count }, (_, k) => x0 + k * (B.size + LEGEND_BUTTON_GAP)),
+        y: oy - B.size / 2,
+        size: B.size,
+        color: poleGeometry(t, null, L.itemwidth).color,
+    };
+    /** Where an item's pole meets it: its first button's middle (flipped, its last's), from the buttons' foot */
+    const poleOf = (t, custom) => B && !custom && hasButtons(t)
+        ? { at: itemGap + B.size / 2, drawn: itemGap, end: itemGap + iw, top: B.size / 2, color: poleGeometry(t, null, L.itemwidth).color }
+        : poleGeometry(t, custom, iw);
     // plotly's text position; with `itemtextgap`, each entry's text sits that far past its drawn symbol, and in
     // columns (vertical or grouped legends) at the farthest of them
     const textGap = iw + itemGap * 2;
     // (custom items: their box is the whole item)
     // ("Hide all" has no symbol: its text starts where symbols do, except in a column)
-    const ownTextX = (t) => itemSize ? 0 : t.index === SHOW_ALL_TRACE ? itemGap : L.itemtextgap === undefined ? textGap : symbolExtent(t, iw) + L.itemtextgap;
+    const ownTextX = (t) => itemSize ? 0 : t.index === SHOW_ALL_TRACE ? itemGap : L.itemtextgap === undefined ? textGap : extent(t) + L.itemtextgap;
     const columnTextX = max(0, ...L.groups.flat().map(ownTextX));
     const textX = (t) => isVertical || L.grouped ? columnTextX : ownTextX(t);
     const endPad = 2 * (bw + itemGap);
@@ -239,7 +257,8 @@ minTiers = 1) {
         const lines = splitLines(t.name);
         const width = max(0, ...lines.map(l => measureLine(l, font, measure).width));
         const text = font.size * LINE_SPACING * lines.length;
-        return { t, entry: null, lines, width, text, space: max(text, 16) + 3 - text };
+        // (buttons taller than the text make the row as tall)
+        return { t, entry: null, lines, width, text, space: max(text, 16, B ? B.size : 0) + 3 - text };
     }));
     let font = L.font;
     let rowsAt = rowsIn(font);
@@ -294,11 +313,12 @@ minTiers = 1) {
             opacity: t.visible === 'legendonly' ? 0.5 : 1,
             symbolOpacity: t.opacity,
             text: { x: ox + textX(t), y: oy - lineHeight * ((r.lines.length - 1) / 2 - 0.3), lines: r.lines },
-            ...r.entry ? NO_SYMBOL : legendSymbol(t, ox, oy, undefined, iw),
+            ...r.entry || hasButtons(t) ? NO_SYMBOL : legendSymbol(t, ox, oy, undefined, iw),
             hit: { x: ox, y: oy - r.height / 2, width: hitW, height: r.height },
             custom: r.entry && { entry: r.entry, x: ox, y: oy - r.height / 2, width: r.width, height: r.height },
             pole: null,
             flipped: null,
+            buttons: !r.entry && hasButtons(t) ? buttonsAt(t, ox + itemGap, oy) : null,
         };
     };
     /** The same, mirrored: its text from `ox`, its symbol at the right end (drawn where its unflipped one would be,
@@ -308,9 +328,12 @@ minTiers = 1) {
         if (r.entry)
             return { ...item, flipped: { edge: ox + w / 2 } };
         const t = r.t;
-        const g = poleGeometry(t, null, iw);
-        const sx = ox + w - (g.drawn + symbolExtent(t, iw));
-        return { ...item, ...legendSymbol(t, sx, oy, undefined, iw), text: { ...item.text, x: ox }, flipped: { edge: (ox + r.width + sx + g.drawn) / 2 } };
+        const g = poleOf(t, null);
+        const sx = ox + w - (g.drawn + extent(t));
+        // (buttons mirrored too: the first at the end, on the pole)
+        const b = hasButtons(t) && buttonsAt(t, sx + itemGap, oy);
+        const symbol = b ? { buttons: { ...b, xs: [...b.xs].reverse() } } : legendSymbol(t, sx, oy, undefined, iw);
+        return { ...item, ...symbol, text: { ...item.text, x: ox }, flipped: { edge: (ox + r.width + sx + g.drawn) / 2 } };
     };
     if (L.placement === 'x') {
         // (an item whose x is off the range, zoomed in, is left out: anywhere else, it would seem to stand over an x it
@@ -326,7 +349,7 @@ minTiers = 1) {
         const placed = stripTiers(all.map(r => ({
             width: traceWidth(r),
             x: xOf.get(r),
-            pole: poleGeometry(r.t, r.entry ? { width: r.width, height: r.height } : null, iw),
+            pole: poleOf(r.t, r.entry ? { width: r.width, height: r.height } : null),
         })), {
             lo: bw,
             hi: size.width - bw,

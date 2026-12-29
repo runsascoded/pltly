@@ -1,0 +1,145 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+/**
+ * The `heatmap` module's drawing (`pltly/svg/modules`): a heatmap's cells (on a canvas, or as rects), its colorbar,
+ * and a colorbar highlight (`colorbar.highlight`: the bar's mark, the cells' fade). `<SvgPlot>` passes it to
+ * `<SceneSvg heatmap>` when it's given the module, so apps without heatmaps don't bundle it.
+ */
+import { memo, useLayoutEffect, useMemo, useRef } from 'react';
+import { DEFAULT_FADE_OPACITY } from '../interaction/fade.js';
+import { Label, SegmentLine } from './AxisMarks.js';
+import { highlightMatch, highlightRange, posOfZ } from './colorbarHighlight.js';
+import { TextLines } from './TextLines.js';
+import { defaultColorbarLabel } from './useColorbarHighlight.js';
+/** Where a heatmap's canvas goes: what shows of it (in `area`), at `dpr` device pixels a pixel, so cells' edges fall
+ *  on whole device pixels, with no seams and no stretching (no `image-rendering: pixelated`, which Safari lacks for SVG
+ *  images); smooth ones (`zsmooth: 'fast'`), a pixel a cell, for the browser to stretch, as plotly's are. `null` when
+ *  none of it shows. */
+function heatmapPlacement(image, area, dpr) {
+    const { floor, ceil, max, min, round } = Math;
+    if (image.smooth)
+        return { box: { x: image.x, y: image.y, width: image.width, height: image.height }, width: image.pxWidth, height: image.pxHeight };
+    const x0 = max(image.x, area.x), x1 = min(image.x + image.width, area.x + area.width);
+    const y0 = max(image.y, area.y), y1 = min(image.y + image.height, area.y + area.height);
+    if (x1 <= x0 || y1 <= y0)
+        return null;
+    const box = { x: floor(x0), y: floor(y0), width: ceil(x1) - floor(x0), height: ceil(y1) - floor(y0) };
+    return { box, width: round(box.width * dpr), height: round(box.height * dpr) };
+}
+/** Paints a heatmap's cells on a canvas placed by `heatmapPlacement`; `alpha`: each cell's (a highlight's fade) */
+function paintHeatmap(ctx, image, { box, width, height }, dpr, alpha) {
+    const { round } = Math;
+    const fill = (c, x, y, w, h) => {
+        ctx.globalAlpha = alpha ? alpha(c) : 1;
+        ctx.fillStyle = c.color;
+        ctx.fillRect(x, y, w, h);
+    };
+    if (image.smooth) {
+        for (const c of image.cells)
+            fill(c, c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0);
+        return;
+    }
+    const sx = image.width / image.pxWidth * dpr, sy = image.height / image.pxHeight * dpr;
+    const ox = (image.x - box.x) * dpr, oy = (image.y - box.y) * dpr;
+    for (const c of image.cells) {
+        const cx0 = round(ox + c.x0 * sx), cx1 = round(ox + c.x1 * sx);
+        const cy0 = round(oy + c.y0 * sy), cy1 = round(oy + c.y1 * sy);
+        if (cx1 <= 0 || cy1 <= 0 || cx0 >= width || cy0 >= height || cx1 === cx0 || cy1 === cy0)
+            continue;
+        fill(c, cx0, cy0, cx1 - cx0, cy1 - cy0);
+    }
+}
+/** A heatmap's cells on a canvas, as an image `href` (`heatmapPlacement`). `null` where there's no canvas (SSR,
+ *  jsdom); `'empty'` when none of it shows. */
+function heatmapCanvas({ image }, area, dpr) {
+    if (typeof document === 'undefined')
+        return null;
+    const placed = heatmapPlacement(image, area, dpr);
+    if (!placed)
+        return 'empty';
+    const canvas = document.createElement('canvas');
+    canvas.width = placed.width;
+    canvas.height = placed.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx)
+        return null;
+    paintHeatmap(ctx, image, placed, dpr);
+    return { href: canvas.toDataURL('image/png'), box: placed.box };
+}
+/** A highlighted heatmap (`colorbar.highlight`), its cells repainted as the value moves: a live canvas (in a
+ *  `<foreignObject>`), not an image to encode each time */
+function HeatmapLive({ mark, area, clip, alpha }) {
+    const ref = useRef(null);
+    const dpr = window.devicePixelRatio || 1;
+    const placed = heatmapPlacement(mark.image, area, dpr);
+    useLayoutEffect(() => {
+        const ctx = ref.current?.getContext('2d');
+        if (!ctx || !placed)
+            return;
+        ctx.clearRect(0, 0, placed.width, placed.height);
+        paintHeatmap(ctx, mark.image, placed, dpr, alpha);
+    });
+    if (!placed)
+        return null;
+    const { box } = placed;
+    return (_jsx("foreignObject", { className: "pltly-heatmap pltly-heatmap-live", "data-trace": mark.trace, x: box.x, y: box.y, width: box.width, height: box.height, opacity: mark.opacity === 1 ? undefined : mark.opacity, clipPath: clip, pointerEvents: "none", children: _jsx("canvas", { ref: ref, width: placed.width, height: placed.height, style: { display: 'block', width: box.width, height: box.height } }) }));
+}
+/** A heatmap (plotly `g.hm`): on a canvas, in an `<image>`; as rects (`crispEdges`) where there's no canvas, and in a
+ *  document of its own (`standalone`). Highlighted (`fade`), on a live canvas, or rects. */
+export const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standalone, fade }) {
+    const { image } = mark;
+    const { x, y, width, height } = area;
+    const drawn = useMemo(() => standalone ? null : heatmapCanvas(mark, { x, y, width, height }, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1), [mark, x, y, width, height, standalone]);
+    const alpha = useMemo(() => fade && ((c) => highlightMatch(c.z, fade.range, mark.zrange) ? 1 : fade.opacity), [fade, mark.zrange]);
+    const opacity = mark.opacity === 1 ? undefined : mark.opacity;
+    if (drawn === 'empty')
+        return null;
+    if (drawn && alpha)
+        return _jsx(HeatmapLive, { mark: mark, area: area, clip: clip, alpha: alpha });
+    if (drawn) {
+        const { box } = drawn;
+        return _jsx("image", { className: "pltly-heatmap", "data-trace": mark.trace, href: drawn.href, x: box.x, y: box.y, width: box.width, height: box.height, preserveAspectRatio: "none", opacity: opacity, clipPath: clip });
+    }
+    const sx = image.width / image.pxWidth, sy = image.height / image.pxHeight;
+    return (_jsx("g", { className: "pltly-heatmap", "data-trace": mark.trace, opacity: opacity, clipPath: clip, shapeRendering: "crispEdges", children: image.cells.map((c, i) => {
+            const a = alpha?.(c) ?? 1;
+            return _jsx("rect", { x: image.x + c.x0 * sx, y: image.y + c.y0 * sy, width: (c.x1 - c.x0) * sx, height: (c.y1 - c.y0) * sy, fill: c.color, fillOpacity: a === 1 ? undefined : a }, i);
+        }) }));
+});
+/** plotly: colorbar/draw.ts — background, the scale as a gradient (up the bar, or along a horizontal one), ticks and
+ *  labels, title, outline. With a highlight (`colorbar.highlight`), the bar faded outside its range, a line across it
+ *  at its value and its label on the plot's side; `props`: an interactive bar's handlers. */
+export function ColorbarLayer({ cb, id, mark, focused, props }) {
+    const { bg, fill, outline, tickMarks, labels, font, title } = cb;
+    const h = cb.orientation === 'h';
+    const range = mark && [posOfZ(cb, mark.range[0]), posOfZ(cb, mark.range[1])].sort((a, b) => a - b);
+    const at = mark && posOfZ(cb, mark.z);
+    // the line across the bar at the value, 4px past each side
+    const line = at === null || at === undefined ? null
+        : h ? { x1: at, x2: at, y1: fill.y - 4, y2: fill.y + fill.height + 4 }
+            : { x1: fill.x - 4, x2: fill.x + fill.width + 4, y1: at, y2: at };
+    const text = mark && at !== null && at !== undefined && (mark.plotSide === 'top' ? { x: at, y: fill.y - 8, dy: undefined, anchor: 'middle' }
+        : mark.plotSide === 'bottom' ? { x: at, y: fill.y + fill.height + 8, dy: '0.75em', anchor: 'middle' }
+            : mark.plotSide === 'left' ? { x: fill.x - 8, y: at, dy: '0.35em', anchor: 'end' }
+                : { x: fill.x + fill.width + 8, y: at, dy: '0.35em', anchor: 'start' });
+    return (_jsxs("g", { className: "pltly-colorbar", "data-trace": cb.trace, ...props, children: [focused && _jsx("rect", { className: "pltly-colorbar-focus", x: bg.x - 2, y: bg.y - 2, width: bg.width + 4, height: bg.height + 4, rx: 4, fill: "none", stroke: font.color, strokeWidth: 1.5, strokeOpacity: 0.8, pointerEvents: "none" }), _jsx("rect", { className: "pltly-cbbg", x: bg.x, y: bg.y, width: bg.width, height: bg.height, fill: bg.fill, stroke: bg.stroke, strokeWidth: bg.strokeWidth }), _jsxs("defs", { children: [_jsx("linearGradient", { id: id, x1: 0, y1: h ? 0 : 1, x2: h ? 1 : 0, y2: 0, children: fill.stops.map((s, i) => _jsx("stop", { offset: `${s.offset * 100}%`, stopColor: s.color, stopOpacity: s.opacity }, i)) }), range && (_jsx("clipPath", { id: `${id}-range`, children: h
+                            ? _jsx("rect", { x: range[0], y: fill.y, width: range[1] - range[0], height: fill.height })
+                            : _jsx("rect", { x: fill.x, y: range[0], width: fill.width, height: range[1] - range[0] }) }))] }), _jsx("rect", { className: "pltly-cbfill", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: `url(#${id})`, opacity: mark ? mark.fadeOpacity : undefined }), range && _jsx("rect", { className: "pltly-cbfill-range", x: fill.x, y: fill.y, width: fill.width, height: fill.height, fill: `url(#${id})`, clipPath: `url(#${id}-range)` }), _jsxs("g", { className: "pltly-cbaxis", children: [tickMarks && tickMarks.segments.map((s, i) => _jsx(SegmentLine, { s: s, stroke: tickMarks.color, width: tickMarks.width }, i)), labels.map((l, i) => _jsx(Label, { label: l, font: font }, i))] }), title && (_jsx("text", { className: "pltly-cbtitle", x: title.x, y: title.y, textAnchor: "start", fontSize: title.font.size, fill: title.font.color, fontFamily: title.font.family, style: { whiteSpace: 'pre' }, children: _jsx(TextLines, { lines: title.lines, x: title.x, y: title.y }) })), _jsx("rect", { className: "pltly-cboutline", x: outline.x, y: outline.y, width: outline.width, height: outline.height, fill: "none", stroke: outline.stroke, strokeWidth: outline.strokeWidth }), mark && line && text && (_jsxs("g", { className: "pltly-colorbar-mark", pointerEvents: "none", children: [_jsx("line", { ...line, stroke: mark.halo, strokeWidth: 4 }), _jsx("line", { className: "pltly-colorbar-line", ...line, stroke: font.color, strokeWidth: 2 }), _jsx("text", { className: "pltly-colorbar-label", x: text.x, y: text.y, dy: text.dy, textAnchor: text.anchor, fontSize: font.size, fontFamily: font.family, fill: font.color, stroke: mark.halo, strokeWidth: 4, strokeLinejoin: "round", paintOrder: "stroke", children: mark.label })] }))] }));
+}
+/** The highlight at `active` (a value on a trace's bar), as drawn; `null` when that bar has none */
+export function activeHighlight(scene, active, colorbar) {
+    const cb = scene.colorbars.find(c => c.trace === active.trace && c.highlight);
+    if (!cb)
+        return null;
+    const range = highlightRange(active.z, cb.highlight, cb.zrange);
+    const fadeOpacity = colorbar?.fadeOpacity ?? DEFAULT_FADE_OPACITY;
+    const label = colorbar?.label ? colorbar.label(active.z, active.trace) : defaultColorbarLabel(cb, active.z);
+    const { plot } = scene;
+    const mark = {
+        z: active.z, range, label, fadeOpacity,
+        plotSide: cb.orientation === 'h'
+            ? cb.fill.y + cb.fill.height / 2 > plot.y + plot.height / 2 ? 'top' : 'bottom'
+            : cb.fill.x + cb.fill.width / 2 > plot.x + plot.width / 2 ? 'left' : 'right',
+        halo: scene.paperBg,
+    };
+    return { trace: active.trace, fade: { range, opacity: fadeOpacity }, mark };
+}

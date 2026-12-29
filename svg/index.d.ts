@@ -11,6 +11,7 @@ export { barStacks, stackTotalBox, type BarStack, type StackTotalScene, type Sta
 export type { AnnotationScene } from './annotations.js';
 export type { AnnotationEvent, AnnotationHandlers } from './AnnotationLayer.js';
 export type { LegendItemRenderer, LegendItemState } from './LegendLayer.js';
+export { alignIcon, eyeIcon, LEGEND_BUTTON_SIZE, type LegendButton, type LegendButtons, type LegendButtonState } from './legendButtons.js';
 export type { ShapeScene } from './shapes.js';
 export { colorbarHighlight, highlightCount, highlightMatch, highlightRange, yOfZ, zAtY, DEFAULT_HIGHLIGHT_BAND, type ColorbarHighlight, type ColorbarHighlightMode, type ColorbarHoverEvent } from './colorbarHighlight.js';
 export type { ColorbarActive, ColorbarRenderOpts } from './useColorbarHighlight.js';

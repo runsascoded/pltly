@@ -522,6 +522,7 @@ export function layoutScene(data, layout, opts) {
             paperBg,
             borderDefault: themed('line', DEFAULT_LINE),
             barmode,
+            buttons: opts.legendButtons,
         });
         if (!legendResolved.groups.length)
             legendResolved = null;

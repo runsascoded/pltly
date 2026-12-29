@@ -17,6 +17,8 @@ import { binHistograms } from './histogram.js';
 import { heatmapCalc, heatmapCell, heatmapImage, isValidZ } from './heatmap.js';
 import { colorRange, colorScaleFunc, colorscaleOf } from './colorscale.js';
 import { layoutColorbar } from './colorbar.js';
+import { activeHighlight, ColorbarLayer } from './HeatmapLayers.js';
+import { useColorbarHighlight } from './useColorbarHighlight.js';
 import { GlCanvas } from './GlCanvas.js';
 import { constraintGroups, enforce } from './constraints.js';
 import { layoutImages, resolveImages } from './images.js';
@@ -27,7 +29,8 @@ export declare const histogram: {
     readonly name: "histogram";
     readonly binHistograms: typeof binHistograms;
 };
-/** `heatmap` traces: the cells, their colors (`colorscale`, `zmin` / `zmax`) and colorbars. */
+/** `heatmap` traces: the cells, their colors (`colorscale`, `zmin` / `zmax`) and colorbars, and a colorbar's
+ *  highlight (`colorbar.highlight`; `<SvgPlot>` reads its hook when it mounts). */
 export declare const heatmap: {
     readonly name: "heatmap";
     readonly heatmapCalc: typeof heatmapCalc;
@@ -38,6 +41,24 @@ export declare const heatmap: {
     readonly colorScaleFunc: typeof colorScaleFunc;
     readonly colorscaleOf: typeof colorscaleOf;
     readonly layoutColorbar: typeof layoutColorbar;
+    readonly HeatmapNode: import("react").NamedExoticComponent<{
+        mark: import("./scene.js").HeatmapMark;
+        area: {
+            x: number;
+            y: number;
+            width: number;
+            height: number;
+        };
+        clip?: string;
+        standalone?: boolean;
+        fade?: {
+            range: [number, number];
+            opacity: number;
+        };
+    }>;
+    readonly ColorbarLayer: typeof ColorbarLayer;
+    readonly activeHighlight: typeof activeHighlight;
+    readonly useColorbarHighlight: typeof useColorbarHighlight;
 };
 /** `scattergl` traces, on a canvas over the plot (as plotly's WebGL layer); without it, they're drawn as SVG. */
 export declare const scattergl: {
