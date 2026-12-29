@@ -12,7 +12,8 @@
  * `THEME_VARS`), so e.g. `.dark { --pltly-text: #ddd; --pltly-grid: #333 }` re-themes without a
  * relayout.
  */
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { getFontsVersion, serverFontsVersion, subscribeFonts } from '../core/measure'
 import { UnsupportedFeatureError, yAxisIdOf, type AxisId, type Layout, type ShapeLayout, type Trace, type YAxisId } from './schema'
 import { layoutRange, layoutScene, marksInOrder, moduleOf, needsModule, reporter, type AxisScene, type BarMark, type GridScene, type HeatmapMark, type MainTitleScene, type ScatterMark, type Scene } from './scene'
 import type { ColorbarHoverEvent } from './colorbarHighlight'
@@ -475,6 +476,8 @@ function SvgPlotView({
   const buttonSize = legendButtons?.size ?? LEGEND_BUTTON_SIZE
   const buttonToggles = !!legendButtons?.buttons.some(b => b.click === 'toggle')
   const buttonsLayout = useMemo(() => buttonCount ? { count: buttonCount, size: buttonSize, toggles: buttonToggles } : undefined, [buttonCount, buttonSize, buttonToggles])
+  // (a font that loads after the first layout: laid out again, its text measured afresh)
+  const fonts = useSyncExternalStore(subscribeFonts, getFontsVersion, serverFontsVersion)
   const scene = useMemo(() => {
     if (!w) return null
     const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, legendButtons: buttonsLayout, modules, legendStrip: stripRef.current, legendStripTiers: zoomed ? tiersRef.current.tiers : undefined, legendStripBand: zoomed ? tiersRef.current.band : undefined }
@@ -501,7 +504,7 @@ function SvgPlotView({
     const targets = fadeTargets(all, fadeActive, { fadeOpacity, activeStyle, inactiveStyle })
     if (!targets.some(Boolean)) return base
     return layoutScene(all.map((t, i) => applyStyle(t, targets[i])), pinRanges(view, base), means(base))
-  }, [data, linked, all, view, w, h, strict, measureText, legendItem, buttonsLayout, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle, zoomed])
+  }, [data, linked, all, view, w, h, strict, measureText, legendItem, buttonsLayout, modules, soloMode, activeTrace, fadeActive, fadeEnabled, fadeOpacity, activeStyle, inactiveStyle, zoomed, fonts])
 
   sceneRef.current = scene
   if (scene?.legend?.strip) stripRef.current = scene.legend.strip

@@ -2,7 +2,7 @@
  *  keyboard focus) makes it active, a click or tap pins it, and a click or tap anywhere else unpins it; arrow keys
  *  step through them. The active wedge pulls out, the others fade, and a donut's middle shows its details (a pie
  *  with no hole or legend: a tip by the wedge). */
-import { useEffect, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { fmtNum, fmtPct } from '../core/fmt'
 import { DEFAULT_FADE_OPACITY } from '../interaction/fade'
 import { useHoverTrace } from '../interaction/useHoverTrace'
@@ -10,7 +10,7 @@ import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import { useSoloTrace } from '../react/useSoloTrace'
 import { contrast } from '../core/color'
 import type { MeasureText } from '../core/measure'
-import { defaultMeasureText } from '../core/measure'
+import { defaultMeasureText, getFontsVersion, serverFontsVersion, subscribeFonts } from '../core/measure'
 import { useContainerWidth } from '../react/useContainerWidth'
 import { midAngle, PIE_FONT, pieLayout, pieTip, polar, SWATCH, TIP_PAD, wedgePath, type PieFont, type PieLayoutOpts, type PieSlice, type Wedge } from './pie'
 
@@ -66,6 +66,8 @@ function PieSvg(props: PieChartProps & { width: number }) {
     pull = 6, color = TEXT, center: centerProp, tip: tipProp, className, style, 'aria-label': ariaLabel, ...opts
   } = props
   const font = { ...PIE_FONT, ...props.font }
+  // (a font that loads after the first layout: drawn again, its text measured afresh)
+  useSyncExternalStore(subscribeFonts, getFontsVersion, serverFontsVersion)
   const measure = measureText ?? defaultMeasureText()
   const L = pieLayout(slices, { ...opts, width, height, font, measure })
   const valueOf = (w: Wedge) => opts.legendValue ? opts.legendValue(w) : fmtNum(w.value)
