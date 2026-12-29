@@ -25,7 +25,7 @@ export interface UseFittedTicksReturn {
  * months or more whose ticks the app hasn't set, as many labels as fit the plot area, unrotated, and dates' hover
  * format (`xAxisFit`, `fitXTicks`). Fields the app set on the axis (`tickangle`, `hoverformat`) stay. The width is the
  * plot area inside `container`, guessed from the container's width less the margins before the plot first draws. A
- * zoom or pan re-fits them to the range shown: the axis gets a `uirevision` (unless the app set one) so plotly keeps
- * the range when the new ticks redraw it.
+ * zoom or pan re-fits them to the range shown (zoomed to under two months, the dates' own ticks, by day or week): the
+ * axis gets a `uirevision` (unless the app set one) so plotly keeps the range when the new ticks redraw it.
  */
 export declare function useFittedTicks(enabled: boolean, data: readonly FitTicksTrace[], layout: FittedTicksLayout | undefined, container: RefObject<HTMLElement | null>): UseFittedTicksReturn;

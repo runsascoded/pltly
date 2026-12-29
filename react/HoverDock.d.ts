@@ -6,7 +6,7 @@
  *
  * - **Rows**: the chart's table (`figureTable`) at that x: a row per series with a value there (a swatch in its color,
  *   its name, the value as its hover formats it), in the legend's order (a stack top-first), and the Total over a
- *   stack. `dock.render` replaces them.
+ *   stack. `dock.render` replaces them and their head.
  * - **Hover shows, click pins**: a pinned x stays while the pointer moves elsewhere (as a pinned legend item does),
  *   until a click on it again, its ×, Escape, or a click outside the chart and dock.
  * - **Touch**: hover is ignored; a tap pins, and a scrub (`touch: 'scrub'`) moves the pin.
@@ -65,7 +65,9 @@ export interface HoverDockOptions {
     /** What the dock shows with nothing hovered or pinned, e.g. the latest numbers or the view's totals. Default: a hint
      *  ("Hover over the chart for its numbers; click to pin them", or "Tap …" without hover) */
     rest?: ReactNode;
-    /** Its content for a hovered or pinned x, in place of the rows */
+    /** Its content for a hovered or pinned x (or cell), in place of the head and rows: the head's text is `readout.label`
+     *  (a heatmap's, `readout.cells.pinned` / `.hovered`'s `label`). Only the × to unpin stays, at the top right while
+     *  pinned (`.pltly-dock[data-pinned]`): leave room for it */
     render?: (readout: DockReadout) => ReactNode;
     /** The x value in the dock's head. Default: as plotted */
     formatX?: (x: TableCell) => string;

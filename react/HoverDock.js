@@ -7,7 +7,7 @@ import { jsx as _jsx } from "react/jsx-runtime";
  *
  * - **Rows**: the chart's table (`figureTable`) at that x: a row per series with a value there (a swatch in its color,
  *   its name, the value as its hover formats it), in the legend's order (a stack top-first), and the Total over a
- *   stack. `dock.render` replaces them.
+ *   stack. `dock.render` replaces them and their head.
  * - **Hover shows, click pins**: a pinned x stays while the pointer moves elsewhere (as a pinned legend item does),
  *   until a click on it again, its ×, Escape, or a click outside the chart and dock.
  * - **Touch**: hover is ignored; a tap pins, and a scrub (`touch: 'scrub'`) moves the pin.
