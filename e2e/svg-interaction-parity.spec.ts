@@ -652,6 +652,24 @@ test.describe('a controlled x range (`xRange` / `onXRangeChange`)', () => {
       expect([reset.state.x.range, reset.state.y.range]).toEqual([[1, 10], [0, 20]])
     })
 
+    test(`with a home (the layout's \`xaxis.range\`), a double-click asks for it; at home, for autorange; then home again (${backend})`, async ({ page }) => {
+      const id = 'x-range-home'
+      await open(page, id, backend)
+      const before = await settle(page, id, backend, 'initial', MIN_MS)
+      const [x, y] = await plotCenter(page, id, backend)
+      const steps = [before.state.x.range]
+      for (const n of [1, 2, 3]) {
+        await page.mouse.dblclick(x, y)
+        await expect.poll(() => xRanges(page, id, backend).then(l => l.length)).toBe(n)
+        steps.push((await settle(page, id, backend, `reset ${n}`, MIN_MS)).state.x.range)
+      }
+      expect([steps, await xRanges(page, id, backend), await relayouts(page, id, backend)]).toEqual([
+        [[2, 8], [3, 7], [1, 10], [3, 7]],
+        [[3, 7], null, [3, 7]],
+        [{ 'xaxis.range': [3, 7] }, { 'xaxis.autorange': true }, { 'xaxis.range': [3, 7] }],
+      ])
+    })
+
     test(`the fade's range pins aren't a pan: hovering the legend asks for nothing (${backend})`, async ({ page }) => {
       const id = 'x-range-auto'
       await open(page, id, backend)

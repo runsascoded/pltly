@@ -340,6 +340,13 @@ const FIXTURE_LIST: InteractFixture[] = [
     xRange: { initial: [2, 8] },
   },
   {
+    id: 'x-range-home',
+    title: "a controlled x range with a home: the layout's own `xaxis.range`",
+    note: "double-click: x asks for its home, [3, 7] (as an uncontrolled axis goes back to its range); again, at home, for `null` (autorange, plotly's `'reset+autosize'`); again, for home",
+    props: { data: lineData, layout: { ...baseLayout, dragmode: 'pan', xaxis: { range: [3, 7] }, yaxis: { fixedrange: true } } },
+    xRange: { initial: [2, 8] },
+  },
+  {
     id: 'x-range-auto',
     title: 'a controlled x range, autoranged (`null`)',
     note: "hover the legend: the fade pins plotly's autoranged axes (a `Plotly.relayout` of pltly's), which isn't a pan, so `onXRangeChange` isn't called",

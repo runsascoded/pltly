@@ -29,7 +29,7 @@ src/
 │   ├── means.ts         # MeanMode (all years, a trailing window, off), meanParam, meanLabel; positionMeans / trailingMeans, seriesMeans, meanLine (DOM-free: Workers' cards)
 │   ├── table.ts         # figureTable: a chart's plotted numbers (a row per x value, a column per legend item, a part's own column (`meta.table.part`), a Total over stacked bars, display formats from its hovers, each column's traces); toCsv, csvFileName. `pltly/core/table`, its own entry (charts load it with `import()`; `pltly/core` exports its types)
 │   ├── table-row.ts     # pointX / cellKey: a hovered point's row, apart from figureTable (the dock's hook reads events with it); `pltly/core` exports them
-│   ├── x-range.ts       # A controlled x range (`xRange` / `onXRangeChange`, both backends): read from relayout updates, compared, set on a layout
+│   ├── x-range.ts       # A controlled x range (`xRange` / `onXRangeChange`, both backends): read from relayout updates, compared, set on a layout; its home (`homeXRange`: the layout's own `xaxis.range`, which a double-click goes back to)
 │   ├── colorway.ts      # DEFAULT_COLORWAY: plotly's trace colors (both backends, pies)
 │   ├── color.ts         # Color parse/mix/contrast (default grid color, bar opacity, text on a fill), contrastRatio / readableText (WCAG 4.5:1); internal, not exported from `pltly/core`
 │   ├── measure.ts       # MeasureText; canvas text measurement (the SVG backend's layout, pies; both draw text `geometricPrecision`, as it's measured, so Linux's hinting doesn't widen it), cached, the cache cleared when fonts finish loading (`subscribeFonts`: a webfont after the first layout, and charts lay out again); `pltly/svg` exports it

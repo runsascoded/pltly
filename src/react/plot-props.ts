@@ -81,9 +81,10 @@ export interface PlotBaseProps {
    *  in plotly's `range`). The x axis' `uirevision` is pltly's. */
   xRange?: XRangeInput | null
   /** A pan, box zoom or double-click asks for an x range other than `xRange`, once the drag ends: `Date`s on a date
-   *  axis, numbers on others, or `null` to autorange. A double-click asks for `null` (x has no range of its own to go
-   *  back to; `config.doubleClick: false` turns that off), and the other axes it moves reset as plotly's
-   *  `'reset+autosize'` does, with x counting as moved unless it autoranges. `onRelayout` still gets plotly's update. */
+   *  axis, numbers on others, or `null` to autorange. A double-click resets x as it would an axis that isn't
+   *  controlled, to `layout.xaxis.range` (its home, under `xRange`) or, with none, autorange (`null`): plotly's
+   *  `'reset+autosize'`, which autoranges when every axis it moves is home already (`config.doubleClick: 'reset'`
+   *  always goes home; `false` turns it off). `onRelayout` still gets plotly's update. */
   onXRangeChange?: (range: XRange | null) => void
   /** Trace names for legend interaction (auto-detected from data if omitted) */
   traceNames?: string[]

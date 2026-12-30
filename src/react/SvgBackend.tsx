@@ -35,7 +35,7 @@ import { moduleOf } from '../svg/scene'
 import { gestureAsks } from '../svg/movable'
 import { ErrorFrame, PlotErrorBoundary } from '../svg/PlotErrorBoundary'
 import { errorReporter } from '../core/errors'
-import { withXRange, xRangeKey } from '../core/x-range'
+import { homeXRange, withXRange, xRangeKey } from '../core/x-range'
 import { UnsupportedFeatureError, type Layout as SvgLayout, type Trace as SvgTrace } from '../svg/schema'
 
 /** Same as the plotly backend's container. */
@@ -334,6 +334,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         scrollZoom={props.config?.scrollZoom}
         xRange={xRange}
         onXRangeChange={props.onXRangeChange}
+        xHome={controlledX ? homeXRange(userLayout) : undefined}
         onError={props.onError}
         errorFallback={props.errorFallback}
       />

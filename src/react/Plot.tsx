@@ -17,7 +17,7 @@ import { useActiveTrace } from '../interaction/useActiveTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import { mergePlotLayouts } from './mergePlotLayouts'
 import { errorReporter } from '../core/errors'
-import { sameXRange, withXRange, xRangeKey, xRangeOf } from '../core/x-range'
+import { homeXRange, layoutEnds, sameXRange, withXRange, xRangeKey, xRangeOf } from '../core/x-range'
 import { usePlotlyHoverDismiss } from './usePlotlyHoverDismiss'
 import { useUnifiedHoverY } from './useUnifiedHoverY'
 import { usePlotlyBrush } from './usePlotlyBrush'
@@ -855,11 +855,17 @@ export function PlotlyPlot({
     if (!disableHoverDismiss) hoverDismiss()
     if (brushOpt) brushSetup()
     if (onTraceReorder) dragReorderHandlers.onUpdate()
-    // A controlled x range has no initial range for a double-click to reset to: plotly autoranges an axis without
-    // one, and resets the others as `'reset+autosize'` does, with x moved unless it autoranges (the SVG backend's
-    // double-click does the same). plotly saves initial ranges on the first draw, and keeps them through reacts.
+    // A controlled x range's initial range, which a double-click resets to, is its home (`homeXRange`: the layout's
+    // own range, under `xRange`), else none: plotly autoranges an axis without one. It resets the others as
+    // `'reset+autosize'` does, with x moved unless it's home (or autoranges, with none); the SVG backend's double-click
+    // does the same. plotly saves initial ranges on the first draw, and keeps them through reacts.
     const xaxis = (plotDivRef.current as any)?._fullLayout?.xaxis
-    if (controlledX && xaxis) xaxis._rangeInitial0 = xaxis._rangeInitial1 = undefined
+    if (controlledX && xaxis) {
+      const home = homeXRange(userLayout as any)
+      const ends = home && layoutEnds(home)
+      xaxis._rangeInitial0 = ends?.[0]
+      xaxis._rangeInitial1 = ends?.[1]
+    }
     if (soloMode === 'hide' && !activeTrace) {
       const fullLayout = (plotDivRef.current as any)?._fullLayout
       for (const id of new Set(data.map(t => (t as any).yaxis ?? 'y'))) {

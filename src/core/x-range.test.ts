@@ -1,7 +1,7 @@
 // In a zone that isn't UTC, where reading a date string as UTC (or a `Date` by its UTC parts) shows. Node applies a
 // `process.env.TZ` set at runtime to later `Date` calls.
 import { afterAll, describe, expect, it } from 'vitest'
-import { sameXRange, wallClockDate, withXRange, xRangeKey, xRangeOf } from './x-range'
+import { homeXRange, sameXRange, wallClockDate, withXRange, xRangeKey, xRangeOf } from './x-range'
 
 const prevTZ = process.env.TZ
 process.env.TZ = 'America/New_York'
@@ -94,6 +94,22 @@ describe('`withXRange`', () => {
   it('leaves the layout as is without a controlled range', () => {
     const layout = { xaxis: { range: [0, 1] } }
     expect(withXRange(layout, undefined)).toBe(layout)
+  })
+})
+
+describe('`homeXRange`', () => {
+  it("the layout's own x range, which a double-click takes a controlled x back to; `null` without a whole one, or autoranging", () => {
+    const d = new Date(2024, 0, 2)
+    expect([
+      homeXRange({ xaxis: { range: [3, 7] } }),
+      homeXRange({ xaxis: { range: ['2024-01-02', d] } }),
+      homeXRange({ xaxis: { range: [3, 7], autorange: true } }),
+      homeXRange({ xaxis: { range: [3, null] } }),
+      homeXRange({ xaxis: { range: [3, NaN] } }),
+      homeXRange({ xaxis: {} }),
+      homeXRange({}),
+      homeXRange(undefined),
+    ]).toEqual([[3, 7], ['2024-01-02', d], null, null, null, null, null, null])
   })
 })
 
