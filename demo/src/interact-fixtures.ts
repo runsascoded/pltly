@@ -1135,6 +1135,28 @@ function legendTargetFixtures(): InteractFixture[] {
         },
       } satisfies InteractFixture
     })(),
+    ...(() => {
+      // a million cells, made when one's drawn (not on every page of fixtures)
+      const n = 1000
+      let z: number[][] | undefined
+      const cells = () => z ??= Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => Math.sin(c / 37) * Math.cos(r / 23) + ((c * 7 + r * 13) % 17) / 34))
+      // (`uneven`: centers not evenly spaced, so each column and row is drawn on its own)
+      const figure = (uneven: boolean): InteractFixture['props'] => {
+        let data: PlotProps['data'] | undefined
+        return {
+          get data() {
+            return data ??= [{ type: 'heatmap', z: cells(), ...uneven && { x: Array.from({ length: n }, (_, i) => i + (i % 3 === 0 ? 0.2 : 0)) }, colorscale: 'Viridis', showscale: false }] as PlotProps['data']
+          },
+          layout: { ...baseLayout, height: 360, margin: { t: 10, r: 10, b: 30, l: 40 }, dragmode: 'pan', hovermode: 'closest' },
+          config: { touch: 'pan', loupe: true } as PlotProps['config'],
+        }
+      }
+      const note = "on a touch device: one finger pans, two zoom, a long press, then a drag, moves the hover under the loupe; a frame draws the cells' bitmap (a pixel a cell) where they are now, so it costs the screen's pixels, not the cells"
+      return [
+        { id: 'heatmap-1m', title: 'A million cells (1000 × 1000), panned and zoomed on a phone', note, svgOnly: true, width: 760, props: figure(false) },
+        { id: 'heatmap-1m-uneven', title: 'A million cells, unevenly spaced (each column and row drawn on its own)', note, svgOnly: true, width: 760, props: figure(true) },
+      ] satisfies InteractFixture[]
+    })(),
     (() => {
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
       const modes = ['near', 'above', 'below', false] as const
@@ -1344,4 +1366,10 @@ function hoverTitleTotal(): InteractFixture {
   }
 }
 
-export const FIXTURES: InteractFixture[] = FIXTURE_LIST.map(fx => ({ ...fx, props: { ...fx.props, config: { ...config, ...fx.props.config } } }))
+/** A fixture's props with the shared config under its own; getters kept (a big figure's `data`, made when it's drawn) */
+const withConfig = (props: InteractFixture['props']): InteractFixture['props'] => {
+  const out = Object.defineProperties({}, Object.getOwnPropertyDescriptors(props)) as InteractFixture['props']
+  return Object.defineProperty(out, 'config', { value: { ...config, ...props.config }, enumerable: true, writable: true })
+}
+
+export const FIXTURES: InteractFixture[] = FIXTURE_LIST.map(fx => ({ ...fx, props: withConfig(fx.props) }))

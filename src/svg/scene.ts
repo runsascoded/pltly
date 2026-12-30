@@ -51,7 +51,7 @@ import { layoutShapes, resolveShapes, shapeExtremes, type ResolvedShape, type Sh
 import type { ImageLayers, ResolvedImage } from './images'
 import { clipC2l, computeTicksWithState, dataHoverLabelText, dateInputToMs, dateToMs, hoverLabelText, msToDate, syncRoundRange, type AxisType, type AxisValue, type Ticks, type TickState } from './ticks'
 import { stackOpts, stackTraces } from './stack'
-import type { HeatmapAxis, HeatmapCalc, HeatmapImage } from './heatmap'
+import type { HeatmapAxis, HeatmapBitmap, HeatmapCalc, HeatmapImage } from './heatmap'
 import type { ColorArray, ColorScale } from './colorscale'
 import type { ColorbarInput, ColorbarScene } from './colorbar'
 import type { ConstraintGroup } from './constraints'
@@ -235,9 +235,9 @@ export interface ScatterMark {
 }
 
 /**
- * A `heatmap` (plotly `g.hm`): its cells painted into an image, as plotly's (`HeatmapImage`; `x` / `y` here are
- * absolute). `<SvgPlot>` draws it on a canvas, in an `<image>`; `sceneToSvg`, its cells as rects. Under the bars and
- * scatters of its `zorder`, clipped to its plot area.
+ * A `heatmap` (plotly `g.hm`): where its cells go, as plotly's image (`HeatmapImage`; `x` / `y` here are absolute),
+ * and their bitmap. `<SvgPlot>` draws it on a canvas; `sceneToSvg`, its cells as rects. Under the bars and scatters of
+ * its `zorder`, clipped to its plot area.
  */
 export interface HeatmapMark {
   kind: 'heatmap'
@@ -250,8 +250,8 @@ export interface HeatmapMark {
   yaxis: YAxisId
   /** Its color range (`zmin`, `zmax`): a cell's color's value is its z clamped to it. */
   zrange: [number, number]
-  /** Its cells' values, rows of columns (`undefined` where there's no number), in view or not (`image` has those in
-   *  view): what a colorbar highlight counts */
+  /** Its cells' values, rows of columns (`undefined` where there's no number), in view or not: what a colorbar
+   *  highlight counts */
   z: readonly (readonly (number | undefined)[])[]
 }
 
@@ -1658,6 +1658,10 @@ function resolveHistogram(t: HistogramTrace, index: number, visible: boolean, df
   }
 }
 
+/** Each heatmap's cells (`HeatmapCalc`) and color range, by its `z` (an app's new trace object, or a spread, keeps its
+ *  data), and what they're from */
+const heatmapCalcs = new WeakMap<object, { from: unknown[], calc: HeatmapCalc, zrange: [number, number] }>()
+
 /**
  * plotly: heatmap/defaults.ts + calc.ts, colorscale/defaults.ts + calc.ts — the cells (calcdata units: the data on log
  * axes, as plotly's), the color range and scale, and the colorbar (`showscale`, default true).
@@ -1675,8 +1679,20 @@ function resolveHeatmap(t: HeatmapTrace, index: number, shown: boolean, xc: Axis
     d2c: v => type === 'log' ? d2c(v as Datum, 'linear') : conv(v as Datum),
     categories,
   })
-  const calc = heatmapCalc({ z: visible ? t.z : [], x: t.x, y: t.y, x0: t.x0, dx: t.dx, y0: t.y0, dy: t.dy, transpose: t.transpose }, axis(xc), axis(yc))
-  const zrange = colorRange(calc.z.flat(), { min: t.zmin, max: t.zmax, auto: t.zauto, mid: t.zmid })
+  // (kept while what they're from is the same: a pan lays the heatmap out each frame, and a big one's cleaning and
+  // color range cost more than the rest of the layout)
+  // (`x` / `y` by their values: an app's render may make them anew, and they cost a row, where the cells cost the grid)
+  const from = [visible, t.x, t.y, t.x0, t.dx, t.y0, t.dy, t.transpose, xc.type, yc.type, xc.categories?.join('\u0000'), yc.categories?.join('\u0000'), t.zmin, t.zmax, t.zauto, t.zmid]
+  const same = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]))
+  const zKey: object | null = typeof t.z === 'object' && t.z !== null ? t.z : null
+  let kept = zKey ? heatmapCalcs.get(zKey) : undefined
+  if (!kept || kept.from.some((v, i) => !same(v, from[i]))) {
+    const calc = heatmapCalc({ z: visible ? t.z : [], x: t.x, y: t.y, x0: t.x0, dx: t.dx, y0: t.y0, dy: t.dy, transpose: t.transpose }, axis(xc), axis(yc))
+    const zrange = colorRange(calc.z.flat(), { min: t.zmin, max: t.zmax, auto: t.zauto, mid: t.zmid })
+    kept = { from, calc, zrange }
+    if (zKey) heatmapCalcs.set(zKey, kept)
+  }
+  const { calc, zrange } = kept
   const scale = colorscaleOf(t.colorscale, t.reversescale)
   return {
     kind: 'heatmap',
@@ -2333,9 +2349,9 @@ export function marksInOrder(scene: Pick<Scene, 'heatmaps' | 'bars' | 'scatters'
   return [...scene.heatmaps, ...scene.bars, ...scene.scatters].sort((a, b) => a.zorder - b.zorder || rank(a) - rank(b))
 }
 
-/** Each heatmap's cells' colors (`rgba(…)`, by z), by its `z` (an app's new trace object, or a spread, keeps its data),
- *  for its color range and colorscale (`key`) */
-const cellColors = new WeakMap<object, { key: string, colors: Map<number, string> }>()
+/** Each heatmap's cells' colors (`rgba(…)`, by z) and bitmaps (by its axes' directions), by its cells (`calc.z`: kept
+ *  from a layout to the next, `heatmapCalcs`), for its color range and colorscale (`key`) */
+const cellColors = new WeakMap<object, { key: string, colors: Map<number, string>, bitmaps: Map<string, HeatmapBitmap | null> }>()
 
 /** plotly: heatmap/plot.ts — the image of the cells (`c2p` of calcdata: the data's log10 on a log axis), at its
  *  absolute position. */
@@ -2344,11 +2360,11 @@ function heatmapMark(t: ResolvedHeatmap, trace: HeatmapTrace, X: Mapped, Y: Mapp
     const l = A.ax.type === 'log' ? toLog(v) : v
     return l === undefined || !isFinite(l) ? undefined : A.l2p(l)
   }
-  // (its cells' colors, kept while its colors are the same: a pan lays it out again)
+  // (its cells' colors and bitmap, kept while its cells and colors are the same: a pan lays it out again)
   const key = JSON.stringify([t.zrange, trace.colorscale, trace.reversescale])
-  let kept = cellColors.get(trace.z)
-  if (kept?.key !== key) cellColors.set(trace.z, kept = { key, colors: new Map() })
-  const image = heatmapImage(t.calc, { color: t.color, colors: kept.colors, xgap: trace.xgap, ygap: trace.ygap, zsmooth: trace.zsmooth }, { c2p: c2p(X), length: X.length }, { c2p: c2p(Y), length: Y.length })
+  let kept = cellColors.get(t.calc.z)
+  if (kept?.key !== key) cellColors.set(t.calc.z, kept = { key, colors: new Map(), bitmaps: new Map() })
+  const image = heatmapImage(t.calc, { color: t.color, colors: kept.colors, bitmaps: kept.bitmaps, xgap: trace.xgap, ygap: trace.ygap, zsmooth: trace.zsmooth }, { c2p: c2p(X), length: X.length }, { c2p: c2p(Y), length: Y.length })
   if (!image) return null
   return { kind: 'heatmap', trace: t.index, image: { ...image, x: X.offset + image.x, y: Y.offset + image.y }, opacity: t.opacity, zorder: zorderOf(trace), xaxis: t.xaxis, yaxis: t.yaxis, zrange: t.zrange, z: t.calc.z }
 }

@@ -166,45 +166,97 @@ export function heatmapCalc(input: HeatmapInput, xa: HeatmapAxis, ya: HeatmapAxi
   }
 }
 
-/** A painted cell, in the image's pixels: `[x0, y0)` to `[x1, y1)`. */
+/** A cell as drawn (`heatmapCells`): its box, in the image's coordinates (absolute in a Scene), its value and color. */
 export interface HeatmapCell {
-  x0: number
-  y0: number
-  x1: number
-  y1: number
+  x: number
+  y: number
+  width: number
+  height: number
   /** Its value (not clamped to the color range). */
   z: number
   /** `rgba(r, g, b, a)`. */
   color: string
 }
 
-/** What plotly paints into its `<image>`: where the image goes (pixels from the axes' offsets), its own pixel size,
- *  and the cells. */
+/** A cell's pixels along one axis, `[start, end)`, from the image's left (top). */
+export type HeatmapSpan = [number, number]
+
+/** A heatmap's cells as a bitmap, a pixel a cell, in screen order (left to right, top to bottom: reversed where an
+ *  axis runs the other way), RGBA (clear where there's no number). Built when its values, colors or axes' directions
+ *  change, not as it moves: a canvas draws it stretched to the cells' places each frame (`drawImage`), so a frame
+ *  costs what the screen's pixels do, not the cells. */
+export interface HeatmapBitmap {
+  width: number
+  height: number
+  rgba: Uint8ClampedArray
+}
+
+/** The most cells a bitmap holds (a canvas's area in Safari); a bigger heatmap's cells are painted one by one */
+export const BITMAP_MAX_CELLS = 16_777_216
+/** The most columns (rows) a bitmap holds (a canvas's side, in most browsers) */
+export const BITMAP_MAX_SIDE = 16_384
+
+/** What plotly paints into its `<image>`, and how: where the image goes (pixels from the axes' offsets), the cells'
+ *  bitmap, and where its columns and rows go in the image. */
 export interface HeatmapImage {
   x: number
   y: number
   width: number
   height: number
-  /** The image's pixels: one per cell when `fast`, else one per screen pixel. */
-  pxWidth: number
-  pxHeight: number
-  /** plotly's `'fast'` drawing (`zsmooth: 'fast'`, or evenly spaced cells with no gaps): a pixel a cell, stretched. */
+  /** plotly's `'fast'` drawing (`zsmooth: 'fast'`, or evenly spaced cells with no gaps): the bitmap stretched over the
+   *  image. */
   fast: boolean
   /** Stretched smoothly (`zsmooth: 'fast'`: plotly leaves the browser's interpolation on), not pixelated. */
   smooth: boolean
-  cells: HeatmapCell[]
+  /** Rows (along y) of columns (along x), in data order (the trace's, cleaned). */
+  z: readonly (readonly (number | undefined)[])[]
+  /** How many columns and rows of cells (the longest row's length, and `z`'s). */
+  columns: number
+  rows: number
+  /** Whether the bitmap's columns (rows) run against the data's. */
+  xrev: boolean
+  yrev: boolean
+  /** The cells as a bitmap; `null` past `BITMAP_MAX_CELLS` / `BITMAP_MAX_SIDE`. */
+  bitmap: HeatmapBitmap | null
+  /** Without `fast`: each of the bitmap's columns' (rows') pixels, in screen order, gaps left out; `null` where it
+   *  isn't drawn (no bound, or nothing left of it). */
+  colSpans: (HeatmapSpan | null)[] | null
+  rowSpans: (HeatmapSpan | null)[] | null
+  /** A cell's color, by its value: `rgba(…)`, channels rounded, as plotly's. */
+  color: (z: number) => string
+}
+
+/** A heatmap's cells as a bitmap, in screen order (`xrev` / `yrev`: its columns (rows) reversed from the data's). */
+export function heatmapBitmap(z: readonly (readonly (number | undefined)[])[], n: number, color: (z: number) => ColorArray, xrev: boolean, yrev: boolean): HeatmapBitmap {
+  const m = z.length
+  const rgba = new Uint8ClampedArray(n * m * 4)
+  for (let j = 0; j < m; j++) {
+    const row = z[j]
+    const r = yrev ? m - 1 - j : j
+    for (let i = 0; i < row.length; i++) {
+      const v = row[i]
+      if (v === undefined) continue
+      const [cr, cg, cb, ca] = color(v)
+      const o = 4 * (r * n + (xrev ? n - 1 - i : i))
+      rgba[o] = cr
+      rgba[o + 1] = cg
+      rgba[o + 2] = cb
+      rgba[o + 3] = round(ca * 255)
+    }
+  }
+  return { width: n, height: m, rgba }
 }
 
 /**
  * plotly: heatmap/plot.ts (`zsmooth` false or `'fast'`) — the image's box (at most half a plot past each side, unless
- * `fast`) and its cells. `c2p`: calcdata → pixels from the axis's offset (`undefined` where it has none). `color`: z →
- * channels (rounded here, as plotly's); `colors`: their strings, by z, kept from a layout to the next. Only the cells in view are painted (with `'fast'`, a cell past each edge, for
- * its smoothing): plotly paints the rest for its pans to show, where ours lay the cells out again, so a heatmap much
- * wider than its view (a pan's room) costs what its view does.
+ * `fast`), where its columns and rows go, and the cells' bitmap. `c2p`: calcdata → pixels from the axis's offset
+ * (`undefined` where it has none). `color`: z → channels; `colors`: their strings, by z, kept from a layout to the
+ * next; `bitmaps`: the bitmap, by the axes' directions, kept the same way (a layout costs the columns and rows, not
+ * the cells: a pan lays a heatmap out each frame).
  */
 export function heatmapImage(
   calc: HeatmapCalc,
-  { color, colors, xgap = 0, ygap = 0, zsmooth = false }: { color: (z: number) => ColorArray, colors?: Map<number, string>, xgap?: number, ygap?: number, zsmooth?: false | 'fast' },
+  { color, colors, bitmaps, xgap = 0, ygap = 0, zsmooth = false }: { color: (z: number) => ColorArray, colors?: Map<number, string>, bitmaps?: Map<string, HeatmapBitmap | null>, xgap?: number, ygap?: number, zsmooth?: false | 'fast' },
   xa: { c2p: (v: number) => number | undefined, length: number },
   ya: { c2p: (v: number) => number | undefined, length: number },
 ): HeatmapImage | null {
@@ -240,57 +292,95 @@ export function heatmapImage(
     }
     return s
   }
-  const cells: HeatmapCell[] = []
-  if (fast) {
-    // (the pixels in view, and one past each edge)
-    const [xs, ys] = [(right - left) / n, (bottom - top) / m]
-    const [px0, px1] = [floor(-left / xs) - 1, ceil((xa.length - left) / xs) + 1]
-    const [py0, py1] = [floor(-top / ys) - 1, ceil((ya.length - top) / ys) + 1]
-    for (let j = 0; j < m; j++) {
-      const row = z[j]
-      const py = yrev ? m - 1 - j : j
-      if (py < py0 || py >= py1) continue
-      for (let i = 0; i < n; i++) {
-        const v = row[i]
-        if (v === undefined) continue
-        const px = xrev ? n - 1 - i : i
-        if (px < px0 || px >= px1) continue
-        cells.push({ x0: px, y0: py, x1: px + 1, y1: py + 1, z: v, color: rgba(v) })
-      }
-    }
-    return { x: left, y: top, width: imageWidth, height: imageHeight, pxWidth: n, pxHeight: m, fast, smooth: zsmooth === 'fast', cells }
+  const key = `${+xrev}${+yrev}`
+  let bitmap = bitmaps?.get(key)
+  if (bitmap === undefined) {
+    bitmap = n * m <= BITMAP_MAX_CELLS && n <= BITMAP_MAX_SIDE && m <= BITMAP_MAX_SIDE ? heatmapBitmap(z, n, color, xrev, yrev) : null
+    bitmaps?.set(key, bitmap)
   }
+  const image = { x: left, y: top, width: imageWidth, height: imageHeight, fast, smooth: zsmooth === 'fast', z, columns: n, rows: m, xrev, yrev, bitmap, color: rgba }
+  if (fast) return { ...image, colSpans: null, rowSpans: null }
   const constrain = (v: number, hi: number) => min(max(v, 0), hi)
   const xpx = (i: number) => { const p = xa.c2p(x[i]); return p === undefined ? undefined : constrain(round(p - left!), imageWidth) }
   const ypx = (i: number) => { const p = ya.c2p(y[i]); return p === undefined ? undefined : constrain(round(p - top!), imageHeight) }
-  const xGapLeft = floor(xgap / 2)
-  const yGapTop = floor(ygap / 2)
-  /** Each column's (row's) pixels, `[start, end)` (each bound's, from the reversed side when the axis is), in view
-   *  (`[-offset, length - offset)` of the image: the axis), or `null`: off it, zero-wide, or without a bound */
-  const spans = (count: number, px: (i: number) => number | undefined, rev: boolean, offset: number, length: number) => {
+  /** Each column's (row's) pixels in screen order (the data's, reversed with `rev`), less its gap (`gapStart` of it
+   *  before the cell), or `null`: without a bound, or nothing left */
+  const spans = (count: number, px: (i: number) => number | undefined, rev: boolean, gap: number) => {
     const at = Array.from({ length: count + 1 }, (_, i) => px(i))
-    return Array.from({ length: count }, (_, i): [number, number] | null => {
+    const gapStart = floor(gap / 2)
+    const out: (HeatmapSpan | null)[] = new Array(count)
+    for (let i = 0; i < count; i++) {
       const [a, b] = rev ? [at[i + 1], at[i]] : [at[i], at[i + 1]]
-      return a === undefined || b === undefined || a === b || max(a, b) <= -offset || min(a, b) >= length - offset ? null : [a, b]
-    })
+      const span: HeatmapSpan | null = a === undefined || b === undefined || b - a - gap <= 0 ? null : [a + gapStart, b + gapStart - gap]
+      out[rev ? count - 1 - i : i] = span
+    }
+    return out
   }
-  const cols = spans(n, xpx, xrev, left, xa.length)
-  const rows = spans(m, ypx, yrev, top, ya.length)
-  for (let j = 0; j < m; j++) {
-    const yb = rows[j]
-    if (!yb) continue
-    const row = z[j]
-    for (let i = 0; i < n; i++) {
-      const xb = cols[i]
-      if (!xb) continue
-      const v = row[i]
-      if (v === undefined) continue
-      const x0 = xb[0] + xGapLeft
-      const y0 = yb[0] + yGapTop
-      cells.push({ x0, y0, x1: x0 + xb[1] - xb[0] - xgap, y1: y0 + yb[1] - yb[0] - ygap, z: v, color: rgba(v) })
+  return { ...image, colSpans: spans(n, xpx, xrev, xgap), rowSpans: spans(m, ypx, yrev, ygap) }
+}
+
+type Box = { x: number, y: number, width: number, height: number }
+
+/** The bitmap's columns (rows) a heatmap draws in `view` (its image's coordinates): `[first, end)`, and their
+ *  places in the image. `fast`: those in view, and one past each edge (plotly paints a smooth heatmap's edge with
+ *  them); else those with a span in it. */
+export function heatmapSpans(image: HeatmapImage, view: Box): { cols: [number, number][], rows: [number, number][], at: { cols: (k: number) => HeatmapSpan, rows: (k: number) => HeatmapSpan } } {
+  const { columns: n, rows: m } = image
+  if (image.fast) {
+    const [xs, ys] = [image.width / n, image.height / m]
+    const range = (lo: number, hi: number, s: number, count: number): [number, number][] => {
+      const [k0, k1] = [max(0, floor(lo / s) - 1), min(count, ceil(hi / s) + 1)]
+      return k1 > k0 ? [[k0, k1]] : []
+    }
+    return {
+      cols: range(view.x - image.x, view.x + view.width - image.x, xs, n),
+      rows: range(view.y - image.y, view.y + view.height - image.y, ys, m),
+      at: { cols: k => [k * xs, (k + 1) * xs], rows: k => [k * ys, (k + 1) * ys] },
     }
   }
-  return { x: left, y: top, width: imageWidth, height: imageHeight, pxWidth: imageWidth, pxHeight: imageHeight, fast, smooth: false, cells }
+  const runs = (spans: (HeatmapSpan | null)[], lo: number, hi: number) => {
+    const out: [number, number][] = []
+    spans.forEach((s, k) => {
+      if (!s || s[1] <= lo || s[0] >= hi) return
+      const last = out[out.length - 1]
+      if (last && last[1] === k) last[1] = k + 1
+      else out.push([k, k + 1])
+    })
+    return out
+  }
+  return {
+    cols: runs(image.colSpans!, view.x - image.x, view.x + view.width - image.x),
+    rows: runs(image.rowSpans!, view.y - image.y, view.y + view.height - image.y),
+    at: { cols: k => image.colSpans![k]!, rows: k => image.rowSpans![k]! },
+  }
+}
+
+/** A heatmap's cells in `view` (its image's coordinates; `heatmapSpans`), each with a number, in data order: what
+ *  draws them as rects (`sceneToSvg`; and a canvas, one by one, past the bitmap's size). */
+export function heatmapCells(image: HeatmapImage, view: Box): HeatmapCell[] {
+  const { z, xrev, yrev, fast, columns: n, rows: m } = image
+  const { cols, rows, at } = heatmapSpans(image, view)
+  const inCols = new Uint8Array(n), inRows = new Uint8Array(m)
+  for (const [a, b] of cols) inCols.fill(1, a, b)
+  for (const [a, b] of rows) inRows.fill(1, a, b)
+  const cells: HeatmapCell[] = []
+  const sx = image.width / n, sy = image.height / m
+  for (let j = 0; j < m; j++) {
+    const r = yrev ? m - 1 - j : j
+    if (!inRows[r]) continue
+    const row = z[j]
+    for (let i = 0; i < row.length; i++) {
+      const v = row[i]
+      const k = xrev ? n - 1 - i : i
+      if (v === undefined || !inCols[k]) continue
+      if (fast) cells.push({ x: image.x + k * sx, y: image.y + r * sy, width: sx, height: sy, z: v, color: image.color(v) })
+      else {
+        const [x0, x1] = at.cols(k), [y0, y1] = at.rows(r)
+        cells.push({ x: image.x + x0, y: image.y + y0, width: x1 - x0, height: y1 - y0, z: v, color: image.color(v) })
+      }
+    }
+  }
+  return cells
 }
 
 /** plotly: lib/search.ts#findBin (bounds, increasing or decreasing; nudged by 1e-9 of a mean bin) — the bin holding

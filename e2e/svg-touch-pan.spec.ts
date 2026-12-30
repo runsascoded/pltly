@@ -154,8 +154,9 @@ test.describe('lines (`touch-pan`: x shows 3–6 of 1–10, a controlled range)'
 /**
  * In the page: a screenshot of the loupe (`shot`, a PNG, base64) down a line through it (a third of its radius right of
  * its center, clear of the hovered cell's ring; its middle 3/4), as runs of one color: how many, and the colors of
- * those a device pixel long. A pixel of the heatmap's bitmap (a device pixel) shows 2.5 long in the loupe, so drawn
- * nearest-neighbor no run is shorter than 2; smoothed, the edges between cells are runs of blends, 1 long
+ * those a device pixel long. The loupe paints the cells' bitmap magnified on a canvas of its own, nearest-neighbor
+ * (and the browser places that canvas nearest-neighbor), so no run is a pixel long; smoothed, the edges between cells
+ * are runs of blends, 1 long
  */
 async function loupeRuns(shot: string) {
   const img = new Image()

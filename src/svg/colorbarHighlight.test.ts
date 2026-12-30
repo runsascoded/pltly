@@ -5,6 +5,7 @@ import { heatmap } from './modules'
 import { layoutScene } from './scene'
 import type { ColorBar } from './schema'
 import { defaultColorbarLabel } from './useColorbarHighlight'
+import { heatmapCells } from './heatmap'
 
 const measure: MeasureText = (text, font) => ({ width: text.length * 6, height: font.size, ascent: 10, descent: 3 })
 /** A heatmap of `z`'s values, 200px tall (its bar, 180px of scale), with `colorbar` */
@@ -58,7 +59,7 @@ describe('`colorbar.highlight`', () => {
 
   it("the scene: each bar's value range (its colors', and its heatmap's) and highlight; each cell's own z (not clamped)", () => {
     const s = scene([[0, 10], [20, 60]], { highlight: 'below', highlightband: 0.1 }, 0, 50)
-    expect([s.colorbars[0].zrange, s.colorbars[0].highlight, s.heatmaps[0].zrange, s.heatmaps[0].image.cells.map(c => c.z)]).toEqual([
+    expect([s.colorbars[0].zrange, s.colorbars[0].highlight, s.heatmaps[0].zrange, heatmapCells(s.heatmaps[0].image, s.plot).map(c => c.z)]).toEqual([
       [0, 50], { mode: 'below', band: 0.1 }, [0, 50], [0, 10, 20, 60],
     ])
     expect([scene([[0, 1]], { highlight: false }).colorbars[0].highlight, scene([[0, 1]]).colorbars[0].highlight]).toEqual([null, { mode: 'near', band: 0.05 }])

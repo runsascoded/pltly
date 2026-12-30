@@ -32,7 +32,7 @@ import { useHoverTrace } from '../interaction/useHoverTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import type { LegendClickEvent } from '../react/useSoloTrace'
 import { AnnotationLayer, type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer'
-import { HoverLayer, type HoverEvent } from './HoverLayer'
+import { HoverLayer, type HoverEvent, type LoupeOptions } from './HoverLayer'
 import { LegendLayer, MarkerShape, type LegendItemHandlers, type LegendItemRenderer, type LegendItemState, type LegendRenderOpts } from './LegendLayer'
 import { LEGEND_BUTTON_SIZE, type LegendButton, type LegendButtons } from './legendButtons'
 import { PatternDef } from './PatternFill'
@@ -274,7 +274,7 @@ type ColorbarHook = { useColorbarHighlight: (...args: Parameters<HeatmapModule['
 const NO_COLORBAR: ColorbarHook = { useColorbarHighlight: () => undefined }
 
 /** What `<SceneSvg>` draws heatmaps and colorbars with: the `heatmap` module's */
-export type HeatmapDrawing = Pick<HeatmapModule, 'HeatmapNode' | 'ColorbarLayer' | 'activeHighlight'>
+export type HeatmapDrawing = Pick<HeatmapModule, 'HeatmapNode' | 'ColorbarLayer' | 'activeHighlight' | 'HeatmapLoupe'>
 
 type Gestures = { usePan: PanModule['usePan'], ZoomLayer: (props: Parameters<PanModule['ZoomLayer']>[0]) => ReactNode }
 
@@ -517,7 +517,7 @@ function SvgPlotView({
   const skip = useCallback((x: number, y: number) => picking && !!sceneRef.current && pickRegionAt(sceneRef.current.hover, { x, y })?.part === 'column', [picking])
   const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl, claim: longPress, skip })
   const marksId = `pltly-marks-${useId().replace(/:/g, '')}`
-  const loupeOpts = useMemo(() => touch === 'pan' && loupeIn ? { marksId, ...loupeIn === true ? {} : loupeIn } : null, [touch, loupeIn, marksId])
+  const loupeOn = touch === 'pan' && !!loupeIn
 
   // `legend.placement: 'x'`: the last layout's tiers, kept while they work (an item's x moving a little doesn't swap
   // it with its neighbor's tier)
@@ -743,6 +743,16 @@ function SvgPlotView({
     }
   }, [hoverEnabled, clickEnabled, toggles, tips, tipOf, itemOf, itemInfo, buttons, buttonOf, legendTip, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn, layoutIn.shapes])
 
+  // the loupe: the marks' group (a `<use>`) over each heatmap's cells, painted magnified on a canvas of its own
+  const heatmapDrawing = moduleOf(modules, 'heatmap')
+  const loupeOpts = useMemo((): LoupeOptions | null => {
+    if (!loupeOn) return null
+    const own = loupeIn === true ? {} : loupeIn
+    const Cells = heatmapDrawing?.HeatmapLoupe
+    const heatmaps = scene && Cells ? scene.heatmaps.map(mark => ({ mark, clip: clipRectOf(scene, `${mark.xaxis}${mark.yaxis}`) })) : []
+    return { marksId, ...own, ...Cells && heatmaps.length > 0 && { cells: (at: { x: number, y: number }, k: number, size: number) => <Cells heatmaps={heatmaps} at={at} k={k} size={size} /> } }
+  }, [loupeOn, loupeIn, marksId, scene, heatmapDrawing])
+
   return (
     <div ref={ref} className={className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS} style={{ width: fixedW ?? '100%', ...style }}>
       {scene && (
@@ -752,8 +762,8 @@ function SvgPlotView({
           fadedAxis={fadedAxis}
           glCanvas={moduleOf(modules, 'scattergl')?.GlCanvas}
           colorbar={colorbarOpts}
-          heatmap={moduleOf(modules, 'heatmap')}
-          marksId={loupeOpts ? marksId : undefined}
+          heatmap={heatmapDrawing}
+          marksId={loupeOn ? marksId : undefined}
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
           overlay={<>
             {zoom && <ZoomLayer scene={scene} zoom={zoom} />}
@@ -919,7 +929,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
       </g>
     )
   }
-  const heatmapNode = (h: HeatmapMark) => heatmap && <heatmap.HeatmapNode key={`h${h.trace}`} mark={h} area={clipRect(`${h.xaxis}${h.yaxis}`)} clip={clipOf(`${h.xaxis}${h.yaxis}`)} standalone={standalone} fade={h.trace === highlight?.trace ? highlight.fade : undefined} encode={marksId !== undefined} />
+  const heatmapNode = (h: HeatmapMark) => heatmap && <heatmap.HeatmapNode key={`h${h.trace}`} mark={h} area={clipRect(`${h.xaxis}${h.yaxis}`)} clip={clipOf(`${h.xaxis}${h.yaxis}`)} standalone={standalone} fade={h.trace === highlight?.trace ? highlight.fade : undefined} />
   const marks = marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.kind === 'bar' ? barNode(m) : m.kind === 'heatmap' ? heatmapNode(m) : scatterNode(m))
   // `bartextlayer: 'above'`: each bar trace's labels, faded and clipped as its bars
   const barTexts = barTextAbove && (

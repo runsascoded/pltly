@@ -119,8 +119,9 @@ const { abs, max, min } = Math
 export const LONG_PRESS_MS = 350
 
 /** The loupe: the marks' group to draw (`<SceneSvg marksId>`), its diameter (px; default 96) and magnification
- *  (default 2.5) */
-export interface LoupeOptions { marksId: string, size?: number, zoom?: number }
+ *  (default 2.5); `cells`: heatmaps' cells under the marks, around a point, magnified, `size` px across (a `<use>`
+ *  can't copy a canvas's pixels; the `heatmap` module's `HeatmapLoupe`) */
+export interface LoupeOptions { marksId: string, size?: number, zoom?: number, cells?: (at: { x: number, y: number }, k: number, size: number) => ReactNode }
 /** px between the finger and the loupe's edge (a fingertip covers ~40) */
 const LOUPE_GAP = 36
 /** `hovercross`: the bands' opacity (in the font's color), and the rails' (`outline`) */
@@ -735,7 +736,7 @@ function crossEl(cross: HoverCross, key: string, bg: string, color: string) {
 /** The loupe: the marks around `at`, magnified, in a circle above it (beside it, without room above), on the plot's
  *  background; `children` (drawn at its magnification `k`) over them: the hovered cell's ring */
 function Loupe({ at, opts, clipId, scene, bg, children }: { at: { x: number, y: number }, opts: LoupeOptions, clipId: string, scene: Scene, bg: string, children: (k: number) => ReactNode }) {
-  const { size = 96, zoom: k = 2.5, marksId } = opts
+  const { size = 96, zoom: k = 2.5, marksId, cells } = opts
   const r = size / 2
   const { x, y } = at
   let [cx, cy] = [min(max(x, r), scene.width - r), y - LOUPE_GAP - r]
@@ -745,6 +746,7 @@ function Loupe({ at, opts, clipId, scene, bg, children }: { at: { x: number, y: 
       <clipPath id={clipId}><circle r={r} /></clipPath>
       <g clipPath={`url(#${clipId})`}>
         <circle r={r} fill={scene.plotBg} />
+        {cells?.(at, k, size)}
         <g transform={`scale(${k}) translate(${-x},${-y})`}>
           <use href={`#${marksId}`} />
           {children(k)}

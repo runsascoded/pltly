@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { heatmap, histogram, images, scaleanchor, scattergl } from './modules'
 import { colorRange } from './colorscale'
-import { heatmapCalc, heatmapImage, makeBoundArray, type HeatmapAxis } from './heatmap'
+import { heatmapCalc, heatmapCells, heatmapImage, makeBoundArray, type HeatmapAxis } from './heatmap'
 import { eventPoint, hoverPoints } from './hover'
 import { hoverLabels } from './hoverLabels'
 import type { MeasureText } from './legend'
@@ -49,32 +49,47 @@ describe('heatmapImage', () => {
   const ya = { c2p: (v: number) => (1.5 - v) * 10, length: 20 }
   const color = (z: number) => [z, 0, 0, 1] as [number, number, number, number]
   const calc = heatmapCalc({ z: grid.z }, linear, linear)
+  const view = { x: 0, y: 0, width: 40, height: 20 }
+  /** A bitmap's pixels: red, alpha */
+  const pixels = (rgba: Uint8ClampedArray) => Array.from({ length: rgba.length / 4 }, (_, i) => [rgba[4 * i], rgba[4 * i + 3]])
 
-  it("evenly spaced, no gaps: plotly's `'fast'`, a pixel a cell, rows from the top (y up)", () => {
-    const img = heatmapImage(calc, { color }, xa, ya)!
-    expect({ ...img, cells: img.cells.map(c => [c.x0, c.y0, c.color]) }).toEqual({
-      x: 0, y: 0, width: 40, height: 20, pxWidth: 4, pxHeight: 2, fast: true, smooth: false,
-      // (the missing cell isn't painted)
-      cells: [[0, 1, 'rgba(1,0,0,1)'], [1, 1, 'rgba(2,0,0,1)'], [2, 1, 'rgba(3,0,0,1)'], [3, 1, 'rgba(4,0,0,1)'], [0, 0, 'rgba(5,0,0,1)'], [1, 0, 'rgba(6,0,0,1)'], [3, 0, 'rgba(8,0,0,1)']],
-    })
-  })
-
-  it("`zsmooth: 'fast'`: the same pixels, stretched smoothly", () => {
-    const img = heatmapImage(calc, { color, zsmooth: 'fast' }, xa, ya)!
-    expect([img.fast, img.smooth, img.pxWidth, img.pxHeight, img.cells.length]).toEqual([true, true, 4, 2, 7])
-  })
-
-  it('gaps: each cell at screen pixels, less `xgap` / `ygap` (half, rounded down, before it)', () => {
-    const img = heatmapImage(calc, { color, xgap: 3, ygap: 2 }, xa, ya)!
-    expect([img.fast, img.pxWidth, img.pxHeight, img.cells.slice(0, 2).map(c => [c.x0, c.y0, c.x1, c.y1])]).toEqual([
-      false, 40, 20, [[1, 11, 8, 19], [11, 11, 18, 19]],
+  it("evenly spaced, no gaps: plotly's `'fast'`, the bitmap (a pixel a cell, rows from the top: y up) stretched over the image", () => {
+    const { bitmap, color: _, z: __, ...img } = heatmapImage(calc, { color }, xa, ya)!
+    expect([img, bitmap && { ...bitmap, rgba: pixels(bitmap.rgba) }]).toEqual([
+      { x: 0, y: 0, width: 40, height: 20, columns: 4, rows: 2, fast: true, smooth: false, xrev: false, yrev: true, colSpans: null, rowSpans: null },
+      // (the missing cell clear)
+      { width: 4, height: 2, rgba: [[5, 255], [6, 255], [0, 0], [8, 255], [1, 255], [2, 255], [3, 255], [4, 255]] },
+    ])
+    expect(heatmapCells(heatmapImage(calc, { color }, xa, ya)!, view).map(c => [c.x, c.y, c.width, c.height, c.color])).toEqual([
+      [0, 10, 10, 10, 'rgba(1,0,0,1)'], [10, 10, 10, 10, 'rgba(2,0,0,1)'], [20, 10, 10, 10, 'rgba(3,0,0,1)'], [30, 10, 10, 10, 'rgba(4,0,0,1)'],
+      [0, 0, 10, 10, 'rgba(5,0,0,1)'], [10, 0, 10, 10, 'rgba(6,0,0,1)'], [30, 0, 10, 10, 'rgba(8,0,0,1)'],
     ])
   })
 
-  it("panned: only the cells in view are painted (`'fast'`: and one past each edge, for its smoothing)", () => {
+  it("`zsmooth: 'fast'`: the same bitmap, stretched smoothly", () => {
+    const img = heatmapImage(calc, { color, zsmooth: 'fast' }, xa, ya)!
+    expect([img.fast, img.smooth, img.bitmap?.width, img.bitmap?.height, heatmapCells(img, view).length]).toEqual([true, true, 4, 2, 7])
+  })
+
+  it("the bitmap's kept (`bitmaps`, by the axes' directions): a pan lays the heatmap out again, not its bitmap", () => {
+    const bitmaps = new Map()
+    const panned = { ...xa, c2p: (v: number) => (v + 0.5) * 10 - 25 }
+    const reversed = { ...xa, c2p: (v: number) => 40 - (v + 0.5) * 10 }
+    const [a, b, c] = [xa, panned, reversed].map(x => heatmapImage(calc, { color, bitmaps }, x, ya)!.bitmap)
+    expect([a === b, a === c, [...bitmaps.keys()], pixels(c!.rgba).slice(0, 4)]).toEqual([true, false, ['01', '11'], [[8, 255], [0, 0], [6, 255], [5, 255]]])
+  })
+
+  it('gaps: each column (row) at screen pixels, less `xgap` / `ygap` (half, rounded down, before it)', () => {
+    const img = heatmapImage(calc, { color, xgap: 3, ygap: 2 }, xa, ya)!
+    expect([img.fast, img.colSpans, img.rowSpans, heatmapCells(img, view).slice(0, 2).map(c => [c.x, c.y, c.width, c.height])]).toEqual([
+      false, [[1, 8], [11, 18], [21, 28], [31, 38]], [[1, 9], [11, 19]], [[1, 11, 7, 8], [11, 11, 7, 8]],
+    ])
+  })
+
+  it("panned: only the cells in view are drawn (`'fast'`: and one past each edge, for its smoothing)", () => {
     // (x shifted 25px left: columns 0 and 1 are past the axis's left end, 2 half in view, 3 in it, and the axis past them)
     const panned = { ...xa, c2p: (v: number) => (v + 0.5) * 10 - 25 }
-    const zs = (img: ReturnType<typeof heatmapImage>) => img!.cells.map(c => c.z).sort((a, b) => a - b)
+    const zs = (img: ReturnType<typeof heatmapImage>) => heatmapCells(img!, view).map(c => c.z).sort((a, b) => a - b)
     expect([
       zs(heatmapImage(calc, { color, xgap: 1 }, panned, ya)),
       zs(heatmapImage(calc, { color }, panned, ya)),
@@ -101,9 +116,10 @@ describe('colorRange', () => {
 })
 
 describe('layoutScene: heatmaps', () => {
-  it("zoomed in: its image has the cells in view, its `z` all of them (a colorbar highlight's count)", () => {
-    const [mark] = scene([{ ...grid, xgap: 1 }], { xaxis: { range: [1.5, 3.5] } }).heatmaps
-    expect([mark.image.cells.map(c => c.z).sort((a, b) => a - b), mark.z]).toEqual([[3, 4, 8], [[1, 2, 3, 4], [5, 6, undefined, 8]]])
+  it("zoomed in: the cells in view are drawn, its `z` has all of them (a colorbar highlight's count)", () => {
+    const s = scene([{ ...grid, xgap: 1 }], { xaxis: { range: [1.5, 3.5] } })
+    const [mark] = s.heatmaps
+    expect([heatmapCells(mark.image, s.plot).map(c => c.z).sort((a, b) => a - b), mark.z]).toEqual([[3, 4, 8], [[1, 2, 3, 4], [5, 6, undefined, 8]]])
   })
 
   it('autoranges to the cell bounds, unpadded; paints under bars and lines, whatever the order', () => {

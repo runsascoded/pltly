@@ -2,6 +2,7 @@
 // our `Scene` (`fromScene`) and from a rendered plotly graph div (`fromPlotly`), then compared in
 // `e2e/svg-scene-parity.spec.ts`. Runs in the browser (colors are normalized via computed styles).
 import { marksInOrder, type AxisScene, type Scene } from '../../src/svg/scene'
+import { heatmapCells } from '../../src/svg/heatmap'
 import type { ShapeScene } from '../../src/svg/shapes'
 import type { ImageScene } from '../../src/svg/images'
 import type { PatternScene } from '../../src/svg/pattern'
@@ -396,19 +397,24 @@ export function fromScene(scene: Scene, data: readonly Trace[]): Comparable {
       },
     })),
     heatmaps: scene.heatmaps.map(({ trace, image, opacity }) => {
-      const px: string[] = new Array(image.pxWidth * image.pxHeight).fill(CLEAR)
-      for (const c of image.cells) {
+      // (plotly's image: a pixel a cell when `fast`, else a pixel a screen pixel)
+      const [w, h] = image.fast ? [image.columns, image.rows] : [image.width, image.height]
+      const [sx, sy] = [image.width / w, image.height / h]
+      const px: string[] = new Array(w * h).fill(CLEAR)
+      for (const c of heatmapCells(image, image)) {
         const k = pixelKey(c.color)
-        for (let y = Math.max(0, c.y0); y < Math.min(image.pxHeight, c.y1); y++) {
-          for (let x = Math.max(0, c.x0); x < Math.min(image.pxWidth, c.x1); x++) px[y * image.pxWidth + x] = k
+        const [x0, x1] = [Math.round((c.x - image.x) / sx), Math.round((c.x + c.width - image.x) / sx)]
+        const [y0, y1] = [Math.round((c.y - image.y) / sy), Math.round((c.y + c.height - image.y) / sy)]
+        for (let y = Math.max(0, y0); y < Math.min(h, y1); y++) {
+          for (let x = Math.max(0, x0); x < Math.min(w, x1); x++) px[y * w + x] = k
         }
       }
       return {
         trace,
         box: { x: image.x, y: image.y, width: image.width, height: image.height },
         opacity,
-        pxSize: [image.pxWidth, image.pxHeight],
-        rows: runRows(image.pxWidth, image.pxHeight, (x, y) => px[y * image.pxWidth + x]),
+        pxSize: [w, h],
+        rows: runRows(w, h, (x, y) => px[y * w + x]),
       }
     }),
     colorbars: scene.colorbars.map(cb => ({
