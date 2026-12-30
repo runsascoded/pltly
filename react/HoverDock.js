@@ -59,7 +59,7 @@ function eventKey(data, event) {
     const x = pointX(trace, p.pointIndex ?? p.pointNumber ?? 0);
     return x === null ? null : cellKey(x);
 }
-export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover, onCellsChange }, container) {
+export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover, onCellsChange, ...pins }, container) {
     const noHover = useMatchMedia('(hover: none)');
     const floating = !customHover && hover === 'float';
     const docked = floating || (!customHover && (hover === 'dock' || (hover === 'auto' && noHover)));
@@ -76,10 +76,38 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
     const [hovered, setHovered] = useState(null);
     const [pinned, setPinned] = useState(null);
     const [hoveredCell, setHoveredCell] = useState(null);
-    const [pinnedCell, setPinnedCell] = useState(null);
     // (and, in a figure with a heatmap, other traces' points: a line's)
     const [hoveredPoints, setHoveredPoints] = useState(null);
-    const [pinnedPoints, setPinnedPoints] = useState(null);
+    // the pins: the dock's own, or the app's (`pinnedCell` / `pinnedPoints`), each change asked of `on…Change`
+    const [ownCell, setOwnCell] = useState(null);
+    const [ownPoints, setOwnPoints] = useState(null);
+    const cellKept = pins.pinnedCell !== undefined;
+    const pointsKept = pins.pinnedPoints !== undefined;
+    const pinnedCell = cellKept ? pins.pinnedCell : ownCell;
+    const pinnedPoints = pointsKept ? pins.pinnedPoints : ownPoints;
+    const live = useRef({ pins, cellKept, pointsKept, pinnedCell, pinnedPoints });
+    live.current = { pins, cellKept, pointsKept, pinnedCell, pinnedPoints };
+    // (each reads the pin as the last call left it, so one handler's calls compose)
+    const setPinnedCell = useCallback((to) => {
+        const l = live.current;
+        const next = typeof to === 'function' ? to(l.pinnedCell) : to;
+        if (next === l.pinnedCell || sameCell(next, l.pinnedCell))
+            return;
+        l.pinnedCell = next;
+        if (!l.cellKept)
+            setOwnCell(next);
+        l.pins.onPinnedCellChange?.(next);
+    }, []);
+    const setPinnedPoints = useCallback((to) => {
+        const l = live.current;
+        const next = typeof to === 'function' ? to(l.pinnedPoints) : to;
+        if (next === l.pinnedPoints || samePoints(next, l.pinnedPoints))
+            return;
+        l.pinnedPoints = next;
+        if (!l.pointsKept)
+            setOwnPoints(next);
+        l.pins.onPinnedPointsChange?.(next);
+    }, []);
     const unpin = useCallback(() => { setPinned(null); setPinnedCell(null); setPinnedPoints(null); }, []);
     const lastClick = useRef(null);
     // (a click on plotly's chart ends on its drag cover, on `<body>`; a click outside clears the hover too, which a

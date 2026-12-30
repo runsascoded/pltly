@@ -110,6 +110,15 @@ export interface HoverDockProps {
     customHover?: CustomHoverHandlers;
     /** Docked, a heatmap's: the hovered cell (a mouse's, a scrub's) or the pinned one changed, as the readout shows them */
     onCellsChange?: (cells: CellsShown) => void;
+    /** Docked, a heatmap's pinned cell, when the app keeps it: the readout and the plot show it, and a pin or unpin (a
+     *  tap, ×, Escape, a tap elsewhere) asks for one (`onPinnedCellChange`), so a pin the app moves (to the same day,
+     *  when its cells re-lay out) holds. Without it, the dock keeps its own, and `onPinnedCellChange` follows it */
+    pinnedCell?: CellRef | null;
+    onPinnedCellChange?: (cell: CellRef | null) => void;
+    /** The same for the pinned points (another trace's, in a figure with a heatmap: a line's), which a tap pins in
+     *  place of a cell, and a scrub moves */
+    pinnedPoints?: readonly PointRef[] | null;
+    onPinnedPointsChange?: (points: readonly PointRef[] | null) => void;
 }
 export interface HoverDock {
     /** Docked: the handlers both backends take as `customHover` (events only, no box) */
@@ -126,4 +135,4 @@ export interface HoverDock {
     /** Docked, in a figure with a heatmap: the pinned points, for the plot's marks (`<SvgPlot pinnedPoints>`) */
     pinnedPoints?: readonly PointRef[] | null;
 }
-export declare function useHoverDock({ data, layout, hover, dock, customHover, onCellsChange }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock;
+export declare function useHoverDock({ data, layout, hover, dock, customHover, onCellsChange, ...pins }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock;

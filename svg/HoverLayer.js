@@ -32,7 +32,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * see-through plot (a themed one's), the casings, the veil, and the loupe, are the page's color (`backdrop.ts`), not
  * plotly's guess (white).
  */
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { subplotAt } from './scene.js';
 import { defaultMeasureText } from '../core/measure.js';
 import { cellBox, cellsPanel, hoverChanged, hoverCross, hoverCrossAt, hoverPoints, middleCell, placedEventPoint, pointCenter, pointCrossAt, stepCell } from './hover.js';
@@ -53,7 +53,7 @@ const LOUPE_GAP = 36;
 /** `hovercross`: the bands' opacity (in the font's color), and the rails' (`outline`) */
 const CROSS_BAND = 0.12;
 const CROSS_RAIL = 0.8;
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss = false, unifiedHoverY, paused = false, scrub, longPress, loupe, pinnedCell, pinnedPoints, pinCells = true }) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss = false, unifiedHoverY, paused = false, scrub, longPress, loupe, pinnedCell, onPinnedCellChange, pinnedPoints, pinCells = true }) {
     const gRef = useRef(null);
     const [pointer, setPointer] = useState(null);
     // a long press's scrub under way (the loupe shows)
@@ -69,7 +69,24 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     const [ownPin, setOwnPin] = useState(null);
     const controlled = pinnedCell !== undefined;
     const pin = controlled ? pinnedCell : ownPin;
-    useOutsideDismiss(!controlled && ownPin !== null, () => setOwnPin(null), (target, p) => tapsChart(gRef.current?.ownerSVGElement ?? null, target, p));
+    // (the pin a click asks for, from the one shown; kept, or asked of the caller)
+    const pinRef = useRef(pin);
+    pinRef.current = pin;
+    const onPinRef = useRef(onPinnedCellChange);
+    onPinRef.current = onPinnedCellChange;
+    const setPin = useCallback((next) => {
+        const prev = pinRef.current ?? null;
+        if (prev === next || sameCell(prev, next))
+            return;
+        // (so a second call before the next render asks for nothing new)
+        pinRef.current = next;
+        if (!controlled)
+            setOwnPin(next);
+        onPinRef.current?.(next);
+    }, [controlled]);
+    // (only a pin it can change: its own, or the caller's with `onPinnedCellChange`)
+    const pinsCells = !controlled || !!onPinnedCellChange;
+    useOutsideDismiss(pinsCells && pin != null, () => setPin(null), (target, p) => tapsChart(gRef.current?.ownerSVGElement ?? null, target, p));
     const hovered = result?.points.flatMap(p => p.cell && p.trace.kind === 'heatmap' ? [{ trace: p.trace.index, cell: p.cell }] : []) ?? [];
     // (the app's: the hovered cell outlined, and the pin, as they change)
     const shown = useRef({ hovered: null, pinned: null });
@@ -96,8 +113,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         const p = r.points.find(p => p.cell && p.trace.kind === 'heatmap');
         if (p?.cell && pinCells) {
             const ref = { trace: p.trace.index, cell: p.cell };
-            if (!controlled)
-                setOwnPin(prev => sameCell(prev, ref) ? null : ref);
+            if (pinsCells)
+                setPin(sameCell(pinRef.current ?? null, ref) ? null : ref);
             kb.current = ref;
             if (event.type === 'click' && focusRef.current && document.activeElement !== focusRef.current) {
                 clickFocus.current = true;
@@ -400,8 +417,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             else if (e.key === 'Escape') {
                 // (not `preventDefault`: the hover dock's Escape unpins too)
                 setPointer(null);
-                if (!controlled)
-                    setOwnPin(null);
+                if (pinsCells)
+                    setPin(null);
             }
         },
     };

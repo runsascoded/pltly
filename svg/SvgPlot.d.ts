@@ -117,9 +117,14 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     /** plotly `plotly_click`: a click/tap on the plot area that hits at least one point. */
     onClick?: (e: HoverEvent) => void;
     /** The pinned heatmap cell, when the app keeps it (`<SvgBackend>`'s hover dock does): drawn, and a click on a cell
-     *  only emits `onClick`. Without it, the plot keeps its own: a click or tap on a cell pins it (again unpins), as
-     *  Enter does the keyboard's; Escape or a click elsewhere unpins. `clickmode: 'none'`: no pin */
+     *  only emits `onClick`, unless `onPinnedCellChange` takes the pin. Without it, the plot keeps its own: a click or
+     *  tap on a cell pins it (again unpins), as Enter does the keyboard's; Escape or a click elsewhere unpins.
+     *  `clickmode: 'none'`: no pin */
     pinnedCell?: CellRef | null;
+    /** The pin a click or tap on a cell (again: `null`), Enter, Escape or a click elsewhere asks for: with `pinnedCell`,
+     *  for the app to keep (it shows what's passed back, so a pin it moves, say to the same day when the cells re-lay
+     *  out, holds); without it, the plot's own, as it changes */
+    onPinnedCellChange?: (cell: CellRef | null) => void;
     /** A heatmap's cells the plot shows changed: the hovered one (a mouse's, the keyboard's, a scrub's; not a tap's, whose
      *  cell is the click's) and the pinned one (its own, or `pinnedCell`), each `null` with none. Not called at first,
      *  with neither. */

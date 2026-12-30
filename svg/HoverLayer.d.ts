@@ -38,9 +38,12 @@ export interface HoverLayerProps {
     };
     /** While a long press scrubs: what's under the finger, magnified, above it. `marksId`: the marks' group's id */
     loupe?: LoupeOptions | null;
-    /** The pinned heatmap cell, when the caller keeps it (the hover dock): drawn, and a click on a cell only emits
-     *  `onClick`. Without it, the layer keeps its own. */
+    /** The pinned heatmap cell, when the caller keeps it (the hover dock, or the app): drawn, and a click on a cell
+     *  only emits `onClick`, unless `onPinnedCellChange` takes the pin. Without it, the layer keeps its own. */
     pinnedCell?: CellRef | null;
+    /** The pin a click or tap on a cell (again: `null`), Enter, Escape or a tap elsewhere asks for: the layer's own
+     *  (`pinnedCell` unset), or for the caller to keep (`pinnedCell`, the app's) */
+    onPinnedCellChange?: (cell: CellRef | null) => void;
     /** The pinned points, when the caller keeps them (the hover dock, in a figure with a heatmap): a mark on each (a dot
      *  in its trace's color, cased in the background's). Hovered points have one too, in a figure with heatmap cells or
      *  with this (fainter while anything's pinned; not a tap's) */
@@ -57,4 +60,4 @@ export interface LoupeOptions {
     size?: number;
     zoom?: number;
 }
-export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss, unifiedHoverY, paused, scrub, longPress, loupe, pinnedCell, pinnedPoints, pinCells }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;
+export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss, unifiedHoverY, paused, scrub, longPress, loupe, pinnedCell, onPinnedCellChange, pinnedPoints, pinCells }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;

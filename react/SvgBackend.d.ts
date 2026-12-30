@@ -1,5 +1,5 @@
 import type { PlotBaseProps } from './plot-props.js';
-import type { CellsShown } from '../interaction/cells.js';
+import type { CellRef, CellsShown, PointRef } from '../interaction/cells.js';
 import type { UseTraceHighlightReturn } from './useTraceHighlight.js';
 import type { DoubleClick, ScrubDirection, TouchMode } from '../svg/pan.js';
 import { type SvgPlotProps } from '../svg/SvgPlot.js';
@@ -44,6 +44,17 @@ export interface SvgBackendProps extends PlotBaseProps {
      *  the pinned one, each `null` with none; docked (`hover: 'dock'`, or `'auto'` on a phone), as the dock's readout
      *  shows them (`readout.cells`), else the plot's own (`<SvgPlot onCellsChange>`). Not called at first, with neither. */
     onCellsChange?: (cells: CellsShown) => void;
+    /** The pinned heatmap cell, when the app keeps it (`null`: none), docked or not: the chart shows it (the dock's
+     *  readout, the plot's outline), and a tap or click that pins or unpins (×, Escape, a tap elsewhere) asks for one
+     *  (`onPinnedCellChange`), shown once the app passes it back. So an app can keep the same pin through a change of
+     *  what its cells are, moving it to where that is now. Without it, the chart keeps its own, and
+     *  `onPinnedCellChange` follows it. */
+    pinnedCell?: CellRef | null;
+    onPinnedCellChange?: (cell: CellRef | null) => void;
+    /** Docked, in a figure with a heatmap, the same for the pinned points (another trace's: a line's), which a tap pins
+     *  in place of a cell, and a scrub moves. Undocked, marks on them (`<SvgPlot pinnedPoints>`). */
+    pinnedPoints?: readonly PointRef[] | null;
+    onPinnedPointsChange?: (points: readonly PointRef[] | null) => void;
     config?: SvgConfig;
     /** Only `0` (or `'auto'`, the same here): the SVG backend doesn't pre-reserve bold legend text's width. */
     legendLetterSpacing?: 0 | 'auto';
