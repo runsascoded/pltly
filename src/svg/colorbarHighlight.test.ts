@@ -47,7 +47,7 @@ describe('`colorbar.highlight`', () => {
       [0, 1, 2],
     ])
     expect([-4, 0, 1].filter(z => highlightMatch(z, [0, 0.5], zrange))).toEqual([-4, 0])
-    expect(highlightCount(zs.map(z => ({ z })), [45, 50], zrange)).toEqual(15)
+    expect(highlightCount([zs, [undefined]], [45, 50], zrange)).toEqual(15)
   })
 
   it("a pixel y on the bar ↔ its value: `zrange[0]` at the bottom, `zrange[1]` at the top; off the bar, the nearest end", () => {

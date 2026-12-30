@@ -107,7 +107,7 @@ export function useColorbarHighlight(scene: Scene | null, container: RefObject<H
     const mark = live && scene?.heatmaps.find(h => h.trace === live.trace)
     const e: ColorbarHoverEvent | null = live && cb ? (() => {
       const range = highlightRange(live.z, cb.highlight!, cb.zrange)
-      return { curveNumber: live.trace, z: live.z, range, cells: mark ? highlightCount(mark.image.cells, range, mark.zrange) : 0 }
+      return { curveNumber: live.trace, z: live.z, range, cells: mark ? highlightCount(mark.z, range, mark.zrange) : 0 }
     })() : null
     const key = e && JSON.stringify(e)
     if (key === fired.current) return

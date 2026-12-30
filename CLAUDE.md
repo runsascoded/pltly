@@ -107,10 +107,10 @@ src/
 │   ├── autorange.ts     # Multi-trace autorange (plotly extremes model)
 │   ├── bars.ts          # Bar grouping/stacking (plotly cross_trace_calc + sieve), sizes in data units on a log axis
 │   ├── histogram.ts     # `histogram` bins (plotly autoBin, shared bins, histfunc / histnorm / cumulative, hover spans), drawn as bars
-│   ├── heatmap.ts       # `heatmap` cells (plotly clean2dArray, cell bounds), the image (`'fast'` or per cell, gaps), hover cells
+│   ├── heatmap.ts       # `heatmap` cells (plotly clean2dArray, cell bounds), the image (`'fast'` or per cell, gaps; only the cells in view, as a pan lays them out again; colors kept from a layout to the next), hover cells
 │   ├── colorscale.ts    # Named colorscales, a trace's color range (`zmin` / `zmax` / `zauto` / `zmid`), value → color
 │   ├── colorbar.ts      # A trace's colorbar: layout (size, place, ticks, title; vertical, or `orientation: 'h'` along the plot) and its margin push, or the margin it adds on the figure (`xref` / `yref: 'container'`)
-│   ├── colorbarHighlight.ts  # `colorbar.highlight`: the cells a value on the bar picks (near it, above, below; z clamped to the color range), their count, pixel ↔ value (along either orientation)
+│   ├── colorbarHighlight.ts  # `colorbar.highlight`: the cells a value on the bar picks (near it, above, below; z clamped to the color range), their count (in view or not: the mark's `z`), pixel ↔ value (along either orientation)
 │   ├── useColorbarHighlight.ts  # The colorbar highlight's hook (the `heatmap` module's; <SvgPlot> reads it when it mounts): the bar as a slider (hover, a touch drag along it or a finger held on it (a swipe across it scrolls the page), arrow keys), `onColorbarHover`, the marker's text
 │   ├── stack.ts         # Scatter `stackgroup`s: sums, `groupnorm`, `stackgaps` (plotly scatter cross_trace_calc)
 │   ├── symbols.ts       # `marker.symbol` paths (plotly's symbol_defs, by name)

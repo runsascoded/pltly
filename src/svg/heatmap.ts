@@ -7,7 +7,7 @@
 import type { AxisType } from './ticks'
 import type { ColorArray } from './colorscale'
 
-const { abs, max, min, round, sqrt } = Math
+const { abs, ceil, floor, max, min, round, sqrt } = Math
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && isFinite(v)
 
@@ -198,11 +198,13 @@ export interface HeatmapImage {
 /**
  * plotly: heatmap/plot.ts (`zsmooth` false or `'fast'`) — the image's box (at most half a plot past each side, unless
  * `fast`) and its cells. `c2p`: calcdata → pixels from the axis's offset (`undefined` where it has none). `color`: z →
- * channels (rounded here, as plotly's).
+ * channels (rounded here, as plotly's); `colors`: their strings, by z, kept from a layout to the next. Only the cells in view are painted (with `'fast'`, a cell past each edge, for
+ * its smoothing): plotly paints the rest for its pans to show, where ours lay the cells out again, so a heatmap much
+ * wider than its view (a pan's room) costs what its view does.
  */
 export function heatmapImage(
   calc: HeatmapCalc,
-  { color, xgap = 0, ygap = 0, zsmooth = false }: { color: (z: number) => ColorArray, xgap?: number, ygap?: number, zsmooth?: false | 'fast' },
+  { color, colors, xgap = 0, ygap = 0, zsmooth = false }: { color: (z: number) => ColorArray, colors?: Map<number, string>, xgap?: number, ygap?: number, zsmooth?: false | 'fast' },
   xa: { c2p: (v: number) => number | undefined, length: number },
   ya: { c2p: (v: number) => number | undefined, length: number },
 ): HeatmapImage | null {
@@ -230,18 +232,29 @@ export function heatmapImage(
   const imageHeight = round(bottom - top)
   if (left >= xa.length || right <= 0 || top >= ya.length || bottom <= 0) return null
   const rgba = (v: number) => {
-    const [r, g, b, a] = color(v)
-    return `rgba(${round(r)},${round(g)},${round(b)},${a})`
+    let s = colors?.get(v)
+    if (s === undefined) {
+      const [r, g, b, a] = color(v)
+      s = `rgba(${round(r)},${round(g)},${round(b)},${a})`
+      colors?.set(v, s)
+    }
+    return s
   }
   const cells: HeatmapCell[] = []
   if (fast) {
+    // (the pixels in view, and one past each edge)
+    const [xs, ys] = [(right - left) / n, (bottom - top) / m]
+    const [px0, px1] = [floor(-left / xs) - 1, ceil((xa.length - left) / xs) + 1]
+    const [py0, py1] = [floor(-top / ys) - 1, ceil((ya.length - top) / ys) + 1]
     for (let j = 0; j < m; j++) {
       const row = z[j]
       const py = yrev ? m - 1 - j : j
+      if (py < py0 || py >= py1) continue
       for (let i = 0; i < n; i++) {
         const v = row[i]
         if (v === undefined) continue
         const px = xrev ? n - 1 - i : i
+        if (px < px0 || px >= px1) continue
         cells.push({ x0: px, y0: py, x1: px + 1, y1: py + 1, z: v, color: rgba(v) })
       }
     }
@@ -250,21 +263,26 @@ export function heatmapImage(
   const constrain = (v: number, hi: number) => min(max(v, 0), hi)
   const xpx = (i: number) => { const p = xa.c2p(x[i]); return p === undefined ? undefined : constrain(round(p - left!), imageWidth) }
   const ypx = (i: number) => { const p = ya.c2p(y[i]); return p === undefined ? undefined : constrain(round(p - top!), imageHeight) }
-  const xGapLeft = Math.floor(xgap / 2)
-  const yGapTop = Math.floor(ygap / 2)
-  let yb: (number | undefined)[] = [ypx(0), ypx(0)]
-  const xbi = xrev ? 0 : 1
-  const ybi = yrev ? 0 : 1
+  const xGapLeft = floor(xgap / 2)
+  const yGapTop = floor(ygap / 2)
+  /** Each column's (row's) pixels, `[start, end)` (each bound's, from the reversed side when the axis is), in view
+   *  (`[-offset, length - offset)` of the image: the axis), or `null`: off it, zero-wide, or without a bound */
+  const spans = (count: number, px: (i: number) => number | undefined, rev: boolean, offset: number, length: number) => {
+    const at = Array.from({ length: count + 1 }, (_, i) => px(i))
+    return Array.from({ length: count }, (_, i): [number, number] | null => {
+      const [a, b] = rev ? [at[i + 1], at[i]] : [at[i], at[i + 1]]
+      return a === undefined || b === undefined || a === b || max(a, b) <= -offset || min(a, b) >= length - offset ? null : [a, b]
+    })
+  }
+  const cols = spans(n, xpx, xrev, left, xa.length)
+  const rows = spans(m, ypx, yrev, top, ya.length)
   for (let j = 0; j < m; j++) {
+    const yb = rows[j]
+    if (!yb) continue
     const row = z[j]
-    yb = [yb[1], yb[0]]
-    yb[ybi] = ypx(j + 1)
-    if (yb[0] === yb[1] || yb[0] === undefined || yb[1] === undefined) continue
-    let xb: (number | undefined)[] = [xpx(0), xpx(0)]
     for (let i = 0; i < n; i++) {
-      xb = [xb[1], xb[0]]
-      xb[xbi] = xpx(i + 1)
-      if (xb[0] === xb[1] || xb[0] === undefined || xb[1] === undefined) continue
+      const xb = cols[i]
+      if (!xb) continue
       const v = row[i]
       if (v === undefined) continue
       const x0 = xb[0] + xGapLeft
@@ -284,7 +302,7 @@ function findBin(v: number, bins: readonly number[]): number {
   const val = v + binSize * 1e-9 * (binSize >= 0 ? 1 : -1)
   let n1 = 0, n2 = n
   while (n1 < n2) {
-    const mid = Math.floor((n1 + n2) / 2)
+    const mid = floor((n1 + n2) / 2)
     if (test(bins[mid], val)) n1 = mid + 1
     else n2 = mid
   }

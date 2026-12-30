@@ -70,6 +70,17 @@ describe('heatmapImage', () => {
       false, 40, 20, [[1, 11, 8, 19], [11, 11, 18, 19]],
     ])
   })
+
+  it("panned: only the cells in view are painted (`'fast'`: and one past each edge, for its smoothing)", () => {
+    // (x shifted 25px left: columns 0 and 1 are past the axis's left end, 2 half in view, 3 in it, and the axis past them)
+    const panned = { ...xa, c2p: (v: number) => (v + 0.5) * 10 - 25 }
+    const zs = (img: ReturnType<typeof heatmapImage>) => img!.cells.map(c => c.z).sort((a, b) => a - b)
+    expect([
+      zs(heatmapImage(calc, { color, xgap: 1 }, panned, ya)),
+      zs(heatmapImage(calc, { color }, panned, ya)),
+      zs(heatmapImage(calc, { color, xgap: 1 }, xa, ya)),
+    ]).toEqual([[3, 4, 8], [2, 3, 4, 6, 8], [1, 2, 3, 4, 5, 6, 8]])
+  })
 })
 
 describe('colorRange', () => {
@@ -90,6 +101,11 @@ describe('colorRange', () => {
 })
 
 describe('layoutScene: heatmaps', () => {
+  it("zoomed in: its image has the cells in view, its `z` all of them (a colorbar highlight's count)", () => {
+    const [mark] = scene([{ ...grid, xgap: 1 }], { xaxis: { range: [1.5, 3.5] } }).heatmaps
+    expect([mark.image.cells.map(c => c.z).sort((a, b) => a - b), mark.z]).toEqual([[3, 4, 8], [[1, 2, 3, 4], [5, 6, undefined, 8]]])
+  })
+
   it('autoranges to the cell bounds, unpadded; paints under bars and lines, whatever the order', () => {
     const s = scene([
       { type: 'scatter', x: [0, 3], y: [0, 1] },
