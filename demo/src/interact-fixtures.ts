@@ -1,7 +1,7 @@
 // Fixtures for the backend interaction-parity page (`svg-interact.tsx`) and spec
 // (`e2e/svg-interaction-parity.spec.ts`): `<Plot>` props rendered by both backends.
 import type { PlotProps, XRange, XRangeInput } from 'pltly/react'
-import type { LegendItemRenderer } from 'pltly/svg'
+import type { HoverCrossStyle, LegendItemRenderer } from 'pltly/svg'
 import { chipItem } from './legend-chips'
 import { lineData, shadowData, recolorData, multiData, barData, baseLayout } from './fixtures'
 import { HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
@@ -977,7 +977,7 @@ function legendTargetFixtures(): InteractFixture[] {
         },
       } satisfies InteractFixture
     })(),
-    (() => {
+    ...(() => {
       const days = daysFigure(() => 0)
       const [heat] = days.data
       const z = (heat as { z: (number | null)[][] }).z
@@ -990,7 +990,7 @@ function legendTargetFixtures(): InteractFixture[] {
       const xs = mean.map((_, c) => c)
       const band = (d: number) => mean.map(v => v === null ? null : v + d)
       const panel = { xaxis: 'x', yaxis: 'y2', showlegend: false } as const
-      return {
+      const dockLine = {
         id: 'heatmap-dock-line',
         title: "A heatmap and a line under it, docked on a phone: a tap on either shows it (crashes' /days)",
         note: "on a phone (`hover: 'auto'`): a tap on a cell pins it in the dock, a tap on the line under the heatmap pins its point (its `hovertext`) in its place, marked on the line, and a scrub along the line moves that pin. With a mouse, a hovered point on the line is marked. The band's edges (`hoverinfo: 'skip'`) aren't hovered. A hovered cell's row and column show past the veil over the rest (`hovercross`), while the mouse is over it or a finger scrubs, and the column carries down the line's panel; a point on the line picks the column at it",
@@ -1015,6 +1015,23 @@ function legendTargetFixtures(): InteractFixture[] {
           config: { ...days.config, touch: 'scrub' } as PlotProps['config'],
         },
       } satisfies InteractFixture
+      // (the page's `?show=&fade=&brighten=&widen=&outline=`, each style's strength: `0` (`fade`: `false`) turns it off)
+      const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
+      const num = (k: string, dflt: number) => q.has(k) ? Number(q.get(k)) : dflt
+      const style: HoverCrossStyle = {
+        show: (q.get('show') ?? 'row+column') as HoverCrossStyle['show'],
+        fade: num('fade', 0.25) || false,
+        brighten: num('brighten', 0.15),
+        widen: num('widen', 5),
+        outline: num('outline', 1),
+      }
+      return [dockLine, {
+        ...dockLine,
+        id: 'heatmap-cross-styles',
+        title: "A heatmap's cross, its styles mixed (`hovercross: { fade, brighten, widen, outline }`; crashes' /days)",
+        note: `the heatmap-dock-line figure, \`hovercross: ${JSON.stringify(style)}\`: a hovered or pinned cell's row and column, the others faded, their cells lightened and drawn wider (taller) than they are, over their neighbors, with rails along them. Set each in the URL: \`?fixture=heatmap-cross-styles&backend=svg&fade=0.25&brighten=0.15&widen=5&outline=1&show=row+column\` (0: off)`,
+        props: { ...dockLine.props, data: [{ ...dockLine.props.data[0], hovercross: style }, ...dockLine.props.data.slice(1)] as PlotProps['data'] },
+      } satisfies InteractFixture]
     })(),
     (() => {
       const days = daysFigure(() => 0)

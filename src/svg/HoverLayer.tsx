@@ -99,10 +99,9 @@ export const LONG_PRESS_MS = 350
 export interface LoupeOptions { marksId: string, size?: number, zoom?: number }
 /** px between the finger and the loupe's edge (a fingertip covers ~40) */
 const LOUPE_GAP = 36
-/** `hovercross`: the veil's opacity over the other cells (in the background's color: light enough to leave on, with a
- *  cell pinned), and the bands' (in the font's) */
-const CROSS_VEIL = 0.25
+/** `hovercross`: the bands' opacity (in the font's color), and the rails' (`outline`) */
 const CROSS_BAND = 0.12
+const CROSS_RAIL = 0.8
 
 interface PointerState {
   x: number
@@ -447,7 +446,13 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
   const crossMarks = marked((cross?.points ?? []).filter(r => ![...hoverMarks, ...pinMarks].some(m => m.key === `${r.trace}-${r.index}`)))
   const crossed = cross && (
     <g key="cross" className="pltly-heatmap-cross">
-      {cross.veil.map((b, i) => <rect key={`v${i}`} className="pltly-heatmap-cross-veil" x={b.x} y={b.y} width={b.width} height={b.height} fill={bg} fillOpacity={CROSS_VEIL} />)}
+      {cross.veil.map((b, i) => <rect key={`v${i}`} className="pltly-heatmap-cross-veil" x={b.x} y={b.y} width={b.width} height={b.height} fill={bg} fillOpacity={b.opacity} />)}
+      {cross.cells.length > 0 && (
+        <g className="pltly-heatmap-cross-cells" shapeRendering="crispEdges">
+          {cross.cells.map((b, i) => <rect key={i} className={`pltly-heatmap-cross-${b.part}`} x={b.x} y={b.y} width={b.width} height={b.height} fill={b.color} />)}
+        </g>
+      )}
+      {cross.rails.map((l, i) => <line key={`r${i}`} className="pltly-heatmap-cross-rail" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={scene.font.color} strokeOpacity={CROSS_RAIL} strokeWidth={l.width} />)}
       {cross.bands.map((b, i) => <rect key={`b${i}`} className="pltly-heatmap-cross-band" x={b.x} y={b.y} width={b.width} height={b.height} fill={scene.font.color} fillOpacity={CROSS_BAND} />)}
     </g>
   )

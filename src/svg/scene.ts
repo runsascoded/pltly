@@ -57,6 +57,7 @@ import type { ColorbarInput, ColorbarScene } from './colorbar'
 import type { ConstraintGroup } from './constraints'
 import type { HeatmapModule, StripModule, SvgModule, SvgModuleName } from './modules'
 import type { MarkerSymbol } from './symbols'
+import { crossStyle } from './cross'
 import type { HoverAxis, HoverBarTrace, HoverHeatmapTrace, HoverMode, HoverModel, HoverScatterTrace, HoverTrace, SpikeSettings, TraceHoverLabel } from './hover'
 
 const { abs, ceil, floor, log, max, min, round, sqrt, LN10 } = Math
@@ -3024,7 +3025,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, used, anchorOf, 
         cell: r.cell,
         zsmooth: !!h.zsmooth,
         hoverongaps: h.hoverongaps ?? true,
-        ...h.hovercross && h.hovercross !== 'none' && { cross: { row: h.hovercross.includes('row'), column: h.hovercross.includes('column') } },
+        cross: crossStyle(h.hovercross, (z: number) => { const [r_, g, b, a] = r.color(z); return `rgba(${Math.round(r_)},${Math.round(g)},${Math.round(b)},${a})` }, [h.xgap ?? 0, h.ygap ?? 0]),
         zrange: r.zrange,
         zhoverformat: h.zhoverformat,
         cellText: h.text,

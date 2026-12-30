@@ -5,7 +5,8 @@ import { cellBox, hoverCross, hoverCrossAt, hoverPoints, middleCell, pointCrossA
 import { hoverLabels } from './hoverLabels'
 import { plainText, templateString } from './text'
 import type { MeasureText } from './legend'
-import type { Layout, Trace } from './schema'
+import type { HoverCrossStyle, Layout, Trace } from './schema'
+import { CROSS_BRIGHTEN, CROSS_FADE, CROSS_OUTLINE, CROSS_WIDEN, crossStyle } from './cross'
 import { fittedXTicks } from '../plotly/fit-ticks'
 
 const { round } = Math
@@ -442,6 +443,96 @@ describe('heatmap cells: `cellBox`, `stepCell`, `middleCell`', () => {
       expect(at?.points.map(p => [p.trace.index, p.index])).toEqual([[1, 2]])
       expect(cross(m, { x: 252, y: 200 })).toEqual({ veil: column2, bands: [{ x: 210, y: 190, width: 80, height: 60 }], points: [] })
       expect(cross(strip('row'), { x: 252, y: 200 })).toBe(null)
+    })
+
+    describe('styles (`HoverCrossStyle`), mixed', () => {
+      const r1 = (v: number) => round(v * 100) / 100
+      /** The cross at cell [1, 2] (column 2: x 210..290; row 1: y 116.67..183.33), every cell one gray */
+      const styled = (hovercross: HoverCrossStyle, own: Partial<Trace> = {}) => {
+        const m = grid({ hovermode: 'closest' }, { hovercross, colorscale: [[0, 'rgb(100,100,100)'], [1, 'rgb(100,100,100)']], ...own } as Partial<Trace>)
+        const c = hoverCross(m, hoverCrossAt(hoverPoints(m, mid)))
+        return c && {
+          veil: c.veil.map(v => ({ ...r2(v), opacity: v.opacity })),
+          // (by their edges)
+          cells: c.cells.map(b => ({ x: [r1(b.x), r1(b.x + b.width)], y: [r1(b.y), r1(b.y + b.height)], color: b.color, part: b.part })),
+          rails: c.rails.map(l => ({ x1: r1(l.x1), y1: r1(l.y1), x2: r1(l.x2), y2: r1(l.y2), width: l.width })),
+        }
+      }
+      const gray = 'rgba(100,100,100,1)'
+
+      it('resolved: a string fades (0.25); an object shows the row and column, faded, unless told; `true` strengths', () => {
+        const color = (v: number) => `${v}`
+        const off = { brighten: 0, widen: 0, outline: 0, gap: [0, 0], color }
+        expect([
+          crossStyle('column', color, [0, 0]),
+          crossStyle({}, color, [0, 0]),
+          crossStyle({ show: 'row', fade: false, brighten: true, widen: true, outline: true }, color, [1, 2]),
+          crossStyle({ fade: 0.4, brighten: 0.1, widen: 6, outline: 2 }, color, [0, 0]),
+          crossStyle('none', color, [0, 0]),
+          crossStyle({ show: 'none', widen: 4 }, color, [0, 0]),
+          crossStyle(undefined, color, [0, 0]),
+        ]).toEqual([
+          { row: false, column: true, fade: CROSS_FADE, ...off },
+          { row: true, column: true, fade: CROSS_FADE, ...off },
+          { row: true, column: false, fade: 0, brighten: CROSS_BRIGHTEN, widen: CROSS_WIDEN, outline: CROSS_OUTLINE, gap: [1, 2], color },
+          { row: true, column: true, fade: 0.4, brighten: 0.1, widen: 6, outline: 2, gap: [0, 0], color },
+          undefined, undefined, undefined,
+        ])
+        expect([CROSS_FADE, CROSS_BRIGHTEN, CROSS_WIDEN, CROSS_OUTLINE]).toEqual([0.25, 0.15, 4, 1])
+      })
+
+      it("`widen`: the column's cells drawn wider (each row's), the row's taller (each column's), over their neighbors; no veil with `fade: false`", () => {
+        expect(styled({ show: 'column', fade: false, widen: 10 })).toEqual({
+          veil: [],
+          // (rows 0..2, bottom up)
+          cells: [
+            { x: [205, 295], y: [183.33, 250], color: gray, part: 'column' },
+            { x: [205, 295], y: [116.67, 183.33], color: gray, part: 'column' },
+            { x: [205, 295], y: [50, 116.67], color: gray, part: 'column' },
+          ],
+          rails: [],
+        })
+        expect(styled({ show: 'row', fade: false, widen: 10 })!.cells).toEqual([50, 130, 210, 290, 370].map(x => ({ x: [x, x + 80], y: [111.67, 188.33], color: gray, part: 'row' })))
+        // (at the plot's edge: within it)
+        // (3 columns, 133.33px each: column 1 x 183.33..316.67; at x 50, column 0 grows only rightward)
+        const edge = grid({ hovermode: 'closest' }, { z: z.map(row => row.slice(2)), hovercross: { show: 'column', widen: 10 } } as Partial<Trace>)
+        expect(hoverCross(edge, { cell: { trace: 0, cell: [0, 0] } })!.cells.map(b => [r1(b.x), r1(b.x + b.width)])).toEqual([[50, 188.33], [50, 188.33], [50, 188.33]])
+      })
+
+      it('`brighten`: the cells, in their place (inset by the gaps), lightened toward white; with the veil', () => {
+        expect(styled({ show: 'column', brighten: 0.5 }, { xgap: 4, ygap: 2 } as Partial<Trace>)).toEqual({
+          veil: [{ x: 50, y: 50, width: 160, height: 200, opacity: 0.25 }, { x: 290, y: 50, width: 160, height: 200, opacity: 0.25 }],
+          // (100 halfway to 255: 177.5)
+          cells: [
+            { x: [212, 288], y: [184.33, 249], color: 'rgb(178, 178, 178)', part: 'column' },
+            { x: [212, 288], y: [117.67, 182.33], color: 'rgb(178, 178, 178)', part: 'column' },
+            { x: [212, 288], y: [51, 115.67], color: 'rgb(178, 178, 178)', part: 'column' },
+          ],
+          rails: [],
+        })
+      })
+
+      it('`outline`: rails outside the column (row), as wide as given, along the cells; outside the widened ones', () => {
+        expect(styled({ fade: false, outline: 2 })).toEqual({
+          veil: [],
+          cells: [],
+          rails: [
+            { x1: 209, y1: 50, x2: 209, y2: 250, width: 2 },
+            { x1: 291, y1: 50, x2: 291, y2: 250, width: 2 },
+            { x1: 50, y1: 115.67, x2: 450, y2: 115.67, width: 2 },
+            { x1: 50, y1: 184.33, x2: 450, y2: 184.33, width: 2 },
+          ],
+        })
+        expect(styled({ show: 'column', fade: false, widen: 10, outline: 1 })!.rails.map(l => l.x1)).toEqual([204.5, 295.5])
+      })
+
+      it('the band down another panel widens as the column does', () => {
+        const m = model([
+          { type: 'heatmap', z, showscale: false, hovercross: { show: 'column', widen: 10 } } as Trace,
+          { type: 'scatter', mode: 'lines', x: [0, 1, 2, 3, 4], y: [1, 2, 3, 2, 1], yaxis: 'y2' },
+        ], { hovermode: 'closest', yaxis: { domain: [0.4, 1] }, yaxis2: { domain: [0, 0.3] } })
+        expect(hoverCross(m, { cell: { trace: 0, cell: [1, 2] } })!.bands.map(r2)).toEqual([{ x: 205, y: 190, width: 90, height: 60 }])
+      })
     })
 
     it("a pinned point's: at its mark, as its hover's; a pinned cell's, as its hover's", () => {

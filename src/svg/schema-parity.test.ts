@@ -225,6 +225,23 @@ describe('schema', () => {
     ]).toEqual([null, null, null, 'layout.legend.itemclick', null, 'layout.legend.swatch.click', 'layout.legend.label.hover', null, 'layout.legend.itemdoubleclick'])
   })
 
+  it("a heatmap's `hovercross`: which of a cell's row and column, or how (`HoverCrossStyle`: each style a strength)", () => {
+    const heat = (hovercross: unknown) => {
+      try { validate([{ type: 'heatmap', z: [[1]], hovercross } as Trace], {}); return null } catch (e) { return e instanceof UnsupportedFeatureError ? e.attribute : e }
+    }
+    expect([
+      heat('row+column'),
+      heat({ show: 'column', fade: false, brighten: true, widen: 5, outline: 1 }),
+      heat({ fade: 0.3, brighten: 0.1, widen: false, outline: true }),
+      heat('diagonal'),
+      heat({ fade: 2 }),
+      heat({ fade: true }),
+      heat({ widen: -1 }),
+      heat({ glow: true }),
+      heat(['row']),
+    ]).toEqual([null, null, null, 'heatmap.hovercross', 'heatmap.hovercross', 'heatmap.hovercross', 'heatmap.hovercross', 'heatmap.hovercross', 'heatmap.hovercross'])
+  })
+
   it("every trace type has a `marker` and a `text`, so apps' `Partial<Trace>` code reading them typechecks", () => {
     // (crashes' `trace.marker?.color` on `traces.filter(t => t.type === 'bar')`; `pnpm typecheck` is the check)
     const traces: Partial<Trace>[] = [{ type: 'bar', marker: { color: '#f00' }, text: ['a'] }, { type: 'heatmap', z: [[1]] }]

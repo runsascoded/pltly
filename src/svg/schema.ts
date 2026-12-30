@@ -428,12 +428,13 @@ export interface HeatmapTrace extends Omit<TraceBase, 'hovertext' | 'showlegend'
   ygap?: number
   /** Whether empty cells hover (default true). */
   hoverongaps?: boolean
-  /** pltly's (plotly ignores it): while a cell is hovered (a mouse over it, the keyboard on it, or a finger on it),
-   *  the other cells are veiled in the background's color, all but its row, its column, or both, so they show past a
-   *  finger over the cell. The column carries down the other panels on the heatmap's x axis as a light band (the row
-   *  along those on its y axis), and a point hovered in one of those (a line's, under the heatmap) picks the
-   *  heatmap's column (row) at it. Default `'none'`. */
-  hovercross?: 'none' | 'row' | 'column' | 'row+column' | 'column+row'
+  /** pltly's (plotly ignores it): a hovered cell's row, column, or both (a mouse over it, the keyboard on it, or a
+   *  finger on it; else a pinned cell's), highlighted so they show past a finger over the cell. The column carries
+   *  down the other panels on the heatmap's x axis as a light band (the row along those on its y axis), each other
+   *  trace's point there marked; a point hovered or pinned in one of those (a line's, under the heatmap) picks the
+   *  heatmap's column (row) at it. Which of them (`'row+column'`: the other cells faded, `fade`'s default), or how
+   *  (`HoverCrossStyle`: the styles mix). Default `'none'`. */
+  hovercross?: HoverCrossShow | HoverCrossStyle
   text?: Datum[][]
   hovertext?: Datum[][]
   zhoverformat?: string
@@ -441,6 +442,25 @@ export interface HeatmapTrace extends Omit<TraceBase, 'hovertext' | 'showlegend'
   /** None (plotly's heatmaps have no markers): typed so that code reading the other traces' `marker` off a
    *  `Partial<Trace>` (every other trace type has one) still typechecks. */
   marker?: undefined
+}
+
+/** Which of a hovered cell's row and column a heatmap's `hovercross` shows */
+export type HoverCrossShow = 'none' | 'row' | 'column' | 'row+column' | 'column+row'
+
+/** How a heatmap's `hovercross` shows its row and column: any of these, each with a strength */
+export interface HoverCrossStyle {
+  /** Default `'row+column'`. */
+  show?: HoverCrossShow
+  /** How much the other cells dim (veiled in the background's color), 0–1. Default 0.25; `false`: not at all. */
+  fade?: number | false
+  /** How much the row's and column's cells lighten (toward white), 0–1: their own colors, the ones being read, so keep
+   *  it mild. `true`: 0.15. Default off. */
+  brighten?: number | boolean
+  /** px the column is drawn wider than its cells (the row taller), over its neighbors: a column under 2px wide (a day
+   *  of a year, on a phone) shows. Its band down other panels widens too. `true`: 4. Default off. */
+  widen?: number | boolean
+  /** Rails along the row's and column's edges, outside them, px wide, in the font's color. `true`: 1. Default off. */
+  outline?: number | boolean
 }
 
 export type Trace = ScatterTrace | ScatterGlTrace | BarTrace | HistogramTrace | HeatmapTrace
@@ -978,6 +998,17 @@ const isAngle = (v: unknown) => isNumber(v)
 const isPaperPosition = (v: unknown) => isNumber(v) && (v as number) >= -2 && (v as number) <= 3
 /** plotly's `angle` coercion: a number, or a string that reads as one. */
 const isAngleInput = (v: unknown) => isAngle(v) || (isString(v) && (v as string).trim() !== '' && isFinite(+(v as string)))
+const HOVERCROSS_SHOWS = ['none', 'row', 'column', 'row+column', 'column+row']
+const isHoverCrossShow = (v: unknown) => HOVERCROSS_SHOWS.includes(v as string)
+const isObject = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v)
+/** `HoverCrossStyle`'s keys' checks */
+const HOVERCROSS_STYLE: Record<string, (v: unknown) => boolean> = {
+  show: isHoverCrossShow,
+  fade: v => v === false || isFraction(v),
+  brighten: v => typeof v === 'boolean' || isFraction(v),
+  widen: v => typeof v === 'boolean' || isNonNegNumber(v),
+  outline: v => typeof v === 'boolean' || isNonNegNumber(v),
+}
 const HOVERINFO_FLAGS = ['x', 'y', 'z', 'text', 'name']
 const isHoverinfo = (v: unknown) => isString(v) && (['all', 'none', 'skip'].includes(v as string) || (v as string).split('+').every(f => HOVERINFO_FLAGS.includes(f)))
 /** Pseudo-HTML that renders: line breaks, bold, superscripts and subscripts, `<span style>` with the CSS
@@ -1225,7 +1256,7 @@ export const HEATMAP_SPEC: SpecNode = {
   xgap: isNonNegNumber,
   ygap: isNonNegNumber,
   hoverongaps: [true, false],
-  hovercross: ['none', 'row', 'column', 'row+column', 'column+row'],
+  hovercross: (v: unknown) => isHoverCrossShow(v) || (isObject(v) && Object.entries(v as object).every(([k, x]) => HOVERCROSS_STYLE[k]?.(x))),
   text: isGrid,
   hovertext: isGrid,
   zhoverformat: isString,
