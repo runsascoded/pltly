@@ -35,7 +35,7 @@ async function last(page: Page) {
 }
 
 /** The z's of the cells drawn at full strength (by the live canvas's alpha at each cell's middle); `null` when the
- *  heatmap isn't highlighted (its `<image>`) */
+ *  heatmap isn't highlighted (its plain canvas) */
 const kept = (page: Page) => page.evaluate(root => {
   const r = document.querySelector(root)!
   const fo = r.querySelector('foreignObject.pltly-heatmap-live') as SVGForeignObjectElement | null
@@ -87,7 +87,7 @@ test("hovering the bar at 25: the cells within 5% of the range of it (22.5–27.
   expect([await page.evaluate(() => document.activeElement?.getAttribute('role') ?? null), await page.locator(`${root} .pltly-colorbar-focus`).count()]).toEqual([null, 0])
   await page.mouse.move(5, 5)
   await expect.poll(() => last(page)).toEqual(null)
-  expect([await kept(page), await page.locator(`${root} image.pltly-heatmap`).count(), await page.locator(`${root} .pltly-colorbar-mark`).count()]).toEqual([null, 1, 0])
+  expect([await kept(page), await page.locator(`${root} foreignObject.pltly-heatmap-canvas`).count(), await page.locator(`${root} .pltly-colorbar-mark`).count()]).toEqual([null, 1, 0])
 })
 
 test("past `zmax`, cells match as `zmax`: at the top (47.5–50), 48–50 and the 9 past it", async ({ page }) => {
