@@ -250,9 +250,9 @@ export interface LegendScene {
     scroll: LegendScroll | null;
     /** `placement: 'x'`: each item's tier and flip, for the next layout (`LayoutSceneOpts.legendStrip`) */
     strip?: StripTier[];
-    /** `placement: 'x'`: how many tiers it's tall (`LayoutSceneOpts.legendStripTiers`, zoomed) */
+    /** `placement: 'x'`: how many tiers it's tall (`LayoutSceneOpts.legendStripTiers`, held) */
     tiers?: number;
-    /** `poles: 'bent'`: the height of the band the poles run across in (`LayoutSceneOpts.legendStripBand`, zoomed) */
+    /** `poles: 'bent'`: the height of the band the poles run across in (`LayoutSceneOpts.legendStripBand`, held) */
     band?: number;
 }
 interface Rect {
@@ -279,6 +279,8 @@ export interface ResolvedLegend {
     placement: 'box' | 'x';
     /** pltly's, with `placement: 'x'`: `'bent'`, items in rows, their poles bent across to their x's */
     poles: 'straight' | 'bent';
+    /** `poles: 'bent'`: the lanes the band holds, at least */
+    minlanes: number;
     orientation: 'v' | 'h';
     x: number;
     y: number;
@@ -361,8 +363,9 @@ export declare function layoutLegend(L: ResolvedLegend, gs: PlotSize, size: {
 at?: (t: LegendTraceInput) => number | null | 'off', 
 /** `placement: 'x'`: the last layout's tiers and flips (`scene.legend.strip`), kept while they still work */
 prior?: readonly StripTier[], 
-/** `placement: 'x'`: at least this many tiers tall, and (`poles: 'bent'`) its poles' band this tall (the unzoomed
- *  strip's, while zoomed: the plot doesn't move) */
+/** `placement: 'x'`: the strip's height so far (`<SvgPlot>`'s), held: at least this many tiers tall, and
+ *  (`poles: 'bent'`) its rows and band at least `minTiers` rows and `minBand` px tall, the band taking what the rows
+ *  don't (the plot doesn't move) */
 minTiers?: number, minBand?: number, 
 /** `placement: 'x'`: the `strip` module's tiers; without it, a row */
 strip?: StripModule): LegendLayoutResult;

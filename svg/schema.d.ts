@@ -731,6 +731,11 @@ export interface LegendLayout {
      *  to its x, then down: fewer rows than `'straight'`'s tiers (the default: each item right over its x) where items
      *  crowd, as on a phone. */
     poles?: 'straight' | 'bent';
+    /** pltly's, with `poles: 'bent'`: the band holds at least this many lanes (4px each; default 0), even where fewer
+     *  poles bend. The band grows for more, once, and then keeps its height while items' x's move (the same items, at the
+     *  same width), so the plot only moves the first time a layout needs another lane: an app whose x's change
+     *  (aligning on a day, say) reserves the lanes its layouts need, and the plot never moves. */
+    minlanes?: number;
     /** `false`: double-clicking an entry doesn't un-solo. */
     itemdoubleclick?: false;
     /** @deprecated No effect in pltly: clicks solo a trace (with the traces of its `legendgroup` that aren't in the

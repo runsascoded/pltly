@@ -391,6 +391,7 @@ const LEGEND_SPEC = {
     showall: [true, false],
     placement: ['box', 'x'],
     poles: ['straight', 'bent'],
+    minlanes: (v) => Number.isInteger(v) && v >= 0,
     itemdoubleclick: [false],
     groupclick: IGNORED,
     uirevision: IGNORED,

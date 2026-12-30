@@ -171,6 +171,7 @@ export function resolveLegend(inputs, legend, opts) {
     return {
         placement,
         poles: legend.poles ?? 'straight',
+        minlanes: legend.minlanes ?? 0,
         orientation,
         x,
         y,
@@ -210,8 +211,9 @@ export function layoutLegend(L, gs, size, autoexpand, measure, itemSize,
 at, 
 /** `placement: 'x'`: the last layout's tiers and flips (`scene.legend.strip`), kept while they still work */
 prior, 
-/** `placement: 'x'`: at least this many tiers tall, and (`poles: 'bent'`) its poles' band this tall (the unzoomed
- *  strip's, while zoomed: the plot doesn't move) */
+/** `placement: 'x'`: the strip's height so far (`<SvgPlot>`'s), held: at least this many tiers tall, and
+ *  (`poles: 'bent'`) its rows and band at least `minTiers` rows and `minBand` px tall, the band taking what the rows
+ *  don't (the plot doesn't move) */
 minTiers = 1, minBand = 0, 
 /** `placement: 'x'`: the `strip` module's tiers; without it, a row */
 strip) {
@@ -363,11 +365,15 @@ strip) {
             fromRight: L.xanchor === 'right',
         };
         const rowH = max(0, ...rows.flat().map(r => r.height));
-        const bent = L.poles === 'bent' ? strip.stripBent(stripItems, bounds, rowH, prior && priorOf) : null;
+        const held = minTiers * rowH + minBand;
+        const bent = L.poles === 'bent' ? strip.stripBent(stripItems, bounds, rowH, prior && priorOf, held, L.minlanes) : null;
         const placed = bent?.slots ?? strip.stripTiers(stripItems, bounds, prior && priorOf);
-        const tiers = max(minTiers, ...placed.map(s => s.tier + 1));
-        // (`poles: 'bent'`: the band their runs go across in, between the rows and the plot)
-        const band = bent ? max(minBand, bent.band) : 0;
+        const rowsUsed = max(1, ...placed.map(s => s.tier + 1));
+        // (`poles: 'bent'`: the band their runs go across in, between the rows and the plot: as tall as they need, and
+        // the held height's rows, or the band, are as many as fit with that)
+        const tall = bent ? max(held, rowsUsed * rowH + bent.band) : 0;
+        const tiers = bent ? max(rowsUsed, min(minTiers, floor((tall - bent.band) / rowH + 1e-6))) : max(minTiers, rowsUsed);
+        const band = bent ? tall - tiers * rowH : 0;
         const height = ceil(tiers * rowH + 2 * bw + itemGap + band + POLE_PAD);
         const ly = gs.t - height;
         const bandTop = gs.t - POLE_PAD - band;

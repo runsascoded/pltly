@@ -79,16 +79,21 @@ export declare function stripTiers(items: readonly StripItem[], b: StripBounds, 
  *
  * Of the row counts, flips and ends tried, where each row fits between `lo` and `hi`, and the straight poles' layout
  * (`stripTiers`, with no crossings: no runs at all): the fewest crossings, then the least height (`rowH` a row,
- * `LANE_GAP` a lane), then the shortest runs. With none, an item to a row, past `hi` if need be.
+ * `LANE_GAP` a lane, at least `minLanes` of them; any height up to `held` counts as `held`), then the shortest runs.
+ * With none, an item to a row, past `hi` if need be.
  *
  * `prior`: each item's row and flip in the last layout. Where every item with an x has one, and they still give a
  * layout (an empty row closed up) with no more crossings or height than the search's, it stands: a pan, moving every
  * x, doesn't rearrange the rows.
+ *
+ * `held` (px): the strip's height so far (its rows and band). Layouts within it are as good as each other's height
+ * (it stays: the plot doesn't move), so the last rows stand while they fit in it, and where they don't but others do,
+ * those are taken.
  */
 export declare function stripBent(items: readonly StripItem[], b: StripBounds, rowH: number, prior?: readonly ({
     tier: number;
     flip: boolean;
-} | undefined)[]): {
+} | undefined)[], held?: number, minLanes?: number): {
     slots: StripSlot[];
     rows: number;
     band: number;
