@@ -6,7 +6,7 @@
 import { type CSSProperties } from 'react';
 import { type TableLayout, type TableTrace } from '../core/table.js';
 import { type CellRef } from '../interaction/cells.js';
-import type { HoverDockOptions } from './HoverDock.js';
+import type { HoverDockOptions, PointRef } from './HoverDock.js';
 export interface DockPanelProps {
     /** The dock's box (its height fixed), also the placeholder's while this loads */
     box: CSSProperties;
@@ -22,8 +22,11 @@ export interface DockPanelProps {
     pinned: string | null;
     hoveredCell: CellRef | null;
     pinnedCell: CellRef | null;
+    /** In a figure with a heatmap, other traces' points (a line's) */
+    hoveredPoints?: readonly PointRef[] | null;
+    pinnedPoints?: readonly PointRef[] | null;
     /** A device with no hover (the hint says "Tap") */
     noHover: boolean;
     unpin: () => void;
 }
-export default function DockPanel({ box, floating, data, layout, dock, cells, hovered, pinned, hoveredCell, pinnedCell, noHover, unpin }: DockPanelProps): import("react/jsx-runtime").JSX.Element | null;
+export default function DockPanel({ box, floating, data, layout, dock, cells, hovered, pinned, hoveredCell, pinnedCell, hoveredPoints, pinnedPoints, noHover, unpin }: DockPanelProps): import("react/jsx-runtime").JSX.Element | null;

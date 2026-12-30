@@ -6,6 +6,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
  */
 import { useMemo } from 'react';
 import { cellKey, figureTable, formatCell } from '../core/table.js';
+import { category } from '../core/table-row.js';
 import { sameCell } from '../interaction/cells.js';
 import { traceColors } from '../plotly/hover-defaults.js';
 import { stackTraceorder } from '../plotly/stack-order.js';
@@ -40,6 +41,31 @@ function dockCell(data, ref, formatX) {
     const text = raw === undefined ? undefined : String(raw);
     return { ...ref, name: typeof t.name === 'string' ? t.name : 'z', x, y, z, text, label: text ? plain(text) : `${formatX ? formatX(x) : x}, ${y}` };
 }
+/** A point of another trace than a heatmap's, from `data` (its x, y and text) */
+function dockPoint(data, ref) {
+    const t = data[ref.trace];
+    if (!t || t.type === 'heatmap')
+        return null;
+    const at = (v) => Array.isArray(v) || ArrayBuffer.isView(v) ? v[ref.index] : undefined;
+    const horizontal = t.type === 'bar' && t.orientation === 'h';
+    const [x, y] = [at(horizontal ? t.y : t.x), at(horizontal ? t.x : t.y)];
+    const raw = [at(t.hovertext) ?? (typeof t.hovertext === 'string' ? t.hovertext : undefined), at(t.text) ?? (typeof t.text === 'string' ? t.text : undefined)].find(v => v !== undefined && v !== null && v !== '');
+    return {
+        ...ref,
+        name: typeof t.name === 'string' ? t.name : `trace ${ref.trace}`,
+        x: x === undefined ? ref.index : category(x),
+        y: y === undefined ? null : category(y),
+        text: raw === undefined ? undefined : String(raw),
+    };
+}
+/** Points as the dock shows them: the first one's text (else its x) over a row for each one's y, in its trace's color */
+const pointsReadout = (ps, pinned, colors, formatX) => ({
+    x: ps[0].x,
+    label: ps[0].text ? plain(ps[0].text) : formatX ? formatX(ps[0].x) : formatCell(ps[0].x, 0),
+    rows: ps.flatMap(p => p.y === null ? [] : [{ name: p.name, value: p.y, text: formatCell(p.y, 1), color: colors[p.trace] ?? null }]),
+    pinned,
+    points: ps,
+});
 /** A cell as the dock's rows show it: its z, as its trace's */
 const cellReadout = (c, pinned) => ({
     x: c.x,
@@ -47,7 +73,7 @@ const cellReadout = (c, pinned) => ({
     rows: c.z === null ? [] : [{ name: c.name, value: c.z, text: formatCell(c.z, 1), color: null }],
     pinned,
 });
-export default function DockPanel({ box, floating, data, layout, dock, cells, hovered, pinned, hoveredCell, pinnedCell, noHover, unpin }) {
+export default function DockPanel({ box, floating, data, layout, dock, cells, hovered, pinned, hoveredCell, pinnedCell, hoveredPoints, pinnedPoints, noHover, unpin }) {
     const bg = useTheme().theme.bg;
     const table = useMemo(() => cells ? null : figureTable(data, layout), [cells, data, layout]);
     const colors = useMemo(() => traceColors(data, layout?.colorway), [data, layout]);
@@ -60,18 +86,27 @@ export default function DockPanel({ box, floating, data, layout, dock, cells, ho
     const row = key === null || !table ? undefined : table.rows.find(r => r[0] !== null && cellKey(r[0]) === key);
     const format = table?.format ?? formatCell;
     const [hc, pc] = [hoveredCell, pinnedCell].map(c => c && dockCell(data, c, dock.formatX));
-    const readout = hc || pc ? { ...cellReadout((pc ?? hc), !!pc), cells: { hovered: hc, pinned: pc } } : row && table ? {
-        x: row[0],
-        label: dock.formatX ? dock.formatX(row[0]) : format(row[0], 0),
-        rows: legendOrder(table.columns.slice(1), table.columnTraces ?? [], reversed).flatMap(i => {
-            const value = row[i + 1];
-            if (value === null)
-                return [];
-            const traces = table.columnTraces?.[i] ?? [];
-            return [{ name: table.columns[i + 1], value, text: format(value, i + 1), color: traces.length ? colors[traces[0]] ?? null : null }];
-        }),
-        pinned: pinned !== null && row !== undefined,
-    } : null;
+    const [hp, pp] = [hoveredPoints, pinnedPoints].map(ps => {
+        const read = ps?.flatMap(p => dockPoint(data, p) ?? []);
+        return read?.length ? read : null;
+    });
+    // (a cell or a point, pinned, or hovered: one of either kind is hovered over the other kind's pin)
+    const cellsOf = (hovered, pinned) => ({ ...cellReadout((pinned ?? hovered), !!pinned), cells: { hovered, pinned } });
+    const readout = hp && pc ? pointsReadout(hp, false, colors, dock.formatX)
+        : hc && pp ? cellsOf(hc, null)
+            : pp || hp ? pointsReadout((pp ?? hp), !!pp, colors, dock.formatX)
+                : hc || pc ? cellsOf(hc, pc) : row && table ? {
+                    x: row[0],
+                    label: dock.formatX ? dock.formatX(row[0]) : format(row[0], 0),
+                    rows: legendOrder(table.columns.slice(1), table.columnTraces ?? [], reversed).flatMap(i => {
+                        const value = row[i + 1];
+                        if (value === null)
+                            return [];
+                        const traces = table.columnTraces?.[i] ?? [];
+                        return [{ name: table.columns[i + 1], value, text: format(value, i + 1), color: traces.length ? colors[traces[0]] ?? null : null }];
+                    }),
+                    pinned: pinned !== null && row !== undefined,
+                } : null;
     const hint = noHover ? 'Tap the chart for its numbers' : 'Hover over the chart for its numbers; click to pin them';
     if (floating && !readout)
         return null;

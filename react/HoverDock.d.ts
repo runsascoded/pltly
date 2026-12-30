@@ -13,7 +13,10 @@
  * - **Heatmaps**: a cell, not an x: its x, y, z and text (`DockCell`), the hovered one's and the pinned one's
  *   (`readout.cells`, to compare; by default the pinned one shows over the hovered one). A tap pins, and a scrub moves
  *   the hovered cell, not the pin, so a phone can compare too. On the SVG backend the plot outlines both
- *   (`pinnedCell`).
+ *   (`pinnedCell`). Other traces' points in such a figure (a line in a panel under it) are points too, not an x: the
+ *   event's (`readout.points`), its first one's text as the head, a row for each one's y. A tap on either kind pins it
+ *   in place of the other kind's pin, a scrub along a line moves the pin (as in a chart without a heatmap), and a
+ *   hovered one of either kind shows over the other kind's pin.
  * - **A fixed height** (`--pltly-dock-height`, about 4 lines), scrolling inside, so the page under it doesn't move.
  *   With nothing hovered or pinned it shows `dock.rest` (the latest numbers, a summary), else a hint.
  *
@@ -52,6 +55,27 @@ export interface DockReadout {
         hovered: DockCell | null;
         pinned: DockCell | null;
     };
+    /** In a figure with a heatmap, another trace's points under the pointer or finger (a line's, in a panel under it),
+     *  in place of cells: `label` is the first one's `text` (its lines joined by " · "), else its x; `rows`, each one's
+     *  y */
+    points?: DockPoint[];
+}
+/** In a figure with a heatmap, a point of another trace, as the dock reads it from `data` */
+export interface DockPoint {
+    trace: number;
+    /** Its index in the trace's data */
+    index: number;
+    /** Its trace's `name` (else plotly's "trace 3") */
+    name: string;
+    x: TableCell;
+    y: TableCell;
+    /** Its `hovertext`, else `text` */
+    text?: string;
+}
+/** A point of a trace, as hover events name it */
+export interface PointRef {
+    trace: number;
+    index: number;
 }
 /** A heatmap's cell, as the dock reads it from `data` */
 export interface DockCell extends CellRef {
