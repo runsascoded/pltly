@@ -144,6 +144,7 @@ src/
 │   ├── constraints.ts   # `scaleanchor` / `scaleratio`: constraint groups, `enforce` (ranges widen to match scales), what a drag carries along (`dragLinks`, `linkedZoom`)
 │   ├── hover.ts         # hoverPoints: pure hit-testing (plotly fx/hover port, binary search; `scattergl`'s WebGL rules, heatmap cells); per-point `hovertemplate`s; a heatmap cell's box (`cellBox`, clipped to its panel), a scatter point's center (`pointCenter`: its mark) and arrow-key steps (`stepCell`: on screen, in view, past gaps; `middleCell`)
 │   ├── hoverLabels.ts   # Hover label layout: unified box, per-point labels, spikes
+│   ├── backdrop.ts      # backdropColor / useBackdropColor: the page's color behind a see-through plot (a themed one's), for the hover layer's casings and loupe (not plotly's white)
 │   ├── HoverLayer.tsx   # Hover layer; re-renders on pointer move without the Scene; touch scrub (`touch: 'scrub'`; `'pan'`'s long press, a `TouchClaim` shared with the pan, and its loupe: the marks under the finger, magnified, a `<use>` of `<SceneSvg marksId>`); heatmap cells: outlines (hovered, pinned), the pin (a click / tap, or the caller's `pinnedCell`), a tab stop (arrows step, Enter pins, Escape clears); other traces' points in such a figure: marks (hovered, and the caller's `pinnedPoints`)
 │   ├── movable.ts       # Which axes a drag, the wheel or a pinch could move (`dragmode`, `fixedrange`); outside the `pan` module, so `<SvgPlot>` can tell a plot asks for gestures
 │   ├── ZoomLayer.tsx    # The zoom box a `'zoom'` drag draws (`pan` module)

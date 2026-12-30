@@ -22,7 +22,8 @@
  * on a cell pins it (again unpins); Escape or a click elsewhere unpins. A tab stop over the panel takes the keyboard:
  * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears. Other traces' hovered points in
  * such a figure have a mark (`pltly-point-mark`: a dot in the trace's color, cased in the background's), as have the
- * caller's pinned ones (`pinnedPoints`: the hover dock's).
+ * caller's pinned ones (`pinnedPoints`: the hover dock's). Behind a see-through plot (a themed one's), the casings, and
+ * the loupe, are the page's color (`backdrop.ts`), not plotly's guess (white).
  */
 import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { subplotAt, type Scene } from './scene'
@@ -38,6 +39,7 @@ import { listenHoverDismiss } from '../interaction/hoverDismiss'
 import { movedBeyondTap, pointOf, touchSequence, type Point } from '../interaction/tap'
 import { sameCell, type CellRef, type PointRef } from '../interaction/cells'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
+import { useBackdropColor } from './backdrop'
 
 /** plotly `plotly_hover` / `plotly_unhover` event data (the fields consumers read). */
 export interface HoverEvent {
@@ -122,6 +124,9 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
   useOutsideDismiss(!controlled && ownPin !== null, () => setOwnPin(null), target => !!gRef.current?.ownerSVGElement?.contains(target))
   const hovered: CellRef[] = result?.points.flatMap(p => p.cell && p.trace.kind === 'heatmap' ? [{ trace: p.trace.index, cell: p.cell }] : []) ?? []
   const panel = useMemo(() => cellsPanel(model), [model])
+  // the casings' color, and the loupe's ground: the plot's background, or the page's behind a see-through plot
+  const backdrop = useBackdropColor(gRef, !!model.seeThrough && (panel !== null || pinnedPoints !== undefined || !!loupe))
+  const bg = backdrop ?? model.bgColor
   const focusRef = useRef<SVGRectElement>(null)
   const kb = useRef<CellRef | null>(null)
   const [ringed, setRinged] = useState(false)
@@ -397,7 +402,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
   // (`k`: drawn magnified by it, as in the loupe, at the same px)
   const ring = (b: CellBox, key: string, state: 'hover' | 'pinned', opacity?: number, k = 1) => (
     <g key={key} className={`pltly-heatmap-cell pltly-heatmap-cell--${state}`} opacity={opacity}>
-      <rect x={b.x - 2 / k} y={b.y - 2 / k} width={b.width + 4 / k} height={b.height + 4 / k} fill="none" stroke={model.bgColor} strokeWidth={4 / k} />
+      <rect x={b.x - 2 / k} y={b.y - 2 / k} width={b.width + 4 / k} height={b.height + 4 / k} fill="none" stroke={bg} strokeWidth={4 / k} />
       <rect x={b.x - 2 / k} y={b.y - 2 / k} width={b.width + 4 / k} height={b.height + 4 / k} fill="none" stroke={scene.font.color} strokeWidth={2 / k} />
     </g>
   )
@@ -412,7 +417,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     p.index === null || pinnedPoints?.some(r => r.trace === p.trace.index && r.index === p.index) ? [] : [{ trace: p.trace.index, index: p.index }]))
   const dot = (m: { x: number, y: number, color: string, key: string }, state: 'hover' | 'pinned', opacity?: number, k = 1) => (
     <g key={`${state}${m.key}`} className={`pltly-point-mark pltly-point-mark--${state}`} opacity={opacity}>
-      <circle cx={m.x} cy={m.y} r={4.5 / k} fill={model.bgColor} />
+      <circle cx={m.x} cy={m.y} r={4.5 / k} fill={bg} />
       <circle cx={m.x} cy={m.y} r={3 / k} fill={m.color} />
     </g>
   )
@@ -476,7 +481,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       )}
       {parts}
       {pressing && loupe && pointer && !pointer.silent && (
-        <Loupe at={pointer} opts={loupe} clipId={loupeClip} scene={scene} bg={model.bgColor}>
+        <Loupe at={pointer} opts={loupe} clipId={loupeClip} scene={scene} bg={bg}>
           {k => [
             ...hovered.flatMap(ref => {
               const b = cellBox(model, ref)

@@ -20,8 +20,8 @@ const monthDay = (c: number) => new Date(Date.UTC(2023, 0, 1 + c)).toLocaleDateS
 /** The dock's day for a line point's head ("Apr 11: …") */
 const dayOf = (head: string) => Array.from({ length: 365 }, (_, c) => c).find(c => head.startsWith(`${monthDay(c)}:`))!
 
-async function open(page: Page) {
-  await page.goto(`/svg-interact.html?fixture=${id}&backend=svg`)
+async function open(page: Page, theme?: 'light' | 'dark') {
+  await page.goto(`/svg-interact.html?fixture=${id}&backend=svg${theme ? `&theme=${theme}` : ''}`)
   await page.locator(`${root} .pltly-plot-bg`).first().waitFor()
   await page.locator(root).scrollIntoViewIfNeeded()
 }
@@ -169,6 +169,27 @@ test.describe('with a mouse', () => {
         { marks: [[days[2], 'hover', '0.5', true]], rings: [['pinned', null]] },
         { marks: [], rings: [['hover', '0.5'], ['pinned', null]] },
       ],
+    })
+  })
+
+  test("the casings (a mark's, a cell outline's) are the page's color behind the see-through plot, not white, and follow a change of theme", async ({ page }) => {
+    await open(page, 'dark')
+    const { cell, line } = await places(page)
+    const casings = async () => {
+      const read = async (p: { x: number, y: number }, s: string, attr: string) => {
+        await page.mouse.move(Math.round(p.x), Math.round(p.y))
+        await page.waitForTimeout(150)
+        return page.locator(`${root} ${s}`).first().getAttribute(attr)
+      }
+      return { mark: await read(line(100), '.pltly-point-mark circle', 'fill'), ring: await read(cell(300, 2020), '.pltly-heatmap-cell rect', 'stroke') }
+    }
+    const dark = await casings()
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
+    const light = await casings()
+    // (the demo's panels: `#1f1f23` dark, white light)
+    expect({ dark, light }).toEqual({
+      dark: { mark: 'rgb(31, 31, 35)', ring: 'rgb(31, 31, 35)' },
+      light: { mark: 'rgb(255, 255, 255)', ring: 'rgb(255, 255, 255)' },
     })
   })
 })
