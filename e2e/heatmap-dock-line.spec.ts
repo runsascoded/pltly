@@ -2,7 +2,8 @@
  * A heatmap with a line in a panel under it, docked on a phone (crashes' /days): the demo's `heatmap-dock-line`, its
  * days 0–365 along x, 2015–2024 up the heatmap's y; under it, each day's mean (`hovertext`: "Apr 11: 412.3 on average")
  * in a band whose edges skip hover. A tap on the line pins its point in the dock, as a tap on a cell pins the cell, each
- * replacing the other; a scrub along the line moves that pin.
+ * replacing the other; a scrub along the line moves that pin. The pinned point has a mark on the line, as a hovered one
+ * does (a mouse's).
  */
 import { test, expect, devices, type Page } from '@playwright/test'
 
@@ -25,6 +26,20 @@ async function open(page: Page) {
   await page.locator(root).scrollIntoViewIfNeeded()
 }
 
+/** The line's point marks (`pltly-point-mark`): `[day, state, opacity, on the line]` (its value within 1 of the day's
+ *  mean; the line's panel: y2 150–700) */
+async function marks(page: Page) {
+  const read = await page.locator(root).evaluate(r => {
+    const [b, l] = ['xy', 'xy2'].map(s => r.querySelector(`.pltly-plot-bg[data-subplot="${s}"]`)!.getBoundingClientRect())
+    return [...r.querySelectorAll('.pltly-point-mark')].map(g => {
+      const c = g.querySelector('circle')!.getBoundingClientRect()
+      const [x, y] = [c.x + c.width / 2, c.y + c.height / 2]
+      return [Math.round((x - b.x) / b.width * 366 - 0.5), g.getAttribute('class')!.replace('pltly-point-mark pltly-point-mark--', ''), g.getAttribute('opacity'), 700 - (y - l.y) / l.height * 550] as const
+    })
+  })
+  return read.map(([d, s, o, v]) => [d, s, o, Math.abs(v - mean(d)) < 1])
+}
+
 /** A cell's center, and the line's point on a day (the line's panel: y2 150–700) */
 async function places(page: Page) {
   const box = async (s: string) => (await page.locator(`${root} .pltly-plot-bg[data-subplot="${s}"]`).boundingBox())!
@@ -36,8 +51,10 @@ async function places(page: Page) {
   }
 }
 
-test("a tap on the line pins its point in the dock (its `hovertext`, and its value); a tap on a cell replaces it, and a tap on the line the cell; a scrub along the line moves the pin; the dock's × unpins", async ({ page }) => {
+test("a tap on the line pins its point in the dock (its `hovertext`, and its value), and marks it (again unpins); a tap on a cell replaces it, and a tap on the line the cell; a scrub along the line moves the pin; the dock's × unpins", async ({ page }) => {
   await open(page)
+  // (the dock's readout loads with `import()`)
+  await page.locator('.pltly-dock').waitFor()
   const { cell, line } = await places(page)
   const cdp = await page.context().newCDPSession(page)
   const touch = (type: string, points: { x: number, y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) })) })
@@ -46,8 +63,9 @@ test("a tap on the line pins its point in the dock (its `hovertext`, and its val
     await touch('touchEnd', [])
     await page.waitForTimeout(400)
   }
-  /** The dock's head and rows (or its rest text), whether it's pinned, and the cells outlined (`[day, year, state]`) */
-  const state = () => page.locator(root).evaluate(r => {
+  /** The dock's head and rows (or its rest text), whether it's pinned, the cells outlined (`[day, year, state]`), and
+   *  the line's marks */
+  const state = async () => ({ ...await page.locator(root).evaluate(r => {
     const b = r.querySelector('.pltly-plot-bg[data-subplot="xy"]')!.getBoundingClientRect()
     const d = document.querySelector('.pltly-dock')!
     return {
@@ -58,13 +76,17 @@ test("a tap on the line pins its point in the dock (its `hovertext`, and its val
         return [Math.round((c.x + c.width / 2 - b.x) / b.width * 366 - 0.5), Math.round(2024.5 - (c.y + c.height / 2 - b.y) / b.height * 10), g.getAttribute('class')!.replace('pltly-heatmap-cell pltly-heatmap-cell--', '')]
       }),
     }
-  })
+  }), marks: await marks(page) })
   /** A line point's dock, for the day it shows (a tap lands within a day of where it aimed: days are under 2px wide) */
   const point = (head: string) => {
     const d = dayOf(head)
     return { day: d, dock: [`${monthDay(d)}: ${mean(d).toFixed(1)} on average`, `Average${mean(d).toFixed(2)}`] }
   }
   const steps = [await state()]
+  await tap(line(100))
+  steps.push(await state())
+  await tap(line(100))
+  steps.push(await state())
   await tap(line(100))
   steps.push(await state())
   await tap(cell(300, 2020))
@@ -86,20 +108,22 @@ test("a tap on the line pins its point in the dock (its `hovertext`, and its val
   await tap({ x: x.x + x.width / 2, y: x.y + x.height / 2 })
   steps.push(await state())
 
-  const [p1, p2, p3] = [steps[1], steps[3], steps[4]].map(s => point(s.dock[0]))
-  const [c] = steps[2].rings as [number, number, string][]
+  const [p1, p2, p3] = [steps[1], steps[5], steps[6]].map(s => point(s.dock[0]))
+  const [c] = steps[4].rings as [number, number, string][]
   expect({
     near: [p1.day - 100, c[0] - 300, p2.day - 200, p3.day - 240].map(d => Math.abs(d) <= 1),
     steps,
   }).toEqual({
     near: [true, true, true, true],
     steps: [
-      { dock: ['Tap the chart for its numbers'], pinned: false, rings: [] },
-      { dock: p1.dock, pinned: true, rings: [] },
-      { dock: [`${c[0]}, 2020`, `z${z(c[0], 2020).toFixed(2)}`], pinned: true, rings: [[c[0], 2020, 'pinned']] },
-      { dock: p2.dock, pinned: true, rings: [] },
-      { dock: p3.dock, pinned: true, rings: [] },
-      { dock: ['Tap the chart for its numbers'], pinned: false, rings: [] },
+      { dock: ['Tap the chart for its numbers'], pinned: false, rings: [], marks: [] },
+      { dock: p1.dock, pinned: true, rings: [], marks: [[p1.day, 'pinned', null, true]] },
+      { dock: ['Tap the chart for its numbers'], pinned: false, rings: [], marks: [] },
+      { dock: p1.dock, pinned: true, rings: [], marks: [[p1.day, 'pinned', null, true]] },
+      { dock: [`${c[0]}, 2020`, `z${z(c[0], 2020).toFixed(2)}`], pinned: true, rings: [[c[0], 2020, 'pinned']], marks: [] },
+      { dock: p2.dock, pinned: true, rings: [], marks: [[p2.day, 'pinned', null, true]] },
+      { dock: p3.dock, pinned: true, rings: [], marks: [[p3.day, 'pinned', null, true]] },
+      { dock: ['Tap the chart for its numbers'], pinned: false, rings: [], marks: [] },
     ],
   })
 })
@@ -119,4 +143,32 @@ test("on plotly's backend too: a tap on the line pins its point, and the band's 
   const shown = await dock.evaluate(d => [...d.querySelectorAll('.pltly-dock-head, .pltly-dock-row')].map(e => e.textContent!))
   const d = dayOf(shown[0])
   expect({ near: Math.abs(d - 100) <= 1, shown }).toEqual({ near: true, shown: [`${monthDay(d)}: ${mean(d).toFixed(1)} on average`, `Average${mean(d).toFixed(2)}`] })
+})
+
+test.describe('with a mouse', () => {
+  const { defaultBrowserType: _, ...desktop } = devices['Desktop Chrome']
+  test.use(desktop)
+
+  test("a hovered point has a mark (the hover box, not the dock: `hover: 'auto'`), fainter while a cell is pinned", async ({ page }) => {
+    await open(page)
+    const { cell, line } = await places(page)
+    const rings = () => page.locator(root).evaluate(r => [...r.querySelectorAll('.pltly-heatmap-cell')].map(g => [g.getAttribute('class')!.replace('pltly-heatmap-cell pltly-heatmap-cell--', ''), g.getAttribute('opacity')]))
+    const steps = []
+    for (const [act, p] of [['move', line(100)], ['click', cell(300, 2020)], ['move', line(200)], ['move', cell(310, 2018)]] as const) {
+      await page.mouse.move(Math.round(p.x), Math.round(p.y))
+      if (act === 'click') await page.mouse.down().then(() => page.mouse.up())
+      await page.waitForTimeout(150)
+      steps.push({ marks: await marks(page), rings: await rings() })
+    }
+    const days = steps.map(s => s.marks[0]?.[0] as number | undefined)
+    expect({ near: [days[0]! - 100, days[2]! - 200].map(d => Math.abs(d) <= 1), steps }).toEqual({
+      near: [true, true],
+      steps: [
+        { marks: [[days[0], 'hover', null, true]], rings: [] },
+        { marks: [], rings: [['pinned', null]] },
+        { marks: [[days[2], 'hover', '0.5', true]], rings: [['pinned', null]] },
+        { marks: [], rings: [['hover', '0.5'], ['pinned', null]] },
+      ],
+    })
+  })
 })

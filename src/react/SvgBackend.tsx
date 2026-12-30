@@ -302,6 +302,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         onUnhover={customHover?.handleUnhover ?? props.onUnhover}
         onClick={customHover?.handleClick}
         pinnedCell={dock.pinnedCell}
+        pinnedPoints={dock.pinnedPoints}
         onColorbarHover={props.onColorbarHover}
         colorbarLabel={props.colorbarLabel}
         onClickAnnotation={props.onClickAnnotation}

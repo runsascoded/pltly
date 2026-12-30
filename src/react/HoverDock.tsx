@@ -31,7 +31,9 @@
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { cellKey, pointX, type TableCell, type TableLayout, type TableTrace } from '../core/table-row'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
-import { eventCell, sameCell, type CellRef } from '../interaction/cells'
+import { eventCell, eventPoints, sameCell, samePoints, type CellRef, type PointRef } from '../interaction/cells'
+
+export type { PointRef }
 import type { CustomHoverHandlers } from './plot-props'
 import { LazyDockPanel } from './lazy'
 import { useMatchMedia } from './useMatchMedia'
@@ -75,12 +77,6 @@ export interface DockPoint {
   y: TableCell
   /** Its `hovertext`, else `text` */
   text?: string
-}
-
-/** A point of a trace, as hover events name it */
-export interface PointRef {
-  trace: number
-  index: number
 }
 
 /** A heatmap's cell, as the dock reads it from `data` */
@@ -151,15 +147,11 @@ export interface HoverDock {
   place: (plot: ReactNode) => ReactNode
   /** Docked: the pinned heatmap cell, for the plot's outline (`<SvgPlot pinnedCell>`) */
   pinnedCell?: CellRef | null
+  /** Docked, in a figure with a heatmap: the pinned points, for the plot's marks (`<SvgPlot pinnedPoints>`) */
+  pinnedPoints?: readonly PointRef[] | null
 }
 
 /** A row's key, from a hover event's first point */
-/** A hover event's points that aren't heatmap cells, in its order */
-function eventPoints(event: { points?: readonly { curveNumber?: number, pointNumber?: unknown }[] }): PointRef[] {
-  return (event.points ?? []).flatMap(p => typeof p.pointNumber === 'number' ? [{ trace: p.curveNumber ?? 0, index: p.pointNumber }] : [])
-}
-const samePoints = (a: readonly PointRef[] | null, b: readonly PointRef[]) => !!a && a.length === b.length && a.every((p, i) => p.trace === b[i].trace && p.index === b[i].index)
-
 function eventKey(data: readonly TableTrace[], event: { points?: { curveNumber?: number, pointIndex?: number, pointNumber?: number }[] }): string | null {
   const p = event.points?.[0]
   const trace = p && data[p.curveNumber ?? 0]
@@ -264,7 +256,7 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
   if (!docked) return { hovermode, node: null, place: plot => plot }
 
   const panel = <LazyDockPanel box={floating ? floatBoxStyle(dock) : dockBoxStyle(dock)} floating={floating} data={data} layout={layout} dock={dock} cells={cells} hovered={hovered} pinned={pinned} hoveredCell={hoveredCell} pinnedCell={pinnedCell} hoveredPoints={hoveredPoints} pinnedPoints={pinnedPoints} noHover={noHover} unpin={unpin} />
-  if (!floating) return { customHover: handlers, hovermode, node: panel, place: plot => <>{plot}{panel}</>, pinnedCell }
+  if (!floating) return { customHover: handlers, hovermode, node: panel, place: plot => <>{plot}{panel}</>, pinnedCell, ...cells && { pinnedPoints } }
   // (a sticky line at the chart's edge, taking no room, the panel hanging from it over the chart; before the chart for
   // the top, after it for the bottom, the chart in the same place either way. The pointer passes through it all (but
   // the ×) to the chart, so moving toward the panel hovers the chart under it, and sends it to the other side)
@@ -280,5 +272,5 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
       {side === 'bottom' && node}
     </div>
   )
-  return { customHover: handlers, hovermode, node, place, pinnedCell }
+  return { customHover: handlers, hovermode, node, place, pinnedCell, ...cells && { pinnedPoints } }
 }

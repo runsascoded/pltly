@@ -20,21 +20,23 @@
  * Heatmap cells: the hovered one has an outline (a ring in the font color, cased in the background's, just outside
  * the cell; not a tap's), as has the pinned one (`pltly-heatmap-cell--pinned`; the hovered one's is fainter then). A click or tap
  * on a cell pins it (again unpins); Escape or a click elsewhere unpins. A tab stop over the panel takes the keyboard:
- * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears.
+ * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears. Other traces' hovered points in
+ * such a figure have a mark (`pltly-point-mark`: a dot in the trace's color, cased in the background's), as have the
+ * caller's pinned ones (`pinnedPoints`: the hover dock's).
  */
 import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { subplotAt, type Scene } from './scene'
 import type { MeasureText } from './legend'
 import type { Trace } from './schema'
 import { defaultMeasureText } from '../core/measure'
-import { cellBox, cellsPanel, hoverChanged, hoverPoints, middleCell, placedEventPoint, stepCell, type CellBox, type CellStep, type HoverResult, type PlacedEventPoint } from './hover'
+import { cellBox, cellsPanel, hoverChanged, hoverPoints, middleCell, placedEventPoint, pointCenter, stepCell, type CellBox, type CellStep, type HoverResult, type PlacedEventPoint } from './hover'
 import { hoverLabels } from './hoverLabels'
 import { SymbolShapes } from './LegendLayer'
 import { TextAt } from './TextLines'
 import type { TouchClaim } from './pan'
 import { listenHoverDismiss } from '../interaction/hoverDismiss'
 import { movedBeyondTap, pointOf, touchSequence, type Point } from '../interaction/tap'
-import { sameCell, type CellRef } from '../interaction/cells'
+import { sameCell, type CellRef, type PointRef } from '../interaction/cells'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 
 /** plotly `plotly_hover` / `plotly_unhover` event data (the fields consumers read). */
@@ -71,6 +73,10 @@ export interface HoverLayerProps {
   /** The pinned heatmap cell, when the caller keeps it (the hover dock): drawn, and a click on a cell only emits
    *  `onClick`. Without it, the layer keeps its own. */
   pinnedCell?: CellRef | null
+  /** The pinned points, when the caller keeps them (the hover dock, in a figure with a heatmap): a mark on each (a dot
+   *  in its trace's color, cased in the background's). Hovered points have one too, in a figure with heatmap cells or
+   *  with this (fainter while anything's pinned; not a tap's) */
+  pinnedPoints?: readonly PointRef[] | null
   /** A click on a heatmap cell pins it (default; not with `clickmode: 'none'`) */
   pinCells?: boolean
 }
@@ -98,7 +104,7 @@ interface PointerState {
   keyboard?: boolean
 }
 
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false, longPress, loupe, pinnedCell, pinCells = true }: HoverLayerProps) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false, longPress, loupe, pinnedCell, pinnedPoints, pinCells = true }: HoverLayerProps) {
   const gRef = useRef<SVGGElement>(null)
   const [pointer, setPointer] = useState<PointerState | null>(null)
   // a long press's scrub under way (the loupe shows)
@@ -395,13 +401,31 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       <rect x={b.x - 2 / k} y={b.y - 2 / k} width={b.width + 4 / k} height={b.height + 4 / k} fill="none" stroke={scene.font.color} strokeWidth={2 / k} />
     </g>
   )
+  // Points' marks: the caller's pinned ones, and (in a figure with cells, as they have rings, or with the caller's pin)
+  // the hovered ones (not a tap's: its point is the click's)
+  const marked = (refs: readonly PointRef[]) => refs.flatMap(ref => {
+    const c = pointCenter(model, ref)
+    return c ? [{ ...c, key: `${ref.trace}-${ref.index}` }] : []
+  })
+  const pinMarks = marked(pinnedPoints ?? [])
+  const hoverMarks = (pinnedPoints === undefined && !panel) || pointer?.silent ? [] : marked((result?.points ?? []).flatMap(p =>
+    p.index === null || pinnedPoints?.some(r => r.trace === p.trace.index && r.index === p.index) ? [] : [{ trace: p.trace.index, index: p.index }]))
+  const dot = (m: { x: number, y: number, color: string, key: string }, state: 'hover' | 'pinned', opacity?: number, k = 1) => (
+    <g key={`${state}${m.key}`} className={`pltly-point-mark pltly-point-mark--${state}`} opacity={opacity}>
+      <circle cx={m.x} cy={m.y} r={4.5 / k} fill={model.bgColor} />
+      <circle cx={m.x} cy={m.y} r={3 / k} fill={m.color} />
+    </g>
+  )
   const pinBox = pin ? cellBox(model, pin) : null
+  const faint = pinBox || pinMarks.length ? 0.5 : undefined
   // (not a tap's: its cell is the click's, pinned or unpinned)
   if (!pointer?.silent) hovered.forEach(ref => {
     const b = sameCell(ref, pin) ? null : cellBox(model, ref)
-    if (b) parts.push(ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', pinBox ? 0.5 : undefined))
+    if (b) parts.push(ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', faint))
   })
   if (pinBox) parts.push(ring(pinBox, 'pin', 'pinned'))
+  hoverMarks.forEach(m => parts.push(dot(m, 'hover', faint)))
+  pinMarks.forEach(m => parts.push(dot(m, 'pinned')))
   if (labels) {
     labels.spikes.forEach((s, i) => parts.push(s.kind === 'line'
       ? <line key={`s${i}`} className="pltly-spikeline" x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.stroke} strokeWidth={s.width} strokeDasharray={s.dasharray ?? undefined} shapeRendering="crispEdges" />
@@ -453,10 +477,14 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       {parts}
       {pressing && loupe && pointer && !pointer.silent && (
         <Loupe at={pointer} opts={loupe} clipId={loupeClip} scene={scene} bg={model.bgColor}>
-          {k => hovered.flatMap(ref => {
-            const b = cellBox(model, ref)
-            return b ? [ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', undefined, k)] : []
-          })}
+          {k => [
+            ...hovered.flatMap(ref => {
+              const b = cellBox(model, ref)
+              return b ? [ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', undefined, k)] : []
+            }),
+            ...hoverMarks.map(m => dot(m, 'hover', undefined, k)),
+            ...pinMarks.map(m => dot(m, 'pinned', undefined, k)),
+          ]}
         </Loupe>
       )}
     </g>

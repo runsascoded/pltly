@@ -993,7 +993,7 @@ function legendTargetFixtures(): InteractFixture[] {
       return {
         id: 'heatmap-dock-line',
         title: "A heatmap and a line under it, docked on a phone: a tap on either shows it (crashes' /days)",
-        note: "on a phone (`hover: 'auto'`): a tap on a cell pins it in the dock, a tap on the line under the heatmap pins its point (its `hovertext`) in its place, and a scrub along the line moves that pin. The band's edges (`hoverinfo: 'skip'`) aren't hovered",
+        note: "on a phone (`hover: 'auto'`): a tap on a cell pins it in the dock, a tap on the line under the heatmap pins its point (its `hovertext`) in its place, marked on the line, and a scrub along the line moves that pin. With a mouse, a hovered point on the line is marked. The band's edges (`hoverinfo: 'skip'`) aren't hovered",
         svgOnly: true,
         width: 760,
         props: {
