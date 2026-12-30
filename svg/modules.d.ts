@@ -17,7 +17,7 @@ import { binHistograms } from './histogram.js';
 import { heatmapCalc, heatmapCell, heatmapImage, isValidZ } from './heatmap.js';
 import { colorRange, colorScaleFunc, colorscaleOf } from './colorscale.js';
 import { layoutColorbar } from './colorbar.js';
-import { activeHighlight, ColorbarLayer } from './HeatmapLayers.js';
+import { activeHighlight, ColorbarLayer, HeatmapLoupe } from './HeatmapLayers.js';
 import { useColorbarHighlight } from './useColorbarHighlight.js';
 import { GlCanvas } from './GlCanvas.js';
 import { constraintGroups, enforce } from './constraints.js';
@@ -56,8 +56,8 @@ export declare const heatmap: {
             range: [number, number];
             opacity: number;
         };
-        encode?: boolean;
     }>;
+    readonly HeatmapLoupe: typeof HeatmapLoupe;
     readonly ColorbarLayer: typeof ColorbarLayer;
     readonly activeHighlight: typeof activeHighlight;
     readonly useColorbarHighlight: typeof useColorbarHighlight;

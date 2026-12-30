@@ -1,3 +1,46 @@
+/**
+ * `<SvgPlot>`'s hover layer: pointer → `hoverPoints` → `hoverLabels` → SVG, with plotly-compatible
+ * `onHover` / `onUnhover` events. It owns the pointer state, so a pointer move re-renders only this
+ * layer (the `Scene`, marks and legend are untouched).
+ *
+ * Gestures, matching the plotly backend (`usePlotlyHoverDismiss` + plotly's own handlers):
+ * - mouse: moving over the plot area hovers; leaving it (or moving onto the legend, or an
+ *   annotation with `captureevents`) unhovers.
+ * - touch: a tap on the plot area shows the hover at the tap point (without an `onHover` event,
+ *   as plotly's tap-to-click path); a drag/scroll clears it, even when it ends on the plot; a tap
+ *   off the plot clears it (`src/interaction/hoverDismiss.ts`, shared with the plotly backend).
+ * - touch, `scrub` (`touch: 'scrub'`): one finger dragged mostly sideways from the plot area moves
+ *   the hover with it (with `onHover` events), and the hover stays when it lifts. A swipe the
+ *   browser takes as a scroll (`pointercancel`), or a second finger, clears it. `scrub: 'any'`: dragged any way (the
+ *   page doesn't scroll under it: a non-passive `touchmove`), so the page scrolls only from outside the plot areas.
+ * - touch, a long press (`touch: 'pan'`, `longPress`): a finger held still `LONG_PRESS_MS` (a pan hasn't taken it) scrubs
+ *   from there, as `scrub`'s, in any direction (the page stays put), and it's no tap or click when it lifts. `loupe`
+ *   draws what's under the finger, magnified, above it meanwhile.
+ * - a click or tap on the plot area emits `onClick` with the points it hovers (a drag doesn't).
+ *
+ * Heatmap cells: the hovered one has an outline (a ring in the font color, cased in the background's, just outside
+ * the cell; not a tap's), as has the pinned one (`pltly-heatmap-cell--pinned`; the hovered one's is fainter then). A click or tap
+ * on a cell pins it (again unpins); Escape or a click elsewhere unpins, but on a plot area, a legend item or a colorbar
+ * (`tapsChart`). A tab stop over the panel takes the keyboard:
+ * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears. Other traces' hovered points in
+ * such a figure have a mark (`pltly-point-mark`: a dot in the trace's color, cased in the background's), as have the
+ * caller's pinned ones (`pinnedPoints`: the hover dock's). A heatmap's `hovercross`: while a mouse or the keyboard
+ * hovers a cell, or a finger's on it (not after it lifts), else while a cell is pinned, the other cells are veiled, but
+ * its row and / or column, which carry to the other panels on its axes as bands, the other traces' points there marked
+ * (`pltly-point-mark--linked`); a hovered or pinned point there picks the column at it (`hoverCross`). Behind a
+ * see-through plot (a themed one's), the casings, the veil, and the loupe, are the page's color (`backdrop.ts`), not
+ * plotly's guess (white).
+ *
+ * A heatmap's picked rows and columns (with `hovercross`; `picks`, the layer's own or the caller's): a row from its band
+ * of the y axis's labels (`pltly-pick--row`), a column from a panel under the heatmap on its x axis (a line's; `picks.ts`).
+ * A mouse's hover over a row's band crosses it; a click picks the band alone (on a picked one: lets it go), Cmd / Ctrl
+ * adds or takes out one, Shift picks the run from the last, and a drag the run it covers (with Cmd / Ctrl: added). A
+ * finger's tap on a row's band adds or takes it out (a tap on the line is the line's), and a long press, then a drag,
+ * adds the run (the page stays put); a swipe scrolls. The picks show in `hovercross`'s styles (`pickCross`: their
+ * union, the rest veiled; a run widens as a whole), a hovered or pinned cross over them, without its own veil. Escape
+ * or a tap off the chart lets them go.
+ */
+import { type ReactNode } from 'react';
 import { type Scene } from './scene.js';
 import type { MeasureText } from './legend.js';
 import type { Trace } from './schema.js';
@@ -62,10 +105,15 @@ export interface HoverLayerProps {
 /** ms a finger held still takes to become a scrub (`touch: 'pan'`) */
 export declare const LONG_PRESS_MS = 350;
 /** The loupe: the marks' group to draw (`<SceneSvg marksId>`), its diameter (px; default 96) and magnification
- *  (default 2.5) */
+ *  (default 2.5); `cells`: heatmaps' cells under the marks, around a point, magnified, `size` px across (a `<use>`
+ *  can't copy a canvas's pixels; the `heatmap` module's `HeatmapLoupe`) */
 export interface LoupeOptions {
     marksId: string;
     size?: number;
     zoom?: number;
+    cells?: (at: {
+        x: number;
+        y: number;
+    }, k: number, size: number) => ReactNode;
 }
 export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss, unifiedHoverY, paused, scrub, longPress, loupe, pinnedCell, onPinnedCellChange, pinnedPoints, pinCells, picks, onPicksChange, onBandHover }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;

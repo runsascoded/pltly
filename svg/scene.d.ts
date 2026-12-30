@@ -267,9 +267,9 @@ export interface ScatterMark {
     gl?: true;
 }
 /**
- * A `heatmap` (plotly `g.hm`): its cells painted into an image, as plotly's (`HeatmapImage`; `x` / `y` here are
- * absolute). `<SvgPlot>` draws it on a canvas, in an `<image>`; `sceneToSvg`, its cells as rects. Under the bars and
- * scatters of its `zorder`, clipped to its plot area.
+ * A `heatmap` (plotly `g.hm`): where its cells go, as plotly's image (`HeatmapImage`; `x` / `y` here are absolute),
+ * and their bitmap. `<SvgPlot>` draws it on a canvas; `sceneToSvg`, its cells as rects. Under the bars and scatters of
+ * its `zorder`, clipped to its plot area.
  */
 export interface HeatmapMark {
     kind: 'heatmap';
@@ -282,8 +282,8 @@ export interface HeatmapMark {
     yaxis: YAxisId;
     /** Its color range (`zmin`, `zmax`): a cell's color's value is its z clamped to it. */
     zrange: [number, number];
-    /** Its cells' values, rows of columns (`undefined` where there's no number), in view or not (`image` has those in
-     *  view): what a colorbar highlight counts */
+    /** Its cells' values, rows of columns (`undefined` where there's no number), in view or not: what a colorbar
+     *  highlight counts */
     z: readonly (readonly (number | undefined)[])[];
 }
 /** A scatter label (plotly `g.textpoint`): a `<text>` at `(x, y)`, its first line's baseline. */

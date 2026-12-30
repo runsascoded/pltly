@@ -50,43 +50,74 @@ export declare function isValidZ(z: readonly unknown[] | undefined): boolean;
 export declare function makeBoundArray(arrayIn: readonly number[] | null, v0In: number | undefined, dvIn: number | undefined, numbricks: number, type: AxisType): number[];
 /** plotly: heatmap/calc.ts (a 2D `z`; no gap filling, no period alignment, no range breaks). */
 export declare function heatmapCalc(input: HeatmapInput, xa: HeatmapAxis, ya: HeatmapAxis): HeatmapCalc;
-/** A painted cell, in the image's pixels: `[x0, y0)` to `[x1, y1)`. */
+/** A cell as drawn (`heatmapCells`): its box, in the image's coordinates (absolute in a Scene), its value and color. */
 export interface HeatmapCell {
-    x0: number;
-    y0: number;
-    x1: number;
-    y1: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
     /** Its value (not clamped to the color range). */
     z: number;
     /** `rgba(r, g, b, a)`. */
     color: string;
 }
-/** What plotly paints into its `<image>`: where the image goes (pixels from the axes' offsets), its own pixel size,
- *  and the cells. */
+/** A cell's pixels along one axis, `[start, end)`, from the image's left (top). */
+export type HeatmapSpan = [number, number];
+/** A heatmap's cells as a bitmap, a pixel a cell, in screen order (left to right, top to bottom: reversed where an
+ *  axis runs the other way), RGBA (clear where there's no number). Built when its values, colors or axes' directions
+ *  change, not as it moves: a canvas draws it stretched to the cells' places each frame (`drawImage`), so a frame
+ *  costs what the screen's pixels do, not the cells. */
+export interface HeatmapBitmap {
+    width: number;
+    height: number;
+    rgba: Uint8ClampedArray;
+}
+/** The most cells a bitmap holds (a canvas's area in Safari); a bigger heatmap's cells are painted one by one */
+export declare const BITMAP_MAX_CELLS = 16777216;
+/** The most columns (rows) a bitmap holds (a canvas's side, in most browsers) */
+export declare const BITMAP_MAX_SIDE = 16384;
+/** What plotly paints into its `<image>`, and how: where the image goes (pixels from the axes' offsets), the cells'
+ *  bitmap, and where its columns and rows go in the image. */
 export interface HeatmapImage {
     x: number;
     y: number;
     width: number;
     height: number;
-    /** The image's pixels: one per cell when `fast`, else one per screen pixel. */
-    pxWidth: number;
-    pxHeight: number;
-    /** plotly's `'fast'` drawing (`zsmooth: 'fast'`, or evenly spaced cells with no gaps): a pixel a cell, stretched. */
+    /** plotly's `'fast'` drawing (`zsmooth: 'fast'`, or evenly spaced cells with no gaps): the bitmap stretched over the
+     *  image. */
     fast: boolean;
     /** Stretched smoothly (`zsmooth: 'fast'`: plotly leaves the browser's interpolation on), not pixelated. */
     smooth: boolean;
-    cells: HeatmapCell[];
+    /** Rows (along y) of columns (along x), in data order (the trace's, cleaned). */
+    z: readonly (readonly (number | undefined)[])[];
+    /** How many columns and rows of cells (the longest row's length, and `z`'s). */
+    columns: number;
+    rows: number;
+    /** Whether the bitmap's columns (rows) run against the data's. */
+    xrev: boolean;
+    yrev: boolean;
+    /** The cells as a bitmap; `null` past `BITMAP_MAX_CELLS` / `BITMAP_MAX_SIDE`. */
+    bitmap: HeatmapBitmap | null;
+    /** Without `fast`: each of the bitmap's columns' (rows') pixels, in screen order, gaps left out; `null` where it
+     *  isn't drawn (no bound, or nothing left of it). */
+    colSpans: (HeatmapSpan | null)[] | null;
+    rowSpans: (HeatmapSpan | null)[] | null;
+    /** A cell's color, by its value: `rgba(…)`, channels rounded, as plotly's. */
+    color: (z: number) => string;
 }
+/** A heatmap's cells as a bitmap, in screen order (`xrev` / `yrev`: its columns (rows) reversed from the data's). */
+export declare function heatmapBitmap(z: readonly (readonly (number | undefined)[])[], n: number, color: (z: number) => ColorArray, xrev: boolean, yrev: boolean): HeatmapBitmap;
 /**
  * plotly: heatmap/plot.ts (`zsmooth` false or `'fast'`) — the image's box (at most half a plot past each side, unless
- * `fast`) and its cells. `c2p`: calcdata → pixels from the axis's offset (`undefined` where it has none). `color`: z →
- * channels (rounded here, as plotly's); `colors`: their strings, by z, kept from a layout to the next. Only the cells in view are painted (with `'fast'`, a cell past each edge, for
- * its smoothing): plotly paints the rest for its pans to show, where ours lay the cells out again, so a heatmap much
- * wider than its view (a pan's room) costs what its view does.
+ * `fast`), where its columns and rows go, and the cells' bitmap. `c2p`: calcdata → pixels from the axis's offset
+ * (`undefined` where it has none). `color`: z → channels; `colors`: their strings, by z, kept from a layout to the
+ * next; `bitmaps`: the bitmap, by the axes' directions, kept the same way (a layout costs the columns and rows, not
+ * the cells: a pan lays a heatmap out each frame).
  */
-export declare function heatmapImage(calc: HeatmapCalc, { color, colors, xgap, ygap, zsmooth }: {
+export declare function heatmapImage(calc: HeatmapCalc, { color, colors, bitmaps, xgap, ygap, zsmooth }: {
     color: (z: number) => ColorArray;
     colors?: Map<number, string>;
+    bitmaps?: Map<string, HeatmapBitmap | null>;
     xgap?: number;
     ygap?: number;
     zsmooth?: false | 'fast';
@@ -97,6 +128,27 @@ export declare function heatmapImage(calc: HeatmapCalc, { color, colors, xgap, y
     c2p: (v: number) => number | undefined;
     length: number;
 }): HeatmapImage | null;
+type Box = {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+};
+/** The bitmap's columns (rows) a heatmap draws in `view` (its image's coordinates): `[first, end)`, and their
+ *  places in the image. `fast`: those in view, and one past each edge (plotly paints a smooth heatmap's edge with
+ *  them); else those with a span in it. */
+export declare function heatmapSpans(image: HeatmapImage, view: Box): {
+    cols: [number, number][];
+    rows: [number, number][];
+    at: {
+        cols: (k: number) => HeatmapSpan;
+        rows: (k: number) => HeatmapSpan;
+    };
+};
+/** A heatmap's cells in `view` (its image's coordinates; `heatmapSpans`), each with a number, in data order: what
+ *  draws them as rects (`sceneToSvg`; and a canvas, one by one, past the bitmap's size). */
+export declare function heatmapCells(image: HeatmapImage, view: Box): HeatmapCell[];
 /** plotly: heatmap/hover.ts — the cell under `(xval, yval)` (calcdata units), `[row, column]`, or `null` outside the
  *  cells. */
 export declare function heatmapCell(calc: HeatmapCalc, xval: number, yval: number): [number, number] | null;
+export {};

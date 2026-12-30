@@ -1,5 +1,6 @@
 /**
- * The `heatmap` module's drawing (`pltly/svg/modules`): a heatmap's cells (on a canvas, or as rects), its colorbar,
+ * The `heatmap` module's drawing (`pltly/svg/modules`): a heatmap's cells (on a canvas, from a bitmap a pixel a cell;
+ * or as rects), the loupe's cells, its colorbar,
  * and a colorbar highlight (`colorbar.highlight`: the bar's mark, the cells' fade). `<SvgPlot>` passes it to
  * `<SceneSvg heatmap>` when it's given the module, so apps without heatmaps don't bundle it.
  */
@@ -18,18 +19,30 @@ type HeatmapFade = {
     range: [number, number];
     opacity: number;
 };
-/** A heatmap (plotly `g.hm`): on a live canvas; in an `<image>` where the marks are cloned (`encode`: the loupe's
- *  `<use>`, which a canvas's pixels don't come along to), a live canvas until the one for its placement is encoded;
- *  as rects (`crispEdges`) where there's no canvas, and in a document of its own (`standalone`). Highlighted (`fade`),
- *  on a live canvas, or rects. */
+/** A heatmap (plotly `g.hm`): on a canvas (`HeatmapCanvas`); as rects (`crispEdges`) where there's no canvas, and in
+ *  a document of its own (`standalone`: `sceneToSvg`). Highlighted (`fade`), its unmatched cells faded. */
 export declare const HeatmapNode: import("react").NamedExoticComponent<{
     mark: HeatmapMark;
     area: Box;
     clip?: string;
     standalone?: boolean;
     fade?: HeatmapFade;
-    encode?: boolean;
 }>;
+/** The loupe's cells (`<HoverLayer loupe>`): each heatmap's around `at`, magnified `k` times, painted on a canvas of
+ *  its own (`size` px across, centered on the loupe's), from the same bitmaps (a `<use>` of the marks draws the rest
+ *  over them, but can't copy a canvas's pixels) */
+export declare function HeatmapLoupe({ heatmaps, at, k, size }: {
+    heatmaps: {
+        mark: HeatmapMark;
+        clip: Box;
+    }[];
+    at: {
+        x: number;
+        y: number;
+    };
+    k: number;
+    size: number;
+}): import("react/jsx-runtime").JSX.Element;
 /** A colorbar's highlight, as drawn: its value, the range it picks, the marker's text, what the rest fade to, which
  *  side of the bar the plot is on */
 type ColorbarMark = {

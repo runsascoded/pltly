@@ -213,7 +213,7 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
     errorFallback?: ErrorFallback;
 }
 /** What `<SceneSvg>` draws heatmaps and colorbars with: the `heatmap` module's */
-export type HeatmapDrawing = Pick<HeatmapModule, 'HeatmapNode' | 'ColorbarLayer' | 'activeHighlight'>;
+export type HeatmapDrawing = Pick<HeatmapModule, 'HeatmapNode' | 'ColorbarLayer' | 'activeHighlight' | 'HeatmapLoupe'>;
 export declare function SvgPlot(props: SvgPlotProps): import("react/jsx-runtime").JSX.Element;
 /**
  * Renders a precomputed `Scene` (exported for callers that run `layoutScene` themselves). `overlay`

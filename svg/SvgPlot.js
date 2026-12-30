@@ -212,7 +212,7 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
     const skip = useCallback((x, y) => picking && !!sceneRef.current && pickRegionAt(sceneRef.current.hover, { x, y })?.part === 'column', [picking]);
     const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl, claim: longPress, skip });
     const marksId = `pltly-marks-${useId().replace(/:/g, '')}`;
-    const loupeOpts = useMemo(() => touch === 'pan' && loupeIn ? { marksId, ...loupeIn === true ? {} : loupeIn } : null, [touch, loupeIn, marksId]);
+    const loupeOn = touch === 'pan' && !!loupeIn;
     // `legend.placement: 'x'`: the last layout's tiers, kept while they work (an item's x moving a little doesn't swap
     // it with its neighbor's tier)
     const stripRef = useRef(undefined);
@@ -469,7 +469,17 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
             },
         };
     }, [hoverEnabled, clickEnabled, toggles, tips, tipOf, itemOf, itemInfo, buttons, buttonOf, legendTip, pinEnabled, doubleClickEnabled, boldEnabled, boldWeight, legendPinStyle, soloTrace, nameOf, over, out, onLegendClick, onLegendDoubleClick, onResetSolo, resetSolo, all, legendItem, hoverTrace, activeTrace, fadeEnabled, activity, itemTargets, onLegendItem, hidden, setHidden, dataIn, layoutIn.shapes]);
-    return (_jsxs("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: [scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, glCanvas: moduleOf(modules, 'scattergl')?.GlCanvas, colorbar: colorbarOpts, heatmap: moduleOf(modules, 'heatmap'), marksId: loupeOpts ? marksId : undefined, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging, scrub: touch === 'scrub' ? scrub ?? 'sideways' : undefined, longPress: longPress, loupe: loupeOpts, pinnedCell: pinnedCell, onPinnedCellChange: onPinnedCellChange, onCellsChange: onCellsChange, pinnedPoints: pinnedPoints, pinCells: layout.clickmode !== 'none', picks: picks, onPicksChange: onPicksChange, onBandHover: onBandHover })] }) })), tip && tipText && _jsx(LegendTip, { text: tipText, anchor: tip.anchor })] }));
+    // the loupe: the marks' group (a `<use>`) over each heatmap's cells, painted magnified on a canvas of its own
+    const heatmapDrawing = moduleOf(modules, 'heatmap');
+    const loupeOpts = useMemo(() => {
+        if (!loupeOn)
+            return null;
+        const own = loupeIn === true ? {} : loupeIn;
+        const Cells = heatmapDrawing?.HeatmapLoupe;
+        const heatmaps = scene && Cells ? scene.heatmaps.map(mark => ({ mark, clip: clipRectOf(scene, `${mark.xaxis}${mark.yaxis}`) })) : [];
+        return { marksId, ...own, ...Cells && heatmaps.length > 0 && { cells: (at, k, size) => _jsx(Cells, { heatmaps: heatmaps, at: at, k: k, size: size }) } };
+    }, [loupeOn, loupeIn, marksId, scene, heatmapDrawing]);
+    return (_jsxs("div", { ref: ref, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, style: { width: fixedW ?? '100%', ...style }, children: [scene && (_jsx(SceneSvg, { scene: scene, legend: legendOpts, fadedAxis: fadedAxis, glCanvas: moduleOf(modules, 'scattergl')?.GlCanvas, colorbar: colorbarOpts, heatmap: heatmapDrawing, marksId: loupeOn ? marksId : undefined, annotations: { inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }, overlay: _jsxs(_Fragment, { children: [zoom && _jsx(ZoomLayer, { scene: scene, zoom: zoom }), _jsx(HoverLayer, { scene: scene, data: all, measureText: measureText, onHover: onHover, onUnhover: onUnhover, onClick: layout.clickmode === 'none' ? undefined : onClick, disableDismiss: disableHoverDismiss, unifiedHoverY: unifiedHoverY, paused: dragging, scrub: touch === 'scrub' ? scrub ?? 'sideways' : undefined, longPress: longPress, loupe: loupeOpts, pinnedCell: pinnedCell, onPinnedCellChange: onPinnedCellChange, onCellsChange: onCellsChange, pinnedPoints: pinnedPoints, pinCells: layout.clickmode !== 'none', picks: picks, onPicksChange: onPicksChange, onBandHover: onBandHover })] }) })), tip && tipText && _jsx(LegendTip, { text: tipText, anchor: tip.anchor })] }));
 }
 /** The axis `fadeInactiveAxis` dims (the plotly backend's value). */
 const FADED_AXIS_OPACITY = 0.2;
@@ -554,7 +564,7 @@ export const SceneSvg = memo(function SceneSvg({ scene, legend: legendOpts, fade
         const glOpacity = sc.gl && sc.opacity !== 1 ? sc.opacity : undefined;
         return (_jsxs("g", { className: "pltly-scatter", "data-trace": sc.trace, opacity: sc.opacity === 1 || sc.gl ? undefined : sc.opacity, clipPath: sc.clip ? clip : undefined, children: [fills.map(f => _jsx("path", { className: "pltly-fill", "data-trace": f.trace, d: f.d, fill: f.color, stroke: "none", clipPath: lineClip }, `f${f.trace}`)), line && (line.runs ?? [line]).flatMap((run, k) => run.segments.map((seg, i) => (_jsx("polyline", { points: seg.map(([x, y]) => `${x},${y}`).join(' '), fill: "none", stroke: run.color, strokeWidth: run.width, strokeDasharray: run.dasharray || undefined, strokeLinejoin: "round", opacity: glOpacity, clipPath: lineClip }, `${k}-${i}`)))), markers && markers.points.map(p => (_jsx(MarkerShape, { className: "pltly-marker", symbol: markers.symbol, x: p.x, y: p.y, r: p.r ?? markers.r, fill: p.color ?? markers.color, opacity: markers.opacity * (glOpacity ?? 1), stroke: markers.line.color, strokeWidth: markers.line.width }, p.i))), texts.map(t => _jsx(TextAt, { t: t, className: "pltly-scattertext" }, `t${t.i}`))] }, `s${sc.trace}`));
     };
-    const heatmapNode = (h) => heatmap && _jsx(heatmap.HeatmapNode, { mark: h, area: clipRect(`${h.xaxis}${h.yaxis}`), clip: clipOf(`${h.xaxis}${h.yaxis}`), standalone: standalone, fade: h.trace === highlight?.trace ? highlight.fade : undefined, encode: marksId !== undefined }, `h${h.trace}`);
+    const heatmapNode = (h) => heatmap && _jsx(heatmap.HeatmapNode, { mark: h, area: clipRect(`${h.xaxis}${h.yaxis}`), clip: clipOf(`${h.xaxis}${h.yaxis}`), standalone: standalone, fade: h.trace === highlight?.trace ? highlight.fade : undefined }, `h${h.trace}`);
     const marks = marksInOrder(scene).filter(m => !(m.kind === 'scatter' && m.gl)).map(m => m.kind === 'bar' ? barNode(m) : m.kind === 'heatmap' ? heatmapNode(m) : scatterNode(m));
     // `bartextlayer: 'above'`: each bar trace's labels, faded and clipped as its bars
     const barTexts = barTextAbove && (_jsx("g", { className: "pltly-bartexts-above", children: scene.bars.filter(b => b.texts.length).map(bar => (_jsx("g", { className: "pltly-bartexts", "data-trace": bar.trace, opacity: bar.opacity === 1 ? undefined : bar.opacity, clipPath: bar.clipTexts ? clipOf(`${bar.xaxis}${bar.yaxis}`) : undefined, children: bar.texts.map(t => _jsx(BarLabel, { t: t }, t.i)) }, bar.trace))) }));

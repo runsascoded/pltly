@@ -1,26 +1,21 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 /**
- * The `heatmap` module's drawing (`pltly/svg/modules`): a heatmap's cells (on a canvas, or as rects), its colorbar,
+ * The `heatmap` module's drawing (`pltly/svg/modules`): a heatmap's cells (on a canvas, from a bitmap a pixel a cell;
+ * or as rects), the loupe's cells, its colorbar,
  * and a colorbar highlight (`colorbar.highlight`: the bar's mark, the cells' fade). `<SvgPlot>` passes it to
  * `<SceneSvg heatmap>` when it's given the module, so apps without heatmaps don't bundle it.
  */
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { DEFAULT_FADE_OPACITY } from '../interaction/fade.js';
 import { Label, SegmentLine } from './AxisMarks.js';
 import { highlightMatch, highlightRange, posOfZ } from './colorbarHighlight.js';
+import { heatmapCells, heatmapSpans } from './heatmap.js';
 import { TextLines } from './TextLines.js';
 import { defaultColorbarLabel } from './useColorbarHighlight.js';
-/** ms a heatmap's placement holds still before its image encodes: a pan or zoom draws a live canvas each frame
- *  meanwhile, and doesn't queue an encode a frame */
-const ENCODE_AFTER_MS = 150;
-/** Where a heatmap's canvas goes: what shows of it (in `area`), at `dpr` device pixels a pixel, so cells' edges fall
- *  on whole device pixels, with no seams and no stretching (no `image-rendering: pixelated`, which Safari lacks for SVG
- *  images); smooth ones (`zsmooth: 'fast'`), a pixel a cell, for the browser to stretch, as plotly's are. `null` when
- *  none of it shows. */
+/** Where a heatmap's canvas goes: what shows of it (in `area`), rounded out to whole px, and its size in device px;
+ *  `null` when none of it shows */
 function heatmapPlacement(image, area, dpr) {
     const { floor, ceil, max, min, round } = Math;
-    if (image.smooth)
-        return { box: { x: image.x, y: image.y, width: image.width, height: image.height }, width: image.pxWidth, height: image.pxHeight };
     const x0 = max(image.x, area.x), x1 = min(image.x + image.width, area.x + area.width);
     const y0 = max(image.y, area.y), y1 = min(image.y + image.height, area.y + area.height);
     if (x1 <= x0 || y1 <= y0)
@@ -28,137 +23,184 @@ function heatmapPlacement(image, area, dpr) {
     const box = { x: floor(x0), y: floor(y0), width: ceil(x1) - floor(x0), height: ceil(y1) - floor(y0) };
     return { box, width: round(box.width * dpr), height: round(box.height * dpr) };
 }
-/** Paints a heatmap's cells on a canvas placed by `heatmapPlacement`; `alpha`: each cell's (a highlight's fade) */
-function paintHeatmap(ctx, image, { box, width, height }, dpr, alpha) {
-    const { round } = Math;
-    const fill = (c, x, y, w, h) => {
-        ctx.globalAlpha = alpha ? alpha(c) : 1;
-        ctx.fillStyle = c.color;
-        ctx.fillRect(x, y, w, h);
-    };
-    if (image.smooth) {
-        for (const c of image.cells)
-            fill(c, c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0);
+/** Each bitmap as a canvas to draw from, made once */
+const sources = new WeakMap();
+/** A bitmap's pixels as a canvas (`putImageData`) */
+function canvasOf(rgba, width, height) {
+    const c = document.createElement('canvas');
+    Object.assign(c, { width, height });
+    c.getContext('2d').putImageData(new ImageData(rgba, width, height), 0, 0);
+    return c;
+}
+/** What a heatmap's canvas draws from: its bitmap (with a highlight's fade, `alpha` by z: a copy, its unmatched
+ *  cells' alpha scaled), or `null` past the bitmap's size */
+function heatmapSource(image, alpha) {
+    const { bitmap } = image;
+    if (!bitmap)
+        return null;
+    const { rgba, width, height } = bitmap;
+    if (!alpha) {
+        let c = sources.get(rgba);
+        if (!c)
+            sources.set(rgba, c = canvasOf(rgba, width, height));
+        return c;
+    }
+    const faded = rgba.slice();
+    const { z, xrev, yrev } = image;
+    for (let j = 0; j < height; j++) {
+        const row = z[j], r = yrev ? height - 1 - j : j;
+        for (let i = 0; i < row.length; i++) {
+            const v = row[i];
+            if (v === undefined)
+                continue;
+            const a = alpha(v);
+            if (a === 1)
+                continue;
+            const o = 4 * (r * width + (xrev ? width - 1 - i : i)) + 3;
+            faded[o] = Math.round(faded[o] * a);
+        }
+    }
+    return canvasOf(faded, width, height);
+}
+/** A canvas the columns are stretched on, between the bitmap's rows and the plot (`paintHeatmap`) */
+let strips;
+/**
+ * Paints a heatmap's cells on a canvas (`view`), clipped to their plot area: its bitmap (`source`) stretched to where
+ * the cells go, nearest-neighbor (smoothly with `zsmooth: 'fast'`), so their edges fall on whole device pixels, with
+ * no seams. Evenly spaced cells with no gaps (`fast`): one `drawImage`. Else the rows in view, each stretched to its
+ * height on a canvas of the columns in view (`strips`), then those columns, each to its width: a draw per row and
+ * column, the gaps left clear. Past the bitmap's size (`source` `null`), the cells one by one (`alpha`: each's, a
+ * highlight's fade). A frame costs the screen's pixels, and the rows and columns in view, not the cells.
+ */
+function paintHeatmap(ctx, image, view, source, { alpha, opacity = 1 } = {}) {
+    const { max, min, round } = Math;
+    const { x: ox, y: oy, scale: s, width: W, height: H, clip } = view;
+    const cx0 = max(0, round((clip.x - ox) * s)), cx1 = min(W, round((clip.x + clip.width - ox) * s));
+    const cy0 = max(0, round((clip.y - oy) * s)), cy1 = min(H, round((clip.y + clip.height - oy) * s));
+    if (cx1 <= cx0 || cy1 <= cy0)
+        return;
+    const seen = { x: ox + cx0 / s, y: oy + cy0 / s, width: (cx1 - cx0) / s, height: (cy1 - cy0) / s };
+    const X = (v) => round((image.x + v - ox) * s), Y = (v) => round((image.y + v - oy) * s);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(cx0, cy0, cx1 - cx0, cy1 - cy0);
+    ctx.clip();
+    ctx.globalAlpha = opacity;
+    if (!source) {
+        for (const c of heatmapCells(image, seen)) {
+            const [x0, x1, y0, y1] = [X(c.x - image.x), X(c.x + c.width - image.x), Y(c.y - image.y), Y(c.y + c.height - image.y)];
+            if (x1 <= x0 || y1 <= y0)
+                continue;
+            ctx.globalAlpha = opacity * (alpha ? alpha(c.z) : 1);
+            ctx.fillStyle = c.color;
+            ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        }
+        ctx.restore();
         return;
     }
-    const sx = image.width / image.pxWidth * dpr, sy = image.height / image.pxHeight * dpr;
-    const ox = (image.x - box.x) * dpr, oy = (image.y - box.y) * dpr;
-    for (const c of image.cells) {
-        const cx0 = round(ox + c.x0 * sx), cx1 = round(ox + c.x1 * sx);
-        const cy0 = round(oy + c.y0 * sy), cy1 = round(oy + c.y1 * sy);
-        if (cx1 <= 0 || cy1 <= 0 || cx0 >= width || cy0 >= height || cx1 === cx0 || cy1 === cy0)
-            continue;
-        fill(c, cx0, cy0, cx1 - cx0, cy1 - cy0);
+    const { cols, rows, at } = heatmapSpans(image, seen);
+    if (cols.length && rows.length) {
+        if (image.fast) {
+            const [[k0, k1]] = cols, [[r0, r1]] = rows;
+            const [dx0, dx1, dy0, dy1] = [X(at.cols(k0)[0]), X(at.cols(k1 - 1)[1]), Y(at.rows(r0)[0]), Y(at.rows(r1 - 1)[1])];
+            ctx.imageSmoothingEnabled = image.smooth;
+            if (dx1 > dx0 && dy1 > dy0)
+                ctx.drawImage(source, k0, r0, k1 - k0, r1 - r0, dx0, dy0, dx1 - dx0, dy1 - dy0);
+        }
+        else {
+            const k0 = cols[0][0], K = cols[cols.length - 1][1] - k0, h = cy1 - cy0;
+            strips ?? (strips = document.createElement('canvas'));
+            if (strips.width < K || strips.height < h)
+                Object.assign(strips, { width: max(strips.width, K), height: max(strips.height, h) });
+            const sc = strips.getContext('2d');
+            sc.imageSmoothingEnabled = false;
+            sc.clearRect(0, 0, K, h);
+            for (const [a, b] of rows)
+                for (let r = a; r < b; r++) {
+                    const [y0, y1] = at.rows(r);
+                    const [dy0, dy1] = [Y(y0) - cy0, Y(y1) - cy0];
+                    if (dy1 > dy0)
+                        sc.drawImage(source, k0, r, K, 1, 0, dy0, K, dy1 - dy0);
+                }
+            ctx.imageSmoothingEnabled = false;
+            for (const [a, b] of cols)
+                for (let k = a; k < b; k++) {
+                    const [x0, x1] = at.cols(k);
+                    const [dx0, dx1] = [X(x0), X(x1)];
+                    if (dx1 > dx0)
+                        ctx.drawImage(strips, k - k0, 0, 1, h, dx0, cy0, dx1 - dx0, h);
+                }
+        }
     }
+    ctx.restore();
 }
 let canvasOk;
 /** Whether there's a 2D canvas to paint on (none in SSR, nor in jsdom) */
 const hasCanvas = () => canvasOk ?? (canvasOk = typeof document !== 'undefined' && !!document.createElement('canvas').getContext('2d'));
-/** A heatmap's cells as an image, for the loupe's `<use>` (`heatmapPlacement`): painted on a canvas, encoded off the
- *  main thread (`toBlob`; a PNG of a big, noisy grid takes `toDataURL` ~200ms, and a phone seconds) and decoded before
- *  it shows, once the placement has held still `ENCODE_AFTER_MS`. The last image, and whether it's this placement's
- *  (`current`: a pan, zoom or resize since makes it stale, and `<HeatmapNode>` draws a live canvas till the next is
- *  ready, so the cells keep up with the axes). `null` until the first is; `'empty'` when none of the heatmap shows.
- *  Each URL is revoked once its image is replaced. Chrome encodes in idle time: an app animating meanwhile (a
- *  `requestAnimationFrame` loop) holds the image back. */
-function useHeatmapImage(mark, area, dpr, enabled) {
-    const [image, setImage] = useState(null);
-    const { x, y, width, height } = area;
-    const placed = useMemo(() => enabled ? heatmapPlacement(mark.image, { x, y, width, height }, dpr) : null, [enabled, mark, x, y, width, height, dpr]);
-    useEffect(() => {
-        if (!placed)
-            return;
-        let current = true;
-        const timer = setTimeout(() => {
-            const canvas = document.createElement('canvas');
-            canvas.width = placed.width;
-            canvas.height = placed.height;
-            const ctx = canvas.getContext('2d');
-            if (!ctx)
-                return;
-            paintHeatmap(ctx, mark.image, placed, dpr);
-            canvas.toBlob(async (blob) => {
-                if (!blob || !current)
-                    return;
-                const href = URL.createObjectURL(blob);
-                const img = new Image();
-                img.src = href;
-                await img.decode().catch(() => { });
-                if (current)
-                    setImage({ href, placed });
-                else
-                    URL.revokeObjectURL(href);
-            }, 'image/png');
-        }, ENCODE_AFTER_MS);
-        return () => {
-            current = false;
-            clearTimeout(timer);
-        };
-    }, [placed, mark, dpr]);
-    useEffect(() => {
-        if (!image)
-            return;
-        const { href } = image;
-        return () => URL.revokeObjectURL(href);
-    }, [image]);
-    if (enabled && !placed)
-        return 'empty';
-    return image && { href: image.href, box: image.placed.box, current: image.placed === placed };
+/** What a heatmap's canvas draws from (`heatmapSource`): made when its bitmap or a highlight's fade changes, not as
+ *  it moves */
+function useHeatmapSource(mark, alpha) {
+    const { bitmap } = mark.image;
+    // (a layout's image is new each time; its bitmap, and the cells it's from, are kept)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return useMemo(() => heatmapSource(mark.image, alpha), [bitmap, alpha]);
 }
-/** A heatmap's cells on a live canvas (in a `<foreignObject>`), painted (~1ms for a year of days) whenever its mark,
- *  placement or fade change: an interactive plot's heatmap (`'canvas'`); a highlighted one's (`'live'`:
- *  `colorbar.highlight`, repainted as the value moves); or (`'pending'`) one whose image for where it is now is still
- *  encoding (with the loupe), so it shows at once and keeps up with its axes. */
-function HeatmapLive({ mark, area, clip, alpha, kind }) {
+/** A heatmap's cells on a canvas (in a `<foreignObject>`), as wide as what shows of them, at the screen's
+ *  resolution, painted whenever they move (a pan or zoom: each frame) or a highlight's fade changes
+ *  (`colorbar.highlight`; `'live'`) */
+function HeatmapCanvas({ mark, area, clip, alpha }) {
     const ref = useRef(null);
     const dpr = window.devicePixelRatio || 1;
     const { x, y, width, height } = area;
     const placed = useMemo(() => heatmapPlacement(mark.image, { x, y, width, height }, dpr), [mark, x, y, width, height, dpr]);
+    const source = useHeatmapSource(mark, alpha);
     useLayoutEffect(() => {
         const ctx = ref.current?.getContext('2d');
         if (!ctx || !placed)
             return;
         ctx.clearRect(0, 0, placed.width, placed.height);
-        paintHeatmap(ctx, mark.image, placed, dpr, alpha);
-    }, [mark, placed, dpr, alpha]);
+        paintHeatmap(ctx, mark.image, { x: placed.box.x, y: placed.box.y, scale: dpr, width: placed.width, height: placed.height, clip: { x, y, width, height } }, source, { alpha });
+    }, [mark, placed, dpr, source, alpha, x, y, width, height]);
     if (!placed)
         return null;
     const { box } = placed;
-    return (_jsx("foreignObject", { className: `pltly-heatmap pltly-heatmap-${kind}`, "data-trace": mark.trace, x: box.x, y: box.y, width: box.width, height: box.height, opacity: mark.opacity === 1 ? undefined : mark.opacity, clipPath: clip, pointerEvents: "none", children: _jsx("canvas", { ref: ref, width: placed.width, height: placed.height, style: { display: 'block', width: box.width, height: box.height, imageRendering: cellsRendering(mark.image) } }) }));
+    return (_jsx("foreignObject", { className: `pltly-heatmap pltly-heatmap-${alpha ? 'live' : 'canvas'}`, "data-trace": mark.trace, x: box.x, y: box.y, width: box.width, height: box.height, opacity: mark.opacity === 1 ? undefined : mark.opacity, clipPath: clip, pointerEvents: "none", children: _jsx("canvas", { ref: ref, width: placed.width, height: placed.height, style: { display: 'block', width: box.width, height: box.height, imageRendering: cellsRendering(mark.image) } }) }));
 }
-/** How a heatmap's bitmap scales: its cells (drawn 1:1 to device pixels) nearest-neighbor, so magnified (the loupe's
- *  `<use>`, or a browser's zoom) their edges stay sharp; a smooth heatmap's (`zsmooth`, a pixel a cell) blended, as it
- *  means to be */
+/** How a heatmap's canvas scales, where the browser scales it (a zoom; a position between device pixels):
+ *  nearest-neighbor, so its cells' edges stay sharp; a smooth heatmap's (`zsmooth`) blended, as it means to be */
 const cellsRendering = (image) => image.smooth ? undefined : 'pixelated';
-/** A heatmap (plotly `g.hm`): on a live canvas; in an `<image>` where the marks are cloned (`encode`: the loupe's
- *  `<use>`, which a canvas's pixels don't come along to), a live canvas until the one for its placement is encoded;
- *  as rects (`crispEdges`) where there's no canvas, and in a document of its own (`standalone`). Highlighted (`fade`),
- *  on a live canvas, or rects. */
-export const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standalone, fade, encode }) {
-    const { image } = mark;
+/** A heatmap (plotly `g.hm`): on a canvas (`HeatmapCanvas`); as rects (`crispEdges`) where there's no canvas, and in
+ *  a document of its own (`standalone`: `sceneToSvg`). Highlighted (`fade`), its unmatched cells faded. */
+export const HeatmapNode = memo(function HeatmapNode({ mark, area, clip, standalone, fade }) {
     const canvas = !standalone && hasCanvas();
-    const alpha = useMemo(() => fade && ((c) => highlightMatch(c.z, fade.range, mark.zrange) ? 1 : fade.opacity), [fade, mark.zrange]);
-    // (encoded while highlighted too, so it's ready when the highlight ends)
-    const drawn = useHeatmapImage(mark, area, canvas ? window.devicePixelRatio || 1 : 1, canvas && !!encode);
+    const alpha = useMemo(() => fade && ((z) => highlightMatch(z, fade.range, mark.zrange) ? 1 : fade.opacity), [fade, mark.zrange]);
+    if (canvas)
+        return _jsx(HeatmapCanvas, { mark: mark, area: area, clip: clip, alpha: alpha });
     const opacity = mark.opacity === 1 ? undefined : mark.opacity;
-    if (canvas && alpha)
-        return _jsx(HeatmapLive, { mark: mark, area: area, clip: clip, alpha: alpha, kind: "live" });
-    if (canvas && !encode)
-        return _jsx(HeatmapLive, { mark: mark, area: area, clip: clip, kind: "canvas" });
-    if (drawn === 'empty')
-        return null;
-    if (canvas) {
-        if (!drawn?.current)
-            return _jsx(HeatmapLive, { mark: mark, area: area, clip: clip, kind: "pending" });
-        const { box } = drawn;
-        return _jsx("image", { className: "pltly-heatmap", "data-trace": mark.trace, href: drawn.href, x: box.x, y: box.y, width: box.width, height: box.height, preserveAspectRatio: "none", imageRendering: cellsRendering(image), opacity: opacity, clipPath: clip });
-    }
-    const sx = image.width / image.pxWidth, sy = image.height / image.pxHeight;
-    return (_jsx("g", { className: "pltly-heatmap", "data-trace": mark.trace, opacity: opacity, clipPath: clip, shapeRendering: "crispEdges", children: image.cells.map((c, i) => {
-            const a = alpha?.(c) ?? 1;
-            return _jsx("rect", { x: image.x + c.x0 * sx, y: image.y + c.y0 * sy, width: (c.x1 - c.x0) * sx, height: (c.y1 - c.y0) * sy, fill: c.color, fillOpacity: a === 1 ? undefined : a }, i);
+    return (_jsx("g", { className: "pltly-heatmap", "data-trace": mark.trace, opacity: opacity, clipPath: clip, shapeRendering: "crispEdges", children: heatmapCells(mark.image, area).map((c, i) => {
+            const a = alpha?.(c.z) ?? 1;
+            return _jsx("rect", { x: c.x, y: c.y, width: c.width, height: c.height, fill: c.color, fillOpacity: a === 1 ? undefined : a }, i);
         }) }));
 });
+/** The loupe's cells (`<HoverLayer loupe>`): each heatmap's around `at`, magnified `k` times, painted on a canvas of
+ *  its own (`size` px across, centered on the loupe's), from the same bitmaps (a `<use>` of the marks draws the rest
+ *  over them, but can't copy a canvas's pixels) */
+export function HeatmapLoupe({ heatmaps, at, k, size }) {
+    const ref = useRef(null);
+    const dpr = window.devicePixelRatio || 1;
+    const px = Math.round(size * dpr);
+    useLayoutEffect(() => {
+        const ctx = ref.current?.getContext('2d');
+        if (!ctx)
+            return;
+        ctx.clearRect(0, 0, px, px);
+        const r = size / 2 / k;
+        for (const { mark, clip } of heatmaps) {
+            paintHeatmap(ctx, mark.image, { x: at.x - r, y: at.y - r, scale: k * dpr, width: px, height: px, clip }, heatmapSource(mark.image), { opacity: mark.opacity });
+        }
+    }, [heatmaps, at.x, at.y, k, size, px, dpr]);
+    return (_jsx("foreignObject", { className: "pltly-loupe-cells", x: -size / 2, y: -size / 2, width: size, height: size, pointerEvents: "none", children: _jsx("canvas", { ref: ref, width: px, height: px, style: { display: 'block', width: size, height: size, imageRendering: 'pixelated' } }) }));
+}
 /** plotly: colorbar/draw.ts — background, the scale as a gradient (up the bar, or along a horizontal one), ticks and
  *  labels, title, outline. With a highlight (`colorbar.highlight`), the bar faded outside its range, a line across it
  *  at its value and its label on the plot's side; `props`: an interactive bar's handlers. */

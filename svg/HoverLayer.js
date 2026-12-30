@@ -648,11 +648,11 @@ function crossEl(cross, key, bg, color) {
 /** The loupe: the marks around `at`, magnified, in a circle above it (beside it, without room above), on the plot's
  *  background; `children` (drawn at its magnification `k`) over them: the hovered cell's ring */
 function Loupe({ at, opts, clipId, scene, bg, children }) {
-    const { size = 96, zoom: k = 2.5, marksId } = opts;
+    const { size = 96, zoom: k = 2.5, marksId, cells } = opts;
     const r = size / 2;
     const { x, y } = at;
     let [cx, cy] = [min(max(x, r), scene.width - r), y - LOUPE_GAP - r];
     if (cy < r)
         [cx, cy] = [x + (x > scene.width / 2 ? -1 : 1) * (LOUPE_GAP + r), min(max(y, r), scene.height - r)];
-    return (_jsxs("g", { className: "pltly-loupe", transform: `translate(${cx},${cy})`, children: [_jsx("clipPath", { id: clipId, children: _jsx("circle", { r: r }) }), _jsxs("g", { clipPath: `url(#${clipId})`, children: [_jsx("circle", { r: r, fill: scene.plotBg }), _jsxs("g", { transform: `scale(${k}) translate(${-x},${-y})`, children: [_jsx("use", { href: `#${marksId}` }), children(k)] })] }), _jsx("circle", { r: r, fill: "none", stroke: bg, strokeWidth: 4 }), _jsx("circle", { r: r, fill: "none", stroke: scene.font.color, strokeWidth: 1.5 })] }));
+    return (_jsxs("g", { className: "pltly-loupe", transform: `translate(${cx},${cy})`, children: [_jsx("clipPath", { id: clipId, children: _jsx("circle", { r: r }) }), _jsxs("g", { clipPath: `url(#${clipId})`, children: [_jsx("circle", { r: r, fill: scene.plotBg }), cells?.(at, k, size), _jsxs("g", { transform: `scale(${k}) translate(${-x},${-y})`, children: [_jsx("use", { href: `#${marksId}` }), children(k)] })] }), _jsx("circle", { r: r, fill: "none", stroke: bg, strokeWidth: 4 }), _jsx("circle", { r: r, fill: "none", stroke: scene.font.color, strokeWidth: 1.5 })] }));
 }
