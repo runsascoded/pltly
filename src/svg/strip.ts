@@ -211,13 +211,18 @@ type Block = { lo: number, hi: number, poleAt: 'left' | 'right' }
  *
  * Of the row counts, flips and ends tried, where each row fits between `lo` and `hi`, and the straight poles' layout
  * (`stripTiers`, with no crossings: no runs at all): the fewest crossings, then the least height (`rowH` a row,
- * `LANE_GAP` a lane), then the shortest runs. With none, an item to a row, past `hi` if need be.
+ * `LANE_GAP` a lane, at least `minLanes` of them; any height up to `held` counts as `held`), then the shortest runs.
+ * With none, an item to a row, past `hi` if need be.
  *
  * `prior`: each item's row and flip in the last layout. Where every item with an x has one, and they still give a
  * layout (an empty row closed up) with no more crossings or height than the search's, it stands: a pan, moving every
  * x, doesn't rearrange the rows.
+ *
+ * `held` (px): the strip's height so far (its rows and band). Layouts within it are as good as each other's height
+ * (it stays: the plot doesn't move), so the last rows stand while they fit in it, and where they don't but others do,
+ * those are taken.
  */
-export function stripBent(items: readonly StripItem[], b: StripBounds, rowH: number, prior?: readonly ({ tier: number, flip: boolean } | undefined)[]): { slots: StripSlot[], rows: number, band: number } {
+export function stripBent(items: readonly StripItem[], b: StripBounds, rowH: number, prior?: readonly ({ tier: number, flip: boolean } | undefined)[], held = 0, minLanes = 0): { slots: StripSlot[], rows: number, band: number } {
   const poled = items.map((it, i) => ({ it, i })).filter(({ it }) => it.x !== null).sort((p, q) => p.it.x! - q.it.x! || p.i - q.i)
   const loose = items.map((it, i) => ({ it, i })).filter(({ it }) => it.x === null)
   const n = poled.length
@@ -225,16 +230,19 @@ export function stripBent(items: readonly StripItem[], b: StripBounds, rowH: num
   type Kept = { slots: BentSlot[], rows: number, score: [number, number, number] }
   let best: Kept | null = null
   const better = (p: Kept['score'], q: Kept['score']) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]
+  /** A layout's height, as it's scored */
+  const height = (rows: number, lanes: number) => max(held, rows * rowH + max(lanes, minLanes) * LANE_GAP)
   // (straight, where that crosses nothing)
   const straight = stripTiers(items, b)
   if (!straightCrossings(straight, items, b)) {
     const rows = max(1, ...straight.map(s => s.tier + 1))
-    best = { slots: straight.map((s, i) => ({ ...s, i, x: items[i].x })), rows, score: [0, rows * rowH, 0] }
+    best = { slots: straight.map((s, i) => ({ ...s, i, x: items[i].x })), rows, score: [0, height(rows, 0), 0] }
   }
   const turns = (rows: number) => poled.map((_, k) => k % rows)
   for (let rows = 1; rows <= most; rows++) {
-    // (more rows: no less height)
-    if (best && best.score[0] === 0 && rows * rowH >= best.score[1]) break
+    // (more rows: no less height; as much, and shorter runs than none, never)
+    const least = height(rows, 0)
+    if (best && best.score[0] === 0 && (least > best.score[1] || least === best.score[1] && !best.score[2])) break
     for (const rowOf of rows ** n <= ROW_SEARCH ? rowSplits(n, rows) : [turns(rows)]) {
       // (fewest flips first: ties keep them)
       for (let split = n; split >= 0; split--) {
@@ -253,7 +261,7 @@ export function stripBent(items: readonly StripItem[], b: StripBounds, rowH: num
   const kept = prior && bentKept(prior)
   if (kept && kept.score[0] <= best.score[0] && kept.score[1] <= best.score[1]) best = kept
   const { lanes } = bentLanes(best.slots, true)
-  return { slots: best.slots.sort((p, q) => p.i - q.i).map(({ i: _, x: __, ...s }) => s), rows: best.rows, band: lanes * LANE_GAP }
+  return { slots: best.slots.sort((p, q) => p.i - q.i).map(({ i: _, x: __, ...s }) => s), rows: best.rows, band: max(lanes, minLanes) * LANE_GAP }
 
   /** The items with an x in the rows and flips they had (`prior`; empty rows closed up), if each has them and they fit */
   function bentKept(prior: readonly ({ tier: number, flip: boolean } | undefined)[]): Kept | null {
@@ -276,7 +284,7 @@ export function stripBent(items: readonly StripItem[], b: StripBounds, rowH: num
     const rows = max(...slots.map(s => s.tier + 1))
     const { lanes, crossings } = bentLanes(slots, false)
     const runs = slots.reduce((t, s) => t + (s.x === null || s.pole === null ? 0 : abs(s.pole - s.x)), 0)
-    return { slots, rows, score: [crossings, rows * rowH + lanes * LANE_GAP, runs] }
+    return { slots, rows, score: [crossings, height(rows, lanes), runs] }
   }
 
   function withLoose(placed: BentSlot[]): BentSlot[] {

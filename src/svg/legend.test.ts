@@ -595,6 +595,26 @@ describe("`legend.poles: 'bent'`: items in rows, poles bent across to their x", 
     ])
   })
 
+  it("`held`: within the strip's height so far, the last rows and flips stand, though afresh they'd be a lane shorter (the plot doesn't move either way)", () => {
+    const { items, bounds } = scaled(0.4)
+    const first = stripBent(items, bounds, 20)
+    const last = first.slots.map(({ tier, flip }) => ({ tier, flip }))
+    const moved = items.map((it, i) => i === 2 ? { ...it, x: 215 } : it)
+    const laid = (r: ReturnType<typeof stripBent>) => ({ rows: r.rows, band: r.band, rowsFlips: r.slots.map(s => [s.tier, s.flip]) })
+    expect({ held: first.rows * 20 + first.band, without: laid(stripBent(moved, bounds, 20, last)), with: laid(stripBent(moved, bounds, 20, last, 48)) }).toEqual({
+      held: 48,
+      without: { rows: 2, band: 4, rowsFlips: [[0, true], [1, true], [0, true], [1, true], [0, true], [1, true], [0, false]] },
+      with: { rows: 2, band: 8, rowsFlips: last.map(({ tier, flip }) => [tier, flip]) },
+    })
+  })
+
+  it('`minLanes`: the band holds that many lanes where fewer poles bend (here, none)', () => {
+    const items = [{ x: 100, width: 80, pole: flag }, { x: 140, width: 80, pole: flag }]
+    const bounds = { lo: 0, hi: 200, gap: 10, start: 0, fromRight: false }
+    const { slots, rows, band } = stripBent(items, bounds, 20, undefined, 0, 2)
+    expect({ slots: placed(slots), rows, band }).toEqual({ slots: [[0, 25, 100, 'flip'], [0, 120, 140]], rows: 1, band: 8 })
+  })
+
   it('in a scene: bent poles drawn down to their lane, across and down; zoomed, `legendStripBand` keeps the band as tall (the plot stays put)', () => {
     const shapes: Layout['shapes'] = [2, 2.2, 2.4, 8].map((v, i) => ({ type: 'line' as const, xref: 'x' as const, x0: v, x1: v, y0: 0, y1: 1, yref: 'paper' as const, name: `at ${v}`, showlegend: true, legendx: v, line: { color: ['#e6550d', '#31a354', '#756bb1', '#636363'][i], width: 2 } }))
     const layout: Layout = { margin: { t: 10, b: 30, l: 40, r: 20 }, shapes, legend: { placement: 'x', poles: 'bent' } }
@@ -613,6 +633,19 @@ describe("`legend.poles: 'bent'`: items in rows, poles bent across to their x", 
     // (down from its item to its lane, across to its x, then down to the plot)
     const pole = full.legend!.items[1].pole!
     expect([pole.y1 < pole.bend!.y, pole.bend!.y < pole.y2, r2(pole.y2), r2(pole.bend!.x)]).toEqual([true, true, r2(full.plot.y), r2(full.plot.x + full.plot.width * 0.22)])
+  })
+
+  it("in a scene, held (`legendStripTiers` / `legendStripBand`): the band takes the height the rows don't, so the plot stays put; `minlanes` reserves lanes", () => {
+    const shapes: Layout['shapes'] = [2, 2.2, 2.4, 8].map(v => ({ type: 'line' as const, xref: 'x' as const, x0: v, x1: v, y0: 0, y1: 1, yref: 'paper' as const, name: `at ${v}`, showlegend: true, legendx: v }))
+    const layout: Layout = { margin: { t: 10, b: 30, l: 40, r: 20 }, shapes, legend: { placement: 'x', poles: 'bent' }, xaxis: { range: [0, 10] } }
+    const data = [line('a', { x: [0, 10], showlegend: false })]
+    const [full, held, reserved] = [
+      scene(data, layout),
+      scene(data, layout, { legendStripTiers: 2, legendStripBand: 0 }),
+      scene(data, { ...layout, legend: { ...layout.legend, minlanes: 3 } }),
+    ]
+    // (rows 19px: held at 2 rows and no band, the one row these need, and a band of the other's height; 3 lanes, 12px)
+    expect([full, held, reserved].map(s => [s.legend!.tiers, s.legend!.band, r2(s.plot.y)])).toEqual([[1, 8, 48], [1, 19, 48 + 19 - 8], [1, 12, 48 + 4]])
   })
 
   it("where no run saves a row, the straight layout, unbent (here, the first item flipped and the second not, which the bent search's flips, from some x on, don't try)", () => {

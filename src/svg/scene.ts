@@ -357,14 +357,17 @@ export interface LayoutSceneOpts {
    *  pinned legend item leaves them alone. */
   groupMeans?: FigureGroupMeans
   /** `legend.placement: 'x'`: the last layout's tiers and flips (`scene.legend.strip`), which stand while they still
-   *  give a layout with no more crossings or tiers than a fresh one: `<SvgPlot>` passes its last scene's, so items
-   *  don't swap tiers when their x's move a little. */
+   *  give a layout with no more crossings or tiers than a fresh one (bent poles': or a height within the strip's,
+   *  `legendStripTiers` and `legendStripBand`): `<SvgPlot>` passes its last scene's, so items don't swap tiers when
+   *  their x's move a little. */
   legendStrip?: readonly StripTier[]
-  /** `legend.placement: 'x'`: the strip's least height, in tiers: `<SvgPlot>` passes the unzoomed strip's
-   *  (`scene.legend.tiers`) while zoomed or panned, so the plot doesn't move as items leave the range */
+  /** `legend.placement: 'x'`: the strip's least height, in tiers: `<SvgPlot>` passes its last unzoomed layout's
+   *  (`scene.legend.tiers`) while the strip has the same items at the same width, so the plot doesn't move as their x's
+   *  do, or (zoomed or panned) as items leave the range */
   legendStripTiers?: number
-  /** `legend.poles: 'bent'`: the band the poles run across in, at least this tall (px): `<SvgPlot>` passes the unzoomed
-   *  strip's (`scene.legend.band`) while zoomed or panned, as `legendStripTiers` */
+  /** `legend.poles: 'bent'`: with `legendStripTiers`, the strip's least height, its rows and the band its poles run
+   *  across in (px; the band takes what the rows don't): `<SvgPlot>` passes its last unzoomed layout's
+   *  (`scene.legend.band`), as `legendStripTiers` */
   legendStripBand?: number
 }
 

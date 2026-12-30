@@ -222,6 +222,12 @@ function useContainerSize(enabled: boolean) {
 }
 
 const EMPTY_LAYOUT: Layout = {}
+/** What a strip legend's held height (`legend.placement: 'x'`) is for: its width, fonts, items (traces' and shapes'
+ *  names) and options; not their x's */
+function stripKey(w: number, fonts: number, data: readonly Trace[], layout: Layout): string {
+  const names = [...data.map(t => t.name ?? ''), ...(layout.shapes ?? []).map(s => s.showlegend ? s.name ?? '' : '')]
+  return JSON.stringify([w, fonts, names, layout.legend])
+}
 /** Text drawn as it's measured (`canvasMeasureText`'s): unhinted, its glyphs at fractional positions. Otherwise Chrome
  *  on Linux at 1× hints SVG text, rounding each glyph's advance, and a label runs up to a few px past the width the
  *  layout gave it (into a pole beside it, or the next item) */
@@ -472,8 +478,10 @@ function SvgPlotView({
   // `legend.placement: 'x'`: the last layout's tiers, kept while they work (an item's x moving a little doesn't swap
   // it with its neighbor's tier)
   const stripRef = useRef<StripTier[] | undefined>(undefined)
-  // (and, zoomed or panned, as many tiers as unzoomed: the plot doesn't move as items leave the range)
-  const tiersRef = useRef<{ tiers?: number, band?: number }>({})
+  // (and its height, held while it has the same items at the same width: x's that move, the app's or a pan's, and
+  // items that leave the range, zoomed, don't move the plot. Unzoomed, it grows where a layout needs more, and keeps
+  // that; zoomed, it's the unzoomed one's)
+  const tiersRef = useRef<{ key?: string, tiers?: number, band?: number }>({})
   const zoomed = view !== ranged
   // (`legendButtons`, as the layout sees them: by value, so an app's inline object doesn't lay the plot out again)
   const buttonCount = legendButtons?.buttons.length ?? 0
@@ -482,9 +490,11 @@ function SvgPlotView({
   const buttonsLayout = useMemo(() => buttonCount ? { count: buttonCount, size: buttonSize, toggles: buttonToggles } : undefined, [buttonCount, buttonSize, buttonToggles])
   // (a font that loads after the first layout: laid out again, its text measured afresh)
   const fonts = useSyncExternalStore(subscribeFonts, getFontsVersion, serverFontsVersion)
+  const heldKey = w && view.legend?.placement === 'x' ? stripKey(w, fonts, all, view) : undefined
   const scene = useMemo(() => {
     if (!w) return null
-    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, legendButtons: buttonsLayout, modules, legendStrip: stripRef.current, legendStripTiers: zoomed ? tiersRef.current.tiers : undefined, legendStripBand: zoomed ? tiersRef.current.band : undefined }
+    const held = heldKey !== undefined && tiersRef.current.key === heldKey ? tiersRef.current : undefined
+    const opts = { width: w, height: h, strict, measureText, legendItemSize: legendItem?.size, legendButtons: buttonsLayout, modules, legendStrip: stripRef.current, legendStripTiers: held?.tiers, legendStripBand: held?.band }
     // 'hide': non-active legend traces → `legendonly`, y autoranges over what's left (if anything)
     const hide = soloMode === 'hide' && !!activeTrace
     const baseData = hide ? [...soloVisibility(data, activeTrace), ...linked] : all
@@ -512,7 +522,7 @@ function SvgPlotView({
 
   sceneRef.current = scene
   if (scene?.legend?.strip) stripRef.current = scene.legend.strip
-  if (!zoomed) tiersRef.current = { tiers: scene?.legend?.tiers, band: scene?.legend?.band }
+  if (!zoomed) tiersRef.current = { key: heldKey, tiers: scene?.legend?.tiers, band: scene?.legend?.band }
   // (`heatmap`'s, read when it mounts, as `pan` is)
   const [{ useColorbarHighlight }] = useState<ColorbarHook>(() => moduleOf(modules, 'heatmap') ?? NO_COLORBAR)
   const colorbarOpts = useColorbarHighlight(scene, ref, { fadeOpacity: fadeOpacity ?? DEFAULT_FADE_OPACITY, colorbarLabel, onColorbarHover })

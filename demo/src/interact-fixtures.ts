@@ -862,7 +862,7 @@ function legendTargetFixtures(): InteractFixture[] {
   const thanksgiving = MOVING.find(m => m.key === 'thanksgiving')!
   // (pltly's `legend.poles`, which plotly's `Legend` type doesn't have)
   const BENT = { poles: 'bent' as const }
-  const bentDays = (p: InteractFixture['props']): InteractFixture['props'] => ({ ...p, layout: { ...p.layout, legend: { ...p.layout?.legend, ...BENT } } })
+  const bentDays = (p: InteractFixture['props'], minlanes?: number): InteractFixture['props'] => ({ ...p, layout: { ...p.layout, legend: { ...p.layout?.legend, ...BENT, ...minlanes !== undefined && { minlanes } } } })
   // (Halloween's marks 4 columns earlier, DST ends' 4 later: afresh, Labor Day and Halloween would swap tiers)
   const NUDGE = { halloween: -4, 'dst-end': 4 }
   const lines = ['Crashes', 'Injuries', 'Deaths'].map((name, i) => ({
@@ -925,6 +925,16 @@ function legendTargetFixtures(): InteractFixture[] {
       legendEvents: true,
       props: bentDays(daysFigure(() => 0)),
       next: (_, n) => bentDays(n % 2 ? daysFigure(y => 330 - thanksgiving.day(y)) : daysFigure(() => 0)),
+    },
+    {
+      id: 'legend-at-x-bent-lanes',
+      title: "`legend.minlanes`: the band reserves lanes, so the plot doesn't move as the days do",
+      note: "bent poles' band holds at least one lane, even where no pole bends: lined up on Thanksgiving (\"next\"), a phone's strip needs one more lane than unaligned, and the plot stays put. Without it (above), the strip grows a lane the first time, and keeps it",
+      svgOnly: true,
+      width: 760,
+      legendEvents: true,
+      props: bentDays(daysFigure(() => 0), 1),
+      next: (_, n) => bentDays(n % 2 ? daysFigure(y => 330 - thanksgiving.day(y)) : daysFigure(() => 0), 1),
     },
     {
       id: 'legend-buttons',

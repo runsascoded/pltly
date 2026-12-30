@@ -91,3 +91,13 @@ All six items are in, each with e2e tests (and gallery figures where it draws so
 6. `hover: 'float'`.
 
 Follow-up from crashes' adoption of item 4: the loupe magnified a heatmap's bitmap smoothed, so its cells looked soft and the edges between rows smeared. The bitmap is drawn 1:1 to device pixels, so it now scales nearest-neighbor (`image-rendering: pixelated`, also on the live canvas). The loupe's `<use>` carries that, and its cells stay sharp. Smooth heatmaps (`zsmooth`) still blend. e2e (`svg-touch-pan.spec.ts`, at Pixel 7's 2.625 device pixel ratio): down a line through the loupe, the runs of one color, with none a device pixel long (blends). Without the fix there are five. Negative control: 1, failing.
+
+Follow-up from crashes' adoption of item 5: unzoomed, the band's height followed the lanes the current x's need, so lining the days up on a holiday (or `hc=middle`) moved the plot 4px. crashes' "stays put" e2e test caught it. Now:
+- `<SvgPlot>` holds the strip's height unzoomed too, while the strip has the same items at the same width. It grows when a layout needs more, keeps that, and never shrinks for x's that move.
+- Within that height, the last rows stand, and the band takes whatever the rows don't.
+- `legend.minlanes` reserves lanes up front, so the first growth doesn't move the plot either.
+
+`legend-bent.spec.ts` lines the days up and back at three widths, each needing something different once lined up:
+- 280px needs a lane fewer, and the plot stays put.
+- 410px needs a row fewer, and the plot stays put.
+- 370px needs a lane more. The strip grows once and keeps the lane going back, and with `minlanes: 1` the plot never moves.

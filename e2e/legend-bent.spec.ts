@@ -117,6 +117,54 @@ test('lined up on Thanksgiving ("next"), the poles follow their new days; nothin
   expect(problems(await strip(page))).toEqual([])
 })
 
+/** A fixture's "next" button (lines the days up on Thanksgiving, and back) */
+const next = (page: Page, fixture = id) => page.locator(`[data-plot="${fixture}"][data-backend="svg"]`).locator('xpath=ancestor::*[contains(@class, "panel")]').locator('button.next').click()
+/** The plot area's top and height */
+const plotBox = (page: Page, fixture = id) => page.evaluate(root => {
+  const b = (document.querySelector(`${root} .pltly-plot-bg`) as SVGGraphicsElement).getBBox()
+  return [b.y, b.height]
+}, `[data-plot="${fixture}"][data-backend="svg"]`)
+/** Thanksgiving's pole's end */
+const thanksgiving = async (page: Page, fixture = id) => (await strip(page, fixture)).items.find(i => i.name === 'Thanksgiving')!.pole!.at(-1)!.x2
+
+/** The plot's box: as loaded, with the days lined up on Thanksgiving, and back; nothing crossing either way */
+async function lineUp(page: Page, fixture = id) {
+  await open(page, fixture)
+  const at = await thanksgiving(page, fixture)
+  const before = await plotBox(page, fixture)
+  await next(page, fixture)
+  await expect.poll(() => thanksgiving(page, fixture)).not.toEqual(at)
+  const lined = await plotBox(page, fixture)
+  expect(problems(await strip(page, fixture))).toEqual([])
+  await next(page, fixture)
+  await expect.poll(() => thanksgiving(page, fixture)).toEqual(at)
+  expect(problems(await strip(page, fixture))).toEqual([])
+  return { before, lined, back: await plotBox(page, fixture) }
+}
+
+// (lined up, the strip needs less: at 280px a lane fewer, at 410px a row fewer)
+for (const width of [280, 410]) {
+  test.describe(`${width}px wide`, () => {
+    test.use({ viewport: { width, height: 800 } })
+    test('the days lined up on Thanksgiving, and back: the strip keeps its height, and the plot stays put', async ({ page }) => {
+      const { before, lined, back } = await lineUp(page)
+      expect({ lined, back }).toEqual({ lined: before, back: before })
+    })
+  })
+}
+
+test.describe('370px wide (lined up, a lane more)', () => {
+  test.use({ viewport: { width: 370, height: 800 } })
+  test('the strip grows a lane (4px), and keeps it going back', async ({ page }) => {
+    const { before: [top, height], lined, back } = await lineUp(page)
+    expect({ lined, back }).toEqual({ lined: [top + 4, height - 4], back: [top + 4, height - 4] })
+  })
+  test('`legend.minlanes: 1` reserves it: the plot never moves', async ({ page }) => {
+    const { before, lined, back } = await lineUp(page, 'legend-at-x-bent-lanes')
+    expect({ lined, back }).toEqual({ lined: before, back: before })
+  })
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 340, height: 800 } })
 
