@@ -698,7 +698,8 @@ export interface LegendLayout {
   /** pltly's, with `poles: 'bent'`: the band holds at least this many lanes (4px each; default 0), even where fewer
    *  poles bend. The band grows for more, once, and then keeps its height while items' x's move (the same items, at the
    *  same width), so the plot only moves the first time a layout needs another lane: an app whose x's change
-   *  (aligning on a day, say) reserves the lanes its layouts need, and the plot never moves. */
+   *  (aligning on a day, say) sets this to the most lanes its layouts need, and the plot never moves. A floor, not
+   *  lanes to spare past the first layout's: a page loaded in any of its states draws the plot at the same height. */
   minlanes?: number
   /** `false`: double-clicking an entry doesn't un-solo. */
   itemdoubleclick?: false

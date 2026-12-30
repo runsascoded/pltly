@@ -862,6 +862,16 @@ function legendTargetFixtures(): InteractFixture[] {
   const thanksgiving = MOVING.find(m => m.key === 'thanksgiving')!
   // (pltly's `legend.poles`, which plotly's `Legend` type doesn't have)
   const BENT = { poles: 'bent' as const }
+  /** The days lined up on Thanksgiving, with a dotted line down their column and a marker on it, neither with a legend
+   *  item (as /days' controls add and remove shapes: the strip's held height mustn't start afresh) */
+  const linedUp = (): InteractFixture['props'] => {
+    const p = daysFigure(y => 330 - thanksgiving.day(y))
+    return {
+      ...p,
+      data: [...p.data, { type: 'scatter', mode: 'markers', x: [330], y: [2024.4], showlegend: false, hoverinfo: 'skip', marker: { size: 6, color: '#888' } }],
+      layout: { ...p.layout, shapes: [...p.layout?.shapes ?? [], { type: 'line', xref: 'x', yref: 'paper', x0: 330, x1: 330, y0: 0, y1: 1, line: { color: '#888', width: 1, dash: 'dot' } }] },
+    }
+  }
   const bentDays = (p: InteractFixture['props'], minlanes?: number): InteractFixture['props'] => ({ ...p, layout: { ...p.layout, legend: { ...p.layout?.legend, ...BENT, ...minlanes !== undefined && { minlanes } } } })
   // (Halloween's marks 4 columns earlier, DST ends' 4 later: afresh, Labor Day and Halloween would swap tiers)
   const NUDGE = { halloween: -4, 'dst-end': 4 }
@@ -924,7 +934,7 @@ function legendTargetFixtures(): InteractFixture[] {
       width: 760,
       legendEvents: true,
       props: bentDays(daysFigure(() => 0)),
-      next: (_, n) => bentDays(n % 2 ? daysFigure(y => 330 - thanksgiving.day(y)) : daysFigure(() => 0)),
+      next: (_, n) => bentDays(n % 2 ? linedUp() : daysFigure(() => 0)),
     },
     {
       id: 'legend-at-x-bent-lanes',
@@ -934,7 +944,7 @@ function legendTargetFixtures(): InteractFixture[] {
       width: 760,
       legendEvents: true,
       props: bentDays(daysFigure(() => 0), 1),
-      next: (_, n) => bentDays(n % 2 ? daysFigure(y => 330 - thanksgiving.day(y)) : daysFigure(() => 0), 1),
+      next: (_, n) => bentDays(n % 2 ? linedUp() : daysFigure(() => 0), 1),
     },
     {
       id: 'legend-buttons',

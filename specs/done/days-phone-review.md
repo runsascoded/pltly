@@ -101,3 +101,5 @@ Follow-up from crashes' adoption of item 5: unzoomed, the band's height followed
 - 280px needs a lane fewer, and the plot stays put.
 - 410px needs a row fewer, and the plot stays put.
 - 370px needs a lane more. The strip grows once and keeps the lane going back, and with `minlanes: 1` the plot never moves.
+
+crashes then found /days' plot still moving with that dist (`5f07a54`): the held height's key counted every shape, legend item or not, and /days' controls add and remove marks, brackets and month lines. The key now counts only shapes and traces that can have a legend item. The demo's lined-up days add a dotted line and a marker without items, which reproduced it. `minlanes` stays a floor: crashes' first layouts already take 2 lanes on a desktop and 3 on a Pixel 7, and `minlanes: 4` keeps both still.

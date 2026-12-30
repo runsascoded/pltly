@@ -222,10 +222,11 @@ function useContainerSize(enabled: boolean) {
 }
 
 const EMPTY_LAYOUT: Layout = {}
-/** What a strip legend's held height (`legend.placement: 'x'`) is for: its width, fonts, items (traces' and shapes'
- *  names) and options; not their x's */
+/** What a strip legend's held height (`legend.placement: 'x'`) is for: its width, fonts, items (the names of the
+ *  traces and shapes that can have one) and options; not their x's, nor traces and shapes without items, which come
+ *  and go (a page's marks, guides, shadow traces) */
 function stripKey(w: number, fonts: number, data: readonly Trace[], layout: Layout): string {
-  const names = [...data.map(t => t.name ?? ''), ...(layout.shapes ?? []).map(s => s.showlegend ? s.name ?? '' : '')]
+  const names = [...data.filter(t => t.showlegend !== false).map(t => t.name ?? ''), ...(layout.shapes ?? []).filter(s => s.showlegend).map(s => s.name ?? '')]
   return JSON.stringify([w, fonts, names, layout.legend])
 }
 /** Text drawn as it's measured (`canvasMeasureText`'s): unhinted, its glyphs at fractional positions. Otherwise Chrome
