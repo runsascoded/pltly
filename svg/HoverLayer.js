@@ -31,11 +31,21 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * (`pltly-point-mark--linked`); a hovered or pinned point there picks the column at it (`hoverCross`). Behind a
  * see-through plot (a themed one's), the casings, the veil, and the loupe, are the page's color (`backdrop.ts`), not
  * plotly's guess (white).
+ *
+ * A heatmap's picked rows and columns (with `hovercross`; `picks`, the layer's own or the caller's): a row from its band
+ * of the y axis's labels (`pltly-pick--row`), a column from a panel under the heatmap on its x axis (a line's; `picks.ts`).
+ * A mouse's hover over a row's band crosses it; a click picks the band alone (on a picked one: lets it go), Cmd / Ctrl
+ * adds or takes out one, Shift picks the run from the last, and a drag the run it covers (with Cmd / Ctrl: added). A
+ * finger's tap on a row's band adds or takes it out (a tap on the line is the line's), and a long press, then a drag,
+ * adds the run (the page stays put); a swipe scrolls. The picks show in `hovercross`'s styles (`pickCross`: their
+ * union, the rest veiled; a run widens as a whole), a hovered or pinned cross over them, without its own veil. Escape
+ * or a tap off the chart lets them go.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { subplotAt } from './scene.js';
 import { defaultMeasureText } from '../core/measure.js';
 import { cellBox, cellsPanel, hoverChanged, hoverCross, hoverCrossAt, hoverPoints, middleCell, placedEventPoint, pointCenter, pointCrossAt, stepCell } from './hover.js';
+import { bandAlong, normalPicks, pickAt, pickCross, pickRegionAt, pickRegions, pickWith, sameBand, samePicks } from './picks.js';
 import { hoverLabels } from './hoverLabels.js';
 import { SymbolShapes } from './LegendLayer.js';
 import { TextAt } from './TextLines.js';
@@ -53,7 +63,7 @@ const LOUPE_GAP = 36;
 /** `hovercross`: the bands' opacity (in the font's color), and the rails' (`outline`) */
 const CROSS_BAND = 0.12;
 const CROSS_RAIL = 0.8;
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss = false, unifiedHoverY, paused = false, scrub, longPress, loupe, pinnedCell, onPinnedCellChange, pinnedPoints, pinCells = true }) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss = false, unifiedHoverY, paused = false, scrub, longPress, loupe, pinnedCell, onPinnedCellChange, pinnedPoints, pinCells = true, picks, onPicksChange, onBandHover }) {
     const gRef = useRef(null);
     const [pointer, setPointer] = useState(null);
     // a long press's scrub under way (the loupe shows)
@@ -87,6 +97,31 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     // (only a pin it can change: its own, or the caller's with `onPinnedCellChange`)
     const pinsCells = !controlled || !!onPinnedCellChange;
     useOutsideDismiss(pinsCells && pin != null, () => setPin(null), (target, p) => tapsChart(gRef.current?.ownerSVGElement ?? null, target, p));
+    // A heatmap's picked rows and columns: the caller's, else the layer's own; the row band a mouse hovers
+    const [ownPicks, setOwnPicks] = useState(null);
+    const picksKept = picks !== undefined;
+    const shownPicks = picksKept ? normalPicks(picks) : ownPicks;
+    const picksKey = shownPicks ? JSON.stringify(shownPicks) : '';
+    const picksRef = useRef(shownPicks);
+    picksRef.current = shownPicks;
+    const onPicksRef = useRef(onPicksChange);
+    onPicksRef.current = onPicksChange;
+    const setPicks = useCallback((to) => {
+        const next = normalPicks(to);
+        if (samePicks(picksRef.current, next))
+            return;
+        picksRef.current = next;
+        if (!picksKept)
+            setOwnPicks(next);
+        onPicksRef.current?.(next);
+    }, [picksKept]);
+    const rowRegions = useMemo(() => pickRegions(model).filter(r => r.part === 'row'), [model]);
+    // (presses pick: there's somewhere to, and the picks are the layer's own or the caller's with `onPicksChange`)
+    const picking = pinCells && (!picksKept || !!onPicksChange) && pickRegions(model).length > 0;
+    const pickingRef = useRef(picking);
+    pickingRef.current = picking;
+    useOutsideDismiss(picking && shownPicks !== null, () => setPicks(null), (target, p) => tapsChart(gRef.current?.ownerSVGElement ?? null, target, p));
+    const [rowHover, setRowHover] = useState(null);
     const hovered = result?.points.flatMap(p => p.cell && p.trace.kind === 'heatmap' ? [{ trace: p.trace.index, cell: p.cell }] : []) ?? [];
     // (the app's: the hovered cell outlined, and the pin, as they change)
     const shown = useRef({ hovered: null, pinned: null });
@@ -124,8 +159,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         }
         onClick?.({ points: toEvent(r), event, xvals: [r.xval], yvals: [r.yval] });
     };
-    const handlers = useRef({ onHover, onUnhover, click, toEvent });
-    handlers.current = { onHover, onUnhover, click, toEvent };
+    const handlers = useRef({ onHover, onUnhover, click, toEvent, setPicks });
+    handlers.current = { onHover, onUnhover, click, toEvent, setPicks };
     // Pointer tracking + touch taps + clicks + dismissal
     const sceneRef = useRef(scene);
     sceneRef.current = scene;
@@ -161,10 +196,15 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
                 setPointer({ ...local(p), silent: false, event: e });
             else
                 setPointer(null);
+            // (a row's band of the y axis's labels)
+            const band = pickingRef.current && e.target.closest?.('.pltly-pick--row') ? pickAt(sceneRef.current.hover, local(p)) : null;
+            setRowHover(b => sameBand(b, band) ? b : band);
         };
         const onLeave = () => {
-            if (!touchLast)
+            if (!touchLast) {
                 setPointer(null);
+                setRowHover(null);
+            }
         };
         // touch: a tap on the plot area hovers at its start point (plotly: dragElement → clickFn → Fx.click); never after
         // two fingers, wherever one lifts
@@ -191,7 +231,13 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         };
         let mouseDown = null;
         // (a mouse drag after a scrub is no scrub)
-        const onMouseDown = (e) => { mouseDown = pointOf(e); scrubbed = false; };
+        const onMouseDown = (e) => {
+            mouseDown = pointOf(e);
+            scrubbed = false;
+            // (no text selection: a drag, or Shift-click, picks)
+            if (pickingRef.current && pickAt(sceneRef.current.hover, local(mouseDown)))
+                e.preventDefault();
+        };
         const onPlotClick = (e) => {
             const p = { x: e.clientX, y: e.clientY };
             if (!onPlotArea(e.target, p) || movedBeyondTap(mouseDown, p) || noClick)
@@ -289,12 +335,92 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             finger = null;
             scrubbing = false;
         };
-        // a long press's scrub, or `scrub: 'any'`'s: the page doesn't scroll under it (a non-passive `touchmove`, from
-        // the first; `touch-action` is `pan-y`, and Chrome ignores it inside an `<svg>`), and no menu opens
-        const own = !!claim || scrub === 'any';
-        const onPressMove = (e) => { if (scrubbing && e.cancelable)
+        let pick = null;
+        let pickHold;
+        // (Shift-click's run starts here: the last band clicked, tapped, or a run began at)
+        let anchor = null;
+        const runTo = (e) => {
+            const pk = pick;
+            const b = bandAlong(sceneRef.current.hover, pk.band.trace, pk.band.part, local({ x: e.clientX, y: e.clientY }));
+            if (b)
+                handlers.current.setPicks(pickWith(pk.base, b, { how: 'run', from: pk.band.index, add: pk.add }));
+        };
+        const onPickDown = (e) => {
+            clearTimeout(pickHold);
+            pick = null;
+            if (!pickingRef.current || e.button !== 0 || !e.isPrimary)
+                return;
+            const start = { x: e.clientX, y: e.clientY };
+            const band = pickAt(sceneRef.current.hover, local(start));
+            if (!band)
+                return;
+            const mouse = e.pointerType !== 'touch';
+            const pk = { id: e.pointerId, mouse, start, band, base: picksRef.current, add: mouse ? e.metaKey || e.ctrlKey : true, dragging: false, held: false };
+            pick = pk;
+            if (mouse)
+                return;
+            pickHold = setTimeout(() => {
+                if (pick !== pk)
+                    return;
+                // (a long press: the finger picks, not scrubs, and its lift is no tap or click)
+                pk.held = pk.dragging = true;
+                pressed = noClick = true;
+                finger = null;
+                scrubbing = false;
+                setHeld(false);
+                setPointer(null);
+                anchor = band;
+                handlers.current.setPicks(pickWith(pk.base, band, { how: 'run', from: band.index, add: true }));
+            }, LONG_PRESS_MS);
+        };
+        const onPickMove = (e) => {
+            if (!pick || e.pointerId !== pick.id)
+                return;
+            const p = { x: e.clientX, y: e.clientY };
+            if (pick.mouse) {
+                if (!pick.dragging && movedBeyondTap(pick.start, p)) {
+                    pick.dragging = true;
+                    anchor = pick.band;
+                }
+                if (pick.dragging)
+                    runTo(e);
+            }
+            else if (pick.held)
+                runTo(e);
+            // (before the long press: past a tap's reach, it's a scroll, or a scrub)
+            else if (movedBeyondTap(pick.start, p)) {
+                clearTimeout(pickHold);
+                pick = null;
+            }
+        };
+        const onPickUp = (e) => {
+            if (!pick || e.pointerId !== pick.id)
+                return;
+            clearTimeout(pickHold);
+            const pk = pick;
+            pick = null;
+            if (e.type === 'pointercancel' || pk.dragging || movedBeyondTap(pk.start, { x: e.clientX, y: e.clientY }))
+                return;
+            const { band } = pk;
+            let how = { how: 'toggle' };
+            if (pk.mouse) {
+                how = e.shiftKey && anchor && anchor.trace === band.trace && anchor.part === band.part ? { how: 'run', from: anchor.index }
+                    : e.metaKey || e.ctrlKey ? { how: 'toggle' } : { how: 'click' };
+                // (a tap on the line is the line's: the hover dock pins its point)
+            }
+            else if (band.part !== 'row')
+                return;
+            if (how.how !== 'run')
+                anchor = band;
+            handlers.current.setPicks(pickWith(picksRef.current, band, how));
+        };
+        // a long press's scrub, or `scrub: 'any'`'s, or a long press's pick: the page doesn't scroll under it (a
+        // non-passive `touchmove`, from the first; `touch-action` is `pan-y`, and Chrome ignores it inside an `<svg>`), and
+        // no menu opens
+        const own = !!claim || scrub === 'any' || picking;
+        const onPressMove = (e) => { if ((scrubbing || pick?.held) && e.cancelable)
             e.preventDefault(); };
-        const onContextMenu = (e) => { if (finger)
+        const onContextMenu = (e) => { if (finger || pick)
             e.preventDefault(); };
         const style = svg.style;
         const [callout, select] = [style.getPropertyValue('-webkit-touch-callout'), style.getPropertyValue('user-select')];
@@ -309,6 +435,12 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             document.addEventListener('pointermove', onFingerMove);
             document.addEventListener('pointerup', onFingerUp);
             document.addEventListener('pointercancel', onFingerUp);
+        }
+        if (picking) {
+            svg.addEventListener('pointerdown', onPickDown);
+            document.addEventListener('pointermove', onPickMove);
+            document.addEventListener('pointerup', onPickUp);
+            document.addEventListener('pointercancel', onPickUp);
         }
         svg.addEventListener('mousedown', onMouseDown);
         svg.addEventListener('click', onPlotClick);
@@ -338,6 +470,11 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             document.removeEventListener('pointercancel', onFingerUp);
             svg.removeEventListener('touchmove', onPressMove);
             svg.removeEventListener('contextmenu', onContextMenu);
+            svg.removeEventListener('pointerdown', onPickDown);
+            document.removeEventListener('pointermove', onPickMove);
+            document.removeEventListener('pointerup', onPickUp);
+            document.removeEventListener('pointercancel', onPickUp);
+            clearTimeout(pickHold);
             if (own) {
                 style.setProperty('-webkit-touch-callout', callout);
                 style.setProperty('user-select', select);
@@ -345,7 +482,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             endPress();
             stopDismiss?.();
         };
-    }, [disableDismiss, scrub, longPress]);
+    }, [disableDismiss, scrub, longPress, picking]);
     // Events (plotly `_hover`'s tail + `unhover.raw`)
     const emitted = useRef(null);
     useEffect(() => {
@@ -436,13 +573,33 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     const dot = (m, state, opacity, k = 1) => (_jsxs("g", { className: `pltly-point-mark pltly-point-mark--${state}`, opacity: opacity, children: [_jsx("circle", { cx: m.x, cy: m.y, r: 4.5 / k, fill: bg }), _jsx("circle", { cx: m.x, cy: m.y, r: 3 / k, fill: m.color })] }, `${state}${m.key}`));
     const pinBox = pin ? cellBox(model, pin) : null;
     const faint = pinBox || pinMarks.length ? 0.5 : undefined;
-    // `hovercross`: at a mouse's or the keyboard's hover, or a finger's while it's down (not a tap's), else at the pinned
-    // cell or point
-    const live = pointer && !pointer.silent && (!pointer.touch || held) ? hoverCross(model, hoverCrossAt(result)) : null;
-    const cross = live ?? hoverCross(model, pin ? { cell: pin } : pinnedPoints?.length ? pointCrossAt(model, pinnedPoints[0]) : null);
+    // the picks' cross (by their indices: the caller's may be new arrays each render)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const picked = useMemo(() => pickCross(model, shownPicks), [model, picksKey]);
+    const pickedEl = useMemo(() => picked && crossEl(picked, 'picks', bg, scene.font.color), [picked, bg, scene.font.color]);
+    // `hovercross`: at a mouse's or the keyboard's hover, or a finger's while it's down (not a tap's), or a row's band of
+    // the y axis's labels, else at the pinned cell or point; over the picks, without a veil of its own
+    const draw = picked ? { veil: false, cells: true } : {};
+    const liveAt = pointer && !pointer.silent && (!pointer.touch || held) ? hoverCrossAt(result) : null;
+    const live = liveAt ? hoverCross(model, liveAt, draw) : rowHover ? hoverCross(model, { heatmap: rowHover.trace, row: rowHover.index }, draw) : null;
+    const cross = live ?? hoverCross(model, pin ? { cell: pin } : pinnedPoints?.length ? pointCrossAt(model, pinnedPoints[0]) : null, draw);
+    // the row or column hovered on its own: a row's band, or the column at a hovered point of a panel under the heatmap
+    const lineRegion = liveAt && 'x' in liveAt && pointer ? pickRegionAt(model, pointer) : null;
+    const hoverBand = rowHover ?? (lineRegion?.part === 'column' && liveAt && 'x' in liveAt ? bandAlong(model, lineRegion.trace, 'column', { x: lineRegion.box.x + liveAt.x, y: 0 }, false) : null);
+    const bandShown = useRef(null);
+    const onBandRef = useRef(onBandHover);
+    onBandRef.current = onBandHover;
+    useEffect(() => {
+        if (sameBand(bandShown.current, hoverBand))
+            return;
+        bandShown.current = hoverBand;
+        onBandRef.current?.(hoverBand);
+    });
     // (the other traces' points in its column: a dot, as a hovered point's, but those marked already)
     const crossMarks = marked((cross?.points ?? []).filter(r => ![...hoverMarks, ...pinMarks].some(m => m.key === `${r.trace}-${r.index}`)));
-    const crossed = cross && (_jsxs("g", { className: "pltly-heatmap-cross", children: [cross.veil.map((b, i) => _jsx("rect", { className: "pltly-heatmap-cross-veil", x: b.x, y: b.y, width: b.width, height: b.height, fill: bg, fillOpacity: b.opacity }, `v${i}`)), cross.cells.length > 0 && (_jsx("g", { className: "pltly-heatmap-cross-cells", shapeRendering: "crispEdges", children: cross.cells.map((b, i) => _jsx("rect", { className: `pltly-heatmap-cross-${b.part}`, x: b.x, y: b.y, width: b.width, height: b.height, fill: b.color }, i)) })), cross.rails.map((l, i) => _jsx("line", { className: "pltly-heatmap-cross-rail", x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2, stroke: scene.font.color, strokeOpacity: CROSS_RAIL, strokeWidth: l.width }, `r${i}`)), cross.bands.map((b, i) => _jsx("rect", { className: "pltly-heatmap-cross-band", x: b.x, y: b.y, width: b.width, height: b.height, fill: scene.font.color, fillOpacity: CROSS_BAND }, `b${i}`))] }, "cross"));
+    const crossed = cross && crossEl(cross, 'cross', bg, scene.font.color);
+    if (pickedEl)
+        parts.push(pickedEl);
     if (crossed)
         parts.push(crossed);
     crossMarks.forEach(m => parts.push(dot(m, 'linked')));
@@ -471,7 +628,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             parts.push(_jsxs("g", { className: "pltly-hover-unified", transform: `translate(${u.x},${u.y})`, children: [_jsx("rect", { className: "bg", x: u.bg.x, y: u.bg.y, width: u.bg.width, height: u.bg.height, fill: u.bg.fill, stroke: u.bg.stroke, strokeWidth: u.bg.strokeWidth, shapeRendering: "crispEdges" }), u.title && _jsx(TextAt, { t: u.title, className: "title" }), u.items.map(it => (_jsxs("g", { className: "pltly-hover-item", "data-trace": it.trace, transform: `translate(${it.x},${it.y})`, children: [_jsx("g", { className: "symbol", opacity: it.symbolOpacity === 1 ? undefined : it.symbolOpacity, children: _jsx(SymbolShapes, { symbol: it.symbol }) }), _jsx(TextAt, { t: it.text })] }, it.trace)))] }, "unified"));
         }
     }
-    return (_jsxs("g", { ref: gRef, className: "pltly-hover", pointerEvents: "none", children: [keys && panel && (_jsx("rect", { ref: focusRef, className: "pltly-cells-focus", ...keys, x: panel.x - 2, y: panel.y - 2, width: panel.width + 4, height: panel.height + 4, rx: 3, fill: "none", stroke: ringed ? scene.font.color : 'none', strokeWidth: 1.5, strokeOpacity: 0.8 })), parts, pressing && loupe && pointer && !pointer.silent && (_jsx(Loupe, { at: pointer, opts: loupe, clipId: loupeClip, scene: scene, bg: bg, children: k => [
+    return (_jsxs("g", { ref: gRef, className: "pltly-hover", pointerEvents: "none", children: [picking && rowRegions.map(r => (_jsx("rect", { className: "pltly-pick pltly-pick--row", x: r.box.x, y: r.box.y, width: r.box.width, height: r.box.height, fill: "transparent", pointerEvents: "all", style: { cursor: 'pointer' } }, `pick${r.trace}`))), keys && panel && (_jsx("rect", { ref: focusRef, className: "pltly-cells-focus", ...keys, x: panel.x - 2, y: panel.y - 2, width: panel.width + 4, height: panel.height + 4, rx: 3, fill: "none", stroke: ringed ? scene.font.color : 'none', strokeWidth: 1.5, strokeOpacity: 0.8 })), parts, pressing && loupe && pointer && !pointer.silent && (_jsx(Loupe, { at: pointer, opts: loupe, clipId: loupeClip, scene: scene, bg: bg, children: k => [
+                    pickedEl,
                     crossed,
                     ...hovered.flatMap(ref => {
                         const b = cellBox(model, ref);
@@ -481,6 +639,11 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
                     ...crossMarks.map(m => dot(m, 'linked', undefined, k)),
                     ...pinMarks.map(m => dot(m, 'pinned', undefined, k)),
                 ] }))] }));
+}
+/** A `hovercross` (the picks', `key` `'picks'`, or a hover's or pin's, `'cross'`): its veil (in the backdrop's color),
+ *  cells, rails and bands (in the font's) */
+function crossEl(cross, key, bg, color) {
+    return (_jsxs("g", { className: key === 'picks' ? 'pltly-heatmap-picks' : 'pltly-heatmap-cross', children: [cross.veil.map((b, i) => _jsx("rect", { className: "pltly-heatmap-cross-veil", x: b.x, y: b.y, width: b.width, height: b.height, fill: bg, fillOpacity: b.opacity }, `v${i}`)), cross.cells.length > 0 && (_jsx("g", { className: "pltly-heatmap-cross-cells", shapeRendering: "crispEdges", children: cross.cells.map((b, i) => _jsx("rect", { className: `pltly-heatmap-cross-${b.part}`, x: b.x, y: b.y, width: b.width, height: b.height, fill: b.color }, i)) })), cross.rails.map((l, i) => _jsx("line", { className: "pltly-heatmap-cross-rail", x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2, stroke: color, strokeOpacity: CROSS_RAIL, strokeWidth: l.width }, `r${i}`)), cross.bands.map((b, i) => _jsx("rect", { className: "pltly-heatmap-cross-band", x: b.x, y: b.y, width: b.width, height: b.height, fill: color, fillOpacity: CROSS_BAND }, `b${i}`))] }, key));
 }
 /** The loupe: the marks around `at`, magnified, in a circle above it (beside it, without room above), on the plot's
  *  background; `children` (drawn at its magnification `k`) over them: the hovered cell's ring */

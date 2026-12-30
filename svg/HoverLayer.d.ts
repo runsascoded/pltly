@@ -2,6 +2,7 @@ import { type Scene } from './scene.js';
 import type { MeasureText } from './legend.js';
 import type { Trace } from './schema.js';
 import { type PlacedEventPoint } from './hover.js';
+import { type HeatmapBand, type HeatmapPicks } from './picks.js';
 import type { ScrubDirection, TouchClaim } from './pan.js';
 import { type CellRef, type CellsShown, type PointRef } from '../interaction/cells.js';
 /** plotly `plotly_hover` / `plotly_unhover` event data (the fields consumers read). */
@@ -48,8 +49,15 @@ export interface HoverLayerProps {
      *  in its trace's color, cased in the background's). Hovered points have one too, in a figure with heatmap cells or
      *  with this (fainter while anything's pinned; not a tap's) */
     pinnedPoints?: readonly PointRef[] | null;
-    /** A click on a heatmap cell pins it (default; not with `clickmode: 'none'`) */
+    /** A click on a heatmap cell pins it (default; not with `clickmode: 'none'`), and a press picks rows and columns */
     pinCells?: boolean;
+    /** A heatmap's picked rows and columns, when the caller keeps them (`null`: none): drawn, and a pick or a release
+     *  asks for them (`onPicksChange`; without it, they're the caller's alone). Without them, the layer keeps its own */
+    picks?: HeatmapPicks | null;
+    onPicksChange?: (picks: HeatmapPicks | null) => void;
+    /** A heatmap's row or column hovered on its own changed: a row's band of the y axis's labels (a mouse's), or the
+     *  column at a hovered point of a panel under it (a line's) */
+    onBandHover?: (band: HeatmapBand | null) => void;
 }
 /** ms a finger held still takes to become a scrub (`touch: 'pan'`) */
 export declare const LONG_PRESS_MS = 350;
@@ -60,4 +68,4 @@ export interface LoupeOptions {
     size?: number;
     zoom?: number;
 }
-export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss, unifiedHoverY, paused, scrub, longPress, loupe, pinnedCell, onPinnedCellChange, pinnedPoints, pinCells }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;
+export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss, unifiedHoverY, paused, scrub, longPress, loupe, pinnedCell, onPinnedCellChange, pinnedPoints, pinCells, picks, onPicksChange, onBandHover }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;

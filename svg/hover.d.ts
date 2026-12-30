@@ -364,21 +364,45 @@ export interface HoverCross {
     bands: CellBox[];
     points: PointRef[];
 }
-/** Where a cross is: a heatmap cell, or another trace's point (`x` / `y`: px from its axes' starts) */
+/** Where a cross is: a heatmap cell, another trace's point (`x` / `y`: px from its axes' starts), or a heatmap's row
+ *  and / or column (`heatmap`: its trace; a row's band on the y axis's labels) */
 export type CrossAt = {
     cell: CellRef;
 } | {
     trace: number;
     x: number;
     y: number;
+} | {
+    heatmap: number;
+    row?: number;
+    column?: number;
 };
 /** A hover's cross: at its heatmap cell, else at its first other point */
 export declare function hoverCrossAt(result: HoverResult | null): CrossAt | null;
 /** A pinned point's cross: at its mark (a scatter trace's; `null` out of view) */
 export declare function pointCrossAt(model: HoverModel, ref: PointRef): CrossAt | null;
-/** The cross at a heatmap cell with `hovercross`, or (at another trace's point) on the heatmaps with one on its axes, at
- *  the cells there (a line's under a heatmap: the column at its x). `null` with none, or out of view */
-export declare function hoverCross(model: HoverModel, at: CrossAt | null): HoverCross | null;
+/** The band (index) of `edges` (a heatmap's cell bounds, calcdata) that `px` (along their axis) is in */
+export declare function bandAt(ax: HoverAxis, edges: readonly number[], px: number): number | null;
+/** A heatmap's band (`edges[i]` to `edges[i + 1]`, calcdata) on its axis (px from the axis's start), in view; `null`
+ *  out of it */
+export declare function bandSpan(ax: HoverAxis, edges: readonly number[], i: number): [number, number] | null;
+/** How a cross is drawn: with its veil (default), and its rows' and columns' cells even with neither `widen` nor
+ *  `brighten` (over another cross's veil, its own off) */
+export interface CrossDraw {
+    veil?: boolean;
+    cells?: boolean;
+}
+/** A heatmap's (with `hovercross`) rows and columns crossed: `rows` / `cols` (z's first / second index), into `out`.
+ *  Adjacent ones are a run, which widens as a whole (its outer edges out, by `widen`), its rails along those; the veil
+ *  is over the cells in none of them. Returns the runs in view (px from the axes' starts), along x and along y */
+export declare function crossBands(model: HoverModel, t: HoverHeatmapTrace, rows: readonly number[], cols: readonly number[], out: HoverCross, draw?: CrossDraw): {
+    cols: [number, number][];
+    rows: [number, number][];
+};
+/** The cross at a heatmap cell with `hovercross`, at a heatmap's row or column, or (at another trace's point) on the
+ *  heatmaps with one on its axes, at the cells there (a line's under a heatmap: the column at its x). `null` with none,
+ *  or out of view */
+export declare function hoverCross(model: HoverModel, at: CrossAt | null, draw?: CrossDraw): HoverCross | null;
 /** A scatter point's center on the figure (px), and its color; `null` out of view, or for a point that isn't a scatter
  *  trace's (a bar's, a cell) */
 export declare function pointCenter(model: HoverModel, ref: PointRef): {

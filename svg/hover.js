@@ -472,13 +472,20 @@ export function pointCrossAt(model, ref) {
     return c && t ? { trace: ref.trace, x: c.x - xAxisOf(model, t).offset, y: c.y - yAxisOf(model, t).offset } : null;
 }
 /** The band (index) of `edges` (a heatmap's cell bounds, calcdata) that `px` (along their axis) is in */
-function bandAt(ax, edges, px) {
+export function bandAt(ax, edges, px) {
     for (let i = 0; i + 1 < edges.length; i++) {
         const [a, b] = [c2p(ax, edges[i]), c2p(ax, edges[i + 1])];
         if (px >= min(a, b) && px < max(a, b))
             return i;
     }
     return null;
+}
+/** A heatmap's band (`edges[i]` to `edges[i + 1]`, calcdata) on its axis (px from the axis's start), in view; `null`
+ *  out of it */
+export function bandSpan(ax, edges, i) {
+    const [a, b] = [c2p(ax, edges[i]), c2p(ax, edges[i + 1])];
+    const [lo, hi] = [max(min(a, b), 0), min(max(a, b), ax.length)];
+    return hi > lo ? [lo, hi] : null;
 }
 /** A scatter trace's point nearest the middle of `[lo, hi)` (px from its axis's start, along x or y), within it */
 function pointIn(model, t, letter, lo, hi) {
@@ -499,118 +506,180 @@ function pointIn(model, t, letter, lo, hi) {
     const index = t.stack ? t.stack.i[best] : best;
     return index === null ? null : { trace: t.index, index };
 }
-/** The cross at a heatmap cell with `hovercross`, or (at another trace's point) on the heatmaps with one on its axes, at
- *  the cells there (a line's under a heatmap: the column at its x). `null` with none, or out of view */
-export function hoverCross(model, at) {
+/** A heatmap's (with `hovercross`) rows and columns crossed: `rows` / `cols` (z's first / second index), into `out`.
+ *  Adjacent ones are a run, which widens as a whole (its outer edges out, by `widen`), its rails along those; the veil
+ *  is over the cells in none of them. Returns the runs in view (px from the axes' starts), along x and along y */
+export function crossBands(model, t, rows, cols, out, draw = {}) {
+    const runs = { cols: [], rows: [] };
+    const st = t.cross;
+    if (!st)
+        return runs;
+    const [xa, ya] = [xAxisOf(model, t), yAxisOf(model, t)];
+    const { x, y, z } = t.calc;
+    const ext = [bandSpanOf(xa, x[0], x[x.length - 1]), bandSpanOf(ya, y[0], y[y.length - 1])];
+    if (!ext[0] || !ext[1])
+        return runs;
+    const grouped = (ax, edges, is, n) => {
+        const sorted = [...new Set(is)].filter(i => i >= 0 && i < n).sort((a, b) => a - b);
+        const out = [];
+        let run = [];
+        const flush = () => {
+            const ms = run.flatMap(i => { const s = bandSpan(ax, edges, i); return s ? [{ i, s }] : []; });
+            run = [];
+            if (!ms.length)
+                return;
+            const [lo, hi] = [min(...ms.map(m => m.s[0])), max(...ms.map(m => m.s[1]))];
+            out.push({ members: ms.map(m => ({ ...m, first: m.s[0] === lo, last: m.s[1] === hi })), span: [lo, hi] });
+        };
+        for (const i of sorted) {
+            if (run.length && i !== run[run.length - 1] + 1)
+                flush();
+            run.push(i);
+        }
+        flush();
+        return out;
+    };
+    const colRuns = st.column ? grouped(xa, x, cols, x.length - 1) : [];
+    const rowRuns = st.row ? grouped(ya, y, rows, y.length - 1) : [];
+    if (!colRuns.length && !rowRuns.length)
+        return runs;
+    runs.cols = colRuns.map(r => r.span);
+    runs.rows = rowRuns.map(r => r.span);
+    const { veil, cells, rails, bands } = out;
+    // (the cells' extent cut at the runs: each piece in none is veiled)
+    const pieces = (e, cuts) => {
+        const ps = [];
+        let at = e[0];
+        for (const [lo, hi] of [...cuts].sort((a, b) => a[0] - b[0])) {
+            if (lo > at)
+                ps.push([at, lo, false]);
+            ps.push([max(lo, at), hi, true]);
+            at = max(at, hi);
+        }
+        if (e[1] > at)
+            ps.push([at, e[1], false]);
+        return ps;
+    };
+    if (st.fade && draw.veil !== false) {
+        for (const [x0, x1, inCol] of pieces(ext[0], runs.cols)) {
+            for (const [y0, y1, inRow] of pieces(ext[1], runs.rows)) {
+                if (!inCol && !inRow && x1 > x0 && y1 > y0)
+                    veil.push({ x: xa.offset + x0, y: ya.offset + y0, width: x1 - x0, height: y1 - y0, opacity: st.fade });
+            }
+        }
+    }
+    const [xg, yg] = st.gap;
+    // (a member's span: a run's ends grown by `widen`, within the axis; a cell's own box is inset by half its gap)
+    const grown = (ax, m, gap) => [m.first ? max(m.s[0] + gap / 2 - st.widen / 2, 0) : m.s[0] + gap / 2, m.last ? min(m.s[1] - gap / 2 + st.widen / 2, ax.length) : m.s[1] - gap / 2];
+    if (st.widen || st.brighten || draw.cells) {
+        const white = { r: 255, g: 255, b: 255, a: 1 };
+        const colored = (v) => {
+            const c = st.color(v);
+            const rgba = st.brighten ? parseColor(c) : null;
+            return rgba ? toRgbString(mix(rgba, { ...white, a: rgba.a }, 100 * st.brighten)) : c;
+        };
+        // (the rows' cells, then the columns' over them)
+        for (const run of rowRuns) {
+            for (const m of run.members) {
+                const [y0, y1] = grown(ya, m, yg);
+                for (let c = 0; c + 1 < x.length; c++) {
+                    const v = z[m.i][c], s = bandSpan(xa, x, c);
+                    if (v === undefined || !s)
+                        continue;
+                    const [x0, x1] = [s[0] + xg / 2, s[1] - xg / 2];
+                    if (x1 > x0 && y1 > y0)
+                        cells.push({ x: xa.offset + x0, y: ya.offset + y0, width: x1 - x0, height: y1 - y0, color: colored(v), part: 'row' });
+                }
+            }
+        }
+        for (const run of colRuns) {
+            for (const m of run.members) {
+                const [x0, x1] = grown(xa, m, xg);
+                for (let r = 0; r + 1 < y.length; r++) {
+                    const v = z[r][m.i], s = bandSpan(ya, y, r);
+                    if (v === undefined || !s)
+                        continue;
+                    const [y0, y1] = [s[0] + yg / 2, s[1] - yg / 2];
+                    if (x1 > x0 && y1 > y0)
+                        cells.push({ x: xa.offset + x0, y: ya.offset + y0, width: x1 - x0, height: y1 - y0, color: colored(v), part: 'column' });
+                }
+            }
+        }
+    }
+    // (a run's outer edges: its ends' spans (on screen: a reversed axis's first index is its far end), grown)
+    const outer = (ax, run, gap) => [grown(ax, run.members.find(m => m.first), gap)[0], grown(ax, run.members.find(m => m.last), gap)[1]];
+    if (st.outline) {
+        const o = st.outline;
+        for (const run of colRuns) {
+            const at = outer(xa, run, xg);
+            for (const px of [at[0] - o / 2, at[1] + o / 2])
+                rails.push({ x1: xa.offset + px, y1: ya.offset + ext[1][0], x2: xa.offset + px, y2: ya.offset + ext[1][1], width: o });
+        }
+        for (const run of rowRuns) {
+            const at = outer(ya, run, yg);
+            for (const py of [at[0] - o / 2, at[1] + o / 2])
+                rails.push({ x1: xa.offset + ext[0][0], y1: ya.offset + py, x2: xa.offset + ext[0][1], y2: ya.offset + py, width: o });
+        }
+    }
+    // (the bands: the runs' bounds, grown by `widen`, down the other panels on its x axis, along those on its y axis)
+    const band = (ax, b) => [max(b[0] - st.widen / 2, 0), min(b[1] + st.widen / 2, ax.length)];
+    for (const s of model.subplots) {
+        if (s.xaxis === t.xaxis && s.yaxes.includes(t.yaxis))
+            continue;
+        if (s.xaxis === t.xaxis) {
+            const pa = axisById(model, s.yaxes[0]);
+            for (const b of runs.cols.map(r => band(xa, r)))
+                bands.push({ x: xa.offset + b[0], y: pa.offset, width: b[1] - b[0], height: pa.length });
+        }
+        if (s.yaxes.includes(t.yaxis)) {
+            const pa = axisById(model, s.xaxis);
+            for (const b of runs.rows.map(r => band(ya, r)))
+                bands.push({ x: pa.offset, y: ya.offset + b[0], width: pa.length, height: b[1] - b[0] });
+        }
+    }
+    return runs;
+}
+/** A heatmap's extent on an axis (px from its start), in view */
+function bandSpanOf(ax, a, b) {
+    const [pa, pb] = [c2p(ax, a), c2p(ax, b)];
+    const [lo, hi] = [max(min(pa, pb), 0), min(max(pa, pb), ax.length)];
+    return hi > lo ? [lo, hi] : null;
+}
+/** The cross at a heatmap cell with `hovercross`, at a heatmap's row or column, or (at another trace's point) on the
+ *  heatmaps with one on its axes, at the cells there (a line's under a heatmap: the column at its x). `null` with none,
+ *  or out of view */
+export function hoverCross(model, at, draw = {}) {
     if (!at)
         return null;
-    const of = 'cell' in at ? null : model.traces.find(t => t.index === at.trace);
+    const of = 'trace' in at ? model.traces.find(t => t.index === at.trace) : null;
     const crossed = model.traces.flatMap(t => {
         if (t.kind !== 'heatmap' || t.zsmooth || !t.cross)
             return [];
         const [xa, ya] = [xAxisOf(model, t), yAxisOf(model, t)];
         if ('cell' in at)
-            return at.cell.trace === t.index ? [{ t, xa, ya, row: t.cross.row ? at.cell.cell[0] : null, column: t.cross.column ? at.cell.cell[1] : null }] : [];
+            return at.cell.trace === t.index ? [{ t, row: at.cell.cell[0], column: at.cell.cell[1] }] : [];
+        if ('heatmap' in at)
+            return at.heatmap === t.index ? [{ t, row: at.row ?? null, column: at.column ?? null }] : [];
         if (!of)
             return [];
         const column = t.cross.column && t.xaxis === of.xaxis ? bandAt(xa, t.calc.x, at.x) : null;
         const row = t.cross.row && t.yaxis === of.yaxis ? bandAt(ya, t.calc.y, at.y) : null;
-        return [{ t, xa, ya, row, column }];
+        return [{ t, row, column }];
     });
     const cross = { veil: [], cells: [], rails: [], bands: [], points: [] };
-    const { veil, cells, rails, bands, points } = cross;
-    for (const { t, xa, ya, row, column } of crossed) {
-        const st = t.cross;
-        // (px from the axes' starts, in view)
-        const span = (ax, a, b) => {
-            const [lo, hi] = [max(min(a, b), 0), min(max(a, b), ax.length)];
-            return hi > lo ? [lo, hi] : null;
-        };
-        const { x, y, z } = t.calc;
-        const ext = [span(xa, c2p(xa, x[0]), c2p(xa, x[x.length - 1])), span(ya, c2p(ya, y[0]), c2p(ya, y[y.length - 1]))];
-        const col = column === null ? null : span(xa, c2p(xa, x[column]), c2p(xa, x[column + 1]));
-        const rw = row === null ? null : span(ya, c2p(ya, y[row]), c2p(ya, y[row + 1]));
-        if (!ext[0] || !ext[1] || (!col && !rw))
-            continue;
-        // (the cells' extent cut at the row and column: each piece in neither is veiled)
-        const pieces = (e, cut) => cut ? [[e[0], cut[0], false], [cut[0], cut[1], true], [cut[1], e[1], false]] : [[e[0], e[1], false]];
-        if (st.fade) {
-            for (const [x0, x1, inCol] of pieces(ext[0], col)) {
-                for (const [y0, y1, inRow] of pieces(ext[1], rw)) {
-                    if (!inCol && !inRow && x1 > x0 && y1 > y0)
-                        veil.push({ x: xa.offset + x0, y: ya.offset + y0, width: x1 - x0, height: y1 - y0, opacity: st.fade });
-                }
-            }
-        }
-        // (grown by `widen`, within the axis; a cell's own box is inset by half its gap)
-        const grown = (ax, [lo, hi], gap) => [max(lo + gap / 2 - st.widen / 2, 0), min(hi - gap / 2 + st.widen / 2, ax.length)];
-        const [xg, yg] = st.gap;
-        const colAt = col && grown(xa, col, xg);
-        const rowAt = rw && grown(ya, rw, yg);
-        if (st.widen || st.brighten) {
-            const white = { r: 255, g: 255, b: 255, a: 1 };
-            const colored = (v) => {
-                const c = st.color(v);
-                const rgba = st.brighten ? parseColor(c) : null;
-                return rgba ? toRgbString(mix(rgba, { ...white, a: rgba.a }, 100 * st.brighten)) : c;
-            };
-            // (the row's cells, then the column's over them)
-            if (rowAt) {
-                for (let c = 0; c + 1 < x.length; c++) {
-                    const v = z[row][c], s = span(xa, c2p(xa, x[c]), c2p(xa, x[c + 1]));
-                    if (v === undefined || !s)
-                        continue;
-                    const [x0, x1] = [s[0] + xg / 2, s[1] - xg / 2];
-                    if (x1 > x0)
-                        cells.push({ x: xa.offset + x0, y: ya.offset + rowAt[0], width: x1 - x0, height: rowAt[1] - rowAt[0], color: colored(v), part: 'row' });
-                }
-            }
-            if (colAt) {
-                for (let r = 0; r + 1 < y.length; r++) {
-                    const v = z[r][column], s = span(ya, c2p(ya, y[r]), c2p(ya, y[r + 1]));
-                    if (v === undefined || !s)
-                        continue;
-                    const [y0, y1] = [s[0] + yg / 2, s[1] - yg / 2];
-                    if (y1 > y0)
-                        cells.push({ x: xa.offset + colAt[0], y: ya.offset + y0, width: colAt[1] - colAt[0], height: y1 - y0, color: colored(v), part: 'column' });
-                }
-            }
-        }
-        if (st.outline) {
-            const o = st.outline;
-            if (colAt)
-                for (const px of [colAt[0] - o / 2, colAt[1] + o / 2])
-                    rails.push({ x1: xa.offset + px, y1: ya.offset + ext[1][0], x2: xa.offset + px, y2: ya.offset + ext[1][1], width: o });
-            if (rowAt)
-                for (const py of [rowAt[0] - o / 2, rowAt[1] + o / 2])
-                    rails.push({ x1: xa.offset + ext[0][0], y1: ya.offset + py, x2: xa.offset + ext[0][1], y2: ya.offset + py, width: o });
-        }
-        // (the bands: the row's and column's bounds, grown by `widen`)
-        const band = (ax, b) => [max(b[0] - st.widen / 2, 0), min(b[1] + st.widen / 2, ax.length)];
-        const colBand = col && band(xa, col);
-        const rowBand = rw && band(ya, rw);
-        for (const s of model.subplots) {
-            const own = s.xaxis === t.xaxis && s.yaxes.includes(t.yaxis);
-            if (own)
-                continue;
-            if (colBand && s.xaxis === t.xaxis) {
-                const pa = axisById(model, s.yaxes[0]);
-                bands.push({ x: xa.offset + colBand[0], y: pa.offset, width: colBand[1] - colBand[0], height: pa.length });
-            }
-            if (rowBand && s.yaxes.includes(t.yaxis)) {
-                const pa = axisById(model, s.xaxis);
-                bands.push({ x: pa.offset, y: ya.offset + rowBand[0], width: pa.length, height: rowBand[1] - rowBand[0] });
-            }
-        }
+    for (const { t, row, column } of crossed) {
+        const runs = crossBands(model, t, row === null ? [] : [row], column === null ? [] : [column], cross, draw);
         // (the other traces' points in the column (row): not the one the cross is at)
+        const [col, rw] = [runs.cols[0], runs.rows[0]];
         for (const u of model.traces) {
-            if (u.kind !== 'scatter' || ('cell' in at ? false : u.index === at.trace))
+            if (u.kind !== 'scatter' || ('trace' in at && u.index === at.trace))
                 continue;
             const p = col && u.xaxis === t.xaxis ? pointIn(model, u, 'x', col[0], col[1]) : rw && u.yaxis === t.yaxis ? pointIn(model, u, 'y', rw[0], rw[1]) : null;
-            if (p && !points.some(q => q.trace === p.trace && q.index === p.index))
-                points.push(p);
+            if (p && !cross.points.some(q => q.trace === p.trace && q.index === p.index))
+                cross.points.push(p);
         }
     }
+    const { veil, cells, rails, bands } = cross;
     return veil.length || cells.length || rails.length || bands.length ? cross : null;
 }
 /** A scatter point's center on the figure (px), and its color; `null` out of view, or for a point that isn't a scatter

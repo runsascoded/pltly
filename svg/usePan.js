@@ -54,7 +54,7 @@ function withRanges(layout, ranges) {
  *  ranges and plot area. Touch follows `touch`: one finger pans or zooms only with `'drag'`; with `'scrub'`, two
  *  fingers pan and pinch x, and a double tap is a double-click; with `'pan'`, one finger dragged sideways pans x (unless a
  *  long press has made it a scrub: `claim`), two zoom it, and a double tap is a double-click. */
-export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset+autosize', touch = 'scroll', scrollZoom = false, x, claim } = {}) {
+export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset+autosize', touch = 'scroll', scrollZoom = false, x, claim, skip } = {}) {
     const axes = dragAxes(layout).join();
     const wheelAxes = scrollZoom ? zoomAxes(layout).join() : '';
     // (two fingers move x, whatever the `dragmode`)
@@ -79,8 +79,8 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
     }, [kept, keysStr, controlled]);
     const ranges = dragged ?? stillKept;
     const view = useMemo(() => ranges ? withRanges(layout, ranges) : layout, [layout, ranges]);
-    const live = useRef({ keys, stillKept, layout, onRelayout, x });
-    live.current = { keys, stillKept, layout, onRelayout, x };
+    const live = useRef({ keys, stillKept, layout, onRelayout, x, skip });
+    live.current = { keys, stillKept, layout, onRelayout, x, skip };
     // plotly `_rangeInitial`: the ranges the layout alone draws (after its `scaleanchor`s), which a reset goes back to
     const initial = useRef(null);
     useEffect(() => {
@@ -112,6 +112,8 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
                 return null;
             const r = svg.getBoundingClientRect();
             const panel = subplotAt(scene, e.clientX - r.left, e.clientY - r.top);
+            if (live.current.skip?.(e.clientX - r.left, e.clientY - r.top))
+                return null;
             const fixed = fixedAxes(scene.constraints, live.current.layout);
             const pids = panel ? axisIds.filter(id => !fixed.has(id) && (id === panel.xaxis || panel.yaxes.includes(id))) : [];
             if (!panel || !pids.length)

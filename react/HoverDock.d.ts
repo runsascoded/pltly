@@ -119,6 +119,8 @@ export interface HoverDockProps {
      *  place of a cell, and a scrub moves */
     pinnedPoints?: readonly PointRef[] | null;
     onPinnedPointsChange?: (points: readonly PointRef[] | null) => void;
+    /** The dock's × (it lets the app's other pins go too: a heatmap's picked rows and columns) */
+    onUnpin?: () => void;
 }
 export interface HoverDock {
     /** Docked: the handlers both backends take as `customHover` (events only, no box) */
@@ -135,4 +137,4 @@ export interface HoverDock {
     /** Docked, in a figure with a heatmap: the pinned points, for the plot's marks (`<SvgPlot pinnedPoints>`) */
     pinnedPoints?: readonly PointRef[] | null;
 }
-export declare function useHoverDock({ data, layout, hover, dock, customHover, onCellsChange, ...pins }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock;
+export declare function useHoverDock({ data, layout, hover, dock, customHover, onCellsChange, onUnpin, ...pins }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock;

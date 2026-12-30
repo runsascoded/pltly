@@ -5,7 +5,7 @@ export declare const KEEP_PIN_SELECTOR = ".legend .traces, .pltly-legend-item, .
 /**
  * Whether a tap at `p` on `target` is one a chart in `root` handles itself: on a plot area (by the point, so a mark,
  * a label or a canvas over one counts; plotly's drag cover, which a click on its plot area ends on, too), a colorbar,
- * or a control. A pin of the chart's (a heatmap's cell, the hover dock's) stays through such a tap, and goes with one
+ * a heatmap's row's band, or a control. A pin of the chart's (a heatmap's cell, the hover dock's) stays through such a tap, and goes with one
  * elsewhere in it: a margin, tick labels, the title, the legend's background, the container's padding.
  */
 export declare function tapsChart(root: Element | null, target: Element, p: Point | null): boolean;

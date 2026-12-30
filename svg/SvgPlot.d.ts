@@ -21,6 +21,7 @@ import { type MeasureText } from './legend.js';
 import { type StyleFn } from '../interaction/fade.js';
 import { type LegendTipFn, type OnLegendItem } from '../interaction/legend-targets.js';
 import type { CellRef, CellsShown, PointRef } from '../interaction/cells.js';
+import { type HeatmapBand, type HeatmapPicks } from './picks.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
 import { type HoverEvent } from './HoverLayer.js';
 import { type LegendItemRenderer, type LegendRenderOpts } from './LegendLayer.js';
@@ -133,6 +134,17 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
      *  mark on each (a dot in its trace's color, cased in the background's). Hovered points have one too, in a figure
      *  with heatmap cells or with this (fainter while anything's pinned) */
     pinnedPoints?: readonly PointRef[] | null;
+    /** A heatmap's picked rows and columns (one with `hovercross`, in its styles), when the app keeps them (`null`: none):
+     *  drawn, and each pick or release asks for them (`onPicksChange`). A row's picked from its band of the y axis's
+     *  labels, a column from a panel under the heatmap on its x axis (a line's): a click (Cmd / Ctrl: one more, Shift: a
+     *  run), a mouse's drag (a run: not a zoom there), a finger's tap on a row's band, or long press, then drag. Escape or
+     *  a tap off the chart lets them go. Without them, the plot keeps its own, and `onPicksChange` follows them;
+     *  `clickmode: 'none'`: no picking */
+    picks?: HeatmapPicks | null;
+    onPicksChange?: (picks: HeatmapPicks | null) => void;
+    /** A heatmap's row or column hovered on its own changed (`null`: none): a row's band of the y axis's labels (a
+     *  mouse's), or the column at a hovered point of a panel under it (a line's) */
+    onBandHover?: (band: HeatmapBand | null) => void;
     /** A heatmap's colorbar highlight (`colorbar.highlight`): the value hovered on its bar (or dragged to, or stepped to
      *  with its arrow keys), the values it picks, and how many cells match; `null` when it ends. */
     onColorbarHover?: (e: ColorbarHoverEvent | null) => void;

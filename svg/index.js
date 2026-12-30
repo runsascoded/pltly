@@ -14,6 +14,7 @@ export * from './schema.js';
 export * from './scene.js';
 export * from './SvgPlot.js';
 export { sameCell, sameCells, samePoints } from '../interaction/cells.js';
+export { normalPicks, pickWith, sameBand, samePicks } from './picks.js';
 export { figureOf, SVG_PLOT_CLASS } from './figure.js';
 export { stackOpts, stackTraces } from './stack.js';
 export { MARKER_SYMBOLS, symbolPath } from './symbols.js';

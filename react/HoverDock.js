@@ -59,7 +59,7 @@ function eventKey(data, event) {
     const x = pointX(trace, p.pointIndex ?? p.pointNumber ?? 0);
     return x === null ? null : cellKey(x);
 }
-export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover, onCellsChange, ...pins }, container) {
+export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover, onCellsChange, onUnpin, ...pins }, container) {
     const noHover = useMatchMedia('(hover: none)');
     const floating = !customHover && hover === 'float';
     const docked = floating || (!customHover && (hover === 'dock' || (hover === 'auto' && noHover)));
@@ -108,7 +108,9 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
             setOwnPoints(next);
         l.pins.onPinnedPointsChange?.(next);
     }, []);
-    const unpin = useCallback(() => { setPinned(null); setPinnedCell(null); setPinnedPoints(null); }, []);
+    const onUnpinRef = useRef(onUnpin);
+    onUnpinRef.current = onUnpin;
+    const unpin = useCallback(() => { setPinned(null); setPinnedCell(null); setPinnedPoints(null); onUnpinRef.current?.(); }, []);
     const lastClick = useRef(null);
     // (a click on plotly's chart ends on its drag cover, on `<body>`; a click outside clears the hover too, which a
     // pointer that left from over plotly's drag cover may not have)

@@ -1,5 +1,6 @@
 import type { PlotBaseProps } from './plot-props.js';
 import type { CellRef, CellsShown, PointRef } from '../interaction/cells.js';
+import type { HeatmapBand, HeatmapPicks } from '../svg/picks.js';
 import type { UseTraceHighlightReturn } from './useTraceHighlight.js';
 import type { DoubleClick, ScrubDirection, TouchMode } from '../svg/pan.js';
 import { type SvgPlotProps } from '../svg/SvgPlot.js';
@@ -55,6 +56,16 @@ export interface SvgBackendProps extends PlotBaseProps {
      *  in place of a cell, and a scrub moves. Undocked, marks on them (`<SvgPlot pinnedPoints>`). */
     pinnedPoints?: readonly PointRef[] | null;
     onPinnedPointsChange?: (points: readonly PointRef[] | null) => void;
+    /** A heatmap's picked rows and columns (one with `hovercross`, in its styles), when the app keeps them (`null`:
+     *  none), docked or not: a row from its band of the y axis's labels, a column from a panel under the heatmap on its x
+     *  axis (a line's); a click (Cmd / Ctrl: one more, Shift: a run), a mouse's drag (a run), a finger's tap on a row's
+     *  band, or long press, then drag. Each pick or release (Escape, a tap off the chart, the dock's ×) asks for them
+     *  (`onPicksChange`). Without them, the chart keeps its own, and `onPicksChange` follows them. See `<SvgPlot picks>`. */
+    picks?: HeatmapPicks | null;
+    onPicksChange?: (picks: HeatmapPicks | null) => void;
+    /** A heatmap's row or column hovered on its own changed (`null`: none): a row's band of the y axis's labels (a
+     *  mouse's), or the column at a hovered point of a panel under it (a line's) */
+    onBandHover?: (band: HeatmapBand | null) => void;
     config?: SvgConfig;
     /** Only `0` (or `'auto'`, the same here): the SVG backend doesn't pre-reserve bold legend text's width. */
     legendLetterSpacing?: 0 | 'auto';

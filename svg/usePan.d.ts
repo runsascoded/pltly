@@ -39,6 +39,8 @@ export interface PanOptions {
     claim?: {
         current: TouchClaim | null;
     };
+    /** Where a mouse's drag isn't a pan or a zoom (px on the figure): a heatmap's columns, picked from a panel under it */
+    skip?: (x: number, y: number) => boolean;
 }
 /** A zoom drag under way: its box, and where it began (px in `area`, the plot area it's in: stacked panels each have
  *  their own). */
@@ -57,7 +59,7 @@ export interface ZoomDrag {
  *  ranges and plot area. Touch follows `touch`: one finger pans or zooms only with `'drag'`; with `'scrub'`, two
  *  fingers pan and pinch x, and a double tap is a double-click; with `'pan'`, one finger dragged sideways pans x (unless a
  *  long press has made it a scrub: `claim`), two zoom it, and a double tap is a double-click. */
-export declare function usePan(ref: RefObject<HTMLDivElement | null>, layout: Layout, sceneRef: RefObject<Scene | null>, { onRelayout, doubleClick, touch, scrollZoom, x, claim }?: PanOptions): {
+export declare function usePan(ref: RefObject<HTMLDivElement | null>, layout: Layout, sceneRef: RefObject<Scene | null>, { onRelayout, doubleClick, touch, scrollZoom, x, claim, skip }?: PanOptions): {
     layout: Layout;
     dragging: boolean;
     zoom: ZoomDrag | null;
