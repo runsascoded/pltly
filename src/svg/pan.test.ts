@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AxisId, Layout } from './schema'
-import { keptRanges, ms2DateTime, panKeys, panRange, pinchRange, relayoutUpdate, wheelZoom, withinBounds, zoomAbout, zoomBox, zoomCorners, zoomRanges, type ZoomBox } from './pan'
+import { keptRanges, ms2DateTime, panKeys, panRange, pinchFrom, pinchRange, relayoutUpdate, wheelZoom, withinBounds, zoomAbout, zoomBox, zoomCorners, zoomRanges, type ZoomBox } from './pan'
 import { dragAxes, zoomAxes } from './movable'
 
 const ms = (s: string) => Date.parse(`${s}Z`)
@@ -99,6 +99,29 @@ describe('pinchRange: two fingers on x', () => {
     // (the midpoint moves 60px: 15 units; the spacing's growth is ignored)
     expect(pinchRange([0, 100], [200, 210], [240, 290], 400)).toEqual([-15, 85])
     expect(pinchRange([0, 100], [100, 148], [124, 124], 400)).toEqual(pinchRange([0, 100], [100, 148], [112, 136], 400))
+  })
+  it('`from`: the spacing the zoom counts from (`null`: they only pan)', () => {
+    // (spread from 200px to 400px, zoomed as from 216)
+    expect(pinchRange([0, 100], [100, 300], [0, 400], 400, 216)).toEqual([23, 77])
+    expect(pinchRange([0, 100], [100, 300], [0, 400], 400, null)).toEqual([0, 100])
+    expect(pinchRange([0, 100], [100, 300], [140, 340], 400, null)).toEqual([-10, 90])
+  })
+})
+
+describe('pinchFrom: when two fingers pinch, and the spacing their zoom counts from', () => {
+  it('within 8% of their distance apart, they only pan', () => {
+    expect([pinchFrom(100, 92.1, 92.1), pinchFrom(100, 107.9, 107.9)]).toEqual([null, null])
+  })
+  it('past it, the zoom starts at its edge, however far the move went', () => {
+    expect([pinchFrom(100, 108, 108), pinchFrom(100, 150, 150), pinchFrom(100, 50, 50)]).toEqual([108, 108, 92])
+  })
+  it('fingers turning about each other keep their distance: they pan, though their spacing along x changes', () => {
+    // (100px apart along x, turned to 45°: 70.7px along x)
+    expect(pinchFrom(100, 100, 70.7)).toBe(null)
+  })
+  it('fingers apart diagonally: the dead zone by their distance, the zoom along x', () => {
+    // (60px along x, 80 along y: 100 apart; spread to 75 and 100, 125 apart: x's zoom counts from 108% of 60)
+    expect(pinchFrom(100, 125, 75)).toBeCloseTo(64.8, 9)
   })
 })
 

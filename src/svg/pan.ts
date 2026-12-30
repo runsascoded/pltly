@@ -20,8 +20,9 @@ export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize'
  *  - `'scroll'` (default): a swipe scrolls the page; a tap shows the hover there.
  *  - `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does, and the page doesn't scroll.
  *  - `'scrub'`: one finger dragged sideways moves the hover with it (no pan, no scroll), and the hover stays when it
- *    lifts; a vertical swipe scrolls the page (`touch-action: pan-y`); two fingers pan and pinch x; a double tap is a
- *    double-click.
+ *    lifts; a vertical swipe scrolls the page (`touch-action: pan-y`); two fingers pan x with their midpoint, and pinch
+ *    it about them once their distance apart changes by `PINCH_DEADZONE` (a slide, or a turn, doesn't zoom); a double
+ *    tap is a double-click.
  *  - `'pan'`: one finger dragged sideways pans x, and a vertical swipe scrolls the page; two fingers zoom x about
  *    where they began (no pan); a tap shows the hover (pins a heatmap cell); a long press (`LONG_PRESS_MS`), then a
  *    drag, moves the hover with the finger (`'scrub'`'s, which stays when it lifts; `loupe` magnifies what's under
@@ -70,15 +71,27 @@ export function zoomAbout(range: readonly [number, number], f: number, zoom: num
 export const MIN_PINCH = 24
 
 /** x's range during a two-finger gesture: `range` when the fingers were at `start` (px along an axis `length` px
- *  long), now at `now`. The midpoint pans, and the change in their spacing zooms about it, so the values under the
- *  fingers stay under them. Fingers that start under `MIN_PINCH` apart only pan. */
-export function pinchRange(range: readonly [number, number], start: readonly [number, number], now: readonly [number, number], length: number): [number, number] {
-  const s0 = Math.abs(start[1] - start[0])
-  const zoom = s0 < MIN_PINCH ? 1 : s0 / Math.max(Math.abs(now[1] - now[0]), MIN_PINCH)
+ *  long), now at `now`. The midpoint pans, and their spacing's change from `from` (default: theirs at `start`) zooms
+ *  about it, so the values under the fingers stay under them. `null`, or under `MIN_PINCH`: they only pan. */
+export function pinchRange(range: readonly [number, number], start: readonly [number, number], now: readonly [number, number], length: number, from: number | null = Math.abs(start[1] - start[0])): [number, number] {
+  const zoom = from === null || from < MIN_PINCH ? 1 : from / Math.max(Math.abs(now[1] - now[0]), MIN_PINCH)
   const span = range[1] - range[0]
   const v = range[0] + span * (start[0] + start[1]) / 2 / length
   const lo = v - span * zoom * (now[0] + now[1]) / 2 / length
   return [lo, lo + span * zoom]
+}
+
+/** How much two fingers' distance apart changes, as a fraction of where it began, before `touch: 'scrub'`'s fingers
+ *  pinch: until then they only pan, so a slide doesn't creep in or out */
+export const PINCH_DEADZONE = 0.08
+
+/** Whether two fingers that began `d0` px apart (in any direction) and are now `d` apart pinch, and if so, the spacing
+ *  along x their zoom counts from (`pinchRange`'s `from`): `sx`, theirs now, less the part of the change the dead zone
+ *  took (`PINCH_DEADZONE`), so the zoom starts where the dead zone ends, however far a move went past it. `null`
+ *  within it: they pan. Fingers turning about each other keep their distance, and only pan. */
+export function pinchFrom(d0: number, d: number, sx: number): number | null {
+  if (Math.abs(d - d0) < PINCH_DEADZONE * d0 || !d) return null
+  return d0 * (1 + Math.sign(d - d0) * PINCH_DEADZONE) * (sx / d)
 }
 
 /** x's range during a two-finger pinch with `touch: 'pan'`: `range` when the fingers were at `start` (px along an

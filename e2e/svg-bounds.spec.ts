@@ -100,9 +100,9 @@ test.describe("two fingers (`touch: 'scrub'`)", () => {
       seen.push(await xRange(page, id))
     }
     await send('touchEnd', [])
-    // the fingers' spacing, start and end (whole px)
+    // the fingers' spacing, start and end (whole px); the zoom counts from where it's changed by 8% (`PINCH_DEADZONE`)
     const [s0, s1] = [at(a), at(b)].map(([p, q]) => q.x - p.x)
-    return { seen, zoom: s0 / s1 }
+    return { seen, zoom: Math.abs(s1 - s0) < 0.08 * s0 ? 1 : s0 * (1 + Math.sign(s1 - s0) * 0.08) / s1 }
   }
 
   test('a pan stops at the edge as it moves; then a pinch out there zooms about the edge, and one past the bounds stops at them', async ({ page }) => {

@@ -104,11 +104,13 @@ test.describe("`touch: 'scrub'` (awair)", () => {
     expect(await seen(page)).toEqual({ ...NOTHING, scrolled: true })
   })
 
-  /** The x range after two fingers go from `a` to `b` (px): the x under their midpoint stays under it, and the span
-   *  scales by their starting spacing over their ending spacing. `[2, 8]` is the fixture's initial range. */
+  /** The x range after two fingers go from `a` to `b` (px): the x under their midpoint stays under it, and, once
+   *  their distance apart has changed by 8% (`PINCH_DEADZONE`), the span scales by their spacing then over their
+   *  ending spacing (fingers level, so the spacing is the distance). `[2, 8]` is the fixture's initial range. */
   const pinched = (box: { x: number, width: number }, a: TouchPoint[], b: TouchPoint[]): [number, number] => {
     const v = 2 + 6 * ((a[0].x + a[1].x) / 2 - box.x) / box.width
-    const span = 6 * Math.abs(a[1].x - a[0].x) / Math.abs(b[1].x - b[0].x)
+    const [d0, d1] = [a, b].map(([p, q]) => Math.hypot(q.x - p.x, q.y - p.y))
+    const span = Math.abs(d1 - d0) < 0.08 * d0 ? 6 : 6 * d0 * (1 + Math.sign(d1 - d0) * 0.08) / Math.abs(b[1].x - b[0].x)
     const lo = v - span * ((b[0].x + b[1].x) / 2 - box.x) / box.width
     return [lo, lo + span]
   }
@@ -152,6 +154,41 @@ test.describe("`touch: 'scrub'` (awair)", () => {
     // fixed; zoomed in about their midpoint, 5, at least as far as from 58px apart to 328)
     const [lo, hi] = xRanges[0] as number[]
     expect([xRanges.length, Math.round((lo + hi) / 2 * 100) / 100, hi - lo < 6 * 58 / 328 + 1e-9, hi - lo > 6 * 24 / 328]).toEqual([1, 5, true, true])
+  })
+
+  /** Two fingers from `a` to `b`, a move a frame; the ranges the app was asked for */
+  const twoFingers = async (page: Page, a: TouchPoint[], moves: TouchPoint[][]) => {
+    const f = await fingers(page)
+    await f.down(a)
+    for (const pts of moves) { await f.move(pts); await frames(page) }
+    await f.up()
+    await page.waitForTimeout(300)
+    return seen(page).then(s => s.xRanges as number[][])
+  }
+
+  test('two fingers slid sideways pan; their spacing changing by under 8% doesn\'t zoom, nor does a finger moving before the other', async ({ page }) => {
+    await open(page, id)
+    const { box, at } = await area(page)
+    const a = [at(0.3), at(0.5)]
+    // (right by a fifth, the right finger 6% of their spacing further, in 4 moves: each finger's 27px, a quarter of
+    // their spacing, comes on its own, but they're drawn once both have moved)
+    const b = [at(0.5), { ...at(0.7), x: at(0.7).x + Math.round((a[1].x - a[0].x) * 0.06) }]
+    const xRanges = await twoFingers(page, a, path(a, b, 4))
+    expect([xRanges.length, xRanges[0][1] - xRanges[0][0], close(xRanges[0], pinched(box, a, b))]).toEqual([1, 6, [true, true]])
+  })
+
+  test('two fingers turned about each other as they slide pan (their distance apart is the same), though their spacing along x shrinks', async ({ page }) => {
+    await open(page, id)
+    const { box, at } = await area(page)
+    // (60px either side of a point that moves right by a tenth, turned 40°, a move each 5°)
+    const turned = (i: number) => {
+      const c = at(0.5 + 0.1 * i / 8)
+      const [dx, dy] = [60 * Math.cos(5 * i * Math.PI / 180), 60 * Math.sin(5 * i * Math.PI / 180)]
+      return [{ x: Math.round(c.x - dx), y: Math.round(c.y - dy) }, { x: Math.round(c.x + dx), y: Math.round(c.y + dy) }]
+    }
+    const moves = Array.from({ length: 8 }, (_, i) => turned(i + 1))
+    const xRanges = await twoFingers(page, turned(0), moves)
+    expect([xRanges.length, xRanges[0][1] - xRanges[0][0], close(xRanges[0], pinched(box, turned(0), turned(8)))]).toEqual([1, 6, [true, true]])
   })
 
   test('no hover after two fingers, even when one lifts where the other landed (awair)', async ({ page }) => {
