@@ -13,7 +13,7 @@ import { FIXTURES, type InteractFixture } from './interact-fixtures'
 import { normColor } from './svg-compare'
 
 import { BACKENDS, type Backend } from './backends'
-import { alignIcon, eyeIcon, figureOf, type CellsShown, type ColorbarHoverEvent, type Figure, type Layout, type LegendButtons } from 'pltly/svg'
+import { alignIcon, eyeIcon, figureOf, type CellRef, type CellsShown, type PointRef, type ColorbarHoverEvent, type Figure, type Layout, type LegendButtons } from 'pltly/svg'
 import type { ToImageOpts } from 'pltly/svg/static'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -37,6 +37,8 @@ declare global {
     /** Heatmaps': `onClick`'s first point (`[x, y]`), and `onCellsChange`'s cells (`row,column`, or `null`) */
     clickLogs: Record<string, unknown[][]>
     cellsLogs: Record<string, { hovered: string | null, pinned: string | null }[]>
+    pinLogs: Record<string, (string | null)[]>
+    pinPointLogs: Record<string, (string | null)[]>
     interactState: (id: string, backend: Backend) => InteractState
     /** JSON of a fixture's `data` prop, including `_`-prefixed keys (to catch in-place mutation). */
     interactDataJson: (id: string) => string
@@ -55,6 +57,8 @@ window.legendItemLogs = {}
 window.colorbarLogs = {}
 window.clickLogs = {}
 window.cellsLogs = {}
+window.pinLogs = {}
+window.pinPointLogs = {}
 
 /** A `Date`'s local wall clock, as plotly's date strings write it (with ms). */
 const wallClock = (d: Date) => {
@@ -251,6 +255,33 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       },
     },
   }), [fx, key])
+  // the app's pinned cell and points (`fx.pin`), as it asks for them; "next" moves them with their day
+  const [pin, setPin] = useState<CellRef | null>(null)
+  const [pinPoints, setPinPoints] = useState<readonly PointRef[] | null>(null)
+  const [pinLog, setPinLog] = useState<string[]>([])
+  const pinHandlers = useMemo(() => fx.pin && {
+    pinnedCell: pin,
+    onPinnedCellChange: (c: CellRef | null) => {
+      const entry = c && c.cell.join(',')
+      ;(window.pinLogs[key] ??= []).push(entry)
+      setPinLog(l => [...l, `cell ${entry}`])
+      setPin(c)
+    },
+    pinnedPoints: pinPoints,
+    onPinnedPointsChange: (ps: readonly PointRef[] | null) => {
+      const entry = ps && ps.map(p => `${p.trace}.${p.index}`).join(' ')
+      ;(window.pinPointLogs[key] ??= []).push(entry)
+      setPinLog(l => [...l, `points ${entry}`])
+      setPinPoints(ps)
+    },
+  }, [fx, key, pin, pinPoints])
+  const next = () => {
+    setN(n => n + 1)
+    if (fx.pin) {
+      setPin(p => p && fx.pin!.shift(p))
+      setPinPoints(ps => ps && ps.map(fx.pin!.shiftPoint))
+    }
+  }
   const [errorLog, setErrorLog] = useState<string[]>([])
   const onError = useCallback((e: Error) => {
     const entry = `${e.name}: ${e.message}`
@@ -319,7 +350,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600, maxWidth: '100%' }}>
         <AppBoundary>
-          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...legendButtons && { legendButtons } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} {...fx.customLegend === 'targets' && { hiddenTraces: hidden }} {...onColorbarHover && { onColorbarHover }} {...cellHandlers as object} />
+          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...legendButtons && { legendButtons } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} {...fx.customLegend === 'targets' && { hiddenTraces: hidden }} {...onColorbarHover && { onColorbarHover }} {...cellHandlers as object} {...pinHandlers as object} />
         </AppBoundary>
       </div>
       {fx.customLegend === true && (
@@ -343,7 +374,10 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
           ))}
         </div>
       )}
-      {fx.next && <button className="next" onClick={() => setN(n => n + 1)}>next ({n})</button>}
+      {/* (a fixture whose app keeps a pin: "next" isn't a click outside, which unpins) */}
+      {fx.next && <button className="next" onClick={next} {...fx.pin && { 'data-pltly-keep-pin': '' }}>next ({n})</button>}
+      {fx.pin && <button className="pin-point" data-pltly-keep-pin onClick={() => setPinPoints([{ trace: 1, index: 2 }])}>pin the line's 3rd point</button>}
+      {pinHandlers && <div className="log pin-log">onPinned…Change: {pinLog.join(' → ')} (pinnedCell: {pin ? pin.cell.join(',') : 'null'}, pinnedPoints: {pinPoints ? pinPoints.map(p => `${p.trace}.${p.index}`).join(' ') : 'null'})</div>}
       {onRelayout && <div className="log">onRelayout: {relayoutLog.join(' → ')}</div>}
       {onColorbarHover && <div className="log colorbar-log">onColorbarHover: {colorbarLog.map(e => e ?? 'null').join(' → ')}</div>}
       {onXRangeChange && <div className="log">onXRangeChange: {xRangeLog.join(' → ')} (xRange: {JSON.stringify(xRange)})</div>}

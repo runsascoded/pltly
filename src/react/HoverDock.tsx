@@ -136,6 +136,15 @@ export interface HoverDockProps {
   customHover?: CustomHoverHandlers
   /** Docked, a heatmap's: the hovered cell (a mouse's, a scrub's) or the pinned one changed, as the readout shows them */
   onCellsChange?: (cells: CellsShown) => void
+  /** Docked, a heatmap's pinned cell, when the app keeps it: the readout and the plot show it, and a pin or unpin (a
+   *  tap, ×, Escape, a tap elsewhere) asks for one (`onPinnedCellChange`), so a pin the app moves (to the same day,
+   *  when its cells re-lay out) holds. Without it, the dock keeps its own, and `onPinnedCellChange` follows it */
+  pinnedCell?: CellRef | null
+  onPinnedCellChange?: (cell: CellRef | null) => void
+  /** The same for the pinned points (another trace's, in a figure with a heatmap: a line's), which a tap pins in
+   *  place of a cell, and a scrub moves */
+  pinnedPoints?: readonly PointRef[] | null
+  onPinnedPointsChange?: (points: readonly PointRef[] | null) => void
 }
 
 export interface HoverDock {
@@ -163,7 +172,7 @@ function eventKey(data: readonly TableTrace[], event: { points?: { curveNumber?:
   return x === null ? null : cellKey(x)
 }
 
-export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover, onCellsChange }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock {
+export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover, onCellsChange, ...pins }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock {
   const noHover = useMatchMedia('(hover: none)')
   const floating = !customHover && hover === 'float'
   const docked = floating || (!customHover && (hover === 'dock' || (hover === 'auto' && noHover)))
@@ -179,10 +188,34 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
   const [hovered, setHovered] = useState<string | null>(null)
   const [pinned, setPinned] = useState<string | null>(null)
   const [hoveredCell, setHoveredCell] = useState<CellRef | null>(null)
-  const [pinnedCell, setPinnedCell] = useState<CellRef | null>(null)
   // (and, in a figure with a heatmap, other traces' points: a line's)
-  const [hoveredPoints, setHoveredPoints] = useState<PointRef[] | null>(null)
-  const [pinnedPoints, setPinnedPoints] = useState<PointRef[] | null>(null)
+  const [hoveredPoints, setHoveredPoints] = useState<readonly PointRef[] | null>(null)
+  // the pins: the dock's own, or the app's (`pinnedCell` / `pinnedPoints`), each change asked of `on…Change`
+  const [ownCell, setOwnCell] = useState<CellRef | null>(null)
+  const [ownPoints, setOwnPoints] = useState<readonly PointRef[] | null>(null)
+  const cellKept = pins.pinnedCell !== undefined
+  const pointsKept = pins.pinnedPoints !== undefined
+  const pinnedCell = cellKept ? pins.pinnedCell! : ownCell
+  const pinnedPoints = pointsKept ? pins.pinnedPoints! : ownPoints
+  const live = useRef({ pins, cellKept, pointsKept, pinnedCell, pinnedPoints })
+  live.current = { pins, cellKept, pointsKept, pinnedCell, pinnedPoints }
+  // (each reads the pin as the last call left it, so one handler's calls compose)
+  const setPinnedCell = useCallback((to: CellRef | null | ((p: CellRef | null) => CellRef | null)) => {
+    const l = live.current
+    const next = typeof to === 'function' ? to(l.pinnedCell) : to
+    if (next === l.pinnedCell || sameCell(next, l.pinnedCell)) return
+    l.pinnedCell = next
+    if (!l.cellKept) setOwnCell(next)
+    l.pins.onPinnedCellChange?.(next)
+  }, [])
+  const setPinnedPoints = useCallback((to: readonly PointRef[] | null | ((p: readonly PointRef[] | null) => readonly PointRef[] | null)) => {
+    const l = live.current
+    const next = typeof to === 'function' ? to(l.pinnedPoints) : to
+    if (next === l.pinnedPoints || samePoints(next, l.pinnedPoints)) return
+    l.pinnedPoints = next
+    if (!l.pointsKept) setOwnPoints(next)
+    l.pins.onPinnedPointsChange?.(next)
+  }, [])
   const unpin = useCallback(() => { setPinned(null); setPinnedCell(null); setPinnedPoints(null) }, [])
   const lastClick = useRef<{ k: string, at: number } | null>(null)
   // (a click on plotly's chart ends on its drag cover, on `<body>`; a click outside clears the hover too, which a

@@ -18,7 +18,7 @@ import { dataTableOptions } from './data-table-options'
 import { LazyDataTable } from './lazy'
 import { useHoverDock } from './HoverDock'
 import { both } from './handlers'
-import type { CellsShown } from '../interaction/cells'
+import type { CellRef, CellsShown, PointRef } from '../interaction/cells'
 import { useTheme } from './useTheme'
 import { useFittedTicks } from './useFittedTicks'
 import { useMatchMedia } from './useMatchMedia'
@@ -103,6 +103,17 @@ export interface SvgBackendProps extends PlotBaseProps {
    *  the pinned one, each `null` with none; docked (`hover: 'dock'`, or `'auto'` on a phone), as the dock's readout
    *  shows them (`readout.cells`), else the plot's own (`<SvgPlot onCellsChange>`). Not called at first, with neither. */
   onCellsChange?: (cells: CellsShown) => void
+  /** The pinned heatmap cell, when the app keeps it (`null`: none), docked or not: the chart shows it (the dock's
+   *  readout, the plot's outline), and a tap or click that pins or unpins (×, Escape, a tap elsewhere) asks for one
+   *  (`onPinnedCellChange`), shown once the app passes it back. So an app can keep the same pin through a change of
+   *  what its cells are, moving it to where that is now. Without it, the chart keeps its own, and
+   *  `onPinnedCellChange` follows it. */
+  pinnedCell?: CellRef | null
+  onPinnedCellChange?: (cell: CellRef | null) => void
+  /** Docked, in a figure with a heatmap, the same for the pinned points (another trace's: a line's), which a tap pins
+   *  in place of a cell, and a scrub moves. Undocked, marks on them (`<SvgPlot pinnedPoints>`). */
+  pinnedPoints?: readonly PointRef[] | null
+  onPinnedPointsChange?: (points: readonly PointRef[] | null) => void
   config?: SvgConfig
   /** Only `0` (or `'auto'`, the same here): the SVG backend doesn't pre-reserve bold legend text's width. */
   legendLetterSpacing?: 0 | 'auto'
@@ -209,7 +220,10 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
   const mobileFix = !disableMobileFix && touch === 'scroll' && !lacksPan
   const ref = useRef<HTMLDivElement>(null)
   // `hover: 'dock'`: the numbers under the chart, through the `customHover` events
-  const dock = useHoverDock({ data, layout: userLayout, hover: props.hover, dock: props.dock, customHover: ownCustomHover, onCellsChange: props.onCellsChange }, ref)
+  const { pinnedCell, onPinnedCellChange, pinnedPoints, onPinnedPointsChange } = props
+  const dock = useHoverDock({ data, layout: userLayout, hover: props.hover, dock: props.dock, customHover: ownCustomHover, onCellsChange: props.onCellsChange, pinnedCell, onPinnedCellChange, pinnedPoints, onPinnedPointsChange }, ref)
+  // (docked, the dock keeps the pins, and the plot draws them; else the plot keeps its cell's)
+  const docked = !!dock.customHover
   const customHover = ownCustomHover ?? dock.customHover
   // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
   const hasCustomHover = !!customHover
@@ -312,9 +326,10 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         onHover={both(customHover?.handleHover, props.onHover)}
         onUnhover={both(customHover?.handleUnhover, props.onUnhover)}
         onClick={both(customHover?.handleClick, props.onClick)}
-        pinnedCell={dock.pinnedCell}
-        onCellsChange={dock.customHover ? undefined : props.onCellsChange}
-        pinnedPoints={dock.pinnedPoints}
+        pinnedCell={docked ? dock.pinnedCell : pinnedCell}
+        onPinnedCellChange={docked ? undefined : onPinnedCellChange}
+        onCellsChange={docked ? undefined : props.onCellsChange}
+        pinnedPoints={docked ? dock.pinnedPoints : pinnedPoints}
         onColorbarHover={props.onColorbarHover}
         colorbarLabel={props.colorbarLabel}
         onClickAnnotation={props.onClickAnnotation}

@@ -31,7 +31,7 @@
  * see-through plot (a themed one's), the casings, the veil, and the loupe, are the page's color (`backdrop.ts`), not
  * plotly's guess (white).
  */
-import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { subplotAt, type Scene } from './scene'
 import type { MeasureText } from './legend'
 import type { Trace } from './schema'
@@ -80,9 +80,12 @@ export interface HoverLayerProps {
   longPress?: { current: TouchClaim | null }
   /** While a long press scrubs: what's under the finger, magnified, above it. `marksId`: the marks' group's id */
   loupe?: LoupeOptions | null
-  /** The pinned heatmap cell, when the caller keeps it (the hover dock): drawn, and a click on a cell only emits
-   *  `onClick`. Without it, the layer keeps its own. */
+  /** The pinned heatmap cell, when the caller keeps it (the hover dock, or the app): drawn, and a click on a cell
+   *  only emits `onClick`, unless `onPinnedCellChange` takes the pin. Without it, the layer keeps its own. */
   pinnedCell?: CellRef | null
+  /** The pin a click or tap on a cell (again: `null`), Enter, Escape or a tap elsewhere asks for: the layer's own
+   *  (`pinnedCell` unset), or for the caller to keep (`pinnedCell`, the app's) */
+  onPinnedCellChange?: (cell: CellRef | null) => void
   /** The pinned points, when the caller keeps them (the hover dock, in a figure with a heatmap): a mark on each (a dot
    *  in its trace's color, cased in the background's). Hovered points have one too, in a figure with heatmap cells or
    *  with this (fainter while anything's pinned; not a tap's) */
@@ -119,7 +122,7 @@ interface PointerState {
   touch?: boolean
 }
 
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss = false, unifiedHoverY, paused = false, scrub, longPress, loupe, pinnedCell, pinnedPoints, pinCells = true }: HoverLayerProps) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss = false, unifiedHoverY, paused = false, scrub, longPress, loupe, pinnedCell, onPinnedCellChange, pinnedPoints, pinCells = true }: HoverLayerProps) {
   const gRef = useRef<SVGGElement>(null)
   const [pointer, setPointer] = useState<PointerState | null>(null)
   // a long press's scrub under way (the loupe shows)
@@ -136,7 +139,22 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
   const [ownPin, setOwnPin] = useState<CellRef | null>(null)
   const controlled = pinnedCell !== undefined
   const pin = controlled ? pinnedCell : ownPin
-  useOutsideDismiss(!controlled && ownPin !== null, () => setOwnPin(null), (target, p) => tapsChart(gRef.current?.ownerSVGElement ?? null, target, p))
+  // (the pin a click asks for, from the one shown; kept, or asked of the caller)
+  const pinRef = useRef(pin)
+  pinRef.current = pin
+  const onPinRef = useRef(onPinnedCellChange)
+  onPinRef.current = onPinnedCellChange
+  const setPin = useCallback((next: CellRef | null) => {
+    const prev = pinRef.current ?? null
+    if (prev === next || sameCell(prev, next)) return
+    // (so a second call before the next render asks for nothing new)
+    pinRef.current = next
+    if (!controlled) setOwnPin(next)
+    onPinRef.current?.(next)
+  }, [controlled])
+  // (only a pin it can change: its own, or the caller's with `onPinnedCellChange`)
+  const pinsCells = !controlled || !!onPinnedCellChange
+  useOutsideDismiss(pinsCells && pin != null, () => setPin(null), (target, p) => tapsChart(gRef.current?.ownerSVGElement ?? null, target, p))
   const hovered: CellRef[] = result?.points.flatMap(p => p.cell && p.trace.kind === 'heatmap' ? [{ trace: p.trace.index, cell: p.cell }] : []) ?? []
   // (the app's: the hovered cell outlined, and the pin, as they change)
   const shown = useRef<CellsShown>({ hovered: null, pinned: null })
@@ -163,7 +181,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     const p = r.points.find(p => p.cell && p.trace.kind === 'heatmap')
     if (p?.cell && pinCells) {
       const ref: CellRef = { trace: p.trace.index, cell: p.cell }
-      if (!controlled) setOwnPin(prev => sameCell(prev, ref) ? null : ref)
+      if (pinsCells) setPin(sameCell(pinRef.current ?? null, ref) ? null : ref)
       kb.current = ref
       if (event.type === 'click' && focusRef.current && document.activeElement !== focusRef.current) {
         clickFocus.current = true
@@ -427,7 +445,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       } else if (e.key === 'Escape') {
         // (not `preventDefault`: the hover dock's Escape unpins too)
         setPointer(null)
-        if (!controlled) setOwnPin(null)
+        if (pinsCells) setPin(null)
       }
     },
   }

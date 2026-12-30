@@ -1,7 +1,7 @@
 // Fixtures for the backend interaction-parity page (`svg-interact.tsx`) and spec
 // (`e2e/svg-interaction-parity.spec.ts`): `<Plot>` props rendered by both backends.
 import type { PlotProps, XRange, XRangeInput } from 'pltly/react'
-import type { HoverCrossStyle, LegendItemRenderer } from 'pltly/svg'
+import type { CellRef, HoverCrossStyle, LegendItemRenderer, PointRef } from 'pltly/svg'
 import { chipItem } from './legend-chips'
 import { lineData, shadowData, recolorData, multiData, barData, baseLayout } from './fixtures'
 import { HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
@@ -41,6 +41,9 @@ export interface InteractFixture {
   /** A controlled x range (`xRange` / `onXRangeChange`): the panel keeps it in its state, from `initial`, and sets it to
    *  what `onXRangeChange` asks for, through `snap` (the app's own rule) if given. */
   xRange?: { initial: XRangeInput | null, snap?: (range: XRange | null) => XRangeInput | null }
+  /** The app keeps the pinned heatmap cell and points (`pinnedCell` / `pinnedPoints`, `on…Change`): the panel sets
+   *  them to what's asked, and "next" (which re-lays the cells out) moves them with their day (`shift`, `shiftPoint`) */
+  pin?: { shift: (cell: CellRef) => CellRef, shiftPoint: (point: PointRef) => PointRef }
 }
 
 /** plotly's legend treats a second click within `doubleClickDelay` (default 300ms) as a double-click;
@@ -982,6 +985,42 @@ function legendTargetFixtures(): InteractFixture[] {
           layout: { ...days.layout, dragmode: 'zoom', yaxis: { ...days.layout!.yaxis, fixedrange: true } },
           config: { ...days.config, touch: 'scrub', doubleClick: 'reset' } as PlotProps['config'],
         },
+      } satisfies InteractFixture
+    })(),
+    (() => {
+      const DAYS = 12
+      const years = [2021, 2022, 2023]
+      // view n: each row's days n columns right (wrapping), as /days lines its rows up on a holiday
+      const day = (c: number, n: number) => ((c - n) % DAYS + DAYS) % DAYS
+      const view = (n: number): InteractFixture['props'] => ({
+        data: [{
+          type: 'heatmap', x: Array.from({ length: DAYS }, (_, c) => c), y: years,
+          // (colored by day, so a shift shows)
+          z: years.map((_, r) => Array.from({ length: DAYS }, (_, c) => day(c, n) + r / 3)),
+          hovertext: years.map(y => Array.from({ length: DAYS }, (_, c) => `${y} day ${day(c, n)}`)),
+          hoverinfo: 'text', showscale: false,
+        } as unknown as PlotProps['data'][number], {
+          // (each column's day, on a line under the cells)
+          type: 'scatter', mode: 'lines+markers', xaxis: 'x', yaxis: 'y2', showlegend: false,
+          x: Array.from({ length: DAYS }, (_, c) => c), y: Array.from({ length: DAYS }, (_, c) => day(c, n)),
+          hovertext: Array.from({ length: DAYS }, (_, c) => `day ${day(c, n)}`), hoverinfo: 'text',
+        } as unknown as PlotProps['data'][number]],
+        hover: 'auto',
+        layout: {
+          margin: { t: 10, r: 10, b: 30, l: 50 }, height: 280, xaxis: { fixedrange: true },
+          yaxis: { fixedrange: true, dtick: 1, domain: [0.35, 1] }, yaxis2: { fixedrange: true, domain: [0, 0.28], range: [-1, 12] },
+        },
+        config: { touch: 'scrub' } as PlotProps['config'],
+      })
+      return {
+        id: 'heatmap-pin-kept',
+        title: 'The app keeps the pinned cell (`pinnedCell` / `onPinnedCellChange`): through a re-layout, the same day',
+        note: "click (on a phone, tap) a cell: the app pins it. \"next\" shifts each row's days a column right, and the app moves its pin with its day, so the same day stays pinned (docked on a phone, the readout too). Click it again, Escape, the dock's ×, or a click outside unpins. On a phone, a tap on the line under the cells pins its point (the app's too), which moves with its day the same way; \"pin the line's 3rd point\" has the app pin one itself (with a mouse, only the app does)",
+        svgOnly: true,
+        width: 520,
+        props: view(0),
+        next: (_, n) => view(n),
+        pin: { shift: ({ trace, cell: [r, c] }) => ({ trace, cell: [r, (c + 1) % DAYS] }), shiftPoint: ({ trace, index }) => ({ trace, index: (index + 1) % DAYS }) },
       } satisfies InteractFixture
     })(),
     ...(() => {
