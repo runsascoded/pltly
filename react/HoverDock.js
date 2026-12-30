@@ -9,7 +9,8 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
  *   its name, the value as its hover formats it), in the legend's order (a stack top-first), and the Total over a
  *   stack. `dock.render` replaces them and their head.
  * - **Hover shows, click pins**: a pinned x stays while the pointer moves elsewhere (as a pinned legend item does),
- *   until a click on it again, its ×, Escape, or a click outside the chart and dock.
+ *   until a click on it again, its ×, Escape, or a click anywhere but the chart's plot areas, legend items,
+ *   colorbars and controls, and the dock (`tapsChart`): outside the chart, or on its margins, tick labels or padding.
  * - **Touch**: hover is ignored; a tap pins, and a scrub (`touch: 'scrub'`, or `'pan'`'s long press) moves the pin.
  * - **Heatmaps**: a cell, not an x: its x, y, z and text (`DockCell`), the hovered one's and the pinned one's
  *   (`readout.cells`, to compare; by default the pinned one shows over the hovered one). A tap pins, and a scrub moves
@@ -29,10 +30,10 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
  * (`--pltly-dock-bg`), and only while something's hovered or pinned. It sticks to the screen's edge while the chart
  * runs past it (`position: sticky`), so a chart taller than the screen shows it too (`.pltly-float`, `[data-side]`).
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cellKey, pointX } from '../core/table-row.js';
-import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
-import { eventCell, eventPoints, sameCell, samePoints } from '../interaction/cells.js';
+import { tapsChart, useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
+import { eventCell, eventPoints, sameCell, sameCells, samePoints } from '../interaction/cells.js';
 import { LazyDockPanel } from './lazy.js';
 import { useMatchMedia } from './useMatchMedia.js';
 /** A second click on the same x this soon is the same click (stock plotly's second per tap) */
@@ -58,7 +59,7 @@ function eventKey(data, event) {
     const x = pointX(trace, p.pointIndex ?? p.pointNumber ?? 0);
     return x === null ? null : cellKey(x);
 }
-export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover }, container) {
+export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover, onCellsChange }, container) {
     const noHover = useMatchMedia('(hover: none)');
     const floating = !customHover && hover === 'float';
     const docked = floating || (!customHover && (hover === 'dock' || (hover === 'auto' && noHover)));
@@ -84,7 +85,9 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
     // (a click on plotly's chart ends on its drag cover, on `<body>`; a click outside clears the hover too, which a
     // pointer that left from over plotly's drag cover may not have)
     const dismiss = useCallback(() => { setPinned(null); setHovered(null); setPinnedCell(null); setHoveredCell(null); setPinnedPoints(null); setHoveredPoints(null); }, []);
-    useOutsideDismiss(docked && (pinned !== null || pinnedCell !== null || pinnedPoints !== null), dismiss, target => !!container.current?.contains(target) || !!target.closest('.dragcover'));
+    // (a tap the chart handles keeps it: on a plot area, a colorbar, a control; one on its margins, tick labels or
+    // padding doesn't)
+    useOutsideDismiss(docked && (pinned !== null || pinnedCell !== null || pinnedPoints !== null), dismiss, (target, p) => tapsChart(container.current, target, p));
     const handlers = useMemo(() => ({
         handleHover: event => {
             if (floating)
@@ -175,6 +178,17 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
             setHoveredPoints(null);
         },
     }), [data, noHover, container, floating, awayFrom, cells]);
+    // (the app's: the cells the readout shows, as they change)
+    const shown = useRef({ hovered: null, pinned: null });
+    const onCells = useRef(onCellsChange);
+    onCells.current = onCellsChange;
+    useEffect(() => {
+        const next = docked ? { hovered: hoveredCell, pinned: pinnedCell } : { hovered: null, pinned: null };
+        if (sameCells(shown.current, next))
+            return;
+        shown.current = next;
+        onCells.current?.(next);
+    }, [docked, hoveredCell, pinnedCell]);
     const hovermode = horizontal ? 'closest' : 'x';
     if (!docked)
         return { hovermode, node: null, place: plot => plot };

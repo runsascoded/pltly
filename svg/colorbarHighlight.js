@@ -28,8 +28,15 @@ export const highlightMatch = (z, [lo, hi], zrange) => {
     const c = clamp(z, zrange);
     return c >= lo && c <= hi;
 };
-/** How many of `cells` match `range` */
-export const highlightCount = (cells, range, zrange) => cells.reduce((n, c) => highlightMatch(c.z, range, zrange) ? n + 1 : n, 0);
+/** How many of a heatmap's cells match `range`: its `z`, rows of columns (`undefined` where there's no number) */
+export function highlightCount(z, range, zrange) {
+    let n = 0;
+    for (const row of z)
+        for (const v of row)
+            if (v !== undefined && highlightMatch(v, range, zrange))
+                n++;
+    return n;
+}
 /** The bar's value at pixel `y` (clamped to the bar): `zrange[0]` at its bottom, `zrange[1]` at its top */
 export function zAtY({ y: top, height }, [z0, z1], y) {
     const f = height > 0 ? min(max((top + height - y) / height, 0), 1) : 0;

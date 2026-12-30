@@ -15,6 +15,7 @@ import { mergePlotLayouts } from './mergePlotLayouts.js';
 import { dataTableOptions } from './data-table-options.js';
 import { LazyDataTable } from './lazy.js';
 import { useHoverDock } from './HoverDock.js';
+import { both } from './handlers.js';
 import { useTheme } from './useTheme.js';
 import { useFittedTicks } from './useFittedTicks.js';
 import { useMatchMedia } from './useMatchMedia.js';
@@ -54,6 +55,7 @@ export const SVG_UNSUPPORTED_PROPS = [
 const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', 'showTips', 'doubleClickDelay', 'deferAutoMargin']);
 const DOUBLE_CLICKS = [false, 'reset', 'autosize', 'reset+autosize'];
 const TOUCH_MODES = ['scroll', 'drag', 'scrub', 'pan'];
+const SCRUB_DIRECTIONS = ['sideways', 'any'];
 /** Throw `UnsupportedFeatureError` for props the SVG backend can't honor. */
 export function checkSvgProps(props, provider = {}) {
     for (const k of SVG_UNSUPPORTED_PROPS) {
@@ -74,6 +76,8 @@ export function checkSvgProps(props, provider = {}) {
         if (k === 'touchDrag' && typeof v === 'boolean')
             continue;
         if (k === 'touch' && TOUCH_MODES.includes(v))
+            continue;
+        if (k === 'scrub' && SCRUB_DIRECTIONS.includes(v))
             continue;
         if (k === 'loupe' && (typeof v === 'boolean' || (typeof v === 'object' && v !== null)))
             continue;
@@ -104,7 +108,7 @@ function SvgBackendView({ onDrawn, ...props }) {
     const mobileFix = !disableMobileFix && touch === 'scroll' && !lacksPan;
     const ref = useRef(null);
     // `hover: 'dock'`: the numbers under the chart, through the `customHover` events
-    const dock = useHoverDock({ data, layout: userLayout, hover: props.hover, dock: props.dock, customHover: ownCustomHover }, ref);
+    const dock = useHoverDock({ data, layout: userLayout, hover: props.hover, dock: props.dock, customHover: ownCustomHover, onCellsChange: props.onCellsChange }, ref);
     const customHover = ownCustomHover ?? dock.customHover;
     // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
     const hasCustomHover = !!customHover;
@@ -178,6 +182,6 @@ function SvgBackendView({ onDrawn, ...props }) {
     const plot = (_jsxs("div", { ref: ref, onMouseLeave: customHover?.handleMouseLeave, style: { width: '100%', ...(disableMobileFix ? {} : TOUCH_SAFE_STYLE), ...style }, onContextMenu: disableMobileFix ? undefined : e => e.preventDefault(), children: [_jsx(SvgPlot, { data: plotData, layout: layout, 
                 // fill the container, as the plotly backend's graph div does (`style={{ height: 540 }}`
                 // sizes the plot; with no container height, the default 450 applies)
-                style: FILL_HEIGHT, strict: strict, modules: props.modules, disableLegendHover: highlight ? true : props.disableLegendHover, disableSoloTrace: highlight ? true : props.disableSoloTrace, disableSoloDismiss: props.disableSoloDismiss, soloMode: highlight ? undefined : props.soloMode, traceNames: props.traceNames, soloTrace: props.soloTrace, onSoloTraceChange: props.onSoloTraceChange, externalActiveTrace: highlight ? highlight.activeTrace : props.externalActiveTrace, onActiveTraceChange: highlight ? undefined : props.onActiveTraceChange, onHoverTraceChange: highlight ? undefined : props.onHoverTraceChange, onResetSolo: props.onResetSolo, onLegendItem: props.onLegendItem, legendTip: props.legendTip, hiddenTraces: props.hiddenTraces, onHiddenTracesChange: props.onHiddenTracesChange, fadeOpacity: props.fadeOpacity, activeStyle: props.activeStyle, inactiveStyle: props.inactiveStyle, fadeInactiveAxis: props.fadeInactiveAxis, boldWeight: boldWeight ?? providerConfig.boldWeight ?? 600, legendPinStyle: props.legendPinStyle, onHover: customHover?.handleHover ?? props.onHover, onUnhover: customHover?.handleUnhover ?? props.onUnhover, onClick: customHover?.handleClick, pinnedCell: dock.pinnedCell, pinnedPoints: dock.pinnedPoints, onColorbarHover: props.onColorbarHover, colorbarLabel: props.colorbarLabel, onClickAnnotation: props.onClickAnnotation, onHoverAnnotation: props.onHoverAnnotation, onUnhoverAnnotation: props.onUnhoverAnnotation, disableHoverDismiss: props.disableHoverDismiss, unifiedHoverY: props.unifiedHoverY, linkedTraces: props.linkedTraces, legendItem: props.legendItem, legendButtons: props.legendButtons, onScene: onScene, onRelayout: onRelayout, doubleClick: props.config?.doubleClick, touch: touch, loupe: props.config?.loupe, scrollZoom: props.config?.scrollZoom, xRange: xRange, onXRangeChange: props.onXRangeChange, onError: props.onError, errorFallback: props.errorFallback }), legendRow] }));
+                style: FILL_HEIGHT, strict: strict, modules: props.modules, disableLegendHover: highlight ? true : props.disableLegendHover, disableSoloTrace: highlight ? true : props.disableSoloTrace, disableSoloDismiss: props.disableSoloDismiss, soloMode: highlight ? undefined : props.soloMode, traceNames: props.traceNames, soloTrace: props.soloTrace, onSoloTraceChange: props.onSoloTraceChange, externalActiveTrace: highlight ? highlight.activeTrace : props.externalActiveTrace, onActiveTraceChange: highlight ? undefined : props.onActiveTraceChange, onHoverTraceChange: highlight ? undefined : props.onHoverTraceChange, onResetSolo: props.onResetSolo, onLegendItem: props.onLegendItem, legendTip: props.legendTip, hiddenTraces: props.hiddenTraces, onHiddenTracesChange: props.onHiddenTracesChange, fadeOpacity: props.fadeOpacity, activeStyle: props.activeStyle, inactiveStyle: props.inactiveStyle, fadeInactiveAxis: props.fadeInactiveAxis, boldWeight: boldWeight ?? providerConfig.boldWeight ?? 600, legendPinStyle: props.legendPinStyle, onHover: both(customHover?.handleHover, props.onHover), onUnhover: both(customHover?.handleUnhover, props.onUnhover), onClick: both(customHover?.handleClick, props.onClick), pinnedCell: dock.pinnedCell, onCellsChange: dock.customHover ? undefined : props.onCellsChange, pinnedPoints: dock.pinnedPoints, onColorbarHover: props.onColorbarHover, colorbarLabel: props.colorbarLabel, onClickAnnotation: props.onClickAnnotation, onHoverAnnotation: props.onHoverAnnotation, onUnhoverAnnotation: props.onUnhoverAnnotation, disableHoverDismiss: props.disableHoverDismiss, unifiedHoverY: props.unifiedHoverY, linkedTraces: props.linkedTraces, legendItem: props.legendItem, legendButtons: props.legendButtons, onScene: onScene, onRelayout: onRelayout, doubleClick: props.config?.doubleClick, touch: touch, scrub: props.config?.scrub, loupe: props.config?.loupe, scrollZoom: props.config?.scrollZoom, xRange: xRange, onXRangeChange: props.onXRangeChange, onError: props.onError, errorFallback: props.errorFallback }), legendRow] }));
     return dock.place(plot);
 }

@@ -20,13 +20,13 @@ import type { ColorbarRenderOpts } from './useColorbarHighlight.js';
 import { type MeasureText } from './legend.js';
 import { type StyleFn } from '../interaction/fade.js';
 import { type LegendTipFn, type OnLegendItem } from '../interaction/legend-targets.js';
-import type { CellRef, PointRef } from '../interaction/cells.js';
+import type { CellRef, CellsShown, PointRef } from '../interaction/cells.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
 import { type HoverEvent } from './HoverLayer.js';
 import { type LegendItemRenderer, type LegendRenderOpts } from './LegendLayer.js';
 import { type LegendButtons } from './legendButtons.js';
 import type { HeatmapModule, ScatterglModule, SvgModule } from './modules.js';
-import type { DoubleClick, TouchMode } from './pan.js';
+import type { DoubleClick, ScrubDirection, TouchMode } from './pan.js';
 import type { RelayoutUpdate } from './usePan.js';
 import { type ErrorFallback } from './PlotErrorBoundary.js';
 import { type XRange, type XRangeInput } from '../core/x-range.js';
@@ -120,6 +120,10 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
      *  only emits `onClick`. Without it, the plot keeps its own: a click or tap on a cell pins it (again unpins), as
      *  Enter does the keyboard's; Escape or a click elsewhere unpins. `clickmode: 'none'`: no pin */
     pinnedCell?: CellRef | null;
+    /** A heatmap's cells the plot shows changed: the hovered one (a mouse's, the keyboard's, a scrub's; not a tap's, whose
+     *  cell is the click's) and the pinned one (its own, or `pinnedCell`), each `null` with none. Not called at first,
+     *  with neither. */
+    onCellsChange?: (cells: CellsShown) => void;
     /** The pinned points, when the app keeps them (`<SvgBackend>`'s hover dock does, in a figure with a heatmap): a
      *  mark on each (a dot in its trace's color, cased in the background's). Hovered points have one too, in a figure
      *  with heatmap cells or with this (fainter while anything's pinned) */
@@ -159,6 +163,10 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
      *  one finger does (`loupe` magnifies what's under it). See `TouchMode`. plotly's touch drags pan or zoom wherever
      *  `dragmode` allows. */
     touch?: TouchMode;
+    /** With `touch: 'scrub'`: which one-finger drags on a plot area move the hover. `'sideways'` (default): those mostly
+     *  sideways, and a vertical swipe scrolls the page. `'any'`: all of them, so the page scrolls only from outside the
+     *  plot areas (the margins, tick labels, the legend, the page beside the plot). See `ScrubDirection`. */
+    scrub?: ScrubDirection;
     /** With `touch: 'pan'`: while a long press moves the hover, what's under the finger, magnified, in a circle above it
      *  (a heatmap's hovered cell outlined), as it would otherwise hide it. `true`: 96px across, at 2.5×. Default off */
     loupe?: boolean | {

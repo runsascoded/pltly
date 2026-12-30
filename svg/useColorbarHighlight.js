@@ -87,7 +87,7 @@ export function useColorbarHighlight(scene, container, { fadeOpacity, colorbarLa
         const mark = live && scene?.heatmaps.find(h => h.trace === live.trace);
         const e = live && cb ? (() => {
             const range = highlightRange(live.z, cb.highlight, cb.zrange);
-            return { curveNumber: live.trace, z: live.z, range, cells: mark ? highlightCount(mark.image.cells, range, mark.zrange) : 0 };
+            return { curveNumber: live.trace, z: live.z, range, cells: mark ? highlightCount(mark.z, range, mark.zrange) : 0 };
         })() : null;
         const key = e && JSON.stringify(e);
         if (key === fired.current)

@@ -12,7 +12,8 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  *   off the plot clears it (`src/interaction/hoverDismiss.ts`, shared with the plotly backend).
  * - touch, `scrub` (`touch: 'scrub'`): one finger dragged mostly sideways from the plot area moves
  *   the hover with it (with `onHover` events), and the hover stays when it lifts. A swipe the
- *   browser takes as a scroll (`pointercancel`), or a second finger, clears it.
+ *   browser takes as a scroll (`pointercancel`), or a second finger, clears it. `scrub: 'any'`: dragged any way (the
+ *   page doesn't scroll under it: a non-passive `touchmove`), so the page scrolls only from outside the plot areas.
  * - touch, a long press (`touch: 'pan'`, `longPress`): a finger held still `LONG_PRESS_MS` (a pan hasn't taken it) scrubs
  *   from there, as `scrub`'s, in any direction (the page stays put), and it's no tap or click when it lifts. `loupe`
  *   draws what's under the finger, magnified, above it meanwhile.
@@ -20,7 +21,8 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  *
  * Heatmap cells: the hovered one has an outline (a ring in the font color, cased in the background's, just outside
  * the cell; not a tap's), as has the pinned one (`pltly-heatmap-cell--pinned`; the hovered one's is fainter then). A click or tap
- * on a cell pins it (again unpins); Escape or a click elsewhere unpins. A tab stop over the panel takes the keyboard:
+ * on a cell pins it (again unpins); Escape or a click elsewhere unpins, but on a plot area, a legend item or a colorbar
+ * (`tapsChart`). A tab stop over the panel takes the keyboard:
  * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears. Other traces' hovered points in
  * such a figure have a mark (`pltly-point-mark`: a dot in the trace's color, cased in the background's), as have the
  * caller's pinned ones (`pinnedPoints`: the hover dock's). A heatmap's `hovercross`: while a mouse or the keyboard
@@ -39,8 +41,8 @@ import { SymbolShapes } from './LegendLayer.js';
 import { TextAt } from './TextLines.js';
 import { listenHoverDismiss } from '../interaction/hoverDismiss.js';
 import { movedBeyondTap, pointOf, touchSequence } from '../interaction/tap.js';
-import { sameCell } from '../interaction/cells.js';
-import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
+import { sameCell, sameCells } from '../interaction/cells.js';
+import { tapsChart, useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
 import { useBackdropColor } from './backdrop.js';
 const STEPS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 const { abs, max, min } = Math;
@@ -51,7 +53,7 @@ const LOUPE_GAP = 36;
 /** `hovercross`: the bands' opacity (in the font's color), and the rails' (`outline`) */
 const CROSS_BAND = 0.12;
 const CROSS_RAIL = 0.8;
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false, longPress, loupe, pinnedCell, pinnedPoints, pinCells = true }) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss = false, unifiedHoverY, paused = false, scrub, longPress, loupe, pinnedCell, pinnedPoints, pinCells = true }) {
     const gRef = useRef(null);
     const [pointer, setPointer] = useState(null);
     // a long press's scrub under way (the loupe shows)
@@ -67,8 +69,18 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     const [ownPin, setOwnPin] = useState(null);
     const controlled = pinnedCell !== undefined;
     const pin = controlled ? pinnedCell : ownPin;
-    useOutsideDismiss(!controlled && ownPin !== null, () => setOwnPin(null), target => !!gRef.current?.ownerSVGElement?.contains(target));
+    useOutsideDismiss(!controlled && ownPin !== null, () => setOwnPin(null), (target, p) => tapsChart(gRef.current?.ownerSVGElement ?? null, target, p));
     const hovered = result?.points.flatMap(p => p.cell && p.trace.kind === 'heatmap' ? [{ trace: p.trace.index, cell: p.cell }] : []) ?? [];
+    // (the app's: the hovered cell outlined, and the pin, as they change)
+    const shown = useRef({ hovered: null, pinned: null });
+    const shownHover = pointer?.silent ? null : hovered[0] ?? null;
+    useEffect(() => {
+        const next = { hovered: shownHover, pinned: pin ?? null };
+        if (sameCells(shown.current, next))
+            return;
+        shown.current = next;
+        onCellsChange?.(next);
+    });
     const panel = useMemo(() => cellsPanel(model), [model]);
     // the casings' color, and the loupe's ground: the plot's background, or the page's behind a see-through plot
     const backdrop = useBackdropColor(gRef, !!model.seeThrough && (panel !== null || pinnedPoints !== undefined || !!loupe));
@@ -119,7 +131,11 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         // `mouseleave` up the tree) would hover again, emitting `onHover`, then clear it: they come with no pointer events
         // of their own, so mouse events count only after a pointer event that isn't a touch's
         let touchLast = false;
-        const onPointer = (e) => { touchLast = e.pointerType === 'touch'; };
+        const onPointer = (e) => {
+            touchLast = e.pointerType === 'touch';
+            if (e.type === 'pointerdown')
+                noClick = false;
+        };
         const onMove = (e) => {
             if (touchLast)
                 return;
@@ -142,9 +158,10 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             const p = pointOf(e);
             touches.down(e, onPlotArea(e.target, p) ? p : null);
         };
-        // (a long press's scrub, ended: no tap, nor the click a browser may send after it)
+        // (a long press's scrub, ended: no tap)
         let pressed = false;
-        let noClickUntil = 0;
+        // (a scrub, ended: not the click a browser may send after it, which comes before the next press)
+        let noClick = false;
         const onTouchEnd = (e) => {
             const seq = touches.up(e);
             if (pressed) {
@@ -160,7 +177,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         const onMouseDown = (e) => { mouseDown = pointOf(e); scrubbed = false; };
         const onPlotClick = (e) => {
             const p = { x: e.clientX, y: e.clientY };
-            if (!onPlotArea(e.target, p) || movedBeyondTap(mouseDown, p) || performance.now() < noClickUntil)
+            if (!onPlotArea(e.target, p) || movedBeyondTap(mouseDown, p) || noClick)
                 return;
             const r = hoverPoints(sceneRef.current.hover, local(p));
             if (r?.points.length)
@@ -229,9 +246,9 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
                     }
                     return;
                 }
-                // (mostly vertical is the browser's: a scroll, then `pointercancel`)
+                // (mostly vertical is the browser's: a scroll, then `pointercancel`; unless `scrub: 'any'`)
             }
-            else if (!scrubbing && abs(p.x - finger.start.x) < abs(p.y - finger.start.y))
+            else if (!scrubbing && scrub === 'sideways' && abs(p.x - finger.start.x) < abs(p.y - finger.start.y))
                 return;
             scrubbing = scrubbed = true;
             setHeld(true);
@@ -243,8 +260,9 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             fingers = max(0, fingers - 1);
             if (!finger || e.pointerId !== finger.id)
                 return;
-            if (claim && scrubbing)
-                noClickUntil = performance.now() + 500;
+            // (a scrub, ended: no click, though the browser may send one after a short one)
+            if (scrubbing && (claim || movedBeyondTap(finger.start, { x: e.clientX, y: e.clientY })))
+                noClick = true;
             setHeld(false);
             endPress();
             if (e.type === 'pointercancel' && scrubbing) {
@@ -254,15 +272,16 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             finger = null;
             scrubbing = false;
         };
-        // a long press's scrub: the page doesn't scroll under it (a non-passive `touchmove`; `touch-action` is `pan-y`),
-        // and no menu opens
+        // a long press's scrub, or `scrub: 'any'`'s: the page doesn't scroll under it (a non-passive `touchmove`, from
+        // the first; `touch-action` is `pan-y`, and Chrome ignores it inside an `<svg>`), and no menu opens
+        const own = !!claim || scrub === 'any';
         const onPressMove = (e) => { if (scrubbing && e.cancelable)
             e.preventDefault(); };
         const onContextMenu = (e) => { if (finger)
             e.preventDefault(); };
         const style = svg.style;
         const [callout, select] = [style.getPropertyValue('-webkit-touch-callout'), style.getPropertyValue('user-select')];
-        if (claim) {
+        if (own) {
             style.setProperty('-webkit-touch-callout', 'none');
             style.setProperty('user-select', 'none');
             svg.addEventListener('touchmove', onPressMove, { passive: false });
@@ -302,7 +321,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             document.removeEventListener('pointercancel', onFingerUp);
             svg.removeEventListener('touchmove', onPressMove);
             svg.removeEventListener('contextmenu', onContextMenu);
-            if (claim) {
+            if (own) {
                 style.setProperty('-webkit-touch-callout', callout);
                 style.setProperty('user-select', select);
             }

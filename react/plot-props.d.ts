@@ -85,10 +85,13 @@ export interface PlotBaseProps {
     onXRangeChange?: (range: XRange | null) => void;
     /** Trace names for legend interaction (auto-detected from data if omitted) */
     traceNames?: string[];
-    /** Called on Plotly `plotly_hover` event (raw trace hover, not legend hover) */
+    /** Called on Plotly `plotly_hover` event (raw trace hover, not legend hover), whatever shows it (the hover dock, a
+     *  `customHover`, the box) */
     onHover?: (event: any) => void;
     /** Called on Plotly `plotly_unhover` event */
     onUnhover?: (event: any) => void;
+    /** Called on Plotly `plotly_click` event: a click or tap on the plot area that hits a point (the hover dock pins it) */
+    onClick?: (event: any) => void;
     /** How to handle non-solo traces: 'fade' (opacity/color) or 'hide' (visible: false).
      *  Use 'hide' for stacked bar charts where fading doesn't remove the trace from the stack.
      *  Default: 'fade' */

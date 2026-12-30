@@ -11,7 +11,7 @@ export interface ColorbarHighlight {
 }
 export declare const DEFAULT_HIGHLIGHT_BAND = 0.05;
 /** `onColorbarHover`'s event: trace `curveNumber`'s colorbar at value `z`, the values it picks (`range`), and how many
- *  of its cells match (those drawn: all of them, unless zoomed far in) */
+ *  of its cells match (all of them, in view or not) */
 export interface ColorbarHoverEvent {
     curveNumber: number;
     z: number;
@@ -27,10 +27,8 @@ export declare function colorbarHighlight(opts: {
 export declare function highlightRange(v: number, { mode, band }: ColorbarHighlight, zrange: readonly [number, number]): [number, number];
 /** Whether a cell of value `z` matches `range`: by its color's value (clamped to `zrange`) */
 export declare const highlightMatch: (z: number, [lo, hi]: readonly [number, number], zrange: readonly [number, number]) => boolean;
-/** How many of `cells` match `range` */
-export declare const highlightCount: (cells: readonly {
-    z: number;
-}[], range: readonly [number, number], zrange: readonly [number, number]) => number;
+/** How many of a heatmap's cells match `range`: its `z`, rows of columns (`undefined` where there's no number) */
+export declare function highlightCount(z: readonly (readonly (number | undefined)[])[], range: readonly [number, number], zrange: readonly [number, number]): number;
 /** The bar's value at pixel `y` (clamped to the bar): `zrange[0]` at its bottom, `zrange[1]` at its top */
 export declare function zAtY({ y: top, height }: {
     y: number;

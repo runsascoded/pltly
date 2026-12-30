@@ -7,8 +7,16 @@ export interface CellRef {
     cell: readonly [number, number];
 }
 export declare const sameCell: (a: CellRef | null | undefined, b: CellRef | null | undefined) => boolean;
+/** The same `CellsShown`: each the same cell, or both none */
+export declare const sameCells: (a: CellsShown, b: CellsShown) => boolean;
 /** A point of a trace, as hover events name it (`curveNumber`, `pointNumber`): the hover dock's points, in a figure with a
  *  heatmap, and their marks (`<SvgPlot pinnedPoints>`) */
+/** The heatmap cells a chart shows: the hovered one (a mouse's, the keyboard's, a scrub's; not a tap's) and the pinned
+ *  one (`onCellsChange`) */
+export interface CellsShown {
+    hovered: CellRef | null;
+    pinned: CellRef | null;
+}
 export interface PointRef {
     trace: number;
     index: number;

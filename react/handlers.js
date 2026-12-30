@@ -1,0 +1,5 @@
+/** Both handlers, one after the other; either alone; or neither (`undefined`). Internal: both backends' `<Plot>` call
+ *  the app's `onHover` / `onUnhover` / `onClick` after the hover dock's (or a `customHover`'s). */
+export function both(a, b) {
+    return a && b ? e => { a(e); b(e); } : a ?? b;
+}

@@ -8,7 +8,8 @@
  *   its name, the value as its hover formats it), in the legend's order (a stack top-first), and the Total over a
  *   stack. `dock.render` replaces them and their head.
  * - **Hover shows, click pins**: a pinned x stays while the pointer moves elsewhere (as a pinned legend item does),
- *   until a click on it again, its ×, Escape, or a click outside the chart and dock.
+ *   until a click on it again, its ×, Escape, or a click anywhere but the chart's plot areas, legend items,
+ *   colorbars and controls, and the dock (`tapsChart`): outside the chart, or on its margins, tick labels or padding.
  * - **Touch**: hover is ignored; a tap pins, and a scrub (`touch: 'scrub'`, or `'pan'`'s long press) moves the pin.
  * - **Heatmaps**: a cell, not an x: its x, y, z and text (`DockCell`), the hovered one's and the pinned one's
  *   (`readout.cells`, to compare; by default the pinned one shows over the hovered one). A tap pins, and a scrub moves
@@ -30,7 +31,7 @@
  */
 import { type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { type TableCell, type TableLayout, type TableTrace } from '../core/table-row.js';
-import { type CellRef, type PointRef } from '../interaction/cells.js';
+import { type CellRef, type CellsShown, type PointRef } from '../interaction/cells.js';
 export type { PointRef };
 import type { CustomHoverHandlers } from './plot-props.js';
 export type HoverPlacement = 'box' | 'dock' | 'float' | 'auto';
@@ -107,6 +108,8 @@ export interface HoverDockProps {
     dock?: HoverDockOptions;
     /** An app's own `customHover`: no dock */
     customHover?: CustomHoverHandlers;
+    /** Docked, a heatmap's: the hovered cell (a mouse's, a scrub's) or the pinned one changed, as the readout shows them */
+    onCellsChange?: (cells: CellsShown) => void;
 }
 export interface HoverDock {
     /** Docked: the handlers both backends take as `customHover` (events only, no box) */
@@ -123,4 +126,4 @@ export interface HoverDock {
     /** Docked, in a figure with a heatmap: the pinned points, for the plot's marks (`<SvgPlot pinnedPoints>`) */
     pinnedPoints?: readonly PointRef[] | null;
 }
-export declare function useHoverDock({ data, layout, hover, dock, customHover }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock;
+export declare function useHoverDock({ data, layout, hover, dock, customHover, onCellsChange }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock;

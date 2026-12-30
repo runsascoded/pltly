@@ -2,8 +2,8 @@ import { type Scene } from './scene.js';
 import type { MeasureText } from './legend.js';
 import type { Trace } from './schema.js';
 import { type PlacedEventPoint } from './hover.js';
-import type { TouchClaim } from './pan.js';
-import { type CellRef, type PointRef } from '../interaction/cells.js';
+import type { ScrubDirection, TouchClaim } from './pan.js';
+import { type CellRef, type CellsShown, type PointRef } from '../interaction/cells.js';
 /** plotly `plotly_hover` / `plotly_unhover` event data (the fields consumers read). */
 export interface HoverEvent {
     points: PlacedEventPoint[];
@@ -28,8 +28,10 @@ export interface HoverLayerProps {
     unifiedHoverY?: number;
     /** No hover while set (e.g. during a pan). */
     paused?: boolean;
-    /** One finger dragged sideways moves the hover (`touch: 'scrub'`). */
-    scrub?: boolean;
+    /** The hovered cell (not a tap's) or the pinned one changed */
+    onCellsChange?: (cells: CellsShown) => void;
+    /** One finger dragged on the plot area moves the hover (`touch: 'scrub'`): sideways, or (`'any'`) any way. */
+    scrub?: ScrubDirection;
     /** A long press, then a drag, moves the hover (`touch: 'pan'`): which gesture a finger is, shared with the pan */
     longPress?: {
         current: TouchClaim | null;
@@ -55,4 +57,4 @@ export interface LoupeOptions {
     size?: number;
     zoom?: number;
 }
-export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss, unifiedHoverY, paused, scrub, longPress, loupe, pinnedCell, pinnedPoints, pinCells }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;
+export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss, unifiedHoverY, paused, scrub, longPress, loupe, pinnedCell, pinnedPoints, pinCells }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;

@@ -282,6 +282,9 @@ export interface HeatmapMark {
     yaxis: YAxisId;
     /** Its color range (`zmin`, `zmax`): a cell's color's value is its z clamped to it. */
     zrange: [number, number];
+    /** Its cells' values, rows of columns (`undefined` where there's no number), in view or not (`image` has those in
+     *  view): what a colorbar highlight counts */
+    z: readonly (readonly (number | undefined)[])[];
 }
 /** A scatter label (plotly `g.textpoint`): a `<text>` at `(x, y)`, its first line's baseline. */
 export interface ScatterText {

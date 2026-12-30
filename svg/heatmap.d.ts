@@ -80,10 +80,13 @@ export interface HeatmapImage {
 /**
  * plotly: heatmap/plot.ts (`zsmooth` false or `'fast'`) — the image's box (at most half a plot past each side, unless
  * `fast`) and its cells. `c2p`: calcdata → pixels from the axis's offset (`undefined` where it has none). `color`: z →
- * channels (rounded here, as plotly's).
+ * channels (rounded here, as plotly's); `colors`: their strings, by z, kept from a layout to the next. Only the cells in view are painted (with `'fast'`, a cell past each edge, for
+ * its smoothing): plotly paints the rest for its pans to show, where ours lay the cells out again, so a heatmap much
+ * wider than its view (a pan's room) costs what its view does.
  */
-export declare function heatmapImage(calc: HeatmapCalc, { color, xgap, ygap, zsmooth }: {
+export declare function heatmapImage(calc: HeatmapCalc, { color, colors, xgap, ygap, zsmooth }: {
     color: (z: number) => ColorArray;
+    colors?: Map<number, string>;
     xgap?: number;
     ygap?: number;
     zsmooth?: false | 'fast';

@@ -7,6 +7,7 @@ import { useTheme } from './useTheme.js';
 import { dataTableOptions } from './data-table-options.js';
 import { LazyDataTable } from './lazy.js';
 import { useHoverDock } from './HoverDock.js';
+import { both } from './handlers.js';
 import { useMatchMedia } from './useMatchMedia.js';
 import { legendPartBox, legendTargetAt, useLegendHover } from './useLegendHover.js';
 import { canHover, LegendTip, tipAnchor } from './LegendTip.js';
@@ -144,7 +145,7 @@ export function Plot(props) {
  *
  * All features can be individually disabled.
  */
-export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, layout: userLayout, config: userConfig, style, datatable, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, fitTicks = true, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, unifiedHoverY, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover: ownCustomHover, hover, dock: dockOpts, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, onLegendItem, legendTip, hiddenTraces, onHiddenTracesChange, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, onError, xRange, onXRangeChange, }) {
+export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, layout: userLayout, config: userConfig, style, datatable, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, fitTicks = true, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, unifiedHoverY, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onClick: userOnClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover: ownCustomHover, hover, dock: dockOpts, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, onLegendItem, legendTip, hiddenTraces, onHiddenTracesChange, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, onError, xRange, onXRangeChange, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     // traces toggled off in the legend (`legend.swatch.click: 'toggle'`), with their shadows: `legendonly`
@@ -870,17 +871,16 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
         });
         if (onDoubleClick)
             bind('plotly_doubleclick', onDoubleClick);
-        if (customHover) {
-            bind('plotly_hover', customHover.handleHover);
-            bind('plotly_unhover', customHover.handleUnhover);
-            bind('plotly_click', customHover.handleClick);
-        }
-        else {
-            if (userOnHover)
-                bind('plotly_hover', userOnHover);
-            if (userOnUnhover)
-                bind('plotly_unhover', userOnUnhover);
-        }
+        // (the app's own events too, whatever shows the hover: one handler an event, which `bind` keeps to unbind)
+        const hover = both(customHover?.handleHover, userOnHover);
+        const unhover = both(customHover?.handleUnhover, userOnUnhover);
+        const click = both(customHover?.handleClick, userOnClick);
+        if (hover)
+            bind('plotly_hover', hover);
+        if (unhover)
+            bind('plotly_unhover', unhover);
+        if (click)
+            bind('plotly_click', click);
         // Annotation click/hover events are wired via native DOM in
         // useAnnotationEvents (called from afterRender), not via Plotly's
         // event emitter — see annotation-events-native-dom spec.

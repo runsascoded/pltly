@@ -3,10 +3,33 @@ import { pointOf, movedBeyondTap } from './tap.js';
 /** Elements whose clicks never dismiss: either backend's legend items and annotations, and consumer opt-outs. Apps
  *  with a document click handler of their own (e.g. "unpin all") can skip the same targets with it. */
 export const KEEP_PIN_SELECTOR = '.legend .traces, .pltly-legend-item, .js-plotly-plot .annotation, .pltly-annotation, [data-pltly-keep-pin]';
+/** Either backend's plot areas: the SVG backend's backgrounds, plotly's drag rects over them */
+const PLOT_AREAS = '.pltly-plot-bg, .draglayer .nsewdrag';
+/** A chart's other parts that take taps: colorbars (the SVG backend's highlight), and HTML controls */
+const CHART_CONTROLS = '.pltly-colorbar, .colorbar, button, a[href], input, select, textarea, [role="button"]';
+/**
+ * Whether a tap at `p` on `target` is one a chart in `root` handles itself: on a plot area (by the point, so a mark,
+ * a label or a canvas over one counts; plotly's drag cover, which a click on its plot area ends on, too), a colorbar,
+ * or a control. A pin of the chart's (a heatmap's cell, the hover dock's) stays through such a tap, and goes with one
+ * elsewhere in it: a margin, tick labels, the title, the legend's background, the container's padding.
+ */
+export function tapsChart(root, target, p) {
+    if (!root)
+        return false;
+    const inside = root.contains(target);
+    if (!inside && !target.closest('.dragcover'))
+        return false;
+    if (inside && target.closest(CHART_CONTROLS))
+        return true;
+    return !!p && Array.from(root.querySelectorAll(PLOT_AREAS)).some(el => {
+        const r = el.getBoundingClientRect();
+        return p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
+    });
+}
 /**
  * Outside-click/tap dismiss, renderer-agnostic: a document-level click whose target isn't a legend
- * item, an annotation, a `[data-pltly-keep-pin]` region (or descendant), or anything `keep(target)` claims calls
- * `onDismiss`. Only genuine taps/clicks count: the `touchend` ending a page scroll (or the
+ * item, an annotation, a `[data-pltly-keep-pin]` region (or descendant), or anything `keep(target, point)` claims (the
+ * point where it began) calls `onDismiss`. Only genuine taps/clicks count: the `touchend` ending a page scroll (or the
  * `mouseup` ending a drag) moved beyond the tap threshold (`./tap`) and is ignored. Escape dismisses too, unless
  * something handled it first (`defaultPrevented`: an app's modal or menu closing, say).
  *
@@ -34,7 +57,7 @@ export function useOutsideDismiss(enabled, onDismiss, keep) {
                 return;
             if (target.closest(KEEP_PIN_SELECTOR))
                 return;
-            if (keepRef.current?.(target))
+            if (keepRef.current?.(target, start ?? pointOf(e)))
                 return;
             onDismissRef.current();
         };

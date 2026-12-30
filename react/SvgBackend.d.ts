@@ -1,6 +1,7 @@
 import type { PlotBaseProps } from './plot-props.js';
+import type { CellsShown } from '../interaction/cells.js';
 import type { UseTraceHighlightReturn } from './useTraceHighlight.js';
-import type { DoubleClick, TouchMode } from '../svg/pan.js';
+import type { DoubleClick, ScrubDirection, TouchMode } from '../svg/pan.js';
 import { type SvgPlotProps } from '../svg/SvgPlot.js';
 import { type Layout as SvgLayout, type Trace as SvgTrace } from '../svg/schema.js';
 /** `<Plot>` props with no SVG-backend implementation yet (any value throws). */
@@ -14,6 +15,9 @@ export interface SvgConfig {
      *  `'scrub'` or `'pan'`, `<Plot>`'s mobile layout (`dragmode: false`, `fixedrange` axes on touch-primary devices) is left
      *  out: the app has opted into touch gestures, and that layout exists to keep touch scrolling. */
     touch?: TouchMode;
+    /** Not plotly's: with `touch: 'scrub'`, which one-finger drags on a plot area move the hover (default
+     *  `'sideways'`; `'any'`: the page scrolls only from outside the plot areas); see `<SvgPlot scrub>` */
+    scrub?: ScrubDirection;
     /** @deprecated `touch: 'drag'` (`true`) or `'scroll'`. */
     touchDrag?: boolean;
     /** Not plotly's: with `touch: 'pan'`, what's under a long press's finger, magnified, above it; see `<SvgPlot loupe>` */
@@ -36,6 +40,10 @@ export interface SvgConfig {
 export interface SvgBackendProps extends PlotBaseProps {
     data: SvgTrace[];
     layout?: SvgLayout;
+    /** A heatmap's cells the chart shows changed: the hovered one (a mouse's, the keyboard's, a scrub's; not a tap's) and
+     *  the pinned one, each `null` with none; docked (`hover: 'dock'`, or `'auto'` on a phone), as the dock's readout
+     *  shows them (`readout.cells`), else the plot's own (`<SvgPlot onCellsChange>`). Not called at first, with neither. */
+    onCellsChange?: (cells: CellsShown) => void;
     config?: SvgConfig;
     /** Only `0` (or `'auto'`, the same here): the SVG backend doesn't pre-reserve bold legend text's width. */
     legendLetterSpacing?: 0 | 'auto';
