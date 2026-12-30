@@ -21,7 +21,8 @@ export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize'
  *  - `'scroll'` (default): a swipe scrolls the page; a tap shows the hover there.
  *  - `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does, and the page doesn't scroll.
  *  - `'scrub'`: one finger dragged sideways moves the hover with it (no pan, no scroll), and the hover stays when it
- *    lifts; a vertical swipe scrolls the page (`touch-action: pan-y`); two fingers pan x with their midpoint, and pinch
+ *    lifts; a vertical swipe scrolls the page (`touch-action: pan-y`), or, with `ScrubDirection` `'any'`, moves the
+ *    hover too (the page scrolls from outside the plot areas); two fingers pan x with their midpoint, and pinch
  *    it about them once their distance apart changes by `PINCH_DEADZONE` (a slide, or a turn, doesn't zoom); a double
  *    tap is a double-click.
  *  - `'pan'`: one finger dragged sideways pans x, and a vertical swipe scrolls the page; two fingers zoom x about
@@ -29,6 +30,12 @@ export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize'
  *    drag, moves the hover with the finger (`'scrub'`'s, which stays when it lifts; `loupe` magnifies what's under
  *    it); a double tap is a double-click. */
 export type TouchMode = 'scroll' | 'drag' | 'scrub' | 'pan'
+
+/** With `touch: 'scrub'`, which one-finger drags on a plot area move the hover: `'sideways'` (default) those mostly
+ *  sideways, a vertical swipe scrolling the page; `'any'` all of them, so the page scrolls only from outside the plot
+ *  areas (the margins, tick labels, the legend, the page beside the plot). Either way two fingers pan and pinch x, and
+ *  one on an x axis's tick labels pans it. */
+export type ScrubDirection = 'sideways' | 'any'
 
 /** A finger on the plot area with `touch: 'pan'`, and which gesture has it: a pan (`usePan`) or a long press's scrub
  *  (`HoverLayer`). The first to claim it keeps it (`<SvgPlot>` shares one between them). */

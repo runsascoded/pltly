@@ -18,12 +18,14 @@ describe('checkSvgProps', () => {
       msg({ config: { scrollZoom: 'cartesian' } }),
       msg({ config: { editable: true } }),
       msg({ config: { touch: 'pinch' } as object }),
+      msg({ config: { touch: 'scrub', scrub: 'vertical' } as object }),
     ]).toEqual([
       'UnsupportedFeatureError: <SvgBackend> brush',
       'UnsupportedFeatureError: <SvgBackend> legendLetterSpacing',
       'UnsupportedFeatureError: <SvgBackend> config.scrollZoom',
       'UnsupportedFeatureError: <SvgBackend> config.editable',
       'UnsupportedFeatureError: <SvgBackend> config.touch',
+      'UnsupportedFeatureError: <SvgBackend> config.scrub',
     ])
   })
 
@@ -42,7 +44,8 @@ describe('checkSvgProps', () => {
     expect([
       msg({ config: { scrollZoom: true } }),
       ...['scroll', 'drag', 'scrub'].map(touch => msg({ config: { touch } as object })),
-    ]).toEqual(['ok', 'ok', 'ok', 'ok'])
+      ...['sideways', 'any'].map(scrub => msg({ config: { touch: 'scrub', scrub } as object })),
+    ]).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'ok'])
   })
 })
 

@@ -1025,7 +1025,14 @@ function legendTargetFixtures(): InteractFixture[] {
         widen: num('widen', 5),
         outline: num('outline', 1),
       }
-      return [dockLine, {
+      const scrubAny = {
+        ...dockLine,
+        id: 'heatmap-scrub-any',
+        title: "One finger scrubs the cells any way; the page scrolls from beside them (`scrub: 'any'`; crashes' /days)",
+        note: "on a phone: one finger on the cells or the line moves the hover whichever way it goes (up a column, too), and the page doesn't scroll under it; a swipe from the years, the margins or the page beside the chart scrolls it. Two fingers pinch the days, and one on the days' labels pans them, as with `'sideways'`. A tap on a cell pins it; a tap on the chart's margins, tick labels or padding unpins it",
+        props: { ...dockLine.props, config: { ...dockLine.props.config, scrub: 'any' } as PlotProps['config'] },
+      } satisfies InteractFixture
+      return [dockLine, scrubAny, {
         ...dockLine,
         id: 'heatmap-cross-styles',
         title: "A heatmap's cross, its styles mixed (`hovercross: { fade, brighten, widen, outline }`; crashes' /days)",

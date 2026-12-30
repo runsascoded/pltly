@@ -8,7 +8,8 @@
  *   its name, the value as its hover formats it), in the legend's order (a stack top-first), and the Total over a
  *   stack. `dock.render` replaces them and their head.
  * - **Hover shows, click pins**: a pinned x stays while the pointer moves elsewhere (as a pinned legend item does),
- *   until a click on it again, its ×, Escape, or a click outside the chart and dock.
+ *   until a click on it again, its ×, Escape, or a click anywhere but the chart's plot areas, legend items,
+ *   colorbars and controls, and the dock (`tapsChart`): outside the chart, or on its margins, tick labels or padding.
  * - **Touch**: hover is ignored; a tap pins, and a scrub (`touch: 'scrub'`, or `'pan'`'s long press) moves the pin.
  * - **Heatmaps**: a cell, not an x: its x, y, z and text (`DockCell`), the hovered one's and the pinned one's
  *   (`readout.cells`, to compare; by default the pinned one shows over the hovered one). A tap pins, and a scrub moves
@@ -30,7 +31,7 @@
  */
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { cellKey, pointX, type TableCell, type TableLayout, type TableTrace } from '../core/table-row'
-import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
+import { tapsChart, useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import { eventCell, eventPoints, sameCell, samePoints, type CellRef, type PointRef } from '../interaction/cells'
 
 export type { PointRef }
@@ -185,7 +186,9 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
   // (a click on plotly's chart ends on its drag cover, on `<body>`; a click outside clears the hover too, which a
   // pointer that left from over plotly's drag cover may not have)
   const dismiss = useCallback(() => { setPinned(null); setHovered(null); setPinnedCell(null); setHoveredCell(null); setPinnedPoints(null); setHoveredPoints(null) }, [])
-  useOutsideDismiss(docked && (pinned !== null || pinnedCell !== null || pinnedPoints !== null), dismiss, target => !!container.current?.contains(target) || !!target.closest('.dragcover'))
+  // (a tap the chart handles keeps it: on a plot area, a colorbar, a control; one on its margins, tick labels or
+  // padding doesn't)
+  useOutsideDismiss(docked && (pinned !== null || pinnedCell !== null || pinnedPoints !== null), dismiss, (target, p) => tapsChart(container.current, target, p))
 
   const handlers = useMemo<CustomHoverHandlers>(() => ({
     handleHover: event => {

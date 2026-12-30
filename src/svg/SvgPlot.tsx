@@ -37,7 +37,7 @@ import { LEGEND_BUTTON_SIZE, type LegendButton, type LegendButtons } from './leg
 import { PatternDef } from './PatternFill'
 import type { HeatmapModule, PanModule, ScatterglModule, SvgModule } from './modules'
 import { TextAt, TextLines } from './TextLines'
-import type { DoubleClick, TouchClaim, TouchMode } from './pan'
+import type { DoubleClick, ScrubDirection, TouchClaim, TouchMode } from './pan'
 import type { RelayoutUpdate } from './usePan'
 import { dragAxes, gestureAsks } from './movable'
 import { recordFigure, SVG_PLOT_CLASS } from './figure'
@@ -180,6 +180,10 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
    *  one finger does (`loupe` magnifies what's under it). See `TouchMode`. plotly's touch drags pan or zoom wherever
    *  `dragmode` allows. */
   touch?: TouchMode
+  /** With `touch: 'scrub'`: which one-finger drags on a plot area move the hover. `'sideways'` (default): those mostly
+   *  sideways, and a vertical swipe scrolls the page. `'any'`: all of them, so the page scrolls only from outside the
+   *  plot areas (the margins, tick labels, the legend, the page beside the plot). See `ScrubDirection`. */
+  scrub?: ScrubDirection
   /** With `touch: 'pan'`: while a long press moves the hover, what's under the finger, magnified, in a circle above it
    *  (a heatmap's hovered cell outlined), as it would otherwise hide it. `true`: 96px across, at 2.5×. Default off */
   loupe?: boolean | { size?: number, zoom?: number }
@@ -394,6 +398,7 @@ function SvgPlotView({
   onRelayout,
   doubleClick,
   touch: touchMode,
+  scrub,
   touchDrag,
   loupe: loupeIn,
   scrollZoom,
@@ -719,7 +724,7 @@ function SvgPlotView({
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
           overlay={<>
             {zoom && <ZoomLayer scene={scene} zoom={zoom} />}
-            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={layout.clickmode === 'none' ? undefined : onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} scrub={touch === 'scrub'} longPress={longPress} loupe={loupeOpts} pinnedCell={pinnedCell} pinnedPoints={pinnedPoints} pinCells={layout.clickmode !== 'none'} />
+            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={layout.clickmode === 'none' ? undefined : onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} scrub={touch === 'scrub' ? scrub ?? 'sideways' : undefined} longPress={longPress} loupe={loupeOpts} pinnedCell={pinnedCell} pinnedPoints={pinnedPoints} pinCells={layout.clickmode !== 'none'} />
           </>}
         />
       )}

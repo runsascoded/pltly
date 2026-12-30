@@ -27,7 +27,7 @@ import { themedLayout } from '../plotly/theme'
 import { defaultHovermode, withHoverColors, withHoverLabelDefaults } from '../plotly/hover-defaults'
 import { stackTraceorder, withStackTraceorder } from '../plotly/stack-order'
 import { autoMobileLayout } from '../mobile/touch'
-import type { DoubleClick, TouchMode } from '../svg/pan'
+import type { DoubleClick, ScrubDirection, TouchMode } from '../svg/pan'
 import { SvgPlot, type SvgPlotProps } from '../svg/SvgPlot'
 import { moduleOf } from '../svg/scene'
 import { gestureAsks } from '../svg/movable'
@@ -63,6 +63,7 @@ const IGNORED_CONFIG = new Set(['displayModeBar', 'displaylogo', 'responsive', '
 
 const DOUBLE_CLICKS: unknown[] = [false, 'reset', 'autosize', 'reset+autosize']
 const TOUCH_MODES: unknown[] = ['scroll', 'drag', 'scrub', 'pan']
+const SCRUB_DIRECTIONS: unknown[] = ['sideways', 'any']
 
 /** The `config` the SVG backend accepts: plotly's keys it ignores (no modebar, always responsive), `doubleClick`,
  *  `scrollZoom`, and `touch` (pltly's). */
@@ -73,6 +74,9 @@ export interface SvgConfig {
    *  `'scrub'` or `'pan'`, `<Plot>`'s mobile layout (`dragmode: false`, `fixedrange` axes on touch-primary devices) is left
    *  out: the app has opted into touch gestures, and that layout exists to keep touch scrolling. */
   touch?: TouchMode
+  /** Not plotly's: with `touch: 'scrub'`, which one-finger drags on a plot area move the hover (default
+   *  `'sideways'`; `'any'`: the page scrolls only from outside the plot areas); see `<SvgPlot scrub>` */
+  scrub?: ScrubDirection
   /** @deprecated `touch: 'drag'` (`true`) or `'scroll'`. */
   touchDrag?: boolean
   /** Not plotly's: with `touch: 'pan'`, what's under a long press's finger, magnified, above it; see `<SvgPlot loupe>` */
@@ -148,6 +152,7 @@ export function checkSvgProps(props: SvgCheckedProps, provider: { legendLetterSp
     if (k === 'doubleClick' && DOUBLE_CLICKS.includes(v)) continue
     if (k === 'touchDrag' && typeof v === 'boolean') continue
     if (k === 'touch' && TOUCH_MODES.includes(v)) continue
+    if (k === 'scrub' && SCRUB_DIRECTIONS.includes(v)) continue
     if (k === 'loupe' && (typeof v === 'boolean' || (typeof v === 'object' && v !== null))) continue
     throw new UnsupportedFeatureError(`<SvgBackend> config.${k}`)
   }
@@ -317,6 +322,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         onRelayout={onRelayout}
         doubleClick={props.config?.doubleClick}
         touch={touch}
+        scrub={props.config?.scrub}
         loupe={props.config?.loupe}
         scrollZoom={props.config?.scrollZoom}
         xRange={xRange}

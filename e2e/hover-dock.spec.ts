@@ -200,15 +200,27 @@ test.describe('phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 412, height: 839 } })
 
   for (const backend of ['svg', 'plotly'] as const) {
-    test(`${backend}: \`hover: 'auto'\` docks; a tap pins, a tap outside unpins`, async ({ page }) => {
+    test(`${backend}: \`hover: 'auto'\` docks; a tap pins, a tap outside unpins, as does one on the chart's y labels; one on the plot area moves the pin`, async ({ page }) => {
       await open(page, 'dock-auto', backend)
       const tapHint = { ...HINT, rest: 'Tap the chart for its numbers' }
       expect(await dock(page)).toEqual(tapHint)
-      const p = await at(page, 'dock-auto', backend, 0.28)
+      const [p, q] = [await at(page, 'dock-auto', backend, 0.28), await at(page, 'dock-auto', backend, 0.78)]
       await page.touchscreen.tap(p.x, p.y)
       await expect.poll(() => dock(page)).toEqual({ ...year(0.28), rest: null, pinned: true })
       expect(await page.locator(`${root('dock-auto', backend)} ${BOX[backend]}`).count()).toBe(0)
       await page.touchscreen.tap(200, 5)
+      await expect.poll(() => dock(page)).toEqual(tapHint)
+
+      // (the y labels: left of the plot area, halfway down)
+      const area = (await page.locator(`${root('dock-auto', backend)} ${AREA[backend]}`).first().boundingBox())!
+      await page.waitForTimeout(350)
+      await page.touchscreen.tap(p.x, p.y)
+      await expect.poll(() => dock(page)).toEqual({ ...year(0.28), rest: null, pinned: true })
+      await page.waitForTimeout(350)
+      await page.touchscreen.tap(q.x, q.y)
+      await expect.poll(() => dock(page)).toEqual({ ...year(0.78), rest: null, pinned: true })
+      await page.waitForTimeout(350)
+      await page.touchscreen.tap(Math.round(area.x - 15), Math.round(area.y + area.height / 2))
       await expect.poll(() => dock(page)).toEqual(tapHint)
     })
   }

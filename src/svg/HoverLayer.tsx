@@ -11,7 +11,8 @@
  *   off the plot clears it (`src/interaction/hoverDismiss.ts`, shared with the plotly backend).
  * - touch, `scrub` (`touch: 'scrub'`): one finger dragged mostly sideways from the plot area moves
  *   the hover with it (with `onHover` events), and the hover stays when it lifts. A swipe the
- *   browser takes as a scroll (`pointercancel`), or a second finger, clears it.
+ *   browser takes as a scroll (`pointercancel`), or a second finger, clears it. `scrub: 'any'`: dragged any way (the
+ *   page doesn't scroll under it: a non-passive `touchmove`), so the page scrolls only from outside the plot areas.
  * - touch, a long press (`touch: 'pan'`, `longPress`): a finger held still `LONG_PRESS_MS` (a pan hasn't taken it) scrubs
  *   from there, as `scrub`'s, in any direction (the page stays put), and it's no tap or click when it lifts. `loupe`
  *   draws what's under the finger, magnified, above it meanwhile.
@@ -19,7 +20,8 @@
  *
  * Heatmap cells: the hovered one has an outline (a ring in the font color, cased in the background's, just outside
  * the cell; not a tap's), as has the pinned one (`pltly-heatmap-cell--pinned`; the hovered one's is fainter then). A click or tap
- * on a cell pins it (again unpins); Escape or a click elsewhere unpins. A tab stop over the panel takes the keyboard:
+ * on a cell pins it (again unpins); Escape or a click elsewhere unpins, but on a plot area, a legend item or a colorbar
+ * (`tapsChart`). A tab stop over the panel takes the keyboard:
  * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears. Other traces' hovered points in
  * such a figure have a mark (`pltly-point-mark`: a dot in the trace's color, cased in the background's), as have the
  * caller's pinned ones (`pinnedPoints`: the hover dock's). A heatmap's `hovercross`: while a mouse or the keyboard
@@ -38,11 +40,11 @@ import { cellBox, cellsPanel, hoverChanged, hoverCross, hoverCrossAt, hoverPoint
 import { hoverLabels } from './hoverLabels'
 import { SymbolShapes } from './LegendLayer'
 import { TextAt } from './TextLines'
-import type { TouchClaim } from './pan'
+import type { ScrubDirection, TouchClaim } from './pan'
 import { listenHoverDismiss } from '../interaction/hoverDismiss'
 import { movedBeyondTap, pointOf, touchSequence, type Point } from '../interaction/tap'
 import { sameCell, type CellRef, type PointRef } from '../interaction/cells'
-import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
+import { tapsChart, useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import { useBackdropColor } from './backdrop'
 
 /** plotly `plotly_hover` / `plotly_unhover` event data (the fields consumers read). */
@@ -70,8 +72,8 @@ export interface HoverLayerProps {
   unifiedHoverY?: number
   /** No hover while set (e.g. during a pan). */
   paused?: boolean
-  /** One finger dragged sideways moves the hover (`touch: 'scrub'`). */
-  scrub?: boolean
+  /** One finger dragged on the plot area moves the hover (`touch: 'scrub'`): sideways, or (`'any'`) any way. */
+  scrub?: ScrubDirection
   /** A long press, then a drag, moves the hover (`touch: 'pan'`): which gesture a finger is, shared with the pan */
   longPress?: { current: TouchClaim | null }
   /** While a long press scrubs: what's under the finger, magnified, above it. `marksId`: the marks' group's id */
@@ -115,7 +117,7 @@ interface PointerState {
   touch?: boolean
 }
 
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false, longPress, loupe, pinnedCell, pinnedPoints, pinCells = true }: HoverLayerProps) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub, longPress, loupe, pinnedCell, pinnedPoints, pinCells = true }: HoverLayerProps) {
   const gRef = useRef<SVGGElement>(null)
   const [pointer, setPointer] = useState<PointerState | null>(null)
   // a long press's scrub under way (the loupe shows)
@@ -132,7 +134,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
   const [ownPin, setOwnPin] = useState<CellRef | null>(null)
   const controlled = pinnedCell !== undefined
   const pin = controlled ? pinnedCell : ownPin
-  useOutsideDismiss(!controlled && ownPin !== null, () => setOwnPin(null), target => !!gRef.current?.ownerSVGElement?.contains(target))
+  useOutsideDismiss(!controlled && ownPin !== null, () => setOwnPin(null), (target, p) => tapsChart(gRef.current?.ownerSVGElement ?? null, target, p))
   const hovered: CellRef[] = result?.points.flatMap(p => p.cell && p.trace.kind === 'heatmap' ? [{ trace: p.trace.index, cell: p.cell }] : []) ?? []
   const panel = useMemo(() => cellsPanel(model), [model])
   // the casings' color, and the loupe's ground: the plot's background, or the page's behind a see-through plot
@@ -271,8 +273,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
           if (movedBeyondTap(finger.start, p)) { endPress(); finger = null }
           return
         }
-      // (mostly vertical is the browser's: a scroll, then `pointercancel`)
-      } else if (!scrubbing && abs(p.x - finger.start.x) < abs(p.y - finger.start.y)) return
+      // (mostly vertical is the browser's: a scroll, then `pointercancel`; unless `scrub: 'any'`)
+      } else if (!scrubbing && scrub === 'sideways' && abs(p.x - finger.start.x) < abs(p.y - finger.start.y)) return
       scrubbing = scrubbed = true
       setHeld(true)
       setPointer({ ...local(p), silent: false, event: e, touch: true })
@@ -291,13 +293,14 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       finger = null
       scrubbing = false
     }
-    // a long press's scrub: the page doesn't scroll under it (a non-passive `touchmove`; `touch-action` is `pan-y`),
-    // and no menu opens
+    // a long press's scrub, or `scrub: 'any'`'s: the page doesn't scroll under it (a non-passive `touchmove`, from
+    // the first; `touch-action` is `pan-y`, and Chrome ignores it inside an `<svg>`), and no menu opens
+    const own = !!claim || scrub === 'any'
     const onPressMove = (e: TouchEvent) => { if (scrubbing && e.cancelable) e.preventDefault() }
     const onContextMenu = (e: Event) => { if (finger) e.preventDefault() }
     const style = svg.style
     const [callout, select] = [style.getPropertyValue('-webkit-touch-callout'), style.getPropertyValue('user-select')]
-    if (claim) {
+    if (own) {
       style.setProperty('-webkit-touch-callout', 'none')
       style.setProperty('user-select', 'none')
       svg.addEventListener('touchmove', onPressMove, { passive: false })
@@ -337,7 +340,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       document.removeEventListener('pointercancel', onFingerUp)
       svg.removeEventListener('touchmove', onPressMove)
       svg.removeEventListener('contextmenu', onContextMenu)
-      if (claim) {
+      if (own) {
         style.setProperty('-webkit-touch-callout', callout)
         style.setProperty('user-select', select)
       }
