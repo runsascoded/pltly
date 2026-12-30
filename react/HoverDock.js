@@ -32,7 +32,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { cellKey, pointX } from '../core/table-row.js';
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
-import { eventCell, sameCell } from '../interaction/cells.js';
+import { eventCell, eventPoints, sameCell, samePoints } from '../interaction/cells.js';
 import { LazyDockPanel } from './lazy.js';
 import { useMatchMedia } from './useMatchMedia.js';
 /** A second click on the same x this soon is the same click (stock plotly's second per tap) */
@@ -50,11 +50,6 @@ const floatBoxStyle = (dock) => ({
     boxShadow: '0 1px 4px rgba(0, 0, 0, 0.25)', ...dock.style,
 });
 /** A row's key, from a hover event's first point */
-/** A hover event's points that aren't heatmap cells, in its order */
-function eventPoints(event) {
-    return (event.points ?? []).flatMap(p => typeof p.pointNumber === 'number' ? [{ trace: p.curveNumber ?? 0, index: p.pointNumber }] : []);
-}
-const samePoints = (a, b) => !!a && a.length === b.length && a.every((p, i) => p.trace === b[i].trace && p.index === b[i].index);
 function eventKey(data, event) {
     const p = event.points?.[0];
     const trace = p && data[p.curveNumber ?? 0];
@@ -185,11 +180,11 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
         return { hovermode, node: null, place: plot => plot };
     const panel = _jsx(LazyDockPanel, { box: floating ? floatBoxStyle(dock) : dockBoxStyle(dock), floating: floating, data: data, layout: layout, dock: dock, cells: cells, hovered: hovered, pinned: pinned, hoveredCell: hoveredCell, pinnedCell: pinnedCell, hoveredPoints: hoveredPoints, pinnedPoints: pinnedPoints, noHover: noHover, unpin: unpin });
     if (!floating)
-        return { customHover: handlers, hovermode, node: panel, place: plot => _jsxs(_Fragment, { children: [plot, panel] }), pinnedCell };
+        return { customHover: handlers, hovermode, node: panel, place: plot => _jsxs(_Fragment, { children: [plot, panel] }), pinnedCell, ...cells && { pinnedPoints } };
     // (a sticky line at the chart's edge, taking no room, the panel hanging from it over the chart; before the chart for
     // the top, after it for the bottom, the chart in the same place either way. The pointer passes through it all (but
     // the ×) to the chart, so moving toward the panel hovers the chart under it, and sends it to the other side)
     const node = (_jsx("div", { className: "pltly-float", "data-side": side, style: { position: 'sticky', [side]: 0, height: 0, zIndex: 2, pointerEvents: 'none' }, children: _jsx("div", { style: { position: 'absolute', left: 0, right: 0, [side]: 0 }, children: panel }) }));
     const place = (plot) => (_jsxs("div", { className: "pltly-float-wrap", style: { position: 'relative' }, children: [side === 'top' && node, plot, side === 'bottom' && node] }));
-    return { customHover: handlers, hovermode, node, place, pinnedCell };
+    return { customHover: handlers, hovermode, node, place, pinnedCell, ...cells && { pinnedPoints } };
 }

@@ -30,7 +30,8 @@
  */
 import { type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { type TableCell, type TableLayout, type TableTrace } from '../core/table-row.js';
-import { type CellRef } from '../interaction/cells.js';
+import { type CellRef, type PointRef } from '../interaction/cells.js';
+export type { PointRef };
 import type { CustomHoverHandlers } from './plot-props.js';
 export type HoverPlacement = 'box' | 'dock' | 'float' | 'auto';
 export interface DockRow {
@@ -71,11 +72,6 @@ export interface DockPoint {
     y: TableCell;
     /** Its `hovertext`, else `text` */
     text?: string;
-}
-/** A point of a trace, as hover events name it */
-export interface PointRef {
-    trace: number;
-    index: number;
 }
 /** A heatmap's cell, as the dock reads it from `data` */
 export interface DockCell extends CellRef {
@@ -124,5 +120,7 @@ export interface HoverDock {
     place: (plot: ReactNode) => ReactNode;
     /** Docked: the pinned heatmap cell, for the plot's outline (`<SvgPlot pinnedCell>`) */
     pinnedCell?: CellRef | null;
+    /** Docked, in a figure with a heatmap: the pinned points, for the plot's marks (`<SvgPlot pinnedPoints>`) */
+    pinnedPoints?: readonly PointRef[] | null;
 }
 export declare function useHoverDock({ data, layout, hover, dock, customHover }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock;

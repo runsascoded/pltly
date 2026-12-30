@@ -21,12 +21,15 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
  * Heatmap cells: the hovered one has an outline (a ring in the font color, cased in the background's, just outside
  * the cell; not a tap's), as has the pinned one (`pltly-heatmap-cell--pinned`; the hovered one's is fainter then). A click or tap
  * on a cell pins it (again unpins); Escape or a click elsewhere unpins. A tab stop over the panel takes the keyboard:
- * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears.
+ * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears. Other traces' hovered points in
+ * such a figure have a mark (`pltly-point-mark`: a dot in the trace's color, cased in the background's), as have the
+ * caller's pinned ones (`pinnedPoints`: the hover dock's). Behind a see-through plot (a themed one's), the casings, and
+ * the loupe, are the page's color (`backdrop.ts`), not plotly's guess (white).
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { subplotAt } from './scene.js';
 import { defaultMeasureText } from '../core/measure.js';
-import { cellBox, cellsPanel, hoverChanged, hoverPoints, middleCell, placedEventPoint, stepCell } from './hover.js';
+import { cellBox, cellsPanel, hoverChanged, hoverPoints, middleCell, placedEventPoint, pointCenter, stepCell } from './hover.js';
 import { hoverLabels } from './hoverLabels.js';
 import { SymbolShapes } from './LegendLayer.js';
 import { TextAt } from './TextLines.js';
@@ -34,13 +37,14 @@ import { listenHoverDismiss } from '../interaction/hoverDismiss.js';
 import { movedBeyondTap, pointOf, touchSequence } from '../interaction/tap.js';
 import { sameCell } from '../interaction/cells.js';
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss.js';
+import { useBackdropColor } from './backdrop.js';
 const STEPS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 const { abs, max, min } = Math;
 /** ms a finger held still takes to become a scrub (`touch: 'pan'`) */
 export const LONG_PRESS_MS = 350;
 /** px between the finger and the loupe's edge (a fingertip covers ~40) */
 const LOUPE_GAP = 36;
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false, longPress, loupe, pinnedCell, pinCells = true }) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false, longPress, loupe, pinnedCell, pinnedPoints, pinCells = true }) {
     const gRef = useRef(null);
     const [pointer, setPointer] = useState(null);
     // a long press's scrub under way (the loupe shows)
@@ -57,6 +61,9 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     useOutsideDismiss(!controlled && ownPin !== null, () => setOwnPin(null), target => !!gRef.current?.ownerSVGElement?.contains(target));
     const hovered = result?.points.flatMap(p => p.cell && p.trace.kind === 'heatmap' ? [{ trace: p.trace.index, cell: p.cell }] : []) ?? [];
     const panel = useMemo(() => cellsPanel(model), [model]);
+    // the casings' color, and the loupe's ground: the plot's background, or the page's behind a see-through plot
+    const backdrop = useBackdropColor(gRef, !!model.seeThrough && (panel !== null || pinnedPoints !== undefined || !!loupe));
+    const bg = backdrop ?? model.bgColor;
     const focusRef = useRef(null);
     const kb = useRef(null);
     const [ringed, setRinged] = useState(false);
@@ -368,17 +375,29 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     };
     const parts = [];
     // (`k`: drawn magnified by it, as in the loupe, at the same px)
-    const ring = (b, key, state, opacity, k = 1) => (_jsxs("g", { className: `pltly-heatmap-cell pltly-heatmap-cell--${state}`, opacity: opacity, children: [_jsx("rect", { x: b.x - 2 / k, y: b.y - 2 / k, width: b.width + 4 / k, height: b.height + 4 / k, fill: "none", stroke: model.bgColor, strokeWidth: 4 / k }), _jsx("rect", { x: b.x - 2 / k, y: b.y - 2 / k, width: b.width + 4 / k, height: b.height + 4 / k, fill: "none", stroke: scene.font.color, strokeWidth: 2 / k })] }, key));
+    const ring = (b, key, state, opacity, k = 1) => (_jsxs("g", { className: `pltly-heatmap-cell pltly-heatmap-cell--${state}`, opacity: opacity, children: [_jsx("rect", { x: b.x - 2 / k, y: b.y - 2 / k, width: b.width + 4 / k, height: b.height + 4 / k, fill: "none", stroke: bg, strokeWidth: 4 / k }), _jsx("rect", { x: b.x - 2 / k, y: b.y - 2 / k, width: b.width + 4 / k, height: b.height + 4 / k, fill: "none", stroke: scene.font.color, strokeWidth: 2 / k })] }, key));
+    // Points' marks: the caller's pinned ones, and (in a figure with cells, as they have rings, or with the caller's pin)
+    // the hovered ones (not a tap's: its point is the click's)
+    const marked = (refs) => refs.flatMap(ref => {
+        const c = pointCenter(model, ref);
+        return c ? [{ ...c, key: `${ref.trace}-${ref.index}` }] : [];
+    });
+    const pinMarks = marked(pinnedPoints ?? []);
+    const hoverMarks = (pinnedPoints === undefined && !panel) || pointer?.silent ? [] : marked((result?.points ?? []).flatMap(p => p.index === null || pinnedPoints?.some(r => r.trace === p.trace.index && r.index === p.index) ? [] : [{ trace: p.trace.index, index: p.index }]));
+    const dot = (m, state, opacity, k = 1) => (_jsxs("g", { className: `pltly-point-mark pltly-point-mark--${state}`, opacity: opacity, children: [_jsx("circle", { cx: m.x, cy: m.y, r: 4.5 / k, fill: bg }), _jsx("circle", { cx: m.x, cy: m.y, r: 3 / k, fill: m.color })] }, `${state}${m.key}`));
     const pinBox = pin ? cellBox(model, pin) : null;
+    const faint = pinBox || pinMarks.length ? 0.5 : undefined;
     // (not a tap's: its cell is the click's, pinned or unpinned)
     if (!pointer?.silent)
         hovered.forEach(ref => {
             const b = sameCell(ref, pin) ? null : cellBox(model, ref);
             if (b)
-                parts.push(ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', pinBox ? 0.5 : undefined));
+                parts.push(ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', faint));
         });
     if (pinBox)
         parts.push(ring(pinBox, 'pin', 'pinned'));
+    hoverMarks.forEach(m => parts.push(dot(m, 'hover', faint)));
+    pinMarks.forEach(m => parts.push(dot(m, 'pinned')));
     if (labels) {
         labels.spikes.forEach((s, i) => parts.push(s.kind === 'line'
             ? _jsx("line", { className: "pltly-spikeline", x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, stroke: s.stroke, strokeWidth: s.width, strokeDasharray: s.dasharray ?? undefined, shapeRendering: "crispEdges" }, `s${i}`)
@@ -393,10 +412,14 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
             parts.push(_jsxs("g", { className: "pltly-hover-unified", transform: `translate(${u.x},${u.y})`, children: [_jsx("rect", { className: "bg", x: u.bg.x, y: u.bg.y, width: u.bg.width, height: u.bg.height, fill: u.bg.fill, stroke: u.bg.stroke, strokeWidth: u.bg.strokeWidth, shapeRendering: "crispEdges" }), u.title && _jsx(TextAt, { t: u.title, className: "title" }), u.items.map(it => (_jsxs("g", { className: "pltly-hover-item", "data-trace": it.trace, transform: `translate(${it.x},${it.y})`, children: [_jsx("g", { className: "symbol", opacity: it.symbolOpacity === 1 ? undefined : it.symbolOpacity, children: _jsx(SymbolShapes, { symbol: it.symbol }) }), _jsx(TextAt, { t: it.text })] }, it.trace)))] }, "unified"));
         }
     }
-    return (_jsxs("g", { ref: gRef, className: "pltly-hover", pointerEvents: "none", children: [keys && panel && (_jsx("rect", { ref: focusRef, className: "pltly-cells-focus", ...keys, x: panel.x - 2, y: panel.y - 2, width: panel.width + 4, height: panel.height + 4, rx: 3, fill: "none", stroke: ringed ? scene.font.color : 'none', strokeWidth: 1.5, strokeOpacity: 0.8 })), parts, pressing && loupe && pointer && !pointer.silent && (_jsx(Loupe, { at: pointer, opts: loupe, clipId: loupeClip, scene: scene, bg: model.bgColor, children: k => hovered.flatMap(ref => {
-                    const b = cellBox(model, ref);
-                    return b ? [ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', undefined, k)] : [];
-                }) }))] }));
+    return (_jsxs("g", { ref: gRef, className: "pltly-hover", pointerEvents: "none", children: [keys && panel && (_jsx("rect", { ref: focusRef, className: "pltly-cells-focus", ...keys, x: panel.x - 2, y: panel.y - 2, width: panel.width + 4, height: panel.height + 4, rx: 3, fill: "none", stroke: ringed ? scene.font.color : 'none', strokeWidth: 1.5, strokeOpacity: 0.8 })), parts, pressing && loupe && pointer && !pointer.silent && (_jsx(Loupe, { at: pointer, opts: loupe, clipId: loupeClip, scene: scene, bg: bg, children: k => [
+                    ...hovered.flatMap(ref => {
+                        const b = cellBox(model, ref);
+                        return b ? [ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', undefined, k)] : [];
+                    }),
+                    ...hoverMarks.map(m => dot(m, 'hover', undefined, k)),
+                    ...pinMarks.map(m => dot(m, 'pinned', undefined, k)),
+                ] }))] }));
 }
 /** The loupe: the marks around `at`, magnified, in a circle above it (beside it, without room above), on the plot's
  *  background; `children` (drawn at its magnification `k`) over them: the hovered cell's ring */

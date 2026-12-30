@@ -33,7 +33,7 @@ import type { AxisSide } from './axisLabels.js';
 import type { AxisId, Datum, Trace, XAxisId, YAxisId } from './schema.js';
 import type { LegendTraceInput } from './legend.js';
 import type { HeatmapCalc } from './heatmap.js';
-import type { CellRef } from '../interaction/cells.js';
+import type { CellRef, PointRef } from '../interaction/cells.js';
 export type HoverMode = 'x' | 'closest' | 'x unified' | 'y unified';
 export interface SpikeSettings {
     /** `toaxis`, `across`, `marker`, `+`-joined. */
@@ -338,6 +338,13 @@ export interface CellBox {
 export declare function cellBox(model: HoverModel, ref: CellRef): CellBox | null;
 /** The panel of the first heatmap with cells: where the keyboard's tab stop goes */
 export declare function cellsPanel(model: HoverModel): CellBox | null;
+/** A scatter point's center on the figure (px), and its color; `null` out of view, or for a point that isn't a scatter
+ *  trace's (a bar's, a cell) */
+export declare function pointCenter(model: HoverModel, ref: PointRef): {
+    x: number;
+    y: number;
+    color: string;
+} | null;
 export type CellStep = 'left' | 'right' | 'up' | 'down';
 /** The cell an arrow key steps to from one in view: the next that hovers, that way on screen; `null` past the last in
  *  view */

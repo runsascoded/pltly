@@ -20,7 +20,7 @@ import type { ColorbarRenderOpts } from './useColorbarHighlight.js';
 import { type MeasureText } from './legend.js';
 import { type StyleFn } from '../interaction/fade.js';
 import { type LegendTipFn, type OnLegendItem } from '../interaction/legend-targets.js';
-import type { CellRef } from '../interaction/cells.js';
+import type { CellRef, PointRef } from '../interaction/cells.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
 import { type HoverEvent } from './HoverLayer.js';
 import { type LegendItemRenderer, type LegendRenderOpts } from './LegendLayer.js';
@@ -120,6 +120,10 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
      *  only emits `onClick`. Without it, the plot keeps its own: a click or tap on a cell pins it (again unpins), as
      *  Enter does the keyboard's; Escape or a click elsewhere unpins. `clickmode: 'none'`: no pin */
     pinnedCell?: CellRef | null;
+    /** The pinned points, when the app keeps them (`<SvgBackend>`'s hover dock does, in a figure with a heatmap): a
+     *  mark on each (a dot in its trace's color, cased in the background's). Hovered points have one too, in a figure
+     *  with heatmap cells or with this (fainter while anything's pinned) */
+    pinnedPoints?: readonly PointRef[] | null;
     /** A heatmap's colorbar highlight (`colorbar.highlight`): the value hovered on its bar (or dragged to, or stepped to
      *  with its arrow keys), the values it picks, and how many cells match; `null` when it ends. */
     onColorbarHover?: (e: ColorbarHoverEvent | null) => void;

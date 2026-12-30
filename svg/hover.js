@@ -454,6 +454,24 @@ export function cellsPanel(model) {
     const ya = yAxisOf(model, t);
     return { x: xa.offset, y: ya.offset, width: xa.length, height: ya.length };
 }
+/** A scatter point's center on the figure (px), and its color; `null` out of view, or for a point that isn't a scatter
+ *  trace's (a bar's, a cell) */
+export function pointCenter(model, ref) {
+    const t = model.traces.find(t => t.index === ref.trace);
+    if (t?.kind !== 'scatter')
+        return null;
+    // (stacked: `x` / `y` are in x order)
+    const i = t.stack ? t.stack.i.indexOf(ref.index) : ref.index;
+    const [x, y] = [t.x[i], t.y[i]];
+    if (x === undefined || y === undefined)
+        return null;
+    const xa = xAxisOf(model, t);
+    const ya = yAxisOf(model, t);
+    const [xc, yc] = [l2p(xa, x), l2p(ya, y)];
+    if (!(xc >= 0 && xc <= xa.length && yc >= 0 && yc <= ya.length))
+        return null;
+    return { x: xa.offset + xc, y: ya.offset + yc, color: Array.isArray(t.color) ? t.color[i] : t.color };
+}
 /** Whether a hover there finds the cell: one with a value, or any with `hoverongaps` */
 const hoverable = (t, [ny, nx]) => t.hoverongaps || t.calc.z[ny]?.[nx] !== undefined;
 /** The cell an arrow key steps to from one in view: the next that hovers, that way on screen; `null` past the last in
