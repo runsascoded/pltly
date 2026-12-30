@@ -5,10 +5,11 @@
  */
 import { useMemo, type CSSProperties } from 'react'
 import { cellKey, figureTable, formatCell, type TableCell, type TableLayout, type TableTrace } from '../core/table'
+import { category } from '../core/table-row'
 import { sameCell, type CellRef } from '../interaction/cells'
 import { traceColors } from '../plotly/hover-defaults'
 import { stackTraceorder, type StackOrderTrace } from '../plotly/stack-order'
-import type { DockCell, DockReadout, HoverDockOptions } from './HoverDock'
+import type { DockCell, DockPoint, DockReadout, HoverDockOptions, PointRef } from './HoverDock'
 import { useTheme } from './useTheme'
 
 type HeatTrace = TableTrace & { z?: unknown, hovertext?: unknown, text?: unknown, x0?: unknown, dx?: unknown, y0?: unknown, dy?: unknown, transpose?: boolean }
@@ -44,6 +45,32 @@ function dockCell(data: readonly TableTrace[], ref: CellRef, formatX?: (x: Table
   return { ...ref, name: typeof t.name === 'string' ? t.name : 'z', x, y, z, text, label: text ? plain(text) : `${formatX ? formatX(x) : x}, ${y}` }
 }
 
+/** A point of another trace than a heatmap's, from `data` (its x, y and text) */
+function dockPoint(data: readonly TableTrace[], ref: PointRef): DockPoint | null {
+  const t = data[ref.trace] as (TableTrace & { hovertext?: unknown, text?: unknown }) | undefined
+  if (!t || t.type === 'heatmap') return null
+  const at = (v: unknown) => Array.isArray(v) || ArrayBuffer.isView(v) ? (v as ArrayLike<unknown>)[ref.index] : undefined
+  const horizontal = t.type === 'bar' && t.orientation === 'h'
+  const [x, y] = [at(horizontal ? t.y : t.x), at(horizontal ? t.x : t.y)]
+  const raw = [at(t.hovertext) ?? (typeof t.hovertext === 'string' ? t.hovertext : undefined), at(t.text) ?? (typeof t.text === 'string' ? t.text : undefined)].find(v => v !== undefined && v !== null && v !== '')
+  return {
+    ...ref,
+    name: typeof t.name === 'string' ? t.name : `trace ${ref.trace}`,
+    x: x === undefined ? ref.index : category(x),
+    y: y === undefined ? null : category(y),
+    text: raw === undefined ? undefined : String(raw),
+  }
+}
+
+/** Points as the dock shows them: the first one's text (else its x) over a row for each one's y, in its trace's color */
+const pointsReadout = (ps: DockPoint[], pinned: boolean, colors: readonly (string | null | undefined)[], formatX?: (x: TableCell) => string): DockReadout => ({
+  x: ps[0].x,
+  label: ps[0].text ? plain(ps[0].text) : formatX ? formatX(ps[0].x) : formatCell(ps[0].x, 0),
+  rows: ps.flatMap(p => p.y === null ? [] : [{ name: p.name, value: p.y, text: formatCell(p.y, 1), color: colors[p.trace] ?? null }]),
+  pinned,
+  points: ps,
+})
+
 /** A cell as the dock's rows show it: its z, as its trace's */
 const cellReadout = (c: DockCell, pinned: boolean): DockReadout => ({
   x: c.x,
@@ -67,12 +94,15 @@ export interface DockPanelProps {
   pinned: string | null
   hoveredCell: CellRef | null
   pinnedCell: CellRef | null
+  /** In a figure with a heatmap, other traces' points (a line's) */
+  hoveredPoints?: readonly PointRef[] | null
+  pinnedPoints?: readonly PointRef[] | null
   /** A device with no hover (the hint says "Tap") */
   noHover: boolean
   unpin: () => void
 }
 
-export default function DockPanel({ box, floating, data, layout, dock, cells, hovered, pinned, hoveredCell, pinnedCell, noHover, unpin }: DockPanelProps) {
+export default function DockPanel({ box, floating, data, layout, dock, cells, hovered, pinned, hoveredCell, pinnedCell, hoveredPoints, pinnedPoints, noHover, unpin }: DockPanelProps) {
   const bg = useTheme().theme.bg
   const table = useMemo(() => cells ? null : figureTable(data, layout), [cells, data, layout])
   const colors = useMemo(() => traceColors(data, (layout as { colorway?: string[] } | undefined)?.colorway), [data, layout])
@@ -85,7 +115,16 @@ export default function DockPanel({ box, floating, data, layout, dock, cells, ho
   const row = key === null || !table ? undefined : table.rows.find(r => r[0] !== null && cellKey(r[0]) === key)
   const format = table?.format ?? formatCell
   const [hc, pc] = [hoveredCell, pinnedCell].map(c => c && dockCell(data, c, dock.formatX))
-  const readout: DockReadout | null = hc || pc ? { ...cellReadout((pc ?? hc)!, !!pc), cells: { hovered: hc, pinned: pc } } : row && table ? {
+  const [hp, pp] = [hoveredPoints, pinnedPoints].map(ps => {
+    const read = ps?.flatMap(p => dockPoint(data, p) ?? [])
+    return read?.length ? read : null
+  })
+  // (a cell or a point, pinned, or hovered: one of either kind is hovered over the other kind's pin)
+  const cellsOf = (hovered: DockCell | null, pinned: DockCell | null): DockReadout => ({ ...cellReadout((pinned ?? hovered)!, !!pinned), cells: { hovered, pinned } })
+  const readout: DockReadout | null = hp && pc ? pointsReadout(hp, false, colors, dock.formatX)
+    : hc && pp ? cellsOf(hc, null)
+    : pp || hp ? pointsReadout((pp ?? hp)!, !!pp, colors, dock.formatX)
+    : hc || pc ? cellsOf(hc, pc) : row && table ? {
     x: row[0],
     label: dock.formatX ? dock.formatX(row[0]) : format(row[0], 0),
     rows: legendOrder(table.columns.slice(1), table.columnTraces ?? [], reversed).flatMap(i => {

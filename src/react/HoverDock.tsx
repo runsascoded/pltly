@@ -13,7 +13,10 @@
  * - **Heatmaps**: a cell, not an x: its x, y, z and text (`DockCell`), the hovered one's and the pinned one's
  *   (`readout.cells`, to compare; by default the pinned one shows over the hovered one). A tap pins, and a scrub moves
  *   the hovered cell, not the pin, so a phone can compare too. On the SVG backend the plot outlines both
- *   (`pinnedCell`).
+ *   (`pinnedCell`). Other traces' points in such a figure (a line in a panel under it) are points too, not an x: the
+ *   event's (`readout.points`), its first one's text as the head, a row for each one's y. A tap on either kind pins it
+ *   in place of the other kind's pin, a scrub along a line moves the pin (as in a chart without a heatmap), and a
+ *   hovered one of either kind shows over the other kind's pin.
  * - **A fixed height** (`--pltly-dock-height`, about 4 lines), scrolling inside, so the page under it doesn't move.
  *   With nothing hovered or pinned it shows `dock.rest` (the latest numbers, a summary), else a hint.
  *
@@ -55,6 +58,29 @@ export interface DockReadout {
   /** A heatmap's: the hovered cell and the pinned one (`x`, `label` and `rows` are the pinned one's, else the hovered
    *  one's), to compare */
   cells?: { hovered: DockCell | null, pinned: DockCell | null }
+  /** In a figure with a heatmap, another trace's points under the pointer or finger (a line's, in a panel under it),
+   *  in place of cells: `label` is the first one's `text` (its lines joined by " · "), else its x; `rows`, each one's
+   *  y */
+  points?: DockPoint[]
+}
+
+/** In a figure with a heatmap, a point of another trace, as the dock reads it from `data` */
+export interface DockPoint {
+  trace: number
+  /** Its index in the trace's data */
+  index: number
+  /** Its trace's `name` (else plotly's "trace 3") */
+  name: string
+  x: TableCell
+  y: TableCell
+  /** Its `hovertext`, else `text` */
+  text?: string
+}
+
+/** A point of a trace, as hover events name it */
+export interface PointRef {
+  trace: number
+  index: number
 }
 
 /** A heatmap's cell, as the dock reads it from `data` */
@@ -128,6 +154,12 @@ export interface HoverDock {
 }
 
 /** A row's key, from a hover event's first point */
+/** A hover event's points that aren't heatmap cells, in its order */
+function eventPoints(event: { points?: readonly { curveNumber?: number, pointNumber?: unknown }[] }): PointRef[] {
+  return (event.points ?? []).flatMap(p => typeof p.pointNumber === 'number' ? [{ trace: p.curveNumber ?? 0, index: p.pointNumber }] : [])
+}
+const samePoints = (a: readonly PointRef[] | null, b: readonly PointRef[]) => !!a && a.length === b.length && a.every((p, i) => p.trace === b[i].trace && p.index === b[i].index)
+
 function eventKey(data: readonly TableTrace[], event: { points?: { curveNumber?: number, pointIndex?: number, pointNumber?: number }[] }): string | null {
   const p = event.points?.[0]
   const trace = p && data[p.curveNumber ?? 0]
@@ -153,20 +185,32 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
   const [pinned, setPinned] = useState<string | null>(null)
   const [hoveredCell, setHoveredCell] = useState<CellRef | null>(null)
   const [pinnedCell, setPinnedCell] = useState<CellRef | null>(null)
-  const unpin = useCallback(() => { setPinned(null); setPinnedCell(null) }, [])
+  // (and, in a figure with a heatmap, other traces' points: a line's)
+  const [hoveredPoints, setHoveredPoints] = useState<PointRef[] | null>(null)
+  const [pinnedPoints, setPinnedPoints] = useState<PointRef[] | null>(null)
+  const unpin = useCallback(() => { setPinned(null); setPinnedCell(null); setPinnedPoints(null) }, [])
   const lastClick = useRef<{ k: string, at: number } | null>(null)
   // (a click on plotly's chart ends on its drag cover, on `<body>`; a click outside clears the hover too, which a
   // pointer that left from over plotly's drag cover may not have)
-  const dismiss = useCallback(() => { setPinned(null); setHovered(null); setPinnedCell(null); setHoveredCell(null) }, [])
-  useOutsideDismiss(docked && (pinned !== null || pinnedCell !== null), dismiss, target => !!container.current?.contains(target) || !!target.closest('.dragcover'))
+  const dismiss = useCallback(() => { setPinned(null); setHovered(null); setPinnedCell(null); setHoveredCell(null); setPinnedPoints(null); setHoveredPoints(null) }, [])
+  useOutsideDismiss(docked && (pinned !== null || pinnedCell !== null || pinnedPoints !== null), dismiss, target => !!container.current?.contains(target) || !!target.closest('.dragcover'))
 
   const handlers = useMemo<CustomHoverHandlers>(() => ({
     handleHover: event => {
       if (floating) awayFrom(event.event)
       const c = eventCell(event)
+      const touch = event.event?.pointerType === 'touch'
       if (c) {
         // a mouse, or a scrub (a touch device's other hovers are noise)
-        if (event.event?.pointerType === 'touch' || !noHover) setHoveredCell(c)
+        if (touch || !noHover) { setHoveredCell(c); setHoveredPoints(null) }
+        return
+      }
+      if (cells) {
+        const ps = eventPoints(event)
+        if (!ps.length) return
+        // a scrub moves the pin, in place of a pinned cell; a mouse hovers
+        if (touch) { setPinnedPoints(p => samePoints(p, ps) ? p : ps); setPinnedCell(null); setHoveredCell(null) }
+        else if (!noHover) { setHoveredPoints(ps); setHoveredCell(null) }
         return
       }
       const k = eventKey(data, event)
@@ -175,26 +219,35 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
       if (event.event?.pointerType === 'touch') setPinned(k)
       else if (!noHover) setHovered(k)
     },
-    handleUnhover: () => { setHoveredCell(null); if (!noHover) setHovered(null) },
+    handleUnhover: () => { setHoveredCell(null); if (!noHover) { setHovered(null); setHoveredPoints(null) } },
     handleClick: event => {
       if (floating) awayFrom(event.event)
       const c = eventCell(event)
-      const k = c ? `${c.trace}:${c.cell.join(',')}` : eventKey(data, event)
+      const ps = !c && cells ? eventPoints(event) : null
+      const k = c ? `${c.trace}:${c.cell.join(',')}` : ps ? (ps.length ? ps.map(p => `${p.trace}.${p.index}`).join(',') : null) : eventKey(data, event)
       if (k === null) return
       // stock plotly (2.x) clicks twice per tap: from the touch, then from the browser's emulated mouse events
       const now = Date.now()
       const last = lastClick.current
       lastClick.current = { k, at: now }
       if (last?.k === k && now - last.at < REPEAT_MS) return
+      const tapped = event.event?.pointerType === 'touch' || noHover
       if (c) {
         setPinnedCell(p => sameCell(p, c) ? null : c)
+        setPinnedPoints(null)
         // (a tap's cell is the pinned one: no other hovered)
-        if (event.event?.pointerType === 'touch' || noHover) setHoveredCell(null)
+        if (tapped) setHoveredCell(null)
+        return
+      }
+      if (ps) {
+        setPinnedPoints(p => samePoints(p, ps) ? null : ps)
+        setPinnedCell(null)
+        if (tapped) { setHoveredCell(null); setHoveredPoints(null) }
         return
       }
       setPinned(p => p === k ? null : k)
     },
-    dismiss: () => { setHovered(null); setHoveredCell(null) },
+    dismiss: () => { setHovered(null); setHoveredCell(null); setHoveredPoints(null) },
     // (not where the pointer is still over the chart: plotly's drag cover, over it from a click's mousedown to its
     // mouseup, leaves it, and plotly doesn't hover the same point again after)
     handleMouseLeave: (e?: { clientX?: number, clientY?: number }) => {
@@ -203,13 +256,14 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
       if (r && x !== undefined && y !== undefined && x > r.left && x < r.right && y > r.top && y < r.bottom) return
       setHovered(null)
       setHoveredCell(null)
+      setHoveredPoints(null)
     },
-  }), [data, noHover, container, floating, awayFrom])
+  }), [data, noHover, container, floating, awayFrom, cells])
 
   const hovermode = horizontal ? 'closest' : 'x'
   if (!docked) return { hovermode, node: null, place: plot => plot }
 
-  const panel = <LazyDockPanel box={floating ? floatBoxStyle(dock) : dockBoxStyle(dock)} floating={floating} data={data} layout={layout} dock={dock} cells={cells} hovered={hovered} pinned={pinned} hoveredCell={hoveredCell} pinnedCell={pinnedCell} noHover={noHover} unpin={unpin} />
+  const panel = <LazyDockPanel box={floating ? floatBoxStyle(dock) : dockBoxStyle(dock)} floating={floating} data={data} layout={layout} dock={dock} cells={cells} hovered={hovered} pinned={pinned} hoveredCell={hoveredCell} pinnedCell={pinnedCell} hoveredPoints={hoveredPoints} pinnedPoints={pinnedPoints} noHover={noHover} unpin={unpin} />
   if (!floating) return { customHover: handlers, hovermode, node: panel, place: plot => <>{plot}{panel}</>, pinnedCell }
   // (a sticky line at the chart's edge, taking no room, the panel hanging from it over the chart; before the chart for
   // the top, after it for the bottom, the chart in the same place either way. The pointer passes through it all (but

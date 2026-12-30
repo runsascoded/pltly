@@ -1,0 +1,122 @@
+/**
+ * A heatmap with a line in a panel under it, docked on a phone (crashes' /days): the demo's `heatmap-dock-line`, its
+ * days 0–365 along x, 2015–2024 up the heatmap's y; under it, each day's mean (`hovertext`: "Apr 11: 412.3 on average")
+ * in a band whose edges skip hover. A tap on the line pins its point in the dock, as a tap on a cell pins the cell, each
+ * replacing the other; a scrub along the line moves that pin.
+ */
+import { test, expect, devices, type Page } from '@playwright/test'
+
+const id = 'heatmap-dock-line'
+const root = `[data-plot="${id}"][data-backend="svg"]`
+const { defaultBrowserType: _, ...pixel7 } = devices['Pixel 7']
+test.use(pixel7)
+
+const YEARS = [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]
+/** A cell's z, and a day's mean, as the fixture makes them */
+const z = (day: number, year: number) => 300 + 120 * Math.sin(day / 58) + ((day * 37 + year * 11) % 90) + (day % 7 === 5 ? 160 : 0)
+const mean = (day: number) => YEARS.reduce((t, y) => t + z(day, y), 0) / YEARS.length
+const monthDay = (c: number) => new Date(Date.UTC(2023, 0, 1 + c)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+/** The dock's day for a line point's head ("Apr 11: …") */
+const dayOf = (head: string) => Array.from({ length: 365 }, (_, c) => c).find(c => head.startsWith(`${monthDay(c)}:`))!
+
+async function open(page: Page) {
+  await page.goto(`/svg-interact.html?fixture=${id}&backend=svg`)
+  await page.locator(`${root} .pltly-plot-bg`).first().waitFor()
+  await page.locator(root).scrollIntoViewIfNeeded()
+}
+
+/** A cell's center, and the line's point on a day (the line's panel: y2 150–700) */
+async function places(page: Page) {
+  const box = async (s: string) => (await page.locator(`${root} .pltly-plot-bg[data-subplot="${s}"]`).boundingBox())!
+  const [heat, line] = [await box('xy'), await box('xy2')]
+  const x = (day: number) => heat.x + (day + 0.5) / 366 * heat.width
+  return {
+    cell: (day: number, year: number) => ({ x: x(day), y: heat.y + (2024.5 - year) / 10 * heat.height }),
+    line: (day: number) => ({ x: x(day), y: line.y + (700 - mean(day)) / 550 * line.height }),
+  }
+}
+
+test("a tap on the line pins its point in the dock (its `hovertext`, and its value); a tap on a cell replaces it, and a tap on the line the cell; a scrub along the line moves the pin; the dock's × unpins", async ({ page }) => {
+  await open(page)
+  const { cell, line } = await places(page)
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: string, points: { x: number, y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) })) })
+  const tap = async (p: { x: number, y: number }) => {
+    await touch('touchStart', [p])
+    await touch('touchEnd', [])
+    await page.waitForTimeout(400)
+  }
+  /** The dock's head and rows (or its rest text), whether it's pinned, and the cells outlined (`[day, year, state]`) */
+  const state = () => page.locator(root).evaluate(r => {
+    const b = r.querySelector('.pltly-plot-bg[data-subplot="xy"]')!.getBoundingClientRect()
+    const d = document.querySelector('.pltly-dock')!
+    return {
+      dock: [...d.querySelectorAll('.pltly-dock-head, .pltly-dock-row, .pltly-dock-rest')].map(e => e.textContent!),
+      pinned: d.hasAttribute('data-pinned'),
+      rings: [...r.querySelectorAll('.pltly-heatmap-cell')].map(g => {
+        const c = g.querySelector('rect')!.getBoundingClientRect()
+        return [Math.round((c.x + c.width / 2 - b.x) / b.width * 366 - 0.5), Math.round(2024.5 - (c.y + c.height / 2 - b.y) / b.height * 10), g.getAttribute('class')!.replace('pltly-heatmap-cell pltly-heatmap-cell--', '')]
+      }),
+    }
+  })
+  /** A line point's dock, for the day it shows (a tap lands within a day of where it aimed: days are under 2px wide) */
+  const point = (head: string) => {
+    const d = dayOf(head)
+    return { day: d, dock: [`${monthDay(d)}: ${mean(d).toFixed(1)} on average`, `Average${mean(d).toFixed(2)}`] }
+  }
+  const steps = [await state()]
+  await tap(line(100))
+  steps.push(await state())
+  await tap(cell(300, 2020))
+  steps.push(await state())
+  await tap(line(200))
+  steps.push(await state())
+  // one finger sideways along the line's panel, at day 240's height, from day 200 to 240 (a scrub, not a scroll: more
+  // across than down)
+  const at = (d: number) => ({ x: line(d).x, y: line(240).y })
+  await touch('touchStart', [at(200)])
+  for (let d = 204; d <= 240; d += 4) {
+    await touch('touchMove', [at(d)])
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(r)))
+  }
+  await touch('touchEnd', [])
+  await page.waitForTimeout(300)
+  steps.push(await state())
+  const x = (await page.locator('.pltly-dock-unpin').boundingBox())!
+  await tap({ x: x.x + x.width / 2, y: x.y + x.height / 2 })
+  steps.push(await state())
+
+  const [p1, p2, p3] = [steps[1], steps[3], steps[4]].map(s => point(s.dock[0]))
+  const [c] = steps[2].rings as [number, number, string][]
+  expect({
+    near: [p1.day - 100, c[0] - 300, p2.day - 200, p3.day - 240].map(d => Math.abs(d) <= 1),
+    steps,
+  }).toEqual({
+    near: [true, true, true, true],
+    steps: [
+      { dock: ['Tap the chart for its numbers'], pinned: false, rings: [] },
+      { dock: p1.dock, pinned: true, rings: [] },
+      { dock: [`${c[0]}, 2020`, `z${z(c[0], 2020).toFixed(2)}`], pinned: true, rings: [[c[0], 2020, 'pinned']] },
+      { dock: p2.dock, pinned: true, rings: [] },
+      { dock: p3.dock, pinned: true, rings: [] },
+      { dock: ['Tap the chart for its numbers'], pinned: false, rings: [] },
+    ],
+  })
+})
+
+test("on plotly's backend too: a tap on the line pins its point, and the band's edges (`hoverinfo: 'skip'`) aren't in it", async ({ page }) => {
+  await page.goto(`/svg-interact.html?fixture=${id}&backend=plotly`)
+  const plotly = `[data-plot="${id}"][data-backend="plotly"]`
+  await page.locator(`${plotly} .nsewdrag[data-subplot="xy2"]`).waitFor()
+  await page.locator(plotly).scrollIntoViewIfNeeded()
+  const line = (await page.locator(`${plotly} .nsewdrag[data-subplot="xy2"]`).boundingBox())!
+  const p = { x: Math.round(line.x + 100.5 / 366 * line.width), y: Math.round(line.y + (700 - mean(100)) / 550 * line.height) }
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  const dock = page.locator('.pltly-dock')
+  await expect.poll(() => dock.evaluate(d => [...d.querySelectorAll('.pltly-dock-head, .pltly-dock-row')].map(e => e.textContent!))).not.toEqual([])
+  const shown = await dock.evaluate(d => [...d.querySelectorAll('.pltly-dock-head, .pltly-dock-row')].map(e => e.textContent!))
+  const d = dayOf(shown[0])
+  expect({ near: Math.abs(d - 100) <= 1, shown }).toEqual({ near: true, shown: [`${monthDay(d)}: ${mean(d).toFixed(1)} on average`, `Average${mean(d).toFixed(2)}`] })
+})

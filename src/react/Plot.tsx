@@ -750,6 +750,8 @@ export function PlotlyPlot({
     if (!customHover) return withHoverColors(styledData, mergedLayout)
     return styledData.map(trace => {
       const t = trace as any
+      // (no box, but the same points hovered: `'skip'` stays)
+      if (t.hoverinfo === 'skip') return trace
       const patched: any = { ...t, hoverinfo: 'none' }
       delete patched.hovertemplate
       return patched as Data

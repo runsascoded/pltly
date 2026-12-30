@@ -224,7 +224,8 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
   }, [fittedTicks, userOnRelayout, controlledX])
   const highlight = props.highlight
   const plotData = useMemo(() => {
-    const d = hasCustomHover ? data.map(t => ({ ...t, hoverinfo: 'none' as const, hovertemplate: undefined })) : withHoverColors(data, layout)
+    // (a custom hover: no box, but the same points hovered: `'skip'` stays)
+    const d = hasCustomHover ? data.map(t => t.hoverinfo === 'skip' ? t : { ...t, hoverinfo: 'none' as const, hovertemplate: undefined }) : withHoverColors(data, layout)
     return highlight ? highlight.fadeTraces(d) : d
   }, [data, hasCustomHover, highlight, layout])
   // `onTraceReorder`: drag legend items to reorder, re-attached after each render (as on the plotly backend)

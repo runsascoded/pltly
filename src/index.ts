@@ -359,11 +359,13 @@ export {
 export {
   useHoverDock,
   type DockCell,
+  type DockPoint,
   type DockReadout,
   type DockRow,
   type HoverDock,
   type HoverDockOptions,
   type HoverDockProps,
+  type PointRef,
   type HoverPlacement,
 } from './react/HoverDock'
 

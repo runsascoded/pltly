@@ -979,6 +979,45 @@ function legendTargetFixtures(): InteractFixture[] {
     })(),
     (() => {
       const days = daysFigure(() => 0)
+      const [heat] = days.data
+      const z = (heat as { z: (number | null)[][] }).z
+      // (each day's mean over the years, in a panel under the heatmap, ±40 around it: crashes' /days)
+      const mean = Array.from({ length: 366 }, (_, c) => {
+        const vs = z.map(row => row[c]).filter((v): v is number => v !== null)
+        return vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : null
+      })
+      const day = (c: number) => new Date(Date.UTC(2023, 0, 1 + c)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+      const xs = mean.map((_, c) => c)
+      const band = (d: number) => mean.map(v => v === null ? null : v + d)
+      const panel = { xaxis: 'x', yaxis: 'y2', showlegend: false } as const
+      return {
+        id: 'heatmap-dock-line',
+        title: "A heatmap and a line under it, docked on a phone: a tap on either shows it (crashes' /days)",
+        note: "on a phone (`hover: 'auto'`): a tap on a cell pins it in the dock, a tap on the line under the heatmap pins its point (its `hovertext`) in its place, and a scrub along the line moves that pin. The band's edges (`hoverinfo: 'skip'`) aren't hovered",
+        svgOnly: true,
+        width: 760,
+        props: {
+          ...days,
+          data: [
+            heat,
+            { type: 'scatter', mode: 'lines', x: xs, y: band(-40), hoverinfo: 'skip', line: { width: 0 }, ...panel },
+            { type: 'scatter', mode: 'lines', x: xs, y: band(40), hoverinfo: 'skip', line: { width: 0 }, fill: 'tonexty', fillcolor: 'rgba(66,133,244,0.2)', ...panel },
+            { type: 'scatter', mode: 'lines', name: 'Average', x: xs, y: mean, hovertext: mean.map((v, c) => v === null ? '' : `${day(c)}: ${v.toFixed(1)} on average`), hovertemplate: '%{hovertext}<extra></extra>', line: { color: '#4285f4', width: 2 }, ...panel },
+          ] as PlotProps['data'],
+          hover: 'auto',
+          layout: {
+            ...days.layout,
+            height: 440,
+            xaxis: { ...days.layout!.xaxis, anchor: 'y2' },
+            yaxis: { ...days.layout!.yaxis, domain: [0.32, 1], fixedrange: true },
+            yaxis2: { domain: [0, 0.24], anchor: 'x', range: [150, 700], fixedrange: true, showgrid: false, zeroline: false },
+          },
+          config: { ...days.config, touch: 'scrub' } as PlotProps['config'],
+        },
+      } satisfies InteractFixture
+    })(),
+    (() => {
+      const days = daysFigure(() => 0)
       return {
         id: 'heatmap-touch-pan',
         title: "A heatmap on a phone: `touch: 'pan'` and `loupe` (crashes' /days)",
