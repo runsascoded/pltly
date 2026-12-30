@@ -17,6 +17,8 @@ import { mergePlotLayouts } from './mergePlotLayouts'
 import { dataTableOptions } from './data-table-options'
 import { LazyDataTable } from './lazy'
 import { useHoverDock } from './HoverDock'
+import { both } from './handlers'
+import type { CellsShown } from '../interaction/cells'
 import { useTheme } from './useTheme'
 import { useFittedTicks } from './useFittedTicks'
 import { useMatchMedia } from './useMatchMedia'
@@ -97,6 +99,10 @@ export interface SvgConfig {
 export interface SvgBackendProps extends PlotBaseProps {
   data: SvgTrace[]
   layout?: SvgLayout
+  /** A heatmap's cells the chart shows changed: the hovered one (a mouse's, the keyboard's, a scrub's; not a tap's) and
+   *  the pinned one, each `null` with none; docked (`hover: 'dock'`, or `'auto'` on a phone), as the dock's readout
+   *  shows them (`readout.cells`), else the plot's own (`<SvgPlot onCellsChange>`). Not called at first, with neither. */
+  onCellsChange?: (cells: CellsShown) => void
   config?: SvgConfig
   /** Only `0` (or `'auto'`, the same here): the SVG backend doesn't pre-reserve bold legend text's width. */
   legendLetterSpacing?: 0 | 'auto'
@@ -203,7 +209,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
   const mobileFix = !disableMobileFix && touch === 'scroll' && !lacksPan
   const ref = useRef<HTMLDivElement>(null)
   // `hover: 'dock'`: the numbers under the chart, through the `customHover` events
-  const dock = useHoverDock({ data, layout: userLayout, hover: props.hover, dock: props.dock, customHover: ownCustomHover }, ref)
+  const dock = useHoverDock({ data, layout: userLayout, hover: props.hover, dock: props.dock, customHover: ownCustomHover, onCellsChange: props.onCellsChange }, ref)
   const customHover = ownCustomHover ?? dock.customHover
   // `customHover` replaces the native labels, as on the plotly backend: x hover, events only
   const hasCustomHover = !!customHover
@@ -303,10 +309,11 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
         fadeInactiveAxis={props.fadeInactiveAxis}
         boldWeight={boldWeight ?? providerConfig.boldWeight ?? 600}
         legendPinStyle={props.legendPinStyle}
-        onHover={customHover?.handleHover ?? props.onHover}
-        onUnhover={customHover?.handleUnhover ?? props.onUnhover}
-        onClick={customHover?.handleClick}
+        onHover={both(customHover?.handleHover, props.onHover)}
+        onUnhover={both(customHover?.handleUnhover, props.onUnhover)}
+        onClick={both(customHover?.handleClick, props.onClick)}
         pinnedCell={dock.pinnedCell}
+        onCellsChange={dock.customHover ? undefined : props.onCellsChange}
         pinnedPoints={dock.pinnedPoints}
         onColorbarHover={props.onColorbarHover}
         colorbarLabel={props.colorbarLabel}

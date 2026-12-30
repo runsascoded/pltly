@@ -13,7 +13,7 @@ import { FIXTURES, type InteractFixture } from './interact-fixtures'
 import { normColor } from './svg-compare'
 
 import { BACKENDS, type Backend } from './backends'
-import { alignIcon, eyeIcon, figureOf, type ColorbarHoverEvent, type Figure, type Layout, type LegendButtons } from 'pltly/svg'
+import { alignIcon, eyeIcon, figureOf, type CellsShown, type ColorbarHoverEvent, type Figure, type Layout, type LegendButtons } from 'pltly/svg'
 import type { ToImageOpts } from 'pltly/svg/static'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -34,6 +34,9 @@ declare global {
     /** `onLegendItem` events (`<kind> <target> <trace>`) and `onHiddenTracesChange` calls (`hidden: <names>`) */
     legendItemLogs: Record<string, string[]>
     colorbarLogs: Record<string, (string | null)[]>
+    /** Heatmaps': `onClick`'s first point (`[x, y]`), and `onCellsChange`'s cells (`row,column`, or `null`) */
+    clickLogs: Record<string, unknown[][]>
+    cellsLogs: Record<string, { hovered: string | null, pinned: string | null }[]>
     interactState: (id: string, backend: Backend) => InteractState
     /** JSON of a fixture's `data` prop, including `_`-prefixed keys (to catch in-place mutation). */
     interactDataJson: (id: string) => string
@@ -50,6 +53,8 @@ window.xRangeLogs = {}
 window.touchHoverLogs = {}
 window.legendItemLogs = {}
 window.colorbarLogs = {}
+window.clickLogs = {}
+window.cellsLogs = {}
 
 /** A `Date`'s local wall clock, as plotly's date strings write it (with ms). */
 const wallClock = (d: Date) => {
@@ -231,10 +236,21 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
     setXRangeLog(l => [...l, JSON.stringify(entry)])
     setXRange(fx.xRange!.snap ? fx.xRange!.snap(range) : range)
   }), [fx, key])
-  const onHover = useMemo(() => fx.id.startsWith('touch-') || fx.id.startsWith('heatmap-') ? (e: { points: { x: unknown, y: unknown }[] }) => {
+  const onHover = useMemo(() => fx.id.startsWith('touch-') || fx.id.startsWith('heatmap-') || fx.id.startsWith('dock') ? (e: { points: { x: unknown, y: unknown }[] }) => {
     const p = e.points[0]
     ;(window.touchHoverLogs[key] ??= []).push(fx.id.startsWith('heatmap-') ? [p?.x, p?.y] : p?.x)
   } : undefined, [fx, key])
+  // heatmaps' and docks': clicks; heatmaps': the cells shown (`<SvgBackend onCellsChange>`)
+  const cellHandlers = useMemo(() => ({
+    ...(fx.id.startsWith('heatmap-') || fx.id.startsWith('dock')) && {
+      onClick: (e: { points: { x: unknown, y: unknown }[] }) => { (window.clickLogs[key] ??= []).push([e.points[0]?.x, e.points[0]?.y]) },
+    },
+    ...fx.id.startsWith('heatmap-') && {
+      onCellsChange: ({ hovered, pinned }: CellsShown) => {
+        (window.cellsLogs[key] ??= []).push({ hovered: hovered && hovered.cell.join(','), pinned: pinned && pinned.cell.join(',') })
+      },
+    },
+  }), [fx, key])
   const [errorLog, setErrorLog] = useState<string[]>([])
   const onError = useCallback((e: Error) => {
     const entry = `${e.name}: ${e.message}`
@@ -303,7 +319,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600, maxWidth: '100%' }}>
         <AppBoundary>
-          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...legendButtons && { legendButtons } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} {...fx.customLegend === 'targets' && { hiddenTraces: hidden }} {...onColorbarHover && { onColorbarHover }} />
+          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...legendButtons && { legendButtons } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} {...fx.customLegend === 'targets' && { hiddenTraces: hidden }} {...onColorbarHover && { onColorbarHover }} {...cellHandlers as object} />
         </AppBoundary>
       </div>
       {fx.customLegend === true && (

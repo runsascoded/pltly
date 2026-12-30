@@ -43,7 +43,7 @@ import { TextAt } from './TextLines'
 import type { ScrubDirection, TouchClaim } from './pan'
 import { listenHoverDismiss } from '../interaction/hoverDismiss'
 import { movedBeyondTap, pointOf, touchSequence, type Point } from '../interaction/tap'
-import { sameCell, type CellRef, type PointRef } from '../interaction/cells'
+import { sameCell, sameCells, type CellRef, type CellsShown, type PointRef } from '../interaction/cells'
 import { tapsChart, useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import { useBackdropColor } from './backdrop'
 
@@ -72,6 +72,8 @@ export interface HoverLayerProps {
   unifiedHoverY?: number
   /** No hover while set (e.g. during a pan). */
   paused?: boolean
+  /** The hovered cell (not a tap's) or the pinned one changed */
+  onCellsChange?: (cells: CellsShown) => void
   /** One finger dragged on the plot area moves the hover (`touch: 'scrub'`): sideways, or (`'any'`) any way. */
   scrub?: ScrubDirection
   /** A long press, then a drag, moves the hover (`touch: 'pan'`): which gesture a finger is, shared with the pan */
@@ -117,7 +119,7 @@ interface PointerState {
   touch?: boolean
 }
 
-export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub, longPress, loupe, pinnedCell, pinnedPoints, pinCells = true }: HoverLayerProps) {
+export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss = false, unifiedHoverY, paused = false, scrub, longPress, loupe, pinnedCell, pinnedPoints, pinCells = true }: HoverLayerProps) {
   const gRef = useRef<SVGGElement>(null)
   const [pointer, setPointer] = useState<PointerState | null>(null)
   // a long press's scrub under way (the loupe shows)
@@ -136,6 +138,15 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
   const pin = controlled ? pinnedCell : ownPin
   useOutsideDismiss(!controlled && ownPin !== null, () => setOwnPin(null), (target, p) => tapsChart(gRef.current?.ownerSVGElement ?? null, target, p))
   const hovered: CellRef[] = result?.points.flatMap(p => p.cell && p.trace.kind === 'heatmap' ? [{ trace: p.trace.index, cell: p.cell }] : []) ?? []
+  // (the app's: the hovered cell outlined, and the pin, as they change)
+  const shown = useRef<CellsShown>({ hovered: null, pinned: null })
+  const shownHover = pointer?.silent ? null : hovered[0] ?? null
+  useEffect(() => {
+    const next = { hovered: shownHover, pinned: pin ?? null }
+    if (sameCells(shown.current, next)) return
+    shown.current = next
+    onCellsChange?.(next)
+  })
   const panel = useMemo(() => cellsPanel(model), [model])
   // the casings' color, and the loupe's ground: the plot's background, or the page's behind a see-through plot
   const backdrop = useBackdropColor(gRef, !!model.seeThrough && (panel !== null || pinnedPoints !== undefined || !!loupe))
@@ -185,7 +196,10 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     // `mouseleave` up the tree) would hover again, emitting `onHover`, then clear it: they come with no pointer events
     // of their own, so mouse events count only after a pointer event that isn't a touch's
     let touchLast = false
-    const onPointer = (e: PointerEvent) => { touchLast = e.pointerType === 'touch' }
+    const onPointer = (e: PointerEvent) => {
+      touchLast = e.pointerType === 'touch'
+      if (e.type === 'pointerdown') noClick = false
+    }
     const onMove = (e: MouseEvent) => {
       if (touchLast) return
       const p = { x: e.clientX, y: e.clientY }
@@ -203,9 +217,10 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       const p = pointOf(e)
       touches.down(e, onPlotArea(e.target as Element, p) ? p : null)
     }
-    // (a long press's scrub, ended: no tap, nor the click a browser may send after it)
+    // (a long press's scrub, ended: no tap)
     let pressed = false
-    let noClickUntil = 0
+    // (a scrub, ended: not the click a browser may send after it, which comes before the next press)
+    let noClick = false
     const onTouchEnd = (e: TouchEvent) => {
       const seq = touches.up(e)
       if (pressed) { if (!e.touches.length) pressed = false; return }
@@ -216,7 +231,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     const onMouseDown = (e: MouseEvent) => { mouseDown = pointOf(e); scrubbed = false }
     const onPlotClick = (e: MouseEvent) => {
       const p = { x: e.clientX, y: e.clientY }
-      if (!onPlotArea(e.target as Element, p) || movedBeyondTap(mouseDown, p) || performance.now() < noClickUntil) return
+      if (!onPlotArea(e.target as Element, p) || movedBeyondTap(mouseDown, p) || noClick) return
       const r = hoverPoints(sceneRef.current.hover, local(p))
       if (r?.points.length) handlers.current.click(r, e)
     }
@@ -283,7 +298,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       if (e.pointerType !== 'touch') return
       fingers = max(0, fingers - 1)
       if (!finger || e.pointerId !== finger.id) return
-      if (claim && scrubbing) noClickUntil = performance.now() + 500
+      // (a scrub, ended: no click, though the browser may send one after a short one)
+      if (scrubbing && (claim || movedBeyondTap(finger.start, { x: e.clientX, y: e.clientY }))) noClick = true
       setHeld(false)
       endPress()
       if (e.type === 'pointercancel' && scrubbing) {

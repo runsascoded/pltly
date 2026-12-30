@@ -161,6 +161,17 @@ for (const backend of ['svg', 'plotly'] as const) {
       await expect.poll(() => float(page)).toBeNull()
     })
 
+    test("the app's `onHover` and `onClick` fire alongside the dock's", async ({ page }) => {
+      await open(page, 'dock', backend)
+      const p = await at(page, 'dock', backend, 0.28)
+      await click(page, p)
+      await expect.poll(() => dock(page)).toEqual({ ...year(0.28), rest: null, pinned: true })
+      const key = `dock:${backend}`
+      const seen = await page.evaluate(key => ({ hovers: window.touchHoverLogs[key] ?? [], clicks: (window.clickLogs[key] ?? []).map(([x]) => x) }), key)
+      const y = YEARS[Math.floor(0.28 * 16)]
+      expect(seen).toEqual({ hovers: [y], clicks: [y] })
+    })
+
     test("`hover: 'float'`: a click pins, the panel still away from the pointer; its × unpins", async ({ page }) => {
       const id = 'dock-float'
       await open(page, id, backend)

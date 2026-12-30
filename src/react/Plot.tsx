@@ -9,6 +9,7 @@ import { useTheme } from './useTheme'
 import { dataTableOptions } from './data-table-options'
 import { LazyDataTable } from './lazy'
 import { useHoverDock } from './HoverDock'
+import { both } from './handlers'
 import { useMatchMedia } from './useMatchMedia'
 import { legendPartBox, legendTargetAt, useLegendHover, type LegendHoverRoute } from './useLegendHover'
 import { canHover, LegendTip, tipAnchor, type TipAnchor } from './LegendTip'
@@ -241,6 +242,7 @@ export function PlotlyPlot({
   onLegendDoubleClick: userOnLegendDoubleClick,
   onHover: userOnHover,
   onUnhover: userOnUnhover,
+  onClick: userOnClick,
   onRelayout,
   onDoubleClick,
   onAfterPlot,
@@ -981,14 +983,13 @@ export function PlotlyPlot({
       return onRelayout?.(update as any)
     })
     if (onDoubleClick) bind('plotly_doubleclick', onDoubleClick)
-    if (customHover) {
-      bind('plotly_hover', customHover.handleHover)
-      bind('plotly_unhover', customHover.handleUnhover)
-      bind('plotly_click', customHover.handleClick)
-    } else {
-      if (userOnHover) bind('plotly_hover', userOnHover)
-      if (userOnUnhover) bind('plotly_unhover', userOnUnhover)
-    }
+    // (the app's own events too, whatever shows the hover: one handler an event, which `bind` keeps to unbind)
+    const hover = both(customHover?.handleHover, userOnHover)
+    const unhover = both(customHover?.handleUnhover, userOnUnhover)
+    const click = both(customHover?.handleClick, userOnClick)
+    if (hover) bind('plotly_hover', hover)
+    if (unhover) bind('plotly_unhover', unhover)
+    if (click) bind('plotly_click', click)
     // Annotation click/hover events are wired via native DOM in
     // useAnnotationEvents (called from afterRender), not via Plotly's
     // event emitter — see annotation-events-native-dom spec.

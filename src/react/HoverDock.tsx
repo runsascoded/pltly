@@ -29,10 +29,10 @@
  * (`--pltly-dock-bg`), and only while something's hovered or pinned. It sticks to the screen's edge while the chart
  * runs past it (`position: sticky`), so a chart taller than the screen shows it too (`.pltly-float`, `[data-side]`).
  */
-import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { cellKey, pointX, type TableCell, type TableLayout, type TableTrace } from '../core/table-row'
 import { tapsChart, useOutsideDismiss } from '../interaction/useOutsideDismiss'
-import { eventCell, eventPoints, sameCell, samePoints, type CellRef, type PointRef } from '../interaction/cells'
+import { eventCell, eventPoints, sameCell, sameCells, samePoints, type CellRef, type CellsShown, type PointRef } from '../interaction/cells'
 
 export type { PointRef }
 import type { CustomHoverHandlers } from './plot-props'
@@ -134,6 +134,8 @@ export interface HoverDockProps {
   dock?: HoverDockOptions
   /** An app's own `customHover`: no dock */
   customHover?: CustomHoverHandlers
+  /** Docked, a heatmap's: the hovered cell (a mouse's, a scrub's) or the pinned one changed, as the readout shows them */
+  onCellsChange?: (cells: CellsShown) => void
 }
 
 export interface HoverDock {
@@ -161,7 +163,7 @@ function eventKey(data: readonly TableTrace[], event: { points?: { curveNumber?:
   return x === null ? null : cellKey(x)
 }
 
-export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock {
+export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover, onCellsChange }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock {
   const noHover = useMatchMedia('(hover: none)')
   const floating = !customHover && hover === 'float'
   const docked = floating || (!customHover && (hover === 'dock' || (hover === 'auto' && noHover)))
@@ -254,6 +256,17 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
       setHoveredPoints(null)
     },
   }), [data, noHover, container, floating, awayFrom, cells])
+
+  // (the app's: the cells the readout shows, as they change)
+  const shown = useRef<CellsShown>({ hovered: null, pinned: null })
+  const onCells = useRef(onCellsChange)
+  onCells.current = onCellsChange
+  useEffect(() => {
+    const next = docked ? { hovered: hoveredCell, pinned: pinnedCell } : { hovered: null, pinned: null }
+    if (sameCells(shown.current, next)) return
+    shown.current = next
+    onCells.current?.(next)
+  }, [docked, hoveredCell, pinnedCell])
 
   const hovermode = horizontal ? 'closest' : 'x'
   if (!docked) return { hovermode, node: null, place: plot => plot }

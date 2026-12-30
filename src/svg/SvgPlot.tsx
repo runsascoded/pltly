@@ -26,7 +26,7 @@ import { applyStyle, DEFAULT_FADE_OPACITY, fadeTargets, soloEmptiedYAxes, soloVi
 import { hasTips, legendNames, legendTargets, partTip, shapeItemName, splitTargets, toggleHidden, togglesTraces, withHidden, withHiddenShapes, type LegendItemEvent, type LegendTarget, type LegendTipFn, type LegendTipItem, type OnLegendItem } from '../interaction/legend-targets'
 import { canHover, LegendTip, tipAnchor, type TipAnchor } from '../react/LegendTip'
 import { useActiveTrace } from '../interaction/useActiveTrace'
-import type { CellRef, PointRef } from '../interaction/cells'
+import type { CellRef, CellsShown, PointRef } from '../interaction/cells'
 import { useHoverTrace } from '../interaction/useHoverTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import type { LegendClickEvent } from '../react/useSoloTrace'
@@ -141,6 +141,10 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
    *  only emits `onClick`. Without it, the plot keeps its own: a click or tap on a cell pins it (again unpins), as
    *  Enter does the keyboard's; Escape or a click elsewhere unpins. `clickmode: 'none'`: no pin */
   pinnedCell?: CellRef | null
+  /** A heatmap's cells the plot shows changed: the hovered one (a mouse's, the keyboard's, a scrub's; not a tap's, whose
+   *  cell is the click's) and the pinned one (its own, or `pinnedCell`), each `null` with none. Not called at first,
+   *  with neither. */
+  onCellsChange?: (cells: CellsShown) => void
   /** The pinned points, when the app keeps them (`<SvgBackend>`'s hover dock does, in a figure with a heatmap): a
    *  mark on each (a dot in its trace's color, cased in the background's). Hovered points have one too, in a figure
    *  with heatmap cells or with this (fainter while anything's pinned) */
@@ -364,6 +368,7 @@ function SvgPlotView({
   onUnhover,
   onClick,
   pinnedCell,
+  onCellsChange,
   pinnedPoints,
   onColorbarHover,
   colorbarLabel,
@@ -724,7 +729,7 @@ function SvgPlotView({
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
           overlay={<>
             {zoom && <ZoomLayer scene={scene} zoom={zoom} />}
-            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={layout.clickmode === 'none' ? undefined : onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} scrub={touch === 'scrub' ? scrub ?? 'sideways' : undefined} longPress={longPress} loupe={loupeOpts} pinnedCell={pinnedCell} pinnedPoints={pinnedPoints} pinCells={layout.clickmode !== 'none'} />
+            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={layout.clickmode === 'none' ? undefined : onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} scrub={touch === 'scrub' ? scrub ?? 'sideways' : undefined} longPress={longPress} loupe={loupeOpts} pinnedCell={pinnedCell} onCellsChange={onCellsChange} pinnedPoints={pinnedPoints} pinCells={layout.clickmode !== 'none'} />
           </>}
         />
       )}
