@@ -3,7 +3,8 @@
  * days 0–365 along x, 2015–2024 up the heatmap's y; under it, each day's mean (`hovertext`: "Apr 11: 412.3 on average")
  * in a band whose edges skip hover. A tap on the line pins its point in the dock, as a tap on a cell pins the cell, each
  * replacing the other; a scrub along the line moves that pin. The pinned point has a mark on the line, as a hovered one
- * does (a mouse's).
+ * does (a mouse's). `hovercross`: a hovered or pinned cell's row and column show past a veil over the rest, its column
+ * carried down the line's panel, its day's point on the line marked; a scrubbed or pinned point picks the column at it.
  */
 import { test, expect, devices, type Page } from '@playwright/test'
 
@@ -146,7 +147,7 @@ test("a tap on the line pins its point in the dock (its `hovertext`, and its val
       { dock: p1.dock, pinned: true, rings: [], marks: [[p1.day, 'pinned', null, true]] },
       { dock: ['Tap the chart for its numbers'], pinned: false, rings: [], marks: [] },
       { dock: p1.dock, pinned: true, rings: [], marks: [[p1.day, 'pinned', null, true]] },
-      { dock: [`${c[0]}, 2020`, `z${z(c[0], 2020).toFixed(2)}`], pinned: true, rings: [[c[0], 2020, 'pinned']], marks: [] },
+      { dock: [`${c[0]}, 2020`, `z${z(c[0], 2020).toFixed(2)}`], pinned: true, rings: [[c[0], 2020, 'pinned']], marks: [[c[0], 'linked', null, true]] },
       { dock: p2.dock, pinned: true, rings: [], marks: [[p2.day, 'pinned', null, true]] },
       { dock: p3.dock, pinned: true, rings: [], marks: [[p3.day, 'pinned', null, true]] },
       { dock: ['Tap the chart for its numbers'], pinned: false, rings: [], marks: [] },
@@ -171,7 +172,7 @@ test("on plotly's backend too: a tap on the line pins its point, and the band's 
   expect({ near: Math.abs(d - 100) <= 1, shown }).toEqual({ near: true, shown: [`${monthDay(d)}: ${mean(d).toFixed(1)} on average`, `Average${mean(d).toFixed(2)}`] })
 })
 
-test("`hovercross`: while a finger scrubs the cells, the hovered one's row and column show past the veil, the column down the line's panel; when it lifts, they go, and the outline stays. A tap shows none", async ({ page }) => {
+test("`hovercross`: while a finger scrubs the cells, the hovered one's row and column show past the veil, the column down the line's panel, its day's point on the line marked; when it lifts, they go, and the outline stays. A tap pins a cell, and its cross stays", async ({ page }) => {
   await open(page)
   await page.locator('.pltly-dock').waitFor()
   const { cell } = await places(page)
@@ -191,24 +192,25 @@ test("`hovercross`: while a finger scrubs the cells, the hovered one's row and c
     await page.evaluate(() => new Promise(r => requestAnimationFrame(r)))
   }
   await page.waitForTimeout(100)
-  const down = { cross: await cross(page), rings: await rings() }
+  const down = { cross: await cross(page), rings: await rings(), marks: await marks(page) }
   await touch('touchEnd', [])
   await page.waitForTimeout(300)
-  const lifted = { cross: await cross(page), rings: await rings() }
+  const lifted = { cross: await cross(page), rings: await rings(), marks: await marks(page) }
   await touch('touchStart', [cell(60, 2017)])
   await touch('touchEnd', [])
   await page.waitForTimeout(400)
-  const tapped = { cross: await cross(page), rings: (await rings()).map(r => r[2]) }
+  const tapped = { cross: await cross(page), rings: await rings(), marks: await marks(page) }
   const [d] = down.rings[0] as [number, number, string]
-  expect({ near: Math.abs(d - 180) <= 1, down, lifted, tapped }).toEqual({
-    near: true,
-    down: { cross: crossAt(d, 2020), rings: [[d, 2020, 'hover']] },
-    lifted: { cross: null, rings: [[d, 2020, 'hover']] },
-    tapped: { cross: null, rings: ['pinned'] },
+  const [t] = tapped.rings[0] as [number, number, string]
+  expect({ near: [d - 180, t - 60].map(v => Math.abs(v) <= 1), down, lifted, tapped }).toEqual({
+    near: [true, true],
+    down: { cross: crossAt(d, 2020), rings: [[d, 2020, 'hover']], marks: [[d, 'linked', null, true]] },
+    lifted: { cross: null, rings: [[d, 2020, 'hover']], marks: [] },
+    tapped: { cross: crossAt(t, 2017), rings: [[t, 2017, 'pinned']], marks: [[t, 'linked', null, true]] },
   })
 })
 
-test("`hovercross`: while a finger scrubs the line, the heatmap's column at its point shows past the veil; when it lifts, it goes, and the pin's mark stays", async ({ page }) => {
+test("`hovercross`: while a finger scrubs the line, the heatmap's column at its point shows past the veil, and stays at the point the scrub pins when it lifts", async ({ page }) => {
   await open(page)
   await page.locator('.pltly-dock').waitFor()
   const { line } = await places(page)
@@ -229,7 +231,7 @@ test("`hovercross`: while a finger scrubs the line, the heatmap's column at its 
   expect({ near: Math.abs(d - 240) <= 1, down, lifted }).toEqual({
     near: true,
     down: { cross: crossAt(d), marks: [[d, 'pinned', null, true]] },
-    lifted: { cross: null, marks: [[d, 'pinned', null, true]] },
+    lifted: { cross: crossAt(d), marks: [[d, 'pinned', null, true]] },
   })
 })
 
@@ -237,7 +239,7 @@ test.describe('with a mouse', () => {
   const { defaultBrowserType: _, ...desktop } = devices['Desktop Chrome']
   test.use(desktop)
 
-  test("a hovered point has a mark (the hover box, not the dock: `hover: 'auto'`), fainter while a cell is pinned", async ({ page }) => {
+  test("a hovered point has a mark (the hover box, not the dock: `hover: 'auto'`), fainter while a cell is pinned; a pinned or hovered cell's day has one on the line (`hovercross`)", async ({ page }) => {
     await open(page)
     const { cell, line } = await places(page)
     const rings = () => page.locator(root).evaluate(r => [...r.querySelectorAll('.pltly-heatmap-cell')].map(g => [g.getAttribute('class')!.replace('pltly-heatmap-cell pltly-heatmap-cell--', ''), g.getAttribute('opacity')]))
@@ -249,18 +251,20 @@ test.describe('with a mouse', () => {
       steps.push({ marks: await marks(page), rings: await rings() })
     }
     const days = steps.map(s => s.marks[0]?.[0] as number | undefined)
-    expect({ near: [days[0]! - 100, days[2]! - 200].map(d => Math.abs(d) <= 1), steps }).toEqual({
-      near: [true, true],
+    // (a cell's linked dot: the line's point on its day, pinned (300) and hovered (310))
+    const [c, h] = [days[1]!, days[3]!]
+    expect({ near: [days[0]! - 100, days[2]! - 200, c - 300, h - 310].map(d => Math.abs(d) <= 1), steps }).toEqual({
+      near: [true, true, true, true],
       steps: [
         { marks: [[days[0], 'hover', null, true]], rings: [] },
-        { marks: [], rings: [['pinned', null]] },
+        { marks: [[c, 'linked', null, true]], rings: [['pinned', null]] },
         { marks: [[days[2], 'hover', '0.5', true]], rings: [['pinned', null]] },
-        { marks: [], rings: [['hover', '0.5'], ['pinned', null]] },
+        { marks: [[h, 'linked', null, true]], rings: [['hover', '0.5'], ['pinned', null]] },
       ],
     })
   })
 
-  test("`hovercross`: a hovered cell's row and column show past the veil, the column down the line's panel; a hovered point on the line picks the column at it; off the plot, none", async ({ page }) => {
+  test("`hovercross`: a hovered cell's row and column show past the veil, the column down the line's panel, its day's point marked; a hovered point on the line picks the column at it; off the plot, none, unless a cell's pinned", async ({ page }) => {
     await open(page)
     const { cell, line } = await places(page)
     const ring = () => page.locator(root).evaluate(r => {
@@ -281,7 +285,7 @@ test.describe('with a mouse', () => {
     expect({ near: [c - 120, d - 260].map(v => Math.abs(v) <= 1), steps }).toEqual({
       near: [true, true],
       steps: [
-        { cross: crossAt(c, 2018), marks: [] },
+        { cross: crossAt(c, 2018), marks: [c] },
         { cross: crossAt(d), marks: [d] },
         { cross: null, marks: [] },
       ],
@@ -309,3 +313,10 @@ test.describe('with a mouse', () => {
     })
   })
 })
+    // (pinned, then off the plot)
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.mouse.move(5, 5)
+    await page.waitForTimeout(150)
+    steps.push({ cross: await cross(page), marks: (await marks(page)).map(m => m[0]) })
+        { cross: crossAt(c, 2018), marks: [c] },

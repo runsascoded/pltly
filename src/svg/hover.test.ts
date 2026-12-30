@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { heatmap, histogram, images, scaleanchor, scattergl } from './modules'
 import { layoutScene } from './scene'
-import { cellBox, hoverCross, hoverPoints, middleCell, stepCell, type CellBox, type CellStep, type HoverModel, type HoverResult } from './hover'
+import { cellBox, hoverCross, hoverCrossAt, hoverPoints, middleCell, pointCrossAt, stepCell, type CellBox, type CellStep, type HoverModel, type HoverResult } from './hover'
 import { hoverLabels } from './hoverLabels'
 import { plainText, templateString } from './text'
 import type { MeasureText } from './legend'
@@ -385,11 +385,11 @@ describe('heatmap cells: `cellBox`, `stepCell`, `middleCell`', () => {
     ]).toEqual([[1, 2], [1, 3], null])
   })
 
-  describe('`hovercross`: the veil over the cells but the hovered row and column, and the bands they carry', () => {
+  describe('`hovercross`: the veil over the cells but the hovered row and column, the bands they carry, the points there', () => {
     type Cross = 'row' | 'column' | 'row+column' | 'none'
     const cross = (m: HoverModel, at: { x: number, y: number }) => {
-      const c = hoverCross(m, hoverPoints(m, at))
-      return c && { veil: c.veil.map(r2), bands: c.bands.map(r2) }
+      const c = hoverCross(m, hoverCrossAt(hoverPoints(m, at)))
+      return c && { veil: c.veil.map(r2), bands: c.bands.map(r2), points: c.points }
     }
     // cell [1, 2]'s center: column 2 is x 210..290, row 1 y 116.67..183.33
     const mid = { x: 250, y: 150 }
@@ -404,15 +404,16 @@ describe('heatmap cells: `cellBox`, `stepCell`, `middleCell`', () => {
           { x: 290, y: 183.33, width: 160, height: 66.67 },
         ],
         bands: [],
+        points: [],
       })
-      expect(crossed('column')).toEqual({ veil: [{ x: 50, y: 50, width: 160, height: 200 }, { x: 290, y: 50, width: 160, height: 200 }], bands: [] })
-      expect(crossed('row')).toEqual({ veil: [{ x: 50, y: 50, width: 400, height: 66.67 }, { x: 50, y: 183.33, width: 400, height: 66.67 }], bands: [] })
+      expect(crossed('column')).toEqual({ veil: [{ x: 50, y: 50, width: 160, height: 200 }, { x: 290, y: 50, width: 160, height: 200 }], bands: [], points: [] })
+      expect(crossed('row')).toEqual({ veil: [{ x: 50, y: 50, width: 400, height: 66.67 }, { x: 50, y: 183.33, width: 400, height: 66.67 }], bands: [], points: [] })
       expect([crossed('none'), cross(grid({ hovermode: 'closest' }), mid)]).toEqual([null, null])
     })
 
     it('in view: the cells past the range are left out', () => {
       // (x 1..3, 200px a unit: columns 0 and 4 out of view, column 2 x 150..350)
-      expect(crossed('column', { xaxis: { range: [1, 3] } })).toEqual({ veil: [{ x: 50, y: 50, width: 100, height: 200 }, { x: 350, y: 50, width: 100, height: 200 }], bands: [] })
+      expect(crossed('column', { xaxis: { range: [1, 3] } })).toEqual({ veil: [{ x: 50, y: 50, width: 100, height: 200 }, { x: 350, y: 50, width: 100, height: 200 }], bands: [], points: [] })
     })
 
     // the heatmap over a line on y2: y 50..170 (3 rows, 40px: row 1 y 90..130), y2 190..250; column 2 x 210..290
@@ -422,7 +423,7 @@ describe('heatmap cells: `cellBox`, `stepCell`, `middleCell`', () => {
     ], { hovermode: 'closest', yaxis: { domain: [0.4, 1] }, yaxis2: { domain: [0, 0.3] } })
     const column2 = [{ x: 50, y: 50, width: 160, height: 120 }, { x: 290, y: 50, width: 160, height: 120 }]
 
-    it('the column carries down the other panels on its x axis, as a band', () => {
+    it("the column carries down the other panels on its x axis, as a band, and picks the line's point there", () => {
       expect(cross(strip('row+column'), { x: 250, y: 110 })).toEqual({
         veil: [
           { x: 50, y: 50, width: 160, height: 40 },
@@ -431,6 +432,7 @@ describe('heatmap cells: `cellBox`, `stepCell`, `middleCell`', () => {
           { x: 290, y: 130, width: 160, height: 40 },
         ],
         bands: [{ x: 210, y: 190, width: 80, height: 60 }],
+        points: [{ trace: 1, index: 2 }],
       })
     })
 
@@ -438,8 +440,15 @@ describe('heatmap cells: `cellBox`, `stepCell`, `middleCell`', () => {
       const m = strip('row+column')
       const at = hoverPoints(m, { x: 252, y: 200 })
       expect(at?.points.map(p => [p.trace.index, p.index])).toEqual([[1, 2]])
-      expect(cross(m, { x: 252, y: 200 })).toEqual({ veil: column2, bands: [{ x: 210, y: 190, width: 80, height: 60 }] })
+      expect(cross(m, { x: 252, y: 200 })).toEqual({ veil: column2, bands: [{ x: 210, y: 190, width: 80, height: 60 }], points: [] })
       expect(cross(strip('row'), { x: 252, y: 200 })).toBe(null)
+    })
+
+    it("a pinned point's: at its mark, as its hover's; a pinned cell's, as its hover's", () => {
+      const m = strip('row+column')
+      expect(hoverCross(m, pointCrossAt(m, { trace: 1, index: 2 }))).toEqual(hoverCross(m, hoverCrossAt(hoverPoints(m, { x: 252, y: 200 }))))
+      expect(hoverCross(m, { cell: { trace: 0, cell: [1, 2] } })).toEqual(hoverCross(m, hoverCrossAt(hoverPoints(m, { x: 250, y: 110 }))))
+      expect(pointCrossAt(m, { trace: 0, index: 0 })).toBe(null)
     })
   })
 })

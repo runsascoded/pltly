@@ -769,10 +769,30 @@ export function cellsPanel(model: HoverModel): CellBox | null {
   return { x: xa.offset, y: ya.offset, width: xa.length, height: ya.length }
 }
 
-/** A heatmap's cross (`hovercross`), on the figure (px): the veil over its cells but the hovered row and column, and
- *  the bands they carry to the other panels on its axes (the column down those on its x axis, the row along those on
- *  its y axis) */
-export interface HoverCross { veil: CellBox[], bands: CellBox[] }
+/** A heatmap's cross (`hovercross`), on the figure (px): the veil over its cells but the row and column, the bands
+ *  they carry to the other panels on its axes (the column down those on its x axis, the row along those on its y
+ *  axis), and the points there (`points`: each other scatter trace's on those axes, nearest the column's (row's)
+ *  middle) */
+export interface HoverCross { veil: CellBox[], bands: CellBox[], points: PointRef[] }
+
+/** Where a cross is: a heatmap cell, or another trace's point (`x` / `y`: px from its axes' starts) */
+export type CrossAt = { cell: CellRef } | { trace: number, x: number, y: number }
+
+/** A hover's cross: at its heatmap cell, else at its first other point */
+export function hoverCrossAt(result: HoverResult | null): CrossAt | null {
+  if (!result) return null
+  const cell = result.points.find(p => p.cell && p.trace.kind === 'heatmap')
+  if (cell) return { cell: { trace: cell.trace.index, cell: cell.cell! } }
+  const point = result.points.find(p => p.trace.kind !== 'heatmap' && p.index !== null)
+  return point ? { trace: point.trace.index, x: point.xAnchor, y: point.yAnchor } : null
+}
+
+/** A pinned point's cross: at its mark (a scatter trace's; `null` out of view) */
+export function pointCrossAt(model: HoverModel, ref: PointRef): CrossAt | null {
+  const c = pointCenter(model, ref)
+  const t = model.traces.find(t => t.index === ref.trace)
+  return c && t ? { trace: ref.trace, x: c.x - xAxisOf(model, t).offset, y: c.y - yAxisOf(model, t).offset } : null
+}
 
 /** The band (index) of `edges` (a heatmap's cell bounds, calcdata) that `px` (along their axis) is in */
 function bandAt(ax: HoverAxis, edges: readonly number[], px: number): number | null {
@@ -783,24 +803,41 @@ function bandAt(ax: HoverAxis, edges: readonly number[], px: number): number | n
   return null
 }
 
-/** The hovered cell's cross, on a heatmap with `hovercross`; or, for another trace's point, the cells at it on those
- *  on its axes (a line's under a heatmap: the column at its x). `null` with neither, or out of view */
-export function hoverCross(model: HoverModel, result: HoverResult | null): HoverCross | null {
-  if (!result) return null
-  const cell = result.points.find(p => p.cell && p.trace.kind === 'heatmap')
-  const point = cell ? null : result.points.find(p => p.trace.kind !== 'heatmap' && p.index !== null)
-  const at = model.traces.flatMap(t => {
+/** A scatter trace's point nearest the middle of `[lo, hi)` (px from its axis's start, along x or y), within it */
+function pointIn(model: HoverModel, t: HoverScatterTrace, letter: 'x' | 'y', lo: number, hi: number): PointRef | null {
+  const ax = letter === 'x' ? xAxisOf(model, t) : yAxisOf(model, t)
+  const vs = letter === 'x' ? t.x : t.y
+  const mid = (lo + hi) / 2
+  let [best, nearest] = [-1, Infinity]
+  for (let k = 0; k < vs.length; k++) {
+    const v = vs[k]
+    if (v === undefined || t.x[k] === undefined || t.y[k] === undefined) continue
+    const px = l2p(ax, v)
+    if (px >= lo && px < hi && abs(px - mid) < nearest) [best, nearest] = [k, abs(px - mid)]
+  }
+  if (best < 0) return null
+  const index = t.stack ? t.stack.i[best] : best
+  return index === null ? null : { trace: t.index, index }
+}
+
+/** The cross at a heatmap cell with `hovercross`, or (at another trace's point) on the heatmaps with one on its axes, at
+ *  the cells there (a line's under a heatmap: the column at its x). `null` with none, or out of view */
+export function hoverCross(model: HoverModel, at: CrossAt | null): HoverCross | null {
+  if (!at) return null
+  const of = 'cell' in at ? null : model.traces.find(t => t.index === at.trace)
+  const crossed = model.traces.flatMap(t => {
     if (t.kind !== 'heatmap' || t.zsmooth || !t.cross) return []
     const [xa, ya] = [xAxisOf(model, t), yAxisOf(model, t)]
-    if (cell) return cell.trace.index === t.index ? [{ t, xa, ya, row: t.cross.row ? cell.cell![0] : null, column: t.cross.column ? cell.cell![1] : null }] : []
-    if (!point) return []
-    const column = t.cross.column && t.xaxis === point.trace.xaxis ? bandAt(xa, t.calc.x, point.xAnchor) : null
-    const row = t.cross.row && t.yaxis === point.trace.yaxis ? bandAt(ya, t.calc.y, point.yAnchor) : null
+    if ('cell' in at) return at.cell.trace === t.index ? [{ t, xa, ya, row: t.cross.row ? at.cell.cell[0] : null, column: t.cross.column ? at.cell.cell[1] : null }] : []
+    if (!of) return []
+    const column = t.cross.column && t.xaxis === of.xaxis ? bandAt(xa, t.calc.x, at.x) : null
+    const row = t.cross.row && t.yaxis === of.yaxis ? bandAt(ya, t.calc.y, at.y) : null
     return [{ t, xa, ya, row, column }]
   })
   const veil: CellBox[] = []
   const bands: CellBox[] = []
-  for (const { t, xa, ya, row, column } of at) {
+  const points: PointRef[] = []
+  for (const { t, xa, ya, row, column } of crossed) {
     // (px from the axes' starts, in view)
     const span = (ax: HoverAxis, a: number, b: number): [number, number] | null => {
       const [lo, hi] = [max(min(a, b), 0), min(max(a, b), ax.length)]
@@ -831,8 +868,14 @@ export function hoverCross(model: HoverModel, result: HoverResult | null): Hover
         bands.push({ x: pa.offset, y: ya.offset + rw[0], width: pa.length, height: rw[1] - rw[0] })
       }
     }
+    // (the other traces' points in the column (row): not the one the cross is at)
+    for (const u of model.traces) {
+      if (u.kind !== 'scatter' || ('cell' in at ? false : u.index === at.trace)) continue
+      const p = col && u.xaxis === t.xaxis ? pointIn(model, u, 'x', col[0], col[1]) : rw && u.yaxis === t.yaxis ? pointIn(model, u, 'y', rw[0], rw[1]) : null
+      if (p && !points.some(q => q.trace === p.trace && q.index === p.index)) points.push(p)
+    }
   }
-  return veil.length || bands.length ? { veil, bands } : null
+  return veil.length || bands.length ? { veil, bands, points } : null
 }
 
 /** A scatter point's center on the figure (px), and its color; `null` out of view, or for a point that isn't a scatter

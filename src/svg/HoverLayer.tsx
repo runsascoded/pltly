@@ -23,8 +23,9 @@
  * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears. Other traces' hovered points in
  * such a figure have a mark (`pltly-point-mark`: a dot in the trace's color, cased in the background's), as have the
  * caller's pinned ones (`pinnedPoints`: the hover dock's). A heatmap's `hovercross`: while a mouse or the keyboard
- * hovers a cell, or a finger's on it (not after it lifts), the other cells are veiled, but its row and / or column,
- * which carry to the other panels on its axes as bands (`hoverCross`; a point there picks the column at it). Behind a
+ * hovers a cell, or a finger's on it (not after it lifts), else while a cell is pinned, the other cells are veiled, but
+ * its row and / or column, which carry to the other panels on its axes as bands, the other traces' points there marked
+ * (`pltly-point-mark--linked`); a hovered or pinned point there picks the column at it (`hoverCross`). Behind a
  * see-through plot (a themed one's), the casings, the veil, and the loupe, are the page's color (`backdrop.ts`), not
  * plotly's guess (white).
  */
@@ -33,7 +34,7 @@ import { subplotAt, type Scene } from './scene'
 import type { MeasureText } from './legend'
 import type { Trace } from './schema'
 import { defaultMeasureText } from '../core/measure'
-import { cellBox, cellsPanel, hoverChanged, hoverCross, hoverPoints, middleCell, placedEventPoint, pointCenter, stepCell, type CellBox, type CellStep, type HoverResult, type PlacedEventPoint } from './hover'
+import { cellBox, cellsPanel, hoverChanged, hoverCross, hoverCrossAt, hoverPoints, middleCell, placedEventPoint, pointCenter, pointCrossAt, stepCell, type CellBox, type CellStep, type HoverResult, type PlacedEventPoint } from './hover'
 import { hoverLabels } from './hoverLabels'
 import { SymbolShapes } from './LegendLayer'
 import { TextAt } from './TextLines'
@@ -98,8 +99,9 @@ export const LONG_PRESS_MS = 350
 export interface LoupeOptions { marksId: string, size?: number, zoom?: number }
 /** px between the finger and the loupe's edge (a fingertip covers ~40) */
 const LOUPE_GAP = 36
-/** `hovercross`: the veil's opacity over the other cells (in the background's color), and the bands' (in the font's) */
-const CROSS_VEIL = 0.3
+/** `hovercross`: the veil's opacity over the other cells (in the background's color: light enough to leave on, with a
+ *  cell pinned), and the bands' (in the font's) */
+const CROSS_VEIL = 0.25
 const CROSS_BAND = 0.12
 
 interface PointerState {
@@ -429,7 +431,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
   const pinMarks = marked(pinnedPoints ?? [])
   const hoverMarks = (pinnedPoints === undefined && !panel) || pointer?.silent ? [] : marked((result?.points ?? []).flatMap(p =>
     p.index === null || pinnedPoints?.some(r => r.trace === p.trace.index && r.index === p.index) ? [] : [{ trace: p.trace.index, index: p.index }]))
-  const dot = (m: { x: number, y: number, color: string, key: string }, state: 'hover' | 'pinned', opacity?: number, k = 1) => (
+  const dot = (m: { x: number, y: number, color: string, key: string }, state: 'hover' | 'pinned' | 'linked', opacity?: number, k = 1) => (
     <g key={`${state}${m.key}`} className={`pltly-point-mark pltly-point-mark--${state}`} opacity={opacity}>
       <circle cx={m.x} cy={m.y} r={4.5 / k} fill={bg} />
       <circle cx={m.x} cy={m.y} r={3 / k} fill={m.color} />
@@ -437,8 +439,12 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
   )
   const pinBox = pin ? cellBox(model, pin) : null
   const faint = pinBox || pinMarks.length ? 0.5 : undefined
-  // `hovercross`: a mouse's or the keyboard's hover, or a finger's while it's down (not a tap's)
-  const cross = pointer && !pointer.silent && (!pointer.touch || held) ? hoverCross(model, result) : null
+  // `hovercross`: at a mouse's or the keyboard's hover, or a finger's while it's down (not a tap's), else at the pinned
+  // cell or point
+  const live = pointer && !pointer.silent && (!pointer.touch || held) ? hoverCross(model, hoverCrossAt(result)) : null
+  const cross = live ?? hoverCross(model, pin ? { cell: pin } : pinnedPoints?.length ? pointCrossAt(model, pinnedPoints[0]) : null)
+  // (the other traces' points in its column: a dot, as a hovered point's, but those marked already)
+  const crossMarks = marked((cross?.points ?? []).filter(r => ![...hoverMarks, ...pinMarks].some(m => m.key === `${r.trace}-${r.index}`)))
   const crossed = cross && (
     <g key="cross" className="pltly-heatmap-cross">
       {cross.veil.map((b, i) => <rect key={`v${i}`} className="pltly-heatmap-cross-veil" x={b.x} y={b.y} width={b.width} height={b.height} fill={bg} fillOpacity={CROSS_VEIL} />)}
@@ -446,6 +452,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     </g>
   )
   if (crossed) parts.push(crossed)
+  crossMarks.forEach(m => parts.push(dot(m, 'linked')))
   // (not a tap's: its cell is the click's, pinned or unpinned)
   if (!pointer?.silent) hovered.forEach(ref => {
     const b = sameCell(ref, pin) ? null : cellBox(model, ref)
@@ -512,6 +519,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
               return b ? [ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', undefined, k)] : []
             }),
             ...hoverMarks.map(m => dot(m, 'hover', undefined, k)),
+            ...crossMarks.map(m => dot(m, 'linked', undefined, k)),
             ...pinMarks.map(m => dot(m, 'pinned', undefined, k)),
           ]}
         </Loupe>
