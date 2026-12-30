@@ -3,8 +3,9 @@
  * figure, days 0–365 along x, 2015–2024 up the heatmap's y, each day's mean in a panel under it). One finger on a plot
  * area moves the hover whichever way it goes, and the page doesn't scroll under it; a swipe from outside the plot areas
  * (the years, the gap between the panels) scrolls the page. A tap still pins a cell, two fingers still pinch the days.
- * A pinned cell stays through a tap on a plot area or the colorbar, and goes with a tap on the chart's margins, its tick
- * labels, its legend's background, or beside it (`tapsChart`); with a mouse (no dock: the plot's own pin) too.
+ * A pinned cell stays through a tap on a plot area, the colorbar, or the years (where a tap picks a row), and goes with
+ * a tap on the chart's other margins, its x tick labels, its legend's background, or beside it (`tapsChart`); with a
+ * mouse (no dock: the plot's own pin) too.
  */
 import { test, expect, devices, type Page } from '@playwright/test'
 
@@ -146,7 +147,7 @@ test.describe('on a phone', () => {
     }).toEqual({ tapped: { rings: [[true, 2019, 'pinned']], range: tapped.range, scrolled: false }, zoomed: true, scrolled: false })
   })
 
-  test("a pinned cell stays through a tap on a plot area, the colorbar or the dock, and goes with a tap on the years, the days' labels, between the panels, the legend's background, or beside the chart", async ({ page }) => {
+  test("a pinned cell stays through a tap on a plot area, the colorbar, the dock or the years (where a tap picks a row), and goes with a tap on the days' labels, between the panels, the legend's background, or beside the chart", async ({ page }) => {
     await open(page)
     await page.locator('.pltly-dock').waitFor()
     const { heat, line, cell } = await places(page)
@@ -180,7 +181,7 @@ test.describe('on a phone', () => {
       'a cell': true,
       'the colorbar': true,
       'the dock': true,
-      'the years': false,
+      'the years': true,
       "the days' labels": false,
       'between the panels': false,
       "the legend's background": false,
@@ -189,7 +190,7 @@ test.describe('on a phone', () => {
   })
 })
 
-test('with a mouse (the plot\'s own pin, no dock): a click on the years or between the panels unpins a cell; on the colorbar, it stays', async ({ page }) => {
+test('with a mouse (the plot\'s own pin, no dock): a click between the panels unpins a cell; on the colorbar or the years (where a click picks a row), it stays', async ({ page }) => {
   await open(page)
   const { heat, line, cell } = await places(page)
   const colorbar = (await page.locator(`${root(id)} .pltly-colorbar`).boundingBox())!
@@ -208,5 +209,5 @@ test('with a mouse (the plot\'s own pin, no dock): a click on the years or betwe
     await page.waitForTimeout(100)
     after[name] = await pinnedCells()
   }
-  expect(after).toEqual({ 'the colorbar': 1, 'the years': 0, 'between the panels': 0 })
+  expect(after).toEqual({ 'the colorbar': 1, 'the years': 1, 'between the panels': 0 })
 })

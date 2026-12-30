@@ -145,6 +145,8 @@ export interface HoverDockProps {
    *  place of a cell, and a scrub moves */
   pinnedPoints?: readonly PointRef[] | null
   onPinnedPointsChange?: (points: readonly PointRef[] | null) => void
+  /** The dock's × (it lets the app's other pins go too: a heatmap's picked rows and columns) */
+  onUnpin?: () => void
 }
 
 export interface HoverDock {
@@ -172,7 +174,7 @@ function eventKey(data: readonly TableTrace[], event: { points?: { curveNumber?:
   return x === null ? null : cellKey(x)
 }
 
-export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover, onCellsChange, ...pins }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock {
+export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHover, onCellsChange, onUnpin, ...pins }: HoverDockProps, container: RefObject<HTMLElement | null>): HoverDock {
   const noHover = useMatchMedia('(hover: none)')
   const floating = !customHover && hover === 'float'
   const docked = floating || (!customHover && (hover === 'dock' || (hover === 'auto' && noHover)))
@@ -216,7 +218,9 @@ export function useHoverDock({ data, layout, hover = 'box', dock = {}, customHov
     if (!l.pointsKept) setOwnPoints(next)
     l.pins.onPinnedPointsChange?.(next)
   }, [])
-  const unpin = useCallback(() => { setPinned(null); setPinnedCell(null); setPinnedPoints(null) }, [])
+  const onUnpinRef = useRef(onUnpin)
+  onUnpinRef.current = onUnpin
+  const unpin = useCallback(() => { setPinned(null); setPinnedCell(null); setPinnedPoints(null); onUnpinRef.current?.() }, [])
   const lastClick = useRef<{ k: string, at: number } | null>(null)
   // (a click on plotly's chart ends on its drag cover, on `<body>`; a click outside clears the hover too, which a
   // pointer that left from over plotly's drag cover may not have)

@@ -58,6 +58,8 @@ export interface PanOptions {
   x?: XControl
   /** `touch: 'pan'`: which gesture a finger is, shared with the long press's scrub (`HoverLayer`) */
   claim?: { current: TouchClaim | null }
+  /** Where a mouse's drag isn't a pan or a zoom (px on the figure): a heatmap's columns, picked from a panel under it */
+  skip?: (x: number, y: number) => boolean
 }
 
 /** A zoom drag under way: its box, and where it began (px in `area`, the plot area it's in: stacked panels each have
@@ -102,7 +104,7 @@ export function usePan(
   ref: RefObject<HTMLDivElement | null>,
   layout: Layout,
   sceneRef: RefObject<Scene | null>,
-  { onRelayout, doubleClick = 'reset+autosize', touch = 'scroll', scrollZoom = false, x, claim }: PanOptions = {},
+  { onRelayout, doubleClick = 'reset+autosize', touch = 'scroll', scrollZoom = false, x, claim, skip }: PanOptions = {},
 ): { layout: Layout, dragging: boolean, zoom: ZoomDrag | null } {
   const axes = dragAxes(layout).join()
   const wheelAxes = scrollZoom ? zoomAxes(layout).join() : ''
@@ -127,8 +129,8 @@ export function usePan(
   }, [kept, keysStr, controlled])
   const ranges = dragged ?? stillKept
   const view = useMemo(() => ranges ? withRanges(layout, ranges) : layout, [layout, ranges])
-  const live = useRef({ keys, stillKept, layout, onRelayout, x })
-  live.current = { keys, stillKept, layout, onRelayout, x }
+  const live = useRef({ keys, stillKept, layout, onRelayout, x, skip })
+  live.current = { keys, stillKept, layout, onRelayout, x, skip }
   // plotly `_rangeInitial`: the ranges the layout alone draws (after its `scaleanchor`s), which a reset goes back to
   const initial = useRef<Ranges | null>(null)
   useEffect(() => {
@@ -157,6 +159,7 @@ export function usePan(
       if (!scene || !svg || !t || !svg.contains(t) || t.closest('.pltly-legend, .pltly-annotation')) return null
       const r = svg.getBoundingClientRect()
       const panel = subplotAt(scene, e.clientX - r.left, e.clientY - r.top)
+      if (live.current.skip?.(e.clientX - r.left, e.clientY - r.top)) return null
       const fixed = fixedAxes(scene.constraints, live.current.layout)
       const pids = panel ? axisIds.filter(id => !fixed.has(id) && (id === panel.xaxis || (panel.yaxes as AxisId[]).includes(id))) : []
       if (!panel || !pids.length) return null

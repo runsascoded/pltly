@@ -76,3 +76,36 @@ Names and shapes are up to you: ranges vs. index lists, `picks` vs. `selection`,
   - Tap a year: picked. A swipe on the years scrolls the page (the current e2e).
   - Long-press and drag along the line: a run of columns picked.
   - A tap off the chart lets the picks go.
+
+## Done
+
+Implemented in pltly (SVG backend), as specced, with these choices:
+
+- **API** (`<SvgBackend>` and `<SvgPlot>`):
+  - `picks?: HeatmapPicks | null` + `onPicksChange?: (picks: HeatmapPicks | null) => void`. `HeatmapPicks` is `{ trace, rows, cols }`: z indices, sorted, each once. `null` means none: a pick that leaves no rows and no columns asks for `null`.
+  - Passing `picks` (`null` included) makes them controlled. Every pick and release asks via `onPicksChange`. Without `onPicksChange`, the app's picks are read-only.
+  - Without `picks`, the chart keeps its own, and `onPicksChange` follows them.
+  - `onBandHover?: (band: HeatmapBand | null) => void`, a sibling of `onCellsChange`. `HeatmapBand` is `{ trace, part: 'row' | 'column', index }`. It reports a row's band of the y labels hovered by a mouse, and the column at a hovered point of the line's panel.
+  - `pltly/svg` exports the types, plus `pickWith`, `samePicks`, `sameBand` and `normalPicks`.
+- **Which heatmaps:** those with `hovercross` (and cells, not `zsmooth`). Rows can be picked if it shows rows, columns if it shows columns. `clickmode: 'none'` turns picking off.
+- **Where:**
+  - A row's band runs from the paper's edge to the y axis's line, on its side, at the row's height. Unlabeled rows have one too.
+  - Columns come from any other panel on the heatmap's x axis that has a scatter trace.
+- **Mouse:**
+  - A plain click picks the band alone, among that part's picks. A click on a picked one lets just that one go.
+  - Cmd / Ctrl-click adds or takes out one. Shift-click picks the run from the last band clicked, tapped, or that a run began at.
+  - A drag picks the run it covers; Cmd / Ctrl-drag adds the run.
+  - On the line's panel a drag doesn't zoom (`usePan`'s `skip`). A box on the cells still zooms.
+- **Touch:**
+  - A tap on a row's band adds or takes it out: touch has no modifiers, so a tap toggles.
+  - A tap on the line stays the line's: the dock pins its point, as before.
+  - A long press, then a drag, adds the run, on the years or the line. The page doesn't scroll under it, and the lift is no tap or click.
+  - A swipe on the years scrolls the page.
+- **How they look:**
+  - Their union shows and the rest is veiled. A run widens as a whole, its rails along its outer edges, and carries down the line's panel as one band. This is `crossBands`, which now draws a cell's cross too, as one row and one column.
+  - A hovered or pinned cell's cross, or a hovered row band's, shows over the picks without a veil of its own. Its row's and column's cells are drawn even with neither `widen` nor `brighten`, so they stand out within the picks.
+- **Letting go:** Escape, a tap or click off the chart (the outside-dismiss rule), or the dock's ×.
+- **Behaviour change:** a tap or click on the years now keeps a pinned cell. The years pick rows there (`.pltly-pick` is a chart control in `tapsChart`). Before, it unpinned (`23baf48`). The chart's other margins still unpin.
+- **Tests:**
+  - `e2e/heatmap-picks.spec.ts`: the demo's `heatmap-picks`, with a mouse and on a Pixel 7. Also the chart's own picks on `heatmap-dock-line`.
+  - `src/svg/picks.test.ts`.

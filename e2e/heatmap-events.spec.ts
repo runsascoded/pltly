@@ -35,7 +35,7 @@ test.describe('docked, on a phone', () => {
   const { defaultBrowserType: _, ...pixel7 } = devices['Pixel 7']
   test.use(pixel7)
 
-  test("a tap pins a cell: `onClick`, and `onCellsChange` with the pin; a scrub along a row fires `onHover` and moves the hovered cell; a tap on the years unpins, and both go", async ({ page }) => {
+  test("a tap pins a cell: `onClick`, and `onCellsChange` with the pin; a scrub along a row fires `onHover` and moves the hovered cell; a tap beside the heatmap (between it and the line's panel) unpins, and both go", async ({ page }) => {
     const id = 'heatmap-dock-line'
     await open(page, id)
     await page.locator('.pltly-dock').waitFor()
@@ -58,7 +58,8 @@ test.describe('docked, on a phone', () => {
     await touch('touchEnd', [])
     await page.waitForTimeout(300)
     const scrubbed = await seen(page, id)
-    await tap({ x: heat.x - 20, y: cell(0, 2018).y })
+    // (not the years: a tap there picks a row, and keeps the pin)
+    await tap({ x: heat.x + heat.width / 2, y: heat.y + heat.height + 8 })
     const unpinned = await seen(page, id)
 
     // (a tap lands within a day of where it aimed: days are under 2px wide)

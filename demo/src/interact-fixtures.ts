@@ -44,6 +44,8 @@ export interface InteractFixture {
   /** The app keeps the pinned heatmap cell and points (`pinnedCell` / `pinnedPoints`, `on…Change`): the panel sets
    *  them to what's asked, and "next" (which re-lays the cells out) moves them with their day (`shift`, `shiftPoint`) */
   pin?: { shift: (cell: CellRef) => CellRef, shiftPoint: (point: PointRef) => PointRef }
+  /** The app keeps a heatmap's picked rows and columns (`picks` / `onPicksChange`), and logs `onBandHover` */
+  picks?: true
 }
 
 /** plotly's legend treats a second click within `doubleClickDelay` (default 300ms) as a double-click;
@@ -1021,6 +1023,38 @@ function legendTargetFixtures(): InteractFixture[] {
         props: view(0),
         next: (_, n) => view(n),
         pin: { shift: ({ trace, cell: [r, c] }) => ({ trace, cell: [r, (c + 1) % DAYS] }), shiftPoint: ({ trace, index }) => ({ trace, index: (index + 1) % DAYS }) },
+      } satisfies InteractFixture
+    })(),
+    (() => {
+      const COLS = 24
+      const years = [2015, 2016, 2017, 2018, 2019, 2020]
+      const xs = Array.from({ length: COLS }, (_, c) => c)
+      return {
+        id: 'heatmap-picks',
+        title: "Pick out a heatmap's rows (from the years) and columns (from the line under it); the app keeps them (`picks` / `onPicksChange`)",
+        note: "with a mouse: hover a year (labeled or not) and its row shows; click to pick it (again lets it go), Cmd / Ctrl-click adds or takes out one, Shift-click picks the run from the last, and a drag along the years picks the run. The same along the line under the cells for columns (a drag there picks, not zooms; a box on the cells still zooms x). A hovered cell's cross shows over the picks. On a phone: tap a year to add or take it out, long press then drag along the years or the line to add a run; a swipe on the years scrolls. Escape, or a tap off the chart, lets them go",
+        svgOnly: true,
+        width: 520,
+        picks: true,
+        props: {
+          data: [
+            {
+              type: 'heatmap', x: xs, y: years, z: years.map((_, r) => xs.map(c => r * COLS + c)), showscale: false,
+              hovertext: years.map(y => xs.map(c => `${y} day ${c}`)), hoverinfo: 'text',
+              hovercross: { show: 'row+column', brighten: true, widen: true, outline: true },
+            },
+            {
+              type: 'scatter', mode: 'lines', x: xs, y: xs.map(c => 60 + c), xaxis: 'x', yaxis: 'y2', showlegend: false,
+              hovertext: xs.map(c => `day ${c}`), hoverinfo: 'text', line: { color: '#4285f4', width: 2 },
+            },
+          ] as unknown as PlotProps['data'],
+          hover: 'auto',
+          layout: {
+            margin: { t: 10, r: 10, b: 30, l: 60 }, height: 300, showlegend: false, dragmode: 'zoom', hovermode: 'closest',
+            yaxis: { fixedrange: true, dtick: 2, domain: [0.35, 1] }, yaxis2: { fixedrange: true, domain: [0, 0.28], range: [55, 88] },
+          },
+          config: { touch: 'scrub', scrub: 'any', doubleClick: 'reset' } as PlotProps['config'],
+        },
       } satisfies InteractFixture
     })(),
     ...(() => {

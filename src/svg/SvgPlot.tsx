@@ -27,6 +27,7 @@ import { hasTips, legendNames, legendTargets, partTip, shapeItemName, splitTarge
 import { canHover, LegendTip, tipAnchor, type TipAnchor } from '../react/LegendTip'
 import { useActiveTrace } from '../interaction/useActiveTrace'
 import type { CellRef, CellsShown, PointRef } from '../interaction/cells'
+import { pickRegionAt, type HeatmapBand, type HeatmapPicks } from './picks'
 import { useHoverTrace } from '../interaction/useHoverTrace'
 import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import type { LegendClickEvent } from '../react/useSoloTrace'
@@ -154,6 +155,17 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
    *  mark on each (a dot in its trace's color, cased in the background's). Hovered points have one too, in a figure
    *  with heatmap cells or with this (fainter while anything's pinned) */
   pinnedPoints?: readonly PointRef[] | null
+  /** A heatmap's picked rows and columns (one with `hovercross`, in its styles), when the app keeps them (`null`: none):
+   *  drawn, and each pick or release asks for them (`onPicksChange`). A row's picked from its band of the y axis's
+   *  labels, a column from a panel under the heatmap on its x axis (a line's): a click (Cmd / Ctrl: one more, Shift: a
+   *  run), a mouse's drag (a run: not a zoom there), a finger's tap on a row's band, or long press, then drag. Escape or
+   *  a tap off the chart lets them go. Without them, the plot keeps its own, and `onPicksChange` follows them;
+   *  `clickmode: 'none'`: no picking */
+  picks?: HeatmapPicks | null
+  onPicksChange?: (picks: HeatmapPicks | null) => void
+  /** A heatmap's row or column hovered on its own changed (`null`: none): a row's band of the y axis's labels (a
+   *  mouse's), or the column at a hovered point of a panel under it (a line's) */
+  onBandHover?: (band: HeatmapBand | null) => void
   /** A heatmap's colorbar highlight (`colorbar.highlight`): the value hovered on its bar (or dragged to, or stepped to
    *  with its arrow keys), the values it picks, and how many cells match; `null` when it ends. */
   onColorbarHover?: (e: ColorbarHoverEvent | null) => void
@@ -379,6 +391,9 @@ function SvgPlotView({
   onPinnedCellChange,
   onCellsChange,
   pinnedPoints,
+  picks,
+  onPicksChange,
+  onBandHover,
   onColorbarHover,
   colorbarLabel,
   onClickAnnotation,
@@ -497,7 +512,10 @@ function SvgPlotView({
   // `touch: 'pan'`: which gesture a finger is, a pan's or a long press's (shared by `usePan` and `HoverLayer`)
   const claim = useRef<TouchClaim | null>(null)
   const longPress = touch === 'pan' ? claim : undefined
-  const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl, claim: longPress })
+  // (a mouse's drag on a panel under a heatmap picks its columns, when it can: not a pan or a zoom)
+  const picking = layout.clickmode !== 'none' && (picks === undefined || !!onPicksChange)
+  const skip = useCallback((x: number, y: number) => picking && !!sceneRef.current && pickRegionAt(sceneRef.current.hover, { x, y })?.part === 'column', [picking])
+  const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl, claim: longPress, skip })
   const marksId = `pltly-marks-${useId().replace(/:/g, '')}`
   const loupeOpts = useMemo(() => touch === 'pan' && loupeIn ? { marksId, ...loupeIn === true ? {} : loupeIn } : null, [touch, loupeIn, marksId])
 
@@ -739,7 +757,7 @@ function SvgPlotView({
           annotations={{ inputs: layout.annotations, handlers: { onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation } }}
           overlay={<>
             {zoom && <ZoomLayer scene={scene} zoom={zoom} />}
-            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={layout.clickmode === 'none' ? undefined : onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} scrub={touch === 'scrub' ? scrub ?? 'sideways' : undefined} longPress={longPress} loupe={loupeOpts} pinnedCell={pinnedCell} onPinnedCellChange={onPinnedCellChange} onCellsChange={onCellsChange} pinnedPoints={pinnedPoints} pinCells={layout.clickmode !== 'none'} />
+            <HoverLayer scene={scene} data={all} measureText={measureText} onHover={onHover} onUnhover={onUnhover} onClick={layout.clickmode === 'none' ? undefined : onClick} disableDismiss={disableHoverDismiss} unifiedHoverY={unifiedHoverY} paused={dragging} scrub={touch === 'scrub' ? scrub ?? 'sideways' : undefined} longPress={longPress} loupe={loupeOpts} pinnedCell={pinnedCell} onPinnedCellChange={onPinnedCellChange} onCellsChange={onCellsChange} pinnedPoints={pinnedPoints} pinCells={layout.clickmode !== 'none'} picks={picks} onPicksChange={onPicksChange} onBandHover={onBandHover} />
           </>}
         />
       )}
