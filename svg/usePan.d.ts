@@ -6,7 +6,8 @@
  * default `'reset+autosize'`: after a pan or zoom, back to the layout's ranges (`'xaxis.range': [a, b]`, or
  * `'xaxis.autorange': true` for an axis the layout doesn't give one); else autorange (`'xaxis.autorange': true`).
  * With a controlled x range (`x`), x isn't kept: the drag asks for its range (`x.onChange`) and the axis shows
- * `x.range`, which has no range of its own to reset to (a double-click asks for `null`).
+ * `x.range`. A double-click asks for its home (`x.home`: the layout's own `xaxis.range`), as it goes back to an
+ * uncontrolled axis's, or (`null`) autorange.
  */
 import { type RefObject } from 'react';
 import { type DoubleClick, type TouchClaim, type TouchMode, type ZoomBox } from './pan.js';
@@ -14,11 +15,13 @@ import { type Layout } from './schema.js';
 import { type Scene } from './scene.js';
 import { type XRange, type XRangeInput } from '../core/x-range.js';
 export type RelayoutUpdate = Record<string, unknown>;
-/** A controlled x range: the range `layout`'s x axis shows (`null`: autorange), and what to call with the range a
- *  drag or double-click asks for, when it isn't `range`. */
+/** A controlled x range: the range `layout`'s x axis shows (`null`: autorange), what to call with the range a drag
+ *  or double-click asks for, when it isn't `range`, and the range a double-click resets to (`homeXRange`: the
+ *  layout's own, under `range`; `null`: none, so it autoranges). */
 export interface XControl {
     range: XRangeInput | null;
     onChange?: (range: XRange | null) => void;
+    home?: XRangeInput | null;
 }
 /** `usePan`'s options. */
 export interface PanOptions {

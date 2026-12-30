@@ -151,9 +151,12 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
      *  previews the move, then asks for the new range (`onXRangeChange`), and the axis shows `xRange` again. `Date`s,
      *  date strings or epoch ms on a date axis; numbers on others. See `<Plot xRange>`. */
     xRange?: XRangeInput | null;
-    /** A pan, box zoom or double-click (which asks for `null`, autorange) asks for an x range other than `xRange`:
-     *  `Date`s on a date axis, numbers on others. See `<Plot onXRangeChange>`. */
+    /** A pan, box zoom or double-click (which asks for `layout.xaxis.range`, or `null`, autorange) asks for an x range
+     *  other than `xRange`: `Date`s on a date axis, numbers on others. See `<Plot onXRangeChange>`. */
     onXRangeChange?: (range: XRange | null) => void;
+    /** Where a double-click takes a controlled x (`xRange`): its home, by default `layout.xaxis.range` (`homeXRange`);
+     *  `null`: none (autorange). For a `layout` with `xRange` already in it (`<SvgBackend>`'s), the app's own. */
+    xHome?: XRangeInput | null;
     /** What touch does on the plot area (default `'scroll'`: a swipe scrolls the page, a tap shows the hover there).
      *  `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does. `'scrub'`: one finger dragged sideways
      *  moves the hover (`onHover` fires; the hover stays when it lifts), a vertical swipe scrolls the page, two fingers

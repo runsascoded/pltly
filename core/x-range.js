@@ -43,7 +43,17 @@ export function sameXRange(current, next) {
         : Number(current[i]) === next[i]);
 }
 /** `range`'s ends as layout input: `Date`s as plotly's date strings, which both backends read as the same wall clock. */
-function layoutEnds(range) {
+/** A controlled x's home: the layout's own `xaxis.range` (under `xRange`), which a double-click goes back to, as it
+ *  does on an axis that isn't controlled; `null` (autorange) when it has none, or autoranges. */
+export function homeXRange(layout) {
+    const { range, autorange } = layout?.xaxis ?? {};
+    if (autorange === true || !range || range.length !== 2)
+        return null;
+    const end = (v) => typeof v === 'string' || v instanceof Date || (typeof v === 'number' && isFinite(v));
+    return end(range[0]) && end(range[1]) ? range : null;
+}
+/** `range` as a layout's `xaxis.range` takes it: `Date`s as plotly's date strings */
+export function layoutEnds(range) {
     const end = (v) => v instanceof Date ? ms2DateTime(dateInputToMs(v)) : v;
     return [end(range[0]), end(range[1])];
 }

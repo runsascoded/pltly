@@ -6,7 +6,8 @@
  * default `'reset+autosize'`: after a pan or zoom, back to the layout's ranges (`'xaxis.range': [a, b]`, or
  * `'xaxis.autorange': true` for an axis the layout doesn't give one); else autorange (`'xaxis.autorange': true`).
  * With a controlled x range (`x`), x isn't kept: the drag asks for its range (`x.onChange`) and the axis shows
- * `x.range`, which has no range of its own to reset to (a double-click asks for `null`).
+ * `x.range`. A double-click asks for its home (`x.home`: the layout's own `xaxis.range`), as it goes back to an
+ * uncontrolled axis's, or (`null`) autorange.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { keptRanges, MIN_PINCH, panKeys, panRange, pinchFrom, pinchRange, pinchZoom, relayoutUpdate, wheelZoom, withinBounds, xLabelBand, zoomAbout, zoomBox, zoomRanges } from './pan.js';
@@ -15,7 +16,7 @@ import { movedBeyondTap } from '../interaction/tap.js';
 import { dragLinks, fixedAxes, linkedZoom } from './constraints.js';
 import { letterOf } from './schema.js';
 import { isValidRange, layoutRange, subplotAt } from './scene.js';
-import { sameXRange, xRangeOf } from '../core/x-range.js';
+import { layoutEnds, sameXRange, xRangeOf } from '../core/x-range.js';
 const { abs, hypot } = Math;
 /** plotly pans and zooms from the first px of movement (`dragbox`'s `minDrag: 1`; `zoomBox` has the zoom's
  *  thresholds). */
@@ -264,12 +265,13 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
                 const r = initial.current?.[id];
                 return r && r !== 'auto' ? r : undefined;
             };
-            // (the panel's axes: plotly's `axList`.) A controlled x has no range to go back to, so it's moved unless it
-            // autoranges (on the plotly backend, pltly clears its initial range, which plotly reads the same way). Kept
-            // as it began (an axis constrained with a panned one) isn't moved.
+            // (the panel's axes: plotly's `axList`.) A controlled x goes back to its home, so it's moved unless it's there,
+            // or, with none, autoranges (on the plotly backend, pltly sets plotly's initial range to it, or clears it,
+            // which plotly reads the same way). Kept as it began (an axis constrained with a panned one) isn't moved.
+            const home = x?.home ?? null;
             const moved = (id) => {
                 if (id === 'x' && x)
-                    return x.range !== null;
+                    return home ? !sameXRange(x.range, xRangeOf({ 'xaxis.range': home })) : x.range !== null;
                 const k = stillKept?.[id];
                 const i = initialOf(id);
                 return k !== undefined && k !== 'auto' && !(i && k[0] === i[0] && k[1] === i[1]);
@@ -283,9 +285,10 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             const constrained = new Set(hit.scene.constraints.flatMap(g => Object.keys(g)));
             for (const id of pids) {
                 const k = AXIS_KEYS[id];
-                const range = !(id === 'x' && x) && isValidRange(layout[k]?.range) ? layout[k].range : undefined;
+                const own = id === 'x' && x;
+                const range = own ? home ? layoutEnds(home) : undefined : isValidRange(layout[k]?.range) ? layout[k].range : undefined;
                 // (a `scaleanchor` may have moved the layout's range: plotly resets to the range drawn)
-                const back = range && constrained.has(id) ? initialOf(id) ?? range : range;
+                const back = range && !own && constrained.has(id) ? initialOf(id) ?? range : range;
                 if (reset && back)
                     update[`${k}.range`] = [back[0], back[1]];
                 else {
@@ -300,7 +303,7 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             setKept(Object.keys(next).length ? { keys, ranges: next } : null);
             onRelayout?.(update);
             if (pids.includes('x'))
-                askX(null);
+                askX(xRangeOf(update));
         };
         let ignoreDblclickUntil = 0;
         const onDoubleClick = (e) => {

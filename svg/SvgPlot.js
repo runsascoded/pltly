@@ -35,7 +35,7 @@ import { dragAxes, gestureAsks } from './movable.js';
 import { recordFigure, SVG_PLOT_CLASS } from './figure.js';
 import { ErrorFrame, PlotErrorBoundary } from './PlotErrorBoundary.js';
 import { errorReporter } from '../core/errors.js';
-import { withXRange, xRangeKey } from '../core/x-range.js';
+import { homeXRange, withXRange, xRangeKey } from '../core/x-range.js';
 /** plotly: plots/layout_attributes.ts default `height` (used when the container has no height). */
 const DEFAULT_HEIGHT = 450;
 function useContainerSize(enabled) {
@@ -143,7 +143,7 @@ export function SvgPlot(props) {
         return _jsx(SvgPlotView, { ...props });
     return (_jsx(PlotErrorBoundary, { onError: onError, reporter: errors, resetKeys: [data, layout, xRangeKey(props.xRange), width, height, strict, measureText, legendItem, modules], fallback: error => (_jsx(ErrorFrame, { error: error, fallback: errorFallback, font: layout.font, className: className ? `${SVG_PLOT_CLASS} ${className}` : SVG_PLOT_CLASS, width: width ?? layout.width, height: height ?? layout.height, style: style })), children: _jsx(SvgPlotView, { ...props, onScene: drew }) }));
 }
-function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, modules, onScene, onHover, onUnhover, onClick, pinnedCell, onCellsChange, pinnedPoints, onColorbarHover, colorbarLabel, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, onLegendItem, legendTip, legendButtons, hiddenTraces, onHiddenTracesChange, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, legendPinStyle = 'box', fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touch: touchMode, scrub, touchDrag, loupe: loupeIn, scrollZoom, xRange, onXRangeChange, }) {
+function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, height, strict = true, className, style, measureText, legendItem, modules, onScene, onHover, onUnhover, onClick, pinnedCell, onCellsChange, pinnedPoints, onColorbarHover, colorbarLabel, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, disableHoverDismiss = false, unifiedHoverY, disableLegendHover = false, disableSoloTrace = false, disableSoloDismiss = false, soloMode = 'fade', traceNames, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onActiveTraceChange, onHoverTraceChange, onResetSolo, onLegendItem, legendTip, legendButtons, hiddenTraces, onHiddenTracesChange, fadeOpacity, activeStyle, inactiveStyle, boldWeight = 600, legendPinStyle = 'box', fadeInactiveAxis = false, linkedTraces, onRelayout, doubleClick, touch: touchMode, scrub, touchDrag, loupe: loupeIn, scrollZoom, xRange, onXRangeChange, xHome, }) {
     const fixedW = width ?? layoutIn.width;
     const fixedH = height ?? layoutIn.height;
     const { ref, size } = useContainerSize(fixedW === undefined || fixedH === undefined);
@@ -198,7 +198,7 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
     const xKey = xRangeKey(xRange);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     const ranged = useMemo(() => withXRange(layout, xRange), [layout, xKey]);
-    const xControl = xRange === undefined ? undefined : { range: xRange, onChange: onXRangeChange };
+    const xControl = xRange === undefined ? undefined : { range: xRange, onChange: onXRangeChange, home: xHome !== undefined ? xHome : homeXRange(layout) };
     const touch = touchMode ?? (touchDrag ? 'drag' : 'scroll');
     // (a hook: read when the plot mounts, so later renders call the same hooks)
     const [{ usePan, ZoomLayer }] = useState(() => moduleOf(modules, 'pan') ?? NO_PAN);

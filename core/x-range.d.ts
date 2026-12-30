@@ -15,6 +15,17 @@ export declare function xRangeOf(update: Readonly<Record<string, unknown>>, curr
 /** Whether `next` (or `null`, autorange) is the range `current` (an `xRange`) gives already. On a date axis (`next`'s
  *  ends are `Date`s), ends compare to the ms. */
 export declare function sameXRange(current: XRangeInput | null | undefined, next: XRange | null): boolean;
+/** `range`'s ends as layout input: `Date`s as plotly's date strings, which both backends read as the same wall clock. */
+/** A controlled x's home: the layout's own `xaxis.range` (under `xRange`), which a double-click goes back to, as it
+ *  does on an axis that isn't controlled; `null` (autorange) when it has none, or autoranges. */
+export declare function homeXRange(layout: {
+    xaxis?: {
+        range?: readonly unknown[] | null;
+        autorange?: unknown;
+    };
+} | null | undefined): XRangeInput | null;
+/** `range` as a layout's `xaxis.range` takes it: `Date`s as plotly's date strings */
+export declare function layoutEnds(range: XRangeInput): [number | string, number | string];
 /** A key for `range` that's the same for the same range, for memoizing on it (apps often pass a new array each
  *  render). `undefined` for `undefined`. */
 export declare function xRangeKey(range: XRangeInput | null | undefined): string | undefined;
