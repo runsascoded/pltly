@@ -993,13 +993,13 @@ function legendTargetFixtures(): InteractFixture[] {
       return {
         id: 'heatmap-dock-line',
         title: "A heatmap and a line under it, docked on a phone: a tap on either shows it (crashes' /days)",
-        note: "on a phone (`hover: 'auto'`): a tap on a cell pins it in the dock, a tap on the line under the heatmap pins its point (its `hovertext`) in its place, marked on the line, and a scrub along the line moves that pin. With a mouse, a hovered point on the line is marked. The band's edges (`hoverinfo: 'skip'`) aren't hovered",
+        note: "on a phone (`hover: 'auto'`): a tap on a cell pins it in the dock, a tap on the line under the heatmap pins its point (its `hovertext`) in its place, marked on the line, and a scrub along the line moves that pin. With a mouse, a hovered point on the line is marked. The band's edges (`hoverinfo: 'skip'`) aren't hovered. A hovered cell's row and column show past the veil over the rest (`hovercross`), while the mouse is over it or a finger scrubs, and the column carries down the line's panel; a point on the line picks the column at it",
         svgOnly: true,
         width: 760,
         props: {
           ...days,
           data: [
-            heat,
+            { ...heat, hovercross: 'row+column' },
             { type: 'scatter', mode: 'lines', x: xs, y: band(-40), hoverinfo: 'skip', line: { width: 0 }, ...panel },
             { type: 'scatter', mode: 'lines', x: xs, y: band(40), hoverinfo: 'skip', line: { width: 0 }, fill: 'tonexty', fillcolor: 'rgba(66,133,244,0.2)', ...panel },
             { type: 'scatter', mode: 'lines', name: 'Average', x: xs, y: mean, hovertext: mean.map((v, c) => v === null ? '' : `${day(c)}: ${v.toFixed(1)} on average`), hovertemplate: '%{hovertext}<extra></extra>', line: { color: '#4285f4', width: 2 }, ...panel },

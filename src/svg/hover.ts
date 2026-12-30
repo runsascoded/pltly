@@ -173,6 +173,8 @@ export interface HoverHeatmapTrace extends HoverTraceBase {
   /** `zsmooth` (`'fast'`): labels point at the cell's center, not its box. */
   zsmooth: boolean
   hoverongaps: boolean
+  /** `hovercross` (pltly's): which of a hovered cell's row and column show past the veil */
+  cross?: { row: boolean, column: boolean }
   /** The color range: z labels are formatted as on an axis over it (plotly's dummy axis). */
   zrange: [number, number]
   zhoverformat?: string
@@ -765,6 +767,72 @@ export function cellsPanel(model: HoverModel): CellBox | null {
   const xa = xAxisOf(model, t)
   const ya = yAxisOf(model, t)
   return { x: xa.offset, y: ya.offset, width: xa.length, height: ya.length }
+}
+
+/** A heatmap's cross (`hovercross`), on the figure (px): the veil over its cells but the hovered row and column, and
+ *  the bands they carry to the other panels on its axes (the column down those on its x axis, the row along those on
+ *  its y axis) */
+export interface HoverCross { veil: CellBox[], bands: CellBox[] }
+
+/** The band (index) of `edges` (a heatmap's cell bounds, calcdata) that `px` (along their axis) is in */
+function bandAt(ax: HoverAxis, edges: readonly number[], px: number): number | null {
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const [a, b] = [c2p(ax, edges[i]), c2p(ax, edges[i + 1])]
+    if (px >= min(a, b) && px < max(a, b)) return i
+  }
+  return null
+}
+
+/** The hovered cell's cross, on a heatmap with `hovercross`; or, for another trace's point, the cells at it on those
+ *  on its axes (a line's under a heatmap: the column at its x). `null` with neither, or out of view */
+export function hoverCross(model: HoverModel, result: HoverResult | null): HoverCross | null {
+  if (!result) return null
+  const cell = result.points.find(p => p.cell && p.trace.kind === 'heatmap')
+  const point = cell ? null : result.points.find(p => p.trace.kind !== 'heatmap' && p.index !== null)
+  const at = model.traces.flatMap(t => {
+    if (t.kind !== 'heatmap' || t.zsmooth || !t.cross) return []
+    const [xa, ya] = [xAxisOf(model, t), yAxisOf(model, t)]
+    if (cell) return cell.trace.index === t.index ? [{ t, xa, ya, row: t.cross.row ? cell.cell![0] : null, column: t.cross.column ? cell.cell![1] : null }] : []
+    if (!point) return []
+    const column = t.cross.column && t.xaxis === point.trace.xaxis ? bandAt(xa, t.calc.x, point.xAnchor) : null
+    const row = t.cross.row && t.yaxis === point.trace.yaxis ? bandAt(ya, t.calc.y, point.yAnchor) : null
+    return [{ t, xa, ya, row, column }]
+  })
+  const veil: CellBox[] = []
+  const bands: CellBox[] = []
+  for (const { t, xa, ya, row, column } of at) {
+    // (px from the axes' starts, in view)
+    const span = (ax: HoverAxis, a: number, b: number): [number, number] | null => {
+      const [lo, hi] = [max(min(a, b), 0), min(max(a, b), ax.length)]
+      return hi > lo ? [lo, hi] : null
+    }
+    const { x, y } = t.calc
+    const ext = [span(xa, c2p(xa, x[0]), c2p(xa, x[x.length - 1])), span(ya, c2p(ya, y[0]), c2p(ya, y[y.length - 1]))] as const
+    const col = column === null ? null : span(xa, c2p(xa, x[column]), c2p(xa, x[column + 1]))
+    const rw = row === null ? null : span(ya, c2p(ya, y[row]), c2p(ya, y[row + 1]))
+    if (!ext[0] || !ext[1] || (!col && !rw)) continue
+    // (the cells' extent cut at the row and column: each piece in neither is veiled)
+    const pieces = (e: [number, number], cut: [number, number] | null): [number, number, boolean][] =>
+      cut ? [[e[0], cut[0], false], [cut[0], cut[1], true], [cut[1], e[1], false]] : [[e[0], e[1], false]]
+    for (const [x0, x1, inCol] of pieces(ext[0], col)) {
+      for (const [y0, y1, inRow] of pieces(ext[1], rw)) {
+        if (!inCol && !inRow && x1 > x0 && y1 > y0) veil.push({ x: xa.offset + x0, y: ya.offset + y0, width: x1 - x0, height: y1 - y0 })
+      }
+    }
+    for (const s of model.subplots) {
+      const own = s.xaxis === t.xaxis && s.yaxes.includes(t.yaxis)
+      if (own) continue
+      if (col && s.xaxis === t.xaxis) {
+        const pa = axisById(model, s.yaxes[0])
+        bands.push({ x: xa.offset + col[0], y: pa.offset, width: col[1] - col[0], height: pa.length })
+      }
+      if (rw && s.yaxes.includes(t.yaxis)) {
+        const pa = axisById(model, s.xaxis)
+        bands.push({ x: pa.offset, y: ya.offset + rw[0], width: pa.length, height: rw[1] - rw[0] })
+      }
+    }
+  }
+  return veil.length || bands.length ? { veil, bands } : null
 }
 
 /** A scatter point's center on the figure (px), and its color; `null` out of view, or for a point that isn't a scatter

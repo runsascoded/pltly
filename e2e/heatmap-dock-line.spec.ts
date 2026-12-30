@@ -40,6 +40,32 @@ async function marks(page: Page) {
   return read.map(([d, s, o, v]) => [d, s, o, Math.abs(v - mean(d)) < 1])
 }
 
+/** The heatmap's cross (`hovercross`), in days (column edges, 0–366) and years (row edges: a year's row spans it to the
+ *  next): the veil's pieces, `[day0, day1, year0, year1]`, and the bands, `[day0, day1, whether they span the line's
+ *  panel]`; `null` with none */
+async function cross(page: Page) {
+  return page.locator(root).evaluate(r => {
+    const g = r.querySelector('.pltly-heatmap-cross')
+    if (!g) return null
+    const [b, l] = ['xy', 'xy2'].map(s => r.querySelector(`.pltly-plot-bg[data-subplot="${s}"]`)!.getBoundingClientRect())
+    const day = (x: number) => Math.round((x - b.x) / b.width * 366)
+    const year = (y: number) => Math.round(2025 - (y - b.y) / b.height * 10)
+    const rects = (s: string) => [...g.querySelectorAll(s)].map(e => e.getBoundingClientRect())
+    return {
+      veil: rects('.pltly-heatmap-cross-veil').map(c => [day(c.x), day(c.right), year(c.bottom), year(c.y)]),
+      bands: rects('.pltly-heatmap-cross-band').map(c => [day(c.x), day(c.right), Math.abs(c.y - l.y) < 0.5 && Math.abs(c.height - l.height) < 0.5]),
+    }
+  })
+}
+/** The cross over the cell on `day` in `year`, `row+column`, its column carried down the line's panel; or (no `year`)
+ *  the column alone, a line's point's */
+const crossAt = (day: number, year?: number) => ({
+  veil: year === undefined
+    ? [[0, day, 2015, 2025], [day + 1, 366, 2015, 2025]]
+    : [[0, day, year + 1, 2025], [0, day, 2015, year], [day + 1, 366, year + 1, 2025], [day + 1, 366, 2015, year]],
+  bands: [[day, day + 1, true]],
+})
+
 /** A cell's center, and the line's point on a day (the line's panel: y2 150–700) */
 async function places(page: Page) {
   const box = async (s: string) => (await page.locator(`${root} .pltly-plot-bg[data-subplot="${s}"]`).boundingBox())!
@@ -145,6 +171,68 @@ test("on plotly's backend too: a tap on the line pins its point, and the band's 
   expect({ near: Math.abs(d - 100) <= 1, shown }).toEqual({ near: true, shown: [`${monthDay(d)}: ${mean(d).toFixed(1)} on average`, `Average${mean(d).toFixed(2)}`] })
 })
 
+test("`hovercross`: while a finger scrubs the cells, the hovered one's row and column show past the veil, the column down the line's panel; when it lifts, they go, and the outline stays. A tap shows none", async ({ page }) => {
+  await open(page)
+  await page.locator('.pltly-dock').waitFor()
+  const { cell } = await places(page)
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: string, points: { x: number, y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) })) })
+  const rings = () => page.locator(root).evaluate(r => {
+    const b = r.querySelector('.pltly-plot-bg[data-subplot="xy"]')!.getBoundingClientRect()
+    return [...r.querySelectorAll('.pltly-heatmap-cell')].map(g => {
+      const c = g.querySelector('rect')!.getBoundingClientRect()
+      return [Math.round((c.x + c.width / 2 - b.x) / b.width * 366 - 0.5), Math.round(2024.5 - (c.y + c.height / 2 - b.y) / b.height * 10), g.getAttribute('class')!.replace('pltly-heatmap-cell pltly-heatmap-cell--', '')]
+    })
+  })
+  // one finger along 2020, from day 140 to 180
+  await touch('touchStart', [cell(140, 2020)])
+  for (let d = 144; d <= 180; d += 4) {
+    await touch('touchMove', [cell(d, 2020)])
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(r)))
+  }
+  await page.waitForTimeout(100)
+  const down = { cross: await cross(page), rings: await rings() }
+  await touch('touchEnd', [])
+  await page.waitForTimeout(300)
+  const lifted = { cross: await cross(page), rings: await rings() }
+  await touch('touchStart', [cell(60, 2017)])
+  await touch('touchEnd', [])
+  await page.waitForTimeout(400)
+  const tapped = { cross: await cross(page), rings: (await rings()).map(r => r[2]) }
+  const [d] = down.rings[0] as [number, number, string]
+  expect({ near: Math.abs(d - 180) <= 1, down, lifted, tapped }).toEqual({
+    near: true,
+    down: { cross: crossAt(d, 2020), rings: [[d, 2020, 'hover']] },
+    lifted: { cross: null, rings: [[d, 2020, 'hover']] },
+    tapped: { cross: null, rings: ['pinned'] },
+  })
+})
+
+test("`hovercross`: while a finger scrubs the line, the heatmap's column at its point shows past the veil; when it lifts, it goes, and the pin's mark stays", async ({ page }) => {
+  await open(page)
+  await page.locator('.pltly-dock').waitFor()
+  const { line } = await places(page)
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: string, points: { x: number, y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) })) })
+  const at = (d: number) => ({ x: line(d).x, y: line(240).y })
+  await touch('touchStart', [at(200)])
+  for (let d = 204; d <= 240; d += 4) {
+    await touch('touchMove', [at(d)])
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(r)))
+  }
+  await page.waitForTimeout(100)
+  const down = { cross: await cross(page), marks: await marks(page) }
+  await touch('touchEnd', [])
+  await page.waitForTimeout(300)
+  const lifted = { cross: await cross(page), marks: await marks(page) }
+  const d = down.marks[0]?.[0] as number
+  expect({ near: Math.abs(d - 240) <= 1, down, lifted }).toEqual({
+    near: true,
+    down: { cross: crossAt(d), marks: [[d, 'pinned', null, true]] },
+    lifted: { cross: null, marks: [[d, 'pinned', null, true]] },
+  })
+})
+
 test.describe('with a mouse', () => {
   const { defaultBrowserType: _, ...desktop } = devices['Desktop Chrome']
   test.use(desktop)
@@ -168,6 +256,34 @@ test.describe('with a mouse', () => {
         { marks: [], rings: [['pinned', null]] },
         { marks: [[days[2], 'hover', '0.5', true]], rings: [['pinned', null]] },
         { marks: [], rings: [['hover', '0.5'], ['pinned', null]] },
+      ],
+    })
+  })
+
+  test("`hovercross`: a hovered cell's row and column show past the veil, the column down the line's panel; a hovered point on the line picks the column at it; off the plot, none", async ({ page }) => {
+    await open(page)
+    const { cell, line } = await places(page)
+    const ring = () => page.locator(root).evaluate(r => {
+      const b = r.querySelector('.pltly-plot-bg[data-subplot="xy"]')!.getBoundingClientRect()
+      const c = r.querySelector('.pltly-heatmap-cell rect')!.getBoundingClientRect()
+      return Math.round((c.x + c.width / 2 - b.x) / b.width * 366 - 0.5)
+    })
+    const steps = []
+    for (const p of [cell(120, 2018), line(260), { x: 5, y: 5 }]) {
+      await page.mouse.move(Math.round(p.x), Math.round(p.y))
+      await page.waitForTimeout(150)
+      steps.push({ cross: await cross(page), marks: (await marks(page)).map(m => m[0]) })
+    }
+    await page.mouse.move(Math.round(cell(120, 2018).x), Math.round(cell(120, 2018).y))
+    await page.waitForTimeout(150)
+    const c = await ring()
+    const d = steps[1].marks[0] as number
+    expect({ near: [c - 120, d - 260].map(v => Math.abs(v) <= 1), steps }).toEqual({
+      near: [true, true],
+      steps: [
+        { cross: crossAt(c, 2018), marks: [] },
+        { cross: crossAt(d), marks: [d] },
+        { cross: null, marks: [] },
       ],
     })
   })

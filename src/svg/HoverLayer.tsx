@@ -22,15 +22,18 @@
  * on a cell pins it (again unpins); Escape or a click elsewhere unpins. A tab stop over the panel takes the keyboard:
  * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears. Other traces' hovered points in
  * such a figure have a mark (`pltly-point-mark`: a dot in the trace's color, cased in the background's), as have the
- * caller's pinned ones (`pinnedPoints`: the hover dock's). Behind a see-through plot (a themed one's), the casings, and
- * the loupe, are the page's color (`backdrop.ts`), not plotly's guess (white).
+ * caller's pinned ones (`pinnedPoints`: the hover dock's). A heatmap's `hovercross`: while a mouse or the keyboard
+ * hovers a cell, or a finger's on it (not after it lifts), the other cells are veiled, but its row and / or column,
+ * which carry to the other panels on its axes as bands (`hoverCross`; a point there picks the column at it). Behind a
+ * see-through plot (a themed one's), the casings, the veil, and the loupe, are the page's color (`backdrop.ts`), not
+ * plotly's guess (white).
  */
 import { useEffect, useId, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { subplotAt, type Scene } from './scene'
 import type { MeasureText } from './legend'
 import type { Trace } from './schema'
 import { defaultMeasureText } from '../core/measure'
-import { cellBox, cellsPanel, hoverChanged, hoverPoints, middleCell, placedEventPoint, pointCenter, stepCell, type CellBox, type CellStep, type HoverResult, type PlacedEventPoint } from './hover'
+import { cellBox, cellsPanel, hoverChanged, hoverCross, hoverPoints, middleCell, placedEventPoint, pointCenter, stepCell, type CellBox, type CellStep, type HoverResult, type PlacedEventPoint } from './hover'
 import { hoverLabels } from './hoverLabels'
 import { SymbolShapes } from './LegendLayer'
 import { TextAt } from './TextLines'
@@ -95,6 +98,9 @@ export const LONG_PRESS_MS = 350
 export interface LoupeOptions { marksId: string, size?: number, zoom?: number }
 /** px between the finger and the loupe's edge (a fingertip covers ~40) */
 const LOUPE_GAP = 36
+/** `hovercross`: the veil's opacity over the other cells (in the background's color), and the bands' (in the font's) */
+const CROSS_VEIL = 0.3
+const CROSS_BAND = 0.12
 
 interface PointerState {
   x: number
@@ -104,6 +110,8 @@ interface PointerState {
   event?: Event
   /** At a cell the keyboard stepped to: ends when the tab stop loses focus */
   keyboard?: boolean
+  /** A finger's (a scrub's): `hovercross` shows while it's down */
+  touch?: boolean
 }
 
 export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false, longPress, loupe, pinnedCell, pinnedPoints, pinCells = true }: HoverLayerProps) {
@@ -111,6 +119,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
   const [pointer, setPointer] = useState<PointerState | null>(null)
   // a long press's scrub under way (the loupe shows)
   const [pressing, setPressing] = useState(false)
+  // a finger down, moving the hover (a scrub, or a long press's)
+  const [held, setHeld] = useState(false)
   const loupeClip = `pltly-loupe-${useId().replace(/:/g, '')}`
   const model = scene.hover
   const measure = useMemo(() => measureText ?? defaultMeasureText(), [measureText])
@@ -227,6 +237,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         // (two fingers pan and pinch: no hover)
         if (finger) setPointer(null)
         finger = null
+        setHeld(false)
         endPress()
         scrubbing = scrubbed = false
         return
@@ -246,7 +257,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         if (c?.id === f.id) c.by = 'scrub'
         scrubbing = scrubbed = pressed = true
         setPressing(true)
-        setPointer({ ...local(f.start), silent: false, event: e })
+        setHeld(true)
+        setPointer({ ...local(f.start), silent: false, event: e, touch: true })
       }, LONG_PRESS_MS)
     }
     const onFingerMove = (e: PointerEvent) => {
@@ -261,13 +273,15 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       // (mostly vertical is the browser's: a scroll, then `pointercancel`)
       } else if (!scrubbing && abs(p.x - finger.start.x) < abs(p.y - finger.start.y)) return
       scrubbing = scrubbed = true
-      setPointer({ ...local(p), silent: false, event: e })
+      setHeld(true)
+      setPointer({ ...local(p), silent: false, event: e, touch: true })
     }
     const onFingerUp = (e: PointerEvent) => {
       if (e.pointerType !== 'touch') return
       fingers = max(0, fingers - 1)
       if (!finger || e.pointerId !== finger.id) return
       if (claim && scrubbing) noClickUntil = performance.now() + 500
+      setHeld(false)
       endPress()
       if (e.type === 'pointercancel' && scrubbing) {
         setPointer(null)
@@ -423,6 +437,15 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
   )
   const pinBox = pin ? cellBox(model, pin) : null
   const faint = pinBox || pinMarks.length ? 0.5 : undefined
+  // `hovercross`: a mouse's or the keyboard's hover, or a finger's while it's down (not a tap's)
+  const cross = pointer && !pointer.silent && (!pointer.touch || held) ? hoverCross(model, result) : null
+  const crossed = cross && (
+    <g key="cross" className="pltly-heatmap-cross">
+      {cross.veil.map((b, i) => <rect key={`v${i}`} className="pltly-heatmap-cross-veil" x={b.x} y={b.y} width={b.width} height={b.height} fill={bg} fillOpacity={CROSS_VEIL} />)}
+      {cross.bands.map((b, i) => <rect key={`b${i}`} className="pltly-heatmap-cross-band" x={b.x} y={b.y} width={b.width} height={b.height} fill={scene.font.color} fillOpacity={CROSS_BAND} />)}
+    </g>
+  )
+  if (crossed) parts.push(crossed)
   // (not a tap's: its cell is the click's, pinned or unpinned)
   if (!pointer?.silent) hovered.forEach(ref => {
     const b = sameCell(ref, pin) ? null : cellBox(model, ref)
@@ -483,6 +506,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       {pressing && loupe && pointer && !pointer.silent && (
         <Loupe at={pointer} opts={loupe} clipId={loupeClip} scene={scene} bg={bg}>
           {k => [
+            crossed,
             ...hovered.flatMap(ref => {
               const b = cellBox(model, ref)
               return b ? [ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', undefined, k)] : []
