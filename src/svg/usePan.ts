@@ -9,7 +9,7 @@
  * `x.range`, which has no range of its own to reset to (a double-click asks for `null`).
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { keptRanges, MIN_PINCH, panKeys, panRange, pinchFrom, pinchRange, pinchZoom, relayoutUpdate, wheelZoom, withinBounds, zoomAbout, zoomBox, zoomRanges, type AxisBounds, type DoubleClick, type TouchClaim, type TouchMode, type ZoomBox } from './pan'
+import { keptRanges, MIN_PINCH, panKeys, panRange, pinchFrom, pinchRange, pinchZoom, relayoutUpdate, wheelZoom, withinBounds, xLabelBand, zoomAbout, zoomBox, zoomRanges, type AxisBounds, type DoubleClick, type TouchClaim, type TouchMode, type ZoomBox } from './pan'
 import { AXIS_KEYS, dragAxes, dragMode, zoomAxes } from './movable'
 import { movedBeyondTap, type Point } from '../interaction/tap'
 import { dragLinks, fixedAxes, linkedZoom, type DragLinks } from './constraints'
@@ -340,8 +340,8 @@ export function usePan(
      *  pinch (`pinchFrom`; `touch: 'pan'`'s, where they began); `frame`: a move's, to come (once a frame: both fingers
      *  have moved by then, so the spacing between one's move and the other's doesn't count) */
     let pinch: XDrag & { ids: [number, number], start: [number, number], left: number, d0: number, from: number | null, frame?: number } | null = null
-    // `touch: 'pan'`: one finger dragged sideways pans x, from where it began; mostly vertical, it's the browser's (a
-    // scroll, then `pointercancel`), and after a long press, the hover's (`claim`)
+    // `touch: 'pan'` (and either's on an x axis's tick labels): one finger dragged sideways pans x, from where it began;
+    // mostly vertical, it's the browser's (a scroll, then `pointercancel`), and after a long press, the hover's (`claim`)
     let one: XDrag & { id: number, start: Point } | null = null
     const zoomOnly = touch === 'pan'
     /** A pinch's (or pan's) ranges: its panel's x axis's, and as a zoom box would, those constrained with it, zoomed by
@@ -435,9 +435,28 @@ export function usePan(
       p.range = withinBounds(zoomOnly ? pinchZoom(p.base[p.panel.xaxis]!, p.start, [a, b], p.panel.width) : pinchRange(p.base[p.panel.xaxis]!, p.start, [a, b], p.panel.width, p.from), p.bounds)
       setDragged(asLayout(pinched(p, p.range), p.types))
     }
+    /** A finger on an x axis's tick labels (`xLabelBand`), one that pans: it pans x, sideways, as `'pan'`'s does on the
+     *  plot area */
+    const onLabels = (e: PointerEvent) => {
+      const scene = sceneRef.current
+      const svg = el.querySelector('svg')
+      const t = e.target as Element | null
+      if (!scene || !svg || !t || !svg.contains(t) || t.closest('.pltly-legend, .pltly-annotation, .pltly-colorbar')) return null
+      const r = svg.getBoundingClientRect()
+      const [x, y] = [e.clientX - r.left, e.clientY - r.top]
+      const fixed = fixedAxes(scene.constraints, live.current.layout)
+      for (const id of pinchXs ? pinchXs.split(',') as XAxisId[] : []) {
+        const b = xLabelBand(scene, id)
+        const panel = scene.subplots.find(p => p.xaxis === id)
+        if (!b || !panel || fixed.has(id) || x < b.x || x > b.x + b.width || y < b.y || y > b.y + b.height) continue
+        return { scene, panel, pids: [id] as AxisId[], links: dragLinks(scene.constraints, [id], []) }
+      }
+      return null
+    }
     const onTouchDown = (e: PointerEvent) => {
       if (e.pointerType !== 'touch') return
-      const hit = inPlot(e, resetIds)
+      const plot = inPlot(e, resetIds)
+      const hit = plot ?? onLabels(e)
       if (!hit) return
       const start = { x: e.clientX, y: e.clientY }
       touches.set(e.pointerId, { start, x: e.clientX, y: e.clientY })
@@ -446,7 +465,7 @@ export function usePan(
       const drag = (): XDrag => ({ base: rangesOf(scene), panel, ys: pids.filter(id => letterOf(id) === 'y'), links, types: typesOf(scene), bounds: boundsOf(scene)[panel.xaxis] })
       if (touches.size === 1) {
         if (claim && claim.current?.id !== e.pointerId) claim.current = { id: e.pointerId, by: null }
-        one = zoomOnly && movesX ? { ...drag(), id: e.pointerId, start } : null
+        one = (zoomOnly || !plot) && movesX ? { ...drag(), id: e.pointerId, start } : null
         return
       }
       multi = true

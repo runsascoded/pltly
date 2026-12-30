@@ -3,10 +3,11 @@
  * `onRelayout` gets the new ranges at the end, keyed and formatted as plotly's (`'xaxis.range[0]'`, …; date
  * axes as date strings). Pure; `<SvgPlot>` does the dragging.
  */
-import { AXIS_IDS, letterOf, type AxisId, type Layout } from './schema'
+import { AXIS_IDS, letterOf, type AxisId, type Layout, type XAxisId } from './schema'
 import { AXIS_KEYS } from './movable'
 import { linkedZoom, type DragLinks } from './constraints'
 import type { AxisType } from './ticks'
+import type { Scene } from './scene'
 import { ms2DateTime } from '../core/dates'
 
 export { ms2DateTime }
@@ -108,6 +109,28 @@ export function pinchZoom(range: readonly [number, number], start: readonly [num
 export function panRange(range: readonly [number, number], id: AxisId, px: number, length: number): [number, number] {
   const shift = px * (range[1] - range[0]) / length * (letterOf(id) === 'x' ? -1 : 1)
   return [range[0] + shift, range[1] + shift]
+}
+
+/** px a finger's band along an x axis's tick labels is at least (`xLabelBand`), from the plot area's edge: a
+ *  fingertip's, and then some */
+export const LABEL_BAND_MIN = 32
+
+/** An x axis's tick-label band, where one finger pans x with `touch: 'scrub'` (there's nothing there to scrub): from
+ *  the bottom edge of the plot area over its labels, past them by 12px, `LABEL_BAND_MIN` tall at least (within the
+ *  figure); as wide as the axis, and its labels where they overhang it. `null` without labels. */
+export function xLabelBand(scene: Scene, id: XAxisId): { x: number, y: number, width: number, height: number } | null {
+  const ax = id === 'x2' ? scene.xaxis2 : scene.xaxis
+  const boxes = ax?.ticks.flatMap(t => t.label ? [t.label.box] : []) ?? []
+  const panels = scene.subplots.filter(p => p.xaxis === id)
+  if (!ax || !boxes.length || !panels.length) return null
+  const top = Math.min(...boxes.map(b => b.top))
+  const bottom = Math.max(...boxes.map(b => b.bottom))
+  const x0 = Math.min(panels[0].x, ...boxes.map(b => b.left))
+  const x1 = Math.max(panels[0].x + panels[0].width, ...boxes.map(b => b.right))
+  // (the panels' bottom edge nearest over the labels)
+  const edge = Math.max(...panels.map(p => p.y + p.height).filter(y => y <= top + 0.5), Math.min(top, ...panels.map(p => p.y + p.height)))
+  const y1 = Math.min(scene.height, Math.max(bottom + 12, edge + LABEL_BAND_MIN))
+  return { x: x0, y: edge, width: x1 - x0, height: y1 - edge }
 }
 
 /** An axis's `minallowed` / `maxallowed`, in its range's units (`null`: that end has none) */

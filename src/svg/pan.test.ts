@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { AxisId, Layout } from './schema'
-import { keptRanges, ms2DateTime, panKeys, panRange, pinchFrom, pinchRange, relayoutUpdate, wheelZoom, withinBounds, zoomAbout, zoomBox, zoomCorners, zoomRanges, type ZoomBox } from './pan'
+import type { AxisId, Layout, Trace } from './schema'
+import { keptRanges, LABEL_BAND_MIN, ms2DateTime, panKeys, panRange, pinchFrom, pinchRange, relayoutUpdate, wheelZoom, withinBounds, zoomAbout, zoomBox, zoomCorners, zoomRanges, type ZoomBox } from './pan'
 import { dragAxes, zoomAxes } from './movable'
+import { layoutScene } from './scene'
+import { xLabelBand } from './pan'
+import type { MeasureText } from './legend'
 
 const ms = (s: string) => Date.parse(`${s}Z`)
 
@@ -226,5 +229,43 @@ describe('relayoutUpdate', () => {
       'yaxis2.range[0]': 1.5,
       'yaxis2.range[1]': 4,
     })
+  })
+})
+
+describe("xLabelBand: an x axis's tick labels, where one finger pans x", () => {
+  const measure: MeasureText = (text, font) => ({ width: text.length * 6, height: font.size, ascent: 10, descent: 3 })
+  const scene = (layout: Layout, data: Trace[] = [{ type: 'scatter', x: [0, 10], y: [0, 1] }]) =>
+    layoutScene(data, { width: 500, height: 300, margin: { l: 50, r: 50, t: 50, b: 50 }, showlegend: false, ...layout }, { width: 500, height: 300, measureText: measure })
+  /** The band, and the labels' extent (top and bottom), rounded */
+  const band = (layout: Layout, data?: Trace[]) => {
+    const s = scene(layout, data)
+    const b = xLabelBand(s, 'x')
+    const boxes = s.xaxis.ticks.flatMap(t => t.label ? [t.label.box] : [])
+    const r = (v: number) => Math.round(v * 100) / 100
+    return b && { band: { x: r(b.x), y: r(b.y), width: r(b.width), height: r(b.height) }, labels: [r(Math.min(...boxes.map(l => l.top))), r(Math.max(...boxes.map(l => l.bottom)))] }
+  }
+
+  it('from the plot area\'s bottom past the labels, 32px at least, as wide as the axis and its labels', () => {
+    const b = band({})!
+    // (the plot area: x 50..450, y 50..250; the labels under it, within its width, and within 32px less 12)
+    expect(b.labels[0] > 250 && b.labels[1] + 12 < 250 + LABEL_BAND_MIN).toBe(true)
+    expect(b.band).toEqual({ x: 50, y: 250, width: 400, height: LABEL_BAND_MIN })
+    // (labels 3 lines tall, under a plot area to y 200: past them by 12px; under one to 250, to the figure's bottom)
+    const xaxis = { tickvals: [0, 5, 10], ticktext: ['a<br>b<br>c', 'd<br>e<br>f', 'g<br>h<br>i'] }
+    const tall = band({ xaxis, margin: { l: 50, r: 50, t: 50, b: 100 } })!
+    expect([tall.band.y, tall.band.height, tall.band.height > LABEL_BAND_MIN]).toEqual([200, Math.round((tall.labels[1] + 12 - 200) * 100) / 100, true])
+    expect([band({ xaxis })!.band.y, band({ xaxis })!.band.height]).toEqual([250, 50])
+  })
+
+  it("an x axis along a panel under another (`anchor: 'y2'`): from that panel's bottom", () => {
+    const b = band({ xaxis: { anchor: 'y2' }, yaxis: { domain: [0.4, 1] }, yaxis2: { domain: [0, 0.3] } }, [
+      { type: 'scatter', x: [0, 10], y: [0, 1] },
+      { type: 'scatter', x: [0, 10], y: [0, 1], yaxis: 'y2' },
+    ])!
+    expect(b.band.y).toBe(250)
+  })
+
+  it('none without labels', () => {
+    expect(band({ xaxis: { showticklabels: false } })).toBe(null)
   })
 })

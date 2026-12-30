@@ -235,6 +235,60 @@ test("`hovercross`: while a finger scrubs the line, the heatmap's column at its 
   })
 })
 
+test("one finger dragged sideways on the x axis's labels (under the line's panel, and the margin under them) pans the days (`touch: 'scrub'`), the cells on a canvas, never encoded; on the cells or the line, it scrubs, and they stay", async ({ page }) => {
+  // (the cells' images encoded: `toBlob`s)
+  await page.addInitScript(() => {
+    const toBlob = HTMLCanvasElement.prototype.toBlob
+    const w = window as unknown as { encodes: number }
+    w.encodes = 0
+    HTMLCanvasElement.prototype.toBlob = function (...args) { w.encodes++; return toBlob.apply(this, args) }
+  })
+  const encodes = () => page.evaluate(() => (window as unknown as { encodes: number }).encodes)
+  await open(page)
+  await page.locator(`${root} foreignObject.pltly-heatmap-canvas`).waitFor()
+  const { cell } = await places(page)
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: string, points: { x: number, y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) })) })
+  /** The x axis's labels, and their centers' x */
+  const labels = () => page.locator(root).evaluate(r => [...r.querySelectorAll('.pltly-xaxis text')].map(t => {
+    const b = t.getBoundingClientRect()
+    return { text: t.textContent!, x: b.x + b.width / 2, top: b.y, bottom: b.bottom }
+  }))
+  const drag = async (from: { x: number, y: number }, dx: number) => {
+    await touch('touchStart', [from])
+    for (let i = 1; i <= 10; i++) {
+      await touch('touchMove', [{ x: from.x + dx * i / 10, y: from.y }])
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(r)))
+    }
+    await touch('touchEnd', [])
+    await page.waitForTimeout(300)
+  }
+  const before = await labels()
+  /** Each label's move since `before`, px */
+  const moved = async () => (await labels()).map((l, i) => [l.text, Math.round(l.x - before[i].x)])
+  const line = (await page.locator(`${root} .pltly-plot-bg[data-subplot="xy2"]`).boundingBox())!
+  const steps = []
+  await drag(cell(100, 2020), 60)
+  steps.push(await moved())
+  const encoded = await encodes()
+  // (Oct is past 3/4 of the way: 30px keeps it in view)
+  await drag({ x: line.x + line.width * 0.3, y: (before[0].top + before[0].bottom) / 2 }, 30)
+  steps.push({ moved: await moved(), cross: await cross(page), encodes: await encodes() - encoded })
+  // (the margin under the labels, back)
+  await drag({ x: line.x + line.width * 0.5, y: before[0].bottom + 4 }, -30)
+  steps.push(await moved())
+  // (between the line's panel and the labels)
+  await drag({ x: line.x + line.width * 0.3, y: line.y + line.height + 2 }, 20)
+  steps.push(await moved())
+  const months = (dx: number) => ['Jan', 'Apr', 'Jul', 'Oct'].map(m => [m, dx])
+  expect(steps).toEqual([
+    months(0),
+    { moved: months(30), cross: null, encodes: 0 },
+    months(0),
+    months(20),
+  ])
+})
+
 test.describe('with a mouse', () => {
   const { defaultBrowserType: _, ...desktop } = devices['Desktop Chrome']
   test.use(desktop)
@@ -281,6 +335,12 @@ test.describe('with a mouse', () => {
     await page.mouse.move(Math.round(cell(120, 2018).x), Math.round(cell(120, 2018).y))
     await page.waitForTimeout(150)
     const c = await ring()
+    // (pinned, then off the plot)
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.mouse.move(5, 5)
+    await page.waitForTimeout(150)
+    steps.push({ cross: await cross(page), marks: (await marks(page)).map(m => m[0]) })
     const d = steps[1].marks[0] as number
     expect({ near: [c - 120, d - 260].map(v => Math.abs(v) <= 1), steps }).toEqual({
       near: [true, true],
@@ -288,6 +348,7 @@ test.describe('with a mouse', () => {
         { cross: crossAt(c, 2018), marks: [c] },
         { cross: crossAt(d), marks: [d] },
         { cross: null, marks: [] },
+        { cross: crossAt(c, 2018), marks: [c] },
       ],
     })
   })
@@ -313,10 +374,3 @@ test.describe('with a mouse', () => {
     })
   })
 })
-    // (pinned, then off the plot)
-    await page.mouse.down()
-    await page.mouse.up()
-    await page.mouse.move(5, 5)
-    await page.waitForTimeout(150)
-    steps.push({ cross: await cross(page), marks: (await marks(page)).map(m => m[0]) })
-        { cross: crossAt(c, 2018), marks: [c] },
