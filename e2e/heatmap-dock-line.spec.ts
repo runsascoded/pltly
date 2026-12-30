@@ -123,7 +123,8 @@ test("a tap on the line pins its point in the dock (its `hovertext`, and its val
   // one finger sideways along the line's panel, at day 240's height, from day 200 to 240 (a scrub, not a scroll: more
   // across than down)
   const at = (d: number) => ({ x: line(d).x, y: line(240).y })
-  await touch('touchStart', [at(200)])
+  // (its first move past a tap's reach: a scrub, never a long press, however slowly the moves come)
+  await touch('touchStart', [at(196)])
   for (let d = 204; d <= 240; d += 4) {
     await touch('touchMove', [at(d)])
     await page.evaluate(() => new Promise(r => requestAnimationFrame(r)))
@@ -217,7 +218,8 @@ test("`hovercross`: while a finger scrubs the line, the heatmap's column at its 
   const cdp = await page.context().newCDPSession(page)
   const touch = (type: string, points: { x: number, y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) })) })
   const at = (d: number) => ({ x: line(d).x, y: line(240).y })
-  await touch('touchStart', [at(200)])
+  // (its first move past a tap's reach: a scrub, never a long press, however slowly the moves come)
+  await touch('touchStart', [at(196)])
   for (let d = 204; d <= 240; d += 4) {
     await touch('touchMove', [at(d)])
     await page.evaluate(() => new Promise(r => requestAnimationFrame(r)))

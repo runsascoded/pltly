@@ -79,9 +79,9 @@ for (const backend of BACKENDS) {
       await page.goto(`/notes.html?case=months&backend=${backend}`)
       const root = panel(page, 'months', backend)
       await root.locator('.pltly-notes-summary').waitFor()
-      await page.waitForTimeout(300)
-      const markerTexts = await root.locator(backend === 'plotly' ? '.infolayer .annotation-text' : '.pltly-annotation-text').allTextContents()
-      expect(markerTexts.map(s => s.trim())).toEqual(['1', '2', '3'])
+      // (plotly draws its annotations after the plot, in a later frame)
+      const markerTexts = root.locator(backend === 'plotly' ? '.infolayer .annotation-text' : '.pltly-annotation-text')
+      await expect.poll(async () => (await markerTexts.allTextContents()).map(s => s.trim())).toEqual(['1', '2', '3'])
       expect(await root.locator('.pltly-notes-summary').innerText()).toBe('▸ Notes on service disruptions')
       await root.locator('.pltly-notes-summary').click()
       await expect.poll(async () => (await shown(page, 'months', backend)).notes.map(({ header, pinned }) => ({ header, pinned }))).toEqual([
