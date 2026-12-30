@@ -56,6 +56,7 @@ export declare const heatmap: {
             range: [number, number];
             opacity: number;
         };
+        encode?: boolean;
     }>;
     readonly ColorbarLayer: typeof ColorbarLayer;
     readonly activeHighlight: typeof activeHighlight;

@@ -460,6 +460,12 @@ export interface HeatmapTrace extends Omit<TraceBase, 'hovertext' | 'showlegend'
     ygap?: number;
     /** Whether empty cells hover (default true). */
     hoverongaps?: boolean;
+    /** pltly's (plotly ignores it): while a cell is hovered (a mouse over it, the keyboard on it, or a finger on it),
+     *  the other cells are veiled in the background's color, all but its row, its column, or both, so they show past a
+     *  finger over the cell. The column carries down the other panels on the heatmap's x axis as a light band (the row
+     *  along those on its y axis), and a point hovered in one of those (a line's, under the heatmap) picks the
+     *  heatmap's column (row) at it. Default `'none'`. */
+    hovercross?: 'none' | 'row' | 'column' | 'row+column' | 'column+row';
     text?: Datum[][];
     hovertext?: Datum[][];
     zhoverformat?: string;

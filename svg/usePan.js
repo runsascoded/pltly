@@ -9,14 +9,14 @@
  * `x.range`, which has no range of its own to reset to (a double-click asks for `null`).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { keptRanges, MIN_PINCH, panKeys, panRange, pinchRange, pinchZoom, relayoutUpdate, wheelZoom, withinBounds, zoomAbout, zoomBox, zoomRanges } from './pan.js';
+import { keptRanges, MIN_PINCH, panKeys, panRange, pinchFrom, pinchRange, pinchZoom, relayoutUpdate, wheelZoom, withinBounds, xLabelBand, zoomAbout, zoomBox, zoomRanges } from './pan.js';
 import { AXIS_KEYS, dragAxes, dragMode, zoomAxes } from './movable.js';
 import { movedBeyondTap } from '../interaction/tap.js';
 import { dragLinks, fixedAxes, linkedZoom } from './constraints.js';
 import { letterOf } from './schema.js';
 import { isValidRange, layoutRange, subplotAt } from './scene.js';
 import { sameXRange, xRangeOf } from '../core/x-range.js';
-const { abs } = Math;
+const { abs, hypot } = Math;
 /** plotly pans and zooms from the first px of movement (`dragbox`'s `minDrag: 1`; `zoomBox` has the zoom's
  *  thresholds). */
 const MIN_DRAG = 1;
@@ -309,11 +309,15 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
                 resetAt(e);
         };
         // `touch: 'scrub'`: two fingers pan and pinch x (`pinchRange`), previewed, kept when either lifts; a finger left
-        // down does nothing more. Two taps on the plot area are a double-click.
+        // down does nothing more. They only pan until their distance apart changes by `PINCH_DEADZONE` (`pinchFrom`).
+        // Two taps on the plot area are a double-click.
         const touches = new Map();
+        /** `d0`: the fingers' distance apart when they landed; `from`: the spacing along x the zoom counts from, once they
+         *  pinch (`pinchFrom`; `touch: 'pan'`'s, where they began); `frame`: a move's, to come (once a frame: both fingers
+         *  have moved by then, so the spacing between one's move and the other's doesn't count) */
         let pinch = null;
-        // `touch: 'pan'`: one finger dragged sideways pans x, from where it began; mostly vertical, it's the browser's (a
-        // scroll, then `pointercancel`), and after a long press, the hover's (`claim`)
+        // `touch: 'pan'` (and either's on an x axis's tick labels): one finger dragged sideways pans x, from where it began;
+        // mostly vertical, it's the browser's (a scroll, then `pointercancel`), and after a long press, the hover's (`claim`)
         let one = null;
         const zoomOnly = touch === 'pan';
         /** A pinch's (or pan's) ranges: its panel's x axis's, and as a zoom box would, those constrained with it, zoomed by
@@ -333,6 +337,11 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             const t = touches.get(e.pointerId);
             if (!t)
                 return;
+            // (a move yet to be drawn, first)
+            if (pinch?.frame !== undefined && pinch.ids.includes(e.pointerId)) {
+                cancelAnimationFrame(pinch.frame);
+                pinchMove();
+            }
             touches.delete(e.pointerId);
             if (one?.id === e.pointerId) {
                 const o = one;
@@ -370,6 +379,7 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             if (!t)
                 return;
             t.x = e.clientX;
+            t.y = e.clientY;
             if (one?.id === e.pointerId) {
                 const c = claim?.current?.id === one.id ? claim.current : null;
                 if (c?.by === 'scrub')
@@ -388,35 +398,68 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             }
             if (!pinch || !pinch.ids.includes(e.pointerId))
                 return;
-            const [a, b] = pinch.ids.map(id => touches.get(id).x - pinch.left);
-            // (fingers that start closer than `MIN_PINCH`, stacked, only pan; once they spread that far, it's a pinch from
+            pinch.frame ?? (pinch.frame = requestAnimationFrame(pinchMove));
+        };
+        const pinchMove = () => {
+            const p = pinch;
+            if (!p)
+                return;
+            p.frame = undefined;
+            const [f, g] = p.ids.map(id => touches.get(id));
+            const [a, b] = [f.x - p.left, g.x - p.left];
+            // (`'scrub'`: past the dead zone, a pinch)
+            if (!zoomOnly && p.from === null)
+                p.from = pinchFrom(p.d0, hypot(g.x - f.x, g.y - f.y), abs(b - a));
+            // (fingers closer than `MIN_PINCH` along x, stacked, only pan; once they spread that far, it's a pinch from
             // there: the panned range, the fingers as they are)
-            if (abs(pinch.start[1] - pinch.start[0]) < MIN_PINCH && abs(b - a) >= MIN_PINCH) {
+            if (p.from !== null && p.from < MIN_PINCH && abs(b - a) >= MIN_PINCH) {
                 if (!zoomOnly) {
-                    const panned = withinBounds(pinchRange(pinch.base[pinch.panel.xaxis], pinch.start, [a, b], pinch.panel.width), pinch.bounds);
-                    pinch.base = { ...pinch.base, ...pinched(pinch, panned) };
+                    const panned = withinBounds(pinchRange(p.base[p.panel.xaxis], p.start, [a, b], p.panel.width, null), p.bounds);
+                    p.base = { ...p.base, ...pinched(p, panned) };
                 }
-                pinch.start = [a, b];
+                p.start = [a, b];
+                p.from = abs(b - a);
             }
             // (within x's bounds: at an edge, the pinch zooms about it. `'pan'`'s fingers zoom only, about where they began)
-            pinch.range = withinBounds((zoomOnly ? pinchZoom : pinchRange)(pinch.base[pinch.panel.xaxis], pinch.start, [a, b], pinch.panel.width), pinch.bounds);
-            setDragged(asLayout(pinched(pinch, pinch.range), pinch.types));
+            p.range = withinBounds(zoomOnly ? pinchZoom(p.base[p.panel.xaxis], p.start, [a, b], p.panel.width) : pinchRange(p.base[p.panel.xaxis], p.start, [a, b], p.panel.width, p.from), p.bounds);
+            setDragged(asLayout(pinched(p, p.range), p.types));
+        };
+        /** A finger on an x axis's tick labels (`xLabelBand`), one that pans: it pans x, sideways, as `'pan'`'s does on the
+         *  plot area */
+        const onLabels = (e) => {
+            const scene = sceneRef.current;
+            const svg = el.querySelector('svg');
+            const t = e.target;
+            if (!scene || !svg || !t || !svg.contains(t) || t.closest('.pltly-legend, .pltly-annotation, .pltly-colorbar'))
+                return null;
+            const r = svg.getBoundingClientRect();
+            const [x, y] = [e.clientX - r.left, e.clientY - r.top];
+            const fixed = fixedAxes(scene.constraints, live.current.layout);
+            for (const id of pinchXs ? pinchXs.split(',') : []) {
+                const b = xLabelBand(scene, id);
+                const panel = scene.subplots.find(p => p.xaxis === id);
+                if (!b || !panel || fixed.has(id) || x < b.x || x > b.x + b.width || y < b.y || y > b.y + b.height)
+                    continue;
+                return { scene, panel, pids: [id], links: dragLinks(scene.constraints, [id], []) };
+            }
+            return null;
         };
         const onTouchDown = (e) => {
             if (e.pointerType !== 'touch')
                 return;
-            const hit = inPlot(e, resetIds);
+            const plot = inPlot(e, resetIds);
+            const hit = plot ?? onLabels(e);
             if (!hit)
                 return;
             const start = { x: e.clientX, y: e.clientY };
-            touches.set(e.pointerId, { start, x: e.clientX });
+            touches.set(e.pointerId, { start, x: e.clientX, y: e.clientY });
             const { scene, panel, pids, links } = hit;
             const movesX = pinchable(panel.xaxis) && pids.includes(panel.xaxis);
             const drag = () => ({ base: rangesOf(scene), panel, ys: pids.filter(id => letterOf(id) === 'y'), links, types: typesOf(scene), bounds: boundsOf(scene)[panel.xaxis] });
             if (touches.size === 1) {
                 if (claim && claim.current?.id !== e.pointerId)
                     claim.current = { id: e.pointerId, by: null };
-                one = zoomOnly && movesX ? { ...drag(), id: e.pointerId, start } : null;
+                one = (zoomOnly || !plot) && movesX ? { ...drag(), id: e.pointerId, start } : null;
                 return;
             }
             multi = true;
@@ -429,7 +472,12 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             const ids = [...touches.keys()];
             const left = el.querySelector('svg').getBoundingClientRect().left + panel.x;
             const d = drag();
-            pinch = { ...d, ...from && { base: { ...d.base, ...pinched(from, from.range) }, range: from.range }, ids, start: [touches.get(ids[0]).x - left, touches.get(ids[1]).x - left], left };
+            const [f, g] = ids.map(id => touches.get(id));
+            const xs = [f.x - left, g.x - left];
+            pinch = {
+                ...d, ...from && { base: { ...d.base, ...pinched(from, from.range) }, range: from.range }, ids, start: xs, left,
+                d0: hypot(g.x - f.x, g.y - f.y), from: zoomOnly ? abs(xs[1] - xs[0]) : null,
+            };
         };
         // `'drag'`: touch drags pan / zoom instead of scrolling the page (as plotly's do). `'scrub'`: the browser keeps
         // vertical swipes (the page scrolls), and leaves pltly horizontal ones and two fingers
@@ -468,6 +516,8 @@ export function usePan(ref, layout, sceneRef, { onRelayout, doubleClick = 'reset
             document.removeEventListener('pointermove', onTouchMove);
             document.removeEventListener('pointerup', endTouch);
             document.removeEventListener('pointercancel', endTouch);
+            if (pinch?.frame !== undefined)
+                cancelAnimationFrame(pinch.frame);
         };
     }, [ref, sceneRef, axes, wheelAxes, pinchXs, resetAxes, mode, doubleClick, touch, claim]);
     return { layout: view, dragging: dragged !== null || zoom !== null, zoom };

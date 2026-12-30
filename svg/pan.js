@@ -39,15 +39,26 @@ export function zoomAbout(range, f, zoom) {
 /** Fingers closer than this (px, horizontally) only pan a pinch: they're stacked, not spread along x. */
 export const MIN_PINCH = 24;
 /** x's range during a two-finger gesture: `range` when the fingers were at `start` (px along an axis `length` px
- *  long), now at `now`. The midpoint pans, and the change in their spacing zooms about it, so the values under the
- *  fingers stay under them. Fingers that start under `MIN_PINCH` apart only pan. */
-export function pinchRange(range, start, now, length) {
-    const s0 = Math.abs(start[1] - start[0]);
-    const zoom = s0 < MIN_PINCH ? 1 : s0 / Math.max(Math.abs(now[1] - now[0]), MIN_PINCH);
+ *  long), now at `now`. The midpoint pans, and their spacing's change from `from` (default: theirs at `start`) zooms
+ *  about it, so the values under the fingers stay under them. `null`, or under `MIN_PINCH`: they only pan. */
+export function pinchRange(range, start, now, length, from = Math.abs(start[1] - start[0])) {
+    const zoom = from === null || from < MIN_PINCH ? 1 : from / Math.max(Math.abs(now[1] - now[0]), MIN_PINCH);
     const span = range[1] - range[0];
     const v = range[0] + span * (start[0] + start[1]) / 2 / length;
     const lo = v - span * zoom * (now[0] + now[1]) / 2 / length;
     return [lo, lo + span * zoom];
+}
+/** How much two fingers' distance apart changes, as a fraction of where it began, before `touch: 'scrub'`'s fingers
+ *  pinch: until then they only pan, so a slide doesn't creep in or out */
+export const PINCH_DEADZONE = 0.08;
+/** Whether two fingers that began `d0` px apart (in any direction) and are now `d` apart pinch, and if so, the spacing
+ *  along x their zoom counts from (`pinchRange`'s `from`): `sx`, theirs now, less the part of the change the dead zone
+ *  took (`PINCH_DEADZONE`), so the zoom starts where the dead zone ends, however far a move went past it. `null`
+ *  within it: they pan. Fingers turning about each other keep their distance, and only pan. */
+export function pinchFrom(d0, d, sx) {
+    if (Math.abs(d - d0) < PINCH_DEADZONE * d0 || !d)
+        return null;
+    return d0 * (1 + Math.sign(d - d0) * PINCH_DEADZONE) * (sx / d);
 }
 /** x's range during a two-finger pinch with `touch: 'pan'`: `range` when the fingers were at `start` (px along an
  *  axis `length` px long), zoomed by the change in their spacing about the value between them then. They don't pan
@@ -63,6 +74,27 @@ export function pinchZoom(range, start, now, length) {
 export function panRange(range, id, px, length) {
     const shift = px * (range[1] - range[0]) / length * (letterOf(id) === 'x' ? -1 : 1);
     return [range[0] + shift, range[1] + shift];
+}
+/** px a finger's band along an x axis's tick labels is at least (`xLabelBand`), from the plot area's edge: a
+ *  fingertip's, and then some */
+export const LABEL_BAND_MIN = 32;
+/** An x axis's tick-label band, where one finger pans x with `touch: 'scrub'` (there's nothing there to scrub): from
+ *  the bottom edge of the plot area over its labels, past them by 12px, `LABEL_BAND_MIN` tall at least (within the
+ *  figure); as wide as the axis, and its labels where they overhang it. `null` without labels. */
+export function xLabelBand(scene, id) {
+    const ax = id === 'x2' ? scene.xaxis2 : scene.xaxis;
+    const boxes = ax?.ticks.flatMap(t => t.label ? [t.label.box] : []) ?? [];
+    const panels = scene.subplots.filter(p => p.xaxis === id);
+    if (!ax || !boxes.length || !panels.length)
+        return null;
+    const top = Math.min(...boxes.map(b => b.top));
+    const bottom = Math.max(...boxes.map(b => b.bottom));
+    const x0 = Math.min(panels[0].x, ...boxes.map(b => b.left));
+    const x1 = Math.max(panels[0].x + panels[0].width, ...boxes.map(b => b.right));
+    // (the panels' bottom edge nearest over the labels)
+    const edge = Math.max(...panels.map(p => p.y + p.height).filter(y => y <= top + 0.5), Math.min(top, ...panels.map(p => p.y + p.height)));
+    const y1 = Math.min(scene.height, Math.max(bottom + 12, edge + LABEL_BAND_MIN));
+    return { x: x0, y: edge, width: x1 - x0, height: y1 - edge };
 }
 /** `range` within `bounds`, at its span: shifted back in, and no wider than they are. So a pan stops at an edge, a
  *  zoom out stops at the bounds, and a zoom about a point that would cross an edge keeps the edge in place, on every

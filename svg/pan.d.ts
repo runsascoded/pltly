@@ -3,9 +3,10 @@
  * `onRelayout` gets the new ranges at the end, keyed and formatted as plotly's (`'xaxis.range[0]'`, …; date
  * axes as date strings). Pure; `<SvgPlot>` does the dragging.
  */
-import { type AxisId, type Layout } from './schema.js';
+import { type AxisId, type Layout, type XAxisId } from './schema.js';
 import { type DragLinks } from './constraints.js';
 import type { AxisType } from './ticks.js';
+import type { Scene } from './scene.js';
 import { ms2DateTime } from '../core/dates.js';
 export { ms2DateTime };
 /** plotly's `config.doubleClick`, on the plot area: `'reset'` goes back to the layout's ranges (autoranging axes it
@@ -16,8 +17,9 @@ export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize';
  *  - `'scroll'` (default): a swipe scrolls the page; a tap shows the hover there.
  *  - `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does, and the page doesn't scroll.
  *  - `'scrub'`: one finger dragged sideways moves the hover with it (no pan, no scroll), and the hover stays when it
- *    lifts; a vertical swipe scrolls the page (`touch-action: pan-y`); two fingers pan and pinch x; a double tap is a
- *    double-click.
+ *    lifts; a vertical swipe scrolls the page (`touch-action: pan-y`); two fingers pan x with their midpoint, and pinch
+ *    it about them once their distance apart changes by `PINCH_DEADZONE` (a slide, or a turn, doesn't zoom); a double
+ *    tap is a double-click.
  *  - `'pan'`: one finger dragged sideways pans x, and a vertical swipe scrolls the page; two fingers zoom x about
  *    where they began (no pan); a tap shows the hover (pins a heatmap cell); a long press (`LONG_PRESS_MS`), then a
  *    drag, moves the hover with the finger (`'scrub'`'s, which stays when it lifts; `loupe` magnifies what's under
@@ -47,9 +49,17 @@ export declare function zoomAbout(range: readonly [number, number], f: number, z
 /** Fingers closer than this (px, horizontally) only pan a pinch: they're stacked, not spread along x. */
 export declare const MIN_PINCH = 24;
 /** x's range during a two-finger gesture: `range` when the fingers were at `start` (px along an axis `length` px
- *  long), now at `now`. The midpoint pans, and the change in their spacing zooms about it, so the values under the
- *  fingers stay under them. Fingers that start under `MIN_PINCH` apart only pan. */
-export declare function pinchRange(range: readonly [number, number], start: readonly [number, number], now: readonly [number, number], length: number): [number, number];
+ *  long), now at `now`. The midpoint pans, and their spacing's change from `from` (default: theirs at `start`) zooms
+ *  about it, so the values under the fingers stay under them. `null`, or under `MIN_PINCH`: they only pan. */
+export declare function pinchRange(range: readonly [number, number], start: readonly [number, number], now: readonly [number, number], length: number, from?: number | null): [number, number];
+/** How much two fingers' distance apart changes, as a fraction of where it began, before `touch: 'scrub'`'s fingers
+ *  pinch: until then they only pan, so a slide doesn't creep in or out */
+export declare const PINCH_DEADZONE = 0.08;
+/** Whether two fingers that began `d0` px apart (in any direction) and are now `d` apart pinch, and if so, the spacing
+ *  along x their zoom counts from (`pinchRange`'s `from`): `sx`, theirs now, less the part of the change the dead zone
+ *  took (`PINCH_DEADZONE`), so the zoom starts where the dead zone ends, however far a move went past it. `null`
+ *  within it: they pan. Fingers turning about each other keep their distance, and only pan. */
+export declare function pinchFrom(d0: number, d: number, sx: number): number | null;
 /** x's range during a two-finger pinch with `touch: 'pan'`: `range` when the fingers were at `start` (px along an
  *  axis `length` px long), zoomed by the change in their spacing about the value between them then. They don't pan
  *  it (one finger does). Fingers under `MIN_PINCH` apart don't zoom it. */
@@ -57,6 +67,18 @@ export declare function pinchZoom(range: readonly [number, number], start: reado
 /** `range` after a drag of `px` along an axis `length` px long: the data moves with the pointer, so dragging right
  *  (x) shows lower values, and dragging down (y) higher ones. */
 export declare function panRange(range: readonly [number, number], id: AxisId, px: number, length: number): [number, number];
+/** px a finger's band along an x axis's tick labels is at least (`xLabelBand`), from the plot area's edge: a
+ *  fingertip's, and then some */
+export declare const LABEL_BAND_MIN = 32;
+/** An x axis's tick-label band, where one finger pans x with `touch: 'scrub'` (there's nothing there to scrub): from
+ *  the bottom edge of the plot area over its labels, past them by 12px, `LABEL_BAND_MIN` tall at least (within the
+ *  figure); as wide as the axis, and its labels where they overhang it. `null` without labels. */
+export declare function xLabelBand(scene: Scene, id: XAxisId): {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+} | null;
 /** An axis's `minallowed` / `maxallowed`, in its range's units (`null`: that end has none) */
 export type AxisBounds = readonly [number | null, number | null];
 /** `range` within `bounds`, at its span: shifted back in, and no wider than they are. So a pan stops at an edge, a

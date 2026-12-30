@@ -18,15 +18,17 @@ type HeatmapFade = {
     range: [number, number];
     opacity: number;
 };
-/** A heatmap (plotly `g.hm`): on a canvas, in an `<image>` (a live canvas until the first is encoded); as rects
- *  (`crispEdges`) where there's no canvas, and in a document of its own (`standalone`). Highlighted (`fade`), on a
- *  live canvas, or rects. */
+/** A heatmap (plotly `g.hm`): on a live canvas; in an `<image>` where the marks are cloned (`encode`: the loupe's
+ *  `<use>`, which a canvas's pixels don't come along to), a live canvas until the one for its placement is encoded;
+ *  as rects (`crispEdges`) where there's no canvas, and in a document of its own (`standalone`). Highlighted (`fade`),
+ *  on a live canvas, or rects. */
 export declare const HeatmapNode: import("react").NamedExoticComponent<{
     mark: HeatmapMark;
     area: Box;
     clip?: string;
     standalone?: boolean;
     fade?: HeatmapFade;
+    encode?: boolean;
 }>;
 /** A colorbar's highlight, as drawn: its value, the range it picks, the marker's text, what the rest fade to, which
  *  side of the bar the plot is on */

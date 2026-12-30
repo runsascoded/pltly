@@ -261,6 +261,7 @@ export const HEATMAP_SPEC = {
     xgap: isNonNegNumber,
     ygap: isNonNegNumber,
     hoverongaps: [true, false],
+    hovercross: ['none', 'row', 'column', 'row+column', 'column+row'],
     text: isGrid,
     hovertext: isGrid,
     zhoverformat: isString,

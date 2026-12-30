@@ -177,6 +177,11 @@ export interface HoverHeatmapTrace extends HoverTraceBase {
     /** `zsmooth` (`'fast'`): labels point at the cell's center, not its box. */
     zsmooth: boolean;
     hoverongaps: boolean;
+    /** `hovercross` (pltly's): which of a hovered cell's row and column show past the veil */
+    cross?: {
+        row: boolean;
+        column: boolean;
+    };
     /** The color range: z labels are formatted as on an axis over it (plotly's dummy axis). */
     zrange: [number, number];
     zhoverformat?: string;
@@ -338,6 +343,30 @@ export interface CellBox {
 export declare function cellBox(model: HoverModel, ref: CellRef): CellBox | null;
 /** The panel of the first heatmap with cells: where the keyboard's tab stop goes */
 export declare function cellsPanel(model: HoverModel): CellBox | null;
+/** A heatmap's cross (`hovercross`), on the figure (px): the veil over its cells but the row and column, the bands
+ *  they carry to the other panels on its axes (the column down those on its x axis, the row along those on its y
+ *  axis), and the points there (`points`: each other scatter trace's on those axes, nearest the column's (row's)
+ *  middle) */
+export interface HoverCross {
+    veil: CellBox[];
+    bands: CellBox[];
+    points: PointRef[];
+}
+/** Where a cross is: a heatmap cell, or another trace's point (`x` / `y`: px from its axes' starts) */
+export type CrossAt = {
+    cell: CellRef;
+} | {
+    trace: number;
+    x: number;
+    y: number;
+};
+/** A hover's cross: at its heatmap cell, else at its first other point */
+export declare function hoverCrossAt(result: HoverResult | null): CrossAt | null;
+/** A pinned point's cross: at its mark (a scatter trace's; `null` out of view) */
+export declare function pointCrossAt(model: HoverModel, ref: PointRef): CrossAt | null;
+/** The cross at a heatmap cell with `hovercross`, or (at another trace's point) on the heatmaps with one on its axes, at
+ *  the cells there (a line's under a heatmap: the column at its x). `null` with none, or out of view */
+export declare function hoverCross(model: HoverModel, at: CrossAt | null): HoverCross | null;
 /** A scatter point's center on the figure (px), and its color; `null` out of view, or for a point that isn't a scatter
  *  trace's (a bar's, a cell) */
 export declare function pointCenter(model: HoverModel, ref: PointRef): {
