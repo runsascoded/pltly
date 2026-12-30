@@ -29,6 +29,7 @@
  * the best distance: same winner (including plotly's last-index tie-break), O(log n + k).
  */
 import { clipC2l, dataHoverLabelText, dateToMs, hoverLabelText, msToDate } from './ticks.js';
+import { mix, parseColor, toRgbString } from '../core/color.js';
 const { abs, max, min, sqrt } = Math;
 /** An axis by id. */
 export const axisById = (model, id) => id === 'x2' ? model.xaxis2 : id === 'y2' ? model.yaxis2 : id === 'x' ? model.xaxis : model.yaxis;
@@ -516,16 +517,16 @@ export function hoverCross(model, at) {
         const row = t.cross.row && t.yaxis === of.yaxis ? bandAt(ya, t.calc.y, at.y) : null;
         return [{ t, xa, ya, row, column }];
     });
-    const veil = [];
-    const bands = [];
-    const points = [];
+    const cross = { veil: [], cells: [], rails: [], bands: [], points: [] };
+    const { veil, cells, rails, bands, points } = cross;
     for (const { t, xa, ya, row, column } of crossed) {
+        const st = t.cross;
         // (px from the axes' starts, in view)
         const span = (ax, a, b) => {
             const [lo, hi] = [max(min(a, b), 0), min(max(a, b), ax.length)];
             return hi > lo ? [lo, hi] : null;
         };
-        const { x, y } = t.calc;
+        const { x, y, z } = t.calc;
         const ext = [span(xa, c2p(xa, x[0]), c2p(xa, x[x.length - 1])), span(ya, c2p(ya, y[0]), c2p(ya, y[y.length - 1]))];
         const col = column === null ? null : span(xa, c2p(xa, x[column]), c2p(xa, x[column + 1]));
         const rw = row === null ? null : span(ya, c2p(ya, y[row]), c2p(ya, y[row + 1]));
@@ -533,23 +534,72 @@ export function hoverCross(model, at) {
             continue;
         // (the cells' extent cut at the row and column: each piece in neither is veiled)
         const pieces = (e, cut) => cut ? [[e[0], cut[0], false], [cut[0], cut[1], true], [cut[1], e[1], false]] : [[e[0], e[1], false]];
-        for (const [x0, x1, inCol] of pieces(ext[0], col)) {
-            for (const [y0, y1, inRow] of pieces(ext[1], rw)) {
-                if (!inCol && !inRow && x1 > x0 && y1 > y0)
-                    veil.push({ x: xa.offset + x0, y: ya.offset + y0, width: x1 - x0, height: y1 - y0 });
+        if (st.fade) {
+            for (const [x0, x1, inCol] of pieces(ext[0], col)) {
+                for (const [y0, y1, inRow] of pieces(ext[1], rw)) {
+                    if (!inCol && !inRow && x1 > x0 && y1 > y0)
+                        veil.push({ x: xa.offset + x0, y: ya.offset + y0, width: x1 - x0, height: y1 - y0, opacity: st.fade });
+                }
             }
         }
+        // (grown by `widen`, within the axis; a cell's own box is inset by half its gap)
+        const grown = (ax, [lo, hi], gap) => [max(lo + gap / 2 - st.widen / 2, 0), min(hi - gap / 2 + st.widen / 2, ax.length)];
+        const [xg, yg] = st.gap;
+        const colAt = col && grown(xa, col, xg);
+        const rowAt = rw && grown(ya, rw, yg);
+        if (st.widen || st.brighten) {
+            const white = { r: 255, g: 255, b: 255, a: 1 };
+            const colored = (v) => {
+                const c = st.color(v);
+                const rgba = st.brighten ? parseColor(c) : null;
+                return rgba ? toRgbString(mix(rgba, { ...white, a: rgba.a }, 100 * st.brighten)) : c;
+            };
+            // (the row's cells, then the column's over them)
+            if (rowAt) {
+                for (let c = 0; c + 1 < x.length; c++) {
+                    const v = z[row][c], s = span(xa, c2p(xa, x[c]), c2p(xa, x[c + 1]));
+                    if (v === undefined || !s)
+                        continue;
+                    const [x0, x1] = [s[0] + xg / 2, s[1] - xg / 2];
+                    if (x1 > x0)
+                        cells.push({ x: xa.offset + x0, y: ya.offset + rowAt[0], width: x1 - x0, height: rowAt[1] - rowAt[0], color: colored(v), part: 'row' });
+                }
+            }
+            if (colAt) {
+                for (let r = 0; r + 1 < y.length; r++) {
+                    const v = z[r][column], s = span(ya, c2p(ya, y[r]), c2p(ya, y[r + 1]));
+                    if (v === undefined || !s)
+                        continue;
+                    const [y0, y1] = [s[0] + yg / 2, s[1] - yg / 2];
+                    if (y1 > y0)
+                        cells.push({ x: xa.offset + colAt[0], y: ya.offset + y0, width: colAt[1] - colAt[0], height: y1 - y0, color: colored(v), part: 'column' });
+                }
+            }
+        }
+        if (st.outline) {
+            const o = st.outline;
+            if (colAt)
+                for (const px of [colAt[0] - o / 2, colAt[1] + o / 2])
+                    rails.push({ x1: xa.offset + px, y1: ya.offset + ext[1][0], x2: xa.offset + px, y2: ya.offset + ext[1][1], width: o });
+            if (rowAt)
+                for (const py of [rowAt[0] - o / 2, rowAt[1] + o / 2])
+                    rails.push({ x1: xa.offset + ext[0][0], y1: ya.offset + py, x2: xa.offset + ext[0][1], y2: ya.offset + py, width: o });
+        }
+        // (the bands: the row's and column's bounds, grown by `widen`)
+        const band = (ax, b) => [max(b[0] - st.widen / 2, 0), min(b[1] + st.widen / 2, ax.length)];
+        const colBand = col && band(xa, col);
+        const rowBand = rw && band(ya, rw);
         for (const s of model.subplots) {
             const own = s.xaxis === t.xaxis && s.yaxes.includes(t.yaxis);
             if (own)
                 continue;
-            if (col && s.xaxis === t.xaxis) {
+            if (colBand && s.xaxis === t.xaxis) {
                 const pa = axisById(model, s.yaxes[0]);
-                bands.push({ x: xa.offset + col[0], y: pa.offset, width: col[1] - col[0], height: pa.length });
+                bands.push({ x: xa.offset + colBand[0], y: pa.offset, width: colBand[1] - colBand[0], height: pa.length });
             }
-            if (rw && s.yaxes.includes(t.yaxis)) {
+            if (rowBand && s.yaxes.includes(t.yaxis)) {
                 const pa = axisById(model, s.xaxis);
-                bands.push({ x: pa.offset, y: ya.offset + rw[0], width: pa.length, height: rw[1] - rw[0] });
+                bands.push({ x: pa.offset, y: ya.offset + rowBand[0], width: pa.length, height: rowBand[1] - rowBand[0] });
             }
         }
         // (the other traces' points in the column (row): not the one the cross is at)
@@ -561,7 +611,7 @@ export function hoverCross(model, at) {
                 points.push(p);
         }
     }
-    return veil.length || bands.length ? { veil, bands, points } : null;
+    return veil.length || cells.length || rails.length || bands.length ? cross : null;
 }
 /** A scatter point's center on the figure (px), and its color; `null` out of view, or for a point that isn't a scatter
  *  trace's (a bar's, a cell) */

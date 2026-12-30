@@ -28,6 +28,17 @@ const isAngle = (v) => isNumber(v);
 const isPaperPosition = (v) => isNumber(v) && v >= -2 && v <= 3;
 /** plotly's `angle` coercion: a number, or a string that reads as one. */
 const isAngleInput = (v) => isAngle(v) || (isString(v) && v.trim() !== '' && isFinite(+v));
+const HOVERCROSS_SHOWS = ['none', 'row', 'column', 'row+column', 'column+row'];
+const isHoverCrossShow = (v) => HOVERCROSS_SHOWS.includes(v);
+const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** `HoverCrossStyle`'s keys' checks */
+const HOVERCROSS_STYLE = {
+    show: isHoverCrossShow,
+    fade: v => v === false || isFraction(v),
+    brighten: v => typeof v === 'boolean' || isFraction(v),
+    widen: v => typeof v === 'boolean' || isNonNegNumber(v),
+    outline: v => typeof v === 'boolean' || isNonNegNumber(v),
+};
 const HOVERINFO_FLAGS = ['x', 'y', 'z', 'text', 'name'];
 const isHoverinfo = (v) => isString(v) && (['all', 'none', 'skip'].includes(v) || v.split('+').every(f => HOVERINFO_FLAGS.includes(f)));
 /** Pseudo-HTML that renders: line breaks, bold, superscripts and subscripts, `<span style>` with the CSS
@@ -261,7 +272,7 @@ export const HEATMAP_SPEC = {
     xgap: isNonNegNumber,
     ygap: isNonNegNumber,
     hoverongaps: [true, false],
-    hovercross: ['none', 'row', 'column', 'row+column', 'column+row'],
+    hovercross: (v) => isHoverCrossShow(v) || (isObject(v) && Object.entries(v).every(([k, x]) => HOVERCROSS_STYLE[k]?.(x))),
     text: isGrid,
     hovertext: isGrid,
     zhoverformat: isString,

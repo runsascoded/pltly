@@ -31,6 +31,7 @@
 import { type AxisType, type TickState } from './ticks.js';
 import type { AxisSide } from './axisLabels.js';
 import type { AxisId, Datum, Trace, XAxisId, YAxisId } from './schema.js';
+import type { CrossStyle } from './cross.js';
 import type { LegendTraceInput } from './legend.js';
 import type { HeatmapCalc } from './heatmap.js';
 import type { CellRef, PointRef } from '../interaction/cells.js';
@@ -177,11 +178,8 @@ export interface HoverHeatmapTrace extends HoverTraceBase {
     /** `zsmooth` (`'fast'`): labels point at the cell's center, not its box. */
     zsmooth: boolean;
     hoverongaps: boolean;
-    /** `hovercross` (pltly's): which of a hovered cell's row and column show past the veil */
-    cross?: {
-        row: boolean;
-        column: boolean;
-    };
+    /** `hovercross` (pltly's), resolved (`crossStyle`) */
+    cross?: CrossStyle;
     /** The color range: z labels are formatted as on an axis over it (plotly's dummy axis). */
     zrange: [number, number];
     zhoverformat?: string;
@@ -343,12 +341,26 @@ export interface CellBox {
 export declare function cellBox(model: HoverModel, ref: CellRef): CellBox | null;
 /** The panel of the first heatmap with cells: where the keyboard's tab stop goes */
 export declare function cellsPanel(model: HoverModel): CellBox | null;
-/** A heatmap's cross (`hovercross`), on the figure (px): the veil over its cells but the row and column, the bands
- *  they carry to the other panels on its axes (the column down those on its x axis, the row along those on its y
- *  axis), and the points there (`points`: each other scatter trace's on those axes, nearest the column's (row's)
- *  middle) */
+/** A heatmap's cross (`hovercross`), on the figure (px): the veil over its cells but the row and column (`fade`, its
+ *  opacity); the row's and column's cells drawn over them (`widen`: grown across, over their neighbors; `brighten`:
+ *  lightened); `outline`'s rails along their edges; the bands they carry to the other panels on its axes (the column
+ *  down those on its x axis, the row along those on its y axis; widened as the cells are); and the points there
+ *  (`points`: each other scatter trace's on those axes, nearest the column's (row's) middle) */
 export interface HoverCross {
-    veil: CellBox[];
+    veil: (CellBox & {
+        opacity: number;
+    })[];
+    cells: (CellBox & {
+        color: string;
+        part: 'row' | 'column';
+    })[];
+    rails: {
+        x1: number;
+        y1: number;
+        x2: number;
+        y2: number;
+        width: number;
+    }[];
     bands: CellBox[];
     points: PointRef[];
 }

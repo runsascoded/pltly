@@ -48,10 +48,9 @@ const { abs, max, min } = Math;
 export const LONG_PRESS_MS = 350;
 /** px between the finger and the loupe's edge (a fingertip covers ~40) */
 const LOUPE_GAP = 36;
-/** `hovercross`: the veil's opacity over the other cells (in the background's color: light enough to leave on, with a
- *  cell pinned), and the bands' (in the font's) */
-const CROSS_VEIL = 0.25;
+/** `hovercross`: the bands' opacity (in the font's color), and the rails' (`outline`) */
 const CROSS_BAND = 0.12;
+const CROSS_RAIL = 0.8;
 export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, disableDismiss = false, unifiedHoverY, paused = false, scrub = false, longPress, loupe, pinnedCell, pinnedPoints, pinCells = true }) {
     const gRef = useRef(null);
     const [pointer, setPointer] = useState(null);
@@ -407,7 +406,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
     const cross = live ?? hoverCross(model, pin ? { cell: pin } : pinnedPoints?.length ? pointCrossAt(model, pinnedPoints[0]) : null);
     // (the other traces' points in its column: a dot, as a hovered point's, but those marked already)
     const crossMarks = marked((cross?.points ?? []).filter(r => ![...hoverMarks, ...pinMarks].some(m => m.key === `${r.trace}-${r.index}`)));
-    const crossed = cross && (_jsxs("g", { className: "pltly-heatmap-cross", children: [cross.veil.map((b, i) => _jsx("rect", { className: "pltly-heatmap-cross-veil", x: b.x, y: b.y, width: b.width, height: b.height, fill: bg, fillOpacity: CROSS_VEIL }, `v${i}`)), cross.bands.map((b, i) => _jsx("rect", { className: "pltly-heatmap-cross-band", x: b.x, y: b.y, width: b.width, height: b.height, fill: scene.font.color, fillOpacity: CROSS_BAND }, `b${i}`))] }, "cross"));
+    const crossed = cross && (_jsxs("g", { className: "pltly-heatmap-cross", children: [cross.veil.map((b, i) => _jsx("rect", { className: "pltly-heatmap-cross-veil", x: b.x, y: b.y, width: b.width, height: b.height, fill: bg, fillOpacity: b.opacity }, `v${i}`)), cross.cells.length > 0 && (_jsx("g", { className: "pltly-heatmap-cross-cells", shapeRendering: "crispEdges", children: cross.cells.map((b, i) => _jsx("rect", { className: `pltly-heatmap-cross-${b.part}`, x: b.x, y: b.y, width: b.width, height: b.height, fill: b.color }, i)) })), cross.rails.map((l, i) => _jsx("line", { className: "pltly-heatmap-cross-rail", x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2, stroke: scene.font.color, strokeOpacity: CROSS_RAIL, strokeWidth: l.width }, `r${i}`)), cross.bands.map((b, i) => _jsx("rect", { className: "pltly-heatmap-cross-band", x: b.x, y: b.y, width: b.width, height: b.height, fill: scene.font.color, fillOpacity: CROSS_BAND }, `b${i}`))] }, "cross"));
     if (crossed)
         parts.push(crossed);
     crossMarks.forEach(m => parts.push(dot(m, 'linked')));

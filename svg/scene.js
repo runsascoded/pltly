@@ -49,6 +49,7 @@ import { interestPriority } from '../core/interest.js';
 import { layoutShapes, resolveShapes, shapeExtremes } from './shapes.js';
 import { clipC2l, computeTicksWithState, dataHoverLabelText, dateInputToMs, dateToMs, hoverLabelText, msToDate, syncRoundRange } from './ticks.js';
 import { stackOpts, stackTraces } from './stack.js';
+import { crossStyle } from './cross.js';
 const { abs, ceil, floor, log, max, min, round, sqrt, LN10 } = Math;
 // plotly: src/constants/alignment.ts
 const MID_SHIFT = 0.35;
@@ -2467,7 +2468,7 @@ function hoverModel({ data, layout, resolved, barResults, axes, used, anchorOf, 
                 cell: r.cell,
                 zsmooth: !!h.zsmooth,
                 hoverongaps: h.hoverongaps ?? true,
-                ...h.hovercross && h.hovercross !== 'none' && { cross: { row: h.hovercross.includes('row'), column: h.hovercross.includes('column') } },
+                cross: crossStyle(h.hovercross, (z) => { const [r_, g, b, a] = r.color(z); return `rgba(${Math.round(r_)},${Math.round(g)},${Math.round(b)},${a})`; }, [h.xgap ?? 0, h.ygap ?? 0]),
                 zrange: r.zrange,
                 zhoverformat: h.zhoverformat,
                 cellText: h.text,
