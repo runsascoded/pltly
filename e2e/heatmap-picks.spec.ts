@@ -34,12 +34,16 @@ async function open(page: Page) {
   }
 }
 
-/** The app's last picks (`onPicksChange`), the last band hovered on its own (`onBandHover`), the relayouts (a zoom's) */
-const logs = (page: Page) => page.evaluate(k => ({
-  picks: (window.picksLogs[k] ?? []).at(-1) ?? null,
-  band: (window.bandLogs[k] ?? []).at(-1) ?? null,
-  relayouts: (window.relayoutLogs[k] ?? []).length,
-}), key)
+/** The app's last picks (`onPicksChange`), the last band hovered on its own (`onBandHover`), the relayouts (a zoom's);
+ *  two frames on (`onBandHover` is reported after the hover's render paints) */
+const logs = (page: Page) => page.evaluate(async k => {
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+  return {
+    picks: (window.picksLogs[k] ?? []).at(-1) ?? null,
+    band: (window.bandLogs[k] ?? []).at(-1) ?? null,
+    relayouts: (window.relayoutLogs[k] ?? []).length,
+  }
+}, key)
 
 /** What's drawn: the picks' cells (rows', columns'), veil pieces and rails; the hover's (or pin's) cross's */
 const drawn = (page: Page) => page.locator(root).evaluate(r => {
