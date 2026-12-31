@@ -32,6 +32,7 @@ import { defaultHovermode, withHoverColors, withHoverLabelDefaults } from '../pl
 import { stackTraceorder, withStackTraceorder } from '../plotly/stack-order'
 import { autoMobileLayout } from '../mobile/touch'
 import type { DoubleClick, ScrubDirection, TouchMode } from '../svg/pan'
+import type { LoupeZoom } from '../svg/HoverLayer'
 import { SvgPlot, type SvgPlotProps } from '../svg/SvgPlot'
 import { moduleOf } from '../svg/scene'
 import { gestureAsks } from '../svg/movable'
@@ -83,8 +84,9 @@ export interface SvgConfig {
   scrub?: ScrubDirection
   /** @deprecated `touch: 'drag'` (`true`) or `'scroll'`. */
   touchDrag?: boolean
-  /** Not plotly's: with `touch: 'pan'`, what's under a long press's finger, magnified, above it; see `<SvgPlot loupe>` */
-  loupe?: boolean | { size?: number, zoom?: number }
+  /** Not plotly's: with `touch: 'pan'` or `'scrub'`, what's under a long press's finger, magnified, above it (`zoom`: both
+   *  axes', or `{ x, y }`); see `<SvgPlot loupe>` */
+  loupe?: boolean | { size?: number, zoom?: LoupeZoom }
   displayModeBar?: boolean | 'hover'
   displaylogo?: boolean
   responsive?: boolean

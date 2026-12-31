@@ -472,10 +472,12 @@ const svg = sceneToSvg(scene)  // for a file, or a rasterizer like resvg with th
 On touch screens, a swipe over an SVG plot scrolls the page, and a tap shows the hover there. `config.touch` opts into gestures (plotly's touch drags pan or zoom wherever `dragmode` allows):
 
 - `'drag'`: one finger pans or zooms, per `dragmode`, as the mouse does (`touchDrag: true` is the same).
-- `'scrub'`: one finger dragged sideways moves the hover (`onHover`; it stays when the finger lifts), and a vertical swipe still scrolls the page; two fingers pan and pinch x; a double tap is a double-click.
-- `'pan'`: one finger dragged sideways pans x, and a vertical swipe scrolls the page; two fingers zoom x about where they began, without panning; a tap shows the hover (or pins a heatmap cell); a long press (350ms), then a drag, moves the hover in any direction, which stays when the finger lifts; a double tap is a double-click. `config.loupe` shows what's under a long press's finger, magnified, in a circle above it, with a heatmap's hovered cell outlined.
+- `'scrub'`: one finger dragged sideways moves the hover (`onHover`; it stays when the finger lifts), and a vertical swipe still scrolls the page (`scrub: 'any'`: one finger moves the hover whichever way it goes, and the page scrolls from outside the plot areas); two fingers pan and pinch x; a double tap is a double-click.
+- `'pan'`: one finger dragged sideways pans x, and a vertical swipe scrolls the page; two fingers zoom x about where they began, without panning; a tap shows the hover (or pins a heatmap cell); a long press (350ms), then a drag, moves the hover in any direction, which stays when the finger lifts; a double tap is a double-click.
 
 With either, `<Plot>`'s mobile layout (which turns dragging off on touch devices) steps aside. `config.scrollZoom: true` zooms with the wheel, as plotly's.
+
+`config.loupe` shows what's under a long press's finger (350ms), magnified, in a circle above it, with a heatmap's hovered cell outlined, until it lifts: with `'pan'`, the press that scrubs; with `'scrub'`, a finger held still before it scrubs (one that moves first scrubs without it). `true` is 96px across at 2.5×; `{ size, zoom }` sets them, and `zoom: { x, y }` magnifies each axis its own, for cells thin across and tall (a year of days on a phone: `{ x: 8, y: 1.5 }`), lines and dots stretching with them.
 
 An axis's `minallowed` / `maxallowed` (plotly's) bound what it shows. On the SVG backend every gesture stays within them as it moves: a pan stops at an edge, a zoom out (wheel or pinch) stops at the bounds, and a pinch at an edge zooms about the edge. plotly's pans narrow past a bound, then snap back. A controlled x (`xRange`) gets the bounded range, so the app needs no clamp of its own.
 

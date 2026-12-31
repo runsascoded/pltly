@@ -24,7 +24,8 @@ export type DoubleClick = false | 'reset' | 'autosize' | 'reset+autosize'
  *    lifts; a vertical swipe scrolls the page (`touch-action: pan-y`), or, with `ScrubDirection` `'any'`, moves the
  *    hover too (the page scrolls from outside the plot areas); two fingers pan x with their midpoint, and pinch
  *    it about them once their distance apart changes by `PINCH_DEADZONE` (a slide, or a turn, doesn't zoom); a double
- *    tap is a double-click.
+ *    tap is a double-click. With `loupe`, a finger held still `LONG_PRESS_MS` shows what's under it, magnified, as it
+ *    then drags any way (the page doesn't scroll), until it lifts.
  *  - `'pan'`: one finger dragged sideways pans x, and a vertical swipe scrolls the page; two fingers zoom x about
  *    where they began (no pan); a tap shows the hover (pins a heatmap cell); a long press (`LONG_PRESS_MS`), then a
  *    drag, moves the hover with the finger (`'scrub'`'s, which stays when it lifts; `loupe` magnifies what's under

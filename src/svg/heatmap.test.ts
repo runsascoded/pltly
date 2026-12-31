@@ -56,7 +56,7 @@ describe('heatmapImage', () => {
   it("evenly spaced, no gaps: plotly's `'fast'`, the bitmap (a pixel a cell, rows from the top: y up) stretched over the image", () => {
     const { bitmap, color: _, z: __, ...img } = heatmapImage(calc, { color }, xa, ya)!
     expect([img, bitmap && { ...bitmap, rgba: pixels(bitmap.rgba) }]).toEqual([
-      { x: 0, y: 0, width: 40, height: 20, columns: 4, rows: 2, fast: true, smooth: false, xrev: false, yrev: true, colSpans: null, rowSpans: null },
+      { x: 0, y: 0, width: 40, height: 20, columns: 4, rows: 2, fast: true, smooth: false, xrev: false, yrev: true, colSpans: null, rowSpans: null, colExact: null, rowExact: null },
       // (the missing cell clear)
       { width: 4, height: 2, rgba: [[5, 255], [6, 255], [0, 0], [8, 255], [1, 255], [2, 255], [3, 255], [4, 255]] },
     ])
@@ -83,6 +83,20 @@ describe('heatmapImage', () => {
     const img = heatmapImage(calc, { color, xgap: 3, ygap: 2 }, xa, ya)!
     expect([img.fast, img.colSpans, img.rowSpans, heatmapCells(img, view).slice(0, 2).map(c => [c.x, c.y, c.width, c.height])]).toEqual([
       false, [[1, 8], [11, 18], [21, 28], [31, 38]], [[1, 9], [11, 19]], [[1, 11, 7, 8], [11, 11, 7, 8]],
+    ])
+  })
+
+  it("cells under a pixel wide: at pixels, one or none each (plotly's); `exact`, at their own edges (the loupe's)", () => {
+    // (4 columns over 2.8px: 0.7px each; a gap of 1 between the rows)
+    const thin = { ...xa, length: 2.8, c2p: (v: number) => (v + 0.5) * 0.7 }
+    const img = heatmapImage(calc, { color, ygap: 1 }, thin, ya)!
+    const r2 = (s: [number, number] | null) => s && s.map(v => Math.round(v * 100) / 100)
+    const cols = (exact: boolean) => heatmapCells(img, view, exact).filter(c => c.y === 10).map(c => [r2([c.x, c.x + c.width]), c.z])
+    expect([img.colSpans, img.colExact?.map(r2), cols(false), cols(true)]).toEqual([
+      [[0, 1], [1, 1], [1, 2], [2, 3]].map(([a, b]) => b > a ? [a, b] : null),
+      [[0, 0.7], [0.7, 1.4], [1.4, 2.1], [2.1, 2.8]],
+      [[[0, 1], 1], [[1, 2], 3], [[2, 3], 4]],
+      [[[0, 0.7], 1], [[0.7, 1.4], 2], [[1.4, 2.1], 3], [[2.1, 2.8], 4]],
     ])
   })
 

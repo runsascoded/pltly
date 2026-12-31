@@ -994,12 +994,12 @@ function legendTargetFixtures(): InteractFixture[] {
       props: daysFigure(() => 0),
       next: (_, n) => n % 2 ? { data: lines, layout: { ...baseLayout, legend: { showall: true } }, config } : daysFigure(() => 0),
     },
-    (() => {
+    ...(() => {
       const days = daysFigure(() => 0)
       const [heat] = days.data
       const z = (heat as { z: (number | null)[][] }).z
       const date = (y: number, c: number) => new Date(Date.UTC(y, 0, 1 + c)).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-      return {
+      const cells = {
         id: 'heatmap-cells',
         title: "A heatmap's cells: outlined, pinned, stepped with the keys; on a phone, docked (crashes' /days)",
         note: "hover a cell (outlined), click to pin it, then hover others (fainter); Tab here, then arrows step, Enter pins, Escape clears. The mouse box-zooms x (y is fixed). On a phone (`hover: 'auto'`): a tap pins a cell in the dock under the chart, one finger scrubs another to compare, two pinch x, and a double tap resets",
@@ -1013,6 +1013,14 @@ function legendTargetFixtures(): InteractFixture[] {
           config: { ...days.config, touch: 'scrub', doubleClick: 'reset' } as PlotProps['config'],
         },
       } satisfies InteractFixture
+      // (no `hovercross`: nothing to pick from the y labels, so the loupe alone keeps the page from scrolling under it)
+      return [cells, {
+        ...cells,
+        id: 'heatmap-scrub-loupe',
+        title: "A finger held still shows the loupe, each axis magnified its own (`touch: 'scrub'`, `loupe: { zoom: { x: 8, y: 1.5 } }`; crashes' /days)",
+        note: "on a phone: one finger dragged sideways scrubs the cells at once, with no loupe; held still for 350ms first, the cells under it show magnified above it (the days 8× across, the years 1.5× down), as it then drags any way (the page doesn't scroll), until it lifts",
+        props: { ...cells.props, config: { ...cells.props.config, loupe: { zoom: { x: 8, y: 1.5 } } } as PlotProps['config'] },
+      } satisfies InteractFixture]
     })(),
     (() => {
       const DAYS = 12

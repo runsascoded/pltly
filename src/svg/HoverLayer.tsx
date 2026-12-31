@@ -15,7 +15,8 @@
  *   page doesn't scroll under it: a non-passive `touchmove`), so the page scrolls only from outside the plot areas.
  * - touch, a long press (`touch: 'pan'`, `longPress`): a finger held still `LONG_PRESS_MS` (a pan hasn't taken it) scrubs
  *   from there, as `scrub`'s, in any direction (the page stays put), and it's no tap or click when it lifts. `loupe`
- *   draws what's under the finger, magnified, above it meanwhile.
+ *   draws what's under the finger, magnified, above it meanwhile. With `scrub` and `loupe`, a finger held still as long
+ *   does the same, the loupe showing until it lifts; one that moves first scrubs without it.
  * - a click or tap on the plot area emits `onClick` with the points it hovers (a drag doesn't).
  *
  * Heatmap cells: the hovered one has an outline (a ring in the font color, cased in the background's, just outside
@@ -88,7 +89,8 @@ export interface HoverLayerProps {
   scrub?: ScrubDirection
   /** A long press, then a drag, moves the hover (`touch: 'pan'`): which gesture a finger is, shared with the pan */
   longPress?: { current: TouchClaim | null }
-  /** While a long press scrubs: what's under the finger, magnified, above it. `marksId`: the marks' group's id */
+  /** While a long press scrubs (`longPress`'s, or, with `scrub`, a finger held still `LONG_PRESS_MS`): what's under
+   *  the finger, magnified, above it. `marksId`: the marks' group's id */
   loupe?: LoupeOptions | null
   /** The pinned heatmap cell, when the caller keeps it (the hover dock, or the app): drawn, and a click on a cell
    *  only emits `onClick`, unless `onPinnedCellChange` takes the pin. Without it, the layer keeps its own. */
@@ -115,13 +117,21 @@ const STEPS: Record<string, CellStep> = { ArrowLeft: 'left', ArrowRight: 'right'
 
 const { abs, max, min } = Math
 
-/** ms a finger held still takes to become a scrub (`touch: 'pan'`) */
+/** ms a finger held still takes to become a scrub (`touch: 'pan'`), or to show the loupe (`touch: 'scrub'`) */
 export const LONG_PRESS_MS = 350
 
 /** The loupe: the marks' group to draw (`<SceneSvg marksId>`), its diameter (px; default 96) and magnification
- *  (default 2.5); `cells`: heatmaps' cells under the marks, around a point, magnified, `size` px across (a `<use>`
- *  can't copy a canvas's pixels; the `heatmap` module's `HeatmapLoupe`) */
-export interface LoupeOptions { marksId: string, size?: number, zoom?: number, cells?: (at: { x: number, y: number }, k: number, size: number) => ReactNode }
+ *  (default 2.5; `{ x, y }`: each axis's, as for a heatmap's cells, thin across and tall: lines and dots stretch with
+ *  them); `cells`: heatmaps' cells under the marks, around a point, magnified, `size` px across (a `<use>` can't copy
+ *  a canvas's pixels; the `heatmap` module's `HeatmapLoupe`) */
+export interface LoupeOptions { marksId: string, size?: number, zoom?: LoupeZoom, cells?: (at: { x: number, y: number }, k: Zoom, size: number) => ReactNode }
+/** A loupe's magnification: both axes', or each's */
+export type LoupeZoom = number | { x: number, y: number }
+/** A magnification along each axis */
+type Zoom = { x: number, y: number }
+const UNZOOMED: Zoom = { x: 1, y: 1 }
+/** A stroke `w` px wide as drawn, magnified by `k`: thinner by it, or (each axis its own) not scaled with it */
+const strokeAt = (w: number, k: Zoom) => k.x === k.y ? { strokeWidth: w / k.x } : { strokeWidth: w, vectorEffect: 'non-scaling-stroke' as const }
 /** px between the finger and the loupe's edge (a fingertip covers ~40) */
 const LOUPE_GAP = 36
 /** `hovercross`: the bands' opacity (in the font's color), and the rails' (`outline`) */
@@ -145,6 +155,8 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
   const [pointer, setPointer] = useState<PointerState | null>(null)
   // a long press's scrub under way (the loupe shows)
   const [pressing, setPressing] = useState(false)
+  // (whether there's a loupe, apart from its options, which change with the scene)
+  const withLoupe = !!loupe
   // a finger down, moving the hover (a scrub, or a long press's)
   const [held, setHeld] = useState(false)
   const loupeClip = `pltly-loupe-${useId().replace(/:/g, '')}`
@@ -307,13 +319,15 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       if (r?.points.length) handlers.current.click(r, e)
     }
     // scrub: the first finger's sideways drag moves the hover; it stays on lift, and the dismissal (a drag) keeps it
-    let finger: { id: number, start: Point } | null = null
+    let finger: { id: number, start: Point, at: Point } | null = null
     let fingers = 0
     let scrubbing = false
     let scrubbed = false
-    // a long press: its timer, until it scrubs or the finger moves past a tap's reach (a pan, or a scroll)
+    // a long press: its timer, until it scrubs or the finger moves past a tap's reach (a pan, or a scroll); `touch:
+    // 'pan'`'s, or (`scrub` with a `loupe`) one that shows the loupe
     let hold: ReturnType<typeof setTimeout> | undefined
     const claim = longPress
+    const loupeHold = !!scrub && withLoupe
     const endPress = () => {
       clearTimeout(hold)
       hold = undefined
@@ -333,34 +347,39 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       }
       scrubbed = false
       const p = { x: e.clientX, y: e.clientY }
-      finger = onPlotArea(e.target as Element, p) ? { id: e.pointerId, start: p } : null
-      if (!finger || !claim) return
-      if (claim.current?.id !== e.pointerId) claim.current = { id: e.pointerId, by: null }
+      finger = onPlotArea(e.target as Element, p) ? { id: e.pointerId, start: p, at: p } : null
+      if (!finger || !(claim || loupeHold)) return
+      if (claim && claim.current?.id !== e.pointerId) claim.current = { id: e.pointerId, by: null }
       const f = finger
       clearTimeout(hold)
       hold = setTimeout(() => {
         hold = undefined
-        const c = claim.current
+        const c = claim?.current
         // (a pan has it)
         if (finger !== f || (c?.id === f.id && c.by)) return
         if (c?.id === f.id) c.by = 'scrub'
         scrubbing = scrubbed = pressed = true
         setPressing(true)
         setHeld(true)
-        setPointer({ ...local(f.start), silent: false, event: e, touch: true })
+        setPointer({ ...local(f.at), silent: false, event: e, touch: true })
       }, LONG_PRESS_MS)
     }
     const onFingerMove = (e: PointerEvent) => {
       if (!finger || e.pointerId !== finger.id) return
       const p = { x: e.clientX, y: e.clientY }
+      finger.at = p
       if (claim) {
         // (before the long press: past a tap's reach, it's a pan or a scroll)
         if (!scrubbing) {
           if (movedBeyondTap(finger.start, p)) { endPress(); finger = null }
           return
         }
-      // (mostly vertical is the browser's: a scroll, then `pointercancel`; unless `scrub: 'any'`)
-      } else if (!scrubbing && scrub === 'sideways' && abs(p.x - finger.start.x) < abs(p.y - finger.start.y)) return
+      } else {
+        // (past a tap's reach first: a scrub, or a scroll, with no loupe)
+        if (hold !== undefined && movedBeyondTap(finger.start, p)) { clearTimeout(hold); hold = undefined }
+        // (mostly vertical is the browser's: a scroll, then `pointercancel`; unless `scrub: 'any'`, or a long press)
+        if (!scrubbing && scrub === 'sideways' && abs(p.x - finger.start.x) < abs(p.y - finger.start.y)) return
+      }
       scrubbing = scrubbed = true
       setHeld(true)
       setPointer({ ...local(p), silent: false, event: e, touch: true })
@@ -370,7 +389,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       fingers = max(0, fingers - 1)
       if (!finger || e.pointerId !== finger.id) return
       // (a scrub, ended: no click, though the browser may send one after a short one)
-      if (scrubbing && (claim || movedBeyondTap(finger.start, { x: e.clientX, y: e.clientY }))) noClick = true
+      if (scrubbing && (claim || pressed || movedBeyondTap(finger.start, { x: e.clientX, y: e.clientY }))) noClick = true
       setHeld(false)
       endPress()
       if (e.type === 'pointercancel' && scrubbing) {
@@ -449,10 +468,10 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       if (how.how !== 'run') anchor = band
       handlers.current.setPicks(pickWith(picksRef.current, band, how))
     }
-    // a long press's scrub, or `scrub: 'any'`'s, or a long press's pick: the page doesn't scroll under it (a
-    // non-passive `touchmove`, from the first; `touch-action` is `pan-y`, and Chrome ignores it inside an `<svg>`), and
-    // no menu opens
-    const own = !!claim || scrub === 'any' || picking
+    // a long press's scrub (`touch: 'pan'`'s, or the loupe's), or `scrub: 'any'`'s, or a long press's pick: the page
+    // doesn't scroll under it (a non-passive `touchmove`, from the first; `touch-action` is `pan-y`, and Chrome ignores
+    // it inside an `<svg>`), and no menu opens
+    const own = !!claim || scrub === 'any' || picking || loupeHold
     const onPressMove = (e: TouchEvent) => { if ((scrubbing || pick?.held) && e.cancelable) e.preventDefault() }
     const onContextMenu = (e: Event) => { if (finger || pick) e.preventDefault() }
     const style = svg.style
@@ -515,7 +534,7 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       endPress()
       stopDismiss?.()
     }
-  }, [disableDismiss, scrub, longPress, picking])
+  }, [disableDismiss, scrub, longPress, picking, withLoupe])
 
   // Events (plotly `_hover`'s tail + `unhover.raw`)
   const emitted = useRef<HoverResult | null>(null)
@@ -586,12 +605,15 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
 
   const parts: ReactNode[] = []
   // (`k`: drawn magnified by it, as in the loupe, at the same px)
-  const ring = (b: CellBox, key: string, state: 'hover' | 'pinned', opacity?: number, k = 1) => (
-    <g key={key} className={`pltly-heatmap-cell pltly-heatmap-cell--${state}`} opacity={opacity}>
-      <rect x={b.x - 2 / k} y={b.y - 2 / k} width={b.width + 4 / k} height={b.height + 4 / k} fill="none" stroke={bg} strokeWidth={4 / k} />
-      <rect x={b.x - 2 / k} y={b.y - 2 / k} width={b.width + 4 / k} height={b.height + 4 / k} fill="none" stroke={scene.font.color} strokeWidth={2 / k} />
-    </g>
-  )
+  const ring = (b: CellBox, key: string, state: 'hover' | 'pinned', opacity?: number, k = UNZOOMED) => {
+    const box = { x: b.x - 2 / k.x, y: b.y - 2 / k.y, width: b.width + 4 / k.x, height: b.height + 4 / k.y }
+    return (
+      <g key={key} className={`pltly-heatmap-cell pltly-heatmap-cell--${state}`} opacity={opacity}>
+        <rect {...box} fill="none" stroke={bg} {...strokeAt(4, k)} />
+        <rect {...box} fill="none" stroke={scene.font.color} {...strokeAt(2, k)} />
+      </g>
+    )
+  }
   // Points' marks: the caller's pinned ones, and (in a figure with cells, as they have rings, or with the caller's pin)
   // the hovered ones (not a tap's: its point is the click's)
   const marked = (refs: readonly PointRef[]) => refs.flatMap(ref => {
@@ -601,10 +623,14 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
   const pinMarks = marked(pinnedPoints ?? [])
   const hoverMarks = (pinnedPoints === undefined && !panel) || pointer?.silent ? [] : marked((result?.points ?? []).flatMap(p =>
     p.index === null || pinnedPoints?.some(r => r.trace === p.trace.index && r.index === p.index) ? [] : [{ trace: p.trace.index, index: p.index }]))
-  const dot = (m: { x: number, y: number, color: string, key: string }, state: 'hover' | 'pinned' | 'linked', opacity?: number, k = 1) => (
+  // (round as drawn: an ellipse where the loupe magnifies each axis its own)
+  const disc = (x: number, y: number, r: number, fill: string, k: Zoom) => k.x === k.y
+    ? <circle cx={x} cy={y} r={r / k.x} fill={fill} />
+    : <ellipse cx={x} cy={y} rx={r / k.x} ry={r / k.y} fill={fill} />
+  const dot = (m: { x: number, y: number, color: string, key: string }, state: 'hover' | 'pinned' | 'linked', opacity?: number, k = UNZOOMED) => (
     <g key={`${state}${m.key}`} className={`pltly-point-mark pltly-point-mark--${state}`} opacity={opacity}>
-      <circle cx={m.x} cy={m.y} r={4.5 / k} fill={bg} />
-      <circle cx={m.x} cy={m.y} r={3 / k} fill={m.color} />
+      {disc(m.x, m.y, 4.5, bg, k)}
+      {disc(m.x, m.y, 3, m.color, k)}
     </g>
   )
   const pinBox = pin ? cellBox(model, pin) : null
@@ -735,8 +761,9 @@ function crossEl(cross: HoverCross, key: string, bg: string, color: string) {
 
 /** The loupe: the marks around `at`, magnified, in a circle above it (beside it, without room above), on the plot's
  *  background; `children` (drawn at its magnification `k`) over them: the hovered cell's ring */
-function Loupe({ at, opts, clipId, scene, bg, children }: { at: { x: number, y: number }, opts: LoupeOptions, clipId: string, scene: Scene, bg: string, children: (k: number) => ReactNode }) {
-  const { size = 96, zoom: k = 2.5, marksId, cells } = opts
+function Loupe({ at, opts, clipId, scene, bg, children }: { at: { x: number, y: number }, opts: LoupeOptions, clipId: string, scene: Scene, bg: string, children: (k: Zoom) => ReactNode }) {
+  const { size = 96, zoom = 2.5, marksId, cells } = opts
+  const k = typeof zoom === 'number' ? { x: zoom, y: zoom } : zoom
   const r = size / 2
   const { x, y } = at
   let [cx, cy] = [min(max(x, r), scene.width - r), y - LOUPE_GAP - r]
@@ -747,7 +774,7 @@ function Loupe({ at, opts, clipId, scene, bg, children }: { at: { x: number, y: 
       <g clipPath={`url(#${clipId})`}>
         <circle r={r} fill={scene.plotBg} />
         {cells?.(at, k, size)}
-        <g transform={`scale(${k}) translate(${-x},${-y})`}>
+        <g transform={`scale(${k.x === k.y ? k.x : `${k.x},${k.y}`}) translate(${-x},${-y})`}>
           <use href={`#${marksId}`} />
           {children(k)}
         </g>
