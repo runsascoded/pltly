@@ -477,7 +477,7 @@ On touch screens, a swipe over an SVG plot scrolls the page, and a tap shows the
 
 With either, `<Plot>`'s mobile layout (which turns dragging off on touch devices) steps aside. `config.scrollZoom: true` zooms with the wheel, as plotly's.
 
-`config.loupe` shows what's under a long press's finger (350ms), magnified, in a circle above it, with a heatmap's hovered cell outlined, until it lifts: with `'pan'`, the press that scrubs; with `'scrub'`, a finger held still before it scrubs (one that moves first scrubs without it). `true` is 96px across at 2.5×; `{ size, zoom }` sets them, and `zoom: { x, y }` magnifies each axis its own, for cells thin across and tall (a year of days on a phone: `{ x: 8, y: 1.5 }`), lines and dots stretching with them.
+`config.loupe` shows what's under a long press's finger (350ms), magnified, in a circle above it, with a heatmap's hovered cell outlined (its cells as they are, without the `hovercross`), until it lifts: with `'pan'`, the press that scrubs; with `'scrub'`, a finger held still before it scrubs (one that moves first scrubs without it). `true` is 96px across at 2.5×; `{ size, zoom }` sets them, and `zoom: { x, y }` magnifies each axis its own, for cells thin across and tall (a year of days on a phone: `{ x: 8, y: 1.5 }`), lines and dots stretching with them.
 
 An axis's `minallowed` / `maxallowed` (plotly's) bound what it shows. On the SVG backend every gesture stays within them as it moves: a pan stops at an edge, a zoom out (wheel or pinch) stops at the bounds, and a pinch at an edge zooms about the edge. plotly's pans narrow past a bound, then snap back. A controlled x (`xRange`) gets the bounded range, so the app needs no clamp of its own.
 

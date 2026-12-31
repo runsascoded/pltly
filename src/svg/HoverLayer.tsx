@@ -725,9 +725,9 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
       {parts}
       {pressing && loupe && pointer && !pointer.silent && (
         <Loupe at={pointer} opts={loupe} clipId={loupeClip} scene={scene} bg={bg}>
+          {/* (not the cross, nor the picks: their cells, drawn wider over their neighbors and the rest veiled, would
+               fill it, the neighbors it's for hidden) */}
           {k => [
-            pickedEl,
-            crossed,
             ...hovered.flatMap(ref => {
               const b = cellBox(model, ref)
               return b ? [ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', undefined, k)] : []
@@ -760,7 +760,8 @@ function crossEl(cross: HoverCross, key: string, bg: string, color: string) {
 }
 
 /** The loupe: the marks around `at`, magnified, in a circle above it (beside it, without room above), on the plot's
- *  background; `children` (drawn at its magnification `k`) over them: the hovered cell's ring */
+ *  background; `children` (drawn at its magnification `k`) over them: the hovered cell's ring, and points' marks (a
+ *  heatmap's cells as they are, at their own edges and colors: no `hovercross`) */
 function Loupe({ at, opts, clipId, scene, bg, children }: { at: { x: number, y: number }, opts: LoupeOptions, clipId: string, scene: Scene, bg: string, children: (k: Zoom) => ReactNode }) {
   const { size = 96, zoom = 2.5, marksId, cells } = opts
   const k = typeof zoom === 'number' ? { x: zoom, y: zoom } : zoom

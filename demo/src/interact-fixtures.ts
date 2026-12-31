@@ -1020,6 +1020,16 @@ function legendTargetFixtures(): InteractFixture[] {
         title: "A finger held still shows the loupe, each axis magnified its own (`touch: 'scrub'`, `loupe: { zoom: { x: 8, y: 1.5 } }`; crashes' /days)",
         note: "on a phone: one finger dragged sideways scrubs the cells at once, with no loupe; held still for 350ms first, the cells under it show magnified above it (the days 8× across, the years 1.5× down), as it then drags any way (the page doesn't scroll), until it lifts",
         props: { ...cells.props, config: { ...cells.props.config, loupe: { zoom: { x: 8, y: 1.5 } } } as PlotProps['config'] },
+      } satisfies InteractFixture, {
+        ...cells,
+        id: 'heatmap-scrub-loupe-cross',
+        title: "The loupe over a heatmap's cross: the cells as they are (`hovercross` as /days': the rest faded, the row and column brightened and widened 8px)",
+        note: "on a phone: a finger held still shows the loupe, the days 8× across; the hovered day's row and column stand out on the chart, but not in the loupe, where the days around it show at their own widths and colors, the hovered one outlined",
+        props: {
+          ...cells.props,
+          data: [{ ...cells.props.data[0], hovercross: { show: 'row+column', fade: 0.6, brighten: 0.15, widen: 8 } } as unknown as PlotProps['data'][number]],
+          config: { ...cells.props.config, loupe: { zoom: { x: 8, y: 1.5 } } } as PlotProps['config'],
+        },
       } satisfies InteractFixture]
     })(),
     (() => {

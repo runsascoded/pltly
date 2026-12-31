@@ -3,27 +3,29 @@
  * (350ms) shows the loupe, which follows it as it drags any way (the page staying put, even with `scrub: 'sideways'`),
  * and goes when it lifts, the hover staying and nothing pinned; one that moves first scrubs without it. `zoom: { x: 8,
  * y: 1.5 }` magnifies the days 8× across and the years 1.5× down, the cells painted on the loupe's canvas lined up
- * with the hovered cell's ring drawn over them.
+ * with the hovered cell's ring drawn over them. Over a heatmap with a `hovercross` (/days': the rest faded, the row and
+ * column widened 8px), the loupe shows the cells as they are, not the cross.
  */
 import { test, expect, devices, type Page } from '@playwright/test'
 
 const id = 'heatmap-scrub-loupe'
-const root = `[data-plot="${id}"][data-backend="svg"]`
+const rootOf = (fx: string) => `[data-plot="${fx}"][data-backend="svg"]`
+const root = rootOf(id)
 const { defaultBrowserType: _, ...pixel7 } = devices['Pixel 7']
 test.use(pixel7)
 
 type Pt = { x: number, y: number }
 
-async function open(page: Page) {
-  await page.goto(`/svg-interact.html?fixture=${id}&backend=svg`)
-  await page.locator(`${root} .pltly-plot-bg`).first().waitFor()
+async function open(page: Page, fx = id) {
+  await page.goto(`/svg-interact.html?fixture=${fx}&backend=svg`)
+  await page.locator(`${rootOf(fx)} .pltly-plot-bg`).first().waitFor()
   await page.addStyleTag({ content: 'body { height: 3000px }' })
-  await page.locator(root).scrollIntoViewIfNeeded()
+  await page.locator(rootOf(fx)).scrollIntoViewIfNeeded()
 }
 
 /** A cell's center: days 0–365 across the heatmap, 2015–2024 up it */
-async function cellAt(page: Page) {
-  const heat = (await page.locator(`${root} .pltly-plot-bg[data-subplot="xy"]`).boundingBox())!
+async function cellAt(page: Page, fx = id) {
+  const heat = (await page.locator(`${rootOf(fx)} .pltly-plot-bg[data-subplot="xy"]`).boundingBox())!
   return (day: number, year: number): Pt => ({ x: heat.x + (day + 0.5) / 366 * heat.width, y: heat.y + (2024.5 - year) / 10 * heat.height })
 }
 
@@ -132,4 +134,25 @@ test("the loupe's cells, each axis magnified its own, line up with the hovered c
   })
   await f.up()
   expect(fit).toEqual({ zoom: [8, 1.5], across: true, down: true })
+})
+
+test("over a heatmap's cross (/days': the rest faded, the row and column widened 8px), the loupe shows the cells as they are, the hovered one outlined", async ({ page }) => {
+  const fx = 'heatmap-scrub-loupe-cross'
+  await open(page, fx)
+  const cell = await cellAt(page, fx)
+  const f = await fingers(page)
+  await f.down(cell(200, 2019))
+  await expect(page.locator(`${rootOf(fx)} .pltly-loupe`)).toBeVisible()
+  // the cross on the chart (its veil, and the row's and column's cells), and what the loupe draws: its cells' canvas,
+  // the marks (`<use>`) and the hovered cell's ring
+  const drawn = await page.locator(rootOf(fx)).evaluate(r => {
+    const lp = r.querySelector('.pltly-loupe')!
+    const classes = (el: Element) => [...new Set([...el.querySelectorAll('[class]')].map(e => e.getAttribute('class')!))].sort()
+    return { chart: classes(r.querySelector('.pltly-hover > .pltly-heatmap-cross')!), loupe: [...lp.querySelectorAll('canvas, use, [class]')].map(e => e.getAttribute('class') ?? e.tagName) }
+  })
+  await f.up()
+  expect(drawn).toEqual({
+    chart: ['pltly-heatmap-cross-cells', 'pltly-heatmap-cross-column', 'pltly-heatmap-cross-row', 'pltly-heatmap-cross-veil'],
+    loupe: ['pltly-loupe-cells', 'CANVAS', 'use', 'pltly-heatmap-cell pltly-heatmap-cell--hover'],
+  })
 })
