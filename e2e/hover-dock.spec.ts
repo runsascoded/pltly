@@ -3,7 +3,8 @@
  * under the chart (in the legend's order, a stack top-first), at a fixed height, in place of the box. A click pins an
  * x (with a × to unpin), which stays while the pointer moves elsewhere; a click on it again, its ×, Escape, or a click
  * outside unpins; clicks in the dock don't. On a phone, hover is ignored, a tap pins, and (SVG, `touch: 'scrub'`) a
- * scrub moves the pin. `hover: 'auto'`: the box with a mouse, the dock on a phone.
+ * scrub moves the pin. `hover: 'auto'`: the box with a mouse, the dock on a phone. `onPinnedXChange` follows the pin,
+ * and with `pinnedX` the app keeps it.
  */
 import { test, expect, type Page } from '@playwright/test'
 
@@ -89,6 +90,8 @@ const year = (fx: number) => {
   }
 }
 const HINT = { head: null, rows: [], rest: 'Hover over the chart for its numbers; click to pin them', pinned: false }
+/** `onPinnedXChange`'s x's, so far */
+const pinXs = (page: Page, id: string, backend: Backend) => page.evaluate(key => window.pinXLogs[key] ?? [], `${id}:${backend}`)
 
 for (const backend of ['svg', 'plotly'] as const) {
   test.describe(backend, () => {
@@ -143,6 +146,33 @@ for (const backend of ['svg', 'plotly'] as const) {
       await click(page, q)
       await page.mouse.move(q.x + 2, q.y)
       await expect.poll(() => dock(page)).toEqual({ ...year(0.78), rest: null, pinned: false })
+    })
+
+    test('`onPinnedXChange` follows the pin: a click, a click on another x, Escape', async ({ page }) => {
+      await open(page, 'dock', backend)
+      const [p, q] = [await at(page, 'dock', backend, 0.28), await at(page, 'dock', backend, 0.78)]
+      await click(page, p)
+      await expect.poll(() => dock(page)).toEqual({ ...year(0.28), rest: null, pinned: true })
+      await click(page, q)
+      await expect.poll(() => dock(page)).toEqual({ ...year(0.78), rest: null, pinned: true })
+      await page.keyboard.press('Escape')
+      await expect.poll(() => dock(page)).toEqual(HINT)
+      expect(await pinXs(page, 'dock', backend)).toEqual([2014, 2022, null])
+    })
+
+    test("`pinnedX`: the app keeps the pin (this one pins even years only), and sets it; the dock shows the app's", async ({ page }) => {
+      const id = 'dock-pinned'
+      await open(page, id, backend)
+      // (2015, asked for; 2014, pinned)
+      await click(page, await at(page, id, backend, 0.34))
+      await expect.poll(() => dock(page)).toEqual({ ...year(4 / 16), rest: null, pinned: true })
+      // the app's own pin: no ask
+      await page.locator(`${root(id, backend)} ~ .pin-x`).click()
+      await expect.poll(() => dock(page)).toEqual({ ...year(10 / 16), rest: null, pinned: true })
+      await page.locator('.pltly-dock-unpin').click()
+      await page.mouse.move(1, 1)
+      await expect.poll(() => dock(page)).toEqual(HINT)
+      expect(await pinXs(page, id, backend)).toEqual([2015, null])
     })
 
     test("`hover: 'float'`: hovered, the numbers in a panel over the chart, on the half away from the pointer; nothing at rest, no box", async ({ page }) => {
@@ -251,5 +281,7 @@ test.describe('phone', () => {
     await touch('touchEnd', b.x)
     await page.waitForTimeout(300)
     expect(await dock(page)).toEqual({ ...year(0.7), rest: null, pinned: true })
+    // (each year it crossed, asked for once)
+    expect(await pinXs(page, 'dock-scrub', 'svg')).toEqual([2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021])
   })
 })

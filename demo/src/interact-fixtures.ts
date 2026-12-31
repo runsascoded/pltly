@@ -5,7 +5,7 @@ import type { CellRef, HoverCrossStyle, LegendItemRenderer, PointRef } from 'plt
 import { chipItem } from './legend-chips'
 import { lineData, shadowData, recolorData, multiData, barData, baseLayout } from './fixtures'
 import { HHVS_WIDTH, hhvsProps } from './hhvs-fixtures'
-import { interestPriority, type LabelCoverage } from 'pltly/core'
+import { interestPriority, type LabelCoverage, type TableCell } from 'pltly/core'
 import { barLabels } from 'pltly/plotly'
 
 export interface InteractFixture {
@@ -46,6 +46,9 @@ export interface InteractFixture {
   pin?: { shift: (cell: CellRef) => CellRef, shiftPoint: (point: PointRef) => PointRef }
   /** The app keeps a heatmap's picked rows and columns (`picks` / `onPicksChange`), and logs `onBandHover` */
   picks?: true
+  /** The app keeps the dock's pinned x (`pinnedX` / `onPinnedXChange`): the panel sets it to what's asked, through
+   *  `snap` (the app's own rule), and a button pins `button` */
+  pinX?: { snap: (x: TableCell) => TableCell, button: TableCell }
 }
 
 /** plotly's legend treats a second click within `doubleClickDelay` (default 300ms) as a double-click;
@@ -736,6 +739,13 @@ function dock(): InteractFixture[] {
       title: "`hover: 'dock'`: the numbers under the chart, not over it",
       note: 'hover for the numbers at a year, click to pin them (× or Escape unpins); the box stays away from the bars',
       props: { ...base, hover: 'dock' },
+    },
+    {
+      id: 'dock-pinned',
+      title: "`pinnedX` / `onPinnedXChange`: the app keeps the dock's pin",
+      note: 'this app pins even years only: a click on 2015 pins 2014. Its button pins 2020',
+      props: { ...base, hover: 'dock' },
+      pinX: { snap: x => typeof x === 'number' && x % 2 ? x - 1 : x, button: 2020 },
     },
     {
       id: 'dock-auto',

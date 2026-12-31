@@ -245,7 +245,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
   }, [picksKept])
   // (the app's, read-only without `onPicksChange`)
   const onPicks = picksKept && !props.onPicksChange ? undefined : setPicks
-  const dock = useHoverDock({ data, layout: userLayout, hover: props.hover, dock: props.dock, customHover: ownCustomHover, onCellsChange: props.onCellsChange, pinnedCell, onPinnedCellChange, pinnedPoints, onPinnedPointsChange, onUnpin: onPicks && (() => { if (picks) onPicks(null) }) }, ref)
+  const dock = useHoverDock({ data, layout: userLayout, hover: props.hover, dock: props.dock, customHover: ownCustomHover, onCellsChange: props.onCellsChange, pinnedCell, onPinnedCellChange, pinnedPoints, onPinnedPointsChange, pinnedX: props.pinnedX, onPinnedXChange: props.onPinnedXChange, onUnpin: onPicks && (() => { if (picks) onPicks(null) }) }, ref)
   // (docked, the dock keeps the pins, and the plot draws them; else the plot keeps its cell's)
   const docked = !!dock.customHover
   const customHover = ownCustomHover ?? dock.customHover

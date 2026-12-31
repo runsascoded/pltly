@@ -278,6 +278,8 @@ export function PlotlyPlot({
   onError,
   xRange,
   onXRangeChange,
+  pinnedX,
+  onPinnedXChange,
 }: PlotProps) {
   const { ref, width } = useContainerWidth()
   const plotDivRef = useRef<HTMLDivElement>(null)
@@ -291,7 +293,7 @@ export function PlotlyPlot({
   const data = useMemo(() => withHidden(dataIn as readonly FadeTrace[], hidden) as Data[], [dataIn, hidden])
   const itemTargets = useMemo(() => legendTargets(userLayout?.legend as LegendTargetsLayout | undefined), [userLayout?.legend])
   // `hover: 'dock'`: the numbers under the chart, through the `customHover` events
-  const dock = useHoverDock({ data, layout: userLayout, hover, dock: dockOpts, customHover: ownCustomHover }, ref)
+  const dock = useHoverDock({ data, layout: userLayout, hover, dock: dockOpts, customHover: ownCustomHover, pinnedX, onPinnedXChange }, ref)
   const customHover = ownCustomHover ?? dock.customHover
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError

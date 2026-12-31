@@ -8,7 +8,7 @@ import './page-theme'
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { LegendItem, Plot, PlotlyProvider, useTraceHighlight, type PlotProps, type XRange } from 'pltly/react'
-import { DEFAULT_COLORWAY } from 'pltly/core'
+import { DEFAULT_COLORWAY, type TableCell } from 'pltly/core'
 import { FIXTURES, type InteractFixture } from './interact-fixtures'
 import { normColor } from './svg-compare'
 
@@ -39,6 +39,8 @@ declare global {
     cellsLogs: Record<string, { hovered: string | null, pinned: string | null }[]>
     pinLogs: Record<string, (string | null)[]>
     pinPointLogs: Record<string, (string | null)[]>
+    /** Docks': `onPinnedXChange`'s x's */
+    pinXLogs: Record<string, TableCell[]>
     picksLogs: Record<string, (string | null)[]>
     bandLogs: Record<string, (string | null)[]>
     interactState: (id: string, backend: Backend) => InteractState
@@ -61,6 +63,7 @@ window.clickLogs = {}
 window.cellsLogs = {}
 window.pinLogs = {}
 window.pinPointLogs = {}
+window.pinXLogs = {}
 window.picksLogs = {}
 window.bandLogs = {}
 
@@ -289,6 +292,17 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       setPinPoints(ps => ps && ps.map(fx.pin!.shiftPoint))
     }
   }
+  // docks': the pinned x, as it's asked for (`onPinnedXChange`); with `fx.pinX`, the app's, by its rule
+  const [pinX, setPinX] = useState<TableCell>(null)
+  const [pinXLog, setPinXLog] = useState<string[]>([])
+  const pinXHandlers = useMemo(() => fx.id.startsWith('dock') ? {
+    ...fx.pinX && { pinnedX: pinX },
+    onPinnedXChange: (x: TableCell) => {
+      ;(window.pinXLogs[key] ??= []).push(x)
+      setPinXLog(l => [...l, String(x)])
+      if (fx.pinX) setPinX(fx.pinX.snap(x))
+    },
+  } : undefined, [fx, key, pinX])
   // the app's picked rows and columns (`fx.picks`), as it asks for them, and the row or column hovered on its own
   const [picks, setPicks] = useState<HeatmapPicks | null>(null)
   const [picksLog, setPicksLog] = useState<string[]>([])
@@ -370,7 +384,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       <div className="tag">{backend === 'plotly' ? 'plotly backend' : 'backend={SvgBackend}'}</div>
       <div data-plot={fx.id} data-backend={backend} style={{ width: fx.width ?? 600, maxWidth: '100%' }}>
         <AppBoundary>
-          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...legendButtons && { legendButtons } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} {...fx.customLegend === 'targets' && { hiddenTraces: hidden }} {...onColorbarHover && { onColorbarHover }} {...cellHandlers as object} {...pinHandlers as object} {...picksHandlers as object} />
+          <Plot {...props} {...fx.inlineData && { data: [...props.data] }} backend={BACKENDS[backend]} onActiveTraceChange={onActiveTraceChange} onRelayout={onRelayout} onHover={onHover} {...!fx.ownOnError && { onError }} {...annotationHandlers} {...fx.customLegend && { highlight }} {...fx.legendItem && { legendItem: fx.legendItem } as object} {...legendButtons && { legendButtons } as object} {...fx.xRange && { xRange, onXRangeChange }} {...legendHandlers} {...fx.customLegend === 'targets' && { hiddenTraces: hidden }} {...onColorbarHover && { onColorbarHover }} {...cellHandlers as object} {...pinHandlers as object} {...pinXHandlers} {...picksHandlers as object} />
         </AppBoundary>
       </div>
       {fx.customLegend === true && (
@@ -396,6 +410,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
       )}
       {/* (buttons: a click on one keeps a pin, `keepsPin`) */}
       {fx.next && <button className="next" onClick={next}>next ({n})</button>}
+      {fx.pinX && <button className="pin-x" onClick={() => setPinX(fx.pinX!.button)}>pin {fx.pinX.button}</button>}
       {fx.pin && <button className="pin-point" onClick={() => setPinPoints([{ trace: 1, index: 2 }])}>pin the line's 3rd point</button>}
       {/* `&controls`: an app's controls beside the chart: each keeps its pin (`keepsPin`), but those in a
           `[data-pltly-unpin]` region (and not marked `data-pltly-keep-pin` in it); text between them unpins */}
@@ -411,6 +426,7 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
           </span>
         </div>
       )}
+      {pinXHandlers && <div className="log pin-x-log">onPinnedXChange: {pinXLog.join(' → ')}{fx.pinX && ` (pinnedX: ${pinX})`}</div>}
       {picksHandlers && <div className="log picks-log">onPicksChange: {picksLog.join(' → ')}</div>}
       {pinHandlers && <div className="log pin-log">onPinned…Change: {pinLog.join(' → ')} (pinnedCell: {pin ? pin.cell.join(',') : 'null'}, pinnedPoints: {pinPoints ? pinPoints.map(p => `${p.trace}.${p.index}`).join(' ') : 'null'})</div>}
       {onRelayout && <div className="log">onRelayout: {relayoutLog.join(' → ')}</div>}

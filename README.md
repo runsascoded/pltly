@@ -111,16 +111,38 @@ A pinned legend item, heatmap cell, hover dock or pie wedge stays pinned through
 
 ### Event callbacks
 
+A chart reports each piece of its state a reader can change, in its own terms (not each gesture: a click, a tap, a scrub and the arrow keys all change the same pin), and the app can keep most of them itself: the chart shows what the app passes, and each change the reader makes asks for one, which the app may take, adjust or refuse.
+
+| State | Callback | The app keeps it with |
+|---|---|---|
+| The legend's pinned trace; its hovered one; either | `onSoloTraceChange`; `onHoverTraceChange`; `onActiveTraceChange` | `soloTrace` |
+| Traces toggled off | `onHiddenTracesChange` | `hiddenTraces` |
+| A legend item's parts (swatch, label): hover, click | `onLegendItem` (`false` refuses a click) | |
+| The legend's order (a drag) | `onTraceReorder` | `data`'s order |
+| The x range; other view changes | `onXRangeChange`; `onRelayout` | `xRange`; `layout` |
+| The hovered point; a click on one | `onHover` / `onUnhover`; `onClick` | |
+| An annotation: hover, click | `onHoverAnnotation` / `onUnhoverAnnotation`; `onClickAnnotation` | |
+| The hover dock's pinned x | `onPinnedXChange` | `pinnedX` |
+| A failure to draw | `onError` | |
+| SVG: a heatmap's pinned cell; the cells shown (hovered, pinned) | `onPinnedCellChange`; `onCellsChange` | `pinnedCell` |
+| SVG: the points the dock pins in a figure with a heatmap | `onPinnedPointsChange` | `pinnedPoints` |
+| SVG: a heatmap's picked rows and columns; a band hovered | `onPicksChange`; `onBandHover` | `picks` |
+| SVG: the colorbar's highlighted value | `onColorbarHover` | |
+| plotly: renders; double-clicks; a brush | `onInitialized`, `onUpdate`, `onAfterPlot`; `onDoubleClick`; `onBrushChange` | |
+
+`<PieChart>` (`pltly/pie`) reports its active wedge (`onActiveChange`) and pinned one (`onPinnedChange`; `pinned` keeps it).
+
 ```tsx
+const [year, setYear] = useState<TableCell>(null)
+
 <Plot
   data={data}
   layout={layout}
-  onRelayout={(e) => console.log('zoom/pan', e)}
-  onDoubleClick={() => console.log('reset')}
-  onAfterPlot={() => console.log('rendered')}
-  onHover={(e) => console.log('trace hover', e)}
+  hover="dock"
+  pinnedX={year}                                       // e.g. from the URL
+  onPinnedXChange={setYear}                            // a click, a tap, a scrub, ×, Escape
+  onXRangeChange={r => setRange(r)}
   onActiveTraceChange={(name) => console.log('active', name)}
-  onHoverTraceChange={(name) => console.log('legend hover', name)}
   fadeOpacity={0.4}  // configurable fade level (default: auto)
 />
 ```
