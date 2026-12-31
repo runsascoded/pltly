@@ -49,6 +49,8 @@ export interface InteractFixture {
   /** The app keeps the dock's pinned x (`pinnedX` / `onPinnedXChange`): the panel sets it to what's asked, through
    *  `snap` (the app's own rule), and a button pins `button` */
   pinX?: { snap: (x: TableCell) => TableCell, button: TableCell }
+  /** The app keeps whether `datatable`'s table shows (`open` / `onOpenChange`), and has a button of its own for it */
+  tableOpen?: true
 }
 
 /** plotly's legend treats a second click within `doubleClickDelay` (default 300ms) as a double-click;
@@ -485,6 +487,7 @@ const FIXTURE_LIST: InteractFixture[] = [
   uniformScope('county', 'trace'),
   stackTotals(),
   datatable(),
+  datatableOpen(),
   ...dock(),
   ...hoverDefaults(),
   ...legendTargetFixtures(),
@@ -724,6 +727,18 @@ function datatable(): InteractFixture {
     },
     // the CSV rounded as the table shows it, then raw again
     next: (props, n) => ({ ...props, datatable: { name: 'NJ crashes, by severity', csv: n % 2 ? 'rounded' : 'raw' } }),
+  }
+}
+
+/** `datatable.open` / `onOpenChange`: the app keeps whether the table shows */
+function datatableOpen(): InteractFixture {
+  const { props } = datatable()
+  return {
+    id: 'datatable-open',
+    title: "`datatable.open` / `onOpenChange`: the app keeps whether the table shows",
+    note: "the app's own button shows it too; the toggle asks the app",
+    props,
+    tableOpen: true,
   }
 }
 

@@ -11,6 +11,11 @@ export interface DataTableOptions extends FigureTableOpts {
   table?: DataTable
   /** Show the table at first (default: only the buttons) */
   defaultOpen?: boolean
+  /** Whether the table shows, when the app keeps it: the "Table" toggle asks for a change (`onOpenChange`), and the
+   *  table shows what the app passes. Without it, the table keeps its own (from `defaultOpen`), and `onOpenChange`
+   *  follows it */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   /** The CSV's numbers: as plotted (`'raw'`, the default), or as the table shows them, without thousands separators
    *  (`'rounded'`: `toCsv(table, { rounded: true })`) */
   csv?: 'raw' | 'rounded'

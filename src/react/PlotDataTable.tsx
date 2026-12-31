@@ -87,6 +87,7 @@ export interface DataTableParts {
   /** The table (`.pltly-datatable`), while it shows; else `null`. For under the chart */
   panel: ReactNode
   open: boolean
+  /** Shows or hides the table, as its toggle does (with `open` the app's: asks `onOpenChange`) */
   setOpen: (open: boolean) => void
   /** What the table shows, and the CSV holds */
   table: DataTable
@@ -137,8 +138,14 @@ function Tip({ text, theme }: { text: string, theme: { bg: string, font: string 
 export const useDataTable = (props: PlotDataTableProps): DataTableParts => useParts(props, false)
 
 /** `useDataTable`; `bare`: the table without its own box (`<PlotDataTable>`'s, around the buttons too) */
-function useParts({ data, layout, table: given, name, defaultOpen = false, csv = 'raw', labels = 'icons', className, style, xLabel, formatX, legendonly, total }: PlotDataTableProps, bare: boolean): DataTableParts {
-  const [open, setOpen] = useState(defaultOpen)
+function useParts({ data, layout, table: given, name, defaultOpen = false, open: kept, onOpenChange, csv = 'raw', labels = 'icons', className, style, xLabel, formatX, legendonly, total }: PlotDataTableProps, bare: boolean): DataTableParts {
+  const [own, setOwn] = useState(defaultOpen)
+  const open = kept ?? own
+  const setOpen = (to: boolean) => {
+    if (to === open) return
+    if (kept === undefined) setOwn(to)
+    onOpenChange?.(to)
+  }
   const { isDark, theme } = useTheme()
   const ref = useRef<HTMLDivElement>(null)
   const [pageBg, setPageBg] = useState<string>()

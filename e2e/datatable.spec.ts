@@ -3,6 +3,7 @@
  * shows the numbers plotted (a row per year, a column per legend item, the fatal rate with its axis' `%`, a Total over
  * the stack; 2025's projected part, of another name, stays out), scrolling under a sticky header past 15 rows; "CSV"
  * downloads them raw, or (`csv: 'rounded'`) as the table shows them. Neither button unpins the pinned trace.
+ * `onOpenChange` follows the toggle, and with `open` the app keeps whether the table shows.
  *
  * `useDataTable` (`specs/datatable-placement.md`), on the plot kit's panels: the buttons, as icons, at the right end of
  * a row the page has (wrapping to the right end of the next line when it's full), named "Table" and "CSV", each with a
@@ -29,12 +30,15 @@ const n = (v: number) => v.toLocaleString('en-US')
 const root = (backend: Backend) => `[data-plot="${ID}"][data-backend="${backend}"]`
 const LEGEND = { plotly: '.legend .traces', svg: '.pltly-legend-item' }
 
-async function open(page: Page, backend: Backend) {
-  await page.goto(`/svg-interact.html?fixture=${ID}&backend=${backend}`)
-  const panel = page.locator('.panel').filter({ has: page.locator(root(backend)) })
-  await panel.locator(`${root(backend)} ${LEGEND[backend]}`).first().waitFor()
+async function open(page: Page, backend: Backend, id = ID) {
+  await page.goto(`/svg-interact.html?fixture=${id}&backend=${backend}`)
+  const plot = `[data-plot="${id}"][data-backend="${backend}"]`
+  const panel = page.locator('.panel').filter({ has: page.locator(plot) })
+  await panel.locator(`${plot} ${LEGEND[backend]}`).first().waitFor()
   return panel
 }
+/** `onOpenChange`'s calls */
+const opens = (page: Page, id: string, backend: Backend) => page.evaluate(key => window.tableOpenLogs[key] ?? [], `${id}:${backend}`)
 
 for (const backend of ['svg', 'plotly'] as const) {
   test.describe(backend, () => {
@@ -70,6 +74,29 @@ for (const backend of ['svg', 'plotly'] as const) {
 
       await toggle.click()
       expect([await toggle.getAttribute('aria-expanded'), await table.count()]).toEqual(['false', 0])
+    })
+
+    test('`onOpenChange` follows the toggle', async ({ page }) => {
+      const panel = await open(page, backend)
+      const toggle = panel.locator('.pltly-datatable-toggle')
+      await toggle.click()
+      await expect(panel.locator('.pltly-datatable table')).toHaveCount(1)
+      await toggle.click()
+      await expect(panel.locator('.pltly-datatable table')).toHaveCount(0)
+      expect(await opens(page, ID, backend)).toEqual([true, false])
+    })
+
+    test("`open`: the app keeps whether the table shows; its own button shows it, asking nothing; the toggle asks", async ({ page }) => {
+      const id = 'datatable-open'
+      const panel = await open(page, backend, id)
+      const [toggle, table] = [panel.locator('.pltly-datatable-toggle'), panel.locator('.pltly-datatable table')]
+      await panel.locator('button.app-table').click()
+      await expect(table).toHaveCount(1)
+      expect(await toggle.getAttribute('aria-expanded')).toEqual('true')
+      await toggle.click()
+      await expect(table).toHaveCount(0)
+      expect([await toggle.getAttribute('aria-expanded'), await panel.locator('button.app-table').textContent()]).toEqual(['false', 'show the table (the app)'])
+      expect(await opens(page, id, backend)).toEqual([false])
     })
 
     test('"CSV" downloads the raw numbers, named for the chart', async ({ page }) => {

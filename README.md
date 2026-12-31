@@ -123,6 +123,7 @@ A chart reports each piece of its state a reader can change, in its own terms (n
 | The hovered point; a click on one | `onHover` / `onUnhover`; `onClick` | |
 | An annotation: hover, click | `onHoverAnnotation` / `onUnhoverAnnotation`; `onClickAnnotation` | |
 | The hover dock's pinned x | `onPinnedXChange` | `pinnedX` |
+| The data table, shown or not | `datatable.onOpenChange` | `datatable.open` |
 | A failure to draw | `onError` | |
 | SVG: a heatmap's pinned cell; the cells shown (hovered, pinned) | `onPinnedCellChange`; `onCellsChange` | `pinnedCell` |
 | SVG: the points the dock pins in a figure with a heatmap | `onPinnedPointsChange` | `pinnedPoints` |
@@ -197,7 +198,7 @@ The table has a row per x value (a horizontal bar's y) and a column per legend i
 - **Headers:** the first column takes the category axis' title; failing that, the values name it (Year, Month, Date). A value axis' `tickprefix` / `ticksuffix` labels its columns, e.g. "Ratio (×)".
 - **Numbers:** the table shows each column as its hover does (`yhoverformat`, a `%{y:…}` in `hovertemplate`, or the axis' `hoverformat`), else with thousands separators. The CSV keeps raw values; with `csv: 'rounded'`, it has the numbers as the table shows them, without thousands separators, a currency symbol or an SI prefix (`toCsv(table, { rounded: true })`).
 
-`name` names the file (`car-crash-deaths-by-year.csv`), `formatX` shows each x (e.g. a date as "Dec 28"), and `table` takes a table of the app's own. `<PlotDataTable data={…} layout={…} />` renders it apart from a plot, and `useDataTable` gives its buttons and table apart, for a row the page already has (both from `pltly/react/datatable`).
+`name` names the file (`car-crash-deaths-by-year.csv`), `formatX` shows each x (e.g. a date as "Dec 28"), and `table` takes a table of the app's own. `defaultOpen` shows the table at first; `open` keeps whether it shows the app's (in the URL, say), the toggle asking `onOpenChange`. `<PlotDataTable data={…} layout={…} />` renders it apart from a plot, and `useDataTable` gives its buttons and table apart, for a row the page already has (both from `pltly/react/datatable`).
 
 A chart loads the table's code (`pltly/core/table`, `pltly/react/datatable`) with `import()` when it first shows one, as it does a hover dock's readout (`hover: 'dock'`), so apps that use neither leave them out of their first load. Those entries are where to import them from: an app that imports one statically bundles it up front. Its parts carry classes (`.pltly-datatable`, `-toggle`, `-csv`, `-scroll`), and custom properties theme them (`--pltly-datatable-border`, `-head-bg`, `-stripe`, `-max-height`). Its buttons, like any control on the page, leave a pinned trace pinned.
 
