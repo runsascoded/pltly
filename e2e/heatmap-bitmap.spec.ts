@@ -2,20 +2,21 @@
  * How a heatmap draws (`HeatmapLayers`): its cells' bitmap (a pixel a cell, built when its values or colors change),
  * stretched on a canvas to where they are now, each time they move: never encoded (an image encoded after each pan,
  * seconds on a phone, left crashes' /days's cells behind the axes), never painted cell by cell. The loupe paints the
- * same bitmap, magnified, on a canvas of its own. A million cells (`heatmap-1m`) pan and zoom on a phone with no long
- * task. The page's canvas calls are counted (`window.canvasCalls`).
+ * same bitmap, magnified, on a canvas of its own. A million cells (`heatmap-1m`) pan and zoom on a phone with no task
+ * over 100ms. The page's canvas calls are counted (`window.canvasCalls`).
  */
 import { test, expect, devices, type Page } from '@playwright/test'
 
 declare global {
-  interface Window { canvasCalls: Record<string, number>, longTasks: number }
+  interface Window { canvasCalls: Record<string, number>, longTasks: number[] | undefined }
 }
 
 const { defaultBrowserType: _, ...pixel7 } = devices['Pixel 7']
 const root = (id: string) => `[data-plot="${id}"][data-backend="svg"]`
 type Pt = { x: number, y: number }
 
-/** Counts the page's canvas calls (`window.canvasCalls`), and its tasks over 50ms once `longTasks` is set */
+/** Counts the page's canvas calls (`window.canvasCalls`), and records its tasks over 50ms (their ms) once `longTasks`
+ *  is set */
 const instrument = (page: Page) => page.addInitScript(() => {
   const calls: Record<string, number> = { putImageData: 0, drawImage: 0, fillRect: 0, toBlob: 0, toDataURL: 0 }
   window.canvasCalls = calls
@@ -31,7 +32,7 @@ const instrument = (page: Page) => page.addInitScript(() => {
   wrap(CanvasRenderingContext2D.prototype, ['putImageData', 'drawImage', 'fillRect'])
   wrap(HTMLCanvasElement.prototype, ['toBlob', 'toDataURL'])
   new PerformanceObserver(list => {
-    if (window.longTasks !== undefined) window.longTasks += list.getEntries().length
+    window.longTasks?.push(...list.getEntries().map(e => Math.round(e.duration)))
   }).observe({ type: 'longtask', buffered: false })
 })
 
@@ -167,7 +168,7 @@ test.describe('on a phone (Pixel 7)', () => {
   })
 
   for (const id of ['heatmap-1m', 'heatmap-1m-uneven']) {
-    test(`a million cells (\`${id}\`): two fingers zoom, one pans, a long press drags the loupe (its cells sharp), with no task over 50ms, the bitmap made once, no cell painted on its own`, async ({ page }) => {
+    test(`a million cells (\`${id}\`): two fingers zoom, one pans, a long press drags the loupe (its cells sharp), with no task over 100ms, the bitmap made once, no cell painted on its own`, async ({ page }) => {
       await instrument(page)
       await open(page, id)
       const box = (await page.locator(`${root(id)} .pltly-plot-bg`).boundingBox())!
@@ -177,7 +178,7 @@ test.describe('on a phone (Pixel 7)', () => {
       // (the x axis's labels, and where they are)
       const range = () => page.locator(root(id)).evaluate(r => [...r.querySelectorAll('.pltly-xaxis text')].map(t => `${t.textContent}@${t.getAttribute('x')}`).join())
       const ticks0 = await range()
-      await page.evaluate(() => { window.longTasks = 0 })
+      await page.evaluate(() => { window.longTasks = [] })
       // two fingers spread apart (zoom in), then one dragged left (pan)
       await f.down([at(0.4, 0.5), at(0.6, 0.5)])
       await f.slide([at(0.4, 0.5), at(0.6, 0.5)], [at(0.2, 0.5), at(0.8, 0.5)])
@@ -195,9 +196,11 @@ test.describe('on a phone (Pixel 7)', () => {
       await f.up()
       await page.waitForTimeout(300)
       const { calls: c, painted } = await state(page, id, before)
-      const longTasks = await page.evaluate(() => window.longTasks)
+      // (tasks over 100ms: twice a frame's 50ms budget. CI's runner draws canvases in software, its frames here about
+      // 50ms (a laptop's, 8), so a frame can pass 50ms there; work that grows with the million cells takes far longer)
+      const longTasks = (await page.evaluate(() => window.longTasks!)).filter(ms => ms > 100)
       expect({ moved: (await range()) !== ticks0, longTasks, loupe: shown, painted, putImageData: c.putImageData, fillRect: c.fillRect, encoded: c.toBlob + c.toDataURL }).toEqual({
-        moved: true, longTasks: 0, loupe: { alpha: 255, sharp: true }, painted: 255, putImageData: 0, fillRect: 0, encoded: 0,
+        moved: true, longTasks: [], loupe: { alpha: 255, sharp: true }, painted: 255, putImageData: 0, fillRect: 0, encoded: 0,
       })
     })
   }
