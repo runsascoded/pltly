@@ -652,8 +652,6 @@ export function HoverLayer({ scene, data, measureText, onHover, onUnhover, onCli
         }
     }
     return (_jsxs("g", { ref: gRef, className: "pltly-hover", pointerEvents: "none", children: [picking && rowRegions.map(r => (_jsx("rect", { className: "pltly-pick pltly-pick--row", x: r.box.x, y: r.box.y, width: r.box.width, height: r.box.height, fill: "transparent", pointerEvents: "all", style: { cursor: 'pointer' } }, `pick${r.trace}`))), keys && panel && (_jsx("rect", { ref: focusRef, className: "pltly-cells-focus", ...keys, x: panel.x - 2, y: panel.y - 2, width: panel.width + 4, height: panel.height + 4, rx: 3, fill: "none", stroke: ringed ? scene.font.color : 'none', strokeWidth: 1.5, strokeOpacity: 0.8 })), parts, pressing && loupe && pointer && !pointer.silent && (_jsx(Loupe, { at: pointer, opts: loupe, clipId: loupeClip, scene: scene, bg: bg, children: k => [
-                    pickedEl,
-                    crossed,
                     ...hovered.flatMap(ref => {
                         const b = cellBox(model, ref);
                         return b ? [ring(b, `c${ref.trace}-${ref.cell.join('-')}`, 'hover', undefined, k)] : [];
@@ -669,7 +667,8 @@ function crossEl(cross, key, bg, color) {
     return (_jsxs("g", { className: key === 'picks' ? 'pltly-heatmap-picks' : 'pltly-heatmap-cross', children: [cross.veil.map((b, i) => _jsx("rect", { className: "pltly-heatmap-cross-veil", x: b.x, y: b.y, width: b.width, height: b.height, fill: bg, fillOpacity: b.opacity }, `v${i}`)), cross.cells.length > 0 && (_jsx("g", { className: "pltly-heatmap-cross-cells", shapeRendering: "crispEdges", children: cross.cells.map((b, i) => _jsx("rect", { className: `pltly-heatmap-cross-${b.part}`, x: b.x, y: b.y, width: b.width, height: b.height, fill: b.color }, i)) })), cross.rails.map((l, i) => _jsx("line", { className: "pltly-heatmap-cross-rail", x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2, stroke: color, strokeOpacity: CROSS_RAIL, strokeWidth: l.width }, `r${i}`)), cross.bands.map((b, i) => _jsx("rect", { className: "pltly-heatmap-cross-band", x: b.x, y: b.y, width: b.width, height: b.height, fill: color, fillOpacity: CROSS_BAND }, `b${i}`))] }, key));
 }
 /** The loupe: the marks around `at`, magnified, in a circle above it (beside it, without room above), on the plot's
- *  background; `children` (drawn at its magnification `k`) over them: the hovered cell's ring */
+ *  background; `children` (drawn at its magnification `k`) over them: the hovered cell's ring, and points' marks (a
+ *  heatmap's cells as they are, at their own edges and colors: no `hovercross`) */
 function Loupe({ at, opts, clipId, scene, bg, children }) {
     const { size = 96, zoom = 2.5, marksId, cells } = opts;
     const k = typeof zoom === 'number' ? { x: zoom, y: zoom } : zoom;
