@@ -23,6 +23,7 @@ export interface DataTableParts {
     /** The table (`.pltly-datatable`), while it shows; else `null`. For under the chart */
     panel: ReactNode;
     open: boolean;
+    /** Shows or hides the table, as its toggle does (with `open` the app's: asks `onOpenChange`) */
     setOpen: (open: boolean) => void;
     /** What the table shows, and the CSV holds */
     table: DataTable;

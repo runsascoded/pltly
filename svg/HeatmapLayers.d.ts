@@ -40,7 +40,10 @@ export declare function HeatmapLoupe({ heatmaps, at, k, size }: {
         x: number;
         y: number;
     };
-    k: number;
+    k: {
+        x: number;
+        y: number;
+    };
     size: number;
 }): import("react/jsx-runtime").JSX.Element;
 /** A colorbar's highlight, as drawn: its value, the range it picks, the marker's text, what the rest fade to, which

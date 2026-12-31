@@ -12,6 +12,9 @@
  *   colorbars and controls, the dock (`tapsChart`), and the page's controls (`keepsPin`): on the page around the chart,
  *   or on its margins, tick labels or padding.
  * - **Touch**: hover is ignored; a tap pins, and a scrub (`touch: 'scrub'`, or `'pan'`'s long press) moves the pin.
+ * - **The app's pin**: a pin, unpin or scrub asks `onPinnedXChange` (a heatmap's: `onPinnedCellChange`,
+ *   `onPinnedPointsChange`); with `pinnedX` (`pinnedCell`, `pinnedPoints`) the app keeps it, and the dock shows the
+ *   app's.
  * - **Heatmaps**: a cell, not an x: its x, y, z and text (`DockCell`), the hovered one's and the pinned one's
  *   (`readout.cells`, to compare; by default the pinned one shows over the hovered one). A tap pins, and a scrub moves
  *   the hovered cell, not the pin, so a phone can compare too. On the SVG backend the plot outlines both
@@ -120,6 +123,12 @@ export interface HoverDockProps {
      *  place of a cell, and a scrub moves */
     pinnedPoints?: readonly PointRef[] | null;
     onPinnedPointsChange?: (points: readonly PointRef[] | null) => void;
+    /** Docked, a chart without a heatmap: the pinned x (a horizontal bar chart's y), as its table has it (`pointX`: a
+     *  date as plotly's string; a `Date` given here is read so), when the app keeps it: the readout shows it, and a pin,
+     *  unpin or scrub (a click or tap, ×, Escape, a click elsewhere) asks for one (`onPinnedXChange`). `null`: none.
+     *  Without it, the dock keeps its own, and `onPinnedXChange` follows it */
+    pinnedX?: TableCell | Date;
+    onPinnedXChange?: (x: TableCell) => void;
     /** The dock's × (it lets the app's other pins go too: a heatmap's picked rows and columns) */
     onUnpin?: () => void;
 }

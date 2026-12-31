@@ -99,8 +99,16 @@ function Tip({ text, theme }) {
  */
 export const useDataTable = (props) => useParts(props, false);
 /** `useDataTable`; `bare`: the table without its own box (`<PlotDataTable>`'s, around the buttons too) */
-function useParts({ data, layout, table: given, name, defaultOpen = false, csv = 'raw', labels = 'icons', className, style, xLabel, formatX, legendonly, total }, bare) {
-    const [open, setOpen] = useState(defaultOpen);
+function useParts({ data, layout, table: given, name, defaultOpen = false, open: kept, onOpenChange, csv = 'raw', labels = 'icons', className, style, xLabel, formatX, legendonly, total }, bare) {
+    const [own, setOwn] = useState(defaultOpen);
+    const open = kept ?? own;
+    const setOpen = (to) => {
+        if (to === open)
+            return;
+        if (kept === undefined)
+            setOwn(to);
+        onOpenChange?.(to);
+    };
     const { isDark, theme } = useTheme();
     const ref = useRef(null);
     const [pageBg, setPageBg] = useState();

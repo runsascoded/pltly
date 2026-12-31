@@ -3,6 +3,7 @@ import type { CellRef, CellsShown, PointRef } from '../interaction/cells.js';
 import type { HeatmapBand, HeatmapPicks } from '../svg/picks.js';
 import type { UseTraceHighlightReturn } from './useTraceHighlight.js';
 import type { DoubleClick, ScrubDirection, TouchMode } from '../svg/pan.js';
+import type { LoupeZoom } from '../svg/HoverLayer.js';
 import { type SvgPlotProps } from '../svg/SvgPlot.js';
 import { type Layout as SvgLayout, type Trace as SvgTrace } from '../svg/schema.js';
 /** `<Plot>` props with no SVG-backend implementation yet (any value throws). */
@@ -21,10 +22,11 @@ export interface SvgConfig {
     scrub?: ScrubDirection;
     /** @deprecated `touch: 'drag'` (`true`) or `'scroll'`. */
     touchDrag?: boolean;
-    /** Not plotly's: with `touch: 'pan'`, what's under a long press's finger, magnified, above it; see `<SvgPlot loupe>` */
+    /** Not plotly's: with `touch: 'pan'` or `'scrub'`, what's under a long press's finger, magnified, above it (`zoom`: both
+     *  axes', or `{ x, y }`); see `<SvgPlot loupe>` */
     loupe?: boolean | {
         size?: number;
-        zoom?: number;
+        zoom?: LoupeZoom;
     };
     displayModeBar?: boolean | 'hover';
     displaylogo?: boolean;

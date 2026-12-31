@@ -212,7 +212,7 @@ function SvgPlotView({ data: dataIn, layout: layoutIn = EMPTY_LAYOUT, width, hei
     const skip = useCallback((x, y) => picking && !!sceneRef.current && pickRegionAt(sceneRef.current.hover, { x, y })?.part === 'column', [picking]);
     const { layout: view, dragging, zoom } = usePan(ref, ranged, sceneRef, { onRelayout, doubleClick, touch, scrollZoom, x: xControl, claim: longPress, skip });
     const marksId = `pltly-marks-${useId().replace(/:/g, '')}`;
-    const loupeOn = touch === 'pan' && !!loupeIn;
+    const loupeOn = (touch === 'pan' || touch === 'scrub') && !!loupeIn;
     // `legend.placement: 'x'`: the last layout's tiers, kept while they work (an item's x moving a little doesn't swap
     // it with its neighbor's tier)
     const stripRef = useRef(undefined);

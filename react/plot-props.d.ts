@@ -6,6 +6,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { StyleFn } from '../interaction/fade.js';
 import type { XRange, XRangeInput } from '../core/x-range.js';
+import type { TableCell } from '../core/table-row.js';
 import type { DataTableOptions } from './PlotDataTable.js';
 import type { HoverDockOptions, HoverPlacement } from './HoverDock.js';
 import type { LegendTipFn, OnLegendItem } from '../interaction/legend-targets.js';
@@ -109,6 +110,13 @@ export interface PlotBaseProps {
     hover?: HoverPlacement;
     /** The dock's resting content, rows and style (`hover: 'dock'` / `'auto'`) */
     dock?: HoverDockOptions;
+    /** Docked (`hover: 'dock'`, `'float'`, `'auto'` on a phone), in a chart without a heatmap: the pinned x (a horizontal
+     *  bar chart's y), as the chart's table has it (`pointX`: a date as plotly's string, e.g. `'2024-03-01'`; a `Date`
+     *  given here is read so), when the app keeps it. The dock shows it, and each pin, unpin or scrub asks for one
+     *  (`onPinnedXChange`). `null`: none. Without it, the dock keeps its own pin, and `onPinnedXChange` follows it. (A
+     *  heatmap's pins: `<SvgBackend pinnedCell pinnedPoints>`) */
+    pinnedX?: TableCell | Date;
+    onPinnedXChange?: (x: TableCell) => void;
     /** Enable drag-to-reorder legend items. Callback receives new trace name order. */
     onTraceReorder?: (newOrder: string[]) => void;
     /** Called when the active (highlighted) trace changes. null = no trace active. */

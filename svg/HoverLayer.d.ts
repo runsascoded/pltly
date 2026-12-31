@@ -15,7 +15,8 @@
  *   page doesn't scroll under it: a non-passive `touchmove`), so the page scrolls only from outside the plot areas.
  * - touch, a long press (`touch: 'pan'`, `longPress`): a finger held still `LONG_PRESS_MS` (a pan hasn't taken it) scrubs
  *   from there, as `scrub`'s, in any direction (the page stays put), and it's no tap or click when it lifts. `loupe`
- *   draws what's under the finger, magnified, above it meanwhile.
+ *   draws what's under the finger, magnified, above it meanwhile. With `scrub` and `loupe`, a finger held still as long
+ *   does the same, the loupe showing until it lifts; one that moves first scrubs without it.
  * - a click or tap on the plot area emits `onClick` with the points it hovers (a drag doesn't).
  *
  * Heatmap cells: the hovered one has an outline (a ring in the font color, cased in the background's, just outside
@@ -80,7 +81,8 @@ export interface HoverLayerProps {
     longPress?: {
         current: TouchClaim | null;
     };
-    /** While a long press scrubs: what's under the finger, magnified, above it. `marksId`: the marks' group's id */
+    /** While a long press scrubs (`longPress`'s, or, with `scrub`, a finger held still `LONG_PRESS_MS`): what's under
+     *  the finger, magnified, above it. `marksId`: the marks' group's id */
     loupe?: LoupeOptions | null;
     /** The pinned heatmap cell, when the caller keeps it (the hover dock, or the app): drawn, and a click on a cell
      *  only emits `onClick`, unless `onPinnedCellChange` takes the pin. Without it, the layer keeps its own. */
@@ -102,18 +104,30 @@ export interface HoverLayerProps {
      *  column at a hovered point of a panel under it (a line's) */
     onBandHover?: (band: HeatmapBand | null) => void;
 }
-/** ms a finger held still takes to become a scrub (`touch: 'pan'`) */
+/** ms a finger held still takes to become a scrub (`touch: 'pan'`), or to show the loupe (`touch: 'scrub'`) */
 export declare const LONG_PRESS_MS = 350;
 /** The loupe: the marks' group to draw (`<SceneSvg marksId>`), its diameter (px; default 96) and magnification
- *  (default 2.5); `cells`: heatmaps' cells under the marks, around a point, magnified, `size` px across (a `<use>`
- *  can't copy a canvas's pixels; the `heatmap` module's `HeatmapLoupe`) */
+ *  (default 2.5; `{ x, y }`: each axis's, as for a heatmap's cells, thin across and tall: lines and dots stretch with
+ *  them); `cells`: heatmaps' cells under the marks, around a point, magnified, `size` px across (a `<use>` can't copy
+ *  a canvas's pixels; the `heatmap` module's `HeatmapLoupe`) */
 export interface LoupeOptions {
     marksId: string;
     size?: number;
-    zoom?: number;
+    zoom?: LoupeZoom;
     cells?: (at: {
         x: number;
         y: number;
-    }, k: number, size: number) => ReactNode;
+    }, k: Zoom, size: number) => ReactNode;
 }
+/** A loupe's magnification: both axes', or each's */
+export type LoupeZoom = number | {
+    x: number;
+    y: number;
+};
+/** A magnification along each axis */
+type Zoom = {
+    x: number;
+    y: number;
+};
 export declare function HoverLayer({ scene, data, measureText, onHover, onUnhover, onClick, onCellsChange, disableDismiss, unifiedHoverY, paused, scrub, longPress, loupe, pinnedCell, onPinnedCellChange, pinnedPoints, pinCells, picks, onPicksChange, onBandHover }: HoverLayerProps): import("react/jsx-runtime").JSX.Element;
+export {};

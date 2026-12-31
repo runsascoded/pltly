@@ -102,6 +102,10 @@ export interface HeatmapImage {
      *  isn't drawn (no bound, or nothing left of it). */
     colSpans: (HeatmapSpan | null)[] | null;
     rowSpans: (HeatmapSpan | null)[] | null;
+    /** The same at the cells' own edges, unrounded: for a view that magnifies them (the loupe), where a column under a
+     *  pixel wide, which `colSpans` rounds to one or none, keeps its width */
+    colExact: (HeatmapSpan | null)[] | null;
+    rowExact: (HeatmapSpan | null)[] | null;
     /** A cell's color, by its value: `rgba(…)`, channels rounded, as plotly's. */
     color: (z: number) => string;
 }
@@ -136,8 +140,8 @@ type Box = {
 };
 /** The bitmap's columns (rows) a heatmap draws in `view` (its image's coordinates): `[first, end)`, and their
  *  places in the image. `fast`: those in view, and one past each edge (plotly paints a smooth heatmap's edge with
- *  them); else those with a span in it. */
-export declare function heatmapSpans(image: HeatmapImage, view: Box): {
+ *  them); else those with a span in it (`exact`: at the cells' own edges, not rounded to pixels). */
+export declare function heatmapSpans(image: HeatmapImage, view: Box, exact?: boolean): {
     cols: [number, number][];
     rows: [number, number][];
     at: {
@@ -145,9 +149,9 @@ export declare function heatmapSpans(image: HeatmapImage, view: Box): {
         rows: (k: number) => HeatmapSpan;
     };
 };
-/** A heatmap's cells in `view` (its image's coordinates; `heatmapSpans`), each with a number, in data order: what
- *  draws them as rects (`sceneToSvg`; and a canvas, one by one, past the bitmap's size). */
-export declare function heatmapCells(image: HeatmapImage, view: Box): HeatmapCell[];
+/** A heatmap's cells in `view` (its image's coordinates; `heatmapSpans`, `exact` or not), each with a number, in data
+ *  order: what draws them as rects (`sceneToSvg`; and a canvas, one by one, past the bitmap's size). */
+export declare function heatmapCells(image: HeatmapImage, view: Box, exact?: boolean): HeatmapCell[];
 /** plotly: heatmap/hover.ts — the cell under `(xval, yval)` (calcdata units), `[row, column]`, or `null` outside the
  *  cells. */
 export declare function heatmapCell(calc: HeatmapCalc, xval: number, yval: number): [number, number] | null;

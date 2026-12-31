@@ -145,7 +145,7 @@ export function Plot(props) {
  *
  * All features can be individually disabled.
  */
-export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, layout: userLayout, config: userConfig, style, datatable, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, fitTicks = true, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, unifiedHoverY, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onClick: userOnClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover: ownCustomHover, hover, dock: dockOpts, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, onLegendItem, legendTip, hiddenTraces, onHiddenTracesChange, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, onError, xRange, onXRangeChange, }) {
+export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, layout: userLayout, config: userConfig, style, datatable, plotly: plotlyProp, disableMobileFix = false, disableTheme = false, fitTicks = true, disableLegendHover = false, disableSoloTrace = false, disableHoverDismiss = false, unifiedHoverY, disableSoloDismiss = false, highlight, traceNames: userTraceNames, fallback, onInitialized: userOnInit, onUpdate: userOnUpdate, onLegendClick: userOnLegendClick, onLegendDoubleClick: userOnLegendDoubleClick, onHover: userOnHover, onUnhover: userOnUnhover, onClick: userOnClick, onRelayout, onDoubleClick, onAfterPlot, brush: brushOpt, onBrushChange, soloMode = 'fade', customHover: ownCustomHover, hover, dock: dockOpts, onTraceReorder, onActiveTraceChange, onHoverTraceChange, soloTrace: soloTraceProp, onSoloTraceChange, externalActiveTrace, onResetSolo: userOnResetSolo, onLegendItem, legendTip, hiddenTraces, onHiddenTracesChange, deferAutoMargin, fadeOpacity, boldWeight: boldWeightProp, legendLetterSpacing: legendLetterSpacingProp, fadeInactiveAxis = false, legendRow, linkedTraces: linkedTracesFn, onClickAnnotation, onHoverAnnotation, onUnhoverAnnotation, activeStyle, inactiveStyle, onError, xRange, onXRangeChange, pinnedX, onPinnedXChange, }) {
     const { ref, width } = useContainerWidth();
     const plotDivRef = useRef(null);
     // traces toggled off in the legend (`legend.swatch.click: 'toggle'`), with their shadows: `legendonly`
@@ -159,7 +159,7 @@ export function PlotlyPlot({ backend: _backend, strict: _strict, data: dataIn, l
     const data = useMemo(() => withHidden(dataIn, hidden), [dataIn, hidden]);
     const itemTargets = useMemo(() => legendTargets(userLayout?.legend), [userLayout?.legend]);
     // `hover: 'dock'`: the numbers under the chart, through the `customHover` events
-    const dock = useHoverDock({ data, layout: userLayout, hover, dock: dockOpts, customHover: ownCustomHover }, ref);
+    const dock = useHoverDock({ data, layout: userLayout, hover, dock: dockOpts, customHover: ownCustomHover, pinnedX, onPinnedXChange }, ref);
     const customHover = ownCustomHover ?? dock.customHover;
     const onErrorRef = useRef(onError);
     onErrorRef.current = onError;

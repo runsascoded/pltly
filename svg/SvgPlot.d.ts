@@ -23,7 +23,7 @@ import { type LegendTipFn, type OnLegendItem } from '../interaction/legend-targe
 import type { CellRef, CellsShown, PointRef } from '../interaction/cells.js';
 import { type HeatmapBand, type HeatmapPicks } from './picks.js';
 import { type AnnotationHandlers, type AnnotationLayerProps } from './AnnotationLayer.js';
-import { type HoverEvent } from './HoverLayer.js';
+import { type HoverEvent, type LoupeZoom } from './HoverLayer.js';
 import { type LegendItemRenderer, type LegendRenderOpts } from './LegendLayer.js';
 import { type LegendButtons } from './legendButtons.js';
 import type { HeatmapModule, ScatterglModule, SvgModule } from './modules.js';
@@ -188,11 +188,14 @@ export interface SvgPlotProps extends SvgInteractionProps, AnnotationHandlers {
      *  sideways, and a vertical swipe scrolls the page. `'any'`: all of them, so the page scrolls only from outside the
      *  plot areas (the margins, tick labels, the legend, the page beside the plot). See `ScrubDirection`. */
     scrub?: ScrubDirection;
-    /** With `touch: 'pan'`: while a long press moves the hover, what's under the finger, magnified, in a circle above it
-     *  (a heatmap's hovered cell outlined), as it would otherwise hide it. `true`: 96px across, at 2.5×. Default off */
+    /** With `touch: 'pan'` or `'scrub'`: while a long press (350ms) moves the hover, what's under the finger, magnified,
+     *  in a circle above it (a heatmap's hovered cell outlined), as it would otherwise hide it. With `'scrub'`, a finger
+     *  held still that long shows it, until it lifts; one that moves first scrubs without it. `true`: 96px across, at
+     *  2.5×. `zoom: { x, y }` magnifies each axis its own, for cells thin across and tall (lines and dots stretch with
+     *  them). Default off */
     loupe?: boolean | {
         size?: number;
-        zoom?: number;
+        zoom?: LoupeZoom;
     };
     /** @deprecated `touch: 'drag'` (`true`) or `'scroll'`. */
     touchDrag?: boolean;

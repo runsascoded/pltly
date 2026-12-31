@@ -70,24 +70,25 @@ let strips;
  * no seams. Evenly spaced cells with no gaps (`fast`): one `drawImage`. Else the rows in view, each stretched to its
  * height on a canvas of the columns in view (`strips`), then those columns, each to its width: a draw per row and
  * column, the gaps left clear. Past the bitmap's size (`source` `null`), the cells one by one (`alpha`: each's, a
- * highlight's fade). A frame costs the screen's pixels, and the rows and columns in view, not the cells.
+ * highlight's fade). A frame costs the screen's pixels, and the rows and columns in view, not the cells. `exact`: at
+ * the cells' own edges, not the plot's pixels (plotly's), for a view that magnifies them (the loupe).
  */
-function paintHeatmap(ctx, image, view, source, { alpha, opacity = 1 } = {}) {
+function paintHeatmap(ctx, image, view, source, { alpha, opacity = 1, exact = false } = {}) {
     const { max, min, round } = Math;
-    const { x: ox, y: oy, scale: s, width: W, height: H, clip } = view;
+    const { x: ox, y: oy, scale: s, scaleY: sy = s, width: W, height: H, clip } = view;
     const cx0 = max(0, round((clip.x - ox) * s)), cx1 = min(W, round((clip.x + clip.width - ox) * s));
-    const cy0 = max(0, round((clip.y - oy) * s)), cy1 = min(H, round((clip.y + clip.height - oy) * s));
+    const cy0 = max(0, round((clip.y - oy) * sy)), cy1 = min(H, round((clip.y + clip.height - oy) * sy));
     if (cx1 <= cx0 || cy1 <= cy0)
         return;
-    const seen = { x: ox + cx0 / s, y: oy + cy0 / s, width: (cx1 - cx0) / s, height: (cy1 - cy0) / s };
-    const X = (v) => round((image.x + v - ox) * s), Y = (v) => round((image.y + v - oy) * s);
+    const seen = { x: ox + cx0 / s, y: oy + cy0 / sy, width: (cx1 - cx0) / s, height: (cy1 - cy0) / sy };
+    const X = (v) => round((image.x + v - ox) * s), Y = (v) => round((image.y + v - oy) * sy);
     ctx.save();
     ctx.beginPath();
     ctx.rect(cx0, cy0, cx1 - cx0, cy1 - cy0);
     ctx.clip();
     ctx.globalAlpha = opacity;
     if (!source) {
-        for (const c of heatmapCells(image, seen)) {
+        for (const c of heatmapCells(image, seen, exact)) {
             const [x0, x1, y0, y1] = [X(c.x - image.x), X(c.x + c.width - image.x), Y(c.y - image.y), Y(c.y + c.height - image.y)];
             if (x1 <= x0 || y1 <= y0)
                 continue;
@@ -98,7 +99,7 @@ function paintHeatmap(ctx, image, view, source, { alpha, opacity = 1 } = {}) {
         ctx.restore();
         return;
     }
-    const { cols, rows, at } = heatmapSpans(image, seen);
+    const { cols, rows, at } = heatmapSpans(image, seen, exact);
     if (cols.length && rows.length) {
         if (image.fast) {
             const [[k0, k1]] = cols, [[r0, r1]] = rows;
@@ -194,11 +195,11 @@ export function HeatmapLoupe({ heatmaps, at, k, size }) {
         if (!ctx)
             return;
         ctx.clearRect(0, 0, px, px);
-        const r = size / 2 / k;
+        const [rx, ry] = [size / 2 / k.x, size / 2 / k.y];
         for (const { mark, clip } of heatmaps) {
-            paintHeatmap(ctx, mark.image, { x: at.x - r, y: at.y - r, scale: k * dpr, width: px, height: px, clip }, heatmapSource(mark.image), { opacity: mark.opacity });
+            paintHeatmap(ctx, mark.image, { x: at.x - rx, y: at.y - ry, scale: k.x * dpr, scaleY: k.y * dpr, width: px, height: px, clip }, heatmapSource(mark.image), { opacity: mark.opacity, exact: true });
         }
-    }, [heatmaps, at.x, at.y, k, size, px, dpr]);
+    }, [heatmaps, at.x, at.y, k.x, k.y, size, px, dpr]);
     return (_jsx("foreignObject", { className: "pltly-loupe-cells", x: -size / 2, y: -size / 2, width: size, height: size, pointerEvents: "none", children: _jsx("canvas", { ref: ref, width: px, height: px, style: { display: 'block', width: size, height: size, imageRendering: 'pixelated' } }) }));
 }
 /** plotly: colorbar/draw.ts — background, the scale as a gradient (up the bar, or along a horizontal one), ticks and

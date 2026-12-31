@@ -218,10 +218,12 @@ export function heatmapImage(calc, { color, colors, bitmaps, xgap = 0, ygap = 0,
     }
     const image = { x: left, y: top, width: imageWidth, height: imageHeight, fast, smooth: zsmooth === 'fast', z, columns: n, rows: m, xrev, yrev, bitmap, color: rgba };
     if (fast)
-        return { ...image, colSpans: null, rowSpans: null };
+        return { ...image, colSpans: null, rowSpans: null, colExact: null, rowExact: null };
     const constrain = (v, hi) => min(max(v, 0), hi);
     const xpx = (i) => { const p = xa.c2p(x[i]); return p === undefined ? undefined : constrain(round(p - left), imageWidth); };
     const ypx = (i) => { const p = ya.c2p(y[i]); return p === undefined ? undefined : constrain(round(p - top), imageHeight); };
+    const xExact = (i) => { const p = xa.c2p(x[i]); return p === undefined ? undefined : constrain(p - left, right - left); };
+    const yExact = (i) => { const p = ya.c2p(y[i]); return p === undefined ? undefined : constrain(p - top, bottom - top); };
     /** Each column's (row's) pixels in screen order (the data's, reversed with `rev`), less its gap (`gapStart` of it
      *  before the cell), or `null`: without a bound, or nothing left */
     const spans = (count, px, rev, gap) => {
@@ -235,12 +237,15 @@ export function heatmapImage(calc, { color, colors, bitmaps, xgap = 0, ygap = 0,
         }
         return out;
     };
-    return { ...image, colSpans: spans(n, xpx, xrev, xgap), rowSpans: spans(m, ypx, yrev, ygap) };
+    return {
+        ...image, colSpans: spans(n, xpx, xrev, xgap), rowSpans: spans(m, ypx, yrev, ygap),
+        colExact: spans(n, xExact, xrev, xgap), rowExact: spans(m, yExact, yrev, ygap),
+    };
 }
 /** The bitmap's columns (rows) a heatmap draws in `view` (its image's coordinates): `[first, end)`, and their
  *  places in the image. `fast`: those in view, and one past each edge (plotly paints a smooth heatmap's edge with
- *  them); else those with a span in it. */
-export function heatmapSpans(image, view) {
+ *  them); else those with a span in it (`exact`: at the cells' own edges, not rounded to pixels). */
+export function heatmapSpans(image, view, exact = false) {
     const { columns: n, rows: m } = image;
     if (image.fast) {
         const [xs, ys] = [image.width / n, image.height / m];
@@ -267,17 +272,18 @@ export function heatmapSpans(image, view) {
         });
         return out;
     };
+    const [cs, rs] = exact ? [image.colExact, image.rowExact] : [image.colSpans, image.rowSpans];
     return {
-        cols: runs(image.colSpans, view.x - image.x, view.x + view.width - image.x),
-        rows: runs(image.rowSpans, view.y - image.y, view.y + view.height - image.y),
-        at: { cols: k => image.colSpans[k], rows: k => image.rowSpans[k] },
+        cols: runs(cs, view.x - image.x, view.x + view.width - image.x),
+        rows: runs(rs, view.y - image.y, view.y + view.height - image.y),
+        at: { cols: k => cs[k], rows: k => rs[k] },
     };
 }
-/** A heatmap's cells in `view` (its image's coordinates; `heatmapSpans`), each with a number, in data order: what
- *  draws them as rects (`sceneToSvg`; and a canvas, one by one, past the bitmap's size). */
-export function heatmapCells(image, view) {
+/** A heatmap's cells in `view` (its image's coordinates; `heatmapSpans`, `exact` or not), each with a number, in data
+ *  order: what draws them as rects (`sceneToSvg`; and a canvas, one by one, past the bitmap's size). */
+export function heatmapCells(image, view, exact = false) {
     const { z, xrev, yrev, fast, columns: n, rows: m } = image;
-    const { cols, rows, at } = heatmapSpans(image, view);
+    const { cols, rows, at } = heatmapSpans(image, view, exact);
     const inCols = new Uint8Array(n), inRows = new Uint8Array(m);
     for (const [a, b] of cols)
         inCols.fill(1, a, b);
