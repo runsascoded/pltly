@@ -21,7 +21,7 @@
  * Heatmap cells: the hovered one has an outline (a ring in the font color, cased in the background's, just outside
  * the cell; not a tap's), as has the pinned one (`pltly-heatmap-cell--pinned`; the hovered one's is fainter then). A click or tap
  * on a cell pins it (again unpins); Escape or a click elsewhere unpins, but on a plot area, a legend item or a colorbar
- * (`tapsChart`). A tab stop over the panel takes the keyboard:
+ * (`tapsChart`), or a control on the page (`keepsPin`). A tab stop over the panel takes the keyboard:
  * arrows step the hovered cell (`onHover`), Enter or Space clicks it, Escape clears. Other traces' hovered points in
  * such a figure have a mark (`pltly-point-mark`: a dot in the trace's color, cased in the background's), as have the
  * caller's pinned ones (`pinnedPoints`: the hover dock's). A heatmap's `hovercross`: while a mouse or the keyboard

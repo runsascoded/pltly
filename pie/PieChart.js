@@ -1,8 +1,8 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 /** `<PieChart>`: draws a `pieLayout`, and makes its wedges and legend rows pickable: hovering one (with a mouse or
- *  keyboard focus) makes it active, a click or tap pins it, and a click or tap anywhere else unpins it; arrow keys
- *  step through them. The active wedge pulls out, the others fade, and a donut's middle shows its details (a pie
- *  with no hole or legend: a tip by the wedge). */
+ *  keyboard focus) makes it active, a click or tap pins it, and a click or tap anywhere else (but a control on the
+ *  page: `keepsPin`) unpins it; arrow keys step through them. The active wedge pulls out, the others fade, and a
+ *  donut's middle shows its details (a pie with no hole or legend: a tip by the wedge). */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { fmtNum, fmtPct } from '../core/fmt.js';
 import { DEFAULT_FADE_OPACITY } from '../interaction/fade.js';

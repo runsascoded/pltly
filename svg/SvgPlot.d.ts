@@ -37,7 +37,8 @@ export interface SvgInteractionProps {
     disableLegendHover?: boolean;
     /** Disable click-to-pin/solo. */
     disableSoloTrace?: boolean;
-    /** Disable outside-click/tap dismiss of the pin (`[data-pltly-keep-pin]` opts regions out). */
+    /** Disable outside-click/tap dismiss of the pin (`keepsPin`: the page's controls and `[data-pltly-keep-pin]` regions
+     *  keep it; `[data-pltly-unpin]` opts controls out). */
     disableSoloDismiss?: boolean;
     /** `'fade'` (default): restyle inactive traces; `'hide'`: `visible: 'legendonly'` + y autorange. */
     soloMode?: 'fade' | 'hide';

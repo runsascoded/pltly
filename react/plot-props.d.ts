@@ -64,12 +64,10 @@ export interface PlotBaseProps {
     /** With `hovermode: 'x unified'`: keep the hover box's top here, px from the figure's top. By default
      *  it moves up and down with the hovered points. */
     unifiedHoverY?: number;
-    /** Disable solo/pin dismiss on outside click (default: false). When false,
-     *  any document-level click outside the plot's legend items / data points
-     *  / annotations / `[data-pltly-keep-pin]` regions resets the soloed
-     *  trace, matching the hover-dismiss behavior. Consumers can mark
-     *  controls (toggles, dropdowns, etc.) with `data-pltly-keep-pin` so
-     *  clicks there preserve the pin. */
+    /** Disable solo/pin dismiss on outside click (default: false). When false, a document-level click or tap that
+     *  doesn't keep the pin resets the soloed trace, as hover dismiss does. The plot's legend items, data points and
+     *  annotations keep it, as do the page's controls (`keepsPin`: buttons, links, form fields, ARIA widgets; those in a
+     *  `[data-pltly-unpin]` region don't) and `[data-pltly-keep-pin]` regions. */
     disableSoloDismiss?: boolean;
     /** Controlled x range. When provided (incl. `null`: autorange), the x axis shows it, over `layout.xaxis`'s `range`
      *  and `autorange`. A pan or zoom along x previews the move, then asks for the new range (`onXRangeChange`), and the

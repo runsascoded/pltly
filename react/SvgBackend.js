@@ -16,6 +16,7 @@ import { dataTableOptions } from './data-table-options.js';
 import { LazyDataTable } from './lazy.js';
 import { useHoverDock } from './HoverDock.js';
 import { both } from './handlers.js';
+import { keepsPin } from '../interaction/useOutsideDismiss.js';
 import { useTheme } from './useTheme.js';
 import { useFittedTicks } from './useFittedTicks.js';
 import { useMatchMedia } from './useMatchMedia.js';
@@ -189,7 +190,7 @@ function SvgBackendView({ onDrawn, ...props }) {
             return;
         const onTouchOutside = (e) => {
             const target = e.target;
-            if (ref.current?.contains(target) || target?.closest?.('[data-pltly-keep-pin]'))
+            if (target && (ref.current?.contains(target) || (typeof target.closest === 'function' && keepsPin(target))))
                 return;
             dismissCustomHover();
         };
