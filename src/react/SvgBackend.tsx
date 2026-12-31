@@ -19,6 +19,7 @@ import { LazyDataTable } from './lazy'
 import { useHoverDock } from './HoverDock'
 import { both } from './handlers'
 import type { CellRef, CellsShown, PointRef } from '../interaction/cells'
+import { keepsPin } from '../interaction/useOutsideDismiss'
 import type { HeatmapBand, HeatmapPicks } from '../svg/picks'
 import { useTheme } from './useTheme'
 import { useFittedTicks } from './useFittedTicks'
@@ -304,7 +305,7 @@ function SvgBackendView({ onDrawn, ...props }: SvgBackendProps & { onDrawn?: () 
     if (!dismissCustomHover) return
     const onTouchOutside = (e: TouchEvent) => {
       const target = e.target as Element | null
-      if (ref.current?.contains(target) || target?.closest?.('[data-pltly-keep-pin]')) return
+      if (target && (ref.current?.contains(target) || (typeof target.closest === 'function' && keepsPin(target)))) return
       dismissCustomHover()
     }
     document.addEventListener('touchstart', onTouchOutside, { passive: true })

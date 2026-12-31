@@ -14,7 +14,7 @@ import { useMatchMedia } from './useMatchMedia'
 import { legendPartBox, legendTargetAt, useLegendHover, type LegendHoverRoute } from './useLegendHover'
 import { canHover, LegendTip, tipAnchor, type TipAnchor } from './LegendTip'
 import { useActiveTrace } from '../interaction/useActiveTrace'
-import { useOutsideDismiss } from '../interaction/useOutsideDismiss'
+import { keepsPin, useOutsideDismiss } from '../interaction/useOutsideDismiss'
 import { mergePlotLayouts } from './mergePlotLayouts'
 import { errorReporter } from '../core/errors'
 import { homeXRange, layoutEnds, sameXRange, withXRange, xRangeKey, xRangeOf } from '../core/x-range'
@@ -1008,8 +1008,9 @@ export function PlotlyPlot({
   }, [])
 
   // Outside-click dismiss (shared with the SVG backend): any document-level
-  // tap/click outside legend items / `[data-pltly-keep-pin]` regions resets
-  // solo state; drags/scrolls past the tap threshold don't. Plotly-specific
+  // tap/click that doesn't keep the pin (`keepsPin`: legend items, the page's
+  // controls, `[data-pltly-keep-pin]` regions) resets solo state;
+  // drags/scrolls past the tap threshold don't. Plotly-specific
   // keeps: trace data points, and annotations (checked via DOM and the ref
   // flag — Plotly's drag cover intercepts mouseup so the DOM target may be
   // the cover, not `.annotation`). Even with `disableSoloTrace`, the caller
@@ -1105,7 +1106,8 @@ export function PlotlyPlot({
     if (!container) return
     const onTouchOutside = (e: TouchEvent) => {
       if (!container.contains(e.target as Node)) {
-        if ((e.target as Element)?.closest?.('[data-pltly-keep-pin]')) return
+        const target = e.target as Element | null
+        if (target && typeof target.closest === 'function' && keepsPin(target)) return
         customHover.dismiss()
       }
     }

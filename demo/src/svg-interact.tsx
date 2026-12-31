@@ -211,6 +211,9 @@ class AppBoundary extends Component<{ children: ReactNode }, { error: Error | nu
   }
 }
 
+/** `&controls`: controls under each chart (`.page-controls`) */
+const withControls = new URLSearchParams(location.search).has('controls')
+
 function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
   const key = `${fx.id}:${backend}`
   // (`?n=`: start at a "next" view)
@@ -391,9 +394,23 @@ function Panel({ fx, backend }: { fx: InteractFixture, backend: Backend }) {
           ))}
         </div>
       )}
-      {/* (a fixture whose app keeps a pin: "next" isn't a click outside, which unpins) */}
-      {fx.next && <button className="next" onClick={next} {...fx.pin && { 'data-pltly-keep-pin': '' }}>next ({n})</button>}
-      {fx.pin && <button className="pin-point" data-pltly-keep-pin onClick={() => setPinPoints([{ trace: 1, index: 2 }])}>pin the line's 3rd point</button>}
+      {/* (buttons: a click on one keeps a pin, `keepsPin`) */}
+      {fx.next && <button className="next" onClick={next}>next ({n})</button>}
+      {fx.pin && <button className="pin-point" onClick={() => setPinPoints([{ trace: 1, index: 2 }])}>pin the line's 3rd point</button>}
+      {/* `&controls`: an app's controls beside the chart: each keeps its pin (`keepsPin`), but those in a
+          `[data-pltly-unpin]` region (and not marked `data-pltly-keep-pin` in it); text between them unpins */}
+      {withControls && (
+        <div className="page-controls">
+          <button className="ctl-button">button</button>
+          <label className="ctl-label"><input type="checkbox" /> checkbox</label>
+          <span className="ctl-tab" role="tab" tabIndex={0}>tab</span>
+          <span className="ctl-text">text</span>
+          <span data-pltly-unpin="">
+            <button className="ctl-unpin">unpins</button>
+            <button className="ctl-unpin-keep" data-pltly-keep-pin="">keeps</button>
+          </span>
+        </div>
+      )}
       {picksHandlers && <div className="log picks-log">onPicksChange: {picksLog.join(' → ')}</div>}
       {pinHandlers && <div className="log pin-log">onPinned…Change: {pinLog.join(' → ')} (pinnedCell: {pin ? pin.cell.join(',') : 'null'}, pinnedPoints: {pinPoints ? pinPoints.map(p => `${p.trace}.${p.index}`).join(' ') : 'null'})</div>}
       {onRelayout && <div className="log">onRelayout: {relayoutLog.join(' → ')}</div>}

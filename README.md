@@ -100,6 +100,15 @@ For stacked bar charts, fading non-solo traces still takes up stack space. Use `
 
 A stack's legend and unified hover box list it top-first, as it's drawn, on both backends. plotly does that too, until a trace has a `legendgroup`: then `grouped+reversed` reverses within each group, not the groups' order, so a group per series (to fade or hide its parts together) lists the stack bottom-first. When no group has more than one legend item, `<Plot>` sets `legend.traceorder: 'reversed'` (`stackTraceorder`); a layout's own `traceorder` wins.
 
+### What keeps a pin
+
+A pinned legend item, heatmap cell, hover dock or pie wedge stays pinned through a click or tap on the chart's plot areas, legend, annotations and colorbars, and on any control on the page: a button, a link, a form field, or an ARIA widget (`role="tab"`, `"menuitem"`, `"switch"`, …). So changing an app's settings beside a chart keeps what it shows. A click anywhere else unpins, as does Escape.
+
+- `data-pltly-unpin` on a control, or on a region of them, makes them unpin as the page around them does.
+- `data-pltly-keep-pin` on a region keeps the pin through a click anywhere in it: a popover's root, say, so the tap on its backdrop that closes it doesn't unpin.
+- Of the two, the nearer one counts.
+- An app with a document click handler of its own ("unpin all", say) can skip the same targets with `keepsPin(target)` (`pltly/interaction`).
+
 ### Event callbacks
 
 ```tsx
@@ -168,7 +177,7 @@ The table has a row per x value (a horizontal bar's y) and a column per legend i
 
 `name` names the file (`car-crash-deaths-by-year.csv`), `formatX` shows each x (e.g. a date as "Dec 28"), and `table` takes a table of the app's own. `<PlotDataTable data={…} layout={…} />` renders it apart from a plot, and `useDataTable` gives its buttons and table apart, for a row the page already has (both from `pltly/react/datatable`).
 
-A chart loads the table's code (`pltly/core/table`, `pltly/react/datatable`) with `import()` when it first shows one, as it does a hover dock's readout (`hover: 'dock'`), so apps that use neither leave them out of their first load. Those entries are where to import them from: an app that imports one statically bundles it up front. Its parts carry classes (`.pltly-datatable`, `-toggle`, `-csv`, `-scroll`), and custom properties theme them (`--pltly-datatable-border`, `-head-bg`, `-stripe`, `-max-height`). Its buttons, like any `[data-pltly-keep-pin]` region, leave a pinned trace pinned.
+A chart loads the table's code (`pltly/core/table`, `pltly/react/datatable`) with `import()` when it first shows one, as it does a hover dock's readout (`hover: 'dock'`), so apps that use neither leave them out of their first load. Those entries are where to import them from: an app that imports one statically bundles it up front. Its parts carry classes (`.pltly-datatable`, `-toggle`, `-csv`, `-scroll`), and custom properties theme them (`--pltly-datatable-border`, `-head-bg`, `-stripe`, `-max-height`). Its buttons, like any control on the page, leave a pinned trace pinned.
 
 ### Ticks that fit
 

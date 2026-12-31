@@ -1,9 +1,38 @@
 import { useEffect, useRef } from 'react'
 import { pointOf, movedBeyondTap, type Point } from './tap'
 
-/** Elements whose clicks never dismiss: either backend's legend items and annotations, and consumer opt-outs. Apps
- *  with a document click handler of their own (e.g. "unpin all") can skip the same targets with it. */
-export const KEEP_PIN_SELECTOR = '.legend .traces, .pltly-legend-item, .js-plotly-plot .annotation, .pltly-annotation, [data-pltly-keep-pin]'
+/** Either backend's legend items and annotations: their clicks pin or unpin themselves */
+const CHART_PINS = '.legend .traces, .pltly-legend-item, .js-plotly-plot .annotation, .pltly-annotation'
+
+/** Elements whose clicks never dismiss: either backend's legend items and annotations, and `[data-pltly-keep-pin]`
+ *  regions. `keepsPin` adds the page's controls. */
+export const KEEP_PIN_SELECTOR = `${CHART_PINS}, [data-pltly-keep-pin]`
+
+/** Controls, anywhere on the page: buttons, links, form fields, and ARIA widgets (and the menus, lists, tab lists and
+ *  toolbars that hold them) */
+export const PAGE_CONTROLS = [
+  'button', 'a[href]', 'input', 'select', 'textarea', 'label', 'summary',
+  ...[
+    'button', 'link', 'checkbox', 'radio', 'switch', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option',
+    'slider', 'spinbutton', 'combobox', 'textbox', 'searchbox', 'treeitem',
+    'menu', 'menubar', 'listbox', 'tablist', 'radiogroup', 'toolbar',
+  ].map(role => `[role="${role}"]`),
+].join(', ')
+
+/**
+ * Whether a click or tap on `target` keeps a chart's pin, wherever it is on the page: on a legend item or an
+ * annotation (they pin and unpin themselves), or a control (`PAGE_CONTROLS`: an app's settings, filters, toggles), or
+ * in a `[data-pltly-keep-pin]` region (a popover's backdrop, say: a tap there closes it). Controls in a
+ * `[data-pltly-unpin]` region (or marked so themselves) unpin as the page around them does; of the two attributes,
+ * the nearer one counts. Apps with a document click handler of their own ("unpin all", say) can skip the same targets
+ * with it.
+ */
+export function keepsPin(target: Element): boolean {
+  if (target.closest(CHART_PINS)) return true
+  const mark = target.closest('[data-pltly-keep-pin], [data-pltly-unpin]')
+  if (mark) return mark.hasAttribute('data-pltly-keep-pin')
+  return !!target.closest(PAGE_CONTROLS)
+}
 
 /** Either backend's plot areas: the SVG backend's backgrounds, plotly's drag rects over them */
 const PLOT_AREAS = '.pltly-plot-bg, .draglayer .nsewdrag'
@@ -29,11 +58,11 @@ export function tapsChart(root: Element | null, target: Element, p: Point | null
 }
 
 /**
- * Outside-click/tap dismiss, renderer-agnostic: a document-level click whose target isn't a legend
- * item, an annotation, a `[data-pltly-keep-pin]` region (or descendant), or anything `keep(target, point)` claims (the
- * point where it began) calls `onDismiss`. Only genuine taps/clicks count: the `touchend` ending a page scroll (or the
- * `mouseup` ending a drag) moved beyond the tap threshold (`./tap`) and is ignored. Escape dismisses too, unless
- * something handled it first (`defaultPrevented`: an app's modal or menu closing, say).
+ * Outside-click/tap dismiss, renderer-agnostic: a document-level click whose target doesn't keep the pin (`keepsPin`:
+ * a legend item, an annotation, a control, a `[data-pltly-keep-pin]` region) and that `keep(target, point)` doesn't
+ * claim (the point where it began) calls `onDismiss`. Only genuine taps/clicks count: the `touchend` ending a page
+ * scroll (or the `mouseup` ending a drag) moved beyond the tap threshold (`./tap`) and is ignored. Escape dismisses
+ * too, unless something handled it first (`defaultPrevented`: an app's modal or menu closing, say).
  *
  * `keep` / `onDismiss` are read through refs, so only `enabled` (re)registers the listeners.
  */
@@ -58,7 +87,7 @@ export function useOutsideDismiss(
       if (movedBeyondTap(start, pointOf(e))) return
       const target = e.target as Element | null
       if (!target || typeof target.closest !== 'function') return
-      if (target.closest(KEEP_PIN_SELECTOR)) return
+      if (keepsPin(target)) return
       if (keepRef.current?.(target, start ?? pointOf(e))) return
       onDismissRef.current()
     }
