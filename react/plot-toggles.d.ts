@@ -1,7 +1,7 @@
 /** The plot kit's toggles, as options for a row of buttons with exactly one on, in the shape `tk-toggle`'s `Toggle`
  *  takes (`{ value, label, icon?, tip?, disabled? }`): an app renders them with its own `Toggle`, so pltly needn't
  *  depend on tk. Text and tips are hbt's. A toggle keeps its options: one that doesn't apply is disabled, with a tip
- *  saying why, so the row keeps its width and the buttons don't move under the pointer (`specs/plot-kit.md`). */
+ *  saying why, so the row keeps its width and the buttons don't move under the pointer (`specs/done/plot-kit.md`). */
 import type { ReactNode } from 'react';
 import { type MeanMode } from '../core/means.js';
 import type { IconColors } from '../core/series-icons.js';
