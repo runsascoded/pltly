@@ -1,6 +1,6 @@
 # Plot kit: fitted ticks, plot modes, # / %, value labels, legend placement and click mode
 
-**Status (2026-12-26): shipped, the toggles as options.** tk built the shared `Seg` as `tk-toggle` ([`controls.md`](done/controls.md), superseded), so instead of `ModeToggle` etc., pltly gives each toggle's options in the shape `tk-toggle`'s `Toggle` takes: `modeToggleOptions`, `valueToggleOptions`, `labelToggleOptions` and `legendModeToggleOptions` ([`plot-toggles.tsx`], in `pltly/react` and `pltly/react/svg`), and an app draws them with its own `Toggle`, so pltly needn't depend on tk. See [As built](#as-built) for what differs from the apps' copies.
+**Status (2026-12-31): done.** Shipped 2026-12-26, the toggles as options; path and hbt adopted it ([Consumers](#consumers-to-notify)). tk built the shared `Seg` as `tk-toggle` ([`controls.md`](controls.md), superseded), so instead of `ModeToggle` etc., pltly gives each toggle's options in the shape `tk-toggle`'s `Toggle` takes: `modeToggleOptions`, `valueToggleOptions`, `labelToggleOptions` and `legendModeToggleOptions` ([`plot-toggles.tsx`], in `pltly/react` and `pltly/react/svg`), and an app draws them with its own `Toggle`, so pltly needn't depend on tk. See [As built](#as-built) for what differs from the apps' copies.
 
 ## Problem
 
@@ -23,14 +23,14 @@ pltly's existing `narrowYearTicks` ('yy at -45°) predates this and is supersede
 | `PlotMode`, `resolveMode(requested, allowed)`; `modeParam` (`l` / `s` / `g`) | `src/series-order.ts` | `src/lib/plot-modes.ts` | `pltly/core` (the codec as plain `encode` / `decode`, so pltly needn't depend on use-prms) |
 | `seriesTraces(x, series, { mode, value, pctOf, unit })`: traces for stacked / grouped / lines, as counts or % (of each x's total, or each series' peak); hover labels show both; returns `barmode` and the y axis format (`~s` ticks: "30k", "1.5M") | | `src/lib/series-traces.ts` | `pltly/plotly` |
 | `legendRows(names, width)`, `legendBelow({ names, plotWidth, plotHeight, below })`: a horizontal legend a fixed px under the plot area, and the bottom margin that holds it (rows estimated as Plotly wraps them) | | `src/lib/legend.ts` | `pltly/plotly` |
-| `ModeToggle`, `ValueToggle` (pending) | `src/ModeToggle.tsx` (MUI) | `src/components/PlotToggles.tsx` (hbt `Toggle`) | `pltly/react`, on tk's `tk-toggle` ([`controls.md`](done/controls.md)) |
-| Value labels: `LabelMode` (`off` / `in` / `out`), `labelModes(mode, value, pctOf)` (which apply: none for lines; stacked % has no "above", as every total is 100%), `labelParam` (`0` / `i` / `o`). `seriesTraces` takes `labels`, `plotWidth`, `plotHeight`: inside labels via `textposition: 'inside'` + layout `uniformtext: { mode: 'hide', minsize: 8 }` (Plotly drops what won't fit and picks a contrasting ink per bar); grouped "above" via `textposition: 'outside'`, rotated -90° when the widest label is wider than a bar; stacked "above" as one annotation per total. On narrower bars, see [`narrow-bar-labels.md`](done/narrow-bar-labels.md). Plotly doesn't autorange for outside text, so the y range grows by the labels' px height. | | `src/lib/plot-modes.ts`, `src/lib/series-traces.ts` | `pltly/plotly` (+ `labelModes` in `pltly/core`) |
+| `ModeToggle`, `ValueToggle`: built as `modeToggleOptions`, `valueToggleOptions` ([As built](#as-built)) | `src/ModeToggle.tsx` (MUI) | `src/components/PlotToggles.tsx` (hbt `Toggle`) | `pltly/react`, options for tk's `tk-toggle` ([`controls.md`](controls.md)) |
+| Value labels: `LabelMode` (`off` / `in` / `out`), `labelModes(mode, value, pctOf)` (which apply: none for lines; stacked % has no "above", as every total is 100%), `labelParam` (`0` / `i` / `o`). `seriesTraces` takes `labels`, `plotWidth`, `plotHeight`: inside labels via `textposition: 'inside'` + layout `uniformtext: { mode: 'hide', minsize: 8 }` (Plotly drops what won't fit and picks a contrasting ink per bar); grouped "above" via `textposition: 'outside'`, rotated -90° when the widest label is wider than a bar; stacked "above" as one annotation per total. On narrower bars, see [`narrow-bar-labels.md`](narrow-bar-labels.md). Plotly doesn't autorange for outside text, so the y range grows by the labels' px height. | | `src/lib/plot-modes.ts`, `src/lib/series-traces.ts` | `pltly/plotly` (+ `labelModes` in `pltly/core`) |
 | `fmtNum` ("17k", "9.6k", "405k", "1.5M": whole units from 10 up), `fmtPct` ("40%", "4.5%") for labels and legend totals | | `src/lib/fmt.ts` | `pltly/core` |
-| `LabelToggle` (pending) with `LabelIcon`s (two bars; a dash inside, or above). Takes `seriesTraces`' `labelOptions` (or `labelOptions(mode, value, pctOf, unfit)` from `pltly/core`): always all three buttons, those the plot can't draw disabled, keeping a tooltip that says why ("lines have no value labels", "every stack is 100%", "the bars are too narrow here"); see [`stable-label-options.md`](done/stable-label-options.md) | | `src/components/PlotToggles.tsx` | `pltly/react` |
-| Legend click mode: `LegendMode` (`solo` / `highlight`), `legendModeParam` (`s` / `h`), `FADE_OPACITY` 0.4, mapped to `Plot`'s `soloMode: 'hide' \| 'fade'` + `fadeOpacity`. `LegendModeToggle({ value, onChange, plotMode, variant, colors })` (pending): `variant: 'pair'` (two exclusive buttons, SOLO / HIGHLIGHT icons in the chart's plot mode) or `'switch'` (one HIGHLIGHT on/off button) | `LegendModeToggle` (MUI), `hl` param | `src/lib/plot-modes.ts`, `src/components/PlotToggles.tsx` | `pltly/react` (+ codec in `pltly/core`) |
+| `LabelToggle`, built as `labelToggleOptions`, with `LabelIcon`s (two bars; a dash inside, or above). Takes `seriesTraces`' `labelOptions` (or `labelOptions(mode, value, pctOf, unfit)` from `pltly/core`): always all three buttons, those the plot can't draw disabled, keeping a tooltip that says why ("lines have no value labels", "every stack is 100%", "the bars are too narrow here"); see [`stable-label-options.md`](stable-label-options.md) | | `src/components/PlotToggles.tsx` | `pltly/react` |
+| Legend click mode: `LegendMode` (`solo` / `highlight`), `legendModeParam` (`s` / `h`), `FADE_OPACITY` 0.4, mapped to `Plot`'s `soloMode: 'hide' \| 'fade'` + `fadeOpacity`. `LegendModeToggle`, built as `legendModeToggleOptions(plotMode, colors)`: two exclusive buttons, SOLO / HIGHLIGHT icons in the chart's plot mode (hbt's one-button `'switch'` variant stays the app's) | `LegendModeToggle` (MUI), `hl` param | `src/lib/plot-modes.ts`, `src/components/PlotToggles.tsx` | `pltly/react` (+ codec in `pltly/core`) |
 | Icon colors: `SeriesIcon`'s `colors` is a per-series map (default: the icon palette) or `'mono'` (currentColor at opacities 1 / 0.6 / 0.35, faded series at × the fade) | | `src/lib/series-icons.ts`, `src/components/SeriesIcon.tsx` | `pltly/react` |
 
-Not yet shared: path's series order (`?ho` permutation params), legend drag-reorder ([`legend-drag-click.md`](legend-drag-click.md)), and peak / trough value labels (`hourlyMarks`). They could follow once hbt adopts them.
+Legend drag-reorder is shared too (`onTraceReorder`, on both backends; [`legend-drag-click.md`](legend-drag-click.md)). Not shared: path's series order (`?ho` permutation params) and peak / trough value labels (`hourlyMarks`). They could follow once hbt adopts them.
 
 ## As built
 
@@ -46,16 +46,16 @@ Same APIs as hbt's copies, so switching is mostly import changes. What differs:
 - **Codecs** are `{ encode, decode }` objects (`UrlCodec`), which is use-prms's `Param` shape. Unknown values decode to the default.
 - **Renamed**, since pltly's exports are shared: hbt's `fractions` → `seriesFractions`, `Series` → `PlotSeries`, `FADED` → `ICON_FADE`, `Shape` → `IconShape`, `IconMode` → `PlotMode`.
 - **`LabelIcon`** is exported beside `SeriesIcon`.
-- **Label coverage** (2026-12-27, from crashes, [`bar-label-coverage.md`](done/bar-label-coverage.md)): which bars get a label, beside `LabelMode`'s where. `LabelCoverage` (`none` / `highs` / `all`), `labelCoverageParam`, `labelCoverageOptions(mode)` (`pltly/core`), `labelCoverageToggleOptions` (`pltly/react`), and `barLabels(series, coverage)` (`pltly/plotly`), which fills in grouped bars' text and placement, the layout keys (`all`: labels give way, on the SVG backend), and the top margin they need. Standalone, not a `seriesTraces` option yet.
-- **SVG backend**: `seriesTraces` uses `uniformtext` and rotated annotations, which it now draws ([svg-backend.md](svg-backend.md#uniformtext-rotated-annotations)).
+- **Label coverage** (2026-12-27, from crashes, [`bar-label-coverage.md`](bar-label-coverage.md)): which bars get a label, beside `LabelMode`'s where. `LabelCoverage` (`none` / `highs` / `all`), `labelCoverageParam`, `labelCoverageOptions(mode)` (`pltly/core`), `labelCoverageToggleOptions` (`pltly/react`), and `barLabels(series, coverage)` (`pltly/plotly`), which fills in grouped bars' text and placement, the layout keys (`all`: labels give way, on the SVG backend), and the top margin they need. Standalone, not a `seriesTraces` option yet.
+- **SVG backend**: `seriesTraces` uses `uniformtext` and rotated annotations, which it now draws ([svg-backend.md](../svg-backend.md#uniformtext-rotated-annotations)).
 - `narrowYearTicks` is deprecated. `getResponsiveTicks` stays: it picks `dtick`s for date and number axes, which `fitTicks` doesn't cover.
 
 Demo: `demo/plot-kit.html`, both backends side by side, with width, mode, value, label and legend controls. Tests: unit tests by each file, [`plot-kit.spec.ts`], and 6 scene-parity fixtures. `legendRows` is checked against [`legend.ts`], the port of plotly's layout, at 12 widths.
 
-[`usePlotlyAutosize.ts`]: ../src/react/usePlotlyAutosize.ts
-[`plot-kit.spec.ts`]: ../e2e/plot-kit.spec.ts
-[`legend.ts`]: ../src/svg/legend.ts
-[`plot-toggles.tsx`]: ../src/react/plot-toggles.tsx
+[`usePlotlyAutosize.ts`]: ../../src/react/usePlotlyAutosize.ts
+[`plot-kit.spec.ts`]: ../../e2e/plot-kit.spec.ts
+[`legend.ts`]: ../../src/svg/legend.ts
+[`plot-toggles.tsx`]: ../../src/react/plot-toggles.tsx
 
 ## Beyond plots: sections and share cards
 
@@ -67,7 +67,7 @@ Not pltly's. The page plumbing every HCCS data site repeats goes in the `site` p
 
 ## Notes
 
-- **Toggles keep a fixed set of options.** One that doesn't apply in the current state is disabled, with a tooltip saying why, never removed. A toggle that drops options changes the row's width, which moves the buttons under the cursor: in hbt, clicking `%` dropped "Above", and `#` / `%` jumped. `labelOptions` gives the label toggle's; any toggle pltly ships ([`controls.md`](done/controls.md)) follows the same rule.
+- **Toggles keep a fixed set of options.** One that doesn't apply in the current state is disabled, with a tooltip saying why, never removed. A toggle that drops options changes the row's width, which moves the buttons under the cursor: in hbt, clicking `%` dropped "Above", and `#` / `%` jumped. `labelOptions` gives the label toggle's; any toggle pltly ships ([`controls.md`](controls.md)) follows the same rule.
 - `fitTicks` assumes `TICK_CHAR_PX` 7.6 per character (12px Open Sans). A `measure` backed by a canvas `measureText` would be exact; the estimate has held up on path's and hbt's axes.
 - `legendRows` uses 5.7px per character of the 11px legend font and Plotly's item layout (40px of symbol and padding per item, 5px between, equal columns of the widest item once it wraps). Underestimating rows lets Plotly's automargin grow the bottom margin at the plot area's expense; overestimating leaves a gap under the legend.
 - `usePlotAreaWidth` feeds tick density and legend rows, which change the plot's height, not its width, so it settles in one pass.

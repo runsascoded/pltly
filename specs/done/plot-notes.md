@@ -1,6 +1,6 @@
 # Plot notes: shaded x-ranges and markers, with their text below the plot
 
-**Status (2026-12-24): done**, except the show-notes toggle (with [`plot-kit.md`](../plot-kit.md)'s other toggles). From an audit run by the crashes session. What was built, and how it answers the open questions: [As built](#as-built).
+**Status (2026-12-24): done**, except the show-notes toggle (with [`plot-kit.md`](plot-kit.md)'s other toggles). From an audit run by the crashes session. What was built, and how it answers the open questions: [As built](#as-built).
 
 ## Problem
 
@@ -31,7 +31,7 @@ pltly already has what the layers need (`onClickAnnotation` / `onHoverAnnotation
 | `useNotes(notes)`: which note is previewed (hovering its marker, or a data point in its range when the app passes one) and which are pinned (clicking a marker, or the note's row); handlers to spread on `Plot` (`onHoverAnnotation`, `onClickAnnotation`, `onHover`). | `pltly/react` |
 | `<PlotNotes notes state numbered?>`: the list below the plot, collapsed until a note is previewed or pinned; a pinned note's row is open and marked; numbered when markers are. Built on `tk-tooltip`'s pinning if that fits. | `pltly/react` |
 | `noteHoverTrace(notes)`: the optional hidden trace that adds a note's title to the x-unified hover box at x's in its range (ctbk). | `pltly/plotly` |
-| The show-notes toggle: `?A` codec, `a` hotkey, button, with the other plot toggles ([`plot-kit.md`](../plot-kit.md)). | `pltly/core` (codec), `pltly/react` (toggle) |
+| The show-notes toggle: `?A` codec, `a` hotkey, button, with the other plot toggles ([`plot-kit.md`](plot-kit.md)). | `pltly/core` (codec), `pltly/react` (toggle) |
 
 ## Stays in each app
 
@@ -76,7 +76,7 @@ Found while building it:
 - `withNotes`' layout type is `L extends object`, not the shape it reads. A literal with none of `shapes` / `annotations` / `xaxis` (`{ height: 300 }`) failed TypeScript's weak-type check, and inference fell back to the constraint. `test/no-plotly` caught it.
 - `ms2DateTime` moved from `svg/pan.ts` to `core/dates.ts`, for `noteLayers`' date outputs (`svg/pan.ts` re-exports it).
 
-Not built: the show-notes toggle (`?A`, the `a` hotkey, a button), which goes with [`plot-kit.md`](../plot-kit.md)'s toggles.
+Not built: the show-notes toggle (`?A`, the `a` hotkey, a button), which goes with [`plot-kit.md`](plot-kit.md)'s toggles.
 
 Tests: `src/core/notes.test.ts`, `src/plotly/notes.test.ts` (expected band edges computed separately), `src/plotly/backend-types.test.ts` (`noteLayers` and `noteHoverTrace` output fits both backends' types; the SVG schema takes all of it), `test/no-plotly` (the helpers from the plotly-free entries), and `e2e/notes.spec.ts` (both backends: a marker's hover opens its note and click pins it; a covered bar opens it; numbered markers match the list's rows, and the summary line opens them all; the unified hover box's note line). Demo: `demo/notes.html` (`?case=years|months|days`, `?backend=plotly|svg`).
 

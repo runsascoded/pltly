@@ -1,6 +1,6 @@
 # SVG backend: a second, from-scratch React renderer + per-chart migration off plotly.js
 
-*(Seeded 2026-08-15 from the watchy session. Companion: [plotly-usage-inventory.md](./plotly-usage-inventory.md) — the per-consumer audit this scope is derived from. Prior art: [react-driven-architecture.md](./react-driven-architecture.md), whose "1 paint per logical action" invariant this backend satisfies by construction.)*
+*(Seeded 2026-08-15 from the watchy session. Companion: [plotly-usage-inventory.md](./plotly-usage-inventory.md) — the per-consumer audit this scope is derived from. Prior art: [react-driven-architecture.md](./done/react-driven-architecture.md), whose "1 paint per logical action" invariant this backend satisfies by construction.)*
 
 ## Motivation
 
@@ -101,8 +101,8 @@ Everything in inventory §c (rangeslider, modebar, select events, subplots-as-pa
 
 ## Open questions
 
-- Package layout: same repo, `pltly/svg` entry (suggested — keeps the tarball-pin workflow and one issue tracker) vs. a new package.
-- Name for the backend/entry (`pltly/svg`? `pltly/native`?).
+- Package layout: same repo, `pltly/svg` entry (suggested — keeps the tarball-pin workflow and one issue tracker) vs. a new package. Decided: this repo, as entries (`pltly/svg`, `pltly/svg/modules`, `pltly/react/svg`).
+- Name for the backend/entry (`pltly/svg`? `pltly/native`?). Decided: `pltly/svg`, and `<SvgBackend>` for `<Plot backend>`.
 - Canvas escape hatch: same mark API rendering to canvas for large-N (tomat's scattergl case) — decided in Phase 3: `scattergl` traces resolve to the same scatter marks, drawn on a 2D canvas ([below](#phase-3-scattergl-tomat)).
 - Whether watchy's `SeriesChart` migrates onto the backend once it exists (it's the seed/prototype; convergence would dogfood the step-line mark + pin-rescale UX).
 
@@ -354,7 +354,7 @@ Sizes:
 [`src/interaction/`]: ../src/interaction/
 [`fade.ts`]: ../src/interaction/fade.ts
 [`legend.ts`]: ../src/svg/legend.ts
-[`measure.ts`]: ../src/svg/measure.ts
+[`measure.ts`]: ../src/core/measure.ts
 [`svg-interaction-parity.spec.ts`]: ../e2e/svg-interaction-parity.spec.ts
 
 ## Phase 1 progress: hover labels + spikes (slice 3)
@@ -732,7 +732,7 @@ From crashes' town pages ([`stack-totals.md`]): its two stacked charts drew tota
 
 ## `uniformtext`, rotated annotations
 
-What `seriesTraces` ([plot-kit.md](plot-kit.md)) emits beyond the above. ctbk's `SmgByHour` uses `uniformtext` too.
+What `seriesTraces` ([plot-kit.md](done/plot-kit.md)) emits beyond the above. ctbk's `SmgByHour` uses `uniformtext` too.
 
 - **`layout.uniformtext`** ([`barText.ts`]`#uniformBarTexts`, from `traces/bar/uniform_text.ts`): bar labels all take the size of the one that shrinks most to fit. With `mode: 'hide'`, those that would be smaller than `minsize` are dropped and don't count; with `'show'`, they're drawn at the common size, past their bars. A label keeps its edge by the bar's end (or its center) in place as it shrinks. plotly computes the common size per subplot but applies the last one's to all; here, it's over all bar traces. That only shows with bars on both `y` and `y2`. With `'show'` and no label at `minsize` or more, they're drawn at `minsize` (plotly's common size is then infinite).
   - **`uniformtext.scope`** (pltly, 2026-12-27, [`uniformtext-scope.md`]): which labels share a size. `'plot'` (default, plotly's): all of them. `'trace'`: each trace's, so a stack's series of short labels in tall segments isn't shrunk to another's long ones. `'label'`: each its own fitted size, as with `mode: false`, but `minsize` still hides (or, with `'show'`, sets the size of) the smallest. Labels under `minsize` count toward no size. For crashes' NJ DOT stacks, by severity (3 series) and by county (21). Tests: `uniformtext.scope` in `scene.test.ts`, e2e `svg-uniformtext-scope.spec.ts`, the gallery's `bars-uniform-*`.

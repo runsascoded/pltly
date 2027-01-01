@@ -34,7 +34,7 @@ It drew "-" for a bar whose `text` is `''` under `texttemplate: '%{text}'`, whic
 
 ## Not done
 
-- **`LabelToggle`'s `unfit`** waits, with the other toggles, for the shared `Seg` ([`plot-kit.md`](../plot-kit.md)). The demo disables its own buttons.
+- **`LabelToggle`'s `unfit`** waits, with the other toggles, for the shared `Seg` ([`plot-kit.md`](plot-kit.md)). The demo disables its own buttons.
 - **Stacks' totals float when a legend click hides other series**: they're annotations, so they keep the full stacks' heights. It was so before, but narrow plots now fall back to totals more often. Totals as a text trace would be hidden with the rest, once the SVG backend draws scatter `text` (which hbt and path need too).
 - **Soloing a grouped series** shows only the labels that fit among all the series, though its bars then widen.
 

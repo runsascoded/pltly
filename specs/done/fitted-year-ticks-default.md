@@ -4,7 +4,7 @@ From the crashes session (`~/c/hccs/crashes`), 2026-12-21. Done 2026-12-22: see 
 
 ## Problem
 
-Year labels crowd on phones on every year axis in crashes: each app passed every year as `tickvals`, as `'yy` at -45°. pltly's `yearTicks` (from [`plot-kit.md`](../plot-kit.md)) fixes that, but only where an app calls it, sizes it with `usePlotAreaWidth`, and remembers `tickmode: 'array'` and `tickangle: 0`. Applying it to crashes' four charts took a site-local wrapper and two workarounds (below). Every app with a year axis will repeat that.
+Year labels crowd on phones on every year axis in crashes: each app passed every year as `tickvals`, as `'yy` at -45°. pltly's `yearTicks` (from [`plot-kit.md`](plot-kit.md)) fixes that, but only where an app calls it, sizes it with `usePlotAreaWidth`, and remembers `tickmode: 'array'` and `tickangle: 0`. Applying it to crashes' four charts took a site-local wrapper and two workarounds (below). Every app with a year axis will repeat that.
 
 `<Plot>` should do it: on year and date axes whose ticks the app hasn't set, label as many years (or months) as fit the plot area's width, unrotated.
 
@@ -75,7 +75,7 @@ Before the first draw `usePlotAreaWidth` guesses the window's width less 60–12
 
 ### Stability
 
-Fitted labels change the axis' height (unrotated labels need less bottom margin than -45° ones), not the plot area's width, so this should settle in one pass, as [`plot-kit.md`](../plot-kit.md) says. One exception to check: with `xaxis.automargin`, the first or last label overhanging the plot area can push the left or right margin, changing the width by a few px; at a step threshold that could alternate. Not observed (crashes' changes are still awaiting review in Chrome); hysteresis, or ignoring changes of a few px, would rule it out.
+Fitted labels change the axis' height (unrotated labels need less bottom margin than -45° ones), not the plot area's width, so this should settle in one pass, as [`plot-kit.md`](plot-kit.md) says. One exception to check: with `xaxis.automargin`, the first or last label overhanging the plot area can push the left or right margin, changing the width by a few px; at a step threshold that could alternate. Not observed (crashes' changes are still awaiting review in Chrome); hysteresis, or ignoring changes of a few px, would rule it out.
 
 **Done**: plot area width changes under 6px keep the ticks (hysteresis). Ticks that come out the same keep the layout object, so a resize that doesn't change them doesn't redraw.
 
